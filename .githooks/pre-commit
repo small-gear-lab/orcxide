@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stop a commit that would carry something private.
+#
+#   git config core.hooksPath .githooks     once in each clone turns this on
+#   git commit --no-verify                  skips it
+#
+# The checks look at the files as they are in the working tree, not only at what is staged.
+set -euo pipefail
+
+"$(git rev-parse --show-toplevel)/scripts/check-publishable.sh"

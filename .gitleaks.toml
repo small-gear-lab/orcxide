@@ -1,0 +1,13 @@
+title = "orcxide"
+
+[extend]
+useDefault = true
+
+# Build output (target/) is git-ignored and never published. Keep this list in step with `excludes` in
+# scripts/check-publishable.sh. Single findings that were checked and are fine go in .gitleaksignore, not here.
+[allowlist]
+description = "git's own files and the build output"
+paths = [
+  '''(^|/)\.git/''',
+  '''^target/''',
+]
