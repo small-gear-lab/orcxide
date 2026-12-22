@@ -1,0 +1,17 @@
+[package]
+name = "orcxide"
+description = "A replacement for Orca written in Rust with GPUI"
+readme = "../../README.md"
+keywords = ["agent", "gpui", "terminal", "worktree"]
+categories = ["development-tools", "gui"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

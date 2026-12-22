@@ -8,3 +8,11 @@
 set -euo pipefail
 
 "$(git rev-parse --show-toplevel)/scripts/check-publishable.sh"
+
+cd "$(git rev-parse --show-toplevel)"
+
+# The Rust checks, when a Rust file or a manifest is part of the commit.
+if git diff --cached --name-only --diff-filter=ACMRD | rg -q '\.rs$|(^|/)Cargo\.(toml|lock)$'; then
+  cargo fmt --all --check
+  cargo clippy --workspace --all-targets --quiet -- -D warnings
+fi
