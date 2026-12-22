@@ -19,3 +19,7 @@ all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
 cargo = { level = "warn", priority = -1 }
+# GPUI's dependency tree carries several versions of many crates, which cannot be fixed here.
+multiple_crate_versions = "allow"
+# `use gpui_kit::*` is how GPUI code is written.
+wildcard_imports = "allow"

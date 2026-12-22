@@ -12,6 +12,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+# GPUI and its components. Without the default features: `x11` is left out on purpose, Wayland comes first.
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
 
 [lints]
 workspace = true
