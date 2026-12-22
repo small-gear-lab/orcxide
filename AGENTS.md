@@ -44,7 +44,8 @@ The crates are in `crates/`. CI runs the last three commands.
 ## Before a commit
 
 - This repository is public. `scripts/check-publishable.sh` must pass; `git config core.hooksPath .githooks`, once in
-  each clone, runs it at every commit, and also `cargo fmt` and `cargo clippy` when Rust files change. Do not skip it with `--no-verify`.
+  each clone, runs it at every commit and every push (the commit hook also runs `cargo fmt` and `cargo clippy` when Rust files change). CI is
+  too late for this: what is pushed is already public. Do not skip it with `--no-verify`.
 - Say what is verified and what is not.
 
 ## Commits and language

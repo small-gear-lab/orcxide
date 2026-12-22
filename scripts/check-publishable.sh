@@ -1,6 +1,7 @@
 #!/bin/bash
 # Check that what is about to be published carries nothing private. Run it before a commit that is meant
-# to leave this machine, or call it from a pre-commit hook.
+# to leave this machine, or call it from a hook (.githooks/pre-commit and pre-push do).
+# What is public cannot be taken back, so the check has to run before the push; CI would be too late.
 #
 #   scripts/check-publishable.sh
 #
@@ -44,6 +45,12 @@ check_pattern() {
     else
         pass "$label"
     fi
+    # Also what was committed and removed again, and the commit messages: a push publishes those too.
+    hits=$(rg --files-with-matches --no-messages -a -i -e "$regex" "$tmp/history" | sed 's|.*/|commit |')
+    if [ -n "$hits" ]; then
+        bad "$label (history)"
+        printf '%s\n' "$hits" | sed -n '1,10p' | sed 's/^/        /'
+    fi
 }
 
 # run_gitleaks <label> [extra gitleaks arguments]
@@ -77,6 +84,12 @@ run_gitleaks "gitleaks: working tree" --no-git
 if git rev-parse --verify -q HEAD >/dev/null; then
     run_gitleaks "gitleaks: history" --log-opts="${own_refs[*]}"
 fi
+
+# One file per commit: its message and the lines it adds.
+mkdir "$tmp/history"
+for commit in $(git rev-list "${own_refs[@]}" 2>/dev/null); do
+    git show --format=%B --unified=0 --no-color "$commit" | rg -v '^-' >"$tmp/history/${commit:0:12}"
+done
 
 check_pattern "home directory path" "$(escape "$HOME")|/home/$(escape "${USER:-$(id -un)}")/"
 check_pattern "private key block" 'BEGIN [A-Z ]*PRIVATE KEY'

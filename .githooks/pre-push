@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Stop a push that would publish something private, in any commit: pre-commit does not run for every commit
+# (rebase, cherry-pick, --no-verify).
+set -euo pipefail
+
+"$(git rev-parse --show-toplevel)/scripts/check-publishable.sh"
