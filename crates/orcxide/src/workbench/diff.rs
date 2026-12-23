@@ -1,8 +1,10 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use orcxide_core::{ChangedFile, DiffLine, LineKind, Scope, changed_files, file_diff};
 
@@ -18,6 +20,39 @@ pub(super) struct Review {
     pub(super) chosen: Option<String>,
     pub(super) lines: Vec<DiffLine>,
     pub(super) problem: Option<SharedString>,
+    /// The note that is being written.
+    pub(super) writing: Option<Writing>,
+}
+
+/// Something to say about a line of a change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Note {
+    path: String,
+    /// The number of the line, in the new file unless it was removed.
+    number: u32,
+    removed: bool,
+    code: String,
+    text: String,
+}
+
+pub(super) struct Writing {
+    note: Note,
+    input: Entity<InputState>,
+    _events: Subscription,
+}
+
+/// The notes as one message to an agent.
+fn message(notes: &[Note]) -> String {
+    let mut message = "Please address these notes on the changes:\n".to_owned();
+    for (number, note) in (1..).zip(notes) {
+        let removed = if note.removed { " (removed line)" } else { "" };
+        let _ = write!(
+            message,
+            "\n{number}. {}:{}{removed}\n   > {}\n   {}\n",
+            note.path, note.number, note.code, note.text
+        );
+    }
+    message
 }
 
 const fn colour(kind: LineKind) -> u32 {
@@ -110,6 +145,103 @@ impl Workbench {
         self.read_changes(window, cx);
     }
 
+    /// Start a note on a line of the diff that is shown.
+    pub(super) fn write_note(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(path), Some(line)) = (self.diff.chosen.clone(), self.diff.lines.get(line)) else {
+            return;
+        };
+        let Some(number) = line.new.or(line.old) else {
+            return;
+        };
+        let note = Note {
+            path,
+            number,
+            removed: line.kind == LineKind::Removed,
+            code: line.text.clone(),
+            text: String::new(),
+        };
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Note on this line"));
+        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.keep_note(window, cx);
+            }
+        });
+        input.update(cx, |input, cx| input.focus(window, cx));
+        self.diff.writing = Some(Writing {
+            note,
+            input,
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    fn keep_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Writing {
+            mut note, input, ..
+        }) = self.diff.writing.take()
+        else {
+            return;
+        };
+        input.read(cx).value().trim().clone_into(&mut note.text);
+        if !note.text.is_empty() {
+            self.notes
+                .entry(self.diff.directory.clone())
+                .or_default()
+                .push(note);
+        }
+        self.focus_active(window, cx);
+    }
+
+    /// Hand all notes on this workspace to its agent: that of the current tab, or else the first one.
+    pub(super) fn send_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = self.workspace();
+        let agent = std::iter::once(workspace.current)
+            .chain(0..workspace.tabs.len())
+            .find(|&at| workspace.tabs.get(at).is_some_and(|t| t.agent.is_some()));
+        let found = agent.and_then(|at| {
+            let pane = self.panes.get(&workspace.tabs[at].active)?;
+            Some((at, pane.view.clone()))
+        });
+        let Some((at, view)) = found else {
+            self.diff.problem = Some("Start an agent in this workspace first".into());
+            cx.notify();
+            return;
+        };
+        let Some(notes) = self.notes.remove(&self.diff.directory) else {
+            return;
+        };
+        view.read(cx).say(&message(&notes));
+        self.show_tab(at, window, cx);
+    }
+
+    fn note_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let notes = self.notes.get(&self.diff.directory);
+        let Some(notes) = notes.filter(|n| !n.is_empty()) else {
+            return Vec::new();
+        };
+        let send = div()
+            .id("send-notes")
+            .font_weight(FontWeight::BOLD)
+            .child(format!("Send {} to the agent", notes.len()))
+            .on_click(cx.listener(|this, _, window, cx| this.send_notes(window, cx)))
+            .into_any_element();
+        let rows = notes.iter().enumerate().map(|(index, note)| {
+            div()
+                .id(("note", index))
+                .child(format!("{}:{} {} ✕", note.path, note.number, note.text))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(notes) = this.notes.get_mut(&this.diff.directory)
+                        && index < notes.len()
+                    {
+                        notes.remove(index);
+                    }
+                    cx.notify();
+                }))
+                .into_any_element()
+        });
+        rows.chain([send]).collect()
+    }
+
     fn scope_button(&self, scope: Scope, name: &'static str, cx: &Context<Self>) -> AnyElement {
         div()
             .id(name)
@@ -147,8 +279,12 @@ impl Workbench {
                     this.choose_file(path.clone(), window, cx);
                 }))
         });
-        let lines = self.diff.lines.iter().map(|line| {
+        let lines = self.diff.lines.iter().enumerate().map(|(index, line)| {
             div()
+                .id(("line", index))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.write_note(index, window, cx);
+                }))
                 .whitespace_nowrap()
                 .text_color(rgb(colour(line.kind)))
                 .child(shown(line))
@@ -199,5 +335,7 @@ impl Workbench {
                             .children(lines),
                     ),
             )
+            .children(self.note_rows(cx))
+            .children(self.diff.writing.as_ref().map(|w| Input::new(&w.input)))
     }
 }

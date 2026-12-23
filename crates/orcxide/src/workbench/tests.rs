@@ -1013,6 +1013,26 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
         });
     });
     assert_eq!(shown(cx).1, ["added"]);
+
+    // A note on a line goes to the agent of the workspace, and the terminal comes back.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.write_note(0, window, cx));
+    });
+    cx.simulate_input("use a constant");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.send_notes(window, cx);
+            assert!(workbench.diff.problem.is_some(), "there is no agent yet");
+            workbench.workspace_mut().tabs[0].agent = Some("claude".to_owned());
+            workbench.send_notes(window, cx);
+            assert!(workbench.overlay.is_none() && workbench.notes.is_empty());
+        });
+    });
+    wait_for(&view, "use a constant", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_diff(window, cx));
+    });
     cx.simulate_keystrokes("ctrl-shift-g");
     assert!(cx.read_entity(&view, |workbench, _| workbench.overlay.is_none()));
     let _ = std::fs::remove_dir_all(&root);
