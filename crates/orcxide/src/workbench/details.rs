@@ -211,6 +211,22 @@ impl Workbench {
                     })),
                 )
                 .child(
+                    button(
+                        "mute",
+                        if form.details.muted {
+                            "Unmute".to_owned()
+                        } else {
+                            "Mute".to_owned()
+                        },
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(form) = &mut this.form {
+                            form.details.muted = !form.details.muted;
+                            cx.notify();
+                        }
+                    })),
+                )
+                .child(
                     button("save", "Save".to_owned())
                         .on_click(cx.listener(|this, _, window, cx| this.save_details(window, cx))),
                 ),
@@ -243,6 +259,7 @@ mod tests {
             comment: Some(comment.to_owned()),
             status,
             pinned,
+            muted: false,
         };
         let project = Project {
             repository: Repository {

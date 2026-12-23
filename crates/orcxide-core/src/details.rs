@@ -35,4 +35,6 @@ pub struct Details {
     pub status: Status,
     /// Listed before the others of its repository.
     pub pinned: bool,
+    /// No notifications for what happens in it.
+    pub muted: bool,
 }

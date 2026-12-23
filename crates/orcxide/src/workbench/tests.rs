@@ -624,6 +624,12 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("mode");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
 
+    // Stands in for `notify-send`.
+    let notify = root.join("notify");
+    let said = root.join("said");
+    let script = format!("#!/bin/sh\necho \"$3\" >> '{}'\n", said.display());
+    std::fs::write(&notify, script).expect("write");
+    std::fs::set_permissions(&notify, std::fs::Permissions::from_mode(0o755)).expect("mode");
     let options = SpawnOptions {
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
@@ -652,6 +658,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
             workbench.agent_path = Some(root.clone().into_os_string());
             workbench.status_directory = Some(root.join("status"));
             workbench.hook_program = hook.to_string_lossy().into_owned();
+            workbench.programs.notify = notify.clone();
         });
     });
     cx.simulate_keystrokes("ctrl-shift-a");
@@ -659,11 +666,37 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     wait_for(&view, "agent got: --dangerously-skip-permissions more", cx);
     wait_for(&view, "[exited with 3]", cx);
+    // The user has moved on to another tab.
+    cx.simulate_keystrokes("ctrl-shift-t");
     cx.executor().advance_clock(Duration::from_secs(2));
     cx.run_until_parked();
-    let status = cx.read_entity(&view, |workbench, _| {
-        workbench.workspace().tabs.last().and_then(|tab| tab.status)
+    let agent = cx.read_entity(&view, |workbench, _| {
+        let tab = &workbench.workspace().tabs[1];
+        (tab.status, tab.unread)
     });
-    assert_eq!(status, Some(crate::status::Status::Failed));
+    assert_eq!(agent, (Some(crate::status::Status::Failed), true));
+    let started = Instant::now();
+    while std::fs::read_to_string(&said).unwrap_or_default() != "Claude failed\n" {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "no notification"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cx.simulate_keystrokes("ctrl-shift-[");
+    assert!(cx.read_entity(&view, |workbench, _| !workbench.workspace().tabs[1].unread));
+
+    // Awake exactly while an agent works. `cat` stands in for the inhibitor.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.programs.inhibit = vec!["cat".to_owned()];
+            workbench.workspaces[0].tabs[1].status = Some(crate::status::Status::Working);
+            workbench.keep_awake();
+            assert!(workbench.awake.is_some());
+            workbench.workspaces[0].tabs[1].status = Some(crate::status::Status::Done);
+            workbench.keep_awake();
+            assert!(workbench.awake.is_none());
+        });
+    });
     let _ = std::fs::remove_dir_all(&root);
 }

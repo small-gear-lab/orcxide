@@ -136,7 +136,7 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this.update(cx, Self::read_statuses).is_err() {
+                if this.update_in(cx, Self::read_statuses).is_err() {
                     break;
                 }
             }
@@ -144,18 +144,45 @@ impl Workbench {
         .detach();
     }
 
-    pub(super) fn read_statuses(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn read_statuses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut changed = false;
-        for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
-            let found = tab.status_file.as_deref().and_then(Status::read);
-            if found != tab.status {
+        let mut calls = Vec::new();
+        let looking = window.is_window_active();
+        let active = self.active;
+        for (at, workspace) in self.workspaces.iter_mut().enumerate() {
+            for (index, tab) in workspace.tabs.iter_mut().enumerate() {
+                let found = tab.status_file.as_deref().and_then(Status::read);
+                if found == tab.status {
+                    continue;
+                }
                 tab.status = found;
                 changed = true;
+                let seen = looking && at == active && index == workspace.current;
+                if let Some(status) = found
+                    && !seen
+                {
+                    tab.unread = status != Status::Working && status != Status::Running;
+                    let agent = tab.name.clone().unwrap_or_else(|| "An agent".to_owned());
+                    calls.push((agent, workspace.path.clone(), status));
+                }
             }
         }
+        for (agent, path, status) in calls {
+            self.call_for(&agent, path.as_deref(), status);
+        }
+        self.keep_awake();
         if changed {
             cx.notify();
         }
+    }
+
+    /// Whether an agent of a workspace wanted the user, who has not looked since.
+    pub(super) fn is_unread(&self, path: &PathBuf) -> bool {
+        self.workspaces
+            .iter()
+            .filter(|w| w.path.as_ref() == Some(path))
+            .flat_map(|w| &w.tabs)
+            .any(|tab| tab.unread)
     }
 
     /// What the most demanding agent of a workspace is doing.

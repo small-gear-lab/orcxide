@@ -12,7 +12,7 @@ use orcxide_terminal::{BACKGROUND, FOREGROUND, SpawnOptions};
 
 use crate::backend::Backend;
 use crate::config::FontConfig;
-use crate::config::{AgentsConfig, CleanupConfig};
+use crate::config::{AgentsConfig, CleanupConfig, NotificationsConfig};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
@@ -20,6 +20,7 @@ use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 use orcxide_protocol::runtime_directory;
 
 mod agents;
+mod attention;
 mod board;
 mod cleanup;
 mod details;
@@ -89,6 +90,8 @@ struct Tab {
     /// Where the agent of the tab reports, and what it said last.
     status_file: Option<PathBuf>,
     status: Option<Status>,
+    /// Its agent wanted the user, who has not looked since.
+    unread: bool,
     /// A name it keeps, rather than the title of its terminal.
     name: Option<String>,
     layout: Node,
@@ -132,6 +135,9 @@ pub struct Workbench {
     status_directory: Option<PathBuf>,
     /// What hooks run to report: orcxide itself.
     hook_program: String,
+    notifications: NotificationsConfig,
+    programs: attention::Programs,
+    awake: Option<attention::Awake>,
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     board_focus: FocusHandle,
@@ -180,6 +186,9 @@ impl Workbench {
                 .ok()
                 .filter(|_| !cfg!(test))
                 .map_or_else(|| "true".to_owned(), |p| p.to_string_lossy().into_owned()),
+            notifications: NotificationsConfig::default(),
+            programs: attention::Programs::default(),
+            awake: None,
             cleanup_log: None,
             board_focus: cx.focus_handle(),
             recent: Vec::new(),
@@ -365,6 +374,7 @@ impl Workbench {
             name: saved.title.clone(),
             status_file: saved.status_file.clone(),
             status: saved.status_file.as_deref().and_then(Status::read),
+            unread: false,
             layout,
             active,
             zoomed: saved.zoomed,
@@ -421,6 +431,7 @@ impl Workbench {
             id,
             status_file: None,
             status: None,
+            unread: false,
             name: None,
             layout: Node::Pane(pane),
             active: pane,
@@ -485,6 +496,9 @@ impl Workbench {
         self.show_board = false;
         self.cleanup = None;
         self.workspace_mut().current = index;
+        if let Some(tab) = self.tab_mut() {
+            tab.unread = false;
+        }
         self.focus_active(window, cx);
     }
 
@@ -609,6 +623,7 @@ impl Workbench {
                 if let Some(status) = tab.status {
                     title = format!("{} {title}", status.mark());
                 }
+                let unread = tab.unread;
                 let close = tab.layout.panes();
                 div()
                     .id(("tab", tab.id))
@@ -622,7 +637,12 @@ impl Workbench {
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.show_tab(index, window, cx)),
                     )
-                    .child(div().overflow_hidden().child(title))
+                    .child(
+                        div()
+                            .overflow_hidden()
+                            .when(unread, |title| title.font_weight(FontWeight::BOLD))
+                            .child(title),
+                    )
                     .child(div().id(("close", tab.id)).child("×").on_click(cx.listener(
                         move |this, _, window, cx| {
                             cx.stop_propagation();

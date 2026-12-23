@@ -578,7 +578,13 @@ impl Workbench {
                             div()
                                 .overflow_hidden()
                                 .whitespace_nowrap()
-                                .child(name)
+                                .child(
+                                    div()
+                                        .when(self.is_unread(&worktree.path), |name| {
+                                            name.font_weight(FontWeight::BOLD)
+                                        })
+                                        .child(name),
+                                )
                                 .children(comment.map(|comment| div().text_xs().child(comment)))
                                 .children(
                                     self.usage

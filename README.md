@@ -113,6 +113,17 @@ command = ["my-agent", "--flag"]
 A tab and its workspace show what the agent does: ○ running, ● working, ? asking, ✓ done, ✗ failed. Every agent
 reports how it ended; Claude Code also reports the rest, through hooks that orcxide gives it for that run only.
 
+When an agent you are not looking at asks or ends, a notification says so (`notify-send`) and its tab and workspace
+are bold until you look. The machine does not sleep while an agent works (`systemd-inhibit`). A workspace can be muted
+with **⋯**. Settings:
+
+```toml
+[notifications]
+enabled = true
+keep_awake = true
+# sound = "/path/to/sound.oga"
+```
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

@@ -13,6 +13,28 @@ pub struct Config {
     pub font: FontConfig,
     pub cleanup: CleanupConfig,
     pub agents: AgentsConfig,
+    pub notifications: NotificationsConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct NotificationsConfig {
+    /// Say on the desktop that an agent asks or is done.
+    pub enabled: bool,
+    /// A sound file to play with it.
+    pub sound: Option<PathBuf>,
+    /// Do not sleep while an agent works.
+    pub keep_awake: bool,
+}
+
+impl Default for NotificationsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            sound: None,
+            keep_awake: true,
+        }
+    }
 }
 
 /// How the agents are started.

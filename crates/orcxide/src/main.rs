@@ -81,6 +81,7 @@ fn main() -> ExitCode {
                     let mut workbench = Workbench::new(options, backend, config.font, window, cx);
                     workbench.set_cleanup(config.cleanup, log, window, cx);
                     workbench.set_agents(config.agents);
+                    workbench.set_notifications(config.notifications);
                     workbench
                 })
             })
