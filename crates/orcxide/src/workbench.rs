@@ -776,7 +776,7 @@ impl Workbench {
         }
     }
 
-    fn tree(&self, node: &Node) -> AnyElement {
+    fn tree(&self, node: &Node, cx: &Context<Self>) -> AnyElement {
         match node {
             Node::Pane(id) => div()
                 .size_full()
@@ -786,19 +786,43 @@ impl Workbench {
                 id,
                 direction,
                 children,
+                sizes,
             } => {
+                let split = *id;
                 let group = match direction {
-                    Direction::Right => h_resizable(("split", *id)),
-                    Direction::Down => v_resizable(("split", *id)),
+                    Direction::Right => h_resizable(("split", split)),
+                    Direction::Down => v_resizable(("split", split)),
                 };
+                let workbench = cx.weak_entity();
                 group
-                    .children(
-                        children
+                    .on_resize(move |state, _, cx| {
+                        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                        let sizes: Vec<u32> = state
+                            .read(cx)
+                            .sizes()
                             .iter()
-                            .map(|child| resizable_panel().child(self.tree(child))),
-                    )
+                            .map(|size| size.as_f32().round() as u32)
+                            .collect();
+                        // The window is gone only when nothing is left to remember.
+                        let _ = workbench.update(cx, |this, _| this.resized(split, &sizes));
+                    })
+                    .children(children.iter().enumerate().map(|(at, child)| {
+                        let panel = resizable_panel().child(self.tree(child, cx));
+                        match sizes.get(at) {
+                            #[allow(clippy::cast_precision_loss)]
+                            Some(&size) => panel.size(px(size as f32)),
+                            None => panel,
+                        }
+                    }))
                     .into_any_element()
             }
+        }
+    }
+
+    fn resized(&mut self, split: Id, sizes: &[u32]) {
+        let tabs = &mut self.workspace_mut().tabs;
+        if tabs.iter_mut().any(|tab| tab.layout.resize(split, sizes)) {
+            self.remember();
         }
     }
 }
@@ -837,9 +861,9 @@ impl Render for Workbench {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shown = self.tab().map(|tab| {
             if tab.zoomed {
-                self.tree(&Node::Pane(tab.active))
+                self.tree(&Node::Pane(tab.active), cx)
             } else {
-                self.tree(&tab.layout)
+                self.tree(&tab.layout, cx)
             }
         });
         div()
