@@ -147,6 +147,7 @@ impl Setting {
 const VALUES: &[&str] = &[
     "font.family",
     "font.fallbacks",
+    "browser.program",
     "font.size",
     "font.line_height",
     "external_editor",

@@ -34,6 +34,15 @@ pub struct Config {
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
     pub computer: ComputerConfig,
+    pub browser: BrowserConfig,
+}
+
+/// The browser that `orcxide browser` drives.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BrowserConfig {
+    /// A Chromium; the one that is installed, without this.
+    pub program: Option<String>,
 }
 
 /// Whether `orcxide computer` may see and use the desktop.

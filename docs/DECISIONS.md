@@ -242,3 +242,14 @@ given the Noto Sans CJK faces as fallbacks, the one of the locale first (#235).
 `locales/<code>.json` holds one language each, with the English text as the key. Where Orca has the same English text,
 its translation is taken; the others were written by a coding agent and no speaker of the language has read them
 (#234). Texts with a count do not have plural forms.
+
+## Browser control (#163)
+
+`orcxide browser` drives a Chromium that it starts with a profile of its own, over the DevTools protocol on a port
+that only this machine reaches; the browser and profile of the user are not touched. What can be pressed or filled
+is numbered by a script in the page, and `click` and `fill` take that number.
+
+## Remote server (#141, #143)
+
+orcxide opens no port. Other machines are reached over SSH. A server that devices pair with, and a web client, wait
+for the permission to listen (#240).
