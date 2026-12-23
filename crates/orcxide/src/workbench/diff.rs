@@ -11,6 +11,7 @@ use orcxide_core::{
     source, stage, switch, unstage,
 };
 
+use super::draft::Draft;
 use super::{Overlay, Workbench};
 
 /// What is shown of the changes.
@@ -216,6 +217,22 @@ impl Workbench {
         .detach();
     }
 
+    /// Put a drafted commit message into its field.
+    pub(super) fn set_message(&self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(fields) = &self.diff.fields {
+            let text = text.to_owned();
+            fields
+                .message
+                .update(cx, |input, cx| input.set_value(text, window, cx));
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn message(&self, cx: &App) -> String {
+        let fields = self.diff.fields.as_ref();
+        fields.map_or_default(|f| f.message.read(cx).value().to_string())
+    }
+
     fn act_button(
         id: impl Into<ElementId>,
         name: impl Into<SharedString>,
@@ -286,6 +303,8 @@ impl Workbench {
                 Act::Commit { amend: true },
                 cx,
             ))
+            .child(Self::draft_button(Draft::Commit, "Draft message", cx))
+            .child(Self::draft_button(Draft::PullRequest, "Draft PR", cx))
             .child(Self::act_button("pull", "Pull", Act::Pull, cx))
             .child(Self::act_button("push", "Push", Act::Push, cx));
         let conflicts = (!source.conflicts.is_empty())

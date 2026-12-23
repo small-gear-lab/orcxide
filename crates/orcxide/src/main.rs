@@ -177,6 +177,7 @@ fn main() -> ExitCode {
                     workbench.set_notifications(config.notifications);
                     workbench.set_external_editor(config.external_editor);
                     workbench.set_formatters(config.formatters);
+                    workbench.set_drafts(config.drafts);
                     workbench
                 })
             })

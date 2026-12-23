@@ -75,6 +75,68 @@ pub fn source(directory: &Path) -> Result<Source, Error> {
     Ok(source)
 }
 
+/// The most of a change that is handed to whoever writes about it, in bytes.
+const CHANGE: usize = 100 * 1024;
+
+fn shortened(mut text: String) -> String {
+    if text.len() > CHANGE {
+        let mut end = CHANGE;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+        text.push_str("\n[the rest is left out]\n");
+    }
+    text
+}
+
+/// What is staged, as a patch.
+///
+/// # Errors
+///
+/// When `git` fails, or nothing is staged.
+pub fn staged_change(directory: &Path) -> Result<String, Error> {
+    let arguments = [
+        "diff",
+        "--cached",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+    ];
+    let change = git::run_lossy(directory, &arguments)?;
+    if change.is_empty() {
+        return Err(Error::Invalid("stage something first".to_owned()));
+    }
+    Ok(shortened(change))
+}
+
+/// The commits of the branch since it left `base`, and their patch.
+///
+/// # Errors
+///
+/// When `git` fails, or the branch has no commit of its own.
+pub fn branch_change(directory: &Path, base: &str) -> Result<String, Error> {
+    if base.starts_with('-') {
+        return Err(Error::Invalid(format!("{base:?} is not a branch name")));
+    }
+    let range = format!("{base}..HEAD");
+    let log = git::run_lossy(directory, &["log", "--format=%s%n%n%b", &range, "--"])?;
+    if log.trim().is_empty() {
+        return Err(Error::Invalid(format!("there is no commit since {base}")));
+    }
+    let since = format!("{base}...HEAD");
+    let arguments = [
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        &since,
+        "--",
+    ];
+    let change = git::run_lossy(directory, &arguments)?;
+    Ok(shortened(format!("Commits:\n{log}\nChange:\n{change}")))
+}
+
 /// A path as git reports it: from the top, and nothing in it is a pattern.
 fn literal(path: &str) -> String {
     format!(":(top,literal){path}")
@@ -209,6 +271,14 @@ mod tests {
         assert_eq!(source(&work).expect("source").apart, Some((1, 1)));
 
         switch(&work, "next", true).expect("new branch");
+        assert!(staged_change(&work).is_err());
+        assert!(branch_change(&work, "main").is_err());
+        fs::write(work.join("other"), "2\n").expect("write");
+        stage(&work, "other").expect("stage");
+        assert!(staged_change(&work).expect("change").contains("+2"));
+        commit(&work, "two", false).expect("commit");
+        let change = branch_change(&work, "main").expect("change");
+        assert!(change.contains("two") && change.contains("+2"), "{change}");
         let found = source(&work).expect("source");
         assert_eq!(found.branch.as_deref(), Some("next"));
         assert_eq!(found.branches, ["main", "next"]);
