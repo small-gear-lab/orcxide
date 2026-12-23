@@ -952,3 +952,68 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     wait_for(&view, "heard an answer", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-changes-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let git = |arguments: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(arguments)
+            .current_dir(&root)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .status();
+        assert!(done.is_ok_and(|status| status.success()), "{arguments:?}");
+    };
+    git(&["init", "-q"]);
+    std::fs::write(root.join("a"), "old\n").expect("write");
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "one"]);
+    std::fs::write(root.join("a"), "new\n").expect("write");
+    std::fs::write(root.join("b"), "added\n").expect("write");
+
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let shown = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let lines = workbench.diff.lines.iter().map(|l| l.text.clone());
+            (workbench.diff.files.len(), lines.collect::<Vec<_>>())
+        })
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_diff(window, cx));
+    });
+    let (files, lines) = shown(cx);
+    assert_eq!(files, 2);
+    assert_eq!(lines[1..], ["old", "new"]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_file("b".to_owned(), window, cx);
+        });
+    });
+    assert_eq!(shown(cx).1, ["added"]);
+    cx.simulate_keystrokes("ctrl-shift-g");
+    assert!(cx.read_entity(&view, |workbench, _| workbench.overlay.is_none()));
+    let _ = std::fs::remove_dir_all(&root);
+}

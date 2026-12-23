@@ -1,0 +1,297 @@
+//! What was changed in a workspace.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::git::{self, Error};
+
+/// The tree without files, to compare with where there is no commit yet.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+/// How many lines of the diff of one file are given.
+const LINES: usize = 5000;
+/// The largest new file that is shown, in bytes.
+const NEW_FILE: u64 = 1024 * 1024;
+
+/// What the files are compared with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Scope {
+    /// The last commit.
+    #[default]
+    Uncommitted,
+    /// Where the branch left the one it was made from.
+    Branch,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangedFile {
+    /// From the top of the workspace.
+    pub path: String,
+    /// `A`, `M`, `D` or `?` for a file git does not know yet.
+    pub status: char,
+    /// Absent for a file that is not text.
+    pub lines: Option<(usize, usize)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineKind {
+    /// Where a changed part starts.
+    Part,
+    Same,
+    Added,
+    Removed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiffLine {
+    pub kind: LineKind,
+    pub old: Option<u32>,
+    pub new: Option<u32>,
+    pub text: String,
+}
+
+fn top(directory: &Path) -> Result<PathBuf, Error> {
+    let top = git::run(directory, &["rev-parse", "--show-toplevel"])?;
+    Ok(PathBuf::from(top.trim_end_matches('\n')))
+}
+
+/// The branch of the remote's default, or else that of the main worktree.
+fn base_branch(top: &Path) -> Result<String, Error> {
+    let remote = [
+        "symbolic-ref",
+        "--quiet",
+        "--short",
+        "refs/remotes/origin/HEAD",
+    ];
+    if let Ok(found) = git::run(top, &remote) {
+        return Ok(found.trim().to_owned());
+    }
+    let worktrees = git::run(top, &["worktree", "list", "--porcelain"])?;
+    Ok(worktrees
+        .split("\n\n")
+        .next()
+        .and_then(|main| main.lines().find_map(|l| l.strip_prefix("branch ")))
+        .unwrap_or("HEAD")
+        .to_owned())
+}
+
+fn against(top: &Path, scope: Scope) -> Result<String, Error> {
+    if git::run(top, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_err() {
+        return Ok(EMPTY_TREE.to_owned());
+    }
+    match scope {
+        Scope::Uncommitted => Ok("HEAD".to_owned()),
+        Scope::Branch => {
+            let base = base_branch(top)?;
+            let left = git::run(top, &["merge-base", &base, "HEAD"])?;
+            Ok(left.trim().to_owned())
+        }
+    }
+}
+
+/// Run `git diff` without the programs a repository may set up to show differences.
+fn diff(top: &Path, arguments: &[&str]) -> Result<String, Error> {
+    let fixed = [
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+    ];
+    git::run_lossy(top, &[&fixed, arguments].concat())
+}
+
+/// The files that differ, by path.
+///
+/// # Errors
+///
+/// When `git` fails, as it does outside of a repository.
+pub fn changed_files(directory: &Path, scope: Scope) -> Result<Vec<ChangedFile>, Error> {
+    let top = top(directory)?;
+    let base = against(&top, scope)?;
+    let statuses = diff(&top, &["--name-status", "-z", &base, "--"])?;
+    let counts = diff(&top, &["--numstat", "-z", &base, "--"])?;
+    let lines_of = |path: &str| {
+        counts.split('\0').find_map(|record| {
+            let mut fields = record.splitn(3, '\t');
+            let (added, removed) = (fields.next()?, fields.next()?);
+            (fields.next()? == path).then(|| added.parse().ok().zip(removed.parse().ok()))?
+        })
+    };
+    let mut files = Vec::new();
+    let mut fields = statuses.split('\0');
+    while let (Some(status), Some(path)) = (fields.next(), fields.next()) {
+        files.push(ChangedFile {
+            path: path.to_owned(),
+            status: status.chars().next().unwrap_or('M'),
+            lines: lines_of(path),
+        });
+    }
+    let new = git::run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    for path in new.split('\0').filter(|p| !p.is_empty()) {
+        files.push(ChangedFile {
+            path: path.to_owned(),
+            status: '?',
+            lines: text_of(&top.join(path)).map(|text| (text.lines().count(), 0)),
+        });
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
+}
+
+/// The content of a file that is small enough and text.
+fn text_of(file: &Path) -> Option<String> {
+    let metadata = fs::symlink_metadata(file).ok()?;
+    if !metadata.is_file() || metadata.len() > NEW_FILE {
+        return None;
+    }
+    let text = String::from_utf8(fs::read(file).ok()?).ok()?;
+    (!text.contains('\0')).then_some(text)
+}
+
+/// The changed parts of one file; nothing for a file that is not text.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn file_diff(
+    directory: &Path,
+    scope: Scope,
+    file: &ChangedFile,
+) -> Result<Vec<DiffLine>, Error> {
+    let top = top(directory)?;
+    if file.status == '?' {
+        let text = text_of(&top.join(&file.path)).unwrap_or_default();
+        return Ok((1..)
+            .zip(text.lines().take(LINES))
+            .map(|(number, line)| DiffLine {
+                kind: LineKind::Added,
+                old: None,
+                new: Some(number),
+                text: line.to_owned(),
+            })
+            .collect());
+    }
+    let base = against(&top, scope)?;
+    let path = format!(":(literal){}", file.path);
+    Ok(parse(&diff(&top, &["--unified=3", &base, "--", &path])?))
+}
+
+/// The line numbers at which a part starts, from `@@ -old,n +new,n @@`.
+fn starts(header: &str) -> Option<(u32, u32)> {
+    let mut words = header.split(' ').skip(1);
+    let number = |word: &str| word.get(1..)?.split(',').next()?.parse().ok();
+    Some((number(words.next()?)?, number(words.next()?)?))
+}
+
+fn parse(diff: &str) -> Vec<DiffLine> {
+    let mut lines = Vec::new();
+    let (mut old, mut new) = (0, 0);
+    let mut inside = false;
+    for line in diff.lines() {
+        if lines.len() == LINES {
+            break;
+        }
+        if line.starts_with("@@ ") {
+            let Some(found) = starts(line) else {
+                continue;
+            };
+            (old, new) = found;
+            inside = true;
+            lines.push(DiffLine {
+                kind: LineKind::Part,
+                old: None,
+                new: None,
+                text: line.to_owned(),
+            });
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        let mut rest = line.chars();
+        let kind = match rest.next() {
+            Some('+') => LineKind::Added,
+            Some('-') => LineKind::Removed,
+            Some(' ') => LineKind::Same,
+            // `\ No newline at end of file`.
+            _ => continue,
+        };
+        let number = |count: &mut u32| {
+            *count += 1;
+            *count - 1
+        };
+        lines.push(DiffLine {
+            kind,
+            old: (kind != LineKind::Added).then(|| number(&mut old)),
+            new: (kind != LineKind::Removed).then(|| number(&mut new)),
+            text: rest.as_str().to_owned(),
+        });
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changes_are_listed_and_read_with_their_line_numbers() {
+        let root = std::env::temp_dir().join(format!("orcxide-diff-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("directory");
+        let run = |arguments: &[&str]| {
+            let fixed = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            git::run(&root, &[&fixed, arguments].concat()).expect("git")
+        };
+        run(&["init", "-q", "-b", "main"]);
+        fs::write(root.join("a"), "1\n2\n3\n").expect("write");
+        fs::write(root.join("gone"), "x\n").expect("write");
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "one"]);
+        run(&["switch", "-qc", "work"]);
+        fs::write(root.join("done"), "d\n").expect("write");
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "two"]);
+        fs::write(root.join("a"), "1\ntwo\n3\n").expect("write");
+        fs::remove_file(root.join("gone")).expect("remove");
+        fs::write(root.join("new"), "n\n").expect("write");
+
+        let files = changed_files(&root, Scope::Uncommitted).expect("files");
+        let told: Vec<_> = files.iter().map(|f| (f.status, f.path.as_str())).collect();
+        assert_eq!(told, [('M', "a"), ('D', "gone"), ('?', "new")]);
+        assert_eq!(files[0].lines, Some((1, 1)));
+        let lines = file_diff(&root, Scope::Uncommitted, &files[0]).expect("diff");
+        let numbers: Vec<_> = lines.iter().map(|l| (l.kind, l.old, l.new)).collect();
+        assert_eq!(
+            numbers[1..],
+            [
+                (LineKind::Same, Some(1), Some(1)),
+                (LineKind::Removed, Some(2), None),
+                (LineKind::Added, None, Some(2)),
+                (LineKind::Same, Some(3), Some(3)),
+            ]
+        );
+        assert_eq!(
+            file_diff(&root, Scope::Uncommitted, &files[2]).expect("new")[0].text,
+            "n"
+        );
+
+        // A worktree made from the branch of the main one: what it committed counts against the branch only.
+        let other = root.join(".git/other");
+        let path = other.to_str().expect("path");
+        run(&["worktree", "add", "-q", "-b", "feature", path]);
+        fs::write(other.join("f"), "f\n").expect("write");
+        let inside = |arguments: &[&str]| {
+            let fixed = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            git::run(&other, &[&fixed, arguments].concat()).expect("git")
+        };
+        inside(&["add", "-A"]);
+        inside(&["commit", "-qm", "three"]);
+        assert_eq!(
+            changed_files(&other, Scope::Uncommitted).expect("files"),
+            []
+        );
+        let branch = changed_files(&other, Scope::Branch).expect("files");
+        assert_eq!((branch.len(), branch[0].path.as_str()), (1, "f"));
+        let _ = fs::remove_dir_all(&root);
+    }
+}

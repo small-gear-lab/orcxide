@@ -43,6 +43,16 @@ const REDIRECTIONS: [&str; 5] = [
 
 /// Run `git` in a directory and return what it printed.
 pub fn run(directory: &Path, arguments: &[&str]) -> Result<String, Error> {
+    String::from_utf8(output_of(directory, arguments)?)
+        .map_err(|_| Error::Invalid("git printed something that is not UTF-8".to_owned()))
+}
+
+/// The same for what holds the content of files, which may be in any encoding.
+pub fn run_lossy(directory: &Path, arguments: &[&str]) -> Result<String, Error> {
+    Ok(String::from_utf8_lossy(&output_of(directory, arguments)?).into_owned())
+}
+
+fn output_of(directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
     let mut command = Command::new("git");
     command
         .args(arguments)
@@ -55,8 +65,7 @@ pub fn run(directory: &Path, arguments: &[&str]) -> Result<String, Error> {
     }
     let output = command.output()?;
     if output.status.success() {
-        return String::from_utf8(output.stdout)
-            .map_err(|_| Error::Invalid("git printed something that is not UTF-8".to_owned()));
+        return Ok(output.stdout);
     }
     Err(Error::Git(
         String::from_utf8_lossy(&output.stderr).trim().to_owned(),
