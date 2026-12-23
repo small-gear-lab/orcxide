@@ -769,6 +769,31 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn a_session_of_opencode_2_is_resumed_by_the_program_named_opencode(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-oc2-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let program = root.join("opencode");
+    std::fs::write(
+        &program,
+        "#!/bin/sh\n[ \"$1\" = --version ] && echo 2.6.7 && exit\necho \"resumed $*\"\n",
+    )
+    .expect("write");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.clone().into_os_string());
+            assert!(workbench.resume("opencode2", "ses_1", None, window, cx));
+        });
+    });
+    wait_for(&view, "resumed --session ses_1 --standalone", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt as _;
 

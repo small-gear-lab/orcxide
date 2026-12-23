@@ -118,11 +118,13 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(mut launch) = self
-            .launches()
-            .into_iter()
-            .find(|l| l.key.as_deref() == Some(agent))
-        else {
+        let launches = self.launches();
+        let keyed = |key: &str| launches.iter().find(|l| l.key.as_deref() == Some(key));
+        // OpenCode 2 is mostly installed under the name of OpenCode.
+        let found = keyed(agent).or_else(|| {
+            keyed("opencode").filter(|l| agent == "opencode2" && crate::opencode::is_2(&l.program))
+        });
+        let Some(mut launch) = found.cloned() else {
             self.sidebar.report(format!("{agent} is not installed"));
             cx.notify();
             return false;
