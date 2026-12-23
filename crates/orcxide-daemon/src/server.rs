@@ -46,6 +46,15 @@ const fn size(size: TerminalSize) -> Size {
     }
 }
 
+const fn terminal_size(size: Size) -> TerminalSize {
+    TerminalSize {
+        columns: size.columns,
+        rows: size.rows,
+        cell_width: size.cell_width,
+        cell_height: size.cell_height,
+    }
+}
+
 /// A client that is gone cannot be answered, and needs no answer.
 fn answer(outbox: &Outbox, message: &ServerMessage) {
     let _ = outbox.send(Frame::message(message));
@@ -106,6 +115,8 @@ impl State {
             } => {
                 if let Some(entry) = locked(&self.sessions).get_mut(&session) {
                     entry.session.resize(size(wanted));
+                    let now = terminal_size(entry.session.size());
+                    locked(&entry.log).resized(now);
                 }
             }
             ClientMessage::Close { session } => {
@@ -115,17 +126,9 @@ impl State {
             ClientMessage::List { request } => {
                 let sessions = locked(&self.sessions)
                     .iter()
-                    .map(|(id, entry)| {
-                        let size = entry.session.size();
-                        SessionInfo {
-                            session: *id,
-                            size: TerminalSize {
-                                columns: size.columns,
-                                rows: size.rows,
-                                cell_width: size.cell_width,
-                                cell_height: size.cell_height,
-                            },
-                        }
+                    .map(|(id, entry)| SessionInfo {
+                        session: *id,
+                        size: terminal_size(entry.session.size()),
                     })
                     .collect();
                 answer(outbox, &ServerMessage::Sessions { request, sessions });
@@ -235,6 +238,7 @@ impl State {
     ) {
         let id = self.last_session.fetch_add(1, Ordering::Relaxed) + 1;
         let log = Arc::new(Mutex::new(Log::default()));
+        locked(&log).resized(terminal_size(size));
         let tap = log.clone();
         let spawned = Session::spawn_with_output(options, size, move |bytes| {
             locked(&tap).output(id, bytes);
@@ -297,31 +301,33 @@ impl State {
             answer(outbox, &ServerMessage::Refused { request, reason });
             return;
         };
-        let size = entry.session.size();
+        let size = terminal_size(entry.session.size());
         // Asked before the log is locked: the output takes the screen first and the log second.
         let modes = entry.session.restoring_sequences();
         let mut log = locked(&entry.log);
-        let (kept, cut) = log.kept();
+        let (mut kept, cut) = log.kept();
+        let (first, later) = log.sizes();
         answer(
             outbox,
             &ServerMessage::Attached {
                 request,
                 session,
-                size: TerminalSize {
-                    columns: size.columns,
-                    rows: size.rows,
-                    cell_width: size.cell_width,
-                    cell_height: size.cell_height,
-                },
+                size: first.unwrap_or(size),
             },
         );
         // What set up the modes may be in what was cut off.
-        let replay = if cut {
-            [modes.before, kept, modes.after].concat()
-        } else {
-            kept
-        };
-        let _ = outbox.send(Frame::Output(session, replay));
+        let mut prefix = if cut { modes.before } else { Vec::new() };
+        let mut sent = 0;
+        for (at, size) in later {
+            let at = at.min(kept.len());
+            let part = [std::mem::take(&mut prefix), kept[sent..at].to_vec()].concat();
+            let _ = outbox.send(Frame::Output(session, part));
+            answer(outbox, &ServerMessage::Resized { session, size });
+            sent = at;
+        }
+        kept.drain(..sent);
+        let after = if cut { modes.after } else { Vec::new() };
+        let _ = outbox.send(Frame::Output(session, [prefix, kept, after].concat()));
         answer(outbox, &ServerMessage::Replayed { session });
         log.subscribe(client, outbox.clone());
     }

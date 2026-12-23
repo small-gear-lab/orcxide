@@ -143,6 +143,45 @@ fn a_session_lives_on_and_its_screen_comes_back() {
 }
 
 #[test]
+fn what_is_replayed_comes_with_the_sizes_it_was_written_for() {
+    let daemon = Daemon::start("sizes");
+    let mut first = daemon.client();
+    let session = first.spawn("echo before; read line; echo after; sleep 30");
+    first.output_until("before");
+    let wider = TerminalSize {
+        columns: SIZE.columns + 20,
+        ..SIZE
+    };
+    first.send(&ClientMessage::Resize {
+        session,
+        size: wider,
+    });
+    first.input(session, "go\r");
+    first.output_until("after");
+
+    let mut second = daemon.client();
+    second.send(&ClientMessage::Attach {
+        request: 2,
+        session,
+    });
+    assert!(matches!(
+        second.message(),
+        ServerMessage::Attached { size, .. } if size == SIZE
+    ));
+    // What was written before the change, then the change, then the rest.
+    second.output_until("before");
+    assert_eq!(
+        second.message(),
+        ServerMessage::Resized {
+            session,
+            size: wider
+        }
+    );
+    second.output_until("after");
+    assert_eq!(second.message(), ServerMessage::Replayed { session });
+}
+
+#[test]
 fn the_end_of_a_process_is_told_and_the_session_is_gone() {
     let daemon = Daemon::start("end");
     let mut client = daemon.client();

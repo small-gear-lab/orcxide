@@ -150,6 +150,11 @@ pub enum ServerMessage {
         request: u64,
         path: PathBuf,
     },
+    /// In a replay: what follows was written for this size.
+    Resized {
+        session: SessionId,
+        size: TerminalSize,
+    },
     /// The process ended, and all its output was sent.
     Exited {
         session: SessionId,
