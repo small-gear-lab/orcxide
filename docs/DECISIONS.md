@@ -148,3 +148,10 @@ what uses it. With several windows the one opened last is asked.
 `vim = true` turns them on in the built-in editor. What a key does to the text is in `vim.rs`, apart from the window;
 the window hears the keys before the editor does. Only what #214 names is there, with `a`, `A`, `o` and `u`: no
 counts, no visual mode, no other commands after `:` than `:w`. A file is closed as without them.
+
+## Linear and Jira
+
+As for the other forges, a token is read from the environment (`ORCXIDE_LINEAR_API_KEY`; `ORCXIDE_JIRA_URL`,
+`ORCXIDE_JIRA_EMAIL`, `ORCXIDE_JIRA_API_TOKEN`) and stored nowhere. Only the open issues assigned to the user are
+listed, 50 of each. The window lists them, moves them and makes a workspace; comments and titles are changed from
+the command line.

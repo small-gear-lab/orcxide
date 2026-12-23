@@ -290,6 +290,17 @@ these. A token is read from the environment (of the window, or of the shell) and
 | Gitea | `ORCXIDE_GITEA_URL` (the address of the server) and `ORCXIDE_GITEA_TOKEN` |
 | Azure DevOps | `ORCXIDE_AZURE_DEVOPS_TOKEN` (or `..._ACCESS_TOKEN`); `ORCXIDE_AZURE_DEVOPS_URL` for a server of your own |
 
+## Linear and Jira
+
+`orcxide tracker list` and Ctrl+Shift+U show the open issues assigned to you. The window can move one to another
+state and make a workspace for it; `orcxide tracker comment` and `title` change the rest. Tokens are read from the
+environment and stored nowhere; `curl` is needed.
+
+| Tracker | Variables |
+| --- | --- |
+| Linear | `ORCXIDE_LINEAR_API_KEY` |
+| Jira | `ORCXIDE_JIRA_URL` (as `https://you.atlassian.net`), `ORCXIDE_JIRA_EMAIL` and `ORCXIDE_JIRA_API_TOKEN` |
+
 ## Language
 
 `language = "ja"` shows the text of the window in Japanese; `"en"` is the default. What programs, git and the hosts say

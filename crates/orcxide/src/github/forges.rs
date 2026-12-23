@@ -47,14 +47,14 @@ fn parts(address: &str) -> Option<(String, Vec<&str>)> {
 }
 
 /// The host of an address of the web, without the port.
-fn host_of(url: &str) -> Option<String> {
+pub(super) fn host_of(url: &str) -> Option<String> {
     let rest = url.split_once("://")?.1;
     let authority = rest.split('/').next()?.rsplit('@').next()?;
     Some(authority.split(':').next()?.to_ascii_lowercase())
 }
 
 /// `user:secret` as the `Basic` authorization of HTTP has it.
-fn basic(user: &str, secret: &str) -> String {
+pub(super) fn basic(user: &str, secret: &str) -> String {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut said = String::from("Basic ");
     for chunk in format!("{user}:{secret}").as_bytes().chunks(3) {
@@ -180,7 +180,7 @@ fn question(address: &str, env: Env) -> Option<(Forge, Result<Question, String>)
 }
 
 /// `value` inside quotes of a configuration of `curl`.
-fn quoted(value: &str) -> Result<String, String> {
+pub(super) fn quoted(value: &str) -> Result<String, String> {
     if value.chars().any(char::is_control) {
         return Err("a token or an address has a control character".to_owned());
     }

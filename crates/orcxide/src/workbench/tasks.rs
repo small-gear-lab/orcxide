@@ -12,6 +12,7 @@ use orcxide_core::NewWorktree;
 use super::{Overlay, Workbench};
 use crate::backend::Change;
 use crate::github::items::{Act, Item, Kind, act, feedback, fetch_pull, list};
+use crate::github::trackers::{self, Ticket};
 
 /// The list that is shown.
 #[derive(Default)]
@@ -21,6 +22,19 @@ pub(super) struct Tasks {
     pub(super) said: Option<SharedString>,
     /// What is done when its button is pressed once more.
     pub(super) asked: Option<(u64, Act)>,
+    /// Issues of Linear and Jira, which are not of one repository.
+    pub(super) tickets: Vec<Ticket>,
+    pub(super) tickets_said: Option<SharedString>,
+    /// The issue that is being moved, and the states it can be moved to.
+    pub(super) moving: Option<(usize, Vec<String>)>,
+}
+
+fn environment(name: &str) -> Option<String> {
+    // In tests no tracker of whoever runs them is asked.
+    if cfg!(test) {
+        return None;
+    }
+    std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
 impl Workbench {
@@ -42,8 +56,9 @@ impl Workbench {
             repository: Some(directory.clone()),
             items: Vec::new(),
             said: Some(tr("Asking…").into()),
-            asked: None,
+            ..Tasks::default()
         };
+        Self::ask_trackers(window, cx);
         let asking = cx.background_spawn({
             let directory = directory.clone();
             async move { list(&directory) }
@@ -66,6 +81,135 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    fn ask_trackers(window: &Window, cx: &Context<Self>) {
+        let asking = cx.background_spawn(async { trackers::list(&environment) });
+        cx.spawn_in(window, async move |this, cx| {
+            let (tickets, errors) = asking.await;
+            let _ = this.update(cx, |this, cx| {
+                this.tasks.tickets = tickets;
+                this.tasks.tickets_said = (!errors.is_empty()).then(|| errors.join("\n").into());
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Ask where an issue can be moved to.
+    fn offer_states(&self, index: usize, window: &Window, cx: &Context<Self>) {
+        let Some(ticket) = self.tasks.tickets.get(index).cloned() else {
+            return;
+        };
+        let asking = cx.background_spawn(async move {
+            trackers::states(ticket.tracker, &ticket.key, &environment)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = asking.await;
+            let _ = this.update(cx, |this, cx| {
+                match found {
+                    Ok(states) => this.tasks.moving = Some((index, states)),
+                    Err(error) => this.tasks.tickets_said = Some(error.into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn move_ticket(&mut self, index: usize, state: String, window: &Window, cx: &Context<Self>) {
+        self.tasks.moving = None;
+        let Some(ticket) = self.tasks.tickets.get(index).cloned() else {
+            return;
+        };
+        let moving = cx.background_spawn(async move {
+            let wanted = trackers::Change::State(&state);
+            trackers::change(ticket.tracker, &ticket.key, wanted, &environment)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let done = moving.await;
+            let _ = this.update_in(cx, |this, window, cx| match done {
+                Ok(()) => Self::ask_trackers(window, cx),
+                Err(error) => {
+                    this.tasks.tickets_said = Some(error.into());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Make a worktree for an issue of a tracker in the repository that is shown.
+    fn work_on_ticket(&mut self, index: usize, window: &Window, cx: &mut Context<Self>) {
+        let Some(ticket) = self.tasks.tickets.get(index).cloned() else {
+            return;
+        };
+        let Some(repository) = self.sidebar.repository_of(self.tasks.repository.as_ref()) else {
+            self.tasks.said = Some(tr("Add this repository to orcxide first").into());
+            cx.notify();
+            return;
+        };
+        let change = Change::Create {
+            repository: repository.clone(),
+            wanted: NewWorktree {
+                name: ticket.workspace_name(),
+                ..NewWorktree::default()
+            },
+        };
+        self.change(change, window, cx, |this, result, window, cx| {
+            if let Ok(path) = result {
+                this.overlay = None;
+                this.start_worktree(repository, path, None, window, cx);
+            }
+        });
+    }
+
+    fn ticket_row(&self, index: usize, ticket: &Ticket, cx: &Context<Self>) -> Div {
+        let button = |id: (&'static str, usize), label: SharedString| {
+            div().id(id).px_2().cursor_pointer().child(label)
+        };
+        let url = ticket.url.clone();
+        let row = div()
+            .flex()
+            .gap_3()
+            .whitespace_nowrap()
+            .child(div().opacity(0.6).child(ticket.key.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ticket.title.clone()),
+            )
+            .child(ticket.state.clone())
+            .child(
+                button(("ticket-open", index), tr("Open").into())
+                    .on_click(move |_, _, cx| cx.open_url(&url)),
+            )
+            .child(
+                button(("ticket-work", index), tr("Workspace").into()).on_click(
+                    cx.listener(move |this, _, window, cx| this.work_on_ticket(index, window, cx)),
+                ),
+            )
+            .child(button(("ticket-move", index), tr("Move").into()).on_click(
+                cx.listener(move |this, _, window, cx| this.offer_states(index, window, cx)),
+            ));
+        let states = self.tasks.moving.as_ref().filter(|(at, _)| *at == index);
+        let states = states.map(|(_, states)| {
+            div()
+                .flex()
+                .flex_wrap()
+                .pl_4()
+                .children(states.iter().enumerate().map(|(n, state)| {
+                    let state = state.clone();
+                    button(("ticket-state", n), state.clone().into()).on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.move_ticket(index, state.clone(), window, cx);
+                        },
+                    ))
+                }))
+        });
+        div().flex().flex_col().child(row).children(states)
     }
 
     /// Make a worktree for an item; that of a pull request starts from its commits.
@@ -222,6 +366,12 @@ impl Workbench {
             .iter()
             .enumerate()
             .map(|(index, item)| self.task_row(index, item, cx));
+        let tickets = self
+            .tasks
+            .tickets
+            .iter()
+            .enumerate()
+            .map(|(index, ticket)| self.ticket_row(index, ticket, cx));
         div()
             .id("tasks")
             .track_focus(&self.overlay_focus)
@@ -238,7 +388,9 @@ impl Workbench {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .children(rows),
+                    .children(rows)
+                    .children(self.tasks.tickets_said.clone())
+                    .children(tickets),
             )
             .into_any_element()
     }

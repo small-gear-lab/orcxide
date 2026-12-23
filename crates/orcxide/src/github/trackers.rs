@@ -1,0 +1,491 @@
+//! Issues of Linear and Jira assigned to the user. As with [`super::forges`], a token is read from the environment
+//! and kept nowhere, and `curl` is given it on its standard input.
+
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::process::{Command, Stdio};
+
+use serde_json::{Value, json};
+
+use super::forges::{Env, basic, host_of, quoted};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tracker {
+    Linear,
+    Jira,
+}
+
+impl Tracker {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Linear => "linear",
+            Self::Jira => "jira",
+        }
+    }
+
+    pub fn of(name: &str) -> Result<Self, String> {
+        match name {
+            "linear" => Ok(Self::Linear),
+            "jira" => Ok(Self::Jira),
+            _ => Err(format!("{name}: the trackers are linear and jira")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ticket {
+    pub tracker: Tracker,
+    /// As `ENG-12`.
+    pub key: String,
+    pub title: String,
+    pub url: String,
+    pub state: String,
+}
+
+impl Ticket {
+    /// What a workspace for it is called.
+    pub fn workspace_name(&self) -> String {
+        let words: Vec<&str> = self.title.split_whitespace().take(6).collect();
+        format!("{} {}", self.key, words.join(" "))
+    }
+}
+
+/// What can be changed about an issue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change<'a> {
+    /// The name of the state to move it to.
+    State(&'a str),
+    Comment(&'a str),
+    Title(&'a str),
+}
+
+/// Where a tracker is, and the `Authorization` that goes only there.
+struct Service {
+    base: String,
+    authorization: String,
+}
+
+fn service(tracker: Tracker, env: Env) -> Option<Result<Service, String>> {
+    match tracker {
+        Tracker::Linear => {
+            let authorization = env("ORCXIDE_LINEAR_API_KEY")?;
+            let base = env("ORCXIDE_LINEAR_API_URL")
+                .unwrap_or_else(|| "https://api.linear.app/graphql".to_owned());
+            Some(Ok(Service {
+                base,
+                authorization,
+            }))
+        }
+        Tracker::Jira => {
+            let token = env("ORCXIDE_JIRA_API_TOKEN")?;
+            let url = env("ORCXIDE_JIRA_URL").filter(|url| host_of(url).is_some());
+            let (Some(url), Some(email)) = (url, env("ORCXIDE_JIRA_EMAIL")) else {
+                return Some(Err("Jira: set ORCXIDE_JIRA_URL and ORCXIDE_JIRA_EMAIL \
+                    as well as ORCXIDE_JIRA_API_TOKEN"
+                    .to_owned()));
+            };
+            Some(Ok(Service {
+                base: url.trim_end_matches('/').to_owned(),
+                authorization: basic(&email, &token),
+            }))
+        }
+    }
+}
+
+fn configured(tracker: Tracker, env: Env) -> Result<Service, String> {
+    service(tracker, env).unwrap_or_else(|| {
+        Err(match tracker {
+            Tracker::Linear => "Linear: set ORCXIDE_LINEAR_API_KEY",
+            Tracker::Jira => {
+                "Jira: set ORCXIDE_JIRA_URL, ORCXIDE_JIRA_EMAIL and ORCXIDE_JIRA_API_TOKEN"
+            }
+        }
+        .to_owned())
+    })
+}
+
+/// Ask with `method`; an empty answer, as of a change in Jira, is `null`.
+fn ask(service: &Service, method: &str, url: &str, body: Option<&Value>) -> Result<Value, String> {
+    let mut config = format!(
+        "url = \"{}\"\nrequest = \"{method}\"\nheader = \"Authorization: {}\"\nheader = \"Accept: application/json\"\n",
+        quoted(url)?,
+        quoted(&service.authorization)?
+    );
+    if let Some(body) = body {
+        // JSON as written has no control characters.
+        config.push_str("header = \"Content-Type: application/json\"\n");
+        let _ = writeln!(config, "data-raw = \"{}\"", quoted(&body.to_string())?);
+    }
+    let failed = |error: std::io::Error| format!("curl: {error}");
+    let mut curl = Command::new("curl")
+        .args(["-q", "--silent", "--show-error", "--fail", "--globoff"])
+        .args([
+            "--max-time",
+            "20",
+            "--proto",
+            "=http,https",
+            "--config",
+            "-",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(failed)?;
+    if let Some(mut input) = curl.stdin.take() {
+        input.write_all(config.as_bytes()).map_err(failed)?;
+    }
+    let output = curl.wait_with_output().map_err(failed)?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    if output.stdout.is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_slice(&output.stdout).map_err(|_| "the answer is not JSON".to_owned())
+}
+
+/// A question to Linear, and what it answers under `data`.
+fn graphql(service: &Service, query: &str, variables: &Value) -> Result<Value, String> {
+    let body = json!({ "query": query, "variables": variables });
+    let mut answer = ask(service, "POST", &service.base, Some(&body))?;
+    if let Some(error) = answer["errors"][0]["message"].as_str() {
+        return Err(format!("Linear: {error}"));
+    }
+    Ok(answer["data"].take())
+}
+
+/// A key is put into the address that is asked.
+fn checked(key: &str) -> Result<&str, String> {
+    let fits = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    fits.then_some(key)
+        .ok_or_else(|| format!("{key}: not the key of an issue"))
+}
+
+fn text<'a>(value: &'a Value, what: &str) -> Result<&'a str, String> {
+    value
+        .as_str()
+        .ok_or_else(|| format!("the answer has no {what}"))
+}
+
+/// The open issues of the user in one tracker.
+fn open(tracker: Tracker, service: &Service) -> Result<Vec<Ticket>, String> {
+    let found = match tracker {
+        Tracker::Linear => graphql(
+            service,
+            "query { viewer { assignedIssues(first: 50, filter: {state: {type: {nin: [\"completed\", \"canceled\"]}}}) \
+             { nodes { identifier title url state { name } } } } }",
+            &json!({}),
+        )?["viewer"]["assignedIssues"]["nodes"]
+            .take(),
+        Tracker::Jira => {
+            let url = format!(
+                "{}/rest/api/3/search/jql?jql=assignee%3DcurrentUser()%20AND%20statusCategory!%3DDone\
+                 &fields=summary,status&maxResults=50",
+                service.base
+            );
+            ask(service, "GET", &url, None)?["issues"].take()
+        }
+    };
+    let found = found.as_array().ok_or("the answer has no list of issues")?;
+    Ok(found
+        .iter()
+        .filter_map(|issue| {
+            let (key, title, url, state) = match tracker {
+                Tracker::Linear => (
+                    issue["identifier"].as_str()?,
+                    issue["title"].as_str()?,
+                    issue["url"].as_str()?.to_owned(),
+                    &issue["state"]["name"],
+                ),
+                Tracker::Jira => {
+                    let key = issue["key"].as_str()?;
+                    (
+                        key,
+                        issue["fields"]["summary"].as_str()?,
+                        format!("{}/browse/{key}", service.base),
+                        &issue["fields"]["status"]["name"],
+                    )
+                }
+            };
+            // It is opened with the program the desktop has for the address.
+            (url.starts_with("https://") || url.starts_with("http://")).then(|| Ticket {
+                tracker,
+                key: key.to_owned(),
+                title: title.to_owned(),
+                url,
+                state: state.as_str().unwrap_or_default().to_owned(),
+            })
+        })
+        .collect())
+}
+
+/// The open issues of the user in the trackers that are configured, and what went wrong with the others.
+pub fn list(env: Env) -> (Vec<Ticket>, Vec<String>) {
+    let mut tickets = Vec::new();
+    let mut errors = Vec::new();
+    for tracker in [Tracker::Linear, Tracker::Jira] {
+        let Some(service) = service(tracker, env) else {
+            continue;
+        };
+        match service.and_then(|service| open(tracker, &service)) {
+            Ok(found) => tickets.extend(found),
+            Err(error) => errors.push(error),
+        }
+    }
+    (tickets, errors)
+}
+
+/// The states an issue can be moved to: the name of each, and the id that moves it there.
+fn states_of(
+    tracker: Tracker,
+    service: &Service,
+    key: &str,
+) -> Result<Vec<(String, String)>, String> {
+    let key = checked(key)?;
+    let (found, id_of_name) = match tracker {
+        Tracker::Linear => (
+            graphql(
+                service,
+                "query($id: String!) { issue(id: $id) { team { states { nodes { id name } } } } }",
+                &json!({ "id": key }),
+            )?["issue"]["team"]["states"]["nodes"]
+                .take(),
+            "name",
+        ),
+        Tracker::Jira => {
+            let url = format!("{}/rest/api/3/issue/{key}/transitions", service.base);
+            (ask(service, "GET", &url, None)?["transitions"].take(), "to")
+        }
+    };
+    let found = found.as_array().ok_or("the answer has no states")?;
+    Ok(found
+        .iter()
+        .filter_map(|state| {
+            let name = match id_of_name {
+                "to" => state["to"]["name"].as_str()?,
+                _ => state["name"].as_str()?,
+            };
+            Some((name.to_owned(), state["id"].as_str()?.to_owned()))
+        })
+        .collect())
+}
+
+pub fn states(tracker: Tracker, key: &str, env: Env) -> Result<Vec<String>, String> {
+    let service = configured(tracker, env)?;
+    Ok(states_of(tracker, &service, key)?
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect())
+}
+
+pub fn change(tracker: Tracker, key: &str, change: Change, env: Env) -> Result<(), String> {
+    let service = configured(tracker, env)?;
+    let key = checked(key)?;
+    let state = |name: &str| {
+        states_of(tracker, &service, key)?
+            .into_iter()
+            .find(|(known, _)| known.eq_ignore_ascii_case(name))
+            .map(|(_, id)| id)
+            .ok_or_else(|| format!("{key} cannot be moved to {name}"))
+    };
+    match tracker {
+        Tracker::Linear => {
+            // A comment and an update name the issue by its own id, not by the key.
+            let found = graphql(
+                &service,
+                "query($id: String!) { issue(id: $id) { id } }",
+                &json!({ "id": key }),
+            )?;
+            let id = text(&found["issue"]["id"], "id")?;
+            let (query, variables, done) = match change {
+                Change::Comment(body) => (
+                    "mutation($id: String!, $body: String!) { commentCreate(input: {issueId: $id, body: $body}) { success } }",
+                    json!({ "id": id, "body": body }),
+                    "commentCreate",
+                ),
+                Change::State(name) => (
+                    "mutation($id: String!, $state: String!) { issueUpdate(id: $id, input: {stateId: $state}) { success } }",
+                    json!({ "id": id, "state": state(name)? }),
+                    "issueUpdate",
+                ),
+                Change::Title(title) => (
+                    "mutation($id: String!, $title: String!) { issueUpdate(id: $id, input: {title: $title}) { success } }",
+                    json!({ "id": id, "title": title }),
+                    "issueUpdate",
+                ),
+            };
+            let answer = graphql(&service, query, &variables)?;
+            (answer[done]["success"] == true)
+                .then_some(())
+                .ok_or_else(|| "Linear did not make the change".to_owned())
+        }
+        Tracker::Jira => {
+            let issue = format!("{}/rest/api/3/issue/{key}", service.base);
+            let (method, url, body) = match change {
+                Change::Comment(said) => (
+                    "POST",
+                    format!("{issue}/comment"),
+                    json!({"body": {"type": "doc", "version": 1, "content": [
+                        {"type": "paragraph", "content": [{"type": "text", "text": said}]}]}}),
+                ),
+                Change::State(name) => (
+                    "POST",
+                    format!("{issue}/transitions"),
+                    json!({"transition": {"id": state(name)?}}),
+                ),
+                Change::Title(title) => ("PUT", issue, json!({"fields": {"summary": title}})),
+            };
+            ask(&service, method, &url, Some(&body)).map(drop)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+
+    use super::*;
+
+    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        let all: HashMap<_, _> = pairs.iter().copied().collect();
+        move |name| all.get(name).map(|&v| v.to_owned())
+    }
+
+    /// Answers one request with each of `bodies`, and gives back what was asked: the head, then the body.
+    fn answering(
+        bodies: &'static [&'static str],
+    ) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
+        let url = format!("http://{}", listener.local_addr().expect("address"));
+        let served = std::thread::spawn(move || {
+            bodies
+                .iter()
+                .map(|body| {
+                    let (mut stream, _) = listener.accept().expect("accept");
+                    let mut reader = BufReader::new(stream.try_clone().expect("clone"));
+                    let mut asked = String::new();
+                    let mut length = 0;
+                    loop {
+                        let mut line = String::new();
+                        reader.read_line(&mut line).expect("line");
+                        if line.trim().is_empty() {
+                            break;
+                        }
+                        if let Some((name, value)) = line.split_once(':')
+                            && name.eq_ignore_ascii_case("content-length")
+                        {
+                            length = value.trim().parse().expect("length");
+                        }
+                        asked.push_str(&line);
+                    }
+                    let mut sent = vec![0; length];
+                    reader.read_exact(&mut sent).expect("body");
+                    asked.push_str(&String::from_utf8_lossy(&sent));
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                    .expect("answer");
+                    asked
+                })
+                .collect()
+        });
+        (url, served)
+    }
+
+    #[test]
+    fn jira_issues_are_listed_moved_and_commented() {
+        let (url, served) = answering(&[
+            r#"{"issues":[{"key":"AB-1","fields":{"summary":"Fix it","status":{"name":"To Do"}}}]}"#,
+            r#"{"transitions":[{"id":"31","to":{"name":"Done"}}]}"#,
+            "",
+            "{}",
+        ]);
+        let pairs = [
+            ("ORCXIDE_JIRA_URL", url.as_str()),
+            ("ORCXIDE_JIRA_EMAIL", "a@b.example"),
+            ("ORCXIDE_JIRA_API_TOKEN", "t"),
+        ];
+        let env = env(&pairs);
+        let (tickets, errors) = list(&env);
+        assert_eq!(errors, Vec::<String>::new());
+        assert_eq!(tickets.len(), 1);
+        assert_eq!(tickets[0].url, format!("{url}/browse/AB-1"));
+        assert_eq!(tickets[0].workspace_name(), "AB-1 Fix it");
+        change(Tracker::Jira, "AB-1", Change::State("done"), &env).expect("moved");
+        change(
+            Tracker::Jira,
+            "AB-1",
+            Change::Comment("say \"hi\"\nthere"),
+            &env,
+        )
+        .expect("said");
+        assert!(change(Tracker::Jira, "../x", Change::Title("t"), &env).is_err());
+        let asked = served.join().expect("served");
+        assert!(
+            asked[0].starts_with("GET /rest/api/3/search/jql?jql=assignee"),
+            "{}",
+            asked[0]
+        );
+        assert!(
+            asked[2].starts_with("POST /rest/api/3/issue/AB-1/transitions "),
+            "{}",
+            asked[2]
+        );
+        assert!(
+            asked[2].ends_with(r#"{"transition":{"id":"31"}}"#),
+            "{}",
+            asked[2]
+        );
+        assert!(
+            asked[3].contains(r#""text":"say \"hi\"\nthere""#),
+            "{}",
+            asked[3]
+        );
+    }
+
+    #[test]
+    fn linear_issues_are_listed_and_renamed() {
+        let (url, served) = answering(&[
+            r#"{"data":{"viewer":{"assignedIssues":{"nodes":[
+                {"identifier":"EN-2","title":"Add","url":"https://linear.app/x/issue/EN-2","state":{"name":"Todo"}},
+                {"identifier":"EN-3","title":"Bad","url":"file:///etc/passwd","state":{"name":"Todo"}}]}}}}"#,
+            r#"{"data":{"issue":{"id":"uuid-2"}}}"#,
+            r#"{"data":{"issueUpdate":{"success":true}}}"#,
+        ]);
+        let pairs = [
+            ("ORCXIDE_LINEAR_API_KEY", "lin_key"),
+            ("ORCXIDE_LINEAR_API_URL", url.as_str()),
+        ];
+        let env = env(&pairs);
+        let (tickets, _) = list(&env);
+        assert_eq!(
+            tickets.iter().map(|t| t.key.as_str()).collect::<Vec<_>>(),
+            ["EN-2"]
+        );
+        change(Tracker::Linear, "EN-2", Change::Title("New"), &env).expect("renamed");
+        let asked = served.join().expect("served");
+        assert!(
+            asked[0].contains("Authorization: lin_key\r\n"),
+            "{}",
+            asked[0]
+        );
+        assert!(
+            asked[2].contains(r#""id":"uuid-2","title":"New""#),
+            "{}",
+            asked[2]
+        );
+    }
+
+    #[test]
+    fn nothing_is_asked_without_a_token() {
+        assert_eq!(list(&env(&[])), (Vec::new(), Vec::new()));
+        assert!(states(Tracker::Linear, "A-1", &env(&[])).is_err());
+        let (_, errors) = list(&env(&[("ORCXIDE_JIRA_API_TOKEN", "t")]));
+        assert!(errors[0].contains("ORCXIDE_JIRA_URL"), "{errors:?}");
+    }
+}

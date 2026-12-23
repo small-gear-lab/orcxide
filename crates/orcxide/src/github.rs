@@ -5,6 +5,7 @@
 
 pub mod forges;
 pub mod items;
+pub mod trackers;
 
 use std::path::Path;
 use std::process::Command;

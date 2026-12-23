@@ -12,6 +12,7 @@ mod orchestration;
 mod remote;
 mod skill;
 mod terminal;
+mod tracker;
 
 pub use automation::schedule;
 
@@ -25,7 +26,8 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 19] = [
+pub const COMMANDS: [&str; 20] = [
+    "tracker",
     "help",
     "repo",
     "worktree",
@@ -109,6 +111,9 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide github list              open pull requests and issues of the repository here, asked with `gh`
   orcxide github feedback NUMBER   failed checks and review comments of a pull request
   orcxide github approve NUMBER | merge NUMBER [--auto]
+  orcxide tracker list             open issues of Linear and Jira assigned to you; tokens from the environment
+  orcxide tracker states linear|jira KEY
+  orcxide tracker move|comment|title linear|jira KEY TEXT
   orcxide app install|uninstall    put orcxide in ~/.local/bin and the application menu, or take it away
   orcxide bot create NAME [--agent NAME] [--cwd DIR]
   orcxide bot list|show NAME|remove NAME
@@ -140,6 +145,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("automation") => automation::run(here, &words[1..], json, out),
         Some("orchestration") => orchestration::run(here, &words[1..], json, out),
         Some("github") => github::run(here, &words[1..], json, out),
+        Some("tracker") => tracker::run(&words[1..], json, out),
         Some("app") => app::run(&words[1..], out),
         Some("bot") => bot::run(here, &words[1..], json, out),
         Some("remote") => remote::run(&words[1..], json, out),
