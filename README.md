@@ -3,7 +3,7 @@
 A replacement for [Orca](https://github.com/stablyai/orca) written in Rust with GPUI, aiming at the same features.
 Linux with Wayland is the first-class platform.
 
-**Status:** little to use yet. `cargo run` opens a window with one terminal.
+**Status:** little to use yet. `cargo run` opens a window of terminals in tabs and splits.
 
 Building needs the development files of fontconfig, FreeType, Wayland and xkbcommon (on Ubuntu: `libfontconfig-dev`,
 `libfreetype-dev`, `libwayland-dev`, `libxkbcommon-dev`).
@@ -37,6 +37,17 @@ Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at 
 | Wheel | the history; arrow keys for a full-screen program that asks for that |
 | Shift with any of the mouse | keeps it for the terminal when a program asks for the mouse |
 | Ctrl+Shift+F | search: Enter for older matches, Shift+Enter for newer ones, Escape to close |
+
+Tabs and panes:
+
+| | |
+| --- | --- |
+| Ctrl+Shift+T | new tab, in the directory of the current pane |
+| Ctrl+Shift+W | close the pane (the tab with its last pane) |
+| Ctrl+Shift+] / [, Ctrl+PageDown / PageUp | next or previous tab |
+| Ctrl+Shift+D, Alt+Shift+D | split to the right, split downward |
+| Ctrl+Alt+] / [ | next or previous pane |
+| Ctrl+Shift+Enter | show only the current pane, or all of them again |
 
 ## Settings
 

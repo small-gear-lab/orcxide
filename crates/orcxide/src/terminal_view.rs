@@ -33,6 +33,17 @@ pub fn bind_keys(cx: &mut App) {
 /// The background of what is selected.
 const SELECTION: u32 = 0x003e_4a5e;
 
+/// What the pane tells the one that holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneEvent {
+    /// The program ended.
+    Exited,
+    TitleChanged,
+    Focused,
+}
+
+impl EventEmitter<PaneEvent> for TerminalView {}
+
 /// Where the cells were last drawn.
 #[derive(Clone, Copy)]
 struct Layout {
@@ -46,6 +57,8 @@ pub struct TerminalView {
     session: Option<Session>,
     error: Option<SharedString>,
     focus: FocusHandle,
+    /// What the program calls itself; empty when it does not.
+    title: String,
     font: FontConfig,
     /// What the input method is composing.
     preedit: String,
@@ -71,7 +84,10 @@ impl TerminalView {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let focus_events = [
-            cx.on_focus(&focus, window, |this, _, _| this.report_focus(true)),
+            cx.on_focus(&focus, window, |this, _, cx| {
+                this.report_focus(true);
+                cx.emit(PaneEvent::Focused);
+            }),
             cx.on_blur(&focus, window, |this, _, _| this.report_focus(false)),
         ];
         // The first frame gives the real size.
@@ -85,13 +101,16 @@ impl TerminalView {
             Ok((session, events)) => {
                 cx.spawn_in(window, async move |this, cx| {
                     while let Ok(event) = events.recv().await {
-                        let alive = this.update_in(cx, |_, window, cx| match event {
+                        let alive = this.update_in(cx, |this, _, cx| match event {
                             Event::Changed => cx.notify(),
-                            Event::Title(title) => window.set_window_title(&title),
+                            Event::Title(title) => {
+                                this.title = title;
+                                cx.emit(PaneEvent::TitleChanged);
+                            }
                             Event::Copy(text) => {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                             }
-                            Event::Exited => window.remove_window(),
+                            Event::Exited => cx.emit(PaneEvent::Exited),
                         });
                         if alive.is_err() {
                             break;
@@ -110,6 +129,7 @@ impl TerminalView {
             session,
             error,
             focus,
+            title: String::new(),
             font,
             preedit: String::new(),
             find: None,
@@ -124,6 +144,18 @@ impl TerminalView {
     /// A whole number of pixels, so that the backgrounds of the rows meet.
     fn line_height(&self) -> Pixels {
         px((self.font.size * self.font.line_height).round())
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn working_directory(&self) -> Option<std::path::PathBuf> {
+        self.session.as_ref().and_then(Session::working_directory)
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.focus.focus(window, cx);
     }
 
     fn report_focus(&self, focused: bool) {

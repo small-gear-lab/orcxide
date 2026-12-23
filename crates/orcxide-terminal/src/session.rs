@@ -109,6 +109,7 @@ pub struct Session {
     term: Arc<FairMutex<Term<Listener>>>,
     input: EventLoopSender,
     size: Size,
+    process: u32,
 }
 
 impl Session {
@@ -138,6 +139,7 @@ impl Session {
             ]),
         };
         let pty = tty::new(&pty_options, size.window(), 0)?;
+        let process = pty.child().id();
         let term = Arc::new(FairMutex::new(Term::new(
             Config::default(),
             &size,
@@ -150,7 +152,27 @@ impl Session {
         // The thread ends by itself after `Msg::Shutdown` or the end of the process.
         drop(event_loop.spawn());
 
-        Ok((Self { term, input, size }, receiver))
+        let session = Self {
+            term,
+            input,
+            size,
+            process,
+        };
+        Ok((session, receiver))
+    }
+
+    /// Where the program that was started is now, to start another one beside it.
+    #[cfg(target_os = "linux")]
+    #[must_use]
+    pub fn working_directory(&self) -> Option<PathBuf> {
+        std::fs::read_link(format!("/proc/{}/cwd", self.process)).ok()
+    }
+
+    /// Not known on this platform.
+    #[cfg(not(target_os = "linux"))]
+    #[must_use]
+    pub const fn working_directory(&self) -> Option<PathBuf> {
+        None
     }
 
     /// Send what was typed. The view goes back to the bottom.

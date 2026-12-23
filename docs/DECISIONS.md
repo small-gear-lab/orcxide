@@ -44,3 +44,10 @@ The `test-support` feature of GPUI opens a window that is never shown, and simul
 terminal pane run a real program in a real PTY behind it. They cover what our code does with keys and with the calls of
 an input method. They do not cover what the compositor and the input method really send, nor how the screen looks:
 those need a person at a screen.
+
+## D5: tab and pane keys
+
+Orca's defaults on Linux, except where they would take a key from the shell: Orca has Ctrl+T and Ctrl+W, which shells
+use, so orcxide asks for Shift too. Pane focus is on Ctrl+Alt+brackets, because Ctrl+[ is Escape in a terminal.
+Editable keys come with the settings (M10). The layout of the panes is our own tree; the dragging of their borders is
+`gpui-component`'s resizable group.
