@@ -1,6 +1,7 @@
 //! The past conversations that agents keep on this machine.
 
 mod cache;
+mod chats;
 mod documents;
 mod graphs;
 mod others;
@@ -57,6 +58,13 @@ pub struct Roots {
     pub jcode: PathBuf,
     pub muse: PathBuf,
     pub dsh: PathBuf,
+    /// The home of Grok, and the one its desktop host uses whatever `GROK_HOME` says.
+    pub grok: PathBuf,
+    pub grok_desktop: PathBuf,
+    /// The `.cursor` directory.
+    pub cursor: PathBuf,
+    /// The directory of the command line of Antigravity.
+    pub antigravity: PathBuf,
 }
 
 impl Roots {
@@ -83,6 +91,10 @@ impl Roots {
             jcode: at("jcode"),
             muse: at("muse"),
             dsh: at("dsh"),
+            grok: at("grok"),
+            grok_desktop: at("grok_desktop"),
+            cursor: at("cursor"),
+            antigravity: at("antigravity"),
         }
     }
 
@@ -98,6 +110,10 @@ impl Roots {
             .unwrap_or_else(|| place("CLINE_DIR", ".cline").join("data/sessions"));
         Some(Self {
             cline,
+            grok: place("GROK_HOME", ".grok"),
+            grok_desktop: home.join(".grok"),
+            cursor: home.join(".cursor"),
+            antigravity: home.join(".gemini/antigravity-cli"),
             kimi: place("KIMI_CODE_HOME", ".kimi-code").join("sessions"),
             kiro: place("KIRO_HOME", ".kiro").join("sessions"),
             rovo: home.join(".rovodev/sessions"),
@@ -438,6 +454,9 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
         "jcode" => documents::jcode(file, &mut reading)?,
         "muse" => documents::muse(file, &mut reading)?,
         "dsh" => documents::dsh(file, &mut reading)?,
+        "grok" => chats::grok(file, &mut reading)?,
+        "cursor" => chats::cursor(file, &mut reading)?,
+        "antigravity" => chats::antigravity(file, &mut reading)?,
         _ => each_line(file, |value| match agent {
             // Qoder writes its records as Claude Code does.
             "claude" | "qoder" => reading.claude(&value),
@@ -477,6 +496,7 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     add(&mut files, "codebuddy", &roots.codebuddy, 1);
     graphs::find(&roots.openclaw, &roots.prime_agent, &roots.omp, &mut files);
     documents::find(roots, &mut files);
+    chats::find(roots, &mut files);
     files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);
