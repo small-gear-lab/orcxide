@@ -68,6 +68,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide skill list               the skills of the agents, and of the repository here
   orcxide skill add DIRECTORY [--for claude|codex|shared]
   orcxide skill remove NAME [--for claude|codex|shared]
+  orcxide skill install-cli [--for ...]        teach the agents these commands
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive

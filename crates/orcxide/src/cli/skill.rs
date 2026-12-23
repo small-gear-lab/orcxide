@@ -19,6 +19,17 @@ pub fn run(
     act(&roots, here, &words, as_json, out)
 }
 
+/// What an agent reads to learn the commands of this program.
+const OF_THIS_PROGRAM: &str = include_str!("SKILL.md");
+
+/// Write the skill of this program where `reader` looks; one that is there is brought up to date.
+fn install(roots: &SkillRoots, reader: Reader) -> std::io::Result<std::path::PathBuf> {
+    let directory = roots.of(reader).join("orcxide-cli");
+    std::fs::create_dir_all(&directory)?;
+    std::fs::write(directory.join("SKILL.md"), OF_THIS_PROGRAM)?;
+    Ok(directory)
+}
+
 /// The reader named by `--for`.
 fn reader(options: &[&str]) -> Result<Option<Reader>, String> {
     match options {
@@ -54,6 +65,18 @@ fn act(
                 })
                 .map_err(|error| error.to_string())
         }
+        ["install-cli", options @ ..] => {
+            // Claude Code reads its own directory; Codex and others the shared one.
+            let readers = reader(options)?.map_or_else(
+                || vec![Reader::Claude, Reader::Shared],
+                |reader| vec![reader],
+            );
+            for reader in readers {
+                let written = install(roots, reader).map_err(|error| error.to_string())?;
+                writeln!(out, "{}", written.display()).map_err(|error| error.to_string())?;
+            }
+            Ok(())
+        }
         ["add", directory, options @ ..] => {
             let reader = reader(options)?.unwrap_or(Reader::Claude);
             let added = add_skill(roots, &here.join(directory), reader)
@@ -74,5 +97,47 @@ fn act(
             }
         }
         _ => Err(usage()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_skill_of_this_program_is_installed_and_names_only_its_commands() {
+        let root = std::env::temp_dir().join(format!("orcxide-cli-skill-{}", std::process::id()));
+        let roots = SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+        };
+        let mut out = Vec::new();
+        act(&roots, &root, &["install-cli"], false, &mut out).expect("install");
+        act(&roots, &root, &["install-cli"], false, &mut out).expect("again");
+        let found = skills(&roots, None);
+        let names: Vec<_> = found.iter().map(|s| (s.name.as_str(), s.reader)).collect();
+        assert_eq!(
+            names,
+            [
+                ("orcxide-cli", Reader::Claude),
+                ("orcxide-cli", Reader::Shared)
+            ]
+        );
+        assert!(
+            found[0]
+                .description
+                .starts_with("Use the `orcxide` command")
+        );
+        for line in OF_THIS_PROGRAM.lines() {
+            let Some((_, command)) = line.split_once("orcxide ") else {
+                continue;
+            };
+            let word = command.split([' ', '`', ')']).next().unwrap_or_default();
+            if line.starts_with("orcxide ") || line.starts_with("id=$(orcxide ") {
+                assert!(crate::cli::COMMANDS.contains(&word), "{line}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
