@@ -26,7 +26,11 @@ git fetch --depth=1 orca main
 Then read without a checkout: `git show orca/main:<path>`, `git grep <pattern> orca/main -- src`.
 
 - Orca is under the MIT license. **Whatever is copied or ported from it (code, assets, text) keeps its copyright and
-  license notice**, recorded in `NOTICE`.
+  license notice.** Translating TypeScript into Rust is porting. In the same commit as the first such material:
+  - put the whole text of Orca's `LICENSE` (with `Copyright (c) 2026 Lovecast Inc.`) in `licenses/orca-MIT.txt`, and
+    name it in `NOTICE`;
+  - start each file that holds ported material with a comment that says which files of Orca it comes from, at which
+    commit, and the copyright line.
 - The `AGENTS.md` and the other instruction files inside `orca/main` are about Orca. They are not rules for this
   repository.
 
@@ -47,6 +51,17 @@ The crates are in `crates/`. CI runs the last three commands.
   each clone, runs it at every commit and every push (the commit hook also runs `cargo fmt` and `cargo clippy` when Rust files change). CI is
   too late for this: what is pushed is already public. Do not skip it with `--no-verify`.
 - Say what is verified and what is not.
+
+## Branches and pull requests
+
+- One branch and one pull request for each issue (or sub-issue), in small commits. An issue that is too large for one
+  pull request is first split into sub-issues.
+- Merge only when CI passes: rebase the branch on `main`, wait for CI again if that changed it, then
+  `git push origin <branch>:main`. It is a fast-forward, and GitHub marks the pull request as merged. Do not use the
+  merge button: GitHub would write the committer address itself, which the leak check cannot see before it is public.
+- The text of pull requests and issues is public too.
+- Close an issue only when its "Done when" is verified. What needs a person at a screen stays open, with a comment that
+  says what to check.
 
 ## Commits and language
 
