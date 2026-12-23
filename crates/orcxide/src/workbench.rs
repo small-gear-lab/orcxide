@@ -1,5 +1,6 @@
 //! The window: terminals in tabs, each tab split into panes.
 
+pub use shortcuts::{bind_keys_with, check_keys};
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -37,6 +38,7 @@ mod explorer;
 mod file_view;
 mod palette;
 mod search;
+mod shortcuts;
 mod sidebar;
 mod skills;
 mod tasks;
@@ -84,40 +86,10 @@ use keys::{
     ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
 };
 
+/// Bind the usual shortcuts.
+#[cfg(test)]
 pub fn bind_keys(cx: &mut App) {
-    let context = Some(CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new("ctrl-shift-t", NewTab, context),
-        KeyBinding::new("ctrl-shift-w", ClosePane, context),
-        // With Shift, some keyboards report the character above the bracket.
-        KeyBinding::new("ctrl-shift-]", NextTab, context),
-        KeyBinding::new("ctrl-}", NextTab, context),
-        KeyBinding::new("ctrl-pagedown", NextTab, context),
-        KeyBinding::new("ctrl-shift-[", PreviousTab, context),
-        KeyBinding::new("ctrl-{", PreviousTab, context),
-        KeyBinding::new("ctrl-pageup", PreviousTab, context),
-        KeyBinding::new("ctrl-shift-d", SplitRight, context),
-        KeyBinding::new("alt-shift-d", SplitDown, context),
-        KeyBinding::new("ctrl-alt-]", NextPane, context),
-        KeyBinding::new("ctrl-alt-[", PreviousPane, context),
-        KeyBinding::new("ctrl-shift-enter", ZoomPane, context),
-        KeyBinding::new("ctrl-shift-b", ToggleSidebar, context),
-        KeyBinding::new("ctrl-shift-o", ToggleBoard, context),
-        KeyBinding::new("ctrl-shift-k", JumpTo, context),
-        KeyBinding::new("ctrl-shift-p", OpenFile, context),
-        KeyBinding::new("ctrl-shift-a", StartAgent, context),
-        KeyBinding::new("ctrl-shift-h", ResumeSession, context),
-        KeyBinding::new("ctrl-shift-j", ShowActivity, context),
-        KeyBinding::new("ctrl-shift-m", ToggleChat, context),
-        KeyBinding::new("ctrl-shift-g", ShowDiff, context),
-        KeyBinding::new("ctrl-shift-s", SearchText, context),
-        KeyBinding::new("ctrl-shift-e", ShowFiles, context),
-        KeyBinding::new("ctrl-shift-x", OpenExternally, context),
-        KeyBinding::new("ctrl-shift-l", ShowSkills, context),
-        KeyBinding::new("ctrl-shift-u", ShowTasks, context),
-        // Only there: a terminal must get its Ctrl+S.
-        KeyBinding::new("ctrl-s", file_view::Save, Some(file_view::CONTEXT)),
-    ]);
+    bind_keys_with(cx, &BTreeMap::new());
 }
 
 struct Tab {

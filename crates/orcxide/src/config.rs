@@ -21,6 +21,8 @@ pub struct Config {
     pub formatters: BTreeMap<String, Vec<String>>,
     /// Save a file that is edited a moment after the typing stops.
     pub autosave: bool,
+    /// By action: the keys in place of the usual ones; an empty text for none.
+    pub keybindings: BTreeMap<String, String>,
     pub drafts: DraftsConfig,
 }
 
@@ -232,6 +234,7 @@ impl Config {
             .mcp_servers
             .iter()
             .try_for_each(McpServer::check)?;
+        crate::workbench::check_keys(&config.keybindings)?;
         let accounts = &config.agents.accounts;
         if let Some(bad) = accounts.iter().find(|a| {
             Account::variable(&a.agent).is_none() || a.name.is_empty() || !a.directory.is_absolute()

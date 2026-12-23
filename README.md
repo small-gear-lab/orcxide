@@ -230,6 +230,20 @@ Workspaces and agents on other hosts are not there yet.
 With `autosave = true` in the configuration, a file that is edited is saved a moment after the typing stops, without
 running its formatter.
 
+## Keybindings
+
+Each shortcut of the window can be moved, or removed with an empty text. Two actions cannot have one key.
+
+```toml
+[keybindings]
+NewTab = "ctrl-alt-t"
+ShowTasks = ""
+```
+
+The names are NewTab, ClosePane, NextTab, PreviousTab, SplitRight, SplitDown, NextPane, PreviousPane, ZoomPane,
+ToggleSidebar, ToggleBoard, JumpTo, OpenFile, StartAgent, ResumeSession, ShowActivity, ToggleChat, ShowDiff,
+SearchText, ShowFiles, OpenExternally, ShowSkills, ShowTasks and Save.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.

@@ -164,7 +164,7 @@ fn main() -> ExitCode {
         .run(move |cx| {
             gpui_kit::init(cx);
             terminal_view::bind_keys(cx);
-            workbench::bind_keys(cx);
+            workbench::bind_keys_with(cx, &config.keybindings);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
