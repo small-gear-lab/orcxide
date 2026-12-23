@@ -1,5 +1,6 @@
 //! The open pull requests and issues of the repository that is shown.
 
+use super::page::nothing;
 use crate::i18n::tr;
 use std::fs;
 use std::io::Write as _;
@@ -378,10 +379,21 @@ impl Workbench {
             .size_full()
             .flex()
             .flex_col()
-            .p_2()
+            .p_4()
             .gap_1()
             .text_sm()
-            .children(self.tasks.said.clone())
+            .child(Self::page_heading(
+                tr("Tasks"),
+                self.tasks.items.len() + self.tasks.tickets.len(),
+                cx,
+            ))
+            .children(self.tasks.said.clone().map(|said| {
+                if self.tasks.items.is_empty() {
+                    nothing(said, cx)
+                } else {
+                    div().child(said)
+                }
+            }))
             .child(
                 div()
                     .id("task-list")

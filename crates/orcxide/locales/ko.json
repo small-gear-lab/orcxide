@@ -238,5 +238,9 @@
   "{} {}: {}% used": "{} {}: {}% 사용",
   "{} {}: {}% used, resets in {}": "{} {}: {}% 사용, {} 후 초기화",
   "{}: not the key of an issue": "{}: 이슈 키가 아닙니다",
-  "{}: the trackers are linear and jira": "{}: 트래커는 linear와 jira입니다"
+  "{}: the trackers are linear and jira": "{}: 트래커는 linear와 jira입니다",
+  "Tasks": "작업",
+  "Automations": "자동화",
+  "Skills": "스킬",
+  "Running and finished agents appear here": "실행 중이거나 끝난 에이전트가 여기에 표시됩니다"
 }

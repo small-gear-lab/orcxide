@@ -238,5 +238,9 @@
   "{} {}: {}% used": "{} {}: использовано {}%",
   "{} {}: {}% used, resets in {}": "{} {}: использовано {}%, сброс через {}",
   "{}: not the key of an issue": "{}: это не ключ задачи",
-  "{}: the trackers are linear and jira": "{}: поддерживаются трекеры linear и jira"
+  "{}: the trackers are linear and jira": "{}: поддерживаются трекеры linear и jira",
+  "Tasks": "Задачи",
+  "Automations": "Автоматизации",
+  "Skills": "Навыки",
+  "Running and finished agents appear here": "Здесь появляются работающие и завершившие работу агенты"
 }

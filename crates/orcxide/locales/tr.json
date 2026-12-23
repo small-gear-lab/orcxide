@@ -238,5 +238,9 @@
   "{} {}: {}% used": "{} {}: %{} kullanıldı",
   "{} {}: {}% used, resets in {}": "{} {}: %{} kullanıldı, sıfırlanmasına {}",
   "{}: not the key of an issue": "{}: bir issue anahtarı değil",
-  "{}: the trackers are linear and jira": "{}: izleyiciler linear ve jira"
+  "{}: the trackers are linear and jira": "{}: izleyiciler linear ve jira",
+  "Tasks": "Görevler",
+  "Automations": "Otomasyonlar",
+  "Skills": "Beceriler",
+  "Running and finished agents appear here": "Çalışan ve biten ajanlar burada görünür"
 }

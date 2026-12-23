@@ -1,5 +1,6 @@
 //! The skills of the agents.
 
+use super::page::nothing;
 use crate::i18n::tr;
 use gpui_kit::*;
 use orcxide_core::{Skill, remove_skill, skills};
@@ -107,15 +108,20 @@ impl Workbench {
             .size_full()
             .flex()
             .flex_col()
-            .p_2()
+            .p_4()
             .gap_1()
             .text_sm()
+            .child(Self::page_heading(
+                tr("Skills"),
+                self.skills.found.len(),
+                cx,
+            ))
             .children(self.skills.said.clone())
             .children(
                 self.skills
                     .found
                     .is_empty()
-                    .then_some(tr("No skills. `orcxide skill add DIRECTORY` adds one.")),
+                    .then(|| nothing(tr("No skills. `orcxide skill add DIRECTORY` adds one."), cx)),
             )
             .child(
                 div()

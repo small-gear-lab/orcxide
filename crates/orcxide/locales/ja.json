@@ -237,5 +237,9 @@
   "{} {}: {}% used": "{} {}: {}% 使用",
   "{} {}: {}% used, resets in {}": "{} {}: {}% 使用、リセットまで {}",
   "{}: not the key of an issue": "{} は Issue のキーではありません",
-  "{}: the trackers are linear and jira": "{}: トラッカーは linear か jira です"
+  "{}: the trackers are linear and jira": "{}: トラッカーは linear か jira です",
+  "Tasks": "タスク",
+  "Automations": "自動化",
+  "Skills": "スキル",
+  "Running and finished agents appear here": "実行中と完了したエージェントがここに表示されます"
 }

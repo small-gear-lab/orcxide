@@ -238,5 +238,9 @@
   "{} {}: {}% used": "{} {}: {}% usado",
   "{} {}: {}% used, resets in {}": "{} {}: {}% usado, se restablece en {}",
   "{}: not the key of an issue": "{}: no es la clave de un issue",
-  "{}: the trackers are linear and jira": "{}: los gestores de incidencias son linear y jira"
+  "{}: the trackers are linear and jira": "{}: los gestores de incidencias son linear y jira",
+  "Tasks": "Tareas",
+  "Automations": "Automatizaciones",
+  "Skills": "Habilidades",
+  "Running and finished agents appear here": "Aquí aparecen los agentes en marcha y los terminados"
 }

@@ -238,5 +238,9 @@
   "{} {}: {}% used": "{} {}：已用 {}%",
   "{} {}: {}% used, resets in {}": "{} {}：已用 {}%，{} 後重置",
   "{}: not the key of an issue": "{}：不是 issue 的索引鍵",
-  "{}: the trackers are linear and jira": "{}：支援的追蹤器為 linear 與 jira"
+  "{}: the trackers are linear and jira": "{}：支援的追蹤器為 linear 與 jira",
+  "Tasks": "任務",
+  "Automations": "自動化",
+  "Skills": "技能",
+  "Running and finished agents appear here": "執行中和已完成的代理會顯示在這裡"
 }

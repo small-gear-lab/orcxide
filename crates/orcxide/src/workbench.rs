@@ -45,6 +45,7 @@ mod file_view;
 mod frame;
 mod guide;
 mod hosts;
+mod page;
 mod palette;
 mod panel;
 mod search;

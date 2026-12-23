@@ -1,5 +1,6 @@
 //! What every agent is doing, in one list.
 
+use super::page::nothing;
 use crate::i18n::{tr, trf};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -171,6 +172,9 @@ impl Workbench {
             })
             .collect();
         let sleeping = self.workspaces.iter().flat_map(|w| &w.asleep);
+        let idle = rows
+            .is_empty()
+            .then(|| nothing(tr("Running and finished agents appear here"), cx));
         div()
             .id("activity")
             .track_focus(&self.overlay_focus)
@@ -183,6 +187,7 @@ impl Workbench {
             .overflow_y_scroll()
             .child(div().font_weight(FontWeight::BOLD).child(tr("Agents")))
             .children(rows)
+            .children(idle)
             .children(
                 sleeping.map(|asleep| div().opacity(0.5).child(format!("zz {}", asleep.name))),
             )

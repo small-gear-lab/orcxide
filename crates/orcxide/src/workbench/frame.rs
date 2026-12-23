@@ -132,6 +132,14 @@ impl Workbench {
                     .rounded_lg()
                     .border_1()
                     .border_color(cx.theme().border);
+                // These are pages of their own, without the projects and the tabs.
+                if matches!(
+                    self.overlay,
+                    Some(Overlay::Tasks | Overlay::Automations | Overlay::Skills)
+                ) {
+                    let page = card.bg(cx.theme().background);
+                    return body.child(page.child(self.middle(shown, cx)));
+                }
                 // The settings are a page of their own, with their sections at the left.
                 if self.overlay == Some(Overlay::Settings) {
                     let page = card.bg(cx.theme().background).child(self.middle(shown, cx));

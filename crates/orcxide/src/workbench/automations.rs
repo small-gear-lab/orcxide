@@ -5,6 +5,7 @@ use std::path::Path;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
+use super::page::nothing;
 use super::{Overlay, Workbench};
 use crate::automations::{Automation, Outcome};
 use crate::cli::automation::{run as command, store};
@@ -137,11 +138,16 @@ impl Workbench {
             .size_full()
             .flex()
             .flex_col()
-            .p_2()
+            .p_4()
             .gap_1()
             .text_sm()
             .overflow_y_scroll()
-            .children(self.automations.said.clone())
+            .child(Self::page_heading(
+                tr("Automations"),
+                self.automations.list.len(),
+                cx,
+            ))
+            .children(self.automations.said.clone().map(|said| nothing(said, cx)))
             .children(rows)
             .into_any_element()
     }
