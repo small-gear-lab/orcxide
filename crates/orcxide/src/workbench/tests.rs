@@ -883,3 +883,72 @@ fn what_is_not_installed_is_offered_to_be_installed(cx: &mut TestAppContext) {
     );
     assert!(!names.iter().any(|name| name.starts_with("Update")));
 }
+
+#[gpui_kit::test]
+fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-chat-{}", std::process::id()));
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(
+        project.join("s-9.jsonl"),
+        "{\"type\":\"user\",\"message\":{\"content\":\"the question\"}}\n",
+    )
+    .expect("write");
+    let script = "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\necho started\nread line\necho \"heard $line\"\nexec cat\n";
+    // `claude` is the directory of its sessions here, so the program has a directory of its own.
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    std::fs::write(bin.join("claude"), script).expect("write");
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
+        .expect("mode");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(bin.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots {
+                claude: root.join("claude"),
+                codex: root.join("codex"),
+            });
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.run_until_parked();
+    let said = cx.read_entity(&view, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        chat.messages
+            .iter()
+            .map(|m| m.text.clone())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(said, ["the question"]);
+    cx.simulate_input("an answer");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-shift-m");
+    wait_for(&view, "heard an answer", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}

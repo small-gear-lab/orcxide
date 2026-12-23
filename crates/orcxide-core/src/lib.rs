@@ -25,7 +25,7 @@ pub use limits::{Limit, claude_limits, codex_limits};
 pub use projects::{Places, Project, Projects};
 pub use rank::rank;
 pub use registry::{Registry, Repository};
-pub use sessions::{Roots, Session, sessions};
+pub use sessions::{Message, Roots, Session, conversation, session_file_of, sessions};
 pub use state::{State, state};
 pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{NewWorktree, Removal, Removed, Worktree, base_ref, create, list, remove};

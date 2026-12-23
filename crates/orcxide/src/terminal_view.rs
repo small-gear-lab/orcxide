@@ -178,6 +178,14 @@ impl TerminalView {
         }
     }
 
+    /// Enter a message into a program that takes messages.
+    pub fn say(&self, text: &str) {
+        if let Some(session) = &self.session {
+            session.paste(text);
+            session.input(&b"\r"[..]);
+        }
+    }
+
     pub fn working_directory(&self) -> Option<std::path::PathBuf> {
         self.session.as_ref().and_then(Session::working_directory)
     }

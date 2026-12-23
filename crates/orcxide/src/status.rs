@@ -66,8 +66,17 @@ pub fn session_file(file: &Path) -> PathBuf {
 
 /// Keep the id of the conversation from what an agent gives its hooks as JSON.
 pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
+    keep_session(file, input, "session_id")
+}
+
+/// The same from what Codex tells its `notify` command.
+pub fn report_thread(file: &Path, payload: &str) -> io::Result<()> {
+    keep_session(file, payload, "thread-id")
+}
+
+fn keep_session(file: &Path, input: &str, field: &str) -> io::Result<()> {
     let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
-    match value.get("session_id").and_then(serde_json::Value::as_str) {
+    match value.get(field).and_then(serde_json::Value::as_str) {
         // It becomes an argument of a command.
         Some(id) if !id.is_empty() && !id.starts_with('-') => fs::write(session_file(file), id),
         _ => Ok(()),

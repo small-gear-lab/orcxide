@@ -218,6 +218,10 @@ impl Workbench {
                 let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file) else {
                     continue;
                 };
+                // Codex says nothing when it starts again, so its `done` cannot be relied on.
+                if agent.split(':').next() == Some("codex") {
+                    continue;
+                }
                 let Ok(session) = fs::read_to_string(session_file(file)) else {
                     continue;
                 };
@@ -427,6 +431,7 @@ impl Workbench {
             self.call_for(&agent, path.as_deref(), status);
         }
         self.hibernate(window, cx);
+        self.read_chat(window, cx);
         self.keep_awake();
         if changed {
             cx.notify();

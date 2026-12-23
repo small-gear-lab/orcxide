@@ -152,6 +152,10 @@ credential is read.
 Claude Code says when it works, asks and is done. Codex, started from the list, says only when a turn ended: orcxide
 puts its own `notify` command in front of yours for that run.
 
+Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, read from its session, and a field that
+types into its terminal. Questions about permissions are answered in the terminal. A Codex conversation appears after
+its first turn.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
