@@ -853,3 +853,33 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
     assert_eq!(counts(cx), (2, 0));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_is_not_installed_is_offered_to_be_installed(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(gpui_kit::init);
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let names: Vec<String> = cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.agent_path = Some("/nonexistent".into());
+            workbench.chores().into_iter().map(|c| c.name).collect()
+        })
+    });
+    assert!(
+        names
+            .contains(&"Install Claude: curl -fsSL https://claude.ai/install.sh | bash".to_owned())
+    );
+    assert!(!names.iter().any(|name| name.starts_with("Update")));
+}
