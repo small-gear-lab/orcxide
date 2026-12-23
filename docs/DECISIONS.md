@@ -266,7 +266,9 @@ what is done, or with Reload. Profiles are directories of the browser, chosen wi
 Where the compositor is not sway or Hyprland, `orcxide computer` goes through `xdg-desktop-portal`: the Screenshot
 portal for the picture, a RemoteDesktop session with a screen cast for keys and the pointer. A click names a point of
 the picture; it is turned into a point of one stream with the layout of the outputs that Wayland gives. The portal
-is spoken to with `zbus` directly: each command is a process of its own and needs no async runtime.
+is spoken to with `zbus` directly: each command is a process of its own and needs no async runtime. The session
+asks to persist, and the restore token, which serves once, is kept under `~/.local/state/orcxide` (mode 600) so that
+the person is asked once (#250).
 
 GNOME presses a key of the keyboard layout for each keysym, and drops one that no key has. The keymap of the seat is
 read first, and `type` fails without typing anything when a character has no key. Typing any character there would need

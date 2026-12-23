@@ -282,6 +282,41 @@ where
         .map_err(|error| format!("{method}: {error}"))
 }
 
+/// Where the token is kept that stands for what the person allowed, so that they are not asked at every command.
+fn token_file(state: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    let state = state
+        .filter(|path| path.is_absolute())
+        .or_else(|| Some(home?.join(".local/state")))?;
+    Some(
+        state
+            .join("orcxide")
+            .join(orcxide_protocol::profile()?)
+            .join("computer-token"),
+    )
+}
+
+fn kept_token_file() -> Option<PathBuf> {
+    let variable = |name| std::env::var_os(name).map(PathBuf::from);
+    token_file(variable("XDG_STATE_HOME"), variable("HOME"))
+}
+
+/// Keep the token for the next command; only the user may read it.
+fn keep(file: &Path, token: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(file)?
+        .write_all(token.as_bytes())
+}
+
 /// Do `inputs` in a session that the person allows.
 pub fn send(inputs: &[Input], cosmic: bool) -> Result<(), String> {
     let mut portal = Portal::connect()?;
@@ -315,12 +350,21 @@ fn in_session(
     inputs: &[Input],
     cosmic: bool,
 ) -> Result<(), String> {
+    let file = kept_token_file();
+    let kept = file
+        .as_deref()
+        .and_then(|file| std::fs::read_to_string(file).ok());
     portal.request(REMOTE, "SelectDevices", |token| {
-        let options = HashMap::from([
+        let mut options = HashMap::from([
             ("handle_token", Value::from(token)),
             // The keyboard and the pointer.
             ("types", Value::from(3_u32)),
+            // Until the person withdraws it.
+            ("persist_mode", Value::from(2_u32)),
         ]);
+        if let Some(kept) = kept {
+            options.insert("restore_token", Value::from(kept));
+        }
         (session, options)
     })?;
     // The pointer is placed within a stream of a screen. Asked for even when only keys are sent, so that what the
@@ -354,6 +398,15 @@ fn in_session(
             "keys and the pointer were not allowed: turn on remote interaction in the dialog of the desktop"
                 .to_owned(),
         );
+    }
+    // A token serves once: the next one is given with the answer.
+    if let (Some(file), Some(next)) = (
+        file,
+        started
+            .get("restore_token")
+            .and_then(|token| <&str>::try_from(token).ok()),
+    ) {
+        keep(&file, next).map_err(|error| format!("{}: {error}", file.display()))?;
     }
     let streams = streams(&started);
 
@@ -445,6 +498,32 @@ mod tests {
         assert!(chord("hyper+a").is_err());
         assert!(chord("ctrl+Nothing").is_err());
         assert_eq!(click(1, 2, "right")[1], Input::Button(0x111, true));
+    }
+
+    #[test]
+    fn the_token_is_kept_for_the_user_alone() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = std::env::temp_dir().join(format!("orcxide-token-{}", std::process::id()));
+        assert!(
+            token_file(Some(root.clone()), None)
+                .expect("path")
+                .ends_with("computer-token")
+        );
+        assert_eq!(
+            token_file(None, Some("/home/u".into())),
+            token_file(Some("/home/u/.local/state".into()), None)
+        );
+        let file = root.join("a/computer-token");
+        keep(&file, "one").expect("kept");
+        keep(&file, "2").expect("kept again");
+        assert_eq!(std::fs::read_to_string(&file).expect("read"), "2");
+        let mode = std::fs::metadata(&file)
+            .expect("there")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(root).expect("removed");
     }
 
     #[test]
