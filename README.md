@@ -6,7 +6,8 @@ Linux with Wayland is the first-class platform.
 **Status:** little to use yet. `cargo run` opens a window of terminals in tabs and splits.
 
 Building needs the development files of fontconfig, FreeType, Wayland and xkbcommon (on Ubuntu: `libfontconfig-dev`,
-`libfreetype-dev`, `libwayland-dev`, `libxkbcommon-dev`).
+`libfreetype-dev`, `libwayland-dev`, `libxkbcommon-dev`,
+`libxkbcommon-x11-dev`, `libxcb1-dev`, `libxcb-xkb-dev`).
 
 orcxide is an independent project and is not affiliated with or endorsed by the authors of Orca.
 

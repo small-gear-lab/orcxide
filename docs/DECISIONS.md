@@ -99,3 +99,8 @@ those of trusted people, and they are pasted without being sent.
 
 `/etc/orcxide/managed.toml` is merged over the configuration of the user, table by table. A mistake in the file of the
 user does not drop it. It is a setting, not a boundary: a user can run another program.
+
+## D14: X11 is built in, Wayland stays first
+
+The `x11` feature of `gpui-kit` is on since M10. GPUI takes Wayland when the session has it. Only Wayland is tried out;
+this replaces the "Wayland only" of D1.
