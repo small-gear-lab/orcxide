@@ -142,6 +142,9 @@ directory = "/home/me/.claude-work"
 
 Ctrl+Shift+J lists what every agent is doing, those that want you first; a click goes to it.
 
+The same list updates Claude Code and Codex, and installs a known agent that is missing with its maker's command,
+which is shown before it is chosen and runs in a tab.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

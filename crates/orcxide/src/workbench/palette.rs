@@ -97,6 +97,7 @@ impl Workbench {
             Kind::Agents => self
                 .launches()
                 .into_iter()
+                .chain(self.chores())
                 .map(|launch| (launch.name.clone(), Target::Agent(launch)))
                 .collect(),
         };

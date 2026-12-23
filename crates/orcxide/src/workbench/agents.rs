@@ -103,6 +103,46 @@ impl Workbench {
         launches.into_iter().chain(custom).collect()
     }
 
+    /// Updating the installed agents and installing the others, as offered after the agents.
+    pub(super) fn chores(&self) -> Vec<Launch> {
+        let search = self
+            .agent_path
+            .clone()
+            .or_else(|| std::env::var_os("PATH"))
+            .unwrap_or_default();
+        let chore = |name: String, program: PathBuf, arguments: Vec<String>| Launch {
+            directory: None,
+            id: None,
+            key: None,
+            name,
+            program,
+            arguments,
+            environment: Vec::new(),
+        };
+        let updates = AGENTS.iter().filter_map(|agent| {
+            let program = agent.installed(&search)?;
+            let arguments = agent.update_arguments()?.iter().map(ToString::to_string);
+            Some(chore(
+                format!("Update {}", agent.name),
+                program,
+                arguments.collect(),
+            ))
+        });
+        let installs = AGENTS.iter().filter_map(|agent| {
+            if agent.installed(&search).is_some() {
+                return None;
+            }
+            let command = agent.install_command()?;
+            Some(chore(
+                // The whole line is shown: choosing it runs it.
+                format!("Install {}: {command}", agent.name),
+                "sh".into(),
+                vec!["-c".to_owned(), command.to_owned()],
+            ))
+        });
+        updates.chain(installs).collect()
+    }
+
     /// Continue a past conversation, where it was held.
     pub(super) fn resume(
         &mut self,

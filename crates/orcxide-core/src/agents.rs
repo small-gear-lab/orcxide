@@ -2,6 +2,7 @@
 //   src/shared/agent-launch/catalog/tui-agent-config.ts
 //   src/shared/agent-launch/catalog/tui-agent-display-names.ts
 //   src/shared/agent-launch/permissions/tui-agent-permissions.ts
+//   src/shared/agent-session/lifecycle/launch/agent-session-setup-commands.ts (the install commands)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The command line agents that can be started in a terminal.
@@ -60,6 +61,46 @@ macro_rules! agent {
 }
 
 const SKIP: &str = "--dangerously-skip-permissions";
+
+impl Agent {
+    /// The command line with which its maker says to install it, where Orca knows one.
+    #[must_use]
+    pub fn install_command(&self) -> Option<&'static str> {
+        Some(match self.id {
+            "claude" => "curl -fsSL https://claude.ai/install.sh | bash",
+            "codex" => "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+            "opencode" => "curl -fsSL https://opencode.ai/install | bash",
+            "copilot" => "curl -fsSL https://gh.io/copilot-install | bash",
+            "kimi" => "curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash",
+            "cursor" => "curl https://cursor.com/install -fsS | bash",
+            "hermes" => "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+            "kiro" => "curl -fsSL https://cli.kiro.dev/install | bash",
+            "goose" => {
+                "curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | bash"
+            }
+            "aug" => "npm install -g @augmentcode/auggie",
+            "kilo" => "curl -fsSL https://kilo.ai/cli/install | bash",
+            "mimo-code" => "curl -fsSL https://mimo.xiaomi.com/install | bash",
+            "droid" => "curl -fsSL https://app.factory.ai/cli | sh",
+            "qwen-code" => {
+                "curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash"
+            }
+            "cline" => "npm install -g cline",
+            "devin" => "curl -fsSL https://cli.devin.ai/install.sh | bash",
+            "codebuddy" => "npm install -g @tencent-ai/codebuddy-code",
+            "dsh" => "npm install -g @deepseek-ai/dsh",
+            "qoder-cn" => "curl -fsSL https://qoder.com.cn/install | bash",
+            "antigravity" => "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+            _ => return None,
+        })
+    }
+
+    /// What makes an installed one update itself; only for those whose help was seen to offer it.
+    #[must_use]
+    pub fn update_arguments(&self) -> Option<&'static [&'static str]> {
+        matches!(self.id, "claude" | "codex").then_some(&["update"])
+    }
+}
 
 /// In the order they are offered.
 pub const AGENTS: &[Agent] = &[
