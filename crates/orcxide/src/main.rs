@@ -9,6 +9,7 @@ mod saved;
 mod terminal_view;
 mod workbench;
 
+use orcxide_core::Places;
 use std::process::ExitCode;
 
 use gpui_kit::*;
@@ -60,7 +61,13 @@ fn main() -> ExitCode {
                 ..WindowOptions::default()
             };
             gpui_kit::open_window(window_options, cx, move |window, cx| {
-                cx.new(|cx| Workbench::new(options, backend, config.font, window, cx))
+                let log =
+                    Places::of_user().map(|places| places.registry.with_file_name("cleanup.log"));
+                cx.new(|cx| {
+                    let mut workbench = Workbench::new(options, backend, config.font, window, cx);
+                    workbench.set_cleanup(config.cleanup, log, window, cx);
+                    workbench
+                })
             })
             .detach_and_log_err(cx);
         });

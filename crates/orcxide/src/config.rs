@@ -1,7 +1,8 @@
 //! The settings of the user: `$XDG_CONFIG_HOME/orcxide/config.toml`.
 
+use std::collections::BTreeMap;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -9,6 +10,50 @@ use serde::Deserialize;
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub font: FontConfig,
+    pub cleanup: CleanupConfig,
+}
+
+/// When worktrees are removed without being asked. Off unless turned on.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CleanupConfig {
+    pub enabled: bool,
+    pub idle_days: u32,
+    /// What differs for one repository, by the path of its primary checkout.
+    pub repositories: BTreeMap<PathBuf, RepositoryCleanup>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RepositoryCleanup {
+    pub enabled: Option<bool>,
+    pub idle_days: Option<u32>,
+}
+
+impl Default for CleanupConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            idle_days: 30,
+            repositories: BTreeMap::new(),
+        }
+    }
+}
+
+impl CleanupConfig {
+    /// Whether the rules of a repository are on, and after how many idle days they match.
+    #[must_use]
+    pub fn of(&self, repository: &Path) -> (bool, u32) {
+        let own = self
+            .repositories
+            .get(repository)
+            .copied()
+            .unwrap_or_default();
+        (
+            own.enabled.unwrap_or(self.enabled),
+            own.idle_days.unwrap_or(self.idle_days),
+        )
+    }
 }
 
 /// The font of the terminal.
@@ -68,6 +113,11 @@ impl Config {
         if !(0.8..=3.0).contains(&config.font.line_height) {
             return Err("font.line_height must be between 0.8 and 3".to_owned());
         }
+        let repositories = config.cleanup.repositories.values();
+        if config.cleanup.idle_days == 0 || repositories.filter_map(|r| r.idle_days).any(|d| d == 0)
+        {
+            return Err("cleanup.idle_days must be at least 1".to_owned());
+        }
         Ok(config)
     }
 }
@@ -97,6 +147,19 @@ mod tests {
         assert!(Config::parse("[font]\nsiez = 18").is_err());
         assert!(Config::parse("[font]\nsize = 0").is_err());
         assert!(Config::parse("[font]\nline_height = nan").is_err());
+    }
+
+    #[test]
+    fn cleanup_is_off_until_turned_on_and_may_differ_for_a_repository() {
+        let config = Config::parse("").expect("valid");
+        assert_eq!(config.cleanup.of(Path::new("/r")), (false, 30));
+        let config = Config::parse(
+            "[cleanup]\nidle_days = 10\n[cleanup.repositories.\"/r\"]\nenabled = true",
+        )
+        .expect("valid");
+        assert_eq!(config.cleanup.of(Path::new("/r")), (true, 10));
+        assert_eq!(config.cleanup.of(Path::new("/s")), (false, 10));
+        assert!(Config::parse("[cleanup]\nidle_days = 0").is_err());
     }
 
     #[test]

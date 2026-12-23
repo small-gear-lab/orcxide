@@ -481,6 +481,62 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The rules remove nothing while they are off, and then only what loses nothing and is not pinned.
+fn the_rules_remove_only_what_loses_nothing(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    root: &Path,
+    dirty: &Path,
+) {
+    let repository = root.join("repo");
+    let projects = cx.read_entity(view, |workbench, _| workbench.repositories());
+    let add = |name: &str| {
+        projects
+            .change(crate::backend::Change::Create {
+                repository: repository.clone(),
+                wanted: orcxide_core::NewWorktree {
+                    name: name.to_owned(),
+                    ..orcxide_core::NewWorktree::default()
+                },
+            })
+            .expect("create")
+    };
+    let (old, ahead, pinned) = (add("old"), add("ahead"), add("pinned"));
+    git(&ahead, &["commit", "-q", "--allow-empty", "-m", "more"]);
+    projects
+        .change(crate::backend::Change::Details {
+            path: pinned.clone(),
+            details: orcxide_core::Details {
+                pinned: true,
+                ..orcxide_core::Details::default()
+            },
+        })
+        .expect("pin");
+    let log = root.join("cleanup.log");
+    let rules = |enabled| crate::config::CleanupConfig {
+        enabled,
+        idle_days: 0,
+        ..crate::config::CleanupConfig::default()
+    };
+    for enabled in [false, true] {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.set_cleanup(rules(enabled), Some(log.clone()), window, cx);
+                workbench.refresh(window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.run_rules(window, cx));
+        });
+        cx.run_until_parked();
+        assert_eq!(old.exists(), !enabled);
+    }
+    assert!(ahead.exists() && pinned.exists() && dirty.exists());
+    let written = std::fs::read_to_string(&log).expect("log");
+    assert_eq!(written.lines().count(), 1, "{written}");
+}
+
 #[gpui_kit::test]
 fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -539,5 +595,7 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
     cx.run_until_parked();
     assert!(!clean.exists() && !other.exists());
     assert!(dirty.join("draft").exists());
+
+    the_rules_remove_only_what_loses_nothing(&view, cx, &root, &dirty);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -25,6 +25,11 @@ pub(super) struct Usage {
 }
 
 impl Usage {
+    /// Whether a program was seen running in a workspace.
+    pub(super) fn is_running(&self, path: &PathBuf) -> bool {
+        self.running.contains_key(path)
+    }
+
     /// The size on disk, once it was measured.
     pub(super) fn size(&self, path: &PathBuf) -> Option<String> {
         self.sizes.get(path).map(|size| bytes(*size))

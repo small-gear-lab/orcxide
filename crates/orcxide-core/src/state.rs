@@ -19,7 +19,9 @@ pub struct State {
 ///
 /// When `git` fails, as for a worktree that is gone.
 pub fn state(worktree: &Path, base: &str) -> Result<State, Error> {
-    let changed = !git::run(worktree, &["status", "--porcelain"])?.is_empty();
+    // Without the lock, `status` does not write the index, whose time says when the worktree was last worked in.
+    let status = git::run(worktree, &["--no-optional-locks", "status", "--porcelain"])?;
+    let changed = !status.is_empty();
     let range = format!("{base}..HEAD");
     let ahead = git::run(worktree, &["rev-list", "--count", &range, "--"])?;
     let committed = git::run(worktree, &["log", "-1", "--format=%ct"])?;

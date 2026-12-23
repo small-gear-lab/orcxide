@@ -86,6 +86,11 @@ the board: a column for each status, with the workspaces as cards that **‹** a
 merged. The chosen ones are removed; one with uncommitted changes cannot be chosen, and commits that are not merged
 keep their branch.
 
+Rules can do this unasked; they are off unless the settings turn them on. They remove only worktrees without
+uncommitted changes or unmerged commits, that are not pinned, have no terminals or programs running, and were idle for
+`idle_days`. Ignored files go with the worktree. What they remove is written to `~/.local/share/orcxide/cleanup.log`.
+"Choose what the rules match" shows it beforehand.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
@@ -101,4 +106,15 @@ family = "DejaVu Sans Mono"   # the monospace font of the theme when absent
 fallbacks = ["Symbols Nerd Font Mono", "Noto Color Emoji"]
 size = 14
 line_height = 1.35
+```
+
+```toml
+[cleanup]
+enabled = false
+idle_days = 30
+
+# For one repository only.
+[cleanup.repositories."/path/to/repository"]
+enabled = true
+idle_days = 7
 ```

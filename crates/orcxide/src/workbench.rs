@@ -10,6 +10,7 @@ use gpui_kit::*;
 use orcxide_terminal::{BACKGROUND, FOREGROUND, SpawnOptions};
 
 use crate::backend::Backend;
+use crate::config::CleanupConfig;
 use crate::config::FontConfig;
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
@@ -113,6 +114,9 @@ pub struct Workbench {
     /// The board is shown instead of the terminals.
     show_board: bool,
     cleanup: Option<cleanup::Cleanup>,
+    /// When worktrees are removed without being asked.
+    rules: CleanupConfig,
+    cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     board_focus: FocusHandle,
     /// The workspaces that were shown, the last first.
@@ -150,6 +154,8 @@ impl Workbench {
             form: None,
             show_board: false,
             cleanup: None,
+            rules: CleanupConfig::default(),
+            cleanup_log: None,
             board_focus: cx.focus_handle(),
             recent: Vec::new(),
             editor: if cfg!(test) {
