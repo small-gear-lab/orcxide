@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
-use gpui_kit::{App, Hsla, Styled as _, rgb};
+use gpui_kit::{App, Font, FontFallbacks, Hsla, Styled as _, rgb};
 
 use crate::status::Status;
 use serde_json::{Value, json};
@@ -20,6 +20,35 @@ const FONTS: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
     include_bytes!("../assets/fonts/Geist-Bold.ttf"),
 ];
+
+/// The faces for Chinese, Japanese and Korean, the one of `locale` first: the same characters are written in other
+/// ways in each.
+fn sans_of(locale: &str) -> Vec<String> {
+    let first = match locale.split(['.', '@']).next().unwrap_or_default() {
+        "zh_TW" | "zh_HK" | "zh_MO" => "TC",
+        chinese if chinese.starts_with("zh") => "SC",
+        korean if korean.starts_with("ko") => "KR",
+        _ => "JP",
+    };
+    let others = ["JP", "SC", "TC", "KR"].iter().filter(|&&o| o != first);
+    std::iter::once(&first)
+        .chain(others)
+        .map(|region| format!("Noto Sans CJK {region}"))
+        .collect()
+}
+
+/// The typeface of the window. Chinese, Japanese and Korean are drawn with a sans face: left to itself, a heading
+/// gets a serif face that happens to have its weight.
+pub fn font() -> Font {
+    let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
+        .iter()
+        .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()));
+    let mut font = gpui_kit::font("Geist");
+    font.fallbacks = Some(FontFallbacks::from_fonts(sans_of(
+        locale.as_deref().unwrap_or_default(),
+    )));
+    font
+}
 
 fn theme(mode: &str, colors: &Value) -> Value {
     json!({
@@ -139,6 +168,16 @@ pub fn status_icon(status: Status, cx: &App) -> Icon {
 mod tests {
     use gpui_kit::TestAppContext;
     use gpui_kit::component::{Theme, ThemeMode};
+
+    #[test]
+    fn the_sans_face_of_the_locale_comes_first() {
+        let first = |locale| super::sans_of(locale)[0].clone();
+        assert_eq!(first("zh_TW.UTF-8"), "Noto Sans CJK TC");
+        assert_eq!(first("zh_CN.UTF-8"), "Noto Sans CJK SC");
+        assert_eq!(first("ko_KR"), "Noto Sans CJK KR");
+        assert_eq!(first("en_US.UTF-8"), "Noto Sans CJK JP");
+        assert_eq!(super::sans_of("ko").len(), 4);
+    }
 
     #[gpui_kit::test]
     fn each_mode_has_its_own_colors_and_the_typeface(cx: &TestAppContext) {

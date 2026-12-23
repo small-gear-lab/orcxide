@@ -235,3 +235,6 @@ The window is translated; the command line and the daemon stay English, as agent
 the sources of the window and asks for a translation of everything in them that reads as words, also what is not
 passed to `tr` at that place. A text of one word is not found by it. The language is one for the process, as texts
 are also made away from the thread that draws.
+
+The language is that of the system (`LC_ALL`, `LC_MESSAGES`, `LANG`) unless set. Chinese, Japanese and Korean are
+given the Noto Sans CJK faces as fallbacks, the one of the locale first (#235).

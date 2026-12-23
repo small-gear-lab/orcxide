@@ -7,7 +7,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
+    /// The language of the system, when there is a translation for it.
     #[default]
+    #[serde(rename = "system")]
+    System,
     #[serde(rename = "en")]
     English,
     #[serde(rename = "ja")]
@@ -35,7 +38,26 @@ fn chosen() -> Language {
     }
 }
 
+/// The language of the system, as `LC_ALL`, `LC_MESSAGES` and `LANG` say it, in that order.
+fn of_system(variable: impl Fn(&str) -> Option<String>) -> Language {
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .find_map(|name| variable(name).filter(|value| !value.is_empty()))
+        .unwrap_or_default();
+    if locale.split(['_', '.', '@']).next() == Some("ja") {
+        Language::Japanese
+    } else {
+        Language::English
+    }
+}
+
 pub fn set_language(language: Language) {
+    let language = match language {
+        // What a test sees does not depend on who runs it.
+        Language::System if cfg!(test) => Language::English,
+        Language::System => of_system(|name| std::env::var(name).ok()),
+        chosen => chosen,
+    };
     let japanese = language == Language::Japanese;
     #[cfg(not(test))]
     JAPANESE_CHOSEN.store(japanese, Ordering::Relaxed);
@@ -46,7 +68,7 @@ pub fn set_language(language: Language) {
 /// `text` in the chosen language.
 pub fn tr(text: &'static str) -> &'static str {
     match chosen() {
-        Language::English => text,
+        Language::English | Language::System => text,
         Language::Japanese => JAPANESE
             .iter()
             .find_map(|&(english, japanese)| (english == text).then_some(japanese))
@@ -214,8 +236,8 @@ const JAPANESE: &[(&str, &str)] = &[
         "先に設定で external_editor を指定してください",
     ),
     (
-        "The language of the window: en or ja",
-        "画面の言語: en または ja",
+        "The language of the window: that of the system, en or ja",
+        "画面の言語: system(システムに合わせる)、en、ja",
     ),
     ("Terminal", "ターミナル"),
     ("Usage", "利用状況"),
@@ -640,9 +662,34 @@ mod tests {
         "--why=",
         "404 Not Found",
         // Names of fonts.
+        "Noto Sans CJK",
         "Symbols Nerd Font",
         "Noto Color Emoji",
     ];
+
+    #[test]
+    fn the_language_of_the_system_is_taken_from_the_locale() {
+        let of = |pairs: &'static [(&str, &str)]| {
+            of_system(|name| {
+                let found = pairs.iter().find(|(key, _)| *key == name);
+                found.map(|(_, value)| (*value).to_owned())
+            })
+        };
+        assert_eq!(of(&[("LANG", "ja_JP.UTF-8")]), Language::Japanese);
+        assert_eq!(
+            of(&[("LANG", "ja_JP.UTF-8"), ("LC_MESSAGES", "C.UTF-8")]),
+            Language::English
+        );
+        assert_eq!(
+            of(&[
+                ("LANG", "en_US.UTF-8"),
+                ("LC_ALL", ""),
+                ("LC_MESSAGES", "ja")
+            ]),
+            Language::Japanese
+        );
+        assert_eq!(of(&[]), Language::English);
+    }
 
     #[test]
     fn a_template_keeps_the_order_of_its_parts() {

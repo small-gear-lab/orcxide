@@ -977,6 +977,7 @@ impl Render for Workbench {
             }
         });
         div()
+            .font(crate::look::font())
             .size_full()
             .flex()
             .bg(cx.theme().sidebar)
