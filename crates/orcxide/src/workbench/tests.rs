@@ -1215,3 +1215,20 @@ fn a_skill_is_listed_and_removed_on_the_second_press(cx: &mut TestAppContext) {
     assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 0);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_stands_against_a_pull_request_is_handed_only_to_an_agent(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        this.hand_over(7, "report", window, cx);
+    });
+    // The tab runs a shell, not an agent.
+    assert!(view.read_with(cx, |this, _| {
+        this.tasks
+            .said
+            .as_ref()
+            .is_some_and(|s| s.contains("agent"))
+    }));
+}

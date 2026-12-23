@@ -303,7 +303,7 @@ impl Workbench {
     }
 
     /// Show a new worktree, and run what its repository asks for if the user accepted that.
-    fn start_worktree(
+    pub(super) fn start_worktree(
         &self,
         repository: PathBuf,
         path: PathBuf,

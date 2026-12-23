@@ -39,6 +39,7 @@ mod palette;
 mod search;
 mod sidebar;
 mod skills;
+mod tasks;
 #[cfg(test)]
 mod tests;
 mod usage;
@@ -71,6 +72,7 @@ mod keys {
             ShowDiff,
             SearchText,
             ShowSkills,
+            ShowTasks,
             ShowFiles,
             OpenExternally
         ]
@@ -79,7 +81,7 @@ mod keys {
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
     PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSkills,
-    SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
+    ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -112,6 +114,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-e", ShowFiles, context),
         KeyBinding::new("ctrl-shift-x", OpenExternally, context),
         KeyBinding::new("ctrl-shift-l", ShowSkills, context),
+        KeyBinding::new("ctrl-shift-u", ShowTasks, context),
         // Only there: a terminal must get its Ctrl+S.
         KeyBinding::new("ctrl-s", file_view::Save, Some(file_view::CONTEXT)),
     ]);
@@ -164,6 +167,7 @@ enum Overlay {
     Explorer,
     File,
     Skills,
+    Tasks,
 }
 
 pub struct Workbench {
@@ -200,6 +204,7 @@ pub struct Workbench {
     search: Option<search::Search>,
     skills: skills::Skills,
     skill_roots: Option<SkillRoots>,
+    tasks: tasks::Tasks,
     explorer: explorer::Explorer,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
@@ -269,6 +274,7 @@ impl Workbench {
             diff: diff::Review::default(),
             search: None,
             skills: skills::Skills::default(),
+            tasks: tasks::Tasks::default(),
             skill_roots: SkillRoots::of_user().filter(|_| !cfg!(test)),
             explorer: explorer::Explorer::default(),
             notes: BTreeMap::new(),
@@ -878,6 +884,7 @@ impl Workbench {
             Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
+            Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::File) => self.file_view(cx),
             Some(Overlay::Explorer) => self.explorer_view(cx).into_any_element(),
             None => div().size_full().children(terminals).into_any_element(),
@@ -958,6 +965,9 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
             .on_action(cx.listener(|this, _: &ShowDiff, window, cx| this.toggle_diff(window, cx)))
+            .on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
+                this.toggle_tasks(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
                 this.toggle_skills(window, cx);
             }))

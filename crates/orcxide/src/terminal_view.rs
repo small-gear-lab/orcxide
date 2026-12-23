@@ -186,6 +186,14 @@ impl TerminalView {
         }
     }
 
+    /// Put a line into the input of the program, which the user sends.
+    pub fn paste_line(&self, line: &str) {
+        if let Some(session) = &self.session {
+            let line: String = line.chars().filter(|c| !c.is_control()).collect();
+            session.paste(&line);
+        }
+    }
+
     pub fn working_directory(&self) -> Option<std::path::PathBuf> {
         self.session.as_ref().and_then(Session::working_directory)
     }

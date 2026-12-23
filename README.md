@@ -209,6 +209,14 @@ is up to you.
 With `orcxide orchestration`, an agent that coordinates makes tasks, hands them to Claude Code or Codex workers once
 the tasks before them are done, waits for them to end or to ask, answers, and passes their results on.
 
+## GitHub
+
+`ctrl-shift-u` lists the open pull requests, with the state of their checks, and the open issues of the repository that
+is shown, asked with your `gh`. Each can be opened in the browser or be given a workspace; that of a pull request
+starts from its commits. "Send feedback" writes the failed checks and review comments to a file and puts a line about
+it into the input of the agent in the tab, for you to send. Comments of people without write access are left out.
+`orcxide github list|feedback` does the reading from the command line.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.
