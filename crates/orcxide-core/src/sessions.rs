@@ -31,6 +31,8 @@ pub struct Roots {
     /// The `.factory` directory of Droid.
     pub droid: PathBuf,
     pub pi: PathBuf,
+    pub qoder: PathBuf,
+    pub codebuddy: PathBuf,
 }
 
 impl Roots {
@@ -56,6 +58,10 @@ impl Roots {
             pi: variable("PI_CODING_AGENT_DIR")
                 .unwrap_or_else(|| home.join(".pi/agent"))
                 .join("sessions"),
+            qoder: home.join(".qoder/projects"),
+            codebuddy: variable("CODEBUDDY_CONFIG_DIR")
+                .unwrap_or_else(|| home.join(".codebuddy"))
+                .join("projects"),
         })
     }
 }
@@ -340,7 +346,9 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
             continue;
         };
         match agent {
-            "claude" => reading.claude(&value),
+            // Qoder writes its records as Claude Code does.
+            "claude" | "qoder" => reading.claude(&value),
+            "codebuddy" => reading.codebuddy(&value),
             "codex" => reading.codex(&value),
             "gemini" => reading.gemini(&value),
             "copilot" => reading.copilot(&value),
@@ -371,6 +379,10 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     }
     let mut pi = Vec::new();
     transcripts(&roots.pi, 1, &mut pi);
+    let mut qoder = Vec::new();
+    transcripts(&roots.qoder, 1, &mut qoder);
+    let mut codebuddy = Vec::new();
+    transcripts(&roots.codebuddy, 1, &mut codebuddy);
     let mut files: Vec<(u64, &'static str, PathBuf)> = [
         ("claude", claude),
         ("codex", codex),
@@ -378,6 +390,8 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
         ("copilot", copilot),
         ("droid", droid),
         ("pi", pi),
+        ("qoder", qoder),
+        ("codebuddy", codebuddy),
     ]
     .into_iter()
     .flat_map(|(agent, found)| {
@@ -479,6 +493,8 @@ mod tests {
             copilot: root.join("copilot"),
             droid: root.join("droid"),
             pi: root.join("pi"),
+            qoder: root.join("qoder"),
+            codebuddy: root.join("codebuddy"),
         };
         let chats = roots.gemini.join("abc/chats");
         fs::create_dir_all(&chats).expect("directory");
@@ -547,6 +563,8 @@ mod tests {
             copilot: root.join("copilot"),
             droid: root.join("droid"),
             pi: root.join("pi"),
+            qoder: root.join("qoder"),
+            codebuddy: root.join("codebuddy"),
         };
         (root, roots)
     }
@@ -597,6 +615,34 @@ mod tests {
     }
 
     #[test]
+    fn the_histories_of_qoder_and_codebuddy_are_read() {
+        let (root, roots) = roots_under("qoder");
+        for (directory, name, text) in [
+            (
+                roots.qoder.join("p"),
+                "q",
+                "{\"type\":\"user\",\"cwd\":\"/q\",\"message\":{\"content\":\"Sweep\"}}\n",
+            ),
+            (
+                roots.codebuddy.join("p"),
+                "b",
+                concat!(
+                    "{\"type\":\"message\",\"role\":\"user\",\"providerData\":{\"skipRun\":true},\"content\":\"put in\"}\n",
+                    "{\"type\":\"message\",\"role\":\"user\",\"cwd\":\"/b\",\"content\":[{\"type\":\"input_text\",\"text\":\"Mop\"}]}\n",
+                ),
+            ),
+        ] {
+            fs::create_dir_all(&directory).expect("directory");
+            fs::write(directory.join(format!("{name}.jsonl")), text).expect("write");
+        }
+        let mut found = sessions(&roots, 10, None);
+        found.sort_by_key(|s| s.agent);
+        let told: Vec<_> = found.iter().map(|s| (s.agent, s.title.as_str())).collect();
+        assert_eq!(told, [("codebuddy", "Mop"), ("qoder", "Sweep")]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn sessions_of_both_agents_are_read() {
         let root = std::env::temp_dir().join(format!("orcxide-sessions-{}", std::process::id()));
         let roots = Roots {
@@ -606,6 +652,8 @@ mod tests {
             copilot: root.join("copilot"),
             droid: root.join("droid"),
             pi: root.join("pi"),
+            qoder: root.join("qoder"),
+            codebuddy: root.join("codebuddy"),
         };
         let claude = roots.claude.join("projects/-w");
         let codex = roots.codex.join("sessions/2026/01/02");
@@ -689,6 +737,8 @@ mod tests {
             copilot: root.join("copilot"),
             droid: root.join("droid"),
             pi: root.join("pi"),
+            qoder: root.join("qoder"),
+            codebuddy: root.join("codebuddy"),
         };
         let cache = root.join("cache/sessions.json");
         let titles = || -> Vec<String> {

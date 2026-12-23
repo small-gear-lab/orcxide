@@ -1,4 +1,4 @@
-//! The histories of Gemini, GitHub Copilot, Droid and Pi.
+//! The histories of Gemini, GitHub Copilot, Droid, Pi and `CodeBuddy`.
 //!
 //! What their records mean is ported from Orca (<https://github.com/stablyai/orca>) at 825c89df:
 //! src/main/ai-vault/scanners/gemini/session-scanner-gemini-parsers.ts,
@@ -6,7 +6,8 @@
 //! src/main/ai-vault/parsing/copilot-subagent-records.ts,
 //! src/main/ai-vault/scanners/droid/session-scanner-droid-parser.ts,
 //! src/main/ai-vault/scanners/droid/droid-message-visibility.ts,
-//! src/main/ai-vault/scanners/session-scanner-graph-parsers.ts and
+//! src/main/ai-vault/scanners/session-scanner-graph-parsers.ts,
+//! src/main/ai-vault/scanners/codebuddy/session-scanner-codebuddy-parser.ts and
 //! src/shared/agent-launch/startup/agent-resume-argv.ts.
 //!
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
@@ -188,6 +189,35 @@ impl Reading {
                 let role = message.and_then(|m| m.get("role")?.as_str());
                 if let (Some(role @ ("user" | "assistant")), Some(content)) =
                     (role, message.and_then(|m| m.get("content")))
+                {
+                    self.hear(role, &said(content));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Reading {
+    pub(super) fn codebuddy(&mut self, line: &Value) {
+        let field = |name| line.get(name).and_then(Value::as_str);
+        if let Some(id) = field("sessionId").filter(|id| !id.trim().is_empty()) {
+            self.id = Some(id.trim().to_owned());
+        }
+        if let Some(directory) = field("cwd") {
+            self.directory = Some(PathBuf::from(directory));
+        }
+        match field("type") {
+            Some("summary") => self.named = field("summary").map(str::to_owned),
+            Some("ai-title") => self.named = field("aiTitle").map(str::to_owned),
+            Some("message") => {
+                // Some turns are put in by the program and were never typed.
+                let put_in = line
+                    .pointer("/providerData/skipRun")
+                    .and_then(Value::as_bool)
+                    == Some(true);
+                if let (Some(role @ ("user" | "assistant")), Some(content), false) =
+                    (field("role"), line.get("content"), put_in)
                 {
                     self.hear(role, &said(content));
                 }

@@ -282,6 +282,8 @@ mod tests {
             copilot: root.join("copilot"),
             droid: root.join("droid"),
             pi: root.join("pi"),
+            qoder: root.join("qoder"),
+            codebuddy: root.join("codebuddy"),
         };
         let all = configured(&roots, &claude, &root);
         let names: Vec<_> = all

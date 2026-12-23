@@ -763,6 +763,8 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
                 copilot: root.join("copilot"),
                 droid: root.join("droid"),
                 pi: root.join("pi"),
+                qoder: root.join("qoder"),
+                codebuddy: root.join("codebuddy"),
             });
         });
     });
@@ -937,6 +939,8 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
                 copilot: root.join("copilot"),
                 droid: root.join("droid"),
                 pi: root.join("pi"),
+                qoder: root.join("qoder"),
+                codebuddy: root.join("codebuddy"),
             });
             let launch = workbench.launches().remove(0);
             workbench.start_agent(launch, window, cx);

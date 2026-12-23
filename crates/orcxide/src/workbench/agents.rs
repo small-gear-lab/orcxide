@@ -216,7 +216,9 @@ impl Workbench {
                     gemini: none.clone(),
                     copilot: none.clone(),
                     droid: none.clone(),
-                    pi: none,
+                    pi: none.clone(),
+                    qoder: none.clone(),
+                    codebuddy: none,
                 }
             } else {
                 Roots {
@@ -225,7 +227,9 @@ impl Workbench {
                     gemini: none.clone(),
                     copilot: none.clone(),
                     droid: none.clone(),
-                    pi: none,
+                    pi: none.clone(),
+                    qoder: none.clone(),
+                    codebuddy: none,
                 }
             };
             (Some(account.name.clone()), roots)
