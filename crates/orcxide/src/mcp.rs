@@ -275,16 +275,7 @@ mod tests {
             "[mcp_servers.tool]\ncommand = \"run\"\nenv = { KEY = \"secret\" }\n",
         )
         .expect("write");
-        let roots = Roots {
-            claude: root.join("claude"),
-            codex: root.join("codex"),
-            gemini: root.join("gemini"),
-            copilot: root.join("copilot"),
-            droid: root.join("droid"),
-            pi: root.join("pi"),
-            qoder: root.join("qoder"),
-            codebuddy: root.join("codebuddy"),
-        };
+        let roots = Roots::under(&root);
         let all = configured(&roots, &claude, &root);
         let names: Vec<_> = all
             .iter()

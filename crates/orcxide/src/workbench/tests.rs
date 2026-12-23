@@ -756,16 +756,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| {
             workbench.agent_path = Some(program.clone().into_os_string());
-            workbench.session_roots = Some(orcxide_core::Roots {
-                claude: root.join("claude"),
-                codex: root.join("codex"),
-                gemini: root.join("gemini"),
-                copilot: root.join("copilot"),
-                droid: root.join("droid"),
-                pi: root.join("pi"),
-                qoder: root.join("qoder"),
-                codebuddy: root.join("codebuddy"),
-            });
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
         });
     });
     cx.simulate_keystrokes("ctrl-shift-h");
@@ -932,16 +923,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
         view.update(cx, |workbench, cx| {
             workbench.agent_path = Some(bin.clone().into_os_string());
             workbench.status_directory = Some(root.join("status"));
-            workbench.session_roots = Some(orcxide_core::Roots {
-                claude: root.join("claude"),
-                codex: root.join("codex"),
-                gemini: root.join("gemini"),
-                copilot: root.join("copilot"),
-                droid: root.join("droid"),
-                pi: root.join("pi"),
-                qoder: root.join("qoder"),
-                codebuddy: root.join("codebuddy"),
-            });
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
             let launch = workbench.launches().remove(0);
             workbench.start_agent(launch, window, cx);
         });

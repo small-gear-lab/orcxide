@@ -36,6 +36,22 @@ pub struct Roots {
 }
 
 impl Roots {
+    /// Every place in a directory of its own under `directory`: for the places of an account, and for tests.
+    #[must_use]
+    pub fn under(directory: &Path) -> Self {
+        let at = |name: &str| directory.join(name);
+        Self {
+            claude: at("claude"),
+            codex: at("codex"),
+            gemini: at("gemini"),
+            copilot: at("copilot"),
+            droid: at("droid"),
+            pi: at("pi"),
+            qoder: at("qoder"),
+            codebuddy: at("codebuddy"),
+        }
+    }
+
     /// As the agents themselves decide it.
     #[must_use]
     pub fn of_user() -> Option<Self> {
@@ -165,7 +181,7 @@ fn said(content: &Value) -> String {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|part| part.get("text").and_then(Value::as_str))
+                .filter_map(|part| part.as_str().or_else(|| part.get("text")?.as_str()))
                 .collect::<Vec<_>>()
                 .join(" ")
         },
@@ -335,7 +351,7 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
         reading.id = file.to_str().map(str::to_owned);
     }
     // Older chats of Gemini are one document.
-    if file.extension().is_some_and(|e| e == "json") {
+    if agent == "gemini" && file.extension().is_some_and(|e| e == "json") {
         let document = serde_json::from_slice::<Value>(&fs::read(file).ok()?).ok()?;
         reading.gemini(&document);
         return Some(reading);
@@ -363,44 +379,26 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
 /// left out. What was read is kept in the file `cache`, to read only what changed.
 #[must_use]
 pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Session> {
-    let mut claude = Vec::new();
+    let mut files = Vec::new();
     // One directory for each project; deeper are the files of subagents.
-    transcripts(&roots.claude.join("projects"), 1, &mut claude);
-    let mut codex = Vec::new();
+    add(&mut files, "claude", &roots.claude.join("projects"), 1);
     // Year, month, day.
-    transcripts(&roots.codex.join("sessions"), 3, &mut codex);
+    add(&mut files, "codex", &roots.codex.join("sessions"), 3);
     let mut gemini = Vec::new();
     others::gemini_chats(&roots.gemini, &mut gemini);
-    let mut copilot = Vec::new();
-    transcripts(&roots.copilot, 1, &mut copilot);
-    let mut droid = Vec::new();
-    for directory in ["sessions", "projects"] {
-        transcripts(&roots.droid.join(directory), 2, &mut droid);
-    }
-    let mut pi = Vec::new();
-    transcripts(&roots.pi, 1, &mut pi);
-    let mut qoder = Vec::new();
-    transcripts(&roots.qoder, 1, &mut qoder);
-    let mut codebuddy = Vec::new();
-    transcripts(&roots.codebuddy, 1, &mut codebuddy);
-    let mut files: Vec<(u64, &'static str, PathBuf)> = [
-        ("claude", claude),
-        ("codex", codex),
-        ("gemini", gemini),
-        ("copilot", copilot),
-        ("droid", droid),
-        ("pi", pi),
-        ("qoder", qoder),
-        ("codebuddy", codebuddy),
-    ]
-    .into_iter()
-    .flat_map(|(agent, found)| {
-        found
+    files.extend(
+        gemini
             .into_iter()
-            .map(move |(modified, file)| (modified, agent, file))
-    })
-    .collect();
-    files.sort_by(|a, b| b.cmp(a));
+            .filter_map(|(_, file)| Candidate::of("gemini", file, &[])),
+    );
+    add(&mut files, "copilot", &roots.copilot, 1);
+    for directory in ["sessions", "projects"] {
+        add(&mut files, "droid", &roots.droid.join(directory), 2);
+    }
+    add(&mut files, "pi", &roots.pi, 1);
+    add(&mut files, "qoder", &roots.qoder, 1);
+    add(&mut files, "codebuddy", &roots.codebuddy, 1);
+    files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);
     let mut found = Vec::new();
@@ -418,38 +416,71 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     found
 }
 
+/// One conversation that was found, before it is read.
+#[derive(Debug, Clone)]
+struct Candidate {
+    agent: &'static str,
+    /// Seconds since 1970 of the last change.
+    modified: u64,
+    /// What is read, and the key in the cache.
+    file: PathBuf,
+    stamp: Stamp,
+}
+
+impl Candidate {
+    /// A conversation in `file`, which `beside` adds to: a change to any of them is read again.
+    fn of(agent: &'static str, file: PathBuf, beside: &[PathBuf]) -> Option<Self> {
+        let stamp = Stamp::of(&file, beside)?;
+        Some(Self {
+            agent,
+            modified: stamp.seconds(),
+            file,
+            stamp,
+        })
+    }
+}
+
+/// The transcripts under `directory` as conversations of `agent`.
+fn add(found: &mut Vec<Candidate>, agent: &'static str, directory: &Path, depth: usize) {
+    let mut files = Vec::new();
+    transcripts(directory, depth, &mut files);
+    found.extend(
+        files
+            .into_iter()
+            .filter_map(|(_, file)| Candidate::of(agent, file, &[])),
+    );
+}
+
 /// The sessions of `files`, from what is known or else read now, in their order.
-fn listed(
-    files: &[(u64, &'static str, PathBuf)],
-    known: &mut Cache,
-    workers: usize,
-) -> Vec<Session> {
+fn listed(files: &[Candidate], known: &mut Cache, workers: usize) -> Vec<Session> {
     let mut found: Vec<Option<Session>> = Vec::with_capacity(files.len());
     let mut unread = Vec::new();
-    for (at, (modified, agent, file)) in files.iter().enumerate() {
-        // Taken before the file is read: what is written meanwhile is read the next time.
-        let stamp = Stamp::of(file);
-        let kept = stamp.and_then(|stamp| known.get(agent, file, stamp, *modified));
+    for (at, candidate) in files.iter().enumerate() {
+        // The stamp was taken before the file is read: what is written meanwhile is read the next time.
+        let kept = known.get(
+            candidate.agent,
+            &candidate.file,
+            candidate.stamp,
+            candidate.modified,
+        );
         if kept.is_none() {
-            unread.push((at, stamp, files[at].clone()));
+            unread.push((at, candidate.clone()));
         }
         found.push(match kept {
             Some(Known::Listed(session)) => Some(session),
             Some(Known::Nothing) | None => None,
         });
     }
-    let wanted: Vec<_> = unread.iter().map(|(_, _, file)| file.clone()).collect();
-    for ((at, stamp, (_, _, file)), session) in unread.into_iter().zip(read_all(&wanted, workers)) {
-        if let Some(stamp) = stamp {
-            known.put(file, stamp, session.as_ref());
-        }
+    let wanted: Vec<_> = unread.iter().map(|(_, c)| c.clone()).collect();
+    for ((at, candidate), session) in unread.into_iter().zip(read_all(&wanted, workers)) {
+        known.put(candidate.file, candidate.stamp, session.as_ref());
         found[at] = session;
     }
     found.into_iter().flatten().collect()
 }
 
 /// Read files on several threads, and keep their order.
-fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Option<Session>> {
+fn read_all(files: &[Candidate], workers: usize) -> Vec<Option<Session>> {
     let next = AtomicUsize::new(0);
     let read_ones: Vec<(usize, Option<Session>)> = thread::scope(|scope| {
         let handles: Vec<_> = (0..workers.min(files.len()))
@@ -458,10 +489,11 @@ fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Optio
                     let mut own = Vec::new();
                     loop {
                         let at = next.fetch_add(1, Ordering::Relaxed);
-                        let Some((modified, agent, file)) = files.get(at) else {
+                        let Some(candidate) = files.get(at) else {
                             return own;
                         };
-                        own.push((at, read(agent, file, *modified)));
+                        let session = read(candidate.agent, &candidate.file, candidate.modified);
+                        own.push((at, session));
                     }
                 })
             })
@@ -486,16 +518,7 @@ mod tests {
     #[test]
     fn the_histories_of_gemini_and_copilot_are_read() {
         let root = std::env::temp_dir().join(format!("orcxide-others-{}", std::process::id()));
-        let roots = Roots {
-            claude: root.join("claude"),
-            codex: root.join("codex"),
-            gemini: root.join("gemini"),
-            copilot: root.join("copilot"),
-            droid: root.join("droid"),
-            pi: root.join("pi"),
-            qoder: root.join("qoder"),
-            codebuddy: root.join("codebuddy"),
-        };
+        let roots = Roots::under(&root);
         let chats = roots.gemini.join("abc/chats");
         fs::create_dir_all(&chats).expect("directory");
         fs::create_dir_all(roots.copilot.join("p-2")).expect("directory");
@@ -556,16 +579,7 @@ mod tests {
 
     fn roots_under(name: &str) -> (PathBuf, Roots) {
         let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
-        let roots = Roots {
-            claude: root.join("claude"),
-            codex: root.join("codex"),
-            gemini: root.join("gemini"),
-            copilot: root.join("copilot"),
-            droid: root.join("droid"),
-            pi: root.join("pi"),
-            qoder: root.join("qoder"),
-            codebuddy: root.join("codebuddy"),
-        };
+        let roots = Roots::under(&root);
         (root, roots)
     }
 
@@ -645,16 +659,7 @@ mod tests {
     #[test]
     fn sessions_of_both_agents_are_read() {
         let root = std::env::temp_dir().join(format!("orcxide-sessions-{}", std::process::id()));
-        let roots = Roots {
-            claude: root.join("claude"),
-            codex: root.join("codex"),
-            gemini: root.join("gemini"),
-            copilot: root.join("copilot"),
-            droid: root.join("droid"),
-            pi: root.join("pi"),
-            qoder: root.join("qoder"),
-            codebuddy: root.join("codebuddy"),
-        };
+        let roots = Roots::under(&root);
         let claude = roots.claude.join("projects/-w");
         let codex = roots.codex.join("sessions/2026/01/02");
         fs::create_dir_all(claude.join("abc/subagents")).expect("directory");
@@ -730,16 +735,7 @@ mod tests {
         let line =
             |text: &str| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"{text}\"}}}}\n");
         fs::write(&transcript, line("first")).expect("write");
-        let roots = Roots {
-            claude: root.join("claude"),
-            codex: root.join("codex"),
-            gemini: root.join("gemini"),
-            copilot: root.join("copilot"),
-            droid: root.join("droid"),
-            pi: root.join("pi"),
-            qoder: root.join("qoder"),
-            codebuddy: root.join("codebuddy"),
-        };
+        let roots = Roots::under(&root);
         let cache = root.join("cache/sessions.json");
         let titles = || -> Vec<String> {
             sessions(&roots, 10, Some(&cache))

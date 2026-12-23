@@ -204,30 +204,12 @@ impl Workbench {
         let usual = self.session_roots.clone().map(|roots| (None, roots));
         let accounts = self.agents.accounts.iter().map(|account| {
             // Only the directory of its agent is looked in; the others are a path without sessions.
-            let none = account.directory.join("none");
-            let roots = if account.agent == "codex" {
-                Roots {
-                    claude: none.clone(),
-                    codex: account.directory.clone(),
-                    gemini: none.clone(),
-                    copilot: none.clone(),
-                    droid: none.clone(),
-                    pi: none.clone(),
-                    qoder: none.clone(),
-                    codebuddy: none,
-                }
+            let mut roots = Roots::under(&account.directory.join("none"));
+            if account.agent == "codex" {
+                roots.codex.clone_from(&account.directory);
             } else {
-                Roots {
-                    claude: account.directory.clone(),
-                    codex: none.clone(),
-                    gemini: none.clone(),
-                    copilot: none.clone(),
-                    droid: none.clone(),
-                    pi: none.clone(),
-                    qoder: none.clone(),
-                    codebuddy: none,
-                }
-            };
+                roots.claude.clone_from(&account.directory);
+            }
             (Some(account.name.clone()), roots)
         });
         usual.into_iter().chain(accounts).collect()
