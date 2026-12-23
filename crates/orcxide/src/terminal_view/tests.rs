@@ -194,8 +194,15 @@ fn a_program_can_put_text_on_the_clipboard(cx: &mut TestAppContext) {
     // "copied" in base64.
     let (view, cx) = pane("printf '\\033]52;c;Y29waWVk\\007'; echo done; sleep 30", cx);
     wait_for(&view, "done", cx);
-    assert_eq!(
-        cx.read_from_clipboard().and_then(|item| item.text()),
-        Some("copied".to_owned())
-    );
+    // The screen can show the text before the view has handled what the program asked for.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let copied = loop {
+        cx.run_until_parked();
+        let copied = cx.read_from_clipboard().and_then(|item| item.text());
+        if copied.is_some() || Instant::now() > deadline {
+            break copied;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(copied, Some("copied".to_owned()));
 }
