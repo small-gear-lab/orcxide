@@ -162,6 +162,8 @@ Ctrl+Shift+G shows the changed files of the workspace and the diff of each: agai
 point where its branch left the one it was made from. A click on a line writes a note on it; the notes are sent to the
 agent of the workspace in one message.
 
+Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in `$EDITOR` at its line.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

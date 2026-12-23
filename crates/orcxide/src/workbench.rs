@@ -31,6 +31,7 @@ mod cleanup;
 mod details;
 mod diff;
 mod palette;
+mod search;
 mod sidebar;
 #[cfg(test)]
 mod tests;
@@ -61,14 +62,15 @@ mod keys {
             ResumeSession,
             ShowActivity,
             ToggleChat,
-            ShowDiff
+            ShowDiff,
+            SearchText
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
-    ResumeSession, ShowActivity, ShowDiff, SplitDown, SplitRight, StartAgent, ToggleBoard,
-    ToggleChat, ToggleSidebar, ZoomPane,
+    ResumeSession, SearchText, ShowActivity, ShowDiff, SplitDown, SplitRight, StartAgent,
+    ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -97,6 +99,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-j", ShowActivity, context),
         KeyBinding::new("ctrl-shift-m", ToggleChat, context),
         KeyBinding::new("ctrl-shift-g", ShowDiff, context),
+        KeyBinding::new("ctrl-shift-s", SearchText, context),
     ]);
 }
 
@@ -143,6 +146,7 @@ enum Overlay {
     Activity,
     Chat,
     Diff,
+    Search,
 }
 
 pub struct Workbench {
@@ -171,6 +175,7 @@ pub struct Workbench {
     limits: BTreeMap<String, Vec<Limit>>,
     chat: Option<chat::Chat>,
     diff: diff::Review,
+    search: Option<search::Search>,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
     /// How long a done agent is left running unseen.
@@ -233,6 +238,7 @@ impl Workbench {
             limits: BTreeMap::new(),
             chat: None,
             diff: diff::Review::default(),
+            search: None,
             notes: BTreeMap::new(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
@@ -241,9 +247,9 @@ impl Workbench {
             overlay_focus: cx.focus_handle(),
             recent: Vec::new(),
             editor: if cfg!(test) {
-                r#"cat "$1"; exec sh"#
+                r#"echo "at line $2"; cat "$1"; exec sh"#
             } else {
-                r#"exec ${VISUAL:-${EDITOR:-vi}} "$1""#
+                r#"exec ${VISUAL:-${EDITOR:-vi}} ${2:++$2} "$1""#
             },
             panes: HashMap::new(),
             // Tests must not run the shell of whoever runs them, with its settings and its history.
@@ -541,6 +547,8 @@ impl Workbench {
             .filter(|_| self.overlay == Some(Overlay::Chat))
         {
             chat.input.update(cx, |input, cx| input.focus(window, cx));
+        } else if self.overlay == Some(Overlay::Search) {
+            self.focus_search(window, cx);
         } else if self.overlay.is_some() || self.cleanup.is_some() {
             self.overlay_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
@@ -780,6 +788,23 @@ const fn around(at: usize, step: isize, len: usize) -> usize {
     (at + step.rem_euclid(len.cast_signed()).cast_unsigned()) % len
 }
 
+impl Workbench {
+    /// What is under the tab bar: the terminals of the tab, or what takes their place.
+    fn middle(&self, terminals: Option<AnyElement>, cx: &Context<Self>) -> AnyElement {
+        if let Some(cleanup) = self.cleanup(cx) {
+            return cleanup.into_any_element();
+        }
+        match self.overlay {
+            Some(Overlay::Board) => self.board(cx).into_any_element(),
+            Some(Overlay::Activity) => self.activity(cx).into_any_element(),
+            Some(Overlay::Chat) => self.chat_view(),
+            Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
+            Some(Overlay::Search) => self.search_view(cx),
+            None => div().size_full().children(terminals).into_any_element(),
+        }
+    }
+}
+
 impl Render for Workbench {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shown = self.tab().map(|tab| {
@@ -853,6 +878,9 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
             .on_action(cx.listener(|this, _: &ShowDiff, window, cx| this.toggle_diff(window, cx)))
+            .on_action(cx.listener(|this, _: &SearchText, window, cx| {
+                this.toggle_search(window, cx);
+            }))
             .children(self.sidebar(cx))
             .child(
                 div()
@@ -861,21 +889,7 @@ impl Render for Workbench {
                     .flex()
                     .flex_col()
                     .child(self.tab_bar(cx))
-                    .child(div().flex_1().min_h_0().map(|area| {
-                        if let Some(cleanup) = self.cleanup(cx) {
-                            area.child(cleanup)
-                        } else if self.overlay == Some(Overlay::Board) {
-                            area.child(self.board(cx))
-                        } else if self.overlay == Some(Overlay::Activity) {
-                            area.child(self.activity(cx))
-                        } else if self.overlay == Some(Overlay::Chat) {
-                            area.child(self.chat_view())
-                        } else if self.overlay == Some(Overlay::Diff) {
-                            area.child(self.diff_view(cx))
-                        } else {
-                            area.children(shown)
-                        }
-                    })),
+                    .child(div().flex_1().min_h_0().child(self.middle(shown, cx))),
             )
             .children(self.palette(cx))
     }

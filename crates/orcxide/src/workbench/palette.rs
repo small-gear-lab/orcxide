@@ -300,7 +300,7 @@ impl Workbench {
                     self.show_tab(tab, window, cx);
                 }
             }
-            Target::File(path) => self.open_file(&path, window, cx),
+            Target::File(path) => self.open_file(&path, None, window, cx),
             Target::Agent(launch) => self.start_agent(launch, window, cx),
             Target::Session { session, account } => {
                 let agent = account.map_or_else(
@@ -316,13 +316,20 @@ impl Workbench {
     }
 
     /// Open a file in the editor of the user, in a new tab.
-    fn open_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        let arguments = vec![
+    pub(super) fn open_file(
+        &mut self,
+        path: &Path,
+        line: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut arguments = vec![
             "-c".to_owned(),
             self.editor.to_owned(),
             "orcxide".to_owned(),
             path.to_string_lossy().into_owned(),
         ];
+        arguments.extend(line.map(|line| line.to_string()));
         let options = SpawnOptions {
             command: Some(("sh".to_owned(), arguments)),
             working_directory: self.workspace().path.clone(),

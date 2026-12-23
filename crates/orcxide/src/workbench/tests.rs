@@ -1037,3 +1037,44 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     assert!(cx.read_entity(&view, |workbench, _| workbench.overlay.is_none()));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-find-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    std::fs::write(root.join("a"), "first\nthe needle\n").expect("write");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.simulate_keystrokes("ctrl-shift-s");
+    cx.run_until_parked();
+    cx.simulate_input("NEEDLE");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let lines = cx.read_entity(&view, |workbench, _| {
+        let hits = &workbench.search.as_ref().expect("search").hits;
+        hits.iter().map(|h| h.line).collect::<Vec<_>>()
+    });
+    assert_eq!(lines, [2]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.open_hit(0, window, cx));
+    });
+    wait_for(&view, "at line 2", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
