@@ -13,7 +13,8 @@ use super::Workbench;
 use crate::config::{Account, AgentsConfig};
 use crate::saved::Asleep;
 use crate::status::{
-    FILE_VARIABLE, Status, claude_settings, limits_file, session_file, status_line,
+    FILE_VARIABLE, Status, claude_settings, codex_notify, codex_notify_override, limits_file,
+    session_file, status_line,
 };
 
 /// An agent as it would be started now.
@@ -308,6 +309,18 @@ impl Workbench {
         arguments.push(self.hook_program.clone());
         arguments.push(launch.program.to_string_lossy().into_owned());
         arguments.extend(launch.arguments.iter().cloned());
+        // Codex says only that a turn ended, to the command it is given.
+        if launch.id == Some("codex") {
+            let home = launch
+                .environment
+                .iter()
+                .find(|(name, _)| name == "CODEX_HOME")
+                .map(|(_, value)| PathBuf::from(value))
+                .or_else(|| self.session_roots.as_ref().map(|r| r.codex.clone()));
+            let theirs = home.map_or_default(|home| codex_notify(&home.join("config.toml")));
+            arguments.push("-c".to_owned());
+            arguments.push(codex_notify_override(&self.hook_program, &theirs));
+        }
         // Claude Code takes more settings for one run, so that its own files are not touched.
         if launch.id == Some("claude") {
             arguments.push("--settings".to_owned());
@@ -371,7 +384,21 @@ impl Workbench {
                         self.limits.insert(agent.clone(), found);
                     }
                 }
-                let found = tab.status_file.as_deref().and_then(Status::read);
+                let mut found = tab.status_file.as_deref().and_then(Status::read);
+                // Codex does not say when it starts again: what was seen done is only running, so that the next
+                // end of a turn is news.
+                let codex = tab.agent.as_deref().and_then(|a| a.split(':').next()) == Some("codex");
+                if codex
+                    && looking
+                    && at == active
+                    && index == workspace.current
+                    && found == Some(Status::Done)
+                    && let Some(file) = &tab.status_file
+                    && fs::read_to_string(file).is_ok_and(|t| t.trim() == "done")
+                    && fs::write(file, "running").is_ok()
+                {
+                    found = Some(Status::Running);
+                }
                 let seen = looking && at == active && index == workspace.current;
                 let resting = tab
                     .status_file

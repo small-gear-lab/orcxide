@@ -149,6 +149,9 @@ The same list shows how much of the limits of an account is used and when they s
 it on this machine: Codex in its sessions, Claude Code in what it gives its status line (yours is still shown). No
 credential is read.
 
+Claude Code says when it works, asks and is done. Codex, started from the list, says only when a turn ended: orcxide
+puts its own `notify` command in front of yours for that run.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
