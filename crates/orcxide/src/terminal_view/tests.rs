@@ -206,3 +206,29 @@ fn a_program_can_put_text_on_the_clipboard(cx: &mut TestAppContext) {
     };
     assert_eq!(copied, Some("copied".to_owned()));
 }
+
+#[gpui_kit::test]
+fn a_double_click_selects_the_word(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'hello world'; sleep 30", cx);
+    wait_for(&view, "hello world", cx);
+    let position = cell(&view, 0, 8.5, cx);
+    for click_count in 1..=2 {
+        cx.simulate_event(gpui_kit::MouseDownEvent {
+            position,
+            button: MouseButton::Left,
+            click_count,
+            ..gpui_kit::MouseDownEvent::default()
+        });
+        cx.simulate_event(gpui_kit::MouseUpEvent {
+            position,
+            button: MouseButton::Left,
+            click_count,
+            ..gpui_kit::MouseUpEvent::default()
+        });
+    }
+    cx.simulate_keystrokes("ctrl-shift-c");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("world".to_owned())
+    );
+}
