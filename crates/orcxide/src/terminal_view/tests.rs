@@ -2,7 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
+    VisualTestContext, point,
+};
 use orcxide_terminal::SpawnOptions;
 
 use super::{TerminalView, bind_keys};
@@ -96,4 +99,66 @@ fn a_composition_is_sent_only_when_it_is_committed(cx: &mut TestAppContext) {
         });
     });
     wait_for(&view, "e6 97 a5 e6 9c ac", cx);
+}
+
+/// The middle of a cell, as a point of the window.
+fn cell(
+    view: &Entity<TerminalView>,
+    row: u16,
+    column: f32,
+    cx: &VisualTestContext,
+) -> Point<Pixels> {
+    let layout = cx
+        .read_entity(view, |view, _| view.layout)
+        .expect("the pane was drawn");
+    point(
+        layout.origin.x + layout.cell.width * column,
+        layout.origin.y + layout.cell.height * (f32::from(row) + 0.5),
+    )
+}
+
+#[gpui_kit::test]
+fn a_drag_selects_and_the_text_is_copied(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'hello world'; sleep 30", cx);
+    wait_for(&view, "hello world", cx);
+    let (from, to) = (cell(&view, 0, 6.1, cx), cell(&view, 0, 10.9, cx));
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_keystrokes("ctrl-shift-c");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("world".to_owned())
+    );
+}
+
+#[gpui_kit::test]
+fn a_control_click_opens_a_link(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'see https://example.com/x.'; sleep 30", cx);
+    wait_for(&view, "see https://example.com/x.", cx);
+    let link = cell(&view, 0, 8.5, cx);
+    cx.simulate_click(link, Modifiers::control());
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/x"));
+}
+
+#[gpui_kit::test]
+fn the_search_field_keeps_its_keys_from_the_program(cx: &mut TestAppContext) {
+    let (view, cx) = pane(
+        "echo needle; stty raw -echo; echo ready; head -c 1 | od -An -tx1; sleep 30",
+        cx,
+    );
+    wait_for(&view, "ready", cx);
+    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.simulate_input("needle");
+    cx.simulate_keystrokes("enter");
+    let selected = cx.read_entity(&view, |view, _| {
+        view.session
+            .as_ref()
+            .and_then(orcxide_terminal::Session::selected_text)
+    });
+    assert_eq!(selected.as_deref(), Some("needle"));
+    // Back in the terminal, the first byte the program reads is this one.
+    cx.simulate_keystrokes("escape");
+    cx.simulate_input("z");
+    wait_for(&view, "7a", cx);
 }

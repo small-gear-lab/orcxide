@@ -24,6 +24,18 @@ Names that must never appear in this repository go in a local file; see `scripts
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Unless you state otherwise, any contribution you intentionally submit for inclusion in this project is licensed as above, without additional terms or conditions.
 
+## Keys and mouse
+
+| | |
+| --- | --- |
+| Drag, double click, triple click | select characters, words, lines (also sets the primary selection) |
+| Shift+click | extend the selection |
+| Ctrl+Shift+C, Ctrl+Shift+V | copy, paste |
+| Middle click | paste the primary selection |
+| Ctrl+click | open a link |
+| Shift+PageUp, Shift+PageDown, Shift+Home, Shift+End | move through the history |
+| Ctrl+Shift+F | search: Enter for older matches, Shift+Enter for newer ones, Escape to close |
+
 ## Settings
 
 `$XDG_CONFIG_HOME/orcxide/config.toml` (`~/.config/orcxide/config.toml`), all optional:

@@ -154,7 +154,11 @@ impl Session {
         if bytes.is_empty() {
             return;
         }
-        self.term.lock().scroll_display(Scroll::Bottom);
+        {
+            let mut term = self.term.lock();
+            term.selection = None;
+            term.scroll_display(Scroll::Bottom);
+        }
         // Fails only when the process is gone.
         let _ = self.input.send(Msg::Input(bytes));
     }
@@ -182,6 +186,26 @@ impl Session {
     /// Move the view into the history: positive is towards older lines.
     pub fn scroll(&self, lines: i32) {
         self.term.lock().scroll_display(Scroll::Delta(lines));
+    }
+
+    /// Move the view by whole screens: positive is towards older lines.
+    pub fn scroll_pages(&self, pages: i32) {
+        let lines = i32::from(self.size.rows.saturating_sub(1).max(1));
+        self.scroll(pages.saturating_mul(lines));
+    }
+
+    pub fn scroll_to_oldest(&self) {
+        self.term.lock().scroll_display(Scroll::Top);
+    }
+
+    pub fn scroll_to_newest(&self) {
+        self.term.lock().scroll_display(Scroll::Bottom);
+    }
+
+    /// A full-screen program is shown, which has no history of its own to scroll.
+    #[must_use]
+    pub fn alternate_screen(&self) -> bool {
+        self.mode().contains(TermMode::ALT_SCREEN)
     }
 
     /// The arrow keys send other bytes in this mode.

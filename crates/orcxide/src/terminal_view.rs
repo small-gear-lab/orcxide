@@ -1,5 +1,8 @@
 //! The terminal pane: draws the screen of a session, and passes keys and the input method to it.
 
+mod find;
+mod pointer;
+
 use std::ops::Range;
 
 use crate::config::FontConfig;
@@ -27,9 +30,13 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+/// The background of what is selected.
+const SELECTION: u32 = 0x003e_4a5e;
+
 /// Where the cells were last drawn.
 #[derive(Clone, Copy)]
 struct Layout {
+    origin: Point<Pixels>,
     cell: gpui_kit::Size<Pixels>,
     cursor: Option<(u16, u16)>,
 }
@@ -42,6 +49,10 @@ pub struct TerminalView {
     font: FontConfig,
     /// What the input method is composing.
     preedit: String,
+    /// The search field, while it is open.
+    find: Option<find::Find>,
+    /// A selection is being dragged.
+    selecting: bool,
     layout: Option<Layout>,
     /// What is left of a scroll that was less than a line.
     scrolled: f32,
@@ -91,6 +102,8 @@ impl TerminalView {
             focus,
             font,
             preedit: String::new(),
+            find: None,
+            selecting: false,
             layout: None,
             scrolled: 0.0,
         }
@@ -107,10 +120,15 @@ impl TerminalView {
         }
     }
 
-    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.session else { return };
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let pressed = event.keystroke.modifiers;
+        if pressed.control && pressed.shift && key == "f" {
+            self.open_find(window, cx);
+            cx.stop_propagation();
+            return;
+        }
+        let Some(session) = &self.session else { return };
         if pressed.platform {
             return;
         }
@@ -120,12 +138,53 @@ impl TerminalView {
             cx.stop_propagation();
             return;
         }
-        if pressed.control && pressed.shift && key == "v" {
-            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                session.paste(&text);
+        if pressed.control && pressed.shift {
+            let handled = match key {
+                "c" => {
+                    if let Some(text) = session.selected_text() {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    }
+                    true
+                }
+                "v" => {
+                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                        session.paste(&text);
+                        cx.notify();
+                    }
+                    true
+                }
+                _ => false,
+            };
+            if handled {
+                cx.stop_propagation();
+                return;
             }
-            cx.stop_propagation();
-            return;
+        }
+        if pressed.shift && !pressed.control && !pressed.alt && !session.alternate_screen() {
+            let handled = match key {
+                "pageup" => {
+                    session.scroll_pages(1);
+                    true
+                }
+                "pagedown" => {
+                    session.scroll_pages(-1);
+                    true
+                }
+                "home" => {
+                    session.scroll_to_oldest();
+                    true
+                }
+                "end" => {
+                    session.scroll_to_newest();
+                    true
+                }
+                _ => false,
+            };
+            if handled {
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
         }
         let modifiers = KeyModifiers {
             shift: pressed.shift,
@@ -165,6 +224,7 @@ impl TerminalView {
         });
         let snapshot = session.snapshot();
         self.layout = Some(Layout {
+            origin: bounds.origin,
             cell,
             cursor: snapshot.cursor,
         });
@@ -253,7 +313,12 @@ fn paint_screen(
         } else {
             (c.foreground, c.background)
         };
-        if background != BACKGROUND {
+        if c.selected && !under_cursor {
+            window.paint_quad(fill(
+                Bounds::new(at, size(width, cell.height)),
+                rgb(SELECTION),
+            ));
+        } else if background != BACKGROUND {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
                 rgb(background.to_u32()),
@@ -341,19 +406,33 @@ impl Render for TerminalView {
         )
         .size_full();
 
-        div()
-            .size_full()
+        let terminal = div()
+            .flex_1()
+            .min_h_0()
             .p_1()
-            .bg(rgb(BACKGROUND.to_u32()))
-            .text_color(rgb(FOREGROUND.to_u32()))
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .on_scroll(cx.listener(Self::scroll))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::paste_primary))
+            .on_mouse_move(cx.listener(Self::drag))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
             .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
             .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
             .children(self.error.clone())
-            .child(screen)
+            .child(screen);
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(BACKGROUND.to_u32()))
+            .text_color(rgb(FOREGROUND.to_u32()))
+            // Beside the terminal, not inside it: its keys must not reach the program.
+            .children(self.find_bar(cx))
+            .child(terminal)
     }
 }
 
