@@ -8,6 +8,7 @@ use orcxide_terminal::SpawnOptions;
 
 use crate::config::{Account, AgentsConfig};
 use crate::mcp::{self, McpServer};
+use crate::opencode;
 use crate::status::{
     FILE_VARIABLE, claude_settings, codex_hook_overrides, codex_notify, codex_notify_override,
     status_line,
@@ -139,11 +140,29 @@ pub fn terminal_command(
     if let Some(file) = status {
         arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
     }
+    let opencode_2 =
+        matches!(launch.id, Some("opencode" | "opencode2")) && opencode::is_2(&launch.program);
+    if opencode_2
+        && let Some(config) = status.and_then(|status| {
+            let theirs = launch
+                .environment
+                .iter()
+                .find(|(name, _)| name == opencode::CONFIG_VARIABLE)
+                .map(|(_, value)| value.clone())
+                .or_else(|| std::env::var(opencode::CONFIG_VARIABLE).ok());
+            opencode::config(status, theirs.as_deref())
+        })
+    {
+        arguments.push(format!("{}={config}", opencode::CONFIG_VARIABLE));
+    }
     arguments.extend(["sh", "-c", THEN_A_SHELL, "orcxide"].map(str::to_owned));
     arguments.push(shell);
     arguments.push(program.to_owned());
     arguments.push(launch.program.to_string_lossy().into_owned());
     arguments.extend(launch.arguments.iter().cloned());
+    if opencode_2 && !launch.arguments.iter().any(|a| a == "--standalone") {
+        arguments.push("--standalone".to_owned());
+    }
     if let Some(agent) = launch.id {
         arguments.extend(mcp::arguments(
             agent,

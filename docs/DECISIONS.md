@@ -130,3 +130,10 @@ Codex is given its hooks on the command line, like its `notify` command, so that
 touched. Codex runs a hook that is not managed only after the user has trusted it in `/hooks`. orcxide does not
 pass `--dangerously-bypass-hook-trust`: it would also trust the hooks of the repository. Until the hooks are
 trusted, the end of a turn is still heard from `notify`.
+
+## Hooks of OpenCode
+
+OpenCode 2 is heard through a small plugin, named in `OPENCODE_CONFIG_CONTENT` for one run and added to what the
+user has there. Its windows share a server in the background, which does not have the environment of the terminal,
+so orcxide starts it with `--standalone`. Which version is installed is asked with `--version` at every start.
+OpenCode 1 has another form of plugin and is not heard.

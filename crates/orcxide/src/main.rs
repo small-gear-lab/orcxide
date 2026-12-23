@@ -12,6 +12,7 @@ mod launch;
 mod layout;
 mod look;
 mod mcp;
+mod opencode;
 mod remotes;
 mod saved;
 mod status;
