@@ -1,6 +1,7 @@
 //! The commands that are run in a terminal, by a person or an agent.
 
 mod agent;
+mod app;
 mod automation;
 mod github;
 mod inspect;
@@ -21,7 +22,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 16] = [
+pub const COMMANDS: [&str; 17] = [
     "help",
     "repo",
     "worktree",
@@ -38,6 +39,7 @@ pub const COMMANDS: [&str; 16] = [
     "automation",
     "orchestration",
     "github",
+    "app",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -97,6 +99,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide github list              open pull requests and issues of the repository here, asked with `gh`
   orcxide github feedback NUMBER   failed checks and review comments of a pull request
   orcxide github approve NUMBER | merge NUMBER [--auto]
+  orcxide app install|uninstall    put orcxide in ~/.local/bin and the application menu, or take it away
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -122,6 +125,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("automation") => automation::run(here, &words[1..], json, out),
         Some("orchestration") => orchestration::run(here, &words[1..], json, out),
         Some("github") => github::run(here, &words[1..], json, out),
+        Some("app") => app::run(&words[1..], out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),

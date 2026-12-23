@@ -230,6 +230,11 @@ Workspaces and agents on other hosts are not there yet.
 With `autosave = true` in the configuration, a file that is edited is saved a moment after the typing stops, without
 running its formatter.
 
+## Install
+
+After `cargo build --release`, `target/release/orcxide app install` puts the program in `~/.local/bin` and adds it to the
+application menu. Running it from a newer build updates it, and `orcxide app uninstall` removes both.
+
 ## Theme
 
 `theme = "dark"` (the default), `"light"` or `"system"`, which follows the desktop. The terminal follows the theme;
