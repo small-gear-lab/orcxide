@@ -278,6 +278,8 @@ mod tests {
         let roots = Roots {
             claude: root.join("claude"),
             codex: root.join("codex"),
+            gemini: root.join("gemini"),
+            copilot: root.join("copilot"),
         };
         let all = configured(&roots, &claude, &root);
         let names: Vec<_> = all

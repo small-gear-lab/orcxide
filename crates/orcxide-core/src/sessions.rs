@@ -1,6 +1,9 @@
 //! The past conversations that agents keep on this machine.
 
 mod cache;
+mod others;
+
+pub use others::resume_arguments;
 
 use std::fs;
 use std::io::{BufRead as _, BufReader};
@@ -23,6 +26,8 @@ const TITLE: usize = 120;
 pub struct Roots {
     pub claude: PathBuf,
     pub codex: PathBuf,
+    pub gemini: PathBuf,
+    pub copilot: PathBuf,
 }
 
 impl Roots {
@@ -38,6 +43,10 @@ impl Roots {
         Some(Self {
             claude: variable("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude")),
             codex: variable("CODEX_HOME").unwrap_or_else(|| home.join(".codex")),
+            gemini: home.join(".gemini/tmp"),
+            copilot: variable("COPILOT_HOME")
+                .unwrap_or_else(|| home.join(".copilot"))
+                .join("session-state"),
         })
     }
 }
@@ -158,6 +167,8 @@ struct Reading {
     first: Option<String>,
     text: String,
     messages: Vec<Message>,
+    /// The message of Gemini that was read last, and whether it said something.
+    last: Option<(String, bool)>,
 }
 
 impl Reading {
@@ -296,15 +307,30 @@ fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
 
 fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
     let mut reading = Reading::default();
+    // Copilot may keep each session in a directory of its own.
+    if agent == "copilot" && file.file_stem().is_some_and(|stem| stem == "events") {
+        reading.id = file
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(|name| name.to_str())
+            .map(str::to_owned);
+    }
+    // Older chats of Gemini are one document.
+    if file.extension().is_some_and(|e| e == "json") {
+        let document = serde_json::from_slice::<Value>(&fs::read(file).ok()?).ok()?;
+        reading.gemini(&document);
+        return Some(reading);
+    }
     let lines = BufReader::new(fs::File::open(file).ok()?);
     for line in lines.split(b'\n').map_while(Result::ok) {
         let Ok(value) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
-        if agent == "claude" {
-            reading.claude(&value);
-        } else {
-            reading.codex(&value);
+        match agent {
+            "claude" => reading.claude(&value),
+            "codex" => reading.codex(&value),
+            "gemini" => reading.gemini(&value),
+            _ => reading.copilot(&value),
         }
     }
     Some(reading)
@@ -320,15 +346,23 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     let mut codex = Vec::new();
     // Year, month, day.
     transcripts(&roots.codex.join("sessions"), 3, &mut codex);
-    let mut files: Vec<(u64, &'static str, PathBuf)> = claude
-        .into_iter()
-        .map(|(modified, file)| (modified, "claude", file))
-        .chain(
-            codex
-                .into_iter()
-                .map(|(modified, file)| (modified, "codex", file)),
-        )
-        .collect();
+    let mut gemini = Vec::new();
+    others::gemini_chats(&roots.gemini, &mut gemini);
+    let mut copilot = Vec::new();
+    transcripts(&roots.copilot, 1, &mut copilot);
+    let mut files: Vec<(u64, &'static str, PathBuf)> = [
+        ("claude", claude),
+        ("codex", codex),
+        ("gemini", gemini),
+        ("copilot", copilot),
+    ]
+    .into_iter()
+    .flat_map(|(agent, found)| {
+        found
+            .into_iter()
+            .map(move |(modified, file)| (modified, agent, file))
+    })
+    .collect();
     files.sort_by(|a, b| b.cmp(a));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);
@@ -413,11 +447,80 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_histories_of_gemini_and_copilot_are_read() {
+        let root = std::env::temp_dir().join(format!("orcxide-others-{}", std::process::id()));
+        let roots = Roots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            gemini: root.join("gemini"),
+            copilot: root.join("copilot"),
+        };
+        let chats = roots.gemini.join("abc/chats");
+        fs::create_dir_all(&chats).expect("directory");
+        fs::create_dir_all(roots.copilot.join("p-2")).expect("directory");
+        fs::write(
+            chats.join("session-1.jsonl"),
+            concat!(
+                "{\"sessionId\":\"g-1\"}\n",
+                "{\"id\":\"a\",\"type\":\"user\",\"content\":[{\"text\":\"<session_context>\\n**Workspace Directories:**\\n  - /g\"}]}\n",
+                "{\"id\":\"b\",\"type\":\"user\",\"content\":\"Paint it\"}\n",
+                "{\"id\":\"c\",\"type\":\"gemini\",\"content\":\"Painted\"}\n",
+                "{\"id\":\"c\",\"type\":\"gemini\",\"content\":\"Painted\"}\n",
+            ),
+        )
+        .expect("write");
+        fs::write(
+            chats.join("session-0.json"),
+            "{\"sessionId\":\"g-0\",\"messages\":[{\"type\":\"user\",\"content\":\"Old one\"}]}",
+        )
+        .expect("write");
+        fs::write(
+            roots.copilot.join("p-2/events.jsonl"),
+            concat!(
+                "{\"type\":\"session.start\",\"data\":{\"context\":{\"cwd\":\"/c\"}}}\n",
+                "{\"type\":\"user.message\",\"data\":{\"source\":\"agent-x\",\"content\":\"from an agent\"}}\n",
+                "{\"type\":\"user.message\",\"data\":{\"content\":\"Ship it\"}}\n",
+                "{\"type\":\"assistant.message\",\"agentId\":\"s\",\"data\":{\"content\":\"of a subagent\"}}\n",
+            ),
+        )
+        .expect("write");
+
+        let mut found = sessions(&roots, 10, None);
+        found.sort_by(|a, b| a.id.cmp(&b.id));
+        let told: Vec<_> = found
+            .iter()
+            .map(|s| {
+                (
+                    s.agent,
+                    s.id.as_str(),
+                    s.title.as_str(),
+                    s.directory.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("gemini", "g-0", "Old one", None),
+                ("gemini", "g-1", "Paint it", Some(Path::new("/g"))),
+                ("copilot", "p-2", "Ship it", Some(Path::new("/c"))),
+            ]
+        );
+        assert_eq!(found[1].text.matches("painted").count(), 1);
+        assert!(!found[2].text.contains("agent"));
+        assert_eq!(resume_arguments("copilot", "p-2"), ["--resume=p-2"]);
+        assert_eq!(resume_arguments("codex:work", "c"), ["resume", "c"]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn sessions_of_both_agents_are_read() {
         let root = std::env::temp_dir().join(format!("orcxide-sessions-{}", std::process::id()));
         let roots = Roots {
             claude: root.join("claude"),
             codex: root.join("codex"),
+            gemini: root.join("gemini"),
+            copilot: root.join("copilot"),
         };
         let claude = roots.claude.join("projects/-w");
         let codex = roots.codex.join("sessions/2026/01/02");
@@ -497,6 +600,8 @@ mod tests {
         let roots = Roots {
             claude: root.join("claude"),
             codex: root.join("codex"),
+            gemini: root.join("gemini"),
+            copilot: root.join("copilot"),
         };
         let cache = root.join("cache/sessions.json");
         let titles = || -> Vec<String> {

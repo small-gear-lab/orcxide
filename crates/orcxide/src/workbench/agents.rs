@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Roots, claude_limits, find_command, ssh_hosts};
+use orcxide_core::{AGENTS, Roots, claude_limits, find_command, resume_arguments, ssh_hosts};
 
 use super::Workbench;
 use crate::config::AgentsConfig;
@@ -99,14 +99,7 @@ impl Workbench {
             cx.notify();
             return false;
         };
-        let resume = if agent.split(':').next() == Some("codex") {
-            "resume"
-        } else {
-            "--resume"
-        };
-        launch
-            .arguments
-            .extend([resume.to_owned(), session.to_owned()]);
+        launch.arguments.extend(resume_arguments(agent, session));
         if let Some(directory) = directory.filter(|d| d.is_dir()) {
             // In the workspace that holds that directory, when one is listed.
             let holder = self
@@ -182,17 +175,21 @@ impl Workbench {
     pub(super) fn session_places(&self) -> Vec<(Option<String>, Roots)> {
         let usual = self.session_roots.clone().map(|roots| (None, roots));
         let accounts = self.agents.accounts.iter().map(|account| {
-            // Only the directory of its agent is looked in; the other one is a path without sessions.
+            // Only the directory of its agent is looked in; the others are a path without sessions.
             let none = account.directory.join("none");
             let roots = if account.agent == "codex" {
                 Roots {
-                    claude: none,
+                    claude: none.clone(),
                     codex: account.directory.clone(),
+                    gemini: none.clone(),
+                    copilot: none,
                 }
             } else {
                 Roots {
                     claude: account.directory.clone(),
-                    codex: none,
+                    codex: none.clone(),
+                    gemini: none.clone(),
+                    copilot: none,
                 }
             };
             (Some(account.name.clone()), roots)

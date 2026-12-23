@@ -759,6 +759,8 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
             workbench.session_roots = Some(orcxide_core::Roots {
                 claude: root.join("claude"),
                 codex: root.join("codex"),
+                gemini: root.join("gemini"),
+                copilot: root.join("copilot"),
             });
         });
     });
@@ -929,6 +931,8 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
             workbench.session_roots = Some(orcxide_core::Roots {
                 claude: root.join("claude"),
                 codex: root.join("codex"),
+                gemini: root.join("gemini"),
+                copilot: root.join("copilot"),
             });
             let launch = workbench.launches().remove(0);
             workbench.start_agent(launch, window, cx);
