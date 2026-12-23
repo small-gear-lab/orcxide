@@ -9,8 +9,8 @@ use gpui_kit::*;
 
 use super::side::Side;
 use super::{
-    Overlay, ShowActivity, ShowAutomations, ShowSettings, ShowSkills, ShowTasks, ToggleSidebar,
-    Workbench,
+    Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks,
+    ToggleSidebar, Workbench,
 };
 use crate::layout::{Direction, Id};
 
@@ -87,6 +87,13 @@ impl Workbench {
                 IconName::CalendarClock,
                 shown(Overlay::Automations),
                 Box::new(ShowAutomations),
+                cx,
+            ))
+            .child(entry(
+                "rail-browser",
+                IconName::Globe,
+                shown(Overlay::Browser),
+                Box::new(ShowBrowser),
                 cx,
             ))
             .child(entry(

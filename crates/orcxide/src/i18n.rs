@@ -280,6 +280,12 @@ mod tests {
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
         // Sent to an agent or a program.
+        "About this element",
+        "(x, y) =>",
+        "(() => {",
+        "document.querySelector",
+        "(() => {{ const e",
+        "{method}:",
         "[Request interrupted",
         "Please address these notes",
         "Read {} and address",

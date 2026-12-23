@@ -43,6 +43,8 @@ pub struct Config {
 pub struct BrowserConfig {
     /// A Chromium; the one that is installed, without this.
     pub program: Option<String>,
+    /// The name of the profile that is used; `default` without this.
+    pub profile: Option<String>,
 }
 
 /// Whether `orcxide computer` may see and use the desktop.

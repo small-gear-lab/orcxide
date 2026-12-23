@@ -3,6 +3,7 @@
 
 mod automations;
 mod backend;
+mod browser;
 mod cli;
 mod config;
 mod daemon;

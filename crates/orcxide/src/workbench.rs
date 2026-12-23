@@ -33,6 +33,7 @@ mod agents;
 mod attention;
 mod automations;
 mod board;
+mod browser;
 mod chat;
 mod cleanup;
 mod details;
@@ -85,6 +86,7 @@ mod keys {
             SearchText,
             ShowSkills,
             ShowAutomations,
+            ShowBrowser,
             ShowSettings,
             ShowTasks,
             ShowFiles,
@@ -94,8 +96,8 @@ mod keys {
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowDiff, ShowFiles,
-    ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowBrowser, ShowDiff,
+    ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
     ToggleChat, ToggleSidebar, ZoomPane,
 };
 
@@ -157,6 +159,7 @@ enum Overlay {
     Guide,
     Tasks,
     Automations,
+    Browser,
 }
 
 pub struct Workbench {
@@ -199,6 +202,7 @@ pub struct Workbench {
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
     automations: automations::Automations,
+    browser: browser::Browser,
     /// The workspaces that were shown, in order, for going back and forward; and where in them.
     history: (Vec<PathBuf>, usize),
     autosave: bool,
@@ -285,6 +289,7 @@ impl Workbench {
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
             automations: automations::Automations::default(),
+            browser: browser::Browser::default(),
             history: (Vec::new(), 0),
             autosave: false,
             vim: None,
@@ -960,10 +965,32 @@ impl Workbench {
             Some(Overlay::Settings) => self.settings_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::Automations) => self.automations_view(cx),
+            Some(Overlay::Browser) => self.browser_view(cx),
             Some(Overlay::File) => self.file_view(cx),
             // The guide is a dialog over the terminals.
             Some(Overlay::Guide) | None => div().size_full().children(terminals).into_any_element(),
         }
+    }
+}
+
+impl Workbench {
+    /// The actions that show a view in place of the terminals.
+    fn view_actions(root: Div, cx: &Context<Self>) -> Div {
+        root.on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
+            this.toggle_tasks(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
+            this.toggle_settings(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ShowAutomations, window, cx| {
+            this.toggle_automations(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ShowBrowser, window, cx| {
+            this.toggle_browser(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
+            this.toggle_skills(window, cx);
+        }))
     }
 }
 
@@ -976,7 +1003,7 @@ impl Render for Workbench {
                 self.tree(&tab.layout, cx)
             }
         });
-        div()
+        Self::view_actions(div(), cx)
             .font(crate::look::font())
             .size_full()
             .flex()
@@ -1042,18 +1069,6 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
             .on_action(cx.listener(|this, _: &ShowDiff, window, cx| {
                 this.toggle_side(side::Side::Changes, window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
-                this.toggle_tasks(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
-                this.toggle_settings(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &ShowAutomations, window, cx| {
-                this.toggle_automations(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
-                this.toggle_skills(window, cx);
             }))
             .on_action(cx.listener(|this, _: &SearchText, window, cx| {
                 this.toggle_search(window, cx);

@@ -253,3 +253,10 @@ is numbered by a script in the page, and `click` and `fill` take that number.
 
 orcxide opens no port. Other machines are reached over SSH. A server that devices pair with, and a web client, wait
 for the permission to listen (#240).
+
+## Browser view (#162)
+
+GPUI has no web view. The browser view (`Ctrl+Shift+Y`) shows pictures of the page of the Chromium that
+`orcxide browser` drives: a press on the picture presses on the page, a field types into it, and a picked element
+hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
+what is done, or with Reload. Profiles are directories of the browser, chosen with `[browser] profile`.

@@ -7,8 +7,8 @@ use gpui_kit::*;
 
 use super::{
     CONTEXT, ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowDiff, ShowFiles,
-    ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowBrowser, ShowDiff,
+    ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
     ToggleChat, ToggleSidebar, ZoomPane, file_view,
 };
 
@@ -37,9 +37,9 @@ mod shortcut_names {
     pub(super) use super::file_view::Save;
     pub(super) use super::{
         ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-        PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowDiff, ShowFiles,
-        ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
-        ToggleChat, ToggleSidebar, ZoomPane,
+        PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowBrowser,
+        ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight,
+        StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
     };
 }
 
@@ -67,6 +67,7 @@ shortcuts! {
     ShowFiles, CONTEXT, ["ctrl-shift-e"];
     OpenExternally, CONTEXT, ["ctrl-shift-x"];
     ShowAutomations, CONTEXT, ["ctrl-shift-n"];
+    ShowBrowser, CONTEXT, ["ctrl-shift-y"];
     ShowSkills, CONTEXT, ["ctrl-shift-l"];
     ShowSettings, CONTEXT, ["ctrl-,"];
     ShowTasks, CONTEXT, ["ctrl-shift-u"];

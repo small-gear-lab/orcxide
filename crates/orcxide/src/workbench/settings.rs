@@ -148,6 +148,7 @@ const VALUES: &[&str] = &[
     "font.family",
     "font.fallbacks",
     "browser.program",
+    "browser.profile",
     "font.size",
     "font.line_height",
     "external_editor",
