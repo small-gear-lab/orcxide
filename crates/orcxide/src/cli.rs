@@ -3,6 +3,7 @@
 mod agent;
 mod app;
 mod automation;
+mod bot;
 mod github;
 mod inspect;
 mod mcp;
@@ -22,7 +23,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 17] = [
+pub const COMMANDS: [&str; 18] = [
     "help",
     "repo",
     "worktree",
@@ -40,6 +41,7 @@ pub const COMMANDS: [&str; 17] = [
     "orchestration",
     "github",
     "app",
+    "bot",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -100,11 +102,14 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide github feedback NUMBER   failed checks and review comments of a pull request
   orcxide github approve NUMBER | merge NUMBER [--auto]
   orcxide app install|uninstall    put orcxide in ~/.local/bin and the application menu, or take it away
+  orcxide bot create NAME [--agent NAME] [--cwd DIR]
+  orcxide bot list|show NAME|remove NAME
+  orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
 
-`list` (also of skills), `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
+`list` (also of skills and bots), `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
 ";
 
 /// Run a command, and write what it answers to `out`.
@@ -126,6 +131,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("orchestration") => orchestration::run(here, &words[1..], json, out),
         Some("github") => github::run(here, &words[1..], json, out),
         Some("app") => app::run(&words[1..], out),
+        Some("bot") => bot::run(here, &words[1..], json, out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),

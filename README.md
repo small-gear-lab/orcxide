@@ -231,6 +231,12 @@ Workspaces and agents on other hosts are not there yet.
 With `autosave = true` in the configuration, a file that is edited is saved a moment after the typing stops, without
 running its formatter.
 
+## Bots
+
+A bot is an agent with files of its own that stay: `orcxide bot create triage` makes `bot.toml` (which agent, and where
+it works), `SOUL.md` and `MEMORY.md` under `~/.local/share/orcxide/bots/triage`. Edit them with any editor.
+`orcxide bot start triage "Sort the new issues"` starts its agent, told to read both and to add to the memory.
+
 ## Install
 
 After `cargo build --release`, `target/release/orcxide app install` puts the program in `~/.local/bin` and adds it to the
