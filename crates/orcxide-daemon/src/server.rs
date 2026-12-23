@@ -1,6 +1,6 @@
 //! The sessions, and the socket they are reached over.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
@@ -27,6 +27,8 @@ struct Entry {
 pub struct State {
     sessions: Arc<Mutex<BTreeMap<SessionId, Entry>>>,
     last_session: AtomicU64,
+    /// The sessions that are over, so that they are not taken for ones that never were.
+    ended: Arc<Mutex<BTreeSet<SessionId>>>,
     layout: Mutex<Option<String>>,
     /// The open connections, to close them when the daemon stops.
     connections: Mutex<HashMap<ClientId, UnixStream>>,
@@ -261,10 +263,12 @@ impl State {
                     held.subscribe(client, outbox.clone());
                 }
                 let sessions = self.sessions.clone();
+                let ended = self.ended.clone();
                 thread::spawn(move || {
                     while let Ok(event) = events.recv_blocking() {
                         if event == Event::Exited {
                             // Gone before it is told, so that who asks for the list after that does not find it.
+                            locked(&ended).insert(id);
                             locked(&sessions).remove(&id);
                             locked(&log)
                                 .send(&Frame::message(&ServerMessage::Exited { session: id }));
@@ -285,7 +289,11 @@ impl State {
     fn attach(&self, request: u64, session: SessionId, client: ClientId, outbox: &Outbox) {
         let sessions = locked(&self.sessions);
         let Some(entry) = sessions.get(&session) else {
-            let reason = "there is no such session".to_owned();
+            let reason = if locked(&self.ended).contains(&session) {
+                orcxide_protocol::ENDED.to_owned()
+            } else {
+                "there is no such session".to_owned()
+            };
             answer(outbox, &ServerMessage::Refused { request, reason });
             return;
         };
@@ -359,6 +367,7 @@ pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
     let state = Arc::new(State {
         sessions: Arc::default(),
         last_session: AtomicU64::new(0),
+        ended: Arc::default(),
         layout: Mutex::new(None),
         connections: Mutex::new(HashMap::new()),
         stopping: AtomicBool::new(false),
