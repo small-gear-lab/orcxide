@@ -4,8 +4,11 @@ use crate::i18n::{tr, trf};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Icon;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, file_diff, pull, push,
@@ -80,12 +83,12 @@ fn message(notes: &[Note]) -> String {
     message
 }
 
-const fn colour(kind: LineKind) -> u32 {
+fn colour(kind: LineKind, cx: &App) -> Hsla {
     match kind {
-        LineKind::Added => 0x007e_c699,
-        LineKind::Removed => 0x00e0_7a7a,
-        LineKind::Part => 0x0079_a8d8,
-        LineKind::Same => 0x00a8_a8a8,
+        LineKind::Added => crate::look::git_color('A', cx),
+        LineKind::Removed => crate::look::git_color('D', cx),
+        LineKind::Part => crate::look::git_color('R', cx),
+        LineKind::Same => cx.theme().foreground,
     }
 }
 
@@ -107,19 +110,18 @@ fn shown(line: &DiffLine) -> String {
 }
 
 impl Workbench {
-    pub(super) fn toggle_diff(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_overlay(Overlay::Diff);
-        self.cleanup = None;
-        if self.overlay == Some(Overlay::Diff) {
-            let directory = self
-                .workspace()
-                .path
-                .clone()
-                .or_else(|| self.active_view()?.read(cx).working_directory());
-            let Some(directory) = directory else {
-                self.overlay = None;
-                return;
-            };
+    /// Read the changes of the workspace; nothing when it is of no directory.
+    pub(super) fn open_changes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let directory = self
+            .workspace()
+            .path
+            .clone()
+            .or_else(|| self.active_view()?.read(cx).working_directory());
+        let Some(directory) = directory else {
+            return false;
+        };
+        // What was typed stays while the sidebar is of the same directory.
+        if self.diff.directory != directory || self.diff.fields.is_none() {
             self.diff = Review {
                 directory,
                 scope: self.diff.scope,
@@ -141,9 +143,9 @@ impl Workbench {
                 branch,
                 _events: events,
             });
-            self.read_changes(window, cx);
         }
-        self.focus_active(window, cx);
+        self.read_changes(window, cx);
+        true
     }
 
     /// Ask git again for the files and for the diff of the chosen one.
@@ -285,20 +287,28 @@ impl Workbench {
             .flex_wrap()
             .items_center()
             .gap_2()
+            .child(Icon::new(IconName::GitBranch).size_3p5())
             .child(div().font_weight(FontWeight::BOLD).child(current))
-            .child(apart)
-            .children(others)
-            .child(div().w(px(160.)).child(Input::new(&fields.branch)));
-        let buttons = div()
+            .child(div().text_color(cx.theme().muted_foreground).child(apart))
+            .children(others);
+        let primary = div()
             .flex()
-            .gap_2()
-            .child(div().flex_1().child(Input::new(&fields.message)))
+            .justify_center()
+            .py_0p5()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
             .child(Self::act_button(
                 "commit",
                 tr("Commit"),
                 Act::Commit { amend: false },
                 cx,
-            ))
+            ));
+        let buttons = div()
+            .flex()
+            .flex_wrap()
+            .justify_center()
+            .gap_1()
             .child(Self::act_button(
                 "amend",
                 tr("Amend"),
@@ -311,15 +321,28 @@ impl Workbench {
             .child(Self::act_button("push", tr("Push"), Act::Push, cx));
         let conflicts = (!source.conflicts.is_empty())
             .then(|| trf("In conflict: {}", &[&source.conflicts.join(", ")]));
-        [branches.into_any_element(), buttons.into_any_element()]
-            .into_iter()
-            .chain(conflicts.map(|text| div().child(text).into_any_element()))
-            .collect()
+        [
+            branches.into_any_element(),
+            Input::new(&fields.message).into_any_element(),
+            primary.into_any_element(),
+            buttons.into_any_element(),
+            Input::new(&fields.branch).into_any_element(),
+        ]
+        .into_iter()
+        .chain(conflicts.map(|text| div().child(text).into_any_element()))
+        .collect()
     }
 
     pub(super) fn choose_file(&mut self, path: String, window: &Window, cx: &Context<Self>) {
         self.diff.chosen = Some(path);
         self.read_changes(window, cx);
+    }
+
+    /// Show the diff of a changed file where the terminals are.
+    pub(super) fn show_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose_file(path, window, cx);
+        self.overlay = Some(Overlay::Diff);
+        self.focus_active(window, cx);
     }
 
     /// Start a note on a line of the diff that is shown.
@@ -433,34 +456,95 @@ impl Workbench {
             .into_any_element()
     }
 
-    pub(super) fn diff_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    /// The changes in the right sidebar: what is done with them, and the files.
+    pub(super) fn changes_panel(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let muted = cx.theme().muted_foreground;
         let files = self.diff.files.iter().enumerate().map(|(index, file)| {
             let path = file.path.clone();
             let counts = file.lines.map_or_else(
                 || "binary".to_owned(),
                 |(added, removed)| format!("+{added} -{removed}"),
             );
+            let color = crate::look::git_color(file.status, cx);
+            let shown = self.overlay == Some(Overlay::Diff)
+                && self.diff.chosen.as_ref() == Some(&file.path);
+            let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
             div()
                 .id(("changed", index))
                 .flex()
+                .flex_none()
+                .items_center()
                 .gap_2()
-                .opacity(if self.diff.chosen.as_ref() == Some(&file.path) {
-                    1.0
-                } else {
-                    0.6
-                })
+                .h(px(26.))
+                .px_1()
+                .rounded_md()
+                .cursor_pointer()
+                .when(shown, |row| row.bg(cx.theme().sidebar_accent))
+                .hover(|row| row.bg(cx.theme().sidebar_accent))
                 .child(if self.diff.source.staged.contains(&file.path) {
                     Self::act_button(("unstage", index), "−", Act::Unstage(file.path.clone()), cx)
                 } else {
                     Self::act_button(("stage", index), "+", Act::Stage(file.path.clone()), cx)
                 })
-                .child(file.status.to_string())
-                .child(file.path.clone())
-                .child(div().opacity(0.7).child(counts))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .gap_2()
+                        .whitespace_nowrap()
+                        .overflow_hidden()
+                        .child(name.to_owned())
+                        .child(div().text_xs().text_color(muted).child(folder.to_owned())),
+                )
+                .child(div().text_xs().text_color(muted).child(counts))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(color)
+                        .child(file.status.to_string()),
+                )
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.choose_file(path.clone(), window, cx);
+                    this.show_file(path.clone(), window, cx);
                 }))
         });
+        div()
+            .id("changes")
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .overflow_y_scroll()
+            .children(self.source_rows(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .child(self.scope_button(Scope::Uncommitted, tr("Uncommitted"), cx))
+                    .child(self.scope_button(Scope::Branch, tr("Branch"), cx))
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .id("refresh-changes")
+                            .cursor_pointer()
+                            .text_color(muted)
+                            .child(Icon::new(IconName::RefreshCw).size_3p5())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.read_changes(window, cx);
+                            })),
+                    ),
+            )
+            .children(self.diff.problem.clone())
+            .children(
+                (self.diff.files.is_empty() && self.diff.problem.is_none())
+                    .then_some(tr("No changes")),
+            )
+            .children(files)
+    }
+
+    /// The diff of the chosen file, with the notes on it.
+    pub(super) fn diff_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let lines = self.diff.lines.iter().enumerate().map(|(index, line)| {
             div()
                 .id(("line", index))
@@ -468,7 +552,7 @@ impl Workbench {
                     this.write_note(index, window, cx);
                 }))
                 .whitespace_nowrap()
-                .text_color(rgb(colour(line.kind)))
+                .text_color(colour(line.kind, cx))
                 .child(shown(line))
         });
         div()
@@ -482,44 +566,24 @@ impl Workbench {
             .text_sm()
             .child(
                 div()
-                    .flex()
-                    .child(self.scope_button(Scope::Uncommitted, tr("Uncommitted"), cx))
-                    .child(self.scope_button(Scope::Branch, tr("Branch"), cx)),
-            )
-            .children(self.diff.problem.clone())
-            .children(
-                (self.diff.files.is_empty() && self.diff.problem.is_none())
-                    .then_some(tr("No changes")),
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(self.diff.chosen.clone()),
             )
             .child(
                 div()
+                    .id("changed-lines")
                     .flex_1()
                     .min_h_0()
-                    .flex()
-                    .gap_3()
-                    .child(
-                        div()
-                            .id("changed-files")
-                            .w(px(280.))
-                            .flex_shrink_0()
-                            .overflow_scroll()
-                            .children(files),
+                    .overflow_scroll()
+                    .font_family(
+                        self.font.family.clone().map_or_else(
+                            || cx.theme().mono_font_family.clone(),
+                            SharedString::from,
+                        ),
                     )
-                    .child(
-                        div()
-                            .id("changed-lines")
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_scroll()
-                            .font_family(self.font.family.clone().map_or_else(
-                                || cx.theme().mono_font_family.clone(),
-                                SharedString::from,
-                            ))
-                            .children(lines),
-                    ),
+                    .children(lines),
             )
             .children(self.note_rows(cx))
-            .children(self.source_rows(cx))
             .children(self.diff.writing.as_ref().map(|w| Input::new(&w.input)))
     }
 }

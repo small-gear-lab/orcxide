@@ -7,8 +7,8 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use gpui_kit::App;
-use gpui_kit::component::{Theme, ThemeConfig};
+use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig};
+use gpui_kit::{App, Hsla, rgb};
 use serde_json::{Value, json};
 
 const FONTS: [&[u8]; 4] = [
@@ -101,6 +101,23 @@ pub fn install(cx: &mut App) -> Result<(), String> {
         Theme::global_mut(cx).apply_config(&Rc::new(config));
     }
     Ok(())
+}
+
+/// The color of a file with this status of git.
+pub fn git_color(status: char, cx: &App) -> Hsla {
+    let (light, dark) = match status {
+        'A' => (0x0058_7c0c, 0x0081_b88b),
+        'D' => (0x00ad_0707, 0x00c7_4e39),
+        'R' | 'C' => (0x0000_7acc, 0x0073_c991),
+        '?' | 'U' => (0x0000_7100, 0x0073_c991),
+        _ => (0x0089_5503, 0x00e2_c08d),
+    };
+    rgb(if cx.theme().mode.is_dark() {
+        dark
+    } else {
+        light
+    })
+    .into()
 }
 
 #[cfg(test)]

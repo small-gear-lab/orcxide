@@ -3,10 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Scope, changed_files, files};
 
-use super::{Overlay, Workbench};
+use super::Workbench;
 
 /// How many rows are drawn; more are not looked through by eye.
 const ROWS: usize = 2000;
@@ -100,28 +103,24 @@ impl Explorer {
 }
 
 impl Workbench {
-    pub(super) fn toggle_explorer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.toggle_overlay(Overlay::Explorer);
-        self.cleanup = None;
-        if self.overlay == Some(Overlay::Explorer) {
-            let root = self
-                .workspace()
-                .path
-                .clone()
-                .or_else(|| self.active_view()?.read(cx).working_directory());
-            let Some(root) = root else {
-                self.overlay = None;
-                return;
+    /// Read the files of the workspace; nothing when it is of no directory.
+    pub(super) fn open_files(&mut self, window: &Window, cx: &Context<Self>) -> bool {
+        let root = self
+            .workspace()
+            .path
+            .clone()
+            .or_else(|| self.active_view()?.read(cx).working_directory());
+        let Some(root) = root else {
+            return false;
+        };
+        if self.explorer.root != root {
+            self.explorer = Explorer {
+                root,
+                ..Explorer::default()
             };
-            if self.explorer.root != root {
-                self.explorer = Explorer {
-                    root,
-                    ..Explorer::default()
-                };
-            }
-            self.read_tree(window, cx);
         }
-        self.focus_active(window, cx);
+        self.read_tree(window, cx);
+        true
     }
 
     fn read_tree(&self, window: &Window, cx: &Context<Self>) {
@@ -175,24 +174,35 @@ impl Workbench {
     }
 
     pub(super) fn explorer_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let muted = cx.theme().muted_foreground;
         let rows = self
             .explorer
             .rows()
             .into_iter()
             .enumerate()
             .map(|(index, row)| {
-                let fold = match (row.directory, self.explorer.open.contains(&row.path)) {
-                    (true, true) => "▾",
-                    (true, false) => "▸",
-                    (false, _) => " ",
+                let open = self.explorer.open.contains(&row.path);
+                let fold = row.directory.then(|| {
+                    Icon::new(if open {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .size_3()
+                });
+                let kind = if row.directory {
+                    IconName::Folder
+                } else {
+                    IconName::FileText
                 };
                 let mark = self.explorer.mark(&row);
+                let color = mark.map(|mark| crate::look::git_color(mark, cx));
                 let outside = (!self.external_editor.is_empty()).then(|| {
                     let path = self.explorer.root.join(&row.path);
                     div()
                         .id(("outside", index))
-                        .opacity(0.5)
-                        .child("↗")
+                        .flex_none()
+                        .child(Icon::new(IconName::ExternalLink).size_3().text_color(muted))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.open_externally(Some(path.clone()), cx);
@@ -201,25 +211,80 @@ impl Workbench {
                 div()
                     .id(("entry", index))
                     .flex()
-                    .gap_2()
-                    .whitespace_nowrap()
-                    .pl(px(16.) * row.depth)
-                    .child(div().w(px(12.)).child(fold))
-                    .child(row.name)
-                    .children(mark.map(|m| div().text_color(rgb(0x00d8_b26a)).child(m.to_string())))
+                    .flex_none()
+                    .items_center()
+                    .gap_1p5()
+                    .h(px(26.))
+                    .pl(px(8.) + px(16.) * row.depth)
+                    .pr_3()
+                    .cursor_pointer()
+                    .hover(|row| row.bg(cx.theme().sidebar_accent))
+                    .child(div().w_3().flex_none().text_color(muted).children(fold))
+                    .child(Icon::new(kind).size_3p5().flex_none().text_color(muted))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .when_some(color, Styled::text_color)
+                            .child(row.name),
+                    )
                     .children(outside)
+                    .children(mark.map(|mark| {
+                        div()
+                            .flex_none()
+                            .text_xs()
+                            .when_some(color, Styled::text_color)
+                            .child(mark.to_string())
+                    }))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_row(index, window, cx);
                     }))
             });
         div()
-            .id("explorer")
-            .track_focus(&self.overlay_focus)
             .size_full()
-            .p_2()
-            .text_sm()
-            .overflow_scroll()
-            .children(rows)
+            .flex()
+            .flex_col()
+            .child(self.explorer_heading(cx))
+            .child(
+                div()
+                    .id("explorer")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .overflow_y_scroll()
+                    .children(rows),
+            )
+    }
+
+    /// The name of the directory whose files are listed, and reading them again.
+    fn explorer_heading(&self, cx: &Context<Self>) -> Div {
+        let name = self.explorer.root.file_name().unwrap_or_default();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h_8()
+            .px_3()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(name.to_string_lossy().into_owned()),
+            )
+            .child(
+                div()
+                    .id("refresh-files")
+                    .cursor_pointer()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Icon::new(IconName::RefreshCw).size_3p5())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.read_tree(window, cx);
+                    })),
+            )
     }
 }
 

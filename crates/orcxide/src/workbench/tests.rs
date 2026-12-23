@@ -1036,14 +1036,16 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
         })
     };
     cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| workbench.toggle_diff(window, cx));
+        view.update(cx, |workbench, cx| {
+            workbench.toggle_side(super::side::Side::Changes, window, cx);
+        });
     });
     let (files, lines) = shown(cx);
     assert_eq!(files, 2);
     assert_eq!(lines[1..], ["old", "new"]);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.choose_file("b".to_owned(), window, cx);
+            workbench.show_file("b".to_owned(), window, cx);
         });
     });
     assert_eq!(shown(cx).1, ["added"]);
@@ -1064,9 +1066,6 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
         });
     });
     wait_for(&view, "use a constant", cx);
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| workbench.toggle_diff(window, cx));
-    });
     // Staged here, a file is told to git.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -1078,7 +1077,7 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     assert_eq!(staged, ["b"]);
     check_a_draft(&view, cx);
     cx.simulate_keystrokes("ctrl-shift-g");
-    assert!(cx.read_entity(&view, |workbench, _| workbench.overlay.is_none()));
+    assert!(cx.read_entity(&view, |workbench, _| workbench.side.is_none()));
     let _ = std::fs::remove_dir_all(&root);
 }
 

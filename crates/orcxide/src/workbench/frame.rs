@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::side::Side;
 use super::{Overlay, ShowActivity, ShowSettings, ShowSkills, ShowTasks, ToggleSidebar, Workbench};
 
 /// A square button with an icon.
@@ -118,6 +119,7 @@ impl Workbench {
                     .child(self.tab_bar(cx))
                     .child(div().flex_1().min_h_0().child(self.middle(shown, cx))),
             )
+            .children(self.side_panel(cx))
     }
 
     /// The line at the foot of the window.
@@ -237,6 +239,15 @@ impl Workbench {
             .child(
                 button("new-tab", IconName::Plus)
                     .on_click(cx.listener(|this, _, window, cx| this.open_shell_tab(window, cx))),
+            )
+            .child(div().flex_1())
+            .child(
+                button("toggle-side", IconName::PanelRight).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        let side = this.side.unwrap_or(Side::Files);
+                        this.toggle_side(side, window, cx);
+                    },
+                )),
             )
     }
 }

@@ -44,6 +44,7 @@ mod palette;
 mod search;
 mod settings;
 mod shortcuts;
+mod side;
 mod sidebar;
 mod skills;
 mod tasks;
@@ -143,7 +144,6 @@ enum Overlay {
     Chat,
     Diff,
     Search,
-    Explorer,
     File,
     Skills,
     Settings,
@@ -152,6 +152,7 @@ enum Overlay {
 }
 
 pub struct Workbench {
+    side: Option<side::Side>,
     workspaces: Vec<Workspace>,
     /// The workspace that is shown.
     active: usize,
@@ -238,6 +239,7 @@ impl Workbench {
             usage: usage::Usage::default(),
             form: None,
             overlay: None,
+            side: None,
             cleanup: None,
             rules: CleanupConfig::default(),
             agents: AgentsConfig::default(),
@@ -404,6 +406,7 @@ impl Workbench {
         } else {
             self.focus_active(window, cx);
         }
+        self.refresh_side(window, cx);
     }
 
     /// Attach to the sessions of a remembered window that still live.
@@ -824,7 +827,6 @@ impl Workbench {
             Some(Overlay::Guide) => self.guide_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::File) => self.file_view(cx),
-            Some(Overlay::Explorer) => self.explorer_view(cx).into_any_element(),
             None => div().size_full().children(terminals).into_any_element(),
         }
     }
@@ -902,7 +904,9 @@ impl Render for Workbench {
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
-            .on_action(cx.listener(|this, _: &ShowDiff, window, cx| this.toggle_diff(window, cx)))
+            .on_action(cx.listener(|this, _: &ShowDiff, window, cx| {
+                this.toggle_side(side::Side::Changes, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
                 this.toggle_tasks(window, cx);
             }))
@@ -916,7 +920,7 @@ impl Render for Workbench {
                 this.toggle_search(window, cx);
             }))
             .on_action(cx.listener(|this, _: &ShowFiles, window, cx| {
-                this.toggle_explorer(window, cx);
+                this.toggle_side(side::Side::Files, window, cx);
             }))
             .on_action(cx.listener(|this, _: &OpenExternally, _, cx| {
                 this.open_externally(None, cx);
