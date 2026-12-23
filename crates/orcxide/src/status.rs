@@ -183,6 +183,26 @@ pub fn codex_notify_override(program: &str, theirs: &[String]) -> String {
     format!("notify={}", serde_json::json!(command))
 }
 
+/// The hooks of one run of Codex that report to `program`, as overrides of its configuration. Codex runs them once
+/// the user has trusted them with `/hooks`; until then only the end of a turn is heard, from `notify`.
+pub fn codex_hook_overrides(program: &str) -> Vec<String> {
+    [
+        ("UserPromptSubmit", "working"),
+        ("PostToolUse", "working"),
+        ("PermissionRequest", "waiting"),
+        ("Stop", "done"),
+        ("Interrupt", "done"),
+    ]
+    .into_iter()
+    .flat_map(|(event, state)| {
+        // A JSON string is also one of TOML.
+        let command = serde_json::json!(format!("{} hook {state}", quote(program)));
+        let hook = format!("hooks.{event}=[{{hooks=[{{type=\"command\",command={command}}}]}}]");
+        ["-c".to_owned(), hook]
+    })
+    .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,6 +225,18 @@ mod tests {
         fs::write(&transcript, format!("{asked}{no}{asked}")).expect("write");
         assert!(!refused(&status));
         fs::remove_dir_all(&directory).expect("remove");
+    }
+
+    #[test]
+    fn codex_is_given_hooks_that_report() {
+        let given = codex_hook_overrides("/opt/o x/orcxide");
+        assert_eq!(given.len(), 10);
+        for pair in given.chunks(2) {
+            assert_eq!(pair[0], "-c");
+            toml::from_str::<toml::Table>(&pair[1]).expect("TOML");
+        }
+        assert!(given[5].starts_with("hooks.PermissionRequest="));
+        assert!(given[5].contains("'/opt/o x/orcxide' hook waiting"));
     }
 
     #[test]

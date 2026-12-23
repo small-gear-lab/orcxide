@@ -123,3 +123,10 @@ environment, never to one found in a repository alone.
 The window takes its colors, corner radius and terminal colors from Orca, so that someone who knows it feels at home;
 its name and logo are not used. Geist is compiled into the program (about 500 kB), so that the window looks the same
 whatever is installed. The terminal keeps the font of the configuration.
+
+## Hooks of Codex
+
+Codex is given its hooks on the command line, like its `notify` command, so that the files of the user are not
+touched. Codex runs a hook that is not managed only after the user has trusted it in `/hooks`. orcxide does not
+pass `--dangerously-bypass-hook-trust`: it would also trust the hooks of the repository. Until the hooks are
+trusted, the end of a turn is still heard from `notify`.

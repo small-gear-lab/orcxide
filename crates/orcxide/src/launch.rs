@@ -9,7 +9,8 @@ use orcxide_terminal::SpawnOptions;
 use crate::config::{Account, AgentsConfig};
 use crate::mcp::{self, McpServer};
 use crate::status::{
-    FILE_VARIABLE, claude_settings, codex_notify, codex_notify_override, status_line,
+    FILE_VARIABLE, claude_settings, codex_hook_overrides, codex_notify, codex_notify_override,
+    status_line,
 };
 
 /// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
@@ -165,7 +166,7 @@ fn hook_arguments(
     roots: Option<&Roots>,
 ) -> Vec<String> {
     match launch.id {
-        // Codex says only that a turn ended, to the command it is given.
+        // Codex tells the command it is given that a turn ended, and its hooks the rest.
         Some("codex") => {
             let home = launch
                 .environment
@@ -174,7 +175,9 @@ fn hook_arguments(
                 .map(|(_, value)| PathBuf::from(value))
                 .or_else(|| roots.map(|r| r.codex.clone()));
             let theirs = home.map_or_default(|home| codex_notify(&home.join("config.toml")));
-            vec!["-c".to_owned(), codex_notify_override(program, &theirs)]
+            let mut arguments = vec!["-c".to_owned(), codex_notify_override(program, &theirs)];
+            arguments.extend(codex_hook_overrides(program));
+            arguments
         }
         // Claude Code takes more settings for one run, so that its own files are not touched.
         Some("claude") => {
