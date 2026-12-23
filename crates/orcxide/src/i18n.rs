@@ -52,6 +52,8 @@ const JAPANESE: &[(&str, &str)] = &[
     ),
     ("Terminal", "ターミナル"),
     ("Usage", "利用状況"),
+    ("Search", "検索"),
+    ("Projects", "プロジェクト"),
     ("Terminal {}", "ターミナル {}"),
     (
         "The connection to the daemon is lost",

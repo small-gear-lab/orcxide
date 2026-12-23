@@ -3,7 +3,9 @@
 use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, environment};
@@ -584,19 +586,28 @@ impl Workbench {
                 let path = worktree.path.clone();
                 let repository = project.repository.path.clone();
                 let removed = worktree.path.clone();
+                let muted = cx.theme().muted_foreground;
                 rows.push(
                     div()
                         .id(("worktree", number * 1000 + place))
                         .flex()
-                        .justify_between()
-                        .pl_4()
-                        .pr_2()
-                        .when(!shown, |row| row.opacity(0.6))
+                        .items_center()
+                        .gap_1()
+                        .flex_none()
+                        .min_h(px(38.))
+                        .mx_2()
+                        .px_2()
+                        .py_1()
+                        .rounded_lg()
+                        .cursor_pointer()
+                        .when(shown, |row| row.bg(cx.theme().sidebar_accent))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.show_workspace(Some(path.clone()), window, cx);
                         }))
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .child(
@@ -606,17 +617,18 @@ impl Workbench {
                                         })
                                         .child(name),
                                 )
-                                .children(comment.map(|comment| div().text_xs().child(comment)))
+                                .children(comment.map(|comment| {
+                                    div().text_xs().text_color(muted).child(comment)
+                                }))
                                 .children(
                                     self.usage
                                         .line(&worktree.path)
-                                        .map(|line| div().text_xs().opacity(0.7).child(line)),
+                                        .map(|line| div().text_xs().text_color(muted).child(line)),
                                 ),
                         )
                         .child(
-                            div()
-                                .id(("edit", number * 1000 + place))
-                                .child("⋯")
+                            small(("edit", number * 1000 + place), IconName::Ellipsis)
+                                .text_color(muted)
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
                                     this.edit_details(edited.clone(), window, cx);
@@ -625,9 +637,8 @@ impl Workbench {
                         // The primary checkout cannot be removed.
                         .when(place > 0, |row| {
                             row.child(
-                                div()
-                                    .id(("remove", number * 1000 + place))
-                                    .child("×")
+                                small(("remove", number * 1000 + place), IconName::X)
+                                    .text_color(muted)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         cx.stop_propagation();
                                         this.remove_worktree(
@@ -654,59 +665,18 @@ impl Workbench {
         let rows = self.rows(cx);
         Some(
             div()
-                .w_56()
+                .w(px(280.))
                 .flex_none()
                 .flex()
                 .flex_col()
                 .gap_1()
-                .py_1()
+                .py_1p5()
                 .text_sm()
                 .overflow_hidden()
-                .child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .px_2()
-                        .opacity(0.7)
-                        .child(
-                            div()
-                                .id("filter")
-                                .child(if self.sidebar.filter.is_empty() {
-                                    tr("Filter").to_owned()
-                                } else {
-                                    trf("Filter: {}", &[&self.sidebar.filter])
-                                })
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.ask_filter(window, cx)),
-                                ),
-                        )
-                        .child(div().id("sort").child(self.sidebar.sort.label()).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.sidebar.sort = this.sidebar.sort.next();
-                                cx.notify();
-                            }),
-                        )),
-                )
+                .child(self.search_box(cx))
+                .child(self.projects_heading(cx))
                 .children(rows)
                 .children(self.form(cx))
-                .child(
-                    div()
-                        .id("add-repository")
-                        .px_2()
-                        .child("+ Add repository or folder")
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.ask_repository(window, cx)),
-                        ),
-                )
-                .child(
-                    div()
-                        .id("cleanup-worktrees")
-                        .px_2()
-                        .child(tr("Clean up…"))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.toggle_cleanup(window, cx)),
-                        ),
-                )
                 .children(self.field(cx))
                 .children(
                     self.sidebar
@@ -742,6 +712,67 @@ impl Workbench {
                         }),
                 ),
         )
+    }
+
+    /// Filters the workspaces; the text stays in it.
+    fn search_box(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let filter = &self.sidebar.filter;
+        div()
+            .id("filter")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .h_8()
+            .mx_2()
+            .px_2()
+            .rounded_lg()
+            .bg(cx.theme().sidebar_accent)
+            .text_color(cx.theme().muted_foreground)
+            .cursor_pointer()
+            .child(Icon::new(IconName::Search).size_4())
+            .child(if filter.is_empty() {
+                tr("Search").to_owned()
+            } else {
+                trf("Filter: {}", &[filter])
+            })
+            .on_click(cx.listener(|this, _, window, cx| this.ask_filter(window, cx)))
+    }
+
+    fn projects_heading(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1()
+            .px_4()
+            .pt_2()
+            .text_color(cx.theme().muted_foreground)
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("Projects")),
+            )
+            .child(
+                div()
+                    .id("sort")
+                    .text_xs()
+                    .cursor_pointer()
+                    .child(self.sidebar.sort.label())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.sidebar.sort = this.sidebar.sort.next();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                small("cleanup-worktrees", IconName::BrushCleaning)
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_cleanup(window, cx))),
+            )
+            .child(
+                small("add-repository", IconName::Plus)
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_repository(window, cx))),
+            )
     }
 
     fn prompt(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
@@ -784,30 +815,43 @@ impl Workbench {
         let repository = project.repository.path.clone();
         let forgotten = project.repository.path.clone();
         let new_worktree = (!project.repository.folder).then(|| {
-            div()
-                .id(("new-worktree", number))
-                .child("+")
-                .on_click(cx.listener(move |this, _, window, cx| {
+            small(("new-worktree", number), IconName::Plus).on_click(cx.listener(
+                move |this, _, window, cx| {
                     this.ask_worktree(repository.clone(), window, cx);
-                }))
+                },
+            ))
         });
-        let forget = div()
-            .id(("forget", number))
-            .child("−")
-            .on_click(cx.listener(move |this, _, window, cx| {
+        let forget = small(("forget", number), IconName::Minus).on_click(cx.listener(
+            move |this, _, window, cx| {
                 this.forget_repository(forgotten.clone(), window, cx);
-            }));
-        let buttons = div().flex().gap_2().children(new_worktree).child(forget);
+            },
+        ));
+        let buttons = div()
+            .flex()
+            .gap_1()
+            .text_color(cx.theme().muted_foreground)
+            .children(new_worktree)
+            .child(forget);
         div()
             .flex()
             .flex_col()
-            .px_2()
+            .flex_none()
+            .px_4()
+            .pt_2()
             .child(
                 div()
                     .flex()
-                    .justify_between()
-                    .font_weight(FontWeight::BOLD)
-                    .child(project.repository.name.clone())
+                    .items_center()
+                    .gap_2()
+                    .child(badge(&project.repository.name))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(project.repository.name.clone()),
+                    )
                     .child(buttons),
             )
             .children(project.problem.clone())
@@ -837,6 +881,41 @@ impl Workbench {
                 .child(Input::new(&field.input)),
         )
     }
+}
+
+/// A button of the size of a line.
+fn small(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size_5()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_sm()
+        .cursor_pointer()
+        .child(Icon::new(icon).size_3p5())
+}
+
+/// The first two letters of a repository on a color of its own.
+fn badge(name: &str) -> Div {
+    let letters: String = name.chars().take(2).flat_map(char::to_uppercase).collect();
+    let hue = name
+        .bytes()
+        .fold(0_u8, |sum, byte| sum.wrapping_mul(31) ^ byte);
+    let hue = f32::from(hue) / 256.;
+    div()
+        .size_4()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_sm()
+        .text_size(px(9.))
+        .font_weight(FontWeight::BOLD)
+        .bg(hsla(hue, 0.6, 0.88, 1.))
+        .text_color(hsla(hue, 0.6, 0.28, 1.))
+        .child(letters)
 }
 
 /// `name`, or `name: directory directory` for a sparse checkout.
