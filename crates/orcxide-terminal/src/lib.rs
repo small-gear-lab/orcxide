@@ -14,7 +14,7 @@ mod snapshot;
 
 pub use keys::{Modifiers, encode_key};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
-pub use palette::{BACKGROUND, FOREGROUND, Rgb};
+pub use palette::{Rgb, Scheme};
 pub use restore::Restoring;
 pub use search::Towards;
 pub use selection::{Position, SelectionKind};

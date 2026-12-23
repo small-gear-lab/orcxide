@@ -6,7 +6,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Session, files, rank, session_cache, sessions};
-use orcxide_terminal::{BACKGROUND, SpawnOptions};
+use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::details::name_of;
@@ -381,7 +381,7 @@ impl Workbench {
                         .p_2()
                         .rounded_md()
                         .border_1()
-                        .bg(rgb(BACKGROUND.to_u32()))
+                        .bg(rgb(crate::terminal_view::scheme(cx).background().to_u32()))
                         .text_sm()
                         .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                             match event.keystroke.key.as_str() {

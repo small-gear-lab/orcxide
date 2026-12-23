@@ -10,8 +10,7 @@ use crate::config::FontConfig;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use orcxide_terminal::{
-    BACKGROUND, Event, FOREGROUND, Modifiers as KeyModifiers, Session, Size as CellSize, Snapshot,
-    encode_key,
+    Event, Modifiers as KeyModifiers, Scheme, Session, Size as CellSize, Snapshot, encode_key,
 };
 
 const CONTEXT: &str = "Terminal";
@@ -32,7 +31,21 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 /// The background of what is selected.
-const SELECTION: u32 = 0x003e_4a5e;
+const fn selection(scheme: Scheme) -> u32 {
+    match scheme {
+        Scheme::Dark => 0x003e_4a5e,
+        Scheme::Light => 0x00c9_d8f5,
+    }
+}
+
+/// The colors that go with the theme of the window.
+pub fn scheme(cx: &App) -> Scheme {
+    if cx.theme().mode.is_dark() {
+        Scheme::Dark
+    } else {
+        Scheme::Light
+    }
+}
 
 /// What the pane tells the one that holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -297,6 +310,7 @@ impl TerminalView {
         &mut self,
         bounds: Bounds<Pixels>,
         cell: gpui_kit::Size<Pixels>,
+        scheme: Scheme,
     ) -> Option<Snapshot> {
         let session = self.session.as_mut()?;
         session.resize(CellSize {
@@ -305,7 +319,7 @@ impl TerminalView {
             cell_width: whole(cell.width / px(1.0)),
             cell_height: whole(cell.height / px(1.0)),
         });
-        let snapshot = session.snapshot();
+        let snapshot = session.snapshot_in(scheme);
         self.layout = Some(Layout {
             origin: bounds.origin,
             cell,
@@ -392,16 +406,16 @@ fn paint_screen(
         let width = if c.wide { cell.width * 2.0 } else { cell.width };
         let under_cursor = snapshot.cursor == Some((c.row, c.column));
         let (foreground, background) = if under_cursor {
-            (c.background, FOREGROUND)
+            (c.background, scheme(cx).foreground())
         } else {
             (c.foreground, c.background)
         };
         if c.selected && !under_cursor {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
-                rgb(SELECTION),
+                rgb(selection(scheme(cx))),
             ));
-        } else if background != BACKGROUND {
+        } else if background != scheme(cx).background() {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
                 rgb(background.to_u32()),
@@ -436,19 +450,22 @@ fn paint_screen(
             preedit,
             style.size,
             style.font.clone(),
-            rgb(FOREGROUND.to_u32()).into(),
+            rgb(scheme(cx).foreground().to_u32()).into(),
             true,
             false,
             window,
         );
         window.paint_quad(fill(
             Bounds::new(at, size(line.width, cell.height)),
-            rgb(BACKGROUND.to_u32()),
+            rgb(scheme(cx).background().to_u32()),
         ));
         paint_text(&line, at, cell.height, window, cx);
     } else if !snapshot.cells.iter().any(|c| (c.row, c.column) == cursor) {
         // A cursor on a blank cell: nothing above has drawn it.
-        window.paint_quad(fill(Bounds::new(at, cell), rgb(FOREGROUND.to_u32())));
+        window.paint_quad(fill(
+            Bounds::new(at, cell),
+            rgb(scheme(cx).foreground().to_u32()),
+        ));
     }
 }
 
@@ -479,8 +496,9 @@ impl Render for TerminalView {
                     .unwrap_or_else(|_| style.size * 0.6);
                 let cell = size(width, line_height);
                 window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
+                let scheme = scheme(cx);
                 let (snapshot, preedit) = view.update(cx, |this, _| {
-                    (this.prepare(bounds, cell), this.preedit.clone())
+                    (this.prepare(bounds, cell, scheme), this.preedit.clone())
                 });
                 if let Some(snapshot) = snapshot {
                     paint_screen(&snapshot, &preedit, bounds.origin, cell, &style, window, cx);
@@ -514,8 +532,8 @@ impl Render for TerminalView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(BACKGROUND.to_u32()))
-            .text_color(rgb(FOREGROUND.to_u32()))
+            .bg(rgb(scheme(cx).background().to_u32()))
+            .text_color(rgb(scheme(cx).foreground().to_u32()))
             // Beside the terminal, not inside it: its keys must not reach the program.
             .children(self.find_bar(cx))
             .child(terminal)

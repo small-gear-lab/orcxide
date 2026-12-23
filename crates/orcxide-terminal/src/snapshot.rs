@@ -6,7 +6,7 @@ use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::CursorShape;
 
-use crate::palette::{self, Rgb};
+use crate::palette::{self, Rgb, Scheme};
 
 /// A cell of the screen that has something to draw.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub(crate) fn of<T: EventListener>(term: &Term<T>) -> Self {
+    pub(crate) fn of<T: EventListener>(term: &Term<T>, scheme: Scheme) -> Self {
         let content = term.renderable_content();
         let offset = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
         let position = |line: i32, column: usize| {
@@ -60,8 +60,8 @@ impl Snapshot {
             })
             .filter_map(|c| {
                 let (row, column) = position(c.point.line.0, c.point.column.0)?;
-                let mut foreground = palette::resolve(c.fg, content.colors);
-                let mut background = palette::resolve(c.bg, content.colors);
+                let mut foreground = palette::resolve(c.fg, content.colors, scheme);
+                let mut background = palette::resolve(c.bg, content.colors, scheme);
                 if c.flags.contains(Flags::INVERSE) {
                     std::mem::swap(&mut foreground, &mut background);
                 }
@@ -70,7 +70,7 @@ impl Snapshot {
                 let selected = content.selection.is_some_and(|s| s.contains(c.point));
                 let blank = c.c == ' ' || c.c == '\t' || c.flags.contains(Flags::HIDDEN);
                 if blank
-                    && background == palette::BACKGROUND
+                    && background == scheme.background()
                     && !underline
                     && !strikeout
                     && !selected

@@ -22,11 +22,12 @@ use std::io::{IsTerminal as _, Read as _};
 use std::process::ExitCode;
 use std::process::{Command, Stdio};
 
+use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
-use crate::config::Config;
+use crate::config::{Config, ThemeChoice};
 use crate::workbench::Workbench;
 
 /// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
@@ -163,6 +164,7 @@ fn main() -> ExitCode {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);
             workbench::bind_keys_with(cx, &config.keybindings);
             cx.on_window_closed(|cx, _| {
@@ -182,6 +184,14 @@ fn main() -> ExitCode {
             gpui_kit::open_window(window_options, cx, move |window, cx| {
                 let log =
                     Places::of_user().map(|places| places.registry.with_file_name("cleanup.log"));
+                if config.theme == ThemeChoice::System {
+                    set_theme(config.theme, Some(window), cx);
+                    window
+                        .observe_window_appearance(move |window, cx| {
+                            set_theme(ThemeChoice::System, Some(window), cx);
+                        })
+                        .detach();
+                }
                 cx.new(|cx| {
                     let mut workbench = Workbench::new(options, backend, config.font, window, cx);
                     workbench.set_cleanup(config.cleanup, log, window, cx);
@@ -197,4 +207,12 @@ fn main() -> ExitCode {
             .detach_and_log_err(cx);
         });
     ExitCode::SUCCESS
+}
+
+fn set_theme(choice: ThemeChoice, window: Option<&mut Window>, cx: &mut App) {
+    match choice {
+        ThemeChoice::Dark => Theme::change(ThemeMode::Dark, window, cx),
+        ThemeChoice::Light => Theme::change(ThemeMode::Light, window, cx),
+        ThemeChoice::System => Theme::sync_system_appearance(window, cx),
+    }
 }

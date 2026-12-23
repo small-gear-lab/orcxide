@@ -230,6 +230,11 @@ Workspaces and agents on other hosts are not there yet.
 With `autosave = true` in the configuration, a file that is edited is saved a moment after the typing stops, without
 running its formatter.
 
+## Theme
+
+`theme = "dark"` (the default), `"light"` or `"system"`, which follows the desktop. The terminal follows the theme;
+colors that a program asks for by number or value stay.
+
 ## Keybindings
 
 Each shortcut of the window can be moved, or removed with an empty text. Two actions cannot have one key.

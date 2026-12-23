@@ -23,7 +23,18 @@ pub struct Config {
     pub autosave: bool,
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, String>,
+    pub theme: ThemeChoice,
     pub drafts: DraftsConfig,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    #[default]
+    Dark,
+    Light,
+    /// As the desktop says.
+    System,
 }
 
 /// How commit messages and pull requests are drafted.

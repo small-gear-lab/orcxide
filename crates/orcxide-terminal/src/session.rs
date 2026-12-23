@@ -19,6 +19,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 
 use crate::keys::{Modifiers, encode_key};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
+use crate::palette::Scheme;
 use crate::restore::{self, Restoring};
 use crate::search::{self, Towards};
 use crate::selection::{Position, SelectionKind};
@@ -615,7 +616,13 @@ impl Session {
 
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
-        self.with_term(|term| Snapshot::of(term))
+        self.snapshot_in(Scheme::Dark)
+    }
+
+    /// The screen in the colors of `scheme`.
+    #[must_use]
+    pub fn snapshot_in(&self, scheme: Scheme) -> Snapshot {
+        self.with_term(|term| Snapshot::of(term, scheme))
     }
 
     fn mode(&self) -> TermMode {

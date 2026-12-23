@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_terminal::{BACKGROUND, FOREGROUND, SpawnOptions};
+use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::FontConfig;
@@ -887,8 +887,8 @@ impl Render for Workbench {
         div()
             .size_full()
             .flex()
-            .bg(rgb(BACKGROUND.to_u32()))
-            .text_color(rgb(FOREGROUND.to_u32()))
+            .bg(rgb(crate::terminal_view::scheme(cx).background().to_u32()))
+            .text_color(rgb(crate::terminal_view::scheme(cx).foreground().to_u32()))
             .key_context(CONTEXT)
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
