@@ -117,3 +117,9 @@ For services with no command line client to borrow a sign-in from, orcxide reads
 and stores nothing: no file of its own, no keyring. HTTP requests are made with `curl`, which gets the token on its
 standard input, and a token is sent only to the official host or to the host whose address the user put in the
 environment, never to one found in a repository alone.
+
+## D17: the look is Orca's, the typeface is shipped
+
+The window takes its colors, corner radius and terminal colors from Orca, so that someone who knows it feels at home;
+its name and logo are not used. Geist is compiled into the program (about 500 kB), so that the window looks the same
+whatever is installed. The terminal keeps the font of the configuration.

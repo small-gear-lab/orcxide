@@ -1,4 +1,8 @@
 //! The colors of the cells, dark or light.
+//!
+//! The two sets are ported from Orca (<https://github.com/stablyai/orca>, commit 825c89df):
+//! src/shared/terminal-themes/defaults.ts, its "Ghostty Default Style Dark" and "Builtin Tango Light".
+//! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
@@ -35,16 +39,16 @@ impl Scheme {
     #[must_use]
     pub const fn foreground(self) -> Rgb {
         match self {
-            Self::Dark => Rgb::hex(0x00d8_dee9),
-            Self::Light => Rgb::hex(0x0038_3a42),
+            Self::Dark => Rgb::hex(0x00ff_ffff),
+            Self::Light => Rgb::hex(0x002e_3434),
         }
     }
 
     #[must_use]
     pub const fn background(self) -> Rgb {
         match self {
-            Self::Dark => Rgb::hex(0x001e_2127),
-            Self::Light => Rgb::hex(0x00fa_fafa),
+            Self::Dark => Rgb::hex(0x0028_2c34),
+            Self::Light => Rgb::hex(0x00ff_ffff),
         }
     }
 
@@ -58,42 +62,42 @@ impl Scheme {
 
 /// The 16 ANSI colors: black to white, then their bright forms.
 const ANSI: [u32; 16] = [
-    0x003b_4048,
-    0x00e0_6c75,
-    0x0098_c379,
-    0x00e5_c07b,
-    0x0061_afef,
-    0x00c6_78dd,
-    0x0056_b6c2,
-    0x00ab_b2bf,
-    0x005c_6370,
-    0x00f0_7f88,
-    0x00b0_d98c,
-    0x00f0_d08f,
-    0x007c_c0ff,
-    0x00d8_8cec,
-    0x0070_cdd8,
-    0x00ff_ffff,
+    0x001d_1f21,
+    0x00cc_6666,
+    0x00b5_bd68,
+    0x00f0_c674,
+    0x0081_a2be,
+    0x00b2_94bb,
+    0x008a_beb7,
+    0x00c5_c8c6,
+    0x0066_6666,
+    0x00d5_4e53,
+    0x00b9_ca4a,
+    0x00e7_c547,
+    0x007a_a6da,
+    0x00c3_97d8,
+    0x0070_c0b1,
+    0x00ea_eaea,
 ];
 
 /// Darker, to be read on a light background; "white" is a grey for the same reason.
 const ANSI_LIGHT: [u32; 16] = [
-    0x0038_3a42,
-    0x00ca_1243,
-    0x0042_8c2c,
-    0x009a_6700,
-    0x0040_6cd6,
-    0x00a6_26a4,
-    0x0001_7c9a,
-    0x0069_6c77,
-    0x004f_525e,
-    0x00e4_5649,
-    0x0050_a14f,
-    0x00b4_7a00,
-    0x0040_78f2,
-    0x00b7_41b5,
-    0x0001_84bc,
-    0x0090_939c,
+    0x002e_3436,
+    0x00cc_0000,
+    0x004e_9a06,
+    0x008e_7700,
+    0x0034_65a4,
+    0x0075_507b,
+    0x0005_727e,
+    0x006a_6a6a,
+    0x0055_5753,
+    0x00ef_2929,
+    0x001b_7a1b,
+    0x006d_5a00,
+    0x0020_4a87,
+    0x00ad_7fa8,
+    0x0003_4b50,
+    0x003d_3d3d,
 ];
 
 /// The color of an index of the 256 color table.
