@@ -2,41 +2,20 @@
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Roots, claude_limits, find_command};
-use orcxide_terminal::SpawnOptions;
+use orcxide_core::{AGENTS, Roots, claude_limits};
 
 use super::Workbench;
-use crate::config::{Account, AgentsConfig};
+use crate::config::AgentsConfig;
+use crate::launch::{Launch, launches_of, terminal_command};
 use crate::saved::Asleep;
-use crate::status::{
-    FILE_VARIABLE, Status, claude_settings, codex_notify, codex_notify_override, limits_file,
-    session_file, status_line,
-};
-
-/// An agent as it would be started now.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Launch {
-    /// Where to start it, when not in the workspace that is shown.
-    directory: Option<PathBuf>,
-    /// Of the catalog; absent for a command of the user.
-    id: Option<&'static str>,
-    /// The id, with the account after a `:` when it is not the usual one.
-    key: Option<String>,
-    pub(super) name: String,
-    program: PathBuf,
-    arguments: Vec<String>,
-    environment: Vec<(String, String)>,
-}
+use crate::status::{Status, limits_file, session_file};
 
 /// Every this many seconds the repositories are read again.
 const REREAD: u32 = 5;
-
-/// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
-const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; exec $shell"#;
 
 impl Workbench {
     pub fn set_agents(&mut self, agents: AgentsConfig) {
@@ -52,61 +31,7 @@ impl Workbench {
             .clone()
             .or_else(|| std::env::var_os("PATH"))
             .unwrap_or_default();
-        let known = AGENTS.iter().filter_map(|agent| {
-            let program = agent.installed(&search)?;
-            let own = self.agents.settings.get(agent.id);
-            let permissions = own
-                .and_then(|s| s.permissions)
-                .unwrap_or(self.agents.permissions);
-            let (mut arguments, mut environment) = agent.launch(permissions);
-            if let Some(own) = own {
-                arguments.extend(own.args.iter().cloned());
-                environment.extend(own.env.iter().map(|(n, v)| (n.clone(), v.clone())));
-            }
-            Some(Launch {
-                directory: None,
-                id: Some(agent.id),
-                key: Some(agent.id.to_owned()),
-                name: agent.name.to_owned(),
-                program,
-                arguments,
-                environment,
-            })
-        });
-        let custom = self.agents.custom.iter().filter_map(|custom| {
-            let (command, arguments) = custom.command.split_first()?;
-            Some(Launch {
-                directory: None,
-                id: None,
-                key: None,
-                name: custom.name.clone(),
-                program: find_command(command, &search).unwrap_or_else(|| command.into()),
-                arguments: arguments.to_vec(),
-                environment: Vec::new(),
-            })
-        });
-        let mut launches: Vec<Launch> = known.collect();
-        // Each account is offered after the usual one of its agent.
-        for account in self.agents.accounts.iter().rev() {
-            let Some(at) = launches
-                .iter()
-                .position(|l| l.key.as_deref() == Some(account.agent.as_str()))
-            else {
-                continue;
-            };
-            let Some(variable) = Account::variable(&account.agent) else {
-                continue;
-            };
-            let mut launch = launches[at].clone();
-            launch.key = Some(format!("{}:{}", account.agent, account.name));
-            launch.name = format!("{} ({})", launch.name, account.name);
-            launch.environment.push((
-                variable.to_owned(),
-                account.directory.to_string_lossy().into_owned(),
-            ));
-            launches.insert(at + 1, launch);
-        }
-        launches.into_iter().chain(custom).collect()
+        launches_of(&self.agents, &search)
     }
 
     /// Updating the installed agents and installing the others, as offered after the agents.
@@ -268,79 +193,25 @@ impl Workbench {
         usual.into_iter().chain(accounts).collect()
     }
 
-    /// The settings files that Claude Code reads for a run there, the nearest first.
-    fn claude_settings_files(&self, launch: &Launch, directory: Option<&Path>) -> Vec<PathBuf> {
-        let project = directory.into_iter().flat_map(|directory| {
-            ["settings.local.json", "settings.json"]
-                .map(|name| directory.join(".claude").join(name))
-        });
-        let account = launch
-            .environment
-            .iter()
-            .find(|(name, _)| name == "CLAUDE_CONFIG_DIR")
-            .map(|(_, value)| PathBuf::from(value));
-        let user = account
-            .or_else(|| self.session_roots.as_ref().map(|r| r.claude.clone()))
-            .map(|directory| directory.join("settings.json"));
-        project.chain(user).collect()
-    }
-
     pub(super) fn start_agent(
         &mut self,
         launch: Launch,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // In tests the shell that stays is not the one of whoever runs them.
-        let shell = if cfg!(test) {
-            "cat".to_owned()
-        } else {
-            let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
-            format!("{shell} -l")
-        };
         let status = self.new_status_file();
         let directory = launch
             .directory
             .clone()
             .or_else(|| self.workspace().path.clone());
-        let mut arguments: Vec<String> = launch
-            .environment
-            .iter()
-            .map(|(name, value)| format!("{name}={value}"))
-            .collect();
-        // For an agent that is told to write how far it is: `"$ORCXIDE_CLI" worktree set --comment ...`.
-        arguments.push(format!("ORCXIDE_CLI={}", self.hook_program));
-        if let Some(file) = &status {
-            arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
-        }
-        arguments.extend(["sh", "-c", THEN_A_SHELL, "orcxide"].map(str::to_owned));
-        arguments.push(shell);
-        arguments.push(self.hook_program.clone());
-        arguments.push(launch.program.to_string_lossy().into_owned());
-        arguments.extend(launch.arguments.iter().cloned());
-        // Codex says only that a turn ended, to the command it is given.
-        if launch.id == Some("codex") {
-            let home = launch
-                .environment
-                .iter()
-                .find(|(name, _)| name == "CODEX_HOME")
-                .map(|(_, value)| PathBuf::from(value))
-                .or_else(|| self.session_roots.as_ref().map(|r| r.codex.clone()));
-            let theirs = home.map_or_default(|home| codex_notify(&home.join("config.toml")));
-            arguments.push("-c".to_owned());
-            arguments.push(codex_notify_override(&self.hook_program, &theirs));
-        }
-        // Claude Code takes more settings for one run, so that its own files are not touched.
-        if launch.id == Some("claude") {
-            arguments.push("--settings".to_owned());
-            let line = status_line(&self.claude_settings_files(&launch, directory.as_deref()));
-            arguments.push(claude_settings(&self.hook_program, line));
-        }
+        let options = terminal_command(
+            &launch,
+            &self.hook_program,
+            status.as_deref(),
+            directory,
+            self.session_roots.as_ref(),
+        );
         let beside = self.active_pane();
-        let options = SpawnOptions {
-            command: Some(("env".to_owned(), arguments)),
-            working_directory: directory,
-        };
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);

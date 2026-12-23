@@ -1,0 +1,174 @@
+//! How an agent of the catalog, or a command of the user, is started: by the window and by the command line.
+
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::{AGENTS, Roots, find_command};
+use orcxide_terminal::SpawnOptions;
+
+use crate::config::{Account, AgentsConfig};
+use crate::status::{
+    FILE_VARIABLE, claude_settings, codex_notify, codex_notify_override, status_line,
+};
+
+/// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
+const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; exec $shell"#;
+
+/// An agent as it would be started now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launch {
+    /// Where to start it, when not in the workspace that is shown.
+    pub directory: Option<PathBuf>,
+    /// Of the catalog; absent for a command of the user.
+    pub id: Option<&'static str>,
+    /// The id, with the account after a `:` when it is not the usual one.
+    pub key: Option<String>,
+    pub name: String,
+    pub program: PathBuf,
+    pub arguments: Vec<String>,
+    pub environment: Vec<(String, String)>,
+}
+
+/// The installed agents and the commands of the user.
+pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
+    let known = AGENTS.iter().filter_map(|agent| {
+        let program = agent.installed(search)?;
+        let own = agents.settings.get(agent.id);
+        let permissions = own
+            .and_then(|s| s.permissions)
+            .unwrap_or(agents.permissions);
+        let (mut arguments, mut environment) = agent.launch(permissions);
+        if let Some(own) = own {
+            arguments.extend(own.args.iter().cloned());
+            environment.extend(own.env.iter().map(|(n, v)| (n.clone(), v.clone())));
+        }
+        Some(Launch {
+            directory: None,
+            id: Some(agent.id),
+            key: Some(agent.id.to_owned()),
+            name: agent.name.to_owned(),
+            program,
+            arguments,
+            environment,
+        })
+    });
+    let custom = agents.custom.iter().filter_map(|custom| {
+        let (command, arguments) = custom.command.split_first()?;
+        Some(Launch {
+            directory: None,
+            id: None,
+            key: None,
+            name: custom.name.clone(),
+            program: find_command(command, search).unwrap_or_else(|| command.into()),
+            arguments: arguments.to_vec(),
+            environment: Vec::new(),
+        })
+    });
+    let mut launches: Vec<Launch> = known.collect();
+    // Each account is offered after the usual one of its agent.
+    for account in agents.accounts.iter().rev() {
+        let Some(at) = launches
+            .iter()
+            .position(|l| l.key.as_deref() == Some(account.agent.as_str()))
+        else {
+            continue;
+        };
+        let Some(variable) = Account::variable(&account.agent) else {
+            continue;
+        };
+        let mut launch = launches[at].clone();
+        launch.key = Some(format!("{}:{}", account.agent, account.name));
+        launch.name = format!("{} ({})", launch.name, account.name);
+        launch.environment.push((
+            variable.to_owned(),
+            account.directory.to_string_lossy().into_owned(),
+        ));
+        launches.insert(at + 1, launch);
+    }
+    launches.into_iter().chain(custom).collect()
+}
+
+/// The settings files that Claude Code reads for a run there, the nearest first.
+fn claude_settings_files(
+    launch: &Launch,
+    directory: Option<&Path>,
+    roots: Option<&Roots>,
+) -> Vec<PathBuf> {
+    let project = directory.into_iter().flat_map(|directory| {
+        ["settings.local.json", "settings.json"].map(|name| directory.join(".claude").join(name))
+    });
+    let account = launch
+        .environment
+        .iter()
+        .find(|(name, _)| name == "CLAUDE_CONFIG_DIR")
+        .map(|(_, value)| PathBuf::from(value));
+    let user = account
+        .or_else(|| roots.map(|r| r.claude.clone()))
+        .map(|directory| directory.join("settings.json"));
+    project.chain(user).collect()
+}
+
+/// The terminal to open for `launch`. The hooks of the agent write to `status`.
+pub fn terminal_command(
+    launch: &Launch,
+    program: &str,
+    status: Option<&Path>,
+    directory: Option<PathBuf>,
+    roots: Option<&Roots>,
+) -> SpawnOptions {
+    // In tests the shell that stays is not the one of whoever runs them.
+    let shell = if cfg!(test) {
+        "cat".to_owned()
+    } else {
+        let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
+        format!("{shell} -l")
+    };
+    let mut arguments: Vec<String> = launch
+        .environment
+        .iter()
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect();
+    // For an agent that is told to write how far it is: `"$ORCXIDE_CLI" worktree set --comment ...`.
+    arguments.push(format!("ORCXIDE_CLI={program}"));
+    if let Some(file) = status {
+        arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
+    }
+    arguments.extend(["sh", "-c", THEN_A_SHELL, "orcxide"].map(str::to_owned));
+    arguments.push(shell);
+    arguments.push(program.to_owned());
+    arguments.push(launch.program.to_string_lossy().into_owned());
+    arguments.extend(launch.arguments.iter().cloned());
+    arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
+    SpawnOptions {
+        command: Some(("env".to_owned(), arguments)),
+        working_directory: directory,
+    }
+}
+
+/// What is added to the arguments so that the agent tells `program` what it does. Nothing of the user is changed.
+fn hook_arguments(
+    launch: &Launch,
+    program: &str,
+    directory: Option<&Path>,
+    roots: Option<&Roots>,
+) -> Vec<String> {
+    match launch.id {
+        // Codex says only that a turn ended, to the command it is given.
+        Some("codex") => {
+            let home = launch
+                .environment
+                .iter()
+                .find(|(name, _)| name == "CODEX_HOME")
+                .map(|(_, value)| PathBuf::from(value))
+                .or_else(|| roots.map(|r| r.codex.clone()));
+            let theirs = home.map_or_default(|home| codex_notify(&home.join("config.toml")));
+            vec!["-c".to_owned(), codex_notify_override(program, &theirs)]
+        }
+        // Claude Code takes more settings for one run, so that its own files are not touched.
+        Some("claude") => {
+            let line = status_line(&claude_settings_files(launch, directory, roots));
+            vec!["--settings".to_owned(), claude_settings(program, line)]
+        }
+        _ => Vec::new(),
+    }
+}

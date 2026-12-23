@@ -1,0 +1,308 @@
+//! `orcxide agent ...`: start agents in terminals of the daemon, and follow them.
+
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::DirBuilderExt as _;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use orcxide_core::Roots;
+use orcxide_protocol::{RuntimeDirectory, runtime_directory};
+use serde_json::{Value, json};
+
+use super::terminal::{self, SIZE};
+use super::usage;
+use crate::backend::{Backend, Client};
+use crate::config::Config;
+use crate::launch::{Launch, launches_of, terminal_command};
+
+/// What the commands act on; tests give their own.
+pub struct Context {
+    pub client: Client,
+    pub directory: RuntimeDirectory,
+    pub launches: Vec<Launch>,
+    /// The program that the hooks of the agents run.
+    pub program: String,
+    pub roots: Option<Roots>,
+}
+
+impl Context {
+    pub fn of_user() -> Result<Self, String> {
+        let config = Config::load()?;
+        let search = std::env::var_os("PATH").unwrap_or_default();
+        let program = std::env::current_exe().map_err(|error| error.to_string())?;
+        Ok(Self {
+            client: Backend::daemon()?,
+            directory: runtime_directory().ok_or("there is no runtime directory")?,
+            launches: launches_of(&config.agents, &search),
+            program: program.to_string_lossy().into_owned(),
+            roots: Roots::of_user(),
+        })
+    }
+
+    /// One file for each agent that was started from here, named after its terminal.
+    fn records(&self) -> PathBuf {
+        self.directory.path().join("agents")
+    }
+
+    /// Terminals are numbered anew by every daemon; this tells one daemon from the next.
+    fn daemon(&self) -> u128 {
+        fs::metadata(self.directory.socket())
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |since| since.as_nanos())
+    }
+
+    /// What was written down about the agent of a terminal of this daemon.
+    fn record(&self, id: u64) -> Option<Value> {
+        let text = fs::read_to_string(self.records().join(id.to_string())).ok()?;
+        let record: Value = serde_json::from_str(&text).ok()?;
+        (record["daemon"] == json!(self.daemon().to_string())).then_some(record)
+    }
+}
+
+/// The first word of what the hooks wrote.
+fn state(record: &Value) -> String {
+    let written = record["status"]
+        .as_str()
+        .and_then(|file| fs::read_to_string(file).ok())
+        .unwrap_or_default();
+    let mut words = written.split_whitespace();
+    match (words.next(), words.next()) {
+        (Some("exited"), Some("0")) => "done".to_owned(),
+        (Some("exited"), _) => "failed".to_owned(),
+        (word, _) => word.unwrap_or("running").to_owned(),
+    }
+}
+
+pub fn run(
+    context: &Context,
+    here: &Path,
+    words: &[String],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let list: Vec<&str> = words.iter().map(String::as_str).collect();
+    match list[..] {
+        ["list"] => {
+            let names: Vec<(&str, &str)> = context
+                .launches
+                .iter()
+                .map(|l| (l.key.as_deref().unwrap_or(&l.name), l.name.as_str()))
+                .collect();
+            if as_json {
+                let list: Vec<_> = names
+                    .iter()
+                    .map(|(key, name)| json!({"key": key, "name": name}))
+                    .collect();
+                return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
+            }
+            names
+                .iter()
+                .try_for_each(|(key, name)| writeln!(out, "{key}\t{name}"))
+                .map_err(|error| error.to_string())
+        }
+        ["start", name, ref options @ ..] => start(context, here, name, options, out),
+        ["ps"] => ps(context, as_json, out),
+        ["wait", id, ref options @ ..] => wait(context, id, options, out),
+        ["send" | "read", ..] => terminal::run(&context.client, here, words, as_json, out),
+        _ => Err(usage()),
+    }
+}
+
+fn start(
+    context: &Context,
+    here: &Path,
+    name: &str,
+    options: &[&str],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let (directory, rest) = match options {
+        ["--cwd", directory, rest @ ..] => (here.join(directory), rest),
+        rest => (here.to_owned(), rest),
+    };
+    let added = match rest {
+        [] => &[],
+        ["--", added @ ..] => added,
+        _ => return Err(usage()),
+    };
+    let mut launch = context
+        .launches
+        .iter()
+        .find(|l| l.key.as_deref() == Some(name) || l.name == name)
+        .cloned()
+        .ok_or_else(|| format!("{name:?} is not installed: see `orcxide agent list`"))?;
+    launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
+
+    let records = context.records();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&records)
+        .map_err(|error| error.to_string())?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?;
+    let status = records.join(format!("status-{}", now.as_nanos()));
+    fs::write(&status, "running").map_err(|error| error.to_string())?;
+    let options = terminal_command(
+        &launch,
+        &context.program,
+        Some(&status),
+        Some(directory.clone()),
+        context.roots.as_ref(),
+    );
+    let (_, id) = context
+        .client
+        .spawn(options, None, SIZE)
+        .map_err(|error| error.to_string())?;
+    let record = json!({
+        "name": launch.name,
+        "directory": directory,
+        "status": status,
+        "daemon": context.daemon().to_string(),
+    });
+    fs::write(records.join(id.to_string()), record.to_string())
+        .map_err(|error| error.to_string())?;
+    writeln!(out, "{id}").map_err(|error| error.to_string())
+}
+
+fn ps(context: &Context, as_json: bool, out: &mut impl Write) -> Result<(), String> {
+    let sessions = context
+        .client
+        .sessions()
+        .map_err(|error| error.to_string())?;
+    let found: Vec<(u64, Value)> = sessions
+        .into_iter()
+        .filter_map(|id| Some((id, context.record(id)?)))
+        .collect();
+    if as_json {
+        let list: Vec<_> = found
+            .iter()
+            .map(|(id, r)| {
+                json!({"id": id, "name": r["name"], "directory": r["directory"], "state": state(r)})
+            })
+            .collect();
+        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
+    }
+    found
+        .iter()
+        .try_for_each(|(id, r)| {
+            let name = r["name"].as_str().unwrap_or_default();
+            let directory = r["directory"].as_str().unwrap_or_default();
+            writeln!(out, "{id}\t{name}\t{}\t{directory}", state(r))
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// Wait until the agent no longer works, and print its state.
+fn wait(context: &Context, id: &str, options: &[&str], out: &mut impl Write) -> Result<(), String> {
+    let id: u64 = id.parse().map_err(|_| usage())?;
+    let limit = match options {
+        [] => None,
+        ["--timeout", seconds] => {
+            let seconds = seconds.parse().map_err(|_| usage())?;
+            Some(Instant::now() + Duration::from_secs(seconds))
+        }
+        _ => return Err(usage()),
+    };
+    let record = context
+        .record(id)
+        .ok_or("no agent was started in this terminal from here")?;
+    loop {
+        let state = state(&record);
+        if matches!(state.as_str(), "done" | "failed" | "waiting") {
+            return writeln!(out, "{state}").map_err(|error| error.to_string());
+        }
+        let sessions = context
+            .client
+            .sessions()
+            .map_err(|error| error.to_string())?;
+        if !sessions.contains(&id) {
+            return Err("its terminal is closed".to_owned());
+        }
+        if limit.is_some_and(|limit| Instant::now() > limit) {
+            return Err("timed out".to_owned());
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use orcxide_core::Places;
+    use orcxide_protocol::{ClientMessage, ConnectError, Frame, write_frame};
+
+    use super::*;
+
+    #[test]
+    fn an_agent_is_started_followed_and_waited_for() {
+        let path = std::env::temp_dir().join(format!("orcxide-agent-{}", std::process::id()));
+        let directory = RuntimeDirectory::new(path.clone());
+        let places = Places {
+            registry: path.join("registry.json"),
+            worktrees: path.join("worktrees"),
+        };
+        let served = directory.clone();
+        let daemon = thread::spawn(move || orcxide_daemon::serve(&served, places));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let client = loop {
+            match Client::connect(&directory) {
+                Ok(client) => break client,
+                Err(ConnectError::Absent(_)) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let context = Context {
+            client,
+            directory: directory.clone(),
+            launches: vec![Launch {
+                directory: None,
+                id: None,
+                key: None,
+                name: "echoer".to_owned(),
+                program: PathBuf::from("echo"),
+                arguments: vec!["heard".to_owned()],
+                environment: Vec::new(),
+            }],
+            // Stands in for this program, which the wrapper calls when the agent ends.
+            program: "true".to_owned(),
+            roots: None,
+        };
+        let ask = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|&w| w.to_owned()).collect();
+            let mut out = Vec::new();
+            run(&context, Path::new("/"), &words, false, &mut out)
+                .map(|()| String::from_utf8(out).expect("text"))
+        };
+        assert_eq!(ask(&["list"]).expect("list"), "echoer\techoer\n");
+        assert!(ask(&["start", "nobody"]).is_err());
+        let id = ask(&["start", "echoer", "--", "this"]).expect("start");
+        let id = id.trim();
+        ask(&["send", id, ""]).expect("send");
+        assert!(
+            ask(&["ps"])
+                .expect("ps")
+                .starts_with(&format!("{id}\techoer\t"))
+        );
+        // Nothing runs the hooks here: what they would write is written for them.
+        let record = context.record(id.parse().expect("number")).expect("record");
+        let status = record["status"].as_str().expect("file");
+        assert_eq!(
+            ask(&["wait", id, "--timeout", "0"]),
+            Err("timed out".to_owned())
+        );
+        fs::write(status, "exited 0").expect("write");
+        assert_eq!(ask(&["wait", id]).expect("wait"), "done\n");
+        assert!(ask(&["wait", "999"]).is_err());
+
+        let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+        write_frame(&mut stream, &Frame::message(&ClientMessage::Stop)).expect("stop");
+        daemon.join().expect("thread").expect("serve");
+        let _ = std::fs::remove_dir_all(&path);
+    }
+}

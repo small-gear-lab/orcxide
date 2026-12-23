@@ -36,7 +36,7 @@ enum Target {
         tab: usize,
     },
     File(PathBuf),
-    Agent(super::agents::Launch),
+    Agent(crate::launch::Launch),
     Session {
         session: Box<Session>,
         account: Option<String>,

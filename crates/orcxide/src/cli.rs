@@ -1,5 +1,7 @@
 //! The commands that are run in a terminal, by a person or an agent.
 
+mod agent;
+mod inspect;
 mod terminal;
 
 use std::io::Write;
@@ -12,7 +14,19 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 6] = ["help", "repo", "worktree", "ports", "search", "terminal"];
+pub const COMMANDS: [&str; 11] = [
+    "help",
+    "repo",
+    "worktree",
+    "ports",
+    "search",
+    "terminal",
+    "agent",
+    "file",
+    "chat",
+    "account",
+    "diagnostics",
+];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
 
@@ -38,9 +52,22 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide terminal wait ID [--for TEXT] [--timeout SECONDS]
   orcxide terminal close ID
 
+  orcxide agent list                           the agents and commands that can be started
+  orcxide agent start NAME [--cwd DIR] [-- ARGS...]
+  orcxide agent ps                             the agents started from here
+  orcxide agent wait ID [--timeout SECONDS]    until it is done, waits for you or failed
+  orcxide agent send|read ID ...               as `terminal send` and `terminal read`
+
+  orcxide file changes             what changed here since the last commit
+  orcxide file diff PATH           the changed lines of a file
+  orcxide chat list                past sessions of Claude Code and Codex, newest first
+  orcxide chat read AGENT ID       what was said in one
+  orcxide account list             the accounts of the configuration
+  orcxide diagnostics              where things are, and what is found
+
   orcxide daemon [stop|restart]    the process that keeps terminals alive
 
-`list`, `ports` and `search` take --json.
+`list`, `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
 ";
 
 /// Run a command, and write what it answers to `out`.
@@ -55,6 +82,11 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("ports") => ports(&repositories()?, json, out),
         Some("search") => found(here, &words[1..], json, out),
         Some("terminal") => terminal::run(&Backend::daemon()?, here, &words[1..], json, out),
+        Some("agent") => agent::run(&agent::Context::of_user()?, here, &words[1..], json, out),
+        Some("file") => inspect::file(here, &words[1..], json, out),
+        Some("chat") => inspect::chat(&words[1..], json, out),
+        Some("account") => inspect::account(&words[1..], json, out),
+        Some("diagnostics") => inspect::diagnostics(&words[1..], json, out),
         _ => out
             .write_all(HELP.as_bytes())
             .map_err(|error| error.to_string()),

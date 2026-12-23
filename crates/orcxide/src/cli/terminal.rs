@@ -12,7 +12,7 @@ use super::usage;
 use crate::backend::Client;
 
 /// The size of a terminal that no window shows.
-const SIZE: Size = Size {
+pub(super) const SIZE: Size = Size {
     columns: 120,
     rows: 40,
     cell_width: 8,

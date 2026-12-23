@@ -5,6 +5,7 @@ mod backend;
 mod cli;
 mod config;
 mod daemon;
+mod launch;
 mod layout;
 mod saved;
 mod status;
