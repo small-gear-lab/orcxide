@@ -16,5 +16,9 @@ orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
 # GPUI and its components. Without the default features: `x11` is left out on purpose, Wayland comes first.
 gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
 
+[dev-dependencies]
+# A window without a display, to test the views.
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "test-support"] }
+
 [lints]
 workspace = true

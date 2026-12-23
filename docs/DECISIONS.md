@@ -37,3 +37,10 @@ Compared on 2026-12-23, from what the crates and their documents say; no candida
 
 The types of `alacritty_terminal` do not appear in the public interface of `orcxide-terminal`, so the core can be
 replaced behind it.
+
+## D4: views are tested in GPUI's window without a display
+
+The `test-support` feature of GPUI opens a window that is never shown, and simulates keys and text. The tests of the
+terminal pane run a real program in a real PTY behind it. They cover what our code does with keys and with the calls of
+an input method. They do not cover what the compositor and the input method really send, nor how the screen looks:
+those need a person at a screen.

@@ -100,8 +100,13 @@ impl TerminalView {
         let Some(session) = &self.session else { return };
         let key = event.keystroke.key.as_str();
         let pressed = event.keystroke.modifiers;
-        // The keys of a composition belong to the input method.
-        if pressed.platform || !self.preedit.is_empty() {
+        if pressed.platform {
+            return;
+        }
+        // The keys of a composition belong to the input method. One that still arrives here must not be typed: it would
+        // replace the composition.
+        if !self.preedit.is_empty() {
+            cx.stop_propagation();
             return;
         }
         if pressed.control && pressed.shift && key == "v" {
@@ -400,3 +405,6 @@ impl EntityInputHandler for TerminalView {
         None
     }
 }
+
+#[cfg(test)]
+mod tests;
