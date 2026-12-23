@@ -208,27 +208,73 @@ impl Default for FontConfig {
 }
 
 impl Config {
-    /// Read the settings; the defaults when there is no file.
+    /// Read the settings; the defaults when there is no file. What an administrator sets in [`MANAGED`] stands
+    /// over what the user sets.
     ///
     /// # Errors
     ///
-    /// When the file cannot be read, is not valid, or holds a size out of range.
+    /// When a file cannot be read, is not valid, or holds a size out of range.
     pub fn load() -> Result<Self, String> {
-        let Some(path) = path(
+        let user = path(
             std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from),
             std::env::var_os("HOME").map(PathBuf::from),
-        ) else {
-            return Ok(Self::default());
-        };
-        match std::fs::read_to_string(&path) {
-            Ok(text) => Self::parse(&text).map_err(|error| format!("{}: {error}", path.display())),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+        );
+        Self::load_from(user.as_deref(), Path::new(MANAGED))
+    }
+
+    fn load_from(user: Option<&Path>, managed: &Path) -> Result<Self, String> {
+        let read = |path: &Path| match std::fs::read_to_string(path) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(format!("{}: {error}", path.display())),
-        }
+        };
+        let named = |path: &Path, error: String| format!("{}: {error}", path.display());
+        let own = || -> Result<Option<(&Path, String)>, String> {
+            let Some(path) = user else {
+                return Ok(None);
+            };
+            Ok(read(path)?.map(|text| (path, text)))
+        };
+        let Some(set) = read(managed)? else {
+            return own()?.map_or_else(
+                || Ok(Self::default()),
+                |(path, text)| Self::parse(&text).map_err(|error| named(path, error)),
+            );
+        };
+        let fixed: toml::Table = set
+            .parse()
+            .map_err(|error: toml::de::Error| named(managed, error.to_string()))?;
+        let both = |mut table: toml::Table| {
+            lay_over(&mut table, fixed.clone());
+            toml::Value::Table(table)
+                .try_into::<Self>()
+                .map_err(|error| error.to_string())
+                .and_then(Self::checked)
+        };
+        let of_user = own().and_then(|own| {
+            own.map_or_else(
+                || Ok(toml::Table::new()),
+                |(path, text)| {
+                    text.parse()
+                        .map_err(|error: toml::de::Error| named(path, error.to_string()))
+                },
+            )
+        });
+        // A mistake of the user must not take away what the administrator set.
+        of_user.and_then(&both).or_else(|error| {
+            eprintln!("orcxide: {error}; using only {}", managed.display());
+            both(toml::Table::new()).map_err(|error| named(managed, error))
+        })
     }
 
     fn parse(text: &str) -> Result<Self, String> {
-        let config: Self = toml::from_str(text).map_err(|error| error.to_string())?;
+        toml::from_str::<Self>(text)
+            .map_err(|error| error.to_string())?
+            .checked()
+    }
+
+    fn checked(self) -> Result<Self, String> {
+        let config = self;
         if !(4.0..=200.0).contains(&config.font.size) {
             return Err("font.size must be between 4 and 200".to_owned());
         }
@@ -270,6 +316,21 @@ impl Config {
     }
 }
 
+/// Where an administrator of the machine puts settings that users cannot change.
+const MANAGED: &str = "/etc/orcxide/managed.toml";
+
+/// Set everything of `over` in `table`; tables are merged, everything else is replaced.
+fn lay_over(table: &mut toml::Table, over: toml::Table) {
+    for (key, value) in over {
+        match (table.get_mut(&key), value) {
+            (Some(toml::Value::Table(below)), toml::Value::Table(above)) => lay_over(below, above),
+            (_, value) => {
+                table.insert(key, value);
+            }
+        }
+    }
+}
+
 /// A relative `XDG_CONFIG_HOME` is to be ignored, says the XDG specification.
 fn path(config_home: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
     config_home
@@ -288,6 +349,26 @@ mod tests {
         assert_eq!(config.font.family.as_deref(), Some("Mono"));
         assert!((config.font.size - 18.0).abs() < f32::EPSILON);
         assert_eq!(config.font.fallbacks, FontConfig::default().fallbacks);
+    }
+
+    #[test]
+    fn what_an_administrator_sets_stands() {
+        let root = std::env::temp_dir().join(format!("orcxide-managed-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let (user, managed) = (root.join("user.toml"), root.join("managed.toml"));
+        let load = || Config::load_from(Some(&user), &managed);
+        std::fs::write(&user, "[font]\nsize = 20\nfamily = \"Mono\"").expect("write");
+        assert!((load().expect("valid").font.size - 20.0).abs() < f32::EPSILON);
+        std::fs::write(&managed, "[font]\nsize = 12").expect("write");
+        let config = load().expect("valid");
+        assert!((config.font.size - 12.0).abs() < f32::EPSILON);
+        assert_eq!(config.font.family.as_deref(), Some("Mono"));
+        // A broken file of the user leaves what is managed.
+        std::fs::write(&user, "nonsense").expect("write");
+        assert!((load().expect("valid").font.size - 12.0).abs() < f32::EPSILON);
+        std::fs::write(&managed, "[font]\nsize = 0").expect("write");
+        assert!(load().is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

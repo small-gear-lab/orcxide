@@ -301,6 +301,12 @@ external_editor = ["code"]
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
 Ctrl+Shift+P finds a file of the workspace and opens it with `$VISUAL` or `$EDITOR` in a new tab.
 
+## Managed configuration
+
+An administrator of a machine can put settings in `/etc/orcxide/managed.toml`, in the format of the configuration below.
+What is set there stands over what a user sets; the rest stays with the user. It is not a boundary against a user who
+builds or runs another program.
+
 ## Settings
 
 `$XDG_CONFIG_HOME/orcxide/config.toml` (`~/.config/orcxide/config.toml`), all optional:
