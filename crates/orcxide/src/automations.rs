@@ -1,0 +1,351 @@
+//! Prompts that are given to an agent on a schedule.
+//!
+//! The definitions are written by the command line, the runs by whoever starts them: the daemon on time, or the
+//! command line when asked. Each has a file of its own.
+
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use serde::{Deserialize, Serialize};
+
+/// How many runs are remembered of one automation.
+const HISTORY: usize = 50;
+/// How long a check before a run may take.
+const PRECHECK: Duration = Duration::from_secs(60);
+/// How late a run may start unless said otherwise, in minutes.
+pub const GRACE: u32 = 60;
+
+/// The times at which something is due, as the five fields of cron: minute, hour, day of the month, month and day
+/// of the week. Each is `*`, a number, `a-b`, any of these with `/step`, or a list of them with commas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Schedule {
+    /// One bit for each value that fits.
+    fields: [u64; 5],
+    /// Whether the day of the month and the day of the week were restricted.
+    days: [bool; 2],
+}
+
+const RANGES: [(u32, u32); 5] = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)];
+
+impl Schedule {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let bad = || format!("{text:?} is not a schedule: give `minute hour day month weekday`");
+        if words.len() != RANGES.len() {
+            return Err(bad());
+        }
+        let mut fields = [0_u64; 5];
+        for ((word, (low, high)), field) in words.iter().zip(RANGES).zip(&mut fields) {
+            for part in word.split(',') {
+                let (range, step) = match part.split_once('/') {
+                    Some((range, step)) => (range, step.parse().map_err(|_| bad())?),
+                    None => (part, 1_usize),
+                };
+                let number = |n: &str| n.parse::<u32>().map_err(|_| bad());
+                let (from, to) = match range.split_once('-') {
+                    Some((from, to)) => (number(from)?, number(to)?),
+                    None if range == "*" => (low, high),
+                    None => (number(range)?, number(range)?),
+                };
+                if step == 0 || from < low || to > high || from > to {
+                    return Err(bad());
+                }
+                for value in (from..=to).step_by(step) {
+                    *field |= 1 << value;
+                }
+            }
+        }
+        // Both 0 and 7 are Sunday.
+        if fields[4] & (1 << 7) != 0 {
+            fields[4] |= 1;
+        }
+        Ok(Self {
+            fields,
+            days: [words[2] != "*", words[4] != "*"],
+        })
+    }
+
+    fn fits(&self, at: i64, zone: &TimeZone) -> bool {
+        let Ok(time) = Timestamp::from_second(at) else {
+            return false;
+        };
+        let time = zone.to_datetime(time);
+        let has = |field: usize, value: i8| self.fields[field] & (1 << value) != 0;
+        let month_day = has(2, time.day());
+        let week_day = has(4, time.weekday().to_sunday_zero_offset());
+        // As cron does: with both restricted, either one is enough.
+        let day = if self.days == [true, true] {
+            month_day || week_day
+        } else {
+            month_day && week_day
+        };
+        day && has(0, time.minute()) && has(1, time.hour()) && has(3, time.month())
+    }
+
+    /// The last time it was due after `after` and not after `now`, in seconds since 1970. Looks back a week.
+    pub fn due(&self, after: i64, now: i64, zone: &TimeZone) -> Option<i64> {
+        let first = after.max(now - 7 * 24 * 3600);
+        let mut at = now - now.rem_euclid(60);
+        while at > first {
+            if self.fits(at, zone) {
+                return Some(at);
+            }
+            at -= 60;
+        }
+        None
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Automation {
+    pub name: String,
+    pub schedule: String,
+    /// The key of the agent, as `orcxide agent list` shows it.
+    pub agent: String,
+    pub directory: PathBuf,
+    pub prompt: String,
+    /// A shell command; the run is skipped when it fails.
+    pub precheck: Option<String>,
+    /// How late a run may start, in minutes; later it counts as missed.
+    pub grace_minutes: u32,
+    /// Give the prompt to the terminal of the last run when its agent is done.
+    pub reuse: bool,
+    /// When it was made or last looked at, so that the past is not run.
+    pub since: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Outcome {
+    /// In the terminal with this number.
+    Started(u64),
+    /// The check before it failed.
+    Skipped,
+    /// Nothing could run it in time.
+    Missed,
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Run {
+    pub at: i64,
+    pub outcome: Outcome,
+}
+
+/// What was done, by the name of the automation.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct History {
+    /// Up to when the schedule was looked at.
+    checked: BTreeMap<String, i64>,
+    pub runs: BTreeMap<String, Vec<Run>>,
+}
+
+/// The two files.
+pub struct Store {
+    directory: PathBuf,
+}
+
+impl Store {
+    pub const fn new(directory: PathBuf) -> Self {
+        Self { directory }
+    }
+
+    fn read<T: Default + for<'de> Deserialize<'de>>(&self, name: &str) -> Result<T, String> {
+        let file = self.directory.join(name);
+        match fs::read_to_string(&file) {
+            Ok(text) => {
+                serde_json::from_str(&text).map_err(|error| format!("{}: {error}", file.display()))
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(T::default()),
+            Err(error) => Err(format!("{}: {error}", file.display())),
+        }
+    }
+
+    fn write(&self, name: &str, value: &impl Serialize) -> Result<(), String> {
+        let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
+        let next = self.directory.join(format!("{name}.next"));
+        fs::write(&next, text)
+            .and_then(|()| fs::rename(&next, self.directory.join(name)))
+            .map_err(|error| error.to_string())
+    }
+
+    /// Held while a file is read and written again.
+    fn lock(&self) -> Result<File, String> {
+        fs::create_dir_all(&self.directory)
+            .and_then(|()| File::create(self.directory.join("automations.lock")))
+            .and_then(|file| file.lock().map(|()| file))
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn automations(&self) -> Result<Vec<Automation>, String> {
+        self.read("automations.json")
+    }
+
+    pub fn history(&self) -> Result<History, String> {
+        self.read("automation-runs.json")
+    }
+
+    /// Change the definitions.
+    pub fn change(
+        &self,
+        change: impl FnOnce(&mut Vec<Automation>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let _held = self.lock()?;
+        let mut all = self.automations()?;
+        change(&mut all)?;
+        self.write("automations.json", &all)
+    }
+
+    pub fn record(&self, name: &str, run: Run) -> Result<(), String> {
+        let _held = self.lock()?;
+        let mut history = self.history()?;
+        let runs = history.runs.entry(name.to_owned()).or_default();
+        runs.push(run);
+        let extra = runs.len().saturating_sub(HISTORY);
+        runs.drain(..extra);
+        self.write("automation-runs.json", &history)
+    }
+
+    /// The automations that are due now, each only once. Those that are too late are written down as missed.
+    pub fn take_due(&self, now: i64, zone: &TimeZone) -> Result<Vec<Automation>, String> {
+        let all = self.automations()?;
+        if all.is_empty() {
+            return Ok(Vec::new());
+        }
+        let _held = self.lock()?;
+        let mut history = self.history()?;
+        let mut due = Vec::new();
+        let mut changed = false;
+        for automation in all {
+            let checked = history.checked.get(&automation.name);
+            let after = checked.copied().unwrap_or(0).max(automation.since);
+            let Some(at) = Schedule::parse(&automation.schedule)?.due(after, now, zone) else {
+                continue;
+            };
+            changed = true;
+            history.checked.insert(automation.name.clone(), now);
+            if now - at > i64::from(automation.grace_minutes) * 60 {
+                let missed = Run {
+                    at,
+                    outcome: Outcome::Missed,
+                };
+                history
+                    .runs
+                    .entry(automation.name.clone())
+                    .or_default()
+                    .push(missed);
+            } else {
+                due.push(automation);
+            }
+        }
+        if changed {
+            self.write("automation-runs.json", &history)?;
+        }
+        Ok(due)
+    }
+}
+
+/// Whether the check lets the run go on.
+pub fn passes(precheck: &str, directory: &Path) -> bool {
+    let child = Command::new("sh")
+        .args(["-c", precheck])
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else {
+        return false;
+    };
+    let deadline = Instant::now() + PRECHECK;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(50)),
+            _ => {
+                // It is gone either way.
+                drop(child.kill());
+                drop(child.wait());
+                return false;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Monday 2026-01-05 09:30:00 UTC.
+    const MONDAY: i64 = 1_767_605_400;
+
+    #[test]
+    fn a_schedule_says_when_it_was_due() {
+        let utc = TimeZone::UTC;
+        let due =
+            |text: &str, after, now| Schedule::parse(text).expect("valid").due(after, now, &utc);
+        assert_eq!(
+            due("30 9 * * 1-5", MONDAY - 3600, MONDAY + 30),
+            Some(MONDAY)
+        );
+        assert_eq!(due("30 9 * * 1-5", MONDAY, MONDAY + 3600), None);
+        assert_eq!(
+            due("*/15 * * * *", MONDAY, MONDAY + 1000),
+            Some(MONDAY + 900)
+        );
+        assert_eq!(
+            due("30 9 * * 7", MONDAY - 2 * 86400, MONDAY),
+            Some(MONDAY - 86400)
+        );
+        // Either the fifth of the month or a Friday.
+        assert_eq!(due("30 9 5 * 5", MONDAY - 1, MONDAY), Some(MONDAY));
+        for bad in [
+            "* * * *",
+            "60 * * * *",
+            "*/0 * * * *",
+            "5-1 * * * *",
+            "a * * * *",
+        ] {
+            assert!(Schedule::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn what_is_due_is_taken_once_and_what_is_too_late_is_missed() {
+        let root = std::env::temp_dir().join(format!("orcxide-auto-{}", std::process::id()));
+        let store = Store::new(root.clone());
+        let one = |name: &str, grace_minutes| Automation {
+            name: name.to_owned(),
+            schedule: "30 9 * * *".to_owned(),
+            agent: "claude".to_owned(),
+            directory: "/".into(),
+            prompt: "hello".to_owned(),
+            precheck: None,
+            grace_minutes,
+            reuse: false,
+            since: MONDAY - 3600,
+        };
+        store
+            .change(|all| {
+                all.extend([one("patient", 60), one("strict", 1)]);
+                Ok(())
+            })
+            .expect("write");
+        let utc = TimeZone::UTC;
+        let due = store.take_due(MONDAY + 600, &utc).expect("due");
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].name, "patient");
+        assert_eq!(store.take_due(MONDAY + 660, &utc).expect("due"), []);
+        let history = store.history().expect("history");
+        assert_eq!(history.runs["strict"][0].outcome, Outcome::Missed);
+        assert!(passes("true", Path::new("/")));
+        assert!(!passes("false", Path::new("/")));
+        let _ = fs::remove_dir_all(&root);
+    }
+}

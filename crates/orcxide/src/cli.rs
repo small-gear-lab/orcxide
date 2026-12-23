@@ -1,10 +1,13 @@
 //! The commands that are run in a terminal, by a person or an agent.
 
 mod agent;
+mod automation;
 mod inspect;
 mod mcp;
 mod skill;
 mod terminal;
+
+pub use automation::schedule;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -16,7 +19,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 13] = [
+pub const COMMANDS: [&str; 14] = [
     "help",
     "repo",
     "worktree",
@@ -30,6 +33,7 @@ pub const COMMANDS: [&str; 13] = [
     "diagnostics",
     "skill",
     "mcp",
+    "automation",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -73,6 +77,10 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide skill install-cli [--for ...]        teach the agents these commands
   orcxide mcp list                 MCP servers of orcxide, of the agents and of the repository here
   orcxide mcp import NAME          print one of an agent as configuration of orcxide
+  orcxide automation add NAME --schedule \"M H D M W\" --prompt TEXT
+          [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse]
+  orcxide automation list|remove NAME|run NAME|runs NAME
+                                   the daemon runs them on time, while it lives
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -95,6 +103,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("agent") => agent::run(&agent::Context::of_user()?, here, &words[1..], json, out),
         Some("file") => inspect::file(here, &words[1..], json, out),
         Some("chat") => inspect::chat(&words[1..], json, out),
+        Some("automation") => automation::run(here, &words[1..], json, out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),

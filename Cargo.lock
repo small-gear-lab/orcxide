@@ -5097,6 +5097,7 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "gpui-kit",
+ "jiff 1.1.1",
  "orcxide-core",
  "orcxide-daemon",
  "orcxide-protocol",

@@ -104,7 +104,7 @@ pub fn run(
                 .try_for_each(|(key, name)| writeln!(out, "{key}\t{name}"))
                 .map_err(|error| error.to_string())
         }
-        ["start", name, ref options @ ..] => start(context, here, name, options, out),
+        ["start", ref options @ ..] => start_in(context, here, options, out),
         ["ps"] => ps(context, as_json, out),
         ["wait", id, ref options @ ..] => wait(context, id, options, out),
         ["send" | "read", ..] => terminal::run(&context.client, here, words, as_json, out),
@@ -112,13 +112,35 @@ pub fn run(
     }
 }
 
-fn start(
+/// Whether the agent of a terminal that was started from here has ended its turn.
+pub(super) fn is_done(context: &Context, id: u64) -> bool {
+    let alive = context.client.sessions().is_ok_and(|all| all.contains(&id));
+    alive && context.record(id).is_some_and(|r| state(&r) == "done")
+}
+
+/// Give a prompt to an agent that runs.
+pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), String> {
+    let words = ["send", &id.to_string(), prompt, "--enter"].map(str::to_owned);
+    terminal::run(
+        &context.client,
+        Path::new("/"),
+        &words,
+        false,
+        &mut Vec::new(),
+    )
+}
+
+/// `agent start NAME [--cwd DIR] [-- ARGS...]`; writes the number of the terminal.
+pub(super) fn start_in(
     context: &Context,
     here: &Path,
-    name: &str,
-    options: &[&str],
+    words: &[&str],
     out: &mut impl Write,
 ) -> Result<(), String> {
+    let [name, options @ ..] = words else {
+        return Err(usage());
+    };
+    let name = *name;
     let (directory, rest) = match options {
         ["--cwd", directory, rest @ ..] => (here.join(directory), rest),
         rest => (here.to_owned(), rest),

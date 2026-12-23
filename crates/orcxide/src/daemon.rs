@@ -19,6 +19,8 @@ pub fn command(action: Option<&str>) -> ExitCode {
         None => Places::of_user()
             .ok_or_else(|| "there is no home directory".to_owned())
             .and_then(|places| {
+                // Ends with the process, when the daemon does.
+                thread::spawn(crate::cli::schedule);
                 orcxide_daemon::serve(&directory, places).map_err(|error| error.to_string())
             })
             .map(|served| {
