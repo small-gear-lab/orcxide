@@ -1,6 +1,6 @@
 //! What was read of each transcript, so that a list does not read every file again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::os::unix::fs::OpenOptionsExt as _;
@@ -9,7 +9,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
-use super::Session;
+use super::{Session, databases};
 
 /// Raised when what is read of a transcript changes.
 const VERSION: u32 = 1;
@@ -31,6 +31,14 @@ impl Stamp {
             size: metadata.len(),
         };
         Some(first.with(beside))
+    }
+
+    /// Of a row that was changed at `millis` since 1970; `revision` stands for what it holds.
+    pub fn of_row(millis: u64, revision: u64) -> Self {
+        Self {
+            modified: u128::from(millis) * 1_000_000,
+            size: revision,
+        }
     }
 
     /// Together with `files` too.
@@ -126,13 +134,29 @@ impl Cache {
         self.changed = true;
     }
 
+    /// Forget the rows of the databases that were just listed which are not among `alive`: what was deleted there
+    /// does not stay behind here.
+    pub fn forget_rows<'a>(&mut self, listed: &[PathBuf], alive: impl Iterator<Item = &'a Path>) {
+        let alive: HashSet<&Path> = alive.collect();
+        let before = self.files.len();
+        self.files.retain(|key, _| {
+            alive.contains(key.as_path())
+                || databases::split(key).is_none_or(|(file, _)| !listed.iter().any(|l| l == file))
+        });
+        self.changed |= self.files.len() != before;
+    }
+
     /// Write it when it has more than before, without the files that are gone. Only the user can read it, as it
     /// holds what was said.
     pub fn write(mut self, file: &Path) {
         if !self.changed {
             return;
         }
-        self.files.retain(|transcript, _| transcript.exists());
+        self.files.retain(|transcript, _| {
+            databases::split(transcript)
+                .map_or(transcript.as_path(), |(file, _)| file)
+                .exists()
+        });
         let Ok(bytes) = serde_json::to_vec(&self) else {
             return;
         };

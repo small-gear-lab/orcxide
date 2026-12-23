@@ -188,3 +188,18 @@ asked of each host once a minute.
 The minimap is drawn by us beside the editor component, which has none: one short bar for a line, several lines to
 a bar in a long file, a press puts the cursor there. A JSON file is checked against the schema its `$schema` names
 when that is a file on this machine; nothing is fetched from the network.
+||||||| parent of 71c08445 (Read the histories of OpenCode, OpenCode 2 and ZCode, whose sessions are in SQLite)
+
+
+## Histories in databases (#187)
+
+OpenCode, OpenCode 2 and ZCode keep their sessions in SQLite (Devin, Hermes and Antigravity too). They are read with
+`rusqlite` 0.44 (MIT), without its default features and with `bundled`: SQLite's own source is compiled in, so that
+building and running need no `libsqlite3` of the system. The `sqlite3` program was the other way: many systems do not
+have it, and it takes no bound values.
+
+- A database is opened read-only and never made. A busy one is waited for 1.5 s; what could not be read is not
+  remembered, so the next list reads it again.
+- A session is known to the cache as `<database>#<id>`, with the time its row says and the number of its messages.
+  Rows that are gone are removed from the cache.
+- The compressed logs of DeepSeek Harness are unpacked with the `zstd` program. Without it they are not listed.

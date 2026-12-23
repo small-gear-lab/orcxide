@@ -2,8 +2,10 @@
 
 mod cache;
 mod chats;
+mod databases;
 mod documents;
 mod graphs;
+mod opencode;
 mod others;
 #[cfg(test)]
 mod testing;
@@ -65,6 +67,11 @@ pub struct Roots {
     pub cursor: PathBuf,
     /// The directory of the command line of Antigravity.
     pub antigravity: PathBuf,
+    /// The data directory of `OpenCode`, and a database `OPENCODE_DB` names.
+    pub opencode: PathBuf,
+    pub opencode_db: Option<PathBuf>,
+    /// The database of `ZCode`.
+    pub zcode: PathBuf,
 }
 
 impl Roots {
@@ -95,6 +102,9 @@ impl Roots {
             grok_desktop: at("grok_desktop"),
             cursor: at("cursor"),
             antigravity: at("antigravity"),
+            opencode: at("opencode"),
+            opencode_db: None,
+            zcode: at("zcode/db.sqlite"),
         }
     }
 
@@ -108,7 +118,16 @@ impl Roots {
         let cline = variable("CLINE_SESSION_DATA_DIR")
             .or_else(|| Some(variable("CLINE_DATA_DIR")?.join("sessions")))
             .unwrap_or_else(|| place("CLINE_DIR", ".cline").join("data/sessions"));
+        let data = place("XDG_DATA_HOME", ".local/share");
+        let opencode = data.join("opencode");
+        // A whole path, or a name in the data directory.
+        let opencode_db = std::env::var_os("OPENCODE_DB")
+            .filter(|name| !name.is_empty() && name != ":memory:")
+            .map(|name| opencode.join(name));
         Some(Self {
+            opencode,
+            opencode_db,
+            zcode: home.join(".zcode/cli/db/db.sqlite"),
             cline,
             grok: place("GROK_HOME", ".grok"),
             grok_desktop: home.join(".grok"),
@@ -118,7 +137,7 @@ impl Roots {
             kiro: place("KIRO_HOME", ".kiro").join("sessions"),
             rovo: home.join(".rovodev/sessions"),
             jcode: place("JCODE_HOME", ".jcode").join("sessions"),
-            muse: place("XDG_DATA_HOME", ".local/share").join("muse/sessions"),
+            muse: data.join("muse/sessions"),
             dsh: place("DSH_HOME", ".dsh").join("sessions"),
             openclaw: vec![openclaw, home.join(".clawdbot")],
             prime_agent: variable("PRIME_AGENT_SESSION_DIR")
@@ -457,6 +476,7 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
         "grok" => chats::grok(file, &mut reading)?,
         "cursor" => chats::cursor(file, &mut reading)?,
         "antigravity" => chats::antigravity(file, &mut reading)?,
+        "opencode" | "opencode2" | "zcode" => opencode::read(agent, file, &mut reading)?,
         _ => each_line(file, |value| match agent {
             // Qoder writes its records as Claude Code does.
             "claude" | "qoder" => reading.claude(&value),
@@ -497,9 +517,12 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     graphs::find(&roots.openclaw, &roots.prime_agent, &roots.omp, &mut files);
     documents::find(roots, &mut files);
     chats::find(roots, &mut files);
+    let mut databases = Vec::new();
+    opencode::find(roots, &mut files, &mut databases);
     files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);
+    known.forget_rows(&databases, files.iter().map(|c| c.file.as_path()));
     let mut found = Vec::new();
     // In batches, newest first, until there are enough: some files hold nothing the user said.
     for batch in files.chunks(limit.max(1)) {
@@ -524,6 +547,8 @@ struct Candidate {
     /// What is read, and the key in the cache.
     file: PathBuf,
     stamp: Stamp,
+    /// A row of a database and not a file.
+    row: bool,
 }
 
 impl Candidate {
@@ -535,6 +560,7 @@ impl Candidate {
             modified: stamp.seconds(),
             file,
             stamp,
+            row: false,
         })
     }
 
@@ -577,7 +603,10 @@ fn listed(files: &[Candidate], known: &mut Cache, workers: usize) -> Vec<Session
     }
     let wanted: Vec<_> = unread.iter().map(|(_, c)| c.clone()).collect();
     for ((at, candidate), session) in unread.into_iter().zip(read_all(&wanted, workers)) {
-        known.put(candidate.file, candidate.stamp, session.as_ref());
+        // A database may have been busy: nothing from a row is not remembered.
+        if session.is_some() || !candidate.row {
+            known.put(candidate.file, candidate.stamp, session.as_ref());
+        }
         found[at] = session;
     }
     found.into_iter().flatten().collect()

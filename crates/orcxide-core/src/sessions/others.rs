@@ -32,7 +32,7 @@ pub fn resume_arguments(agent: &str, id: &str) -> Vec<String> {
     match agent.split(':').next() {
         Some("codex" | "muse") => after(&["resume"]),
         Some("copilot") => vec![format!("--resume={id}")],
-        Some("pi" | "kimi") => after(&["--session"]),
+        Some("pi" | "kimi" | "opencode" | "opencode2") => after(&["--session"]),
         Some("cline") => after(&["--id"]),
         Some("kiro") => after(&["--resume-id"]),
         Some("rovo") => after(&["--restore"]),
