@@ -11,6 +11,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
 use gpui_kit::{App, Font, FontFallbacks, Hsla, Styled as _, rgb};
 
+use crate::plugins::{Mode, PluginTheme};
 use crate::status::Status;
 use serde_json::{Value, json};
 
@@ -118,16 +119,28 @@ fn dark() -> Value {
     )
 }
 
+/// `theme` with the colors of a plugin in place of its own.
+fn recolored(mut theme: Value, plugin: &PluginTheme) -> Value {
+    for (name, color) in &plugin.colors {
+        theme["colors"][name] = json!(color);
+    }
+    theme
+}
+
 /// Load the typeface and give the light and the dark theme their colors. To be called before one of them is chosen.
 ///
 /// # Errors
 ///
 /// When the typeface cannot be loaded or a theme is not understood.
-pub fn install(cx: &mut App) -> Result<(), String> {
+pub fn install(cx: &mut App, chosen: Option<&PluginTheme>) -> Result<(), String> {
     cx.text_system()
         .add_fonts(FONTS.map(Cow::Borrowed).into())
         .map_err(|error| error.to_string())?;
-    for said in [light(), dark()] {
+    for (mode, said) in [(Mode::Light, light()), (Mode::Dark, dark())] {
+        let said = match chosen {
+            Some(theme) if theme.mode == mode => recolored(said, theme),
+            _ => said,
+        };
         let config: ThemeConfig =
             serde_json::from_value(said).map_err(|error| error.to_string())?;
         Theme::global_mut(cx).apply_config(&Rc::new(config));
@@ -170,6 +183,19 @@ mod tests {
     use gpui_kit::component::{Theme, ThemeMode};
 
     #[test]
+    fn the_colors_of_a_plugin_stand_in_place_of_those_of_the_theme() {
+        let colors = [("background".to_owned(), "#123456".to_owned())];
+        let plugin = super::PluginTheme {
+            name: "sea".to_owned(),
+            mode: super::Mode::Dark,
+            colors: colors.into_iter().collect(),
+        };
+        let theme = super::recolored(super::dark(), &plugin);
+        assert_eq!(theme["colors"]["background"], "#123456");
+        assert_eq!(theme["colors"]["foreground"], "#f0f0f0");
+    }
+
+    #[test]
     fn the_sans_face_of_the_locale_comes_first() {
         let first = |locale| super::sans_of(locale)[0].clone();
         assert_eq!(first("zh_TW.UTF-8"), "Noto Sans CJK TC");
@@ -183,7 +209,7 @@ mod tests {
     fn each_mode_has_its_own_colors_and_the_typeface(cx: &TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
-            super::install(cx).expect("installed");
+            super::install(cx, None).expect("installed");
             let mut seen = Vec::new();
             for mode in [ThemeMode::Light, ThemeMode::Dark] {
                 Theme::change(mode, None, cx);

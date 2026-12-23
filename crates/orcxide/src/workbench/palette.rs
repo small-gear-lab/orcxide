@@ -1,6 +1,7 @@
 //! The list that opens over the window: to jump to a workspace or a tab, or to open a file.
 
 use crate::i18n::{tr, trf};
+use crate::plugins::{self, Action};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
@@ -47,6 +48,8 @@ enum Target {
         repository: PathBuf,
         name: String,
     },
+    PluginCommand(Action),
+    PluginPanel(Action),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +97,11 @@ impl Workbench {
         });
         input.update(cx, |input, cx| input.focus(window, cx));
         let entries = match kind {
-            Kind::Jump => self.places(cx),
+            Kind::Jump => self
+                .places(cx)
+                .into_iter()
+                .chain(plugin_actions())
+                .collect(),
             Kind::Files | Kind::Sessions => Vec::new(),
             Kind::Agents => self
                 .launches()
@@ -311,6 +318,8 @@ impl Workbench {
                 );
                 self.resume(&agent, &session.id, session.directory.clone(), window, cx);
             }
+            Target::PluginCommand(action) => self.run_plugin_command(&action, window, cx),
+            Target::PluginPanel(action) => self.open_panel(action, window, cx),
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }
@@ -405,4 +414,18 @@ impl Workbench {
                 ),
         )
     }
+}
+/// What the enabled plugins can be asked for, as the palette lists it.
+fn plugin_actions() -> Vec<(String, Target)> {
+    let mut listed = Vec::new();
+    for plugin in plugins::enabled() {
+        let label = |title: &str| format!("{}: {title}", plugin.name);
+        for action in plugin.manifest.commands {
+            listed.push((label(&action.title), Target::PluginCommand(action)));
+        }
+        for action in plugin.manifest.panels {
+            listed.push((label(&action.title), Target::PluginPanel(action)));
+        }
+    }
+    listed
 }

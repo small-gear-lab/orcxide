@@ -35,6 +35,8 @@ pub struct Config {
     pub drafts: DraftsConfig,
     pub computer: ComputerConfig,
     pub browser: BrowserConfig,
+    /// The colors of an enabled plugin, as `plugin/theme`.
+    pub plugin_theme: Option<String>,
 }
 
 /// The browser that `orcxide browser` drives.

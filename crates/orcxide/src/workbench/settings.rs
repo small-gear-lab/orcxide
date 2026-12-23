@@ -147,6 +147,7 @@ impl Setting {
 const VALUES: &[&str] = &[
     "font.family",
     "font.fallbacks",
+    "plugin_theme",
     "browser.program",
     "browser.profile",
     "font.size",

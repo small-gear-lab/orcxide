@@ -1484,3 +1484,22 @@ fn the_shortcuts_work_over_the_browser_view(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
 }
+
+#[gpui_kit::test]
+fn the_shortcuts_work_over_a_panel(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let action = crate::plugins::Action {
+                title: "t".to_owned(),
+                run: "true".to_owned(),
+            };
+            workbench.open_panel(action, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
+}

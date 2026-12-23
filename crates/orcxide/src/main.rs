@@ -15,6 +15,7 @@ mod look;
 mod mcp;
 mod opencode;
 mod pages;
+mod plugins;
 mod remotes;
 mod requests;
 mod saved;
@@ -152,6 +153,14 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
     }
 }
 
+/// The typeface and the colors, with those of the theme of a plugin when one is chosen.
+fn look_as(plugin_theme: Option<&str>, cx: &mut gpui_kit::App) {
+    let theme = plugin_theme.and_then(plugins::theme);
+    if let Err(error) = look::install(cx, theme.as_ref()) {
+        eprintln!("orcxide: the look of the window: {error}");
+    }
+}
+
 fn main() -> ExitCode {
     if let Some(refused) = refused_profile() {
         return refused;
@@ -222,9 +231,7 @@ fn main() -> ExitCode {
         .run(move |cx| {
             gpui_kit::init(cx);
             i18n::set_language(config.language);
-            if let Err(error) = look::install(cx) {
-                eprintln!("orcxide: the look of the window: {error}");
-            }
+            look_as(config.plugin_theme.as_deref(), cx);
             set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);
             workbench::bind_keys_with(cx, &config.keybindings);

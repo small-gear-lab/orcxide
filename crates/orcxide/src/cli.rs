@@ -11,6 +11,7 @@ mod github;
 mod inspect;
 mod mcp;
 mod orchestration;
+mod plugin;
 mod remote;
 mod skill;
 mod terminal;
@@ -28,7 +29,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 22] = [
+pub const COMMANDS: [&str; 23] = [
     "tracker",
     "help",
     "repo",
@@ -51,6 +52,7 @@ pub const COMMANDS: [&str; 22] = [
     "remote",
     "computer",
     "browser",
+    "plugin",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -130,6 +132,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
                                    the desktop, on sway and Hyprland, once [computer] enabled = true
   orcxide browser open URL|snapshot|click N|fill N TEXT|screenshot FILE|stop
                                    a Chromium with its own profile; N is a number of the snapshot
+  orcxide plugin list|show NAME|enable NAME|disable NAME
+                                   commands, panels and themes of plugins, once enabled
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -158,6 +162,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("tracker") => tracker::run(&words[1..], json, out),
         Some("app") => app::run(&words[1..], out),
         Some("bot") => bot::run(here, &words[1..], json, out),
+        Some("plugin") => plugin::run(&words[1..], out),
         Some("browser") => browser::run(here, &words[1..], out),
         Some("computer") => computer::run(here, &words[1..], json, out),
         Some("remote") => remote::run(&words[1..], json, out),

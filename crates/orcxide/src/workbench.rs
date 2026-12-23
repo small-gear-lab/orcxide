@@ -46,6 +46,7 @@ mod frame;
 mod guide;
 mod hosts;
 mod palette;
+mod panel;
 mod search;
 mod settings;
 mod shortcuts;
@@ -160,6 +161,7 @@ enum Overlay {
     Tasks,
     Automations,
     Browser,
+    Panel,
 }
 
 pub struct Workbench {
@@ -203,6 +205,7 @@ pub struct Workbench {
     tasks: tasks::Tasks,
     automations: automations::Automations,
     browser: browser::Browser,
+    panel: Option<panel::Panel>,
     /// The workspaces that were shown, in order, for going back and forward; and where in them.
     history: (Vec<PathBuf>, usize),
     autosave: bool,
@@ -290,6 +293,7 @@ impl Workbench {
             tasks: tasks::Tasks::default(),
             automations: automations::Automations::default(),
             browser: browser::Browser::default(),
+            panel: None,
             history: (Vec::new(), 0),
             autosave: false,
             vim: None,
@@ -966,6 +970,7 @@ impl Workbench {
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::Automations) => self.automations_view(cx),
             Some(Overlay::Browser) => self.browser_view(cx),
+            Some(Overlay::Panel) => self.panel_view(cx),
             Some(Overlay::File) => self.file_view(cx),
             // The guide is a dialog over the terminals.
             Some(Overlay::Guide) | None => div().size_full().children(terminals).into_any_element(),

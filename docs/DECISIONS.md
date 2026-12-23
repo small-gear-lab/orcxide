@@ -260,3 +260,11 @@ GPUI has no web view. The browser view (`Ctrl+Shift+Y`) shows pictures of the pa
 `orcxide browser` drives: a press on the picture presses on the page, a field types into it, and a picked element
 hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
 what is done, or with Reload. Profiles are directories of the browser, chosen with `[browser] profile`.
+
+## Plugins (#170)
+
+A plugin of orcxide is a directory in `~/.config/orcxide/plugins` with a `plugin.toml`: commands that run in a
+terminal, panels that show what a command prints as Markdown, and colors for the light or the dark theme
+(`plugin_theme = "plugin/theme"`, read at start). Commands and panels are in the jump palette. `orcxide plugin enable`
+shows the file and records it; a changed file counts as not enabled. There is no code that runs inside orcxide, and
+plugins of Orca are not run: they are web pages, which need a web view.
