@@ -1,5 +1,7 @@
 //! One file in the window: an editor for text, and a way to look at Markdown, notebooks, images and blame.
 
+mod table;
+
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -66,7 +68,10 @@ fn is_image(kind: &str) -> bool {
 }
 
 fn has_preview(kind: &str) -> bool {
-    matches!(kind, "md" | "markdown" | "html" | "htm" | "ipynb")
+    matches!(
+        kind,
+        "md" | "markdown" | "html" | "htm" | "ipynb" | "csv" | "tsv"
+    )
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
@@ -317,6 +322,12 @@ impl Workbench {
             (Content::Text { editor, .. }, Look::Preview) => {
                 let text = editor.read(cx).value().to_string();
                 let shown = match kind(&file.path).as_str() {
+                    "csv" => return scrolled().child(table::view(&text, ',')).into_any_element(),
+                    "tsv" => {
+                        return scrolled()
+                            .child(table::view(&text, '\t'))
+                            .into_any_element();
+                    }
                     "html" | "htm" => TextView::html("preview", text),
                     "ipynb" => TextView::markdown("preview", notebook(&text)),
                     _ => TextView::markdown("preview", text),
