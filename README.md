@@ -125,8 +125,10 @@ keep_awake = true
 # sound = "/path/to/sound.oga"
 ```
 
-Ctrl+Shift+H lists the past sessions of Claude Code, Codex, Gemini, GitHub Copilot, Droid, Pi, Qoder and CodeBuddy on this machine, finds them by title, directory or what
-was said, and resumes one where it was held.
+Ctrl+Shift+H lists the past sessions of Claude Code, Codex, Gemini, GitHub Copilot, Droid, Pi, Qoder, CodeBuddy,
+OpenCode (1 and 2), Cursor, Grok, Cline, Kimi, Kiro, Devin, Antigravity, DeepSeek Harness, Hermes, jcode, Muse, OMP,
+OpenClaw, Prime Agent, Rovo Dev and ZCode on this machine, finds them by title, directory or what was said, and resumes
+one where it was held. The compressed logs of DeepSeek Harness need the `zstd` program.
 
 With `hibernate_after_minutes` under `[agents]`, a Claude Code tab whose agent was done and unseen for that long is
 closed to free memory; `zz` in the tab bar continues the conversation.

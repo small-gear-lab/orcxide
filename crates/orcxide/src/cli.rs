@@ -83,8 +83,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide file changes             what changed here since the last commit
   orcxide file diff PATH           the changed lines of a file
   orcxide file open PATH           show a file in the window that is open
-  orcxide chat list                past sessions of Claude Code and Codex, newest first
-  orcxide chat read AGENT ID       what was said in one
+  orcxide chat list                past sessions of the agents, newest first
+  orcxide chat read AGENT ID       what was said in one of Claude Code or Codex
   orcxide account list             the accounts of the configuration
   orcxide account add claude|codex NAME DIRECTORY
   orcxide account remove claude|codex NAME
