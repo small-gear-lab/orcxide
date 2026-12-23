@@ -1098,3 +1098,48 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_workspace_is_opened_in_the_chosen_editor(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-outside-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let opened = root.join("opened");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            let script = format!("printf %s \"$1\" > '{}'", opened.display());
+            workbench
+                .set_external_editor(["sh", "-c", &script, "editor"].map(str::to_owned).into());
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-x");
+    let written = || std::fs::read_to_string(&opened).unwrap_or_default();
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while written().is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        std::path::Path::new(&written())
+            .canonicalize()
+            .expect("path"),
+        root.canonicalize().expect("root")
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

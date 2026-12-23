@@ -175,6 +175,7 @@ fn main() -> ExitCode {
                     workbench.set_cleanup(config.cleanup, log, window, cx);
                     workbench.set_agents(config.agents);
                     workbench.set_notifications(config.notifications);
+                    workbench.set_external_editor(config.external_editor);
                     workbench
                 })
             })

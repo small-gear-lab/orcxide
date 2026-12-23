@@ -187,6 +187,17 @@ impl Workbench {
                     (false, _) => " ",
                 };
                 let mark = self.explorer.mark(&row);
+                let outside = (!self.external_editor.is_empty()).then(|| {
+                    let path = self.explorer.root.join(&row.path);
+                    div()
+                        .id(("outside", index))
+                        .opacity(0.5)
+                        .child("↗")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.open_externally(Some(path.clone()), cx);
+                        }))
+                });
                 div()
                     .id(("entry", index))
                     .flex()
@@ -196,6 +207,7 @@ impl Workbench {
                     .child(div().w(px(12.)).child(fold))
                     .child(row.name)
                     .children(mark.map(|m| div().text_color(rgb(0x00d8_b26a)).child(m.to_string())))
+                    .children(outside)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_row(index, window, cx);
                     }))
