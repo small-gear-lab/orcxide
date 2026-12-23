@@ -215,14 +215,24 @@ impl Config {
     ///
     /// When a file cannot be read, is not valid, or holds a size out of range.
     pub fn load() -> Result<Self, String> {
-        let user = path(
-            std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from),
-            std::env::var_os("HOME").map(PathBuf::from),
-        );
+        let user = Self::user_file();
         Self::load_from(user.as_deref(), Path::new(MANAGED))
     }
 
-    fn load_from(user: Option<&Path>, managed: &Path) -> Result<Self, String> {
+    /// Where the settings of the user are.
+    pub fn user_file() -> Option<PathBuf> {
+        path(
+            std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from),
+            std::env::var_os("HOME").map(PathBuf::from),
+        )
+    }
+
+    /// As [`Self::load`], of these files.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::load`].
+    pub fn load_from(user: Option<&Path>, managed: &Path) -> Result<Self, String> {
         let read = |path: &Path| match std::fs::read_to_string(path) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -317,7 +327,7 @@ impl Config {
 }
 
 /// Where an administrator of the machine puts settings that users cannot change.
-const MANAGED: &str = "/etc/orcxide/managed.toml";
+pub const MANAGED: &str = "/etc/orcxide/managed.toml";
 
 /// Set everything of `over` in `table`; tables are merged, everything else is replaced.
 fn lay_over(table: &mut toml::Table, over: toml::Table) {

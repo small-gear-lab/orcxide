@@ -19,16 +19,16 @@ mod workbench;
 use orcxide_core::Places;
 use std::io::Write as _;
 use std::io::{IsTerminal as _, Read as _};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::process::{Command, Stdio};
 
-use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::{Config, ThemeChoice};
-use crate::workbench::Workbench;
+use crate::workbench::{SettingsFiles, Workbench, set_theme};
 
 /// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
 fn codex_turn_ended(words: &[String]) -> ExitCode {
@@ -193,14 +193,9 @@ fn main() -> ExitCode {
                         .detach();
                 }
                 cx.new(|cx| {
-                    let mut workbench = Workbench::new(options, backend, config.font, window, cx);
-                    workbench.set_cleanup(config.cleanup, log, window, cx);
-                    workbench.set_agents(config.agents);
-                    workbench.set_notifications(config.notifications);
-                    workbench.set_external_editor(config.external_editor);
-                    workbench.set_formatters(config.formatters);
-                    workbench.set_autosave(config.autosave);
-                    workbench.set_drafts(config.drafts);
+                    let mut workbench =
+                        Workbench::new(options, backend, config.font.clone(), window, cx);
+                    apply(&mut workbench, config, log, window, cx);
                     workbench
                 })
             })
@@ -209,10 +204,23 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn set_theme(choice: ThemeChoice, window: Option<&mut Window>, cx: &mut App) {
-    match choice {
-        ThemeChoice::Dark => Theme::change(ThemeMode::Dark, window, cx),
-        ThemeChoice::Light => Theme::change(ThemeMode::Light, window, cx),
-        ThemeChoice::System => Theme::sync_system_appearance(window, cx),
-    }
+/// Give the window what the configuration says.
+fn apply(
+    workbench: &mut Workbench,
+    config: Config,
+    log: Option<PathBuf>,
+    window: &Window,
+    cx: &Context<Workbench>,
+) {
+    workbench.set_cleanup(config.cleanup, log, window, cx);
+    workbench.set_agents(config.agents);
+    workbench.set_notifications(config.notifications);
+    workbench.set_external_editor(config.external_editor);
+    workbench.set_formatters(config.formatters);
+    workbench.set_autosave(config.autosave);
+    workbench.set_drafts(config.drafts);
+    workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
+        user,
+        managed: config::MANAGED.into(),
+    }));
 }

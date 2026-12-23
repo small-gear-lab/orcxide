@@ -6,9 +6,9 @@ use gpui_kit::*;
 
 use super::{
     CONTEXT, ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSkills,
-    ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
-    file_view,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSettings,
+    ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
+    ToggleSidebar, ZoomPane, file_view,
 };
 
 /// One binding for each key of an action.
@@ -36,9 +36,9 @@ mod shortcut_names {
     pub(super) use super::file_view::Save;
     pub(super) use super::{
         ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-        PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSkills,
-        ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar,
-        ZoomPane,
+        PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSettings,
+        ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
+        ToggleSidebar, ZoomPane,
     };
 }
 
@@ -66,6 +66,7 @@ shortcuts! {
     ShowFiles, CONTEXT, ["ctrl-shift-e"];
     OpenExternally, CONTEXT, ["ctrl-shift-x"];
     ShowSkills, CONTEXT, ["ctrl-shift-l"];
+    ShowSettings, CONTEXT, ["ctrl-,"];
     ShowTasks, CONTEXT, ["ctrl-shift-u"];
     // Only there: a terminal must get its Ctrl+S.
     Save, file_view::CONTEXT, ["ctrl-s"];

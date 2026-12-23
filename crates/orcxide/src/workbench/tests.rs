@@ -1295,3 +1295,52 @@ fn the_hosts_of_the_ssh_configuration_are_offered(cx: &mut TestAppContext) {
     );
     let _ = std::fs::remove_dir_all(&home);
 }
+
+#[gpui_kit::test]
+fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-settings-view-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
+    });
+    cx.simulate_keystrokes("ctrl-,");
+    cx.run_until_parked();
+    let row = cx.debug_bounds("setting-autosave").expect("the row");
+    cx.simulate_click(row.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert_eq!(written, "autosave = true\n");
+    cx.read_entity(&view, |workbench, _| assert!(workbench.autosave));
+    // Typing leaves the settings that hold the text.
+    cx.simulate_input("awake");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("setting-autosave").is_none());
+    assert!(
+        cx.debug_bounds("setting-notifications.keep_awake")
+            .is_some()
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

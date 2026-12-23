@@ -1,5 +1,6 @@
 //! The window: terminals in tabs, each tab split into panes.
 
+pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{bind_keys_with, check_keys};
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -38,6 +39,7 @@ mod explorer;
 mod file_view;
 mod palette;
 mod search;
+mod settings;
 mod shortcuts;
 mod sidebar;
 mod skills;
@@ -74,6 +76,7 @@ mod keys {
             ShowDiff,
             SearchText,
             ShowSkills,
+            ShowSettings,
             ShowTasks,
             ShowFiles,
             OpenExternally
@@ -82,8 +85,9 @@ mod keys {
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSkills,
-    ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSettings,
+    ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
+    ToggleSidebar, ZoomPane,
 };
 
 /// Bind the usual shortcuts.
@@ -139,6 +143,7 @@ enum Overlay {
     Explorer,
     File,
     Skills,
+    Settings,
     Tasks,
 }
 
@@ -175,6 +180,7 @@ pub struct Workbench {
     diff: diff::Review,
     search: Option<search::Search>,
     skills: skills::Skills,
+    settings: settings::Settings,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
     autosave: bool,
@@ -249,6 +255,7 @@ impl Workbench {
             diff: diff::Review::default(),
             search: None,
             skills: skills::Skills::default(),
+            settings: settings::Settings::default(),
             tasks: tasks::Tasks::default(),
             autosave: false,
             ssh_home: std::env::var_os("HOME")
@@ -615,6 +622,8 @@ impl Workbench {
             self.focus_file(window, cx);
         } else if self.overlay == Some(Overlay::Search) {
             self.focus_search(window, cx);
+        } else if self.overlay == Some(Overlay::Settings) {
+            self.focus_settings(window, cx);
         } else if self.overlay.is_some() || self.cleanup.is_some() {
             self.overlay_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
@@ -867,6 +876,7 @@ impl Workbench {
             Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
+            Some(Overlay::Settings) => self.settings_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::File) => self.file_view(cx),
             Some(Overlay::Explorer) => self.explorer_view(cx).into_any_element(),
@@ -950,6 +960,9 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &ShowDiff, window, cx| this.toggle_diff(window, cx)))
             .on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
                 this.toggle_tasks(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
+                this.toggle_settings(window, cx);
             }))
             .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
                 this.toggle_skills(window, cx);

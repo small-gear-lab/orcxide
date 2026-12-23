@@ -235,6 +235,11 @@ running its formatter.
 After `cargo build --release`, `target/release/orcxide app install` puts the program in `~/.local/bin` and adds it to the
 application menu. Running it from a newer build updates it, and `orcxide app uninstall` removes both.
 
+## Settings
+
+Ctrl+, lists the settings that can be changed in the window; typing finds one, and a press gives it the next value. It is
+written to the configuration file, whose comments stay. The rest is edited in the file from there.
+
 ## Theme
 
 `theme = "dark"` (the default), `"light"` or `"system"`, which follows the desktop. The terminal follows the theme;
@@ -252,7 +257,7 @@ ShowTasks = ""
 
 The names are NewTab, ClosePane, NextTab, PreviousTab, SplitRight, SplitDown, NextPane, PreviousPane, ZoomPane,
 ToggleSidebar, ToggleBoard, JumpTo, OpenFile, StartAgent, ResumeSession, ShowActivity, ToggleChat, ShowDiff,
-SearchText, ShowFiles, OpenExternally, ShowSkills, ShowTasks and Save.
+SearchText, ShowFiles, OpenExternally, ShowSettings, ShowSkills, ShowTasks and Save.
 
 ## Checkpoints
 
