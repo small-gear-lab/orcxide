@@ -584,6 +584,22 @@ impl Workbench {
     }
 
     /// A row for each repository and each of its worktrees.
+    /// Back and forward among the workspaces that were shown.
+    fn history_row(&self, cx: &Context<Self>) -> Div {
+        let arrow = |id: &'static str, icon, step| {
+            small((id, 0_usize), icon)
+                .when(!self.can_go(step), |arrow| arrow.opacity(0.3))
+                .on_click(cx.listener(move |this, _, window, cx| this.go(step, window, cx)))
+        };
+        div()
+            .flex()
+            .flex_none()
+            .justify_end()
+            .px_2()
+            .child(arrow("go-back", IconName::ArrowLeft, -1))
+            .child(arrow("go-forward", IconName::ArrowRight, 1))
+    }
+
     fn rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let active = self.workspace().path.clone();
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -649,6 +665,10 @@ impl Workbench {
                                         .map(|line| div().text_xs().text_color(muted).child(line)),
                                 ),
                         )
+                        .children(
+                            self.age_of(&worktree.path)
+                                .map(|age| div().text_xs().text_color(muted).child(age)),
+                        )
                         .child(
                             small(("edit", number * 1000 + place), IconName::Ellipsis)
                                 .text_color(muted)
@@ -696,6 +716,7 @@ impl Workbench {
                 .py_1p5()
                 .text_sm()
                 .overflow_hidden()
+                .child(self.history_row(cx))
                 .child(self.field(cx).map_or_else(
                     || self.search_box(cx).into_any_element(),
                     IntoElement::into_any_element,

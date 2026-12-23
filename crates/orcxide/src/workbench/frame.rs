@@ -8,7 +8,11 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::side::Side;
-use super::{Overlay, ShowActivity, ShowSettings, ShowSkills, ShowTasks, ToggleSidebar, Workbench};
+use super::{
+    Overlay, ShowActivity, ShowAutomations, ShowSettings, ShowSkills, ShowTasks, ToggleSidebar,
+    Workbench,
+};
+use crate::layout::{Direction, Id};
 
 /// A square button with an icon.
 fn button(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
@@ -79,6 +83,13 @@ impl Workbench {
                 cx,
             ))
             .child(entry(
+                "rail-automations",
+                IconName::CalendarClock,
+                shown(Overlay::Automations),
+                Box::new(ShowAutomations),
+                cx,
+            ))
+            .child(entry(
                 "rail-skills",
                 IconName::Blocks,
                 shown(Overlay::Skills),
@@ -130,7 +141,7 @@ impl Workbench {
     }
 
     /// The line at the foot of the window.
-    pub(super) fn status_bar(cx: &Context<Self>) -> Div {
+    pub(super) fn status_bar(&self, cx: &Context<Self>) -> Div {
         div()
             .h_6()
             .flex_none()
@@ -155,10 +166,78 @@ impl Workbench {
             )
             .child(
                 div()
-                    .id("status-activity")
-                    .cursor_pointer()
-                    .child(Icon::new(IconName::Activity).size_3())
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(ShowActivity), cx)),
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    // Only while the machine is kept awake for a working agent.
+                    .children(
+                        self.awake
+                            .is_some()
+                            .then(|| Icon::new(IconName::Coffee).size_3()),
+                    )
+                    .child(
+                        div()
+                            .id("status-activity")
+                            .cursor_pointer()
+                            .child(Icon::new(IconName::Activity).size_3())
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(ShowActivity), cx);
+                            }),
+                    )
+                    .child(
+                        div()
+                            .id("status-ports")
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .cursor_pointer()
+                            .child(Icon::new(IconName::Plug).size_3())
+                            .child(self.usage.ports().to_string())
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(ShowActivity), cx);
+                            }),
+                    ),
+            )
+    }
+
+    /// The line over a pane: what runs in it, and buttons to split it and close it.
+    pub(super) fn pane_header(&self, pane: Id, cx: &Context<Self>) -> Div {
+        let title = self
+            .panes
+            .get(&pane)
+            .map(|p| p.view.read(cx).title().to_owned())
+            .filter(|title| !title.is_empty())
+            .unwrap_or_else(|| crate::i18n::tr("Terminal").to_owned());
+        let small = |id: (&'static str, u64), icon: IconName| button(id, icon).size_5();
+        div()
+            .h_6()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .px_1p5()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(Icon::new(IconName::SquareTerminal).size_3())
+            .child(div().flex_1().min_w_0().truncate().child(title))
+            .child(
+                small(("split-pane", pane), IconName::Rows2).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        if let Some(tab) = this.tab_mut() {
+                            tab.active = pane;
+                        }
+                        this.split(Direction::Down, window, cx);
+                    },
+                )),
+            )
+            .child(
+                small(("close-pane", pane), IconName::X).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.close_pane(pane, window, cx);
+                    },
+                )),
             )
     }
 

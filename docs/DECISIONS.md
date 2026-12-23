@@ -162,3 +162,9 @@ A PDF is shown as pictures of its first 20 pages, made by `pdftoppm` of poppler-
 of poppler is linked or shipped. Audio and video would need a media stack in the window, and Mermaid a browser to
 run its JavaScript: these stay with the outside program (↗) until the built-in browser (#162) or a decision to take
 such a dependency.
+
+## The frame of #202
+
+The arrows are over the sidebar, not in a title row of their own. The age beside a workspace is when it was last
+shown (`now` under a minute), kept with the layout of the window. The cup in the status bar shows only while the
+machine is kept awake. A pane has a line with its title, split and close.

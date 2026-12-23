@@ -73,6 +73,18 @@ const JAPANESE: &[(&str, &str)] = &[
         "Only the first pages are shown; ↗ opens all of it",
         "最初のページだけを表示しています。全体は ↗ で開けます",
     ),
+    (
+        "None yet: make one with `orcxide automation add`",
+        "まだありません。`orcxide automation add` で作れます",
+    ),
+    ("started", "開始"),
+    ("skipped", "スキップ"),
+    ("failed", "失敗"),
+    ("missed", "実行できず"),
+    ("Run now", "今すぐ実行"),
+    ("now", "今"),
+    ("Changes", "変更"),
+    ("Stage all", "すべてステージ"),
     ("Vim keys", "Vim のキー操作"),
     (
         "Normal and insert mode in the built-in editor",

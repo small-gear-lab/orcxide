@@ -12,7 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, file_diff, pull, push,
-    source, stage, switch, unstage,
+    source, stage, stage_all, switch, unstage,
 };
 
 use super::draft::Draft;
@@ -51,6 +51,7 @@ pub(super) struct Note {
 pub(super) enum Act {
     Stage(String),
     Unstage(String),
+    StageAll,
     Commit { amend: bool },
     Push,
     Pull,
@@ -196,6 +197,7 @@ impl Workbench {
             match act {
                 Act::Stage(path) => stage(&directory, &path),
                 Act::Unstage(path) => unstage(&directory, &path),
+                Act::StageAll => stage_all(&directory),
                 Act::Commit { amend } => commit(&directory, &message, amend),
                 Act::Push => push(&directory),
                 Act::Pull => pull(&directory),
@@ -572,7 +574,35 @@ impl Workbench {
                 (self.diff.files.is_empty() && self.diff.problem.is_none())
                     .then_some(tr("No changes")),
             )
+            .children((!self.diff.files.is_empty()).then(|| self.changes_heading(cx)))
             .children(files)
+    }
+
+    /// How many files are changed, and the button that stages them all.
+    fn changes_heading(&self, cx: &Context<Self>) -> Div {
+        let unstaged = self
+            .diff
+            .files
+            .iter()
+            .any(|file| !self.diff.source.staged.contains(&file.path));
+        div()
+            .flex()
+            .flex_none()
+            .justify_between()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(format!("{} {}", tr("Changes"), self.diff.files.len()))
+            .children(
+                (self.diff.scope == Scope::Uncommitted && unstaged).then(|| {
+                    div()
+                        .id("stage-all")
+                        .cursor_pointer()
+                        .child(tr("Stage all"))
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.act(Act::StageAll, window, cx)),
+                        )
+                }),
+            )
     }
 
     /// The diff of the chosen file, with the notes on it.

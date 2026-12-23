@@ -1,6 +1,6 @@
 //! The window: terminals in tabs, each tab split into panes.
 
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{bind_keys_with, check_keys};
 use std::collections::BTreeMap;
@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
@@ -30,6 +31,7 @@ use orcxide_protocol::runtime_directory;
 mod activity;
 mod agents;
 mod attention;
+mod automations;
 mod board;
 mod chat;
 mod cleanup;
@@ -81,6 +83,7 @@ mod keys {
             ShowDiff,
             SearchText,
             ShowSkills,
+            ShowAutomations,
             ShowSettings,
             ShowTasks,
             ShowFiles,
@@ -90,9 +93,9 @@ mod keys {
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSettings,
-    ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
-    ToggleSidebar, ZoomPane,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowDiff, ShowFiles,
+    ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
+    ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 /// Bind the usual shortcuts.
@@ -131,6 +134,8 @@ struct Pane {
 /// The tabs of one checkout. The one without a path is for what belongs to no repository.
 struct Workspace {
     path: Option<PathBuf>,
+    /// When it was last shown, in seconds since 1970.
+    used: Option<u64>,
     /// Conversations that wait to be continued.
     asleep: Vec<Asleep>,
     tabs: Vec<Tab>,
@@ -150,6 +155,7 @@ enum Overlay {
     Settings,
     Guide,
     Tasks,
+    Automations,
 }
 
 pub struct Workbench {
@@ -191,6 +197,9 @@ pub struct Workbench {
     guide: guide::Guide,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
+    automations: automations::Automations,
+    /// The workspaces that were shown, in order, for going back and forward; and where in them.
+    history: (Vec<PathBuf>, usize),
     autosave: bool,
     /// Listens to the keys of the editor while Vim keys are on.
     vim: Option<Subscription>,
@@ -233,6 +242,7 @@ impl Workbench {
         let mut this = Self {
             workspaces: vec![Workspace {
                 path: None,
+                used: None,
                 asleep: Vec::new(),
                 tabs: Vec::new(),
                 current: 0,
@@ -271,6 +281,8 @@ impl Workbench {
             settings: settings::Settings::default(),
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
+            automations: automations::Automations::default(),
+            history: (Vec::new(), 0),
             autosave: false,
             vim: None,
             remotes: Vec::new(),
@@ -385,6 +397,7 @@ impl Workbench {
         }
         self.workspaces.push(Workspace {
             path,
+            used: None,
             asleep: Vec::new(),
             tabs: Vec::new(),
             current: 0,
@@ -399,13 +412,27 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let now = now();
+        self.workspace_mut().used = Some(now);
         if let Some(left) = self.workspace().path.clone() {
             self.recent.retain(|p| *p != left);
-            self.recent.insert(0, left);
+            self.recent.insert(0, left.clone());
+            if self.history.0.is_empty() {
+                self.history.0.push(left);
+            }
+        }
+        if let Some(entered) = &path {
+            let (shown, at) = &mut self.history;
+            if shown.get(*at) != Some(entered) {
+                shown.truncate(*at + 1);
+                shown.push(entered.clone());
+                *at = shown.len() - 1;
+            }
         }
         self.overlay = None;
         self.cleanup = None;
         self.active = self.workspace_of(path);
+        self.workspace_mut().used = Some(now);
         if self.workspace().tabs.is_empty() {
             let shell = self.new_shell();
             self.open_tab(shell, None, window, cx);
@@ -415,11 +442,42 @@ impl Workbench {
         self.refresh_side(window, cx);
     }
 
+    /// Whether there is a workspace that was shown `step` places away from this one.
+    fn can_go(&self, step: isize) -> bool {
+        let (shown, at) = &self.history;
+        at.checked_add_signed(step)
+            .is_some_and(|to| to < shown.len())
+    }
+
+    /// Go back, with -1, or forward among the workspaces that were shown.
+    fn go(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_go(step) {
+            return;
+        }
+        self.history.1 = self.history.1.saturating_add_signed(step);
+        let path = self.history.0.get(self.history.1).cloned();
+        self.show_workspace(path, window, cx);
+    }
+
+    /// How long ago the workspace of `path` was last shown, as `5m`.
+    fn age_of(&self, path: &std::path::Path) -> Option<String> {
+        if self.workspace().path.as_deref() == Some(path) {
+            return Some(tr("now").to_owned());
+        }
+        let used = self
+            .workspaces
+            .iter()
+            .find(|w| w.path.as_deref() == Some(path))?
+            .used?;
+        Some(age(now().saturating_sub(used)))
+    }
+
     /// Attach to the sessions of a remembered window that still live.
     fn restore(&mut self, saved: &Saved, window: &mut Window, cx: &mut Context<Self>) {
         for (number, workspace) in saved.workspaces.iter().enumerate() {
             let at = self.workspace_of(workspace.path.clone());
             self.workspaces[at].asleep.clone_from(&workspace.asleep);
+            self.workspaces[at].used = workspace.used;
             for (index, tab) in workspace.tabs.iter().enumerate() {
                 let Some(tab) = self.restore_tab(tab, window, cx) else {
                     continue;
@@ -489,6 +547,7 @@ impl Workbench {
             .iter()
             .map(|workspace| SavedWorkspace {
                 path: workspace.path.clone(),
+                used: workspace.used,
                 asleep: workspace.asleep.clone(),
                 current: workspace.current,
                 tabs: workspace
@@ -785,7 +844,15 @@ impl Workbench {
         match node {
             Node::Pane(id) => div()
                 .size_full()
-                .children(self.panes.get(id).map(|pane| pane.view.clone()))
+                .flex()
+                .flex_col()
+                .child(self.pane_header(*id, cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .children(self.panes.get(id).map(|pane| pane.view.clone())),
+                )
                 .into_any_element(),
             Node::Split {
                 id,
@@ -832,6 +899,22 @@ impl Workbench {
     }
 }
 
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// A time that has passed, in its largest unit.
+fn age(seconds: u64) -> String {
+    match seconds {
+        0..60 => tr("now").to_owned(),
+        60..3600 => format!("{}m", seconds / 60),
+        3600..86400 => format!("{}h", seconds / 3600),
+        _ => format!("{}d", seconds / 86400),
+    }
+}
+
 /// `step` places from `at`, going around a ring of `len`.
 const fn around(at: usize, step: isize, len: usize) -> usize {
     if len == 0 {
@@ -855,6 +938,7 @@ impl Workbench {
             Some(Overlay::Skills) => self.skills_view(cx),
             Some(Overlay::Settings) => self.settings_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
+            Some(Overlay::Automations) => self.automations_view(cx),
             Some(Overlay::File) => self.file_view(cx),
             // The guide is a dialog over the terminals.
             Some(Overlay::Guide) | None => div().size_full().children(terminals).into_any_element(),
@@ -943,6 +1027,9 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
                 this.toggle_settings(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &ShowAutomations, window, cx| {
+                this.toggle_automations(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
                 this.toggle_skills(window, cx);
             }))
@@ -957,7 +1044,7 @@ impl Render for Workbench {
             }))
             .flex_col()
             .child(self.body(shown, cx))
-            .child(Self::status_bar(cx))
+            .child(self.status_bar(cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
     }

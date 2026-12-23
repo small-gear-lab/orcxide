@@ -36,6 +36,9 @@ pub struct SavedWorkspace {
     #[serde(default)]
     pub asleep: Vec<Asleep>,
     pub path: Option<PathBuf>,
+    /// When it was last shown, in seconds since 1970.
+    #[serde(default)]
+    pub used: Option<u64>,
     pub tabs: Vec<SavedTab>,
     pub current: usize,
 }

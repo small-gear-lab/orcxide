@@ -6,9 +6,9 @@ use gpui_kit::*;
 
 use super::{
     CONTEXT, ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSettings,
-    ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
-    ToggleSidebar, ZoomPane, file_view,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowDiff, ShowFiles,
+    ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
+    ToggleChat, ToggleSidebar, ZoomPane, file_view,
 };
 
 /// One binding for each key of an action.
@@ -36,9 +36,9 @@ mod shortcut_names {
     pub(super) use super::file_view::Save;
     pub(super) use super::{
         ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-        PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, ShowSettings,
-        ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
-        ToggleSidebar, ZoomPane,
+        PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowDiff, ShowFiles,
+        ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
+        ToggleChat, ToggleSidebar, ZoomPane,
     };
 }
 
@@ -65,6 +65,7 @@ shortcuts! {
     SearchText, CONTEXT, ["ctrl-shift-s"];
     ShowFiles, CONTEXT, ["ctrl-shift-e"];
     OpenExternally, CONTEXT, ["ctrl-shift-x"];
+    ShowAutomations, CONTEXT, ["ctrl-shift-n"];
     ShowSkills, CONTEXT, ["ctrl-shift-l"];
     ShowSettings, CONTEXT, ["ctrl-,"];
     ShowTasks, CONTEXT, ["ctrl-shift-u"];

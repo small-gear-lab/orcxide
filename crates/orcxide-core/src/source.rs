@@ -149,6 +149,15 @@ pub fn stage(directory: &Path, path: &str) -> Result<(), Error> {
     git::run(directory, &["add", "--all", "--", &literal(path)]).map(drop)
 }
 
+/// Stage every change of the checkout of `directory`, new files too.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn stage_all(directory: &Path) -> Result<(), Error> {
+    git::run(directory, &["add", "--all"]).map(drop)
+}
+
 /// # Errors
 ///
 /// When `git` fails.

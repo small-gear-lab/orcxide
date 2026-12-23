@@ -25,6 +25,14 @@ pub(super) struct Usage {
 }
 
 impl Usage {
+    /// How many ports are listened to in all workspaces.
+    pub(super) fn ports(&self) -> usize {
+        self.running
+            .values()
+            .map(|running| running.ports.len())
+            .sum()
+    }
+
     /// Whether a program was seen running in a workspace.
     pub(super) fn is_running(&self, path: &PathBuf) -> bool {
         self.running.contains_key(path)

@@ -3,7 +3,7 @@
 mod accounts;
 mod agent;
 mod app;
-mod automation;
+pub mod automation;
 mod bot;
 mod github;
 mod inspect;
