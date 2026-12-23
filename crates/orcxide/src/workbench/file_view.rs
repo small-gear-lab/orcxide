@@ -1,5 +1,6 @@
 //! One file in the window: an editor for text, and a way to look at Markdown, notebooks, images and blame.
 
+mod aids;
 mod table;
 
 use crate::i18n::{tr, trf};
@@ -12,6 +13,7 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Editor, EditorState, Undo};
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
@@ -60,6 +62,8 @@ pub(super) struct FileView {
     blame: SharedString,
     pub(super) said: Option<SharedString>,
     vim: vim::Vim,
+    /// What the schema of a JSON file finds wrong, and the text that was looked at.
+    problems: (String, Vec<String>),
     /// The text as it was a moment ago, and the one that autosave tried last.
     seen: String,
     tried: String,
@@ -203,6 +207,7 @@ impl Workbench {
         }
         self.overlay = Some(Overlay::File);
         self.cleanup = None;
+        self.check_file(cx);
         self.focus_active(window, cx);
     }
 
@@ -237,8 +242,27 @@ impl Workbench {
             blame: SharedString::default(),
             said: None,
             vim: vim::Vim::default(),
+            problems: (String::new(), Vec::new()),
             seen: String::new(),
             tried: String::new(),
+        }
+    }
+
+    /// Check the JSON again when its text changed.
+    pub(super) fn check_file(&mut self, cx: &mut Context<Self>) {
+        let Some(file) = &mut self.file else {
+            return;
+        };
+        let Content::Text { editor, .. } = &file.content else {
+            return;
+        };
+        if kind(&file.path) != "json" {
+            return;
+        }
+        let text = editor.read(cx).value().to_string();
+        if text != file.problems.0 {
+            file.problems = (text.clone(), aids::problems(&file.path, &text));
+            cx.notify();
         }
     }
 
@@ -487,9 +511,19 @@ impl Workbench {
                     .into_any_element()
             }
             (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
-            (Content::Text { editor, .. }, Look::Source) => {
-                Editor::new(editor).h(relative(1.0)).into_any_element()
-            }
+            (Content::Text { editor, .. }, Look::Source) => div()
+                .size_full()
+                .flex()
+                .gap_1()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(Editor::new(editor).h(relative(1.0))),
+                )
+                .child(Self::minimap(editor, cx))
+                .into_any_element(),
             (Content::Text { editor, .. }, Look::Preview) => {
                 let text = editor.read(cx).value().to_string();
                 let shown = match kind(&file.path).as_str() {
@@ -510,6 +544,47 @@ impl Workbench {
                 .children(file.blame.lines().map(|line| div().child(line.to_owned())))
                 .into_any_element(),
         }
+    }
+
+    /// All of the text in small; a press goes to that place.
+    fn minimap(editor: &Entity<EditorState>, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let color = cx.theme().muted_foreground.opacity(0.5);
+        let rows = aids::picture(&editor.read(cx).value());
+        let rows = rows.into_iter().map(|row| {
+            let editor = editor.clone();
+            div()
+                .id(("minimap", row.line))
+                .relative()
+                .h(px(3.))
+                .flex_shrink(1.)
+                .min_h_0()
+                .w_full()
+                .cursor_pointer()
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .h(px(2.))
+                        .left(relative(row.from))
+                        .w(relative(row.to - row.from))
+                        .bg(color),
+                )
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    editor.update(cx, |editor, cx| {
+                        let at = aids::start_of(&editor.value(), row.line);
+                        editor.set_selected_range(at..at, cx);
+                        editor.focus(window, cx);
+                    });
+                }))
+        });
+        div()
+            .w(px(72.))
+            .flex_none()
+            .h_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .children(rows)
     }
 
     fn look_button(look: Look, name: &'static str, shown: Look, cx: &Context<Self>) -> AnyElement {
@@ -583,6 +658,12 @@ impl Workbench {
             .text_sm()
             .child(bar)
             .child(div().flex_1().min_h_0().child(Self::file_body(file, cx)))
+            .children(
+                file.problems
+                    .1
+                    .iter()
+                    .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
+            )
             .into_any_element()
     }
 }

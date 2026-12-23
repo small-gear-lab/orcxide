@@ -285,6 +285,7 @@ impl Workbench {
                     this.read_statuses(window, cx);
                     this.open_asked(window, cx);
                     this.save_when_quiet(cx);
+                    this.check_file(cx);
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
                         this.refresh(window, cx);

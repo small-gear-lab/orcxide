@@ -182,3 +182,9 @@ A hook of an agent on a host writes its state to `$SSH_TTY` as a terminal title 
 connection is made. `ssh` runs in a local loop that offers to connect again when it ends with 255; the agent or
 shell on the host is started anew, and a conversation is continued with the resume of the agent. Worktrees are
 asked of each host once a minute.
+
+## Minimap and JSON schemas (#104)
+
+The minimap is drawn by us beside the editor component, which has none: one short bar for a line, several lines to
+a bar in a long file, a press puts the cursor there. A JSON file is checked against the schema its `$schema` names
+when that is a file on this machine; nothing is fetched from the network.
