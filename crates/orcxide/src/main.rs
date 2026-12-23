@@ -2,6 +2,7 @@
 //! one instead of the shell.
 
 mod backend;
+mod cli;
 mod config;
 mod daemon;
 mod layout;
@@ -85,6 +86,20 @@ fn main() -> ExitCode {
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
         return daemon::command(arguments.next().as_deref());
+    }
+    if arguments.next_if(|first| first == "worktree").is_some() {
+        let words: Vec<String> = arguments.collect();
+        let done = cli::repositories().and_then(|repositories| {
+            let here = std::env::current_dir().map_err(|error| error.to_string())?;
+            cli::worktree(&repositories, &here, &words)
+        });
+        return match done {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("orcxide: {error}");
+                ExitCode::FAILURE
+            }
+        };
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {
