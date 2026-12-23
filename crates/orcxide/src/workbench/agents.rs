@@ -250,6 +250,7 @@ impl Workbench {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
+                    this.save_when_quiet(cx);
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
                         this.refresh(window, cx);

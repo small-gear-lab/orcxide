@@ -205,6 +205,7 @@ pub struct Workbench {
     skills: skills::Skills,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
+    autosave: bool,
     /// Where `.ssh/config` is looked for.
     ssh_home: Option<PathBuf>,
     explorer: explorer::Explorer,
@@ -277,6 +278,7 @@ impl Workbench {
             search: None,
             skills: skills::Skills::default(),
             tasks: tasks::Tasks::default(),
+            autosave: false,
             ssh_home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .filter(|_| !cfg!(test)),
@@ -567,6 +569,10 @@ impl Workbench {
 
     pub fn set_formatters(&mut self, formatters: BTreeMap<String, Vec<String>>) {
         self.formatters = formatters;
+    }
+
+    pub const fn set_autosave(&mut self, autosave: bool) {
+        self.autosave = autosave;
     }
 
     pub fn set_drafts(&mut self, drafts: DraftsConfig) {

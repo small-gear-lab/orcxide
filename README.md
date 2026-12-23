@@ -227,6 +227,9 @@ asked with your `glab`; they can be opened and given a workspace.
 The hosts of `~/.ssh/config` are offered with the agents (`ctrl-shift-a`); choosing one opens `ssh` to it in a new tab.
 Workspaces and agents on other hosts are not there yet.
 
+With `autosave = true` in the configuration, a file that is edited is saved a moment after the typing stops, without
+running its formatter.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.

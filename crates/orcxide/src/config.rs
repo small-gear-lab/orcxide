@@ -19,6 +19,8 @@ pub struct Config {
     pub external_editor: Vec<String>,
     /// By extension: the command that formats a saved file, to which its path is added.
     pub formatters: BTreeMap<String, Vec<String>>,
+    /// Save a file that is edited a moment after the typing stops.
+    pub autosave: bool,
     pub drafts: DraftsConfig,
 }
 

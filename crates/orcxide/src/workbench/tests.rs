@@ -1142,6 +1142,23 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.run_until_parked();
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "theirs\n");
     assert!(open(cx).1.expect("said").starts_with("Changed on disk"));
+    // With autosave, the text is written once it has stayed the same for a moment.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.reload_file(window, cx);
+            workbench.set_autosave(true);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("own ");
+    let quiet = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, Workbench::save_when_quiet));
+    };
+    quiet(cx);
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "theirs\n");
+    quiet(cx);
+    let written = std::fs::read_to_string(&file).expect("read");
+    assert!(written.contains("own "), "{written:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

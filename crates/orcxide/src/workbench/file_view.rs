@@ -52,6 +52,9 @@ pub(super) struct FileView {
     look: Look,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
+    /// The text as it was a moment ago, and the one that autosave tried last.
+    seen: String,
+    tried: String,
 }
 
 /// The extension, as the editor and the viewers know it.
@@ -201,6 +204,8 @@ impl Workbench {
             look: Look::Source,
             blame: SharedString::default(),
             said: None,
+            seen: String::new(),
+            tried: String::new(),
         }
     }
 
@@ -223,11 +228,40 @@ impl Workbench {
     }
 
     pub(super) fn save_file(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.write_file(cx) {
+            self.format_file(window, cx);
+        }
+    }
+
+    /// Called every second: save what has not changed since the last call. The formatter is left to an asked for
+    /// save, as reading its work back would move the cursor under the typing.
+    pub(super) fn save_when_quiet(&mut self, cx: &mut Context<Self>) {
+        if !self.autosave || !self.unsaved(cx) {
+            return;
+        }
         let Some(file) = &mut self.file else {
             return;
         };
-        let Content::Text { editor, disk, crlf } = &mut file.content else {
+        let Content::Text { editor, .. } = &file.content else {
             return;
+        };
+        let text = editor.read(cx).value().to_string();
+        let quiet = file.seen == text;
+        file.seen.clone_from(&text);
+        // A save that failed is not tried again for the same text.
+        if quiet && file.tried != text {
+            file.tried = text;
+            self.write_file(cx);
+        }
+    }
+
+    /// Write the text to the file, and say whether that was done.
+    fn write_file(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(file) = &mut self.file else {
+            return false;
+        };
+        let Content::Text { editor, disk, crlf } = &mut file.content else {
+            return false;
         };
         let text = editor.read(cx).value().to_string();
         // An agent may have written it in the meantime.
@@ -236,7 +270,7 @@ impl Workbench {
             file.said =
                 Some("Changed on disk since it was read: reload to see that, then save".into());
             cx.notify();
-            return;
+            return false;
         }
         let written = if *crlf {
             text.replace('\n', "\r\n")
@@ -246,12 +280,12 @@ impl Workbench {
         if let Err(error) = fs::write(&file.path, written) {
             file.said = Some(format!("Not saved: {error}").into());
             cx.notify();
-            return;
+            return false;
         }
         *disk = text;
         file.said = Some("Saved".into());
         cx.notify();
-        self.format_file(window, cx);
+        true
     }
 
     /// Run the formatter of the user for this kind of file, and read what it made of it.
