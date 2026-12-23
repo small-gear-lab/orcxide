@@ -1250,3 +1250,25 @@ fn a_pull_request_is_merged_only_on_the_second_press(cx: &mut TestAppContext) {
     });
     assert_eq!(view.read_with(cx, |this, _| this.tasks.asked), None);
 }
+
+#[gpui_kit::test]
+fn the_hosts_of_the_ssh_configuration_are_offered(cx: &mut TestAppContext) {
+    let home = std::env::temp_dir().join(format!("orcxide-ui-ssh-{}", std::process::id()));
+    std::fs::create_dir_all(home.join(".ssh")).expect("directories");
+    std::fs::write(home.join(".ssh/config"), "Host build\n").expect("write");
+    let (view, cx) = workbench(cx);
+    let offered = view.update(cx, |this, _| {
+        this.ssh_home = Some(home.clone());
+        this.agent_path = Some("/usr/bin".into());
+        this.chores()
+            .into_iter()
+            .filter(|launch| launch.name.starts_with("SSH: "))
+            .map(|launch| (launch.name, launch.arguments))
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        offered,
+        [("SSH: build".to_owned(), vec!["build".to_owned()])]
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}

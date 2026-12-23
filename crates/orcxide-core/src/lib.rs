@@ -15,6 +15,7 @@ mod search;
 mod sessions;
 mod skills;
 mod source;
+mod ssh;
 mod state;
 mod usage;
 mod worktree;
@@ -38,6 +39,7 @@ pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 pub use source::{
     Source, branch_change, commit, pull, push, source, stage, staged_change, switch, unstage,
 };
+pub use ssh::ssh_hosts;
 pub use state::{State, state};
 pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{NewWorktree, Removal, Removed, Worktree, base_ref, create, list, remove};

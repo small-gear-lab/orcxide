@@ -205,6 +205,8 @@ pub struct Workbench {
     skills: skills::Skills,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
+    /// Where `.ssh/config` is looked for.
+    ssh_home: Option<PathBuf>,
     explorer: explorer::Explorer,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
@@ -275,6 +277,9 @@ impl Workbench {
             search: None,
             skills: skills::Skills::default(),
             tasks: tasks::Tasks::default(),
+            ssh_home: std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|_| !cfg!(test)),
             skill_roots: SkillRoots::of_user().filter(|_| !cfg!(test)),
             explorer: explorer::Explorer::default(),
             notes: BTreeMap::new(),

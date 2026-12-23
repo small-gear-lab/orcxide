@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Roots, claude_limits};
+use orcxide_core::{AGENTS, Roots, claude_limits, find_command, ssh_hosts};
 
 use super::Workbench;
 use crate::config::AgentsConfig;
@@ -34,7 +34,7 @@ impl Workbench {
         launches_of(&self.agents, &search)
     }
 
-    /// Updating the installed agents and installing the others, as offered after the agents.
+    /// Updating the installed agents, installing the others, and the SSH hosts, as offered after the agents.
     pub(super) fn chores(&self) -> Vec<Launch> {
         let search = self
             .agent_path
@@ -72,7 +72,13 @@ impl Workbench {
                 vec!["-c".to_owned(), command.to_owned()],
             ))
         });
-        updates.chain(installs).collect()
+        let hosts = self.ssh_home.iter().flat_map(|home| ssh_hosts(home));
+        let ssh = find_command("ssh", &search);
+        let terminals = hosts.filter_map(|host| {
+            let program = ssh.clone()?;
+            Some(chore(format!("SSH: {host}"), program, vec![host]))
+        });
+        updates.chain(installs).chain(terminals).collect()
     }
 
     /// Continue a past conversation, where it was held.
