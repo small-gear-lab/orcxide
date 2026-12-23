@@ -76,3 +76,26 @@ replace it if large repositories show that it is needed.
 The catalog and the flags of the permission modes are ported from Orca. orcxide starts agents in their own manual mode
 until the settings say `auto` or `yolo`, and leaves out the flags of Orca's commands that skip a trust prompt
 (`--trust`, `--trust-workspace`): giving up a question of the agent is for the user to choose.
+
+## D10: the files of the agents are read, not written
+
+MCP servers and hooks are handed to an agent on its command line, and what its own files hold is only listed or printed
+as configuration of orcxide. A tool that edits those files can break them for every other use of the agent. Skills are
+the exception: they are directories of their own, added and removed only when asked, and never written over.
+
+## D11: automations run in the daemon, and take only little from outside
+
+The daemon keeps the time, so that nothing depends on a window. A webhook listens on 127.0.0.1 only, asks for a token,
+and does not read the body. From GitHub only the address of what happened goes into the prompt, and only what owners,
+members and collaborators did counts, unless the automation says `--anyone`: text of a stranger must not become the
+instructions of an agent.
+
+## D12: no credentials are kept
+
+GitHub and GitLab are asked through `gh` and `glab`, which keep their own logins. Review comments handed to an agent are
+those of trusted people, and they are pasted without being sent.
+
+## D13: what an administrator sets is laid over what the user sets
+
+`/etc/orcxide/managed.toml` is merged over the configuration of the user, table by table. A mistake in the file of the
+user does not drop it. It is a setting, not a boundary: a user can run another program.
