@@ -49,10 +49,12 @@ pub fn scheme(cx: &App) -> Scheme {
 }
 
 /// What the pane tells the one that holds it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PaneEvent {
     /// The program ended.
     Exited,
+    /// The program told its state through the terminal.
+    Told(String),
     TitleChanged,
     Focused,
 }
@@ -123,8 +125,12 @@ impl TerminalView {
                         let alive = this.update_in(cx, |this, _, cx| match event {
                             Event::Changed => cx.notify(),
                             Event::Title(title) => {
-                                this.title = title;
-                                cx.emit(PaneEvent::TitleChanged);
+                                if let Some(state) = title.strip_prefix("orcxide-status:") {
+                                    cx.emit(PaneEvent::Told(state.to_owned()));
+                                } else {
+                                    this.title = title;
+                                    cx.emit(PaneEvent::TitleChanged);
+                                }
                             }
                             Event::Copy(text) => {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text));

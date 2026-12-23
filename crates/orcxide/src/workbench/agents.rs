@@ -10,6 +10,7 @@ use gpui_kit::*;
 use orcxide_core::{AGENTS, Roots, claude_limits, find_command, resume_arguments, ssh_hosts};
 
 use super::Workbench;
+use super::hosts::{hooks, kept_up};
 use crate::config::AgentsConfig;
 use crate::launch::{Launch, launches_of, terminal_command};
 use crate::saved::Asleep;
@@ -17,6 +18,8 @@ use crate::status::{Status, limits_file, refused, session_file};
 
 /// Every this many seconds the repositories are read again.
 const REREAD: u32 = 5;
+/// Every this many seconds the SSH hosts are asked for their worktrees.
+const ASK_HOSTS: u32 = 60;
 
 impl Workbench {
     pub fn set_agents(&mut self, agents: AgentsConfig) {
@@ -75,38 +78,31 @@ impl Workbench {
         });
         let hosts = self.ssh_home.iter().flat_map(|home| ssh_hosts(home));
         let ssh = find_command("ssh", &search);
-        let terminals = hosts.filter_map(|host| {
-            let program = ssh.clone()?;
-            Some(chore(format!("SSH: {host}"), program, vec![host]))
-        });
+        let terminals = hosts
+            .filter_map(|host| Some(kept_up(format!("SSH: {host}"), ssh.as_ref()?, vec![host])));
         let repositories = self.remotes.iter().filter_map(|remote| {
             let forwarded = if remote.forward.is_empty() {
                 String::new()
             } else {
                 format!(" (forwards {:?})", remote.forward)
             };
-            Some(chore(
-                format!(
-                    "SSH: {}:{}{forwarded}",
-                    remote.host,
-                    remote.repository.display()
-                ),
-                ssh.clone()?,
-                remote.shell(),
-            ))
+            let name = format!(
+                "SSH: {}:{}{forwarded}",
+                remote.host,
+                remote.repository.display()
+            );
+            Some(kept_up(name, ssh.as_ref()?, remote.shell()))
         });
         let agents = self.remotes.iter().flat_map(|remote| {
             let ssh = ssh.clone();
             ["claude", "codex"].into_iter().filter_map(move |program| {
-                Some(chore(
-                    format!(
-                        "SSH: {program} on {}:{}",
-                        remote.host,
-                        remote.repository.display()
-                    ),
-                    ssh.clone()?,
-                    remote.agent(program),
-                ))
+                let name = format!(
+                    "SSH: {program} on {}:{}",
+                    remote.host,
+                    remote.repository.display()
+                );
+                let arguments = remote.agent(program, &hooks(program));
+                Some(kept_up(name, ssh.as_ref()?, arguments))
             })
         });
         let chores = updates.chain(installs).chain(terminals);
@@ -292,6 +288,10 @@ impl Workbench {
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
                         this.refresh(window, cx);
+                    }
+                    // Hosts are asked much less often: each question is a connection.
+                    if tick % ASK_HOSTS == 1 {
+                        this.read_hosts(window, cx);
                     }
                 });
                 if told.is_err() {

@@ -174,3 +174,11 @@ machine is kept awake. A pane has a line with its title, split and close.
 What no switch or choice gives has a field in "All values", holding the value as the file would (inline TOML;
 a bare text needs no quotes). Enter writes it, an empty field takes the key out, and a file that would not be
 read is not written. One control for each kind of value, rather than a form for each table.
+
+## SSH hosts in the window (#188)
+
+A hook of an agent on a host writes its state to `$SSH_TTY` as a terminal title starting with
+`orcxide-status:`, which the window takes instead of showing: nothing is installed on the host and no second
+connection is made. `ssh` runs in a local loop that offers to connect again when it ends with 255; the agent or
+shell on the host is started anew, and a conversation is continued with the resume of the agent. Worktrees are
+asked of each host once a minute.

@@ -43,6 +43,7 @@ mod explorer;
 mod file_view;
 mod frame;
 mod guide;
+mod hosts;
 mod palette;
 mod search;
 mod settings;
@@ -206,6 +207,8 @@ pub struct Workbench {
     /// Where `.ssh/config` is looked for.
     ssh_home: Option<PathBuf>,
     remotes: Vec<crate::remotes::Remote>,
+    /// What the hosts told of their worktrees, in the order of `remotes`.
+    hosts: hosts::Listed,
     explorer: explorer::Explorer,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
@@ -286,6 +289,7 @@ impl Workbench {
             autosave: false,
             vim: None,
             remotes: Vec::new(),
+            hosts: Vec::new(),
             ssh_home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .filter(|_| !cfg!(test)),
@@ -338,7 +342,7 @@ impl Workbench {
         let font = self.font.clone();
         let view = cx.new(|cx| TerminalView::new(opened, font, window, cx));
         let events = cx.subscribe_in(&view, window, move |this, _, event, window, cx| {
-            this.pane_event(id, *event, window, cx);
+            this.pane_event(id, event.clone(), window, cx);
         });
         self.panes.insert(
             id,
@@ -814,6 +818,22 @@ impl Workbench {
         }
     }
 
+    /// An agent whose hooks cannot write here said its state through its terminal.
+    fn told(&mut self, pane: Id, state: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let file = self
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .find(|tab| tab.layout.panes().contains(&pane))
+            .and_then(|tab| tab.status_file.clone());
+        // A state that is not one is not written.
+        if let Some(file) = file
+            && crate::status::report(&file, &[state.to_owned()]).is_ok()
+        {
+            self.read_statuses(window, cx);
+        }
+    }
+
     fn pane_event(
         &mut self,
         id: Id,
@@ -823,6 +843,7 @@ impl Workbench {
     ) {
         match event {
             PaneEvent::Exited => self.close_pane(id, window, cx),
+            PaneEvent::Told(state) => self.told(id, &state, window, cx),
             PaneEvent::TitleChanged => {
                 self.name_window(window, cx);
                 cx.notify();

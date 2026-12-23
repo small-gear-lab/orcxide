@@ -723,6 +723,7 @@ impl Workbench {
                 ))
                 .child(self.projects_heading(cx))
                 .children(rows)
+                .children(self.host_rows(cx))
                 .children(
                     self.sidebar
                         .busy

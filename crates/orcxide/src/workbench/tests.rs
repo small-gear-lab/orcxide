@@ -1339,12 +1339,13 @@ fn the_hosts_of_the_ssh_configuration_are_offered(cx: &mut TestAppContext) {
         this.chores()
             .into_iter()
             .filter(|launch| launch.name.starts_with("SSH: "))
-            .map(|launch| (launch.name, launch.arguments))
+            // What `ssh` gets comes after the loop that runs it again.
+            .map(|launch| (launch.name, launch.arguments.last().cloned()))
             .collect::<Vec<_>>()
     });
     assert_eq!(
         offered,
-        [("SSH: build".to_owned(), vec!["build".to_owned()])]
+        [("SSH: build".to_owned(), Some("build".to_owned()))]
     );
     let _ = std::fs::remove_dir_all(&home);
 }

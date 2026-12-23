@@ -143,23 +143,25 @@ pub fn claude_settings(program: &str, status_line: Option<serde_json::Value>) ->
         .and_then(serde_json::Value::as_str)
         .map_or_default(|command| format!(" {}", quote(command)));
     line["command"] = format!("{quoted} hook statusline{theirs}").into();
+    let hooks = claude_hooks(|state| format!("{quoted} hook {state}"));
+    serde_json::json!({ "statusLine": line, "hooks": hooks }).to_string()
+}
+
+/// The hooks of Claude Code, each running what `command` gives for the state it tells.
+pub fn claude_hooks(command: impl Fn(&str) -> String) -> serde_json::Value {
     let hook = |state: &str, matcher: &str| {
         serde_json::json!([{
             "matcher": matcher,
-            "hooks": [{ "type": "command", "command": format!("{quoted} hook {state}") }],
+            "hooks": [{ "type": "command", "command": command(state) }],
         }])
     };
     serde_json::json!({
-        "statusLine": line,
-        "hooks": {
-            "UserPromptSubmit": hook("working", ""),
-            "PreToolUse": hook("working", "*"),
-            "PostToolUse": hook("working", "*"),
-            "Notification": hook("waiting", "permission_prompt"),
-            "Stop": hook("done", ""),
-        }
+        "UserPromptSubmit": hook("working", ""),
+        "PreToolUse": hook("working", "*"),
+        "PostToolUse": hook("working", "*"),
+        "Notification": hook("waiting", "permission_prompt"),
+        "Stop": hook("done", ""),
     })
-    .to_string()
 }
 
 /// The `notify` command in the configuration of Codex, when the user set one.
@@ -186,6 +188,11 @@ pub fn codex_notify_override(program: &str, theirs: &[String]) -> String {
 /// The hooks of one run of Codex that report to `program`, as overrides of its configuration. Codex runs them once
 /// the user has trusted them with `/hooks`; until then only the end of a turn is heard, from `notify`.
 pub fn codex_hook_overrides(program: &str) -> Vec<String> {
+    codex_hooks(|state| format!("{} hook {state}", quote(program)))
+}
+
+/// The same hooks of Codex, each running what `command` gives for the state it tells.
+pub fn codex_hooks(command: impl Fn(&str) -> String) -> Vec<String> {
     [
         ("UserPromptSubmit", "working"),
         ("PostToolUse", "working"),
@@ -196,7 +203,7 @@ pub fn codex_hook_overrides(program: &str) -> Vec<String> {
     .into_iter()
     .flat_map(|(event, state)| {
         // A JSON string is also one of TOML.
-        let command = serde_json::json!(format!("{} hook {state}", quote(program)));
+        let command = serde_json::json!(command(state));
         let hook = format!("hooks.{event}=[{{hooks=[{{type=\"command\",command={command}}}]}}]");
         ["-c".to_owned(), hook]
     })

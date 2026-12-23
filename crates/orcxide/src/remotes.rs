@@ -56,12 +56,18 @@ impl Remote {
 
     /// The arguments of `ssh` to run the agent `program` of the host in the repository.
     #[must_use]
-    pub fn agent(&self, program: &str) -> Vec<String> {
+    pub fn agent(&self, program: &str, arguments: &[String]) -> Vec<String> {
         let command = format!(
             "cd {} && exec \"${{SHELL:-/bin/sh}}\" -lc {}",
             quoted(&self.repository.to_string_lossy()),
             // Through a login shell, which knows where the user installed it.
-            quoted(&format!("exec {program}"))
+            quoted(
+                &arguments
+                    .iter()
+                    .fold(format!("exec {program}"), |line, argument| {
+                        format!("{line} {}", quoted(argument))
+                    })
+            )
         );
         ["-t", "--", &self.host, &command].map(str::to_owned).into()
     }
@@ -187,7 +193,7 @@ mod tests {
         let shell = remote.shell();
         assert_eq!(shell[..5], ["-t", "-L", "3000:localhost:3000", "--", "box"]);
         assert!(shell[5].starts_with("cd '"), "{}", shell[5]);
-        let agent = remote.agent("claude");
+        let agent = remote.agent("claude", &[]);
         assert_eq!(agent[..3], ["-t", "--", "box"]);
         assert!(agent[3].ends_with("-lc 'exec claude'"), "{}", agent[3]);
         // A mount that leaves what was asked of it where the files would be.
