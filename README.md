@@ -164,6 +164,8 @@ agent of the workspace in one message.
 
 Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in `$EDITOR` at its line.
 
+Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
