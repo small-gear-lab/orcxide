@@ -1,0 +1,64 @@
+//! Running `git`.
+
+use std::fmt;
+use std::io;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+#[derive(Debug)]
+pub enum Error {
+    Io(io::Error),
+    /// `git` ran and refused: what it said.
+    Git(String),
+    /// What was asked for makes no sense.
+    Invalid(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => error.fmt(out),
+            Self::Git(said) => write!(out, "git: {said}"),
+            Self::Invalid(reason) => out.write_str(reason),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+/// Variables that would make `git` work on another repository than the one it is started in.
+const REDIRECTIONS: [&str; 5] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+];
+
+/// Run `git` in a directory and return what it printed.
+pub fn run(directory: &Path, arguments: &[&str]) -> Result<String, Error> {
+    let mut command = Command::new("git");
+    command
+        .args(arguments)
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        // Nobody is there to answer a question.
+        .env("GIT_TERMINAL_PROMPT", "0");
+    for variable in REDIRECTIONS {
+        command.env_remove(variable);
+    }
+    let output = command.output()?;
+    if output.status.success() {
+        return String::from_utf8(output.stdout)
+            .map_err(|_| Error::Invalid("git printed something that is not UTF-8".to_owned()));
+    }
+    Err(Error::Git(
+        String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+    ))
+}

@@ -38,8 +38,9 @@ has to guess from a process id or a timeout whether a daemon is alive.
 | Crate | Contents | May depend on |
 | --- | --- | --- |
 | `orcxide-terminal` | a process in a PTY and the state of its screen | |
+| `orcxide-core` | repositories and worktrees | |
 | `orcxide-protocol` | messages and frames, for daemon and clients | |
-| `orcxide-daemon` | the daemon | terminal, protocol |
+| `orcxide-daemon` | the daemon | core, terminal, protocol |
 | `orcxide` | the program: the UI and the CLI | all |
 
 A crate is added when there is something to put in it. Only `orcxide` depends on GPUI.
