@@ -223,6 +223,19 @@ be approved, merged or set to merge by itself, each on a second press; runs of A
 For a repository whose `origin` is on a host with `gitlab` in its name, the list shows its merge requests and issues,
 asked with your `glab`; they can be opened and given a workspace.
 
+## Repositories on SSH hosts
+
+```toml
+[[remotes]]
+host = "box"
+repository = "/srv/app"
+forward = [3000]
+```
+
+Ctrl+Shift+A then offers a shell in that repository on the host, with its port 3000 reachable here while the shell is
+open. `orcxide remote worktrees box` lists its worktrees, without asking for a password, so a key or an agent of SSH is
+needed for that. The host needs a POSIX shell and git. Files, diffs and search of the window stay on this machine.
+
 ## SSH
 
 The hosts of `~/.ssh/config` are offered with the agents (`ctrl-shift-a`); choosing one opens `ssh` to it in a new tab.

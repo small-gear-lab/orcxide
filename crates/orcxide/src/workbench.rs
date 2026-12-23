@@ -189,6 +189,7 @@ pub struct Workbench {
     autosave: bool,
     /// Where `.ssh/config` is looked for.
     ssh_home: Option<PathBuf>,
+    remotes: Vec<crate::remotes::Remote>,
     explorer: explorer::Explorer,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
@@ -262,6 +263,7 @@ impl Workbench {
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
             autosave: false,
+            remotes: Vec::new(),
             ssh_home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .filter(|_| !cfg!(test)),
@@ -552,6 +554,10 @@ impl Workbench {
 
     pub fn set_formatters(&mut self, formatters: BTreeMap<String, Vec<String>>) {
         self.formatters = formatters;
+    }
+
+    pub fn set_remotes(&mut self, remotes: Vec<crate::remotes::Remote>) {
+        self.remotes = remotes;
     }
 
     pub const fn set_autosave(&mut self, autosave: bool) {

@@ -10,6 +10,7 @@ mod github;
 mod launch;
 mod layout;
 mod mcp;
+mod remotes;
 mod saved;
 mod status;
 mod terminal_view;
@@ -226,6 +227,7 @@ fn apply(
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
     workbench.set_drafts(config.drafts);
+    workbench.set_remotes(config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
         user,
         managed: config::MANAGED.into(),

@@ -78,7 +78,24 @@ impl Workbench {
             let program = ssh.clone()?;
             Some(chore(format!("SSH: {host}"), program, vec![host]))
         });
-        updates.chain(installs).chain(terminals).collect()
+        let repositories = self.remotes.iter().filter_map(|remote| {
+            let forwarded = if remote.forward.is_empty() {
+                String::new()
+            } else {
+                format!(" (forwards {:?})", remote.forward)
+            };
+            Some(chore(
+                format!(
+                    "SSH: {}:{}{forwarded}",
+                    remote.host,
+                    remote.repository.display()
+                ),
+                ssh.clone()?,
+                remote.shell(),
+            ))
+        });
+        let chores = updates.chain(installs).chain(terminals);
+        chores.chain(repositories).collect()
     }
 
     /// Continue a past conversation, where it was held.

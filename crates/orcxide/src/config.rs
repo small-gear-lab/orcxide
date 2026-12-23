@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::mcp::McpServer;
+use crate::remotes::Remote;
 use orcxide_core::{AGENTS, Permissions};
 use serde::Deserialize;
 
@@ -24,6 +25,8 @@ pub struct Config {
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, String>,
     pub theme: ThemeChoice,
+    /// Repositories on SSH hosts.
+    pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
 }
 
@@ -303,6 +306,7 @@ impl Config {
             .mcp_servers
             .iter()
             .try_for_each(McpServer::check)?;
+        config.remotes.iter().try_for_each(Remote::check)?;
         crate::workbench::check_keys(&config.keybindings)?;
         let accounts = &config.agents.accounts;
         if let Some(bad) = accounts.iter().find(|a| {

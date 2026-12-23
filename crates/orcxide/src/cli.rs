@@ -8,6 +8,7 @@ mod github;
 mod inspect;
 mod mcp;
 mod orchestration;
+mod remote;
 mod skill;
 mod terminal;
 
@@ -23,7 +24,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 18] = [
+pub const COMMANDS: [&str; 19] = [
     "help",
     "repo",
     "worktree",
@@ -42,6 +43,7 @@ pub const COMMANDS: [&str; 18] = [
     "github",
     "app",
     "bot",
+    "remote",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -106,6 +108,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot create NAME [--agent NAME] [--cwd DIR]
   orcxide bot list|show NAME|remove NAME
   orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
+  orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -133,6 +136,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("github") => github::run(here, &words[1..], json, out),
         Some("app") => app::run(&words[1..], out),
         Some("bot") => bot::run(here, &words[1..], json, out),
+        Some("remote") => remote::run(&words[1..], json, out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),
