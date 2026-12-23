@@ -343,14 +343,30 @@ fn in_session(
             HashMap::from([("handle_token", Value::from(token))]),
         )
     })?;
+    // GNOME lets the person share the screen without letting keys and the pointer through.
+    let devices = started
+        .get("devices")
+        .and_then(|devices| u32::try_from(devices).ok())
+        .unwrap_or_default();
+    if devices & 3 != 3 {
+        return Err(
+            "keys and the pointer were not allowed: turn on remote interaction in the dialog of the desktop"
+                .to_owned(),
+        );
+    }
     let streams = streams(&started);
 
     let options = HashMap::<&str, Value<'_>>::new();
     let connection = &portal.connection;
-    // COSMIC makes its virtual devices at the first input of a session, and drops what arrives before they are
-    // there: send one that does nothing, and give it time.
+    // Desktops make their virtual devices at the first input of a session, and lose it: COSMIC drops what arrives
+    // before the devices are there, and on GNOME the first key never reaches the window. Send what does nothing
+    // first, a pointer that does not move and a tap of Shift, and give each device time.
     let nowhere = (session, &options, 0.0_f64, 0.0_f64);
     tell(connection, "NotifyPointerMotion", &nowhere)?;
+    for pressed in [1_u32, 0] {
+        let shift = (session, &options, 42_i32, pressed);
+        tell(connection, "NotifyKeyboardKeycode", &shift)?;
+    }
     thread::sleep(Duration::from_millis(300));
     for input in inputs {
         let state = |pressed: bool| u32::from(pressed);
