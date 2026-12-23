@@ -1,0 +1,228 @@
+//! Staging, committing and exchanging with the remote. Nothing here rewrites what was pushed.
+
+use std::path::Path;
+
+use crate::git::{self, Error};
+
+/// Where a workspace stands.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Source {
+    /// Absent when no branch is checked out.
+    pub branch: Option<String>,
+    /// Commits here and not there, and there and not here; absent without an upstream.
+    pub apart: Option<(u32, u32)>,
+    /// Paths with something staged.
+    pub staged: Vec<String>,
+    pub conflicts: Vec<String>,
+    /// The local branches.
+    pub branches: Vec<String>,
+}
+
+fn read(status: &str) -> Source {
+    let mut source = Source::default();
+    let mut records = status.split('\0');
+    while let Some(record) = records.next() {
+        let mut words = record.splitn(2, ' ');
+        let (kind, rest) = (
+            words.next().unwrap_or_default(),
+            words.next().unwrap_or_default(),
+        );
+        match kind {
+            "#" => {
+                if let Some(branch) = rest.strip_prefix("branch.head ") {
+                    source.branch = (branch != "(detached)").then(|| branch.to_owned());
+                } else if let Some(apart) = rest.strip_prefix("branch.ab ") {
+                    let mut counts = apart.split(' ').filter_map(|c| c.get(1..)?.parse().ok());
+                    source.apart = counts.next().zip(counts.next());
+                }
+            }
+            // `XY sub mH mI mW hH hI path`, and for a rename the score before the path and the old path after it.
+            "1" | "2" => {
+                let fields = if kind == "1" { 8 } else { 9 };
+                let path = rest.splitn(fields, ' ').last().unwrap_or_default();
+                if !rest.starts_with('.') {
+                    source.staged.push(path.to_owned());
+                }
+                if kind == "2" {
+                    records.next();
+                }
+            }
+            "u" => {
+                let path = rest.splitn(10, ' ').last().unwrap_or_default();
+                source.conflicts.push(path.to_owned());
+            }
+            _ => {}
+        }
+    }
+    source
+}
+
+/// # Errors
+///
+/// When `git` fails.
+pub fn source(directory: &Path) -> Result<Source, Error> {
+    let status = git::run_lossy(
+        directory,
+        &["status", "--porcelain=v2", "--branch", "-z", "--no-renames"],
+    )?;
+    let mut source = read(&status);
+    let branches = git::run(directory, &["branch", "--format=%(refname:short)"])?;
+    source.branches = branches
+        .lines()
+        .filter(|b| !b.starts_with('('))
+        .map(str::to_owned)
+        .collect();
+    Ok(source)
+}
+
+/// A path as git reports it: from the top, and nothing in it is a pattern.
+fn literal(path: &str) -> String {
+    format!(":(top,literal){path}")
+}
+
+/// # Errors
+///
+/// When `git` fails.
+pub fn stage(directory: &Path, path: &str) -> Result<(), Error> {
+    git::run(directory, &["add", "--all", "--", &literal(path)]).map(drop)
+}
+
+/// # Errors
+///
+/// When `git` fails.
+pub fn unstage(directory: &Path, path: &str) -> Result<(), Error> {
+    // Before the first commit there is nothing to restore from.
+    if git::run(directory, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_err() {
+        return git::run(directory, &["rm", "--cached", "-q", "--", &literal(path)]).map(drop);
+    }
+    git::run(directory, &["reset", "-q", "HEAD", "--", &literal(path)]).map(drop)
+}
+
+/// Commit what is staged, or change the last commit.
+///
+/// # Errors
+///
+/// When there is no message, or `git` refuses, as a hook of the repository may make it.
+pub fn commit(directory: &Path, message: &str, amend: bool) -> Result<(), Error> {
+    let message = message.trim();
+    if message.is_empty() && !amend {
+        return Err(Error::Invalid("write a commit message".to_owned()));
+    }
+    let mut arguments = vec!["commit", "-q"];
+    if amend {
+        arguments.push("--amend");
+    }
+    if message.is_empty() {
+        arguments.push("--no-edit");
+    } else {
+        arguments.extend(["-m", message]);
+    }
+    git::run(directory, &arguments).map(drop)
+}
+
+/// Push the branch; one without an upstream gets it on `origin`. Never forced.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn push(directory: &Path) -> Result<(), Error> {
+    // Ahead and behind are told only of a branch whose upstream is there.
+    if source(directory)?.apart.is_some() {
+        git::run(directory, &["push", "-q"]).map(drop)
+    } else {
+        git::run(
+            directory,
+            &["push", "-q", "--set-upstream", "origin", "HEAD"],
+        )
+        .map(drop)
+    }
+}
+
+/// Take what is new on the upstream, when that needs no merge.
+///
+/// # Errors
+///
+/// When `git` fails, as it does when the branches have parted.
+pub fn pull(directory: &Path) -> Result<(), Error> {
+    git::run(directory, &["pull", "-q", "--ff-only"]).map(drop)
+}
+
+/// Check out a branch, made from where one is when `new`.
+///
+/// # Errors
+///
+/// When the name is not one of a branch, or `git` fails.
+pub fn switch(directory: &Path, branch: &str, new: bool) -> Result<(), Error> {
+    if branch.starts_with('-') {
+        return Err(Error::Invalid(format!("{branch:?} is not a branch name")));
+    }
+    let arguments: &[&str] = if new {
+        &["switch", "-q", "-c", branch]
+    } else {
+        &["switch", "-q", branch]
+    };
+    git::run(directory, arguments).map(drop)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn a_change_is_staged_committed_and_pushed() {
+        let root = std::env::temp_dir().join(format!("orcxide-source-{}", std::process::id()));
+        let (work, remote) = (root.join("work"), root.join("remote.git"));
+        fs::create_dir_all(&work).expect("directory");
+        fs::create_dir_all(&remote).expect("directory");
+        git::run(&remote, &["init", "-q", "--bare"]).expect("git");
+        git::run(&work, &["init", "-q", "-b", "main"]).expect("git");
+        for [name, value] in [
+            ["user.name", "t"],
+            ["user.email", "t@example.com"],
+            ["core.hooksPath", "none"],
+            ["commit.gpgsign", "false"],
+        ] {
+            git::run(&work, &["config", name, value]).expect("config");
+        }
+        git::run(
+            &work,
+            &["remote", "add", "origin", remote.to_str().expect("path")],
+        )
+        .expect("remote");
+
+        fs::write(work.join("a b*"), "1\n").expect("write");
+        fs::write(work.join("other"), "1\n").expect("write");
+        stage(&work, "a b*").expect("stage");
+        assert_eq!(source(&work).expect("source").staged, ["a b*"]);
+        unstage(&work, "a b*").expect("unstage");
+        assert_eq!(source(&work).expect("source").staged, [] as [String; 0]);
+        stage(&work, "a b*").expect("stage");
+        assert!(commit(&work, " ", false).is_err());
+        commit(&work, "one", false).expect("commit");
+        push(&work).expect("first push");
+        commit(&work, "", true).expect("amend without a new message");
+        // What was pushed is not overwritten by what was rewritten here.
+        commit(&work, "one again", true).expect("amend");
+        assert!(push(&work).is_err());
+        assert_eq!(source(&work).expect("source").apart, Some((1, 1)));
+
+        switch(&work, "next", true).expect("new branch");
+        let found = source(&work).expect("source");
+        assert_eq!(found.branch.as_deref(), Some("next"));
+        assert_eq!(found.branches, ["main", "next"]);
+        assert_eq!(found.apart, None);
+        assert!(switch(&work, "--force", false).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_conflict_is_told_apart_from_what_is_staged() {
+        let status = "# branch.head (detached)\0u UU N... 100644 100644 100644 100644 a b c x y\0";
+        let found = read(status);
+        assert_eq!(found.branch, None);
+        assert_eq!(found.conflicts, ["x y"]);
+        assert_eq!(found.staged, [] as [String; 0]);
+    }
+}

@@ -1033,6 +1033,15 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.toggle_diff(window, cx));
     });
+    // Staged here, a file is told to git.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.act(super::diff::Act::Stage("b".to_owned()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let staged = cx.read_entity(&view, |workbench, _| workbench.diff.source.staged.clone());
+    assert_eq!(staged, ["b"]);
     cx.simulate_keystrokes("ctrl-shift-g");
     assert!(cx.read_entity(&view, |workbench, _| workbench.overlay.is_none()));
     let _ = std::fs::remove_dir_all(&root);

@@ -167,6 +167,9 @@ Ctrl+Shift+G shows the changed files of the workspace and the diff of each: agai
 point where its branch left the one it was made from. A click on a line writes a note on it; the notes are sent to the
 agent of the workspace in one message.
 
+The same view stages files, commits or amends, pulls (only when no merge is needed), pushes (never forced) and switches
+or creates branches.
+
 Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in `$EDITOR` at its line.
 
 Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file.

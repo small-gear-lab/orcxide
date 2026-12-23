@@ -6,7 +6,10 @@ use std::path::PathBuf;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
-use orcxide_core::{ChangedFile, DiffLine, LineKind, Scope, changed_files, file_diff};
+use orcxide_core::{
+    ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, file_diff, pull, push,
+    source, stage, switch, unstage,
+};
 
 use super::{Overlay, Workbench};
 
@@ -20,6 +23,9 @@ pub(super) struct Review {
     pub(super) chosen: Option<String>,
     pub(super) lines: Vec<DiffLine>,
     pub(super) problem: Option<SharedString>,
+    pub(super) source: Source,
+    /// The field of the commit message, and of the name of a new branch.
+    fields: Option<Fields>,
     /// The note that is being written.
     pub(super) writing: Option<Writing>,
 }
@@ -33,6 +39,23 @@ pub(super) struct Note {
     removed: bool,
     code: String,
     text: String,
+}
+
+/// A change that is asked of git.
+#[derive(Debug, Clone)]
+pub(super) enum Act {
+    Stage(String),
+    Unstage(String),
+    Commit { amend: bool },
+    Push,
+    Pull,
+    Switch { branch: String, new: bool },
+}
+
+struct Fields {
+    message: Entity<InputState>,
+    branch: Entity<InputState>,
+    _events: Subscription,
 }
 
 pub(super) struct Writing {
@@ -100,6 +123,21 @@ impl Workbench {
                 scope: self.diff.scope,
                 ..Review::default()
             };
+            let message = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
+            let branch = cx.new(|cx| InputState::new(window, cx).placeholder("New branch"));
+            let events = cx.subscribe_in(&branch, window, |this, field, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    let branch = field.read(cx).value().trim().to_owned();
+                    if !branch.is_empty() {
+                        this.act(Act::Switch { branch, new: true }, window, cx);
+                    }
+                }
+            });
+            self.diff.fields = Some(Fields {
+                message,
+                branch,
+                _events: events,
+            });
             self.read_changes(window, cx);
         }
         self.focus_active(window, cx);
@@ -116,7 +154,7 @@ impl Workbench {
                 .or_else(|| files.first());
             let lines = file.map_or_else(|| Ok(Vec::new()), |f| file_diff(&directory, scope, f))?;
             let chosen = file.map(|f| f.path.clone());
-            Ok::<_, orcxide_core::Error>((files, chosen, lines))
+            Ok::<_, orcxide_core::Error>((files, chosen, lines, source(&directory)?))
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
@@ -126,11 +164,11 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok((files, chosen, lines)) => {
+                    Ok((files, chosen, lines, source)) => {
+                        this.diff.source = source;
                         this.diff.files = files;
                         this.diff.chosen = chosen;
                         this.diff.lines = lines;
-                        this.diff.problem = None;
                     }
                     Err(error) => this.diff.problem = Some(error.to_string().into()),
                 }
@@ -138,6 +176,124 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Do something with git, say what went wrong, and read again.
+    pub(super) fn act(&self, act: Act, window: &Window, cx: &Context<Self>) {
+        let directory = self.diff.directory.clone();
+        let message = self
+            .diff
+            .fields
+            .as_ref()
+            .map_or_default(|f| f.message.read(cx).value().to_string());
+        let committing = matches!(act, Act::Commit { .. });
+        let acting = cx.background_spawn(async move {
+            match act {
+                Act::Stage(path) => stage(&directory, &path),
+                Act::Unstage(path) => unstage(&directory, &path),
+                Act::Commit { amend } => commit(&directory, &message, amend),
+                Act::Push => push(&directory),
+                Act::Pull => pull(&directory),
+                Act::Switch { branch, new } => switch(&directory, &branch, new),
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let done = acting.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.diff.problem = done.as_ref().err().map(|e| e.to_string().into());
+                if done.is_ok()
+                    && committing
+                    && let Some(fields) = &this.diff.fields
+                {
+                    fields
+                        .message
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                }
+                this.read_changes(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn act_button(
+        id: impl Into<ElementId>,
+        name: impl Into<SharedString>,
+        act: Act,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        div()
+            .id(id)
+            .px_2()
+            .border_1()
+            .rounded_md()
+            .child(name.into())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.act(act.clone(), window, cx);
+            }))
+            .into_any_element()
+    }
+
+    /// The branch, the other branches, and what can be done with them.
+    fn source_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let Some(fields) = &self.diff.fields else {
+            return Vec::new();
+        };
+        let source = &self.diff.source;
+        let current = source
+            .branch
+            .clone()
+            .unwrap_or_else(|| "(detached)".to_owned());
+        let apart = source.apart.map_or_else(
+            || "no upstream".to_owned(),
+            |(here, there)| format!("↑{here} ↓{there}"),
+        );
+        let others = source
+            .branches
+            .iter()
+            .enumerate()
+            .filter(|(_, branch)| Some(*branch) != source.branch.as_ref())
+            .map(|(index, branch)| {
+                let act = Act::Switch {
+                    branch: branch.clone(),
+                    new: false,
+                };
+                Self::act_button(("branch", index), branch.clone(), act, cx)
+            });
+        let branches = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(div().font_weight(FontWeight::BOLD).child(current))
+            .child(apart)
+            .children(others)
+            .child(div().w(px(160.)).child(Input::new(&fields.branch)));
+        let buttons = div()
+            .flex()
+            .gap_2()
+            .child(div().flex_1().child(Input::new(&fields.message)))
+            .child(Self::act_button(
+                "commit",
+                "Commit",
+                Act::Commit { amend: false },
+                cx,
+            ))
+            .child(Self::act_button(
+                "amend",
+                "Amend",
+                Act::Commit { amend: true },
+                cx,
+            ))
+            .child(Self::act_button("pull", "Pull", Act::Pull, cx))
+            .child(Self::act_button("push", "Push", Act::Push, cx));
+        let conflicts = (!source.conflicts.is_empty())
+            .then(|| format!("In conflict: {}", source.conflicts.join(", ")));
+        [branches.into_any_element(), buttons.into_any_element()]
+            .into_iter()
+            .chain(conflicts.map(|text| div().child(text).into_any_element()))
+            .collect()
     }
 
     pub(super) fn choose_file(&mut self, path: String, window: &Window, cx: &Context<Self>) {
@@ -272,6 +428,11 @@ impl Workbench {
                 } else {
                     0.6
                 })
+                .child(if self.diff.source.staged.contains(&file.path) {
+                    Self::act_button(("unstage", index), "−", Act::Unstage(file.path.clone()), cx)
+                } else {
+                    Self::act_button(("stage", index), "+", Act::Stage(file.path.clone()), cx)
+                })
                 .child(file.status.to_string())
                 .child(file.path.clone())
                 .child(div().opacity(0.7).child(counts))
@@ -336,6 +497,7 @@ impl Workbench {
                     ),
             )
             .children(self.note_rows(cx))
+            .children(self.source_rows(cx))
             .children(self.diff.writing.as_ref().map(|w| Input::new(&w.input)))
     }
 }
