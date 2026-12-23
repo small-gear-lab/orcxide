@@ -289,9 +289,9 @@ impl Workbench {
         let current = source
             .branch
             .clone()
-            .unwrap_or_else(|| "(detached)".to_owned());
+            .unwrap_or_else(|| tr("(detached)").to_owned());
         let apart = source.apart.map_or_else(
-            || "no upstream".to_owned(),
+            || tr("no upstream").to_owned(),
             |(here, there)| format!("↑{here} ↓{there}"),
         );
         let others = source

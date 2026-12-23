@@ -91,6 +91,19 @@ const JAPANESE: &[(&str, &str)] = &[
         "Written as in the file; Enter saves. Most are used from the next start.",
         "ファイルと同じ書き方で、Enter で保存します。多くは次の起動から使われます。",
     ),
+    ("(detached)", "(detached HEAD)"),
+    ("no upstream", "upstream なし"),
+    ("{} {}: started again", "{} {}: リセット済み"),
+    (
+        "{} {}: {}% used, resets in {}",
+        "{} {}: {}% 使用、リセットまで {}",
+    ),
+    ("{} {}: {}% used", "{} {}: {}% 使用"),
+    ("{} proc {} {}%", "{} プロセス {} {}%"),
+    (
+        "orca.yaml of this repository wants to run:",
+        "このリポジトリの orca.yaml が実行しようとしているコマンド:",
+    ),
     ("Vim keys", "Vim のキー操作"),
     (
         "Normal and insert mode in the built-in editor",

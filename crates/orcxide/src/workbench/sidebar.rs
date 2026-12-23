@@ -841,7 +841,7 @@ impl Workbench {
                         cx.notify();
                     }
                 }))
-                .child("orca.yaml of this repository wants to run:")
+                .child(tr("orca.yaml of this repository wants to run:"))
                 .child(
                     div()
                         .id("commands")

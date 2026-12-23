@@ -1,6 +1,6 @@
 //! What every agent is doing, in one list.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -53,13 +53,20 @@ fn limit_lines(limits: &BTreeMap<String, Vec<Limit>>, now: u64) -> impl Iterator
         limits.iter().map(move |limit| {
             let window = duration(limit.minutes * 60);
             match limit.resets {
-                Some(at) if at <= now => format!("{key} {window}: started again"),
-                Some(at) => format!(
-                    "{key} {window}: {:.0}% used, resets in {}",
-                    limit.used_percent,
-                    duration(at - now)
+                Some(at) if at <= now => trf("{} {}: started again", &[key, &window]),
+                Some(at) => trf(
+                    "{} {}: {}% used, resets in {}",
+                    &[
+                        key,
+                        &window,
+                        &format!("{:.0}", limit.used_percent),
+                        &duration(at - now),
+                    ],
                 ),
-                None => format!("{key} {window}: {:.0}% used", limit.used_percent),
+                None => trf(
+                    "{} {}: {}% used",
+                    &[key, &window, &format!("{:.0}", limit.used_percent)],
+                ),
             }
         })
     })

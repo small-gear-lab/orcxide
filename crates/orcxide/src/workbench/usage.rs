@@ -8,6 +8,7 @@ use gpui_kit::*;
 use orcxide_core::{Running, TICKS_PER_SECOND, disk_use, running};
 
 use super::Workbench;
+use crate::i18n::trf;
 
 /// How often processes are read.
 const EVERY: Duration = Duration::from_secs(3);
@@ -51,11 +52,13 @@ impl Usage {
                 let listed: Vec<String> = running.ports.iter().map(|p| format!(":{p}")).collect();
                 parts.push(listed.join(" "));
             }
-            parts.push(format!(
+            parts.push(trf(
                 "{} proc {} {}%",
-                running.processes,
-                bytes(running.memory),
-                self.busy.get(path).copied().unwrap_or_default()
+                &[
+                    &running.processes.to_string(),
+                    &bytes(running.memory),
+                    &self.busy.get(path).copied().unwrap_or_default().to_string(),
+                ],
             ));
         }
         if let Some(size) = self.sizes.get(path) {
