@@ -1,7 +1,7 @@
 //! `orcxide automation ...`, and the starting of what is due.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -13,9 +13,12 @@ use serde_json::json;
 use super::agent::{self, Context};
 use super::usage;
 use crate::automations::{Automation, GRACE, Outcome, Run, Schedule, Store, passes};
+use crate::github::{self, Trigger};
 
 /// How often the daemon looks for what is due.
 const TICK: Duration = Duration::from_secs(20);
+/// Every this many ticks GitHub is asked, so as not to use up what it allows.
+const ASK_EVERY: u32 = 9;
 
 /// The automations of the user, beside the list of repositories.
 pub fn store() -> Result<Store, String> {
@@ -28,23 +31,64 @@ pub fn store() -> Result<Store, String> {
 
 /// What a thread of the daemon does for as long as the daemon lives.
 pub fn schedule() {
+    let mut tick = 0;
     loop {
         thread::sleep(TICK);
+        tick = (tick + 1) % ASK_EVERY;
         let done = store().and_then(|store| {
-            let now = Timestamp::now().as_second();
-            for automation in store.take_due(now, &TimeZone::system())? {
-                let outcome = Context::of_user()
-                    .and_then(|context| start(&context, &store, &automation))
-                    .unwrap_or_else(Outcome::Failed);
-                store.record(&automation.name, Run { at: now, outcome })?;
+            run_due(&store)?;
+            if tick == 0 {
+                run_events(&store)?;
             }
             Ok(())
         });
         if let Err(error) = done {
-            // Nothing can be done when standard error is gone.
-            let _ = writeln!(std::io::stderr(), "orcxide: automations: {error}");
+            complain(&error);
         }
     }
+}
+
+fn complain(error: &str) {
+    // Nothing can be done when standard error is gone.
+    let _ = writeln!(std::io::stderr(), "orcxide: automations: {error}");
+}
+
+fn run_now(store: &Store, automation: &Automation) -> Result<(), String> {
+    let outcome = Context::of_user()
+        .and_then(|context| start(&context, store, automation))
+        .unwrap_or_else(Outcome::Failed);
+    let at = Timestamp::now().as_second();
+    store.record(&automation.name, Run { at, outcome })
+}
+
+fn run_due(store: &Store) -> Result<(), String> {
+    let now = Timestamp::now().as_second();
+    for automation in store.take_due(now, &TimeZone::system())? {
+        run_now(store, &automation)?;
+    }
+    Ok(())
+}
+
+fn run_events(store: &Store) -> Result<(), String> {
+    for automation in store.automations()? {
+        let Some(trigger) = automation.on else {
+            continue;
+        };
+        // One repository that cannot be asked about does not stop the others.
+        let events = match github::ask(trigger, &automation.directory, automation.anyone) {
+            Ok(events) => events,
+            Err(error) => {
+                complain(&format!("{}: {error}", automation.name));
+                continue;
+            }
+        };
+        for event in store.take_new(&automation.name, events)? {
+            let mut told = automation.clone();
+            told.prompt = format!("{}\n\n{}", told.prompt, event.url);
+            run_now(store, &told)?;
+        }
+    }
+    Ok(())
 }
 
 /// Run one now.
@@ -88,13 +132,8 @@ pub fn run(
     act(&store()?, Context::of_user, here, words, as_json, out)
 }
 
-fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
-    let (pairs, rest) = options.as_chunks::<2>();
-    let reuse = match rest {
-        [] => false,
-        ["--reuse"] => true,
-        _ => return Err(usage()),
-    };
+/// The automation that the options of `add` describe.
+fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = Automation {
         name: name.to_owned(),
         schedule: String::new(),
@@ -103,22 +142,44 @@ fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), S
         prompt: String::new(),
         precheck: None,
         grace_minutes: GRACE,
-        reuse,
+        reuse: false,
         since: Timestamp::now().as_second(),
+        on: None,
+        anyone: false,
     };
-    for [option, value] in pairs {
-        let value = (*value).to_owned();
-        match *option {
-            "--schedule" => automation.schedule = value,
-            "--agent" => automation.agent = value,
-            "--cwd" => automation.directory = PathBuf::from(here).join(value),
-            "--prompt" => automation.prompt = value,
-            "--precheck" => automation.precheck = Some(value),
-            "--grace" => automation.grace_minutes = value.parse().map_err(|_| usage())?,
-            _ => return Err(usage()),
+    let mut words = options.iter();
+    while let Some(&option) = words.next() {
+        match option {
+            "--reuse" => automation.reuse = true,
+            "--anyone" => automation.anyone = true,
+            _ => {
+                let value = (*words.next().ok_or_else(usage)?).to_owned();
+                match option {
+                    "--schedule" => automation.schedule = value,
+                    "--on" => {
+                        let trigger = Trigger::named(&value);
+                        automation.on = Some(trigger.ok_or_else(usage)?);
+                    }
+                    "--agent" => automation.agent = value,
+                    "--cwd" => automation.directory = here.join(value),
+                    "--prompt" => automation.prompt = value,
+                    "--precheck" => automation.precheck = Some(value),
+                    "--grace" => automation.grace_minutes = value.parse().map_err(|_| usage())?,
+                    _ => return Err(usage()),
+                }
+            }
         }
     }
-    Schedule::parse(&automation.schedule)?;
+    Ok(automation)
+}
+
+fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
+    let automation = described(here, name, options)?;
+    if automation.on.is_none() {
+        Schedule::parse(&automation.schedule)?;
+    } else if !automation.schedule.is_empty() {
+        return Err("give --schedule or --on, not both".to_owned());
+    }
     // It is an argument of the agent: with a `-` in front it would be taken for an option.
     if automation.prompt.trim().is_empty() || automation.prompt.starts_with('-') {
         return Err("give --prompt, a text that does not start with `-`".to_owned());
@@ -162,14 +223,9 @@ fn act(
             }
             all.iter()
                 .try_for_each(|a| {
-                    writeln!(
-                        out,
-                        "{}\t{}\t{}\t{}",
-                        a.name,
-                        a.schedule,
-                        a.agent,
-                        a.directory.display()
-                    )
+                    let when = a.on.map_or_else(|| a.schedule.as_str(), |on| on.name());
+                    let directory = a.directory.display();
+                    writeln!(out, "{}\t{when}\t{}\t{directory}", a.name, a.agent)
                 })
                 .map_err(|error| error.to_string())
         }
@@ -249,6 +305,14 @@ mod tests {
         );
         assert_eq!(ask(&["runs", "nightly"]).expect("runs"), "");
         assert!(ask(&["run", "nightly"]).is_err());
+        ask(&["add", "triage", "--on", "github:issue", "--prompt", "look"]).expect("event");
+        assert!(ask(&["add", "bad", "--on", "github:star", "--prompt", "x"]).is_err());
+        assert!(
+            ask(&["list"])
+                .expect("list")
+                .contains("triage\tgithub:issue\t")
+        );
+        ask(&["remove", "triage"]).expect("remove");
         ask(&["remove", "nightly"]).expect("remove");
         assert_eq!(ask(&["list"]).expect("list"), "");
         let _ = std::fs::remove_dir_all(&root);

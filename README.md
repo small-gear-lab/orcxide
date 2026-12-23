@@ -195,6 +195,11 @@ workspace, with an optional command that has to succeed first. The daemon runs t
 not start within the grace time is written down as missed. `orcxide automation runs NAME` shows what happened. The
 terminals of the runs are read with `orcxide terminal read`; they are not tabs of the window yet.
 
+Instead of a schedule, `--on github:issue`, `github:pr` or `github:checks-failed` starts it for what is new in the
+repository, asked every three minutes with `gh`. The agent is given the address, not the title or text. Events of
+people who cannot write to the repository are ignored unless `--anyone` is given; think twice before giving it, as
+whatever they wrote is then read by an agent on your machine.
+
 ## Orchestration
 
 With `orcxide orchestration`, an agent that coordinates makes tasks, hands them to Claude Code or Codex workers once

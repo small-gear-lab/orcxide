@@ -81,6 +81,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide mcp import NAME          print one of an agent as configuration of orcxide
   orcxide automation add NAME --schedule \"M H D M W\" --prompt TEXT
           [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse]
+  orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
   orcxide automation list|remove NAME|run NAME|runs NAME
                                    the daemon runs them on time, while it lives
   orcxide orchestration create TITLE [--spec TEXT] [--after ID,ID]

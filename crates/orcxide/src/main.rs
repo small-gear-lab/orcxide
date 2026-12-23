@@ -6,6 +6,7 @@ mod backend;
 mod cli;
 mod config;
 mod daemon;
+mod github;
 mod launch;
 mod layout;
 mod mcp;

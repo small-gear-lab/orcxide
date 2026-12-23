@@ -3,7 +3,7 @@
 //! The definitions are written by the command line, the runs by whoever starts them: the daemon on time, or the
 //! command line when asked. Each has a file of its own.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
+
+use crate::github::{Event, Trigger};
 
 /// How many runs are remembered of one automation.
 const HISTORY: usize = 50;
@@ -117,6 +119,12 @@ pub struct Automation {
     pub grace_minutes: u32,
     /// Give the prompt to the terminal of the last run when its agent is done.
     pub reuse: bool,
+    /// The event on GitHub that starts it; it has no schedule then.
+    #[serde(default)]
+    pub on: Option<Trigger>,
+    /// Events of people who cannot write to the repository count too.
+    #[serde(default)]
+    pub anyone: bool,
     /// When it was made or last looked at, so that the past is not run.
     pub since: i64,
 }
@@ -144,6 +152,9 @@ pub struct History {
     /// Up to when the schedule was looked at.
     checked: BTreeMap<String, i64>,
     pub runs: BTreeMap<String, Vec<Run>>,
+    /// The events that an automation knows of.
+    #[serde(default)]
+    seen: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// The two files.
@@ -212,6 +223,20 @@ impl Store {
         self.write("automation-runs.json", &history)
     }
 
+    /// The events that are new to an automation. What is there at the first look is only remembered.
+    pub fn take_new(&self, name: &str, events: Vec<Event>) -> Result<Vec<Event>, String> {
+        let _held = self.lock()?;
+        let mut history = self.history()?;
+        let first = !history.seen.contains_key(name);
+        let seen = history.seen.entry(name.to_owned()).or_default();
+        let new: Vec<Event> = events
+            .into_iter()
+            .filter(|event| seen.insert(event.key.clone()))
+            .collect();
+        self.write("automation-runs.json", &history)?;
+        Ok(if first { Vec::new() } else { new })
+    }
+
     /// The automations that are due now, each only once. Those that are too late are written down as missed.
     pub fn take_due(&self, now: i64, zone: &TimeZone) -> Result<Vec<Automation>, String> {
         let all = self.automations()?;
@@ -222,7 +247,7 @@ impl Store {
         let mut history = self.history()?;
         let mut due = Vec::new();
         let mut changed = false;
-        for automation in all {
+        for automation in all.into_iter().filter(|a| a.on.is_none()) {
             let checked = history.checked.get(&automation.name);
             let after = checked.copied().unwrap_or(0).max(automation.since);
             let Some(at) = Schedule::parse(&automation.schedule)?.due(after, now, zone) else {
@@ -329,6 +354,8 @@ mod tests {
             precheck: None,
             grace_minutes,
             reuse: false,
+            on: None,
+            anyone: false,
             since: MONDAY - 3600,
         };
         store
@@ -344,6 +371,14 @@ mod tests {
         assert_eq!(store.take_due(MONDAY + 660, &utc).expect("due"), []);
         let history = store.history().expect("history");
         assert_eq!(history.runs["strict"][0].outcome, Outcome::Missed);
+        let event = |key: &str| Event {
+            key: key.to_owned(),
+            url: key.to_owned(),
+        };
+        let new = |events| store.take_new("watch", events).expect("new");
+        assert_eq!(new(vec![event("a")]), []);
+        assert_eq!(new(vec![event("a"), event("b")]), [event("b")]);
+        assert_eq!(new(vec![event("b")]), []);
         assert!(passes("true", Path::new("/")));
         assert!(!passes("false", Path::new("/")));
         let _ = fs::remove_dir_all(&root);
