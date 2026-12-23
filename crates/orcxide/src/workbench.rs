@@ -844,7 +844,7 @@ impl Workbench {
         match self.overlay {
             Some(Overlay::Board) => self.board(cx).into_any_element(),
             Some(Overlay::Activity) => self.activity(cx).into_any_element(),
-            Some(Overlay::Chat) => self.chat_view(),
+            Some(Overlay::Chat) => self.chat_view(cx),
             Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),

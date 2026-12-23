@@ -9,6 +9,7 @@ use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 use orcxide_core::{Message, Roots, conversation, session_file_of};
 
+use super::dialog::button;
 use super::{Id, Overlay, Workbench};
 use crate::status::{Status, session_file};
 
@@ -133,11 +134,46 @@ impl Workbench {
         }
     }
 
-    pub(super) fn chat_view(&self) -> AnyElement {
+    /// Whether Claude Code shows its permission prompt, which its hooks report as waiting.
+    fn asks_permission(chat: &Chat) -> bool {
+        chat.agent.split(':').next() == Some("claude")
+            && Status::read(&chat.status_file) == Some(Status::Waiting)
+    }
+
+    /// Answer the permission prompt with the keys it takes: its first choice allows once, Escape refuses.
+    pub(super) fn answer_permission(&self, allow: bool, cx: &App) {
+        let Some(chat) = self.chat.as_ref().filter(|c| Self::asks_permission(c)) else {
+            return;
+        };
+        if let Some(pane) = self.panes.get(&chat.pane) {
+            pane.view
+                .read(cx)
+                .send_key(if allow { b"1" } else { b"\x1b" });
+        }
+    }
+
+    fn permission_bar(cx: &Context<Self>) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(div().flex_1().child(tr("The agent asks for permission")))
+            .child(
+                button("allow", tr("Allow"), true, cx)
+                    .on_click(cx.listener(|this, _, _, cx| this.answer_permission(true, cx))),
+            )
+            .child(
+                button("deny", tr("Deny"), false, cx)
+                    .on_click(cx.listener(|this, _, _, cx| this.answer_permission(false, cx))),
+            )
+    }
+
+    pub(super) fn chat_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(chat) = &self.chat else {
             return div().into_any_element();
         };
-        let asks = Status::read(&chat.status_file) == Some(Status::Waiting);
+        let permission = Self::asks_permission(chat);
+        let asks = !permission && Status::read(&chat.status_file) == Some(Status::Waiting);
         let messages = chat.messages.iter().enumerate().map(|(index, message)| {
             if message.tool {
                 return div()
@@ -190,6 +226,7 @@ impl Workbench {
             .children(asks.then_some(tr(
                 "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
             )))
+            .children(permission.then(|| Self::permission_bar(cx)))
             .child(Input::new(&chat.input))
             .into_any_element()
     }

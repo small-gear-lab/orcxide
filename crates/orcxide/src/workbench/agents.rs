@@ -13,7 +13,7 @@ use super::Workbench;
 use crate::config::AgentsConfig;
 use crate::launch::{Launch, launches_of, terminal_command};
 use crate::saved::Asleep;
-use crate::status::{Status, limits_file, session_file};
+use crate::status::{Status, limits_file, refused, session_file};
 
 /// Every this many seconds the repositories are read again.
 const REREAD: u32 = 5;
@@ -330,6 +330,13 @@ impl Workbench {
                     && fs::write(file, "running").is_ok()
                 {
                     found = Some(Status::Running);
+                }
+                if found == Some(Status::Waiting)
+                    && let Some(file) = &tab.status_file
+                    && refused(file)
+                    && fs::write(file, "done").is_ok()
+                {
+                    found = Some(Status::Done);
                 }
                 let seen = looking && at == active && index == workspace.current;
                 let resting = tab
