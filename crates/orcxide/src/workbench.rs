@@ -1001,7 +1001,7 @@ impl Workbench {
 }
 
 impl Render for Workbench {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shown = self.tab().map(|tab| {
             if tab.zoomed {
                 self.tree(&Node::Pane(tab.active), cx)
@@ -1086,6 +1086,7 @@ impl Render for Workbench {
                 this.open_externally(None, cx);
             }))
             .flex_col()
+            .children(frame::title_bar(window.window_decorations()))
             .child(self.body(shown, cx))
             .child(self.status_bar(cx))
             .children(self.dialog(cx))

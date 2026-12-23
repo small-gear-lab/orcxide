@@ -192,9 +192,6 @@ asked of each host once a minute.
 The minimap is drawn by us beside the editor component, which has none: one short bar for a line, several lines to
 a bar in a long file, a press puts the cursor there. A JSON file is checked against the schema its `$schema` names
 when that is a file on this machine; nothing is fetched from the network.
-||||||| parent of 71c08445 (Read the histories of OpenCode, OpenCode 2 and ZCode, whose sessions are in SQLite)
-
-
 ## Histories in databases (#187)
 
 OpenCode, OpenCode 2 and ZCode keep their sessions in SQLite (Devin, Hermes and Antigravity too). They are read with
@@ -273,6 +270,11 @@ the person is asked once (#250).
 GNOME presses a key of the keyboard layout for each keysym, and drops one that no key has. The keymap of the seat is
 read first, and `type` fails without typing anything when a character has no key. Typing any character there would need
 the clipboard and the paste key of each application, which is not done.
+
+## The title bar (#253)
+
+GNOME draws no title bar for a Wayland window. Where the compositor grants no decorations of its own, the window draws
+the title bar of `gpui-component`, which moves it and has its buttons.
 
 ## Plugins (#170)
 

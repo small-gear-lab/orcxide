@@ -3,7 +3,7 @@
 //! The arrangement follows Orca (<https://github.com/stablyai/orca>), as seen running; no code of it is here.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::{ActiveTheme as _, Icon, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -45,6 +45,12 @@ fn entry(
                 .text_color(cx.theme().sidebar_accent_foreground)
         })
         .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+}
+
+/// The title bar of the window, where the compositor draws none (GNOME): it moves the window, and has the buttons
+/// that close, maximize and minimize it.
+pub(super) fn title_bar(decorations: Decorations) -> Option<TitleBar> {
+    matches!(decorations, Decorations::Client { .. }).then(|| TitleBar::new().child("orcxide"))
 }
 
 impl Workbench {
@@ -351,5 +357,17 @@ impl Workbench {
                     },
                 )),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_title_bar_is_drawn_only_where_the_compositor_draws_none() {
+        let client = gpui_kit::Decorations::Client {
+            tiling: gpui_kit::Tiling::default(),
+        };
+        assert!(super::title_bar(client).is_some());
+        assert!(super::title_bar(gpui_kit::Decorations::Server).is_none());
     }
 }
