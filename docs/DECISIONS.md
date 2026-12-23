@@ -221,3 +221,10 @@ An environment is made by commands of the repository, not by providers that orcx
 `setup` (made with the workspace), `suspend` and `resume` (from the workspace, or `orcxide worktree suspend|resume`)
 and `archive` (removed with it). They are run only once the user accepted them. A provider that costs money is then
 something the user writes into a script.
+
+## Computer use (#164)
+
+`orcxide computer` gives an agent the windows, a picture of the screen, keys and the pointer through the programs of
+the compositor (`swaymsg` or `hyprctl`, `grim`, `wtype`, `wlrctl`), on sway and Hyprland only. It is off until the
+user sets `[computer] enabled = true`: it is the whole desktop. There is no accessibility tree as in Orca; what a
+window holds is read from the picture.

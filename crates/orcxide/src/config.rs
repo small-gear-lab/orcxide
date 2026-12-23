@@ -33,6 +33,14 @@ pub struct Config {
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
+    pub computer: ComputerConfig,
+}
+
+/// Whether `orcxide computer` may see and use the desktop.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ComputerConfig {
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

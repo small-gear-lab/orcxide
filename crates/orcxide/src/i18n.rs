@@ -110,6 +110,11 @@ const JAPANESE: &[(&str, &str)] = &[
         "内蔵エディタのノーマルモードと挿入モード",
     ),
     ("Autosave", "自動保存"),
+    ("Computer use", "コンピューター操作"),
+    (
+        "Let agents see the screen and use keys and the pointer, on sway and Hyprland",
+        "エージェントに画面の確認とキー・ポインター操作を許す(sway と Hyprland)",
+    ),
     ("Theme", "テーマ"),
     ("Desktop notifications", "デスクトップ通知"),
     ("Keep awake", "スリープさせない"),

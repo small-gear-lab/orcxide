@@ -94,6 +94,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.vim),
     },
     Setting {
+        key: "computer.enabled",
+        section: Section::General,
+        title: "Computer use",
+        said: "Let agents see the screen and use keys and the pointer, on sway and Hyprland",
+        control: Control::Switch(|c| c.computer.enabled),
+    },
+    Setting {
         key: "theme",
         section: Section::Appearance,
         title: "Theme",

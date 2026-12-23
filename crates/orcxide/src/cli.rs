@@ -5,6 +5,7 @@ mod agent;
 mod app;
 pub mod automation;
 mod bot;
+mod computer;
 mod github;
 mod inspect;
 mod mcp;
@@ -26,7 +27,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 20] = [
+pub const COMMANDS: [&str; 21] = [
     "tracker",
     "help",
     "repo",
@@ -47,6 +48,7 @@ pub const COMMANDS: [&str; 20] = [
     "app",
     "bot",
     "remote",
+    "computer",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -122,6 +124,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
   orcxide remote mount|unmount HOST      work on their files here, with sshfs
+  orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]
+                                   the desktop, on sway and Hyprland, once [computer] enabled = true
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -150,6 +154,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("tracker") => tracker::run(&words[1..], json, out),
         Some("app") => app::run(&words[1..], out),
         Some("bot") => bot::run(here, &words[1..], json, out),
+        Some("computer") => computer::run(here, &words[1..], json, out),
         Some("remote") => remote::run(&words[1..], json, out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
