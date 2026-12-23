@@ -613,7 +613,15 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-agent-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let program = root.join("claude");
-    std::fs::write(&program, "#!/bin/sh\necho \"agent got: $* $EXTRA\"\n").expect("write");
+    std::fs::write(
+        &program,
+        "#!/bin/sh\necho \"agent got: $1 $EXTRA\"\nexit 3\n",
+    )
+    .expect("write");
+    // Stands in for `orcxide hook`.
+    let hook = root.join("hook");
+    std::fs::write(&hook, "#!/bin/sh\necho \"$2 $3\" > \"$ORCXIDE_STATUS\"\n").expect("write");
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("mode");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
 
     let options = SpawnOptions {
@@ -642,11 +650,20 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
             config.settings.insert("claude".to_owned(), own);
             workbench.set_agents(config);
             workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.hook_program = hook.to_string_lossy().into_owned();
         });
     });
     cx.simulate_keystrokes("ctrl-shift-a");
     cx.simulate_input("claude");
     cx.simulate_keystrokes("enter");
     wait_for(&view, "agent got: --dangerously-skip-permissions more", cx);
+    wait_for(&view, "[exited with 3]", cx);
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    let status = cx.read_entity(&view, |workbench, _| {
+        workbench.workspace().tabs.last().and_then(|tab| tab.status)
+    });
+    assert_eq!(status, Some(crate::status::Status::Failed));
     let _ = std::fs::remove_dir_all(&root);
 }

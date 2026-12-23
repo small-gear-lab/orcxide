@@ -110,6 +110,9 @@ name = "My agent"
 command = ["my-agent", "--flag"]
 ```
 
+A tab and its workspace show what the agent does: ○ running, ● working, ? asking, ✓ done, ✗ failed. Every agent
+reports how it ended; Claude Code also reports the rest, through hooks that orcxide gives it for that run only.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

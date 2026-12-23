@@ -6,6 +6,7 @@ mod config;
 mod daemon;
 mod layout;
 mod saved;
+mod status;
 mod terminal_view;
 mod workbench;
 
@@ -24,6 +25,19 @@ fn main() -> ExitCode {
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
         return daemon::command(arguments.next().as_deref());
+    }
+    // What the hooks of agents run; outside of an agent of orcxide it does nothing.
+    if arguments.next_if(|first| first == "hook").is_some() {
+        let words: Vec<String> = arguments.collect();
+        let written = std::env::var_os(status::FILE_VARIABLE)
+            .map_or(Ok(()), |file| status::report(file.as_ref(), &words));
+        return match written {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("orcxide: {error}");
+                ExitCode::FAILURE
+            }
+        };
     }
     arguments.next_if(|first| first == "--");
     let options = SpawnOptions {

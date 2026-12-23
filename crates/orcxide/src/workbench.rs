@@ -15,7 +15,9 @@ use crate::config::FontConfig;
 use crate::config::{AgentsConfig, CleanupConfig};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
+use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
+use orcxide_protocol::runtime_directory;
 
 mod agents;
 mod board;
@@ -84,6 +86,9 @@ pub fn bind_keys(cx: &mut App) {
 
 struct Tab {
     id: Id,
+    /// Where the agent of the tab reports, and what it said last.
+    status_file: Option<PathBuf>,
+    status: Option<Status>,
     /// A name it keeps, rather than the title of its terminal.
     name: Option<String>,
     layout: Node,
@@ -123,6 +128,10 @@ pub struct Workbench {
     agents: AgentsConfig,
     /// Where agents are looked for; `PATH` when absent.
     agent_path: Option<OsString>,
+    /// Where agents report, one file each; absent without a runtime directory.
+    status_directory: Option<PathBuf>,
+    /// What hooks run to report: orcxide itself.
+    hook_program: String,
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     board_focus: FocusHandle,
@@ -164,6 +173,13 @@ impl Workbench {
             rules: CleanupConfig::default(),
             agents: AgentsConfig::default(),
             agent_path: None,
+            status_directory: runtime_directory()
+                .filter(|_| !cfg!(test))
+                .map(|runtime| runtime.path().join("status")),
+            hook_program: std::env::current_exe()
+                .ok()
+                .filter(|_| !cfg!(test))
+                .map_or_else(|| "true".to_owned(), |p| p.to_string_lossy().into_owned()),
             cleanup_log: None,
             board_focus: cx.focus_handle(),
             recent: Vec::new(),
@@ -187,6 +203,7 @@ impl Workbench {
         }
         this.refresh(window, cx);
         Self::watch_usage(window, cx);
+        Self::watch_agents(window, cx);
         this
     }
 
@@ -346,6 +363,8 @@ impl Workbench {
         Some(Tab {
             id: self.next_id(),
             name: saved.title.clone(),
+            status_file: saved.status_file.clone(),
+            status: saved.status_file.as_deref().and_then(Status::read),
             layout,
             active,
             zoomed: saved.zoomed,
@@ -373,6 +392,7 @@ impl Workbench {
                             })?;
                         Some(SavedTab {
                             title: tab.name.clone(),
+                            status_file: tab.status_file.clone(),
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
@@ -399,6 +419,8 @@ impl Workbench {
         let workspace = self.workspace_mut();
         workspace.tabs.push(Tab {
             id,
+            status_file: None,
+            status: None,
             name: None,
             layout: Node::Pane(pane),
             active: pane,
@@ -513,6 +535,12 @@ impl Workbench {
         }
         let workspace = &mut self.workspaces[at];
         let mut tab = workspace.tabs.remove(index);
+        // The file of a tab that goes is of no use any more.
+        if tab.layout.panes().len() == 1
+            && let Some(file) = &tab.status_file
+        {
+            let _ = std::fs::remove_file(file);
+        }
         let place = tab
             .layout
             .panes()
@@ -577,7 +605,10 @@ impl Workbench {
             .iter()
             .enumerate()
             .map(|(index, tab)| {
-                let title = self.tab_title(tab, index, cx);
+                let mut title = self.tab_title(tab, index, cx);
+                if let Some(status) = tab.status {
+                    title = format!("{} {title}", status.mark());
+                }
                 let close = tab.layout.panes();
                 div()
                     .id(("tab", tab.id))

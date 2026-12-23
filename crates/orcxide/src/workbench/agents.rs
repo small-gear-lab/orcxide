@@ -1,6 +1,9 @@
 //! Starting an agent in a tab.
 
+use std::fs;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
 use orcxide_core::{AGENTS, find_command};
@@ -8,18 +11,21 @@ use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use crate::config::AgentsConfig;
+use crate::status::{FILE_VARIABLE, Status, claude_settings};
 
 /// An agent as it would be started now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Launch {
+    /// Of the catalog; absent for a command of the user.
+    id: Option<&'static str>,
     pub(super) name: String,
     program: PathBuf,
     arguments: Vec<String>,
     environment: Vec<(String, String)>,
 }
 
-/// Runs the agent, and then a shell, so that what it left on the screen stays.
-const THEN_A_SHELL: &str = r#"shell=$1; login=-l; [ "$shell" = cat ] && login=; shift; "$@"; echo "[exited with $?]"; exec "$shell" $login"#;
+/// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
+const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; exec $shell"#;
 
 impl Workbench {
     pub fn set_agents(&mut self, agents: AgentsConfig) {
@@ -45,6 +51,7 @@ impl Workbench {
                 environment.extend(own.env.iter().map(|(n, v)| (n.clone(), v.clone())));
             }
             Some(Launch {
+                id: Some(agent.id),
                 name: agent.name.to_owned(),
                 program,
                 arguments,
@@ -54,6 +61,7 @@ impl Workbench {
         let custom = self.agents.custom.iter().filter_map(|custom| {
             let (command, arguments) = custom.command.split_first()?;
             Some(Launch {
+                id: None,
                 name: custom.name.clone(),
                 program: find_command(command, &search).unwrap_or_else(|| command.into()),
                 arguments: arguments.to_vec(),
@@ -69,17 +77,32 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
+        // In tests the shell that stays is not the one of whoever runs them.
+        let shell = if cfg!(test) {
+            "cat".to_owned()
+        } else {
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
+            format!("{shell} -l")
+        };
+        let status = self.new_status_file();
         let mut arguments: Vec<String> = launch
             .environment
             .iter()
             .map(|(name, value)| format!("{name}={value}"))
             .collect();
+        if let Some(file) = &status {
+            arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
+        }
         arguments.extend(["sh", "-c", THEN_A_SHELL, "orcxide"].map(str::to_owned));
-        // In tests the shell that stays is not the one of whoever runs them.
-        arguments.push(if cfg!(test) { "cat".to_owned() } else { shell });
+        arguments.push(shell);
+        arguments.push(self.hook_program.clone());
         arguments.push(launch.program.to_string_lossy().into_owned());
         arguments.extend(launch.arguments);
+        // Claude Code takes more settings for one run, so that its own files are not touched.
+        if launch.id == Some("claude") {
+            arguments.push("--settings".to_owned());
+            arguments.push(claude_settings(&self.hook_program));
+        }
         let beside = self.active_pane();
         let options = SpawnOptions {
             command: Some(("env".to_owned(), arguments)),
@@ -88,7 +111,60 @@ impl Workbench {
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);
+            tab.status_file = status;
         }
         self.remember();
+    }
+
+    /// A file that does not exist yet, for one agent to report in.
+    fn new_status_file(&mut self) -> Option<PathBuf> {
+        let id = self.next_id();
+        let directory = self.status_directory.as_ref()?;
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(directory)
+            .ok()?;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+        let file = directory.join(format!("{}-{}", now.as_nanos(), id));
+        fs::write(&file, "running").ok()?;
+        Some(file)
+    }
+
+    /// Read what the agents say, again and again while the window lives.
+    pub(super) fn watch_agents(window: &Window, cx: &Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                if this.update(cx, Self::read_statuses).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn read_statuses(&mut self, cx: &mut Context<Self>) {
+        let mut changed = false;
+        for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
+            let found = tab.status_file.as_deref().and_then(Status::read);
+            if found != tab.status {
+                tab.status = found;
+                changed = true;
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
+    /// What the most demanding agent of a workspace is doing.
+    pub(super) fn agent_status(&self, path: &PathBuf) -> Option<Status> {
+        self.workspaces
+            .iter()
+            .filter(|w| w.path.as_ref() == Some(path))
+            .flat_map(|w| &w.tabs)
+            .filter_map(|tab| tab.status)
+            .max()
     }
 }

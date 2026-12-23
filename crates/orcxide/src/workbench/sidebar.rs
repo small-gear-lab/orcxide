@@ -554,6 +554,9 @@ impl Workbench {
                         name = format!("▲ {name}");
                     }
                 }
+                if let Some(status) = self.agent_status(&worktree.path) {
+                    name = format!("{} {name}", status.mark());
+                }
                 let comment = details.and_then(|d| d.comment.clone());
                 let edited = worktree.path.clone();
                 let shown = active.as_ref() == Some(&worktree.path);
