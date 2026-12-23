@@ -57,6 +57,8 @@ pub struct Session {
 pub struct Message {
     pub from_user: bool,
     pub text: String,
+    /// A call of a tool and not something said.
+    pub tool: bool,
 }
 
 /// How many messages of a conversation are shown.
@@ -151,11 +153,9 @@ impl Reading {
         self.messages.push(Message {
             from_user: role == "user",
             text: message.to_owned(),
+            tool: false,
         });
-        // Listing many sessions must not keep all they hold.
-        if self.messages.len() >= 2 * MESSAGES {
-            self.messages.drain(..MESSAGES);
-        }
+        self.trim();
         if role == "user" && self.first.is_none() {
             self.first = Some(message.to_owned());
         }
@@ -163,6 +163,38 @@ impl Reading {
             self.text.push_str(&message.to_lowercase());
             self.text.push('\n');
         }
+    }
+
+    /// Listing many sessions must not keep all they hold.
+    fn trim(&mut self) {
+        if self.messages.len() >= 2 * MESSAGES {
+            self.messages.drain(..MESSAGES);
+        }
+    }
+
+    /// A tool that was called, with the part of its input that says on what.
+    fn call(&mut self, name: &str, input: &Value) {
+        let told = [
+            "command",
+            "cmd",
+            "file_path",
+            "path",
+            "pattern",
+            "query",
+            "url",
+            "description",
+        ]
+        .iter()
+        .find_map(|key| input.get(key).and_then(Value::as_str))
+        .and_then(|text| text.lines().next())
+        .unwrap_or_default();
+        let told: String = told.chars().take(TITLE).collect();
+        self.messages.push(Message {
+            from_user: false,
+            text: format!("{name} {told}").trim_end().to_owned(),
+            tool: true,
+        });
+        self.trim();
     }
 
     fn claude(&mut self, line: &Value) {
@@ -177,6 +209,13 @@ impl Reading {
                 }
                 if let Some(content) = line.pointer("/message/content") {
                     self.hear(role, &said(content));
+                    for part in content.as_array().into_iter().flatten() {
+                        if part.get("type").and_then(Value::as_str) == Some("tool_use")
+                            && let Some(name) = part.get("name").and_then(Value::as_str)
+                        {
+                            self.call(name, part.get("input").unwrap_or(&Value::Null));
+                        }
+                    }
                 }
             }
             _ => {}
@@ -192,6 +231,15 @@ impl Reading {
             Some("session_meta") => {
                 self.id = field("id").map(str::to_owned);
                 self.directory = field("cwd").map(PathBuf::from);
+            }
+            Some("response_item") if field("type") == Some("function_call") => {
+                // The arguments are JSON inside a string.
+                let input = field("arguments")
+                    .and_then(|a| serde_json::from_str(a).ok())
+                    .unwrap_or(Value::Null);
+                if let Some(name) = field("name") {
+                    self.call(name, &input);
+                }
             }
             Some("response_item") if field("type") == Some("message") => {
                 if let (Some(role @ ("user" | "assistant")), Some(content)) =
@@ -363,6 +411,17 @@ mod tests {
         assert_eq!(said.len(), 2);
         assert!(said[0].from_user && !said[1].from_user);
         assert_eq!(said[1].text, "Done: the Cookie");
+        let tools = codex.join("tools.jsonl");
+        fs::write(
+            &tools,
+            "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"shell\",\"arguments\":\"{\\\"cmd\\\":\\\"ls\\\\nrm\\\"}\"}}\n",
+        )
+        .expect("write");
+        let called = conversation("codex", &tools);
+        assert_eq!(
+            (called[0].text.as_str(), called[0].tool),
+            ("shell ls", true)
+        );
         assert_eq!(
             session_file_of(&roots, "codex", "1"),
             Some(codex.join("rollout-1.jsonl"))

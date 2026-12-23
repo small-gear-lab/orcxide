@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 use orcxide_core::{Message, Roots, conversation, session_file_of};
 
@@ -136,7 +137,14 @@ impl Workbench {
             return div().into_any_element();
         };
         let asks = Status::read(&chat.status_file) == Some(Status::Waiting);
-        let messages = chat.messages.iter().map(|message| {
+        let messages = chat.messages.iter().enumerate().map(|(index, message)| {
+            if message.tool {
+                return div()
+                    .opacity(0.6)
+                    .child(format!("▸ {}", message.text))
+                    .into_any_element();
+            }
+            let text = message.text.clone();
             div()
                 .flex()
                 .flex_col()
@@ -145,7 +153,8 @@ impl Workbench {
                         .font_weight(FontWeight::BOLD)
                         .child(if message.from_user { "You" } else { "Agent" }),
                 )
-                .child(message.text.clone())
+                .child(TextView::markdown(("said", index), text))
+                .into_any_element()
         });
         div()
             .id("chat")
