@@ -10,7 +10,7 @@ orcxide is a replacement for [Orca](https://github.com/stablyai/orca) written in
 - **The goal is the same features as Orca.** A part that is not built yet is missing, not out of scope.
 - **Linux with Wayland is the first-class platform.** Other platforms come later. Keep code that depends on the
   platform apart, so that they can be added.
-- There is nothing to use yet: the program is a window with a text field. The decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
+- There is little to use yet: the program is a window with one terminal. The decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Reading Orca
 

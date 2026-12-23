@@ -3,7 +3,7 @@
 A replacement for [Orca](https://github.com/stablyai/orca) written in Rust with GPUI, aiming at the same features.
 Linux with Wayland is the first-class platform.
 
-**Status:** nothing to use yet. `cargo run` opens a window with a text field.
+**Status:** little to use yet. `cargo run` opens a window with one terminal.
 
 Building needs the development files of fontconfig, FreeType, Wayland and xkbcommon (on Ubuntu: `libfontconfig-dev`,
 `libfreetype-dev`, `libwayland-dev`, `libxkbcommon-dev`).

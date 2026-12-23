@@ -1,0 +1,14 @@
+//! A process in a PTY and the state of its screen, without any user interface.
+//!
+//! The emulation is `alacritty_terminal`. Nothing of it appears in the public types, so that the user interface (and later
+//! the protocol between processes) does not depend on it.
+
+mod keys;
+mod palette;
+mod session;
+mod snapshot;
+
+pub use keys::{Modifiers, encode_key};
+pub use palette::{BACKGROUND, FOREGROUND, Rgb};
+pub use session::{Event, Session, Size, SpawnOptions};
+pub use snapshot::{Cell, Snapshot};

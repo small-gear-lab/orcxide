@@ -1,0 +1,107 @@
+//! What is on the screen at one moment.
+
+use alacritty_terminal::Term;
+use alacritty_terminal::event::EventListener;
+use alacritty_terminal::term::TermMode;
+use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::vte::ansi::CursorShape;
+
+use crate::palette::{self, Rgb};
+
+/// A cell of the screen that has something to draw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+// Each is an independent attribute of the character.
+#[allow(clippy::struct_excessive_bools)]
+pub struct Cell {
+    pub row: u16,
+    pub column: u16,
+    /// The character with the combining characters that follow it.
+    pub text: String,
+    /// Takes two columns.
+    pub wide: bool,
+    pub foreground: Rgb,
+    pub background: Rgb,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strikeout: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    /// The second column of a wide character has no cell of its own.
+    pub cells: Vec<Cell>,
+    /// Row and column, unless the cursor is hidden or scrolled out of sight.
+    pub cursor: Option<(u16, u16)>,
+}
+
+impl Snapshot {
+    pub(crate) fn of<T: EventListener>(term: &Term<T>) -> Self {
+        let content = term.renderable_content();
+        let offset = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
+        let position = |line: i32, column: usize| {
+            Some((
+                u16::try_from(line.saturating_add(offset)).ok()?,
+                u16::try_from(column).ok()?,
+            ))
+        };
+
+        let cursor = (content.mode.contains(TermMode::SHOW_CURSOR)
+            && content.cursor.shape != CursorShape::Hidden)
+            .then(|| position(content.cursor.point.line.0, content.cursor.point.column.0))
+            .flatten();
+
+        let cells = content
+            .display_iter
+            .filter(|c| {
+                !c.flags
+                    .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            })
+            .filter_map(|c| {
+                let (row, column) = position(c.point.line.0, c.point.column.0)?;
+                let mut foreground = palette::resolve(c.fg, content.colors);
+                let mut background = palette::resolve(c.bg, content.colors);
+                if c.flags.contains(Flags::INVERSE) {
+                    std::mem::swap(&mut foreground, &mut background);
+                }
+                let underline = c.flags.intersects(Flags::ALL_UNDERLINES);
+                let strikeout = c.flags.contains(Flags::STRIKEOUT);
+                let blank = c.c == ' ' || c.c == '\t' || c.flags.contains(Flags::HIDDEN);
+                if blank && background == palette::BACKGROUND && !underline && !strikeout {
+                    return None;
+                }
+                let mut text = String::from(if blank { ' ' } else { c.c });
+                if !blank {
+                    text.extend(c.zerowidth().into_iter().flatten());
+                }
+                Some(Cell {
+                    row,
+                    column,
+                    text,
+                    wide: c.flags.contains(Flags::WIDE_CHAR),
+                    foreground,
+                    background,
+                    bold: c.flags.contains(Flags::BOLD),
+                    italic: c.flags.contains(Flags::ITALIC),
+                    underline,
+                    strikeout,
+                })
+            })
+            .collect();
+
+        Self { cells, cursor }
+    }
+
+    /// The text of one row, without the trailing blanks.
+    #[must_use]
+    pub fn row_text(&self, row: u16) -> String {
+        let mut text = String::new();
+        let mut next = 0;
+        for cell in self.cells.iter().filter(|c| c.row == row) {
+            text.extend(std::iter::repeat_n(' ', usize::from(cell.column - next)));
+            text.push_str(&cell.text);
+            next = cell.column + if cell.wide { 2 } else { 1 };
+        }
+        text.trim_end().to_owned()
+    }
+}

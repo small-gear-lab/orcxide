@@ -23,3 +23,17 @@ To keep in mind:
 - **Not checked:** moving between clauses, other compositors and input methods, scaled outputs.
 - **Not checked, and the main remaining risk:** an element of our own, such as the terminal, has to implement GPUI's input
   handler itself. This result covers the component's text input only.
+
+## D3: `alacritty_terminal` is the terminal emulation core
+
+Compared on 2026-12-23, from what the crates and their documents say; no candidate was benchmarked.
+
+- **`alacritty_terminal` 0.26.0** (chosen): a Rust library that includes the PTY and its event loop, so it needs nothing
+  outside Cargo to build.
+- **`libghostty-vt`** (through `libghostty-rs` 0.2.2): the core of Ghostty. It needs an installed `libghostty-vt`, or
+  Zig to build the vendored sources, and it has no PTY. Both make building and packaging harder.
+- **GPUI terminal components** (`gpui-terminal`, `gpui-libghostty` and others): each brings its own widget. We want the
+  sessions apart from the user interface, so that they can later run in a background process. Not evaluated in depth.
+
+The types of `alacritty_terminal` do not appear in the public interface of `orcxide-terminal`, so the core can be
+replaced behind it.

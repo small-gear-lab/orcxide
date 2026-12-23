@@ -1,0 +1,402 @@
+//! The terminal pane: draws the screen of a session, and passes keys and the input method to it.
+
+use std::ops::Range;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+use orcxide_terminal::{
+    BACKGROUND, Event, FOREGROUND, Modifiers as KeyModifiers, Session, Size as CellSize, Snapshot,
+    SpawnOptions, encode_key,
+};
+
+const CONTEXT: &str = "Terminal";
+const FONT_SIZE: f32 = 14.0;
+const LINE_HEIGHT: f32 = 19.0;
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(terminal, [SendTab, SendBackTab]);
+}
+use keys::{SendBackTab, SendTab};
+
+/// Take Tab back from the focus navigation of the window.
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("tab", SendTab, Some(CONTEXT)),
+        KeyBinding::new("shift-tab", SendBackTab, Some(CONTEXT)),
+    ]);
+}
+
+/// Where the cells were last drawn.
+#[derive(Clone, Copy)]
+struct Layout {
+    cell: gpui_kit::Size<Pixels>,
+    cursor: Option<(u16, u16)>,
+}
+
+pub struct TerminalView {
+    /// Absent when the program could not be started; `error` then says why.
+    session: Option<Session>,
+    error: Option<SharedString>,
+    focus: FocusHandle,
+    /// What the input method is composing.
+    preedit: String,
+    layout: Option<Layout>,
+    /// What is left of a scroll that was less than a line.
+    scrolled: f32,
+}
+
+impl TerminalView {
+    pub fn new(options: SpawnOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        // The first frame gives the real size.
+        let size = CellSize {
+            columns: 80,
+            rows: 24,
+            cell_width: 8,
+            cell_height: 19,
+        };
+        let (session, error) = match Session::spawn(options, size) {
+            Ok((session, events)) => {
+                cx.spawn_in(window, async move |this, cx| {
+                    while let Ok(event) = events.recv().await {
+                        let alive = this.update_in(cx, |_, window, cx| match event {
+                            Event::Changed => cx.notify(),
+                            Event::Title(title) => window.set_window_title(&title),
+                            Event::Exited => window.remove_window(),
+                        });
+                        if alive.is_err() {
+                            break;
+                        }
+                    }
+                })
+                .detach();
+                (Some(session), None)
+            }
+            Err(error) => (
+                None,
+                Some(format!("Could not start the program: {error}").into()),
+            ),
+        };
+        Self {
+            session,
+            error,
+            focus,
+            preedit: String::new(),
+            layout: None,
+            scrolled: 0.0,
+        }
+    }
+
+    fn send(&self, bytes: Vec<u8>) {
+        if let Some(session) = &self.session {
+            session.input(bytes);
+        }
+    }
+
+    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.session else { return };
+        let key = event.keystroke.key.as_str();
+        let pressed = event.keystroke.modifiers;
+        // The keys of a composition belong to the input method.
+        if pressed.platform || !self.preedit.is_empty() {
+            return;
+        }
+        if pressed.control && pressed.shift && key == "v" {
+            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                session.paste(&text);
+            }
+            cx.stop_propagation();
+            return;
+        }
+        let modifiers = KeyModifiers {
+            shift: pressed.shift,
+            alt: pressed.alt,
+            control: pressed.control,
+        };
+        if let Some(bytes) = encode_key(key, modifiers, session.application_cursor()) {
+            session.input(bytes);
+            // Otherwise the text of the key would arrive a second time through the input handler.
+            cx.stop_propagation();
+        }
+    }
+
+    fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = &self.session else { return };
+        let height = px(LINE_HEIGHT);
+        self.scrolled += event.delta.pixel_delta(height).y / height;
+        let lines = self.scrolled.trunc();
+        self.scrolled -= lines;
+        #[allow(clippy::cast_possible_truncation)]
+        session.scroll(lines as i32);
+        cx.notify();
+    }
+
+    /// Fit the session to the bounds, and take what is to be drawn.
+    fn prepare(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        cell: gpui_kit::Size<Pixels>,
+    ) -> Option<Snapshot> {
+        let session = self.session.as_mut()?;
+        session.resize(CellSize {
+            columns: whole(bounds.size.width / cell.width).max(2),
+            rows: whole(bounds.size.height / cell.height).max(1),
+            cell_width: whole(cell.width / px(1.0)),
+            cell_height: whole(cell.height / px(1.0)),
+        });
+        let snapshot = session.snapshot();
+        self.layout = Some(Layout {
+            cell,
+            cursor: snapshot.cursor,
+        });
+        Some(snapshot)
+    }
+}
+
+/// The whole cells or pixels in a length.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole(length: f32) -> u16 {
+    length.clamp(0.0, f32::from(u16::MAX)) as u16
+}
+
+fn cell_origin(
+    origin: Point<Pixels>,
+    cell: gpui_kit::Size<Pixels>,
+    (row, column): (u16, u16),
+) -> Point<Pixels> {
+    point(
+        origin.x + cell.width * f32::from(column),
+        origin.y + cell.height * f32::from(row),
+    )
+}
+
+fn shape(
+    text: &str,
+    font: Font,
+    color: Hsla,
+    underline: bool,
+    strikeout: bool,
+    window: &Window,
+) -> ShapedLine {
+    let run = TextRun {
+        len: text.len(),
+        font,
+        color,
+        background_color: None,
+        underline: underline.then(|| UnderlineStyle {
+            thickness: px(1.0),
+            color: Some(color),
+            wavy: false,
+        }),
+        strikethrough: strikeout.then(|| StrikethroughStyle {
+            thickness: px(1.0),
+            color: Some(color),
+        }),
+    };
+    window.text_system().shape_line(
+        SharedString::from(text.to_owned()),
+        px(FONT_SIZE),
+        &[run],
+        None,
+    )
+}
+
+fn paint_text(
+    line: &ShapedLine,
+    origin: Point<Pixels>,
+    height: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    // Fails only for a glyph that cannot be rasterized: that character stays blank.
+    let _ = line.paint(origin, height, TextAlign::Left, None, window, cx);
+}
+
+fn paint_screen(
+    snapshot: &Snapshot,
+    preedit: &str,
+    origin: Point<Pixels>,
+    cell: gpui_kit::Size<Pixels>,
+    font: &Font,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    for c in &snapshot.cells {
+        let at = cell_origin(origin, cell, (c.row, c.column));
+        let width = if c.wide { cell.width * 2.0 } else { cell.width };
+        let under_cursor = snapshot.cursor == Some((c.row, c.column));
+        let (foreground, background) = if under_cursor {
+            (c.background, FOREGROUND)
+        } else {
+            (c.foreground, c.background)
+        };
+        if background != BACKGROUND {
+            window.paint_quad(fill(
+                Bounds::new(at, size(width, cell.height)),
+                rgb(background.to_u32()),
+            ));
+        }
+        let mut font = font.clone();
+        if c.bold {
+            font.weight = FontWeight::BOLD;
+        }
+        if c.italic {
+            font.style = FontStyle::Italic;
+        }
+        let color = rgb(foreground.to_u32()).into();
+        let line = shape(&c.text, font, color, c.underline, c.strikeout, window);
+        paint_text(&line, at, cell.height, window, cx);
+    }
+
+    let Some(cursor) = snapshot.cursor else {
+        return;
+    };
+    let at = cell_origin(origin, cell, cursor);
+    if !preedit.is_empty() {
+        let line = shape(
+            preedit,
+            font.clone(),
+            rgb(FOREGROUND.to_u32()).into(),
+            true,
+            false,
+            window,
+        );
+        window.paint_quad(fill(
+            Bounds::new(at, size(line.width, cell.height)),
+            rgb(BACKGROUND.to_u32()),
+        ));
+        paint_text(&line, at, cell.height, window, cx);
+    } else if !snapshot.cells.iter().any(|c| (c.row, c.column) == cursor) {
+        // A cursor on a blank cell: nothing above has drawn it.
+        window.paint_quad(fill(Bounds::new(at, cell), rgb(FOREGROUND.to_u32())));
+    }
+}
+
+impl Render for TerminalView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity();
+        let focus = self.focus.clone();
+        let font = font(cx.theme().mono_font_family.clone());
+
+        let screen = canvas(
+            |_, _, _| {},
+            move |bounds, (), window, cx| {
+                let font_id = window.text_system().resolve_font(&font);
+                let width = window
+                    .text_system()
+                    .em_advance(font_id, px(FONT_SIZE))
+                    .unwrap_or_else(|_| px(FONT_SIZE * 0.6));
+                let cell = size(width, px(LINE_HEIGHT));
+                window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
+                let (snapshot, preedit) = view.update(cx, |this, _| {
+                    (this.prepare(bounds, cell), this.preedit.clone())
+                });
+                if let Some(snapshot) = snapshot {
+                    paint_screen(&snapshot, &preedit, bounds.origin, cell, &font, window, cx);
+                }
+            },
+        )
+        .size_full();
+
+        div()
+            .size_full()
+            .p_1()
+            .bg(rgb(BACKGROUND.to_u32()))
+            .text_color(rgb(FOREGROUND.to_u32()))
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .on_scroll(cx.listener(Self::scroll))
+            .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
+            .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
+            .children(self.error.clone())
+            .child(screen)
+    }
+}
+
+/// The input method sees the composition as the whole text: what is on the screen is not text it can edit.
+impl EntityInputHandler for TerminalView {
+    fn text_for_range(
+        &mut self,
+        _: Range<usize>,
+        _: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        None
+    }
+
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let end = self.preedit.encode_utf16().count();
+        Some(UTF16Selection {
+            range: end..end,
+            reversed: false,
+        })
+    }
+
+    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        (!self.preedit.is_empty()).then(|| 0..self.preedit.encode_utf16().count())
+    }
+
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.preedit.clear();
+        cx.notify();
+    }
+
+    fn replace_text_in_range(
+        &mut self,
+        _: Option<Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.preedit.clear();
+        self.send(text.as_bytes().to_vec());
+        cx.notify();
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        _: Option<Range<usize>>,
+        new_text: &str,
+        _: Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        new_text.clone_into(&mut self.preedit);
+        cx.notify();
+    }
+
+    /// Where the candidate window goes.
+    fn bounds_for_range(
+        &mut self,
+        _: Range<usize>,
+        element_bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        let layout = self.layout?;
+        let cursor = layout.cursor?;
+        Some(Bounds::new(
+            cell_origin(element_bounds.origin, layout.cell, cursor),
+            layout.cell,
+        ))
+    }
+
+    fn character_index_for_point(
+        &mut self,
+        _: Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        None
+    }
+}
