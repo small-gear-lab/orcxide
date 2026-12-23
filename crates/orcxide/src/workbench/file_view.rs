@@ -58,6 +58,13 @@ pub(super) struct FileView {
     tried: String,
 }
 
+/// A file of the workspace by its path inside it; any other by its whole path.
+fn inside<'a>(path: &'a Path, workspace: Option<&Path>) -> &'a Path {
+    workspace
+        .and_then(|workspace| path.strip_prefix(workspace).ok())
+        .unwrap_or(path)
+}
+
 /// The extension, as the editor and the viewers know it.
 fn kind(path: &Path) -> String {
     path.extension()
@@ -289,6 +296,13 @@ impl Workbench {
         true
     }
 
+    /// The name the header of a file has.
+    fn shown_path(&self, path: &Path) -> String {
+        inside(path, self.workspace().path.as_deref())
+            .display()
+            .to_string()
+    }
+
     /// Run the formatter of the user for this kind of file, and read what it made of it.
     fn format_file(&self, window: &Window, cx: &Context<Self>) {
         let Some(path) = self.file.as_ref().map(|f| f.path.clone()) else {
@@ -396,11 +410,17 @@ impl Workbench {
         let bar = div()
             .flex()
             .gap_2()
-            .child(div().font_weight(FontWeight::BOLD).child(format!(
-                "{}{}",
-                file.path.display(),
-                if self.unsaved(cx) { " •" } else { "" }
-            )))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::BOLD)
+                    .child(format!(
+                        "{}{}",
+                        self.shown_path(&file.path),
+                        if self.unsaved(cx) { " •" } else { "" }
+                    )),
+            )
             .children(text.then(|| Self::look_button(Look::Source, tr("Source"), file.look, cx)))
             .children(
                 preview.then(|| Self::look_button(Look::Preview, tr("Preview"), file.look, cx)),
