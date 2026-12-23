@@ -172,7 +172,14 @@ or creates branches.
 
 Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in `$EDITOR` at its line.
 
-Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file.
+Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file in the
+window: text in an editor (Ctrl+S saves, Ctrl+F searches), images as images, and Markdown, HTML and notebooks also as a
+preview; Blame shows who wrote each line. A formatter runs on each save when one is set for the extension:
+
+```toml
+[formatters]
+rs = ["rustfmt", "--edition", "2024"]
+```
 
 Ctrl+Shift+X opens the workspace, and ↗ in the tree a file or directory, in the editor outside:
 

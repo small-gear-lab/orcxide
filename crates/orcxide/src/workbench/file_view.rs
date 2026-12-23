@@ -1,0 +1,409 @@
+//! One file in the window: an editor for text, and a way to look at Markdown, notebooks, images and blame.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use gpui_kit::component::input::{Editor, EditorState};
+use gpui_kit::component::text::TextView;
+use gpui_kit::*;
+
+use super::{Overlay, Workbench};
+
+/// The largest file that is edited, in bytes.
+const LARGEST: u64 = 2 * 1024 * 1024;
+
+pub(super) const CONTEXT: &str = "FileView";
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(file_view, [Save]);
+}
+pub(super) use keys::Save;
+
+/// What is made of the file.
+enum Content {
+    Text {
+        editor: Entity<EditorState>,
+        /// As it was read or written last.
+        disk: String,
+        /// Its lines end with a carriage return too.
+        crlf: bool,
+    },
+    Image,
+    /// Why it cannot be shown.
+    Other(SharedString),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Look {
+    Source,
+    Preview,
+    Blame,
+}
+
+pub(super) struct FileView {
+    pub(super) path: PathBuf,
+    content: Content,
+    look: Look,
+    blame: SharedString,
+    pub(super) said: Option<SharedString>,
+}
+
+/// The extension, as the editor and the viewers know it.
+fn kind(path: &Path) -> String {
+    path.extension()
+        .map_or_default(|e| e.to_string_lossy().to_lowercase())
+}
+
+fn is_image(kind: &str) -> bool {
+    matches!(
+        kind,
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg"
+    )
+}
+
+fn has_preview(kind: &str) -> bool {
+    matches!(kind, "md" | "markdown" | "html" | "htm" | "ipynb")
+}
+
+fn read_text(path: &Path) -> Result<String, String> {
+    let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if size > LARGEST {
+        return Err(format!("too large to be edited here ({size} bytes)"));
+    }
+    let text = fs::read(path).map_err(|e| e.to_string())?;
+    let text = String::from_utf8(text).map_err(|_| "not a text in UTF-8".to_owned())?;
+    if text.contains('\0') {
+        return Err("not a text".to_owned());
+    }
+    Ok(text)
+}
+
+/// The text of a cell or an output, which a notebook keeps as a string or as lines.
+fn joined(value: &serde_json::Value) -> String {
+    value.as_str().map_or_else(
+        || {
+            value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .collect()
+        },
+        str::to_owned,
+    )
+}
+
+/// A notebook as Markdown: its cells, and what their code printed.
+fn notebook(json: &str) -> String {
+    let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let language = value
+        .pointer("/metadata/language_info/name")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("python");
+    let fence = |language: &str, text: &str| format!("~~~~{language}\n{}\n~~~~", text.trim_end());
+    let cells = value.get("cells").and_then(serde_json::Value::as_array);
+    let mut shown = Vec::new();
+    for cell in cells.into_iter().flatten() {
+        let source = cell.get("source").map_or_default(joined);
+        if cell.get("cell_type").and_then(serde_json::Value::as_str) != Some("code") {
+            shown.push(source);
+            continue;
+        }
+        shown.push(fence(language, &source));
+        let outputs = cell.get("outputs").and_then(serde_json::Value::as_array);
+        for output in outputs.into_iter().flatten() {
+            let printed = output
+                .get("text")
+                .or_else(|| output.pointer("/data/text~1plain"));
+            if let Some(printed) = printed {
+                shown.push(fence("", &joined(printed)));
+            }
+        }
+    }
+    shown.join("\n\n")
+}
+
+fn blame(path: &Path) -> String {
+    let (Some(directory), Some(name)) = (path.parent(), path.file_name()) else {
+        return String::new();
+    };
+    let done = Command::new("git")
+        .args(["blame", "--date=short", "--no-textconv", "--"])
+        .arg(name)
+        .current_dir(directory)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .stdin(Stdio::null())
+        .output();
+    match done {
+        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).into_owned(),
+        Ok(out) => String::from_utf8_lossy(&out.stderr).into_owned(),
+        Err(error) => error.to_string(),
+    }
+}
+
+impl Workbench {
+    /// Whether the file that is open has changes that are not on disk.
+    fn unsaved(&self, cx: &App) -> bool {
+        self.file.as_ref().is_some_and(|file| {
+            matches!(&file.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
+        })
+    }
+
+    pub(super) fn view_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = self.file.as_ref().is_some_and(|file| file.path == path);
+        if !shown && self.unsaved(cx) {
+            // Nothing that was typed is thrown away without being asked for.
+            if let Some(file) = &mut self.file {
+                file.said = Some("Save or reload this file first".into());
+            }
+        } else if !shown || !self.unsaved(cx) {
+            self.file = Some(Self::load(path.to_owned(), window, cx));
+        }
+        self.overlay = Some(Overlay::File);
+        self.cleanup = None;
+        self.focus_active(window, cx);
+    }
+
+    fn load(path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> FileView {
+        let kind = kind(&path);
+        let content = if is_image(&kind) {
+            Content::Image
+        } else {
+            match read_text(&path) {
+                Ok(text) => {
+                    let crlf = text.contains("\r\n");
+                    let disk = text.replace("\r\n", "\n");
+                    let editor = cx.new(|cx| {
+                        EditorState::new(window, cx)
+                            .language(kind.clone())
+                            .line_number(true)
+                            .searchable(true)
+                            .default_value(disk.clone())
+                    });
+                    Content::Text { editor, disk, crlf }
+                }
+                Err(why) => Content::Other(why.into()),
+            }
+        };
+        FileView {
+            path,
+            content,
+            look: Look::Source,
+            blame: SharedString::default(),
+            said: None,
+        }
+    }
+
+    pub(super) fn focus_file(&self, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.file {
+            Some(FileView {
+                content: Content::Text { editor, .. },
+                look: Look::Source,
+                ..
+            }) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            _ => self.overlay_focus.focus(window, cx),
+        }
+    }
+
+    pub(super) fn reload_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = self.file.as_ref().map(|f| f.path.clone()) {
+            self.file = Some(Self::load(path, window, cx));
+            self.focus_active(window, cx);
+        }
+    }
+
+    pub(super) fn save_file(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(file) = &mut self.file else {
+            return;
+        };
+        let Content::Text { editor, disk, crlf } = &mut file.content else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        // An agent may have written it in the meantime.
+        let now = read_text(&file.path).map(|now| now.replace("\r\n", "\n"));
+        if now.as_ref() != Ok(disk) {
+            file.said =
+                Some("Changed on disk since it was read: reload to see that, then save".into());
+            cx.notify();
+            return;
+        }
+        let written = if *crlf {
+            text.replace('\n', "\r\n")
+        } else {
+            text.clone()
+        };
+        if let Err(error) = fs::write(&file.path, written) {
+            file.said = Some(format!("Not saved: {error}").into());
+            cx.notify();
+            return;
+        }
+        *disk = text;
+        file.said = Some("Saved".into());
+        cx.notify();
+        self.format_file(window, cx);
+    }
+
+    /// Run the formatter of the user for this kind of file, and read what it made of it.
+    fn format_file(&self, window: &Window, cx: &Context<Self>) {
+        let Some(path) = self.file.as_ref().map(|f| f.path.clone()) else {
+            return;
+        };
+        let Some((program, arguments)) = self
+            .formatters
+            .get(&kind(&path))
+            .and_then(|command| command.split_first())
+        else {
+            return;
+        };
+        let mut command = Command::new(program);
+        command.args(arguments).arg(&path).stdin(Stdio::null());
+        if let Some(directory) = path.parent() {
+            command.current_dir(directory);
+        }
+        let program = program.clone();
+        let formatting = cx.background_spawn(async move {
+            match command.output() {
+                Ok(done) if done.status.success() => Ok(()),
+                Ok(done) => Err(String::from_utf8_lossy(&done.stderr).into_owned()),
+                Err(error) => Err(error.to_string()),
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let done: Result<(), io::Error> = formatting.await.map_err(io::Error::other);
+            let _ = this.update_in(cx, |this, window, cx| {
+                // What was typed while it ran stays.
+                if this.file.as_ref().is_none_or(|f| f.path != path) || this.unsaved(cx) {
+                    return;
+                }
+                this.reload_file(window, cx);
+                if let Some(file) = &mut this.file {
+                    file.said = Some(match done {
+                        Ok(()) => "Saved and formatted".into(),
+                        Err(error) => format!("Saved; {program}: {error}").into(),
+                    });
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn look_at(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(file) = &mut self.file {
+            if look == Look::Blame {
+                file.blame = blame(&file.path).into();
+            }
+            file.look = look;
+        }
+        self.focus_active(window, cx);
+    }
+
+    fn file_body(file: &FileView, cx: &Context<Self>) -> AnyElement {
+        let scrolled = || div().id("file-body").size_full().overflow_scroll();
+        match (&file.content, file.look) {
+            (Content::Image, _) => scrolled()
+                .child(img(file.path.clone()).max_w_full())
+                .into_any_element(),
+            (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
+            (Content::Text { editor, .. }, Look::Source) => {
+                Editor::new(editor).h(relative(1.0)).into_any_element()
+            }
+            (Content::Text { editor, .. }, Look::Preview) => {
+                let text = editor.read(cx).value().to_string();
+                let shown = match kind(&file.path).as_str() {
+                    "html" | "htm" => TextView::html("preview", text),
+                    "ipynb" => TextView::markdown("preview", notebook(&text)),
+                    _ => TextView::markdown("preview", text),
+                };
+                scrolled().child(shown).into_any_element()
+            }
+            (Content::Text { .. }, Look::Blame) => scrolled()
+                .whitespace_nowrap()
+                .children(file.blame.lines().map(|line| div().child(line.to_owned())))
+                .into_any_element(),
+        }
+    }
+
+    fn look_button(look: Look, name: &'static str, shown: Look, cx: &Context<Self>) -> AnyElement {
+        div()
+            .id(name)
+            .px_2()
+            .opacity(if look == shown { 1.0 } else { 0.5 })
+            .child(name)
+            .on_click(cx.listener(move |this, _, window, cx| this.look_at(look, window, cx)))
+            .into_any_element()
+    }
+
+    pub(super) fn file_view(&self, cx: &Context<Self>) -> AnyElement {
+        let Some(file) = &self.file else {
+            return div().into_any_element();
+        };
+        let text = matches!(file.content, Content::Text { .. });
+        let preview = text && has_preview(&kind(&file.path));
+        let path = file.path.clone();
+        let bar = div()
+            .flex()
+            .gap_2()
+            .child(div().font_weight(FontWeight::BOLD).child(format!(
+                "{}{}",
+                file.path.display(),
+                if self.unsaved(cx) { " •" } else { "" }
+            )))
+            .children(text.then(|| Self::look_button(Look::Source, "Source", file.look, cx)))
+            .children(preview.then(|| Self::look_button(Look::Preview, "Preview", file.look, cx)))
+            .children(text.then(|| Self::look_button(Look::Blame, "Blame", file.look, cx)))
+            .child(
+                div()
+                    .id("reload")
+                    .px_2()
+                    .child("Reload")
+                    .on_click(cx.listener(|this, _, window, cx| this.reload_file(window, cx))),
+            )
+            .child(
+                div()
+                    .id("in-terminal")
+                    .px_2()
+                    .child("Open in $EDITOR")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_file(&path, None, window, cx);
+                    })),
+            )
+            .children(file.said.clone());
+        div()
+            .id("file")
+            .key_context(CONTEXT)
+            .track_focus(&self.overlay_focus)
+            .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
+            .size_full()
+            .flex()
+            .flex_col()
+            .p_2()
+            .gap_2()
+            .text_sm()
+            .child(bar)
+            .child(div().flex_1().min_h_0().child(Self::file_body(file, cx)))
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::notebook;
+
+    #[test]
+    fn a_notebook_is_read_as_markdown() {
+        let json = r##"{"cells":[{"cell_type":"markdown","source":["# T\n","x"]},
+            {"cell_type":"code","source":"print(1)","outputs":[{"text":["1\n"]},
+            {"data":{"text/plain":"2"}}]}]}"##;
+        assert_eq!(
+            notebook(json),
+            "# T\nx\n\n~~~~python\nprint(1)\n~~~~\n\n~~~~\n1\n~~~~\n\n~~~~\n2\n~~~~"
+        );
+    }
+}

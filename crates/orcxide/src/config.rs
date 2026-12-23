@@ -16,6 +16,8 @@ pub struct Config {
     pub notifications: NotificationsConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
+    /// By extension: the command that formats a saved file, to which its path is added.
+    pub formatters: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

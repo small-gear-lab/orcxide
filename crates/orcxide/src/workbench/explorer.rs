@@ -169,7 +169,7 @@ impl Workbench {
         } else {
             let path = self.explorer.root.join(row.path);
             if path.is_file() {
-                self.open_file(&path, None, window, cx);
+                self.view_file(&path, window, cx);
             }
         }
     }
