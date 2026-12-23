@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use orcxide_protocol::{Frame, SessionId};
+use orcxide_protocol::{Frame, SessionId, TerminalSize};
 
 /// How much output of a session is kept.
 const CAPACITY: usize = 4 * 1024 * 1024;
@@ -21,6 +21,11 @@ pub struct Log {
     bytes: VecDeque<u8>,
     /// The beginning is lost.
     cut: bool,
+    /// How many bytes were dropped from the front.
+    dropped: usize,
+    /// The sizes the terminal had, each with the place in the whole output where it began. The first is that of what
+    /// is kept.
+    sizes: VecDeque<(usize, TerminalSize)>,
     clients: HashMap<ClientId, Outbox>,
 }
 
@@ -28,7 +33,8 @@ impl Log {
     pub fn output(&mut self, session: SessionId, output: &[u8]) {
         self.bytes.extend(output);
         if self.bytes.len() > CAPACITY {
-            self.bytes.drain(..self.bytes.len() - CAPACITY);
+            let over = self.bytes.len() - CAPACITY;
+            self.bytes.drain(..over);
             // Start at the beginning of a line or of an escape sequence, not inside one. Full-screen programs write
             // few newlines.
             let start = self
@@ -40,9 +46,15 @@ impl Log {
                     b'\n' => Some(index + 1),
                     0x1b => Some(index),
                     _ => None,
-                });
-            self.bytes.drain(..start.unwrap_or(0));
+                })
+                .unwrap_or(0);
+            self.bytes.drain(..start);
+            self.dropped += over + start;
             self.cut = true;
+            // Of the sizes that began in what is gone, the last one still counts.
+            while self.sizes.get(1).is_some_and(|(at, _)| *at <= self.dropped) {
+                self.sizes.pop_front();
+            }
         }
         self.send(&Frame::Output(session, output.to_vec()));
     }
@@ -59,6 +71,26 @@ impl Log {
 
     pub fn unsubscribe(&mut self, client: ClientId) {
         self.clients.remove(&client);
+    }
+
+    /// What is written from here on is for `size`.
+    pub fn resized(&mut self, size: TerminalSize) {
+        let at = self.dropped + self.bytes.len();
+        if self.sizes.back().is_some_and(|(before, _)| *before == at) {
+            // Nothing was written for the size before this one.
+            self.sizes.pop_back();
+        }
+        if self.sizes.back().is_none_or(|(_, last)| *last != size) {
+            self.sizes.push_back((at, size));
+        }
+    }
+
+    /// The size of the start of what is kept, and where in it the later sizes begin.
+    pub fn sizes(&self) -> (Option<TerminalSize>, Vec<(usize, TerminalSize)>) {
+        let mut sizes = self.sizes.iter();
+        let first = sizes.next().map(|(_, size)| *size);
+        let later = sizes.map(|(at, size)| (at.saturating_sub(self.dropped), *size));
+        (first, later.collect())
     }
 
     /// The kept output, and whether its beginning is lost.

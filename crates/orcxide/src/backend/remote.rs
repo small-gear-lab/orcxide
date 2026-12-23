@@ -287,6 +287,16 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
                 waiting.replaying.insert(session, answer);
             }
         }
+        ServerMessage::Resized { session, size } => {
+            if let Some(feeder) = waiting.sessions.get(&session) {
+                feeder.resize(Size {
+                    columns: size.columns,
+                    rows: size.rows,
+                    cell_width: size.cell_width,
+                    cell_height: size.cell_height,
+                });
+            }
+        }
         ServerMessage::Replayed { session } => {
             if let Some(feeder) = waiting.sessions.get(&session) {
                 feeder.replayed();
