@@ -205,3 +205,20 @@ fn a_socket_left_over_does_not_stop_a_daemon() {
     let daemon = Daemon::start("left");
     daemon.client();
 }
+
+#[test]
+fn a_program_that_is_not_there_is_refused_and_nothing_else() {
+    let daemon = Daemon::start("none");
+    let mut client = daemon.client();
+    client.send(&ClientMessage::Spawn {
+        request: 7,
+        command: Some(("/no/such/program".to_owned(), Vec::new())),
+        working_directory: None,
+        beside: None,
+        size: SIZE,
+    });
+    assert!(matches!(
+        client.message(),
+        ServerMessage::Refused { request: 7, .. }
+    ));
+}

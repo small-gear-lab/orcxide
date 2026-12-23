@@ -134,15 +134,6 @@ impl State {
     ) {
         let id = self.last_session.fetch_add(1, Ordering::Relaxed) + 1;
         let log = Arc::new(Mutex::new(Log::default()));
-        // Before the process runs, so that nothing it writes is missed.
-        answer(
-            outbox,
-            &ServerMessage::Spawned {
-                request,
-                session: id,
-            },
-        );
-        locked(&log).subscribe(client, outbox.clone());
         let tap = log.clone();
         let spawned = Session::spawn_with_output(options, size, move |bytes| {
             locked(&tap).output(id, bytes);
@@ -154,6 +145,22 @@ impl State {
                     log: log.clone(),
                 };
                 locked(&self.sessions).insert(id, entry);
+                {
+                    // What the process wrote already is sent first, and nothing comes between it and the rest.
+                    let mut held = locked(&log);
+                    let (written, _) = held.kept();
+                    answer(
+                        outbox,
+                        &ServerMessage::Spawned {
+                            request,
+                            session: id,
+                        },
+                    );
+                    if !written.is_empty() {
+                        let _ = outbox.send(Frame::Output(id, written));
+                    }
+                    held.subscribe(client, outbox.clone());
+                }
                 let sessions = self.sessions.clone();
                 thread::spawn(move || {
                     while let Ok(event) = events.recv_blocking() {
