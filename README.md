@@ -61,7 +61,8 @@ Tabs and panes:
 The sidebar (Ctrl+Shift+B) lists the repositories you added with their worktrees. Each checkout has its own tabs and
 splits. **+** beside a repository makes a worktree under `~/orcxide/workspaces/<repository>/`, on a new branch from the
 default branch of `origin`; **×** removes one, with its branch when that is merged; **−** takes a
-repository off the list once its terminals are closed. The list is kept in
+repository off the list once its terminals are closed. A folder without git can be added too: it is one workspace,
+without worktrees. The list is kept in
 `~/.local/share/orcxide/registry.json`.
 
 A repository can say what its worktrees need, in the files Orca reads:

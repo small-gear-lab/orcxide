@@ -134,7 +134,12 @@ impl Workbench {
     }
 
     pub(super) fn ask_repository(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask(Question::Repository, "Path of a repository", window, cx);
+        self.ask(
+            Question::Repository,
+            "Path of a repository or a folder",
+            window,
+            cx,
+        );
     }
 
     pub(super) fn ask_worktree(
@@ -534,7 +539,7 @@ impl Workbench {
                     div()
                         .id("add-repository")
                         .px_2()
-                        .child("+ Add repository")
+                        .child("+ Add repository or folder")
                         .on_click(
                             cx.listener(|this, _, window, cx| this.ask_repository(window, cx)),
                         ),
@@ -611,25 +616,21 @@ impl Workbench {
     fn project_row(number: usize, project: &Project, cx: &Context<Self>) -> AnyElement {
         let repository = project.repository.path.clone();
         let forgotten = project.repository.path.clone();
-        let buttons = div()
-            .flex()
-            .gap_2()
-            .child(
-                div()
-                    .id(("new-worktree", number))
-                    .child("+")
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ask_worktree(repository.clone(), window, cx);
-                    })),
-            )
-            .child(
-                div()
-                    .id(("forget", number))
-                    .child("−")
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.forget_repository(forgotten.clone(), window, cx);
-                    })),
-            );
+        let new_worktree = (!project.repository.folder).then(|| {
+            div()
+                .id(("new-worktree", number))
+                .child("+")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.ask_worktree(repository.clone(), window, cx);
+                }))
+        });
+        let forget = div()
+            .id(("forget", number))
+            .child("−")
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.forget_repository(forgotten.clone(), window, cx);
+            }));
+        let buttons = div().flex().gap_2().children(new_worktree).child(forget);
         div()
             .flex()
             .flex_col()

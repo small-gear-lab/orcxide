@@ -14,6 +14,9 @@ pub struct Repository {
     /// The primary checkout.
     pub path: PathBuf,
     pub name: String,
+    /// A plain directory, without git: it has no worktrees.
+    #[serde(default)]
+    pub folder: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -49,30 +52,41 @@ impl Registry {
         &self.data.repositories
     }
 
-    /// Add the repository that `directory` is in, whichever of its worktrees that is. Adding one twice changes
-    /// nothing.
+    /// Add the repository that `directory` is in, whichever of its worktrees that is, or the directory itself when it
+    /// is in none. Adding one twice changes nothing.
     ///
     /// # Errors
     ///
-    /// When `directory` is not in a repository with a checkout, or the file cannot be written.
+    /// When `directory` is no directory or is a repository without a checkout, or the file cannot be written.
     pub fn add(&mut self, directory: &Path) -> Result<Repository, Error> {
-        let primary = worktree::list(directory)?
-            .into_iter()
-            .next()
-            .filter(|w| !w.bare)
-            .ok_or_else(|| Error::Invalid("the repository has no checkout".to_owned()))?
-            .path;
-        if let Some(known) = self.data.repositories.iter().find(|r| r.path == primary) {
+        let directory = directory.canonicalize()?;
+        if !directory.is_dir() {
+            return Err(Error::Invalid(format!(
+                "{} is not a directory",
+                directory.display()
+            )));
+        }
+        // Only where there is no sign of git: a repository that git refuses must not pass for a folder.
+        let folder = !directory.ancestors().any(|a| a.join(".git").exists())
+            && !directory.join("HEAD").exists();
+        let path = if folder {
+            directory
+        } else {
+            worktree::list(&directory)?
+                .into_iter()
+                .next()
+                .filter(|w| !w.bare)
+                .ok_or_else(|| Error::Invalid("the repository has no checkout".to_owned()))?
+                .path
+        };
+        if let Some(known) = self.data.repositories.iter().find(|r| r.path == path) {
             return Ok(known.clone());
         }
-        let name = primary.file_name().map_or_else(
-            || "repository".to_owned(),
+        let name = path.file_name().map_or_else(
+            || path.display().to_string(),
             |n| n.to_string_lossy().into_owned(),
         );
-        let repository = Repository {
-            path: primary,
-            name,
-        };
+        let repository = Repository { path, name, folder };
         self.data.repositories.push(repository.clone());
         self.save()?;
         Ok(repository)

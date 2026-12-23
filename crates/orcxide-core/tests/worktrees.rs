@@ -136,7 +136,8 @@ fn a_repository_is_added_once_from_any_of_its_worktrees() {
     assert_eq!(added.name, "repo");
     registry.add(&repository).expect("add again");
     assert_eq!(registry.repositories().len(), 1);
-    assert!(registry.add(&scratch.0).is_err());
+    assert!(registry.add(&repository.join("first")).is_err());
+    assert!(registry.add(&scratch.0.join("nowhere")).is_err());
 
     let mut registry = Registry::load(file.clone()).expect("load again");
     assert_eq!(registry.repositories(), [added]);
@@ -260,4 +261,31 @@ fn an_archive_script_runs_only_when_accepted_and_can_stop_the_removal() {
     projects
         .remove(&repository, &again.path, skip)
         .expect("remove");
+}
+
+#[test]
+fn a_folder_without_git_is_a_workspace_of_its_own() {
+    let scratch = Scratch::new("folder");
+    let folder = scratch.0.join("notes");
+    fs::create_dir_all(&folder).expect("directory");
+    let projects = Projects::open(Places {
+        registry: scratch.0.join("registry.json"),
+        worktrees: scratch.root(),
+    })
+    .expect("projects");
+    assert!(projects.add(&folder).expect("add").folder);
+
+    let listed = projects.list();
+    assert_eq!(listed[0].problem, None);
+    assert_eq!(listed[0].worktrees.len(), 1);
+    assert_eq!(listed[0].worktrees[0].path, folder);
+    assert!(projects.create(&folder, &named("x")).is_err());
+    assert!(
+        projects
+            .remove(&folder, &folder, Removal::default())
+            .is_err()
+    );
+    assert!(folder.is_dir());
+    projects.forget(&folder).expect("forget");
+    assert_eq!(projects.list().len(), 0);
 }

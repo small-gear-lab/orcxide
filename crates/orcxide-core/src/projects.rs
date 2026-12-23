@@ -49,6 +49,20 @@ pub struct Project {
     pub problem: Option<String>,
 }
 
+/// A folder is its own one checkout.
+fn worktrees_of(repository: &Repository) -> Result<Vec<Worktree>, Error> {
+    if !repository.folder {
+        return worktree::list(&repository.path);
+    }
+    Ok(vec![Worktree {
+        path: repository.path.clone(),
+        branch: None,
+        bare: false,
+        locked: false,
+        missing: !repository.path.is_dir(),
+    }])
+}
+
 #[derive(Debug)]
 pub struct Projects {
     registry: Mutex<Registry>,
@@ -78,7 +92,7 @@ impl Projects {
         let repositories = self.registry().repositories().to_vec();
         repositories
             .into_iter()
-            .map(|repository| match worktree::list(&repository.path) {
+            .map(|repository| match worktrees_of(&repository) {
                 Ok(worktrees) => Project {
                     repository,
                     worktrees,

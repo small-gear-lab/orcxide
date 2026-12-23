@@ -263,7 +263,7 @@ fn repositories_are_added_and_listed() {
     }
     client.send(&ClientMessage::AddRepository {
         request: 10,
-        directory: "/".into(),
+        directory: "/no/such/directory".into(),
     });
     assert!(matches!(
         client.message(),
