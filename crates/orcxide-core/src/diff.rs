@@ -90,6 +90,15 @@ fn base_branch(top: &Path) -> Result<String, Error> {
     Ok(main.to_owned())
 }
 
+/// The branch the work of `directory` is compared with.
+///
+/// # Errors
+///
+/// When `git` fails, or `directory` is in no repository.
+pub fn comparison_base(directory: &Path) -> Result<String, Error> {
+    base_branch(&top(directory)?)
+}
+
 fn against(top: &Path, scope: Scope) -> Result<String, Error> {
     if git::run(top, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_err() {
         return Ok(EMPTY_TREE.to_owned());

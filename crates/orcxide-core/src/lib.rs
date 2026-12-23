@@ -23,7 +23,7 @@ mod worktree;
 pub use agents::{AGENTS, Agent, Permissions, find_command};
 pub use config::{DefaultTab, RepositoryConfig};
 pub use details::{Details, Status};
-pub use diff::{ChangedFile, DiffLine, LineKind, Scope, changed_files, file_diff};
+pub use diff::{ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff};
 pub use files::files;
 pub use git::Error;
 pub use hooks::{Hooks, environment};

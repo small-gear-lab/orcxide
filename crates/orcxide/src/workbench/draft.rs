@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use gpui_kit::*;
-use orcxide_core::{Error, base_ref, branch_change, find_command, staged_change};
+use orcxide_core::{Error, branch_change, comparison_base, find_command, staged_change};
 
 use super::Workbench;
 use crate::config::Recipes;
@@ -32,7 +32,7 @@ fn request(directory: &Path, draft: Draft, recipes: &[Option<&Recipes>]) -> Resu
     let (recipe, change) = match draft {
         Draft::Commit => (COMMIT, staged_change(directory)?),
         Draft::PullRequest => {
-            let base = base_ref(directory)?;
+            let base = comparison_base(directory)?;
             (PULL_REQUEST, branch_change(directory, &base)?)
         }
     };
