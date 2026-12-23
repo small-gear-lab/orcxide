@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Roots, claude_limits, find_command, resume_arguments, ssh_hosts};
+use orcxide_core::{AGENTS, Roots, add_resume_arguments, claude_limits, find_command, ssh_hosts};
 
 use super::Workbench;
 use super::hosts::{hooks, kept_up};
@@ -127,7 +127,7 @@ impl Workbench {
             cx.notify();
             return false;
         };
-        launch.arguments.extend(resume_arguments(agent, session));
+        add_resume_arguments(&mut launch.arguments, agent, session);
         if let Some(directory) = directory.filter(|d| d.is_dir()) {
             // In the workspace that holds that directory, when one is listed.
             let holder = self

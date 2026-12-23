@@ -1,9 +1,12 @@
 //! The past conversations that agents keep on this machine.
 
 mod cache;
+mod graphs;
 mod others;
+#[cfg(test)]
+mod testing;
 
-pub use others::resume_arguments;
+pub use others::{add_resume_arguments, resume_arguments};
 
 use std::fs;
 use std::io::{BufRead as _, BufReader};
@@ -21,6 +24,13 @@ use cache::{Cache, Known, Stamp};
 const TEXT: usize = 64 * 1024;
 const TITLE: usize = 120;
 
+/// The directory a variable of the environment names, when it is a whole path.
+fn variable(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
 /// Where the agents keep their sessions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Roots {
@@ -33,6 +43,11 @@ pub struct Roots {
     pub pi: PathBuf,
     pub qoder: PathBuf,
     pub codebuddy: PathBuf,
+    /// The state directories of `OpenClaw`.
+    pub openclaw: Vec<PathBuf>,
+    pub prime_agent: PathBuf,
+    /// Where OMP keeps sessions, one place for each profile.
+    pub omp: Vec<PathBuf>,
 }
 
 impl Roots {
@@ -49,19 +64,27 @@ impl Roots {
             pi: at("pi"),
             qoder: at("qoder"),
             codebuddy: at("codebuddy"),
+            openclaw: vec![at("openclaw")],
+            prime_agent: at("prime-agent"),
+            omp: vec![at("omp")],
         }
     }
 
     /// As the agents themselves decide it.
     #[must_use]
     pub fn of_user() -> Option<Self> {
-        let variable = |name| {
-            std::env::var_os(name)
-                .map(PathBuf::from)
-                .filter(|path| path.is_absolute())
-        };
         let home = variable("HOME")?;
+        let openclaw = variable("OPENCLAW_STATE_DIR").unwrap_or_else(|| home.join(".openclaw"));
         Some(Self {
+            openclaw: vec![openclaw, home.join(".clawdbot")],
+            prime_agent: variable("PRIME_AGENT_SESSION_DIR")
+                .or_else(|| variable("PRIME_AGENT_CODING_AGENT_SESSION_DIR"))
+                .unwrap_or_else(|| {
+                    variable("PRIME_AGENT_CODING_AGENT_DIR")
+                        .unwrap_or_else(|| home.join(".prime/agent"))
+                        .join("sessions")
+                }),
+            omp: graphs::omp_directories(&home, variable),
             claude: variable("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude")),
             codex: variable("CODEX_HOME").unwrap_or_else(|| home.join(".codex")),
             gemini: home.join(".gemini/tmp"),
@@ -111,11 +134,6 @@ const MESSAGES: usize = 200;
 /// Where the list of sessions keeps what it has read.
 #[must_use]
 pub fn session_cache() -> Option<PathBuf> {
-    let variable = |name| {
-        std::env::var_os(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
     variable("XDG_CACHE_HOME")
         .or_else(|| variable("HOME").map(|home| home.join(".cache")))
         .map(|cache| cache.join("orcxide/sessions.json"))
@@ -171,6 +189,34 @@ pub fn transcripts(directory: &Path, depth: usize, found: &mut Vec<(u64, PathBuf
             found.push((modified, path));
         }
     }
+}
+
+/// What `directory` holds, in the order of the names.
+fn entries(directory: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    found
+}
+
+/// Each record of a file of JSON lines. A line that is none is passed over.
+fn each_line(file: &Path, mut record: impl FnMut(Value)) -> Option<()> {
+    let lines = BufReader::new(fs::File::open(file).ok()?);
+    for line in lines.split(b'\n').map_while(Result::ok) {
+        if let Ok(value) = serde_json::from_slice(&line) {
+            record(value);
+        }
+    }
+    Some(())
+}
+
+/// The record of a file that is one JSON document.
+fn document(file: &Path) -> Option<Value> {
+    serde_json::from_slice(&fs::read(file).ok()?).ok()
 }
 
 /// The text of a message, whose content is a string or a list of parts.
@@ -352,16 +398,12 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
     }
     // Older chats of Gemini are one document.
     if agent == "gemini" && file.extension().is_some_and(|e| e == "json") {
-        let document = serde_json::from_slice::<Value>(&fs::read(file).ok()?).ok()?;
-        reading.gemini(&document);
+        reading.gemini(&document(file)?);
         return Some(reading);
     }
-    let lines = BufReader::new(fs::File::open(file).ok()?);
-    for line in lines.split(b'\n').map_while(Result::ok) {
-        let Ok(value) = serde_json::from_slice::<Value>(&line) else {
-            continue;
-        };
-        match agent {
+    match agent {
+        "openclaw" | "prime-agent" | "omp" => graphs::read(agent, file, &mut reading)?,
+        _ => each_line(file, |value| match agent {
             // Qoder writes its records as Claude Code does.
             "claude" | "qoder" => reading.claude(&value),
             "codebuddy" => reading.codebuddy(&value),
@@ -370,7 +412,7 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
             "copilot" => reading.copilot(&value),
             "droid" => reading.droid(&value),
             _ => reading.pi(&value),
-        }
+        })?,
     }
     Some(reading)
 }
@@ -398,6 +440,7 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     add(&mut files, "pi", &roots.pi, 1);
     add(&mut files, "qoder", &roots.qoder, 1);
     add(&mut files, "codebuddy", &roots.codebuddy, 1);
+    graphs::find(&roots.openclaw, &roots.prime_agent, &roots.omp, &mut files);
     files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);

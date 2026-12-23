@@ -33,8 +33,8 @@ pub use rank::rank;
 pub use registry::{Registry, Repository};
 pub use search::{Hit, search};
 pub use sessions::{
-    Message, Roots, Session, conversation, resume_arguments, session_cache, session_file_of,
-    sessions,
+    Message, Roots, Session, add_resume_arguments, conversation, resume_arguments, session_cache,
+    session_file_of, sessions,
 };
 pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 pub use source::{

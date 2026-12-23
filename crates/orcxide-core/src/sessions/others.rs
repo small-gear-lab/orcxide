@@ -18,17 +18,32 @@ use std::time::UNIX_EPOCH;
 
 use serde_json::Value;
 
+use super::graphs;
+
 use super::{Reading, said};
 
 /// The words that continue the session `id` of `agent`.
 #[must_use]
 pub fn resume_arguments(agent: &str, id: &str) -> Vec<String> {
+    let after = |words: &[&str]| {
+        let words = words.iter().chain([&id]);
+        words.map(|&word| word.to_owned()).collect()
+    };
     match agent.split(':').next() {
-        Some("codex") => vec!["resume".to_owned(), id.to_owned()],
+        Some("codex") => after(&["resume"]),
         Some("copilot") => vec![format!("--resume={id}")],
-        Some("pi") => vec!["--session".to_owned(), id.to_owned()],
-        _ => vec!["--resume".to_owned(), id.to_owned()],
+        Some("pi") => after(&["--session"]),
+        Some("omp") => graphs::omp_profile(id).map_or_else(
+            || after(&["--resume"]),
+            |profile| after(&["--profile", profile, "--resume"]),
+        ),
+        _ => after(&["--resume"]),
     }
+}
+
+/// Make the arguments an agent is started with into those that take up the session `id`.
+pub fn add_resume_arguments(arguments: &mut Vec<String>, agent: &str, id: &str) {
+    arguments.extend(resume_arguments(agent, id));
 }
 
 /// The conversations of Gemini: `<project>/chats/*.json` and `*.jsonl`, with their times.
