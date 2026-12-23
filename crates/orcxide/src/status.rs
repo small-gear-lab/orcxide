@@ -129,6 +129,27 @@ pub fn claude_settings(program: &str, status_line: Option<serde_json::Value>) ->
     .to_string()
 }
 
+/// The `notify` command in the configuration of Codex, when the user set one.
+pub fn codex_notify(config: &Path) -> Vec<String> {
+    #[derive(serde::Deserialize)]
+    struct Codex {
+        #[serde(default)]
+        notify: Vec<String>,
+    }
+    fs::read_to_string(config)
+        .ok()
+        .and_then(|text| toml::from_str::<Codex>(&text).ok())
+        .map_or_default(|codex| codex.notify)
+}
+
+/// The override that makes one run of Codex tell `program` when a turn ends, which then runs `theirs`.
+pub fn codex_notify_override(program: &str, theirs: &[String]) -> String {
+    let mut command = vec![program.to_owned(), "hook".to_owned(), "codex".to_owned()];
+    command.push(serde_json::json!(theirs).to_string());
+    // A JSON array of strings is also one of TOML.
+    format!("notify={}", serde_json::json!(command))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,6 +189,18 @@ mod tests {
             "'o' hook statusline 'mine -a'"
         );
         assert_eq!(settings["statusLine"]["padding"], 0);
+    }
+
+    #[test]
+    fn the_notify_command_of_the_user_is_handed_on() {
+        let file = std::env::temp_dir().join(format!("orcxide-codex-{}", std::process::id()));
+        fs::write(&file, "model = \"m\"\nnotify = [\"say\", \"a b\"]\n").expect("write");
+        let theirs = codex_notify(&file);
+        assert_eq!(theirs, ["say", "a b"]);
+        let line = codex_notify_override("o", &theirs);
+        assert_eq!(line, r#"notify=["o","hook","codex","[\"say\",\"a b\"]"]"#);
+        let _ = fs::remove_file(&file);
+        assert_eq!(codex_notify(&file), [] as [String; 0]);
     }
 
     #[test]

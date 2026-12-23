@@ -23,6 +23,26 @@ use crate::backend::Backend;
 use crate::config::Config;
 use crate::workbench::Workbench;
 
+/// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
+fn codex_turn_ended(words: &[String]) -> ExitCode {
+    let [theirs, payload] = words else {
+        return ExitCode::FAILURE;
+    };
+    if let Some(file) = std::env::var_os(status::FILE_VARIABLE) {
+        let _ = status::report(file.as_ref(), &["done".to_owned()]);
+    }
+    let theirs: Vec<String> = serde_json::from_str(theirs).unwrap_or_default();
+    let Some((program, arguments)) = theirs.split_first() else {
+        return ExitCode::SUCCESS;
+    };
+    let ran = Command::new(program).args(arguments).arg(payload).status();
+    if ran.is_ok_and(|code| code.success()) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 /// What Claude Code runs for its status line: keep the limits it tells of, and show the line of the user.
 fn status_line(theirs: Option<&str>) -> ExitCode {
     let mut input = Vec::new();
@@ -69,6 +89,9 @@ fn main() -> ExitCode {
         let words: Vec<String> = arguments.collect();
         if words.first().is_some_and(|word| word == "statusline") {
             return status_line(words.get(1).map(String::as_str));
+        }
+        if words.first().is_some_and(|word| word == "codex") {
+            return codex_turn_ended(&words[1..]);
         }
         let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
             // An agent tells its hooks more on their input; at the end of an agent there is none.
