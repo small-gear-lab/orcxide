@@ -2,7 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use orcxide_terminal::{Event, Session, Size, Snapshot, SpawnOptions};
+use orcxide_terminal::{
+    Event, Position, SelectionKind, Session, Size, Snapshot, SpawnOptions, Towards,
+};
 
 const SIZE: Size = Size {
     columns: 40,
@@ -77,4 +79,79 @@ fn text_after_japanese_and_emoji_stays_in_its_column() {
             .map(|c| c.column);
         assert_eq!(bar, Some(6), "row {row}: {:?}", screen.row_text(row));
     }
+}
+
+/// Run a script and keep the session, to work on what it left on the screen.
+fn finished(script: &str) -> Session {
+    let options = SpawnOptions {
+        command: Some((
+            "/bin/sh".to_owned(),
+            vec!["-c".to_owned(), script.to_owned()],
+        )),
+        working_directory: None,
+    };
+    let (session, events) = Session::spawn(options, SIZE).expect("spawn");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while events.try_recv() != Ok(Event::Exited) {
+        assert!(Instant::now() < deadline, "the process did not end");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    session
+}
+
+const fn at(row: u16, column: u16, right_half: bool) -> Position {
+    Position {
+        row,
+        column,
+        right_half,
+    }
+}
+
+#[test]
+fn text_is_selected_by_characters_words_and_lines() {
+    let session = finished("printf 'hello world\\r\\n日本語です'");
+    session.start_selection(SelectionKind::Characters, at(0, 6, false));
+    session.update_selection(at(1, 3, true));
+    assert_eq!(session.selected_text().as_deref(), Some("world\n日本"));
+    assert!(session.snapshot().cells.iter().any(|c| c.selected));
+
+    session.start_selection(SelectionKind::Words, at(0, 1, false));
+    assert_eq!(session.selected_text().as_deref(), Some("hello"));
+    session.start_selection(SelectionKind::Lines, at(0, 1, false));
+    assert_eq!(session.selected_text().as_deref(), Some("hello world\n"));
+
+    session.clear_selection();
+    assert_eq!(session.selected_text(), None);
+}
+
+#[test]
+fn a_search_goes_into_the_history_and_brings_the_match_into_view() {
+    // 30 lines on a screen of 10: "line 3" is only in the history.
+    let session = finished("i=0; while [ $i -lt 30 ]; do echo \"line $i.\"; i=$((i+1)); done");
+    assert!(
+        !session.search("Line 3.", Towards::Older),
+        "capitals are exact"
+    );
+    assert!(session.search("line 3.", Towards::Older));
+    assert_eq!(session.selected_text().as_deref(), Some("line 3."));
+    let screen = session.snapshot();
+    assert!((0..10).any(|row| screen.row_text(row) == "line 3."));
+    assert!(!session.search("line 99", Towards::Older));
+    assert!(!session.search("", Towards::Older));
+}
+
+#[test]
+fn links_are_found_in_marked_and_wrapped_text() {
+    // The second address is longer than the 40 columns.
+    let session = finished(
+        "printf '\\033]8;;https://marked.example/\\033\\\\here\\033]8;;\\033\\\\\\r\\nhttps://example.com/aaaaaaaaaa/bbbbbbbbbb/cccccccccc end'",
+    );
+    assert_eq!(
+        session.link_at(at(0, 1, false)).as_deref(),
+        Some("https://marked.example/")
+    );
+    let wrapped = Some("https://example.com/aaaaaaaaaa/bbbbbbbbbb/cccccccccc".to_owned());
+    assert_eq!(session.link_at(at(1, 3, false)), wrapped);
+    assert_eq!(session.link_at(at(2, 2, false)), wrapped);
+    assert_eq!(session.link_at(at(3, 0, false)), None);
 }

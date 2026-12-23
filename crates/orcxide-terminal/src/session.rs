@@ -10,10 +10,13 @@ use alacritty_terminal::Term;
 use alacritty_terminal::event::{Event as TermEvent, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::selection::Selection;
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::tty;
 
+use crate::search::{self, Towards};
+use crate::selection::{Position, SelectionKind};
 use crate::snapshot::Snapshot;
 
 /// The size of the screen in cells, and of a cell in pixels.
@@ -185,6 +188,52 @@ impl Session {
     #[must_use]
     pub fn application_cursor(&self) -> bool {
         self.mode().contains(TermMode::APP_CURSOR)
+    }
+
+    /// Start selecting at a cell of the screen, replacing what was selected.
+    pub fn start_selection(&self, kind: SelectionKind, position: Position) {
+        let mut term = self.term.lock();
+        let (point, side) = position.in_grid(&term);
+        term.selection = Some(Selection::new(kind.into(), point, side));
+    }
+
+    /// Move the end of the selection.
+    pub fn update_selection(&self, position: Position) {
+        let mut term = self.term.lock();
+        let (point, side) = position.in_grid(&term);
+        if let Some(selection) = &mut term.selection {
+            selection.update(point, side);
+        }
+    }
+
+    pub fn clear_selection(&self) {
+        self.term.lock().selection = None;
+    }
+
+    /// The selected text, when there is some.
+    #[must_use]
+    pub fn selected_text(&self) -> Option<String> {
+        self.term
+            .lock()
+            .selection_to_string()
+            .filter(|text| !text.is_empty())
+    }
+
+    /// Select the next place where `text` is, in the screen and the history, and bring it into view. Without capital
+    /// letters in `text` the case does not matter. The search goes on from what is selected, and around the ends.
+    ///
+    /// Returns whether there is such a place.
+    #[must_use]
+    pub fn search(&self, text: &str, towards: Towards) -> bool {
+        search::select_next(&mut self.term.lock(), text, towards)
+    }
+
+    /// The link at a cell: one that the program marked, or an address in the text.
+    #[must_use]
+    pub fn link_at(&self, position: Position) -> Option<String> {
+        let term = self.term.lock();
+        let (point, _) = position.in_grid(&term);
+        search::link_at(&term, point)
     }
 
     #[must_use]

@@ -5,10 +5,14 @@
 
 mod keys;
 mod palette;
+mod search;
+mod selection;
 mod session;
 mod snapshot;
 
 pub use keys::{Modifiers, encode_key};
 pub use palette::{BACKGROUND, FOREGROUND, Rgb};
+pub use search::Towards;
+pub use selection::{Position, SelectionKind};
 pub use session::{Event, Session, Size, SpawnOptions};
 pub use snapshot::{Cell, Snapshot};

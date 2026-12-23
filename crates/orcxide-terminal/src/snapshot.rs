@@ -25,6 +25,7 @@ pub struct Cell {
     pub italic: bool,
     pub underline: bool,
     pub strikeout: bool,
+    pub selected: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,8 +67,14 @@ impl Snapshot {
                 }
                 let underline = c.flags.intersects(Flags::ALL_UNDERLINES);
                 let strikeout = c.flags.contains(Flags::STRIKEOUT);
+                let selected = content.selection.is_some_and(|s| s.contains(c.point));
                 let blank = c.c == ' ' || c.c == '\t' || c.flags.contains(Flags::HIDDEN);
-                if blank && background == palette::BACKGROUND && !underline && !strikeout {
+                if blank
+                    && background == palette::BACKGROUND
+                    && !underline
+                    && !strikeout
+                    && !selected
+                {
                     return None;
                 }
                 let mut text = String::from(if blank { ' ' } else { c.c });
@@ -85,6 +92,7 @@ impl Snapshot {
                     italic: c.flags.contains(Flags::ITALIC),
                     underline,
                     strikeout,
+                    selected,
                 })
             })
             .collect();
