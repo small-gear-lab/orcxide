@@ -7,6 +7,7 @@ use orcxide_core::{AGENTS, Roots, find_command};
 use orcxide_terminal::SpawnOptions;
 
 use crate::config::{Account, AgentsConfig};
+use crate::mcp::{self, McpServer};
 use crate::status::{
     FILE_VARIABLE, claude_settings, codex_notify, codex_notify_override, status_line,
 };
@@ -27,6 +28,8 @@ pub struct Launch {
     pub program: PathBuf,
     pub arguments: Vec<String>,
     pub environment: Vec<(String, String)>,
+    /// The MCP servers for this agent, of which its workspace decides.
+    pub mcp_servers: Vec<McpServer>,
 }
 
 /// The installed agents and the commands of the user.
@@ -50,6 +53,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             program,
             arguments,
             environment,
+            mcp_servers: agents.mcp_servers.clone(),
         })
     });
     let custom = agents.custom.iter().filter_map(|custom| {
@@ -62,6 +66,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             program: find_command(command, search).unwrap_or_else(|| command.into()),
             arguments: arguments.to_vec(),
             environment: Vec::new(),
+            mcp_servers: Vec::new(),
         })
     });
     let mut launches: Vec<Launch> = known.collect();
@@ -138,6 +143,13 @@ pub fn terminal_command(
     arguments.push(program.to_owned());
     arguments.push(launch.program.to_string_lossy().into_owned());
     arguments.extend(launch.arguments.iter().cloned());
+    if let Some(agent) = launch.id {
+        arguments.extend(mcp::arguments(
+            agent,
+            &launch.mcp_servers,
+            directory.as_deref(),
+        ));
+    }
     arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
     SpawnOptions {
         command: Some(("env".to_owned(), arguments)),

@@ -167,6 +167,27 @@ its first turn.
 shown, with a button to read one and, for yours, to remove it. `orcxide skill list|add|remove` does the same from the
 command line, and `orcxide skill install-cli` writes a skill that teaches the agents the commands of orcxide.
 
+## MCP servers
+
+Servers listed in the configuration are handed to Claude Code and Codex when orcxide starts them; their own files are
+not changed. `agents` and `directories` choose who gets one.
+
+```toml
+[[agents.mcp_servers]]
+name = "docs"
+url = "https://example.com/mcp"
+
+[[agents.mcp_servers]]
+name = "tracker"
+command = "tracker-mcp"
+env_vars = ["TRACKER_TOKEN"]   # names only; the values stay in the environment
+agents = ["claude"]
+directories = ["/home/me/work/app"]
+```
+
+`orcxide mcp list` shows these and what the agents have configured; `orcxide mcp import NAME` prints one of theirs
+in this form.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.

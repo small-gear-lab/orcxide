@@ -7,6 +7,7 @@ mod config;
 mod daemon;
 mod launch;
 mod layout;
+mod mcp;
 mod saved;
 mod status;
 mod terminal_view;

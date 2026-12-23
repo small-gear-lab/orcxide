@@ -2,6 +2,7 @@
 
 mod agent;
 mod inspect;
+mod mcp;
 mod skill;
 mod terminal;
 
@@ -15,7 +16,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 12] = [
+pub const COMMANDS: [&str; 13] = [
     "help",
     "repo",
     "worktree",
@@ -28,6 +29,7 @@ pub const COMMANDS: [&str; 12] = [
     "account",
     "diagnostics",
     "skill",
+    "mcp",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -69,6 +71,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide skill add DIRECTORY [--for claude|codex|shared]
   orcxide skill remove NAME [--for claude|codex|shared]
   orcxide skill install-cli [--for ...]        teach the agents these commands
+  orcxide mcp list                 MCP servers of orcxide, of the agents and of the repository here
+  orcxide mcp import NAME          print one of an agent as configuration of orcxide
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -91,6 +95,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("agent") => agent::run(&agent::Context::of_user()?, here, &words[1..], json, out),
         Some("file") => inspect::file(here, &words[1..], json, out),
         Some("chat") => inspect::chat(&words[1..], json, out),
+        Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),
         Some("diagnostics") => inspect::diagnostics(&words[1..], json, out),

@@ -268,6 +268,7 @@ mod tests {
                 program: PathBuf::from("echo"),
                 arguments: vec!["heard".to_owned()],
                 environment: Vec::new(),
+                mcp_servers: Vec::new(),
             }],
             // Stands in for this program, which the wrapper calls when the agent ends.
             program: "true".to_owned(),

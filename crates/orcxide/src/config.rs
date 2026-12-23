@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::mcp::McpServer;
 use orcxide_core::{AGENTS, Permissions};
 use serde::Deserialize;
 
@@ -77,6 +78,8 @@ pub struct AgentsConfig {
     pub accounts: Vec<Account>,
     /// Commands of the user, offered with the agents.
     pub custom: Vec<CustomAgent>,
+    /// MCP servers that are handed to the agents when they are started.
+    pub mcp_servers: Vec<McpServer>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -222,6 +225,11 @@ impl Config {
         {
             return Err("cleanup.idle_days must be at least 1".to_owned());
         }
+        config
+            .agents
+            .mcp_servers
+            .iter()
+            .try_for_each(McpServer::check)?;
         let accounts = &config.agents.accounts;
         if let Some(bad) = accounts.iter().find(|a| {
             Account::variable(&a.agent).is_none() || a.name.is_empty() || !a.directory.is_absolute()

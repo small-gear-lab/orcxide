@@ -49,6 +49,7 @@ impl Workbench {
             program,
             arguments,
             environment: Vec::new(),
+            mcp_servers: Vec::new(),
         };
         let updates = AGENTS.iter().filter_map(|agent| {
             let program = agent.installed(&search)?;
