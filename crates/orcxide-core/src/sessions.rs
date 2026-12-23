@@ -1,5 +1,7 @@
 //! The past conversations that agents keep on this machine.
 
+mod cache;
+
 use std::fs;
 use std::io::{BufRead as _, BufReader};
 use std::num::NonZero;
@@ -9,6 +11,8 @@ use std::thread;
 use std::time::UNIX_EPOCH;
 
 use serde_json::Value;
+
+use cache::{Cache, Known, Stamp};
 
 /// How much of a conversation is kept for searching, in bytes.
 const TEXT: usize = 64 * 1024;
@@ -63,6 +67,19 @@ pub struct Message {
 
 /// How many messages of a conversation are shown.
 const MESSAGES: usize = 200;
+
+/// Where the list of sessions keeps what it has read.
+#[must_use]
+pub fn session_cache() -> Option<PathBuf> {
+    let variable = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    variable("XDG_CACHE_HOME")
+        .or_else(|| variable("HOME").map(|home| home.join(".cache")))
+        .map(|cache| cache.join("orcxide/sessions.json"))
+}
 
 /// The file of the session with this id.
 #[must_use]
@@ -294,9 +311,9 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
 }
 
 /// The sessions that were changed last, the latest first, at most `limit`. Those without anything the user said are
-/// left out.
+/// left out. What was read is kept in the file `cache`, to read only what changed.
 #[must_use]
-pub fn sessions(roots: &Roots, limit: usize) -> Vec<Session> {
+pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Session> {
     let mut claude = Vec::new();
     // One directory for each project; deeper are the files of subagents.
     transcripts(&roots.claude.join("projects"), 1, &mut claude);
@@ -314,22 +331,56 @@ pub fn sessions(roots: &Roots, limit: usize) -> Vec<Session> {
         .collect();
     files.sort_by(|a, b| b.cmp(a));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
+    let mut known = cache.map_or_default(Cache::read);
     let mut found = Vec::new();
     // In batches, newest first, until there are enough: some files hold nothing the user said.
     for batch in files.chunks(limit.max(1)) {
-        found.extend(read_all(batch, workers));
+        found.extend(listed(batch, &mut known, workers));
         if found.len() >= limit {
             break;
         }
     }
     found.truncate(limit);
+    if let Some(cache) = cache {
+        known.write(cache);
+    }
     found
 }
 
+/// The sessions of `files`, from what is known or else read now, in their order.
+fn listed(
+    files: &[(u64, &'static str, PathBuf)],
+    known: &mut Cache,
+    workers: usize,
+) -> Vec<Session> {
+    let mut found: Vec<Option<Session>> = Vec::with_capacity(files.len());
+    let mut unread = Vec::new();
+    for (at, (modified, agent, file)) in files.iter().enumerate() {
+        // Taken before the file is read: what is written meanwhile is read the next time.
+        let stamp = Stamp::of(file);
+        let kept = stamp.and_then(|stamp| known.get(agent, file, stamp, *modified));
+        if kept.is_none() {
+            unread.push((at, stamp, files[at].clone()));
+        }
+        found.push(match kept {
+            Some(Known::Listed(session)) => Some(session),
+            Some(Known::Nothing) | None => None,
+        });
+    }
+    let wanted: Vec<_> = unread.iter().map(|(_, _, file)| file.clone()).collect();
+    for ((at, stamp, (_, _, file)), session) in unread.into_iter().zip(read_all(&wanted, workers)) {
+        if let Some(stamp) = stamp {
+            known.put(file, stamp, session.as_ref());
+        }
+        found[at] = session;
+    }
+    found.into_iter().flatten().collect()
+}
+
 /// Read files on several threads, and keep their order.
-fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Session> {
+fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Option<Session>> {
     let next = AtomicUsize::new(0);
-    let mut read_ones: Vec<(usize, Session)> = thread::scope(|scope| {
+    let read_ones: Vec<(usize, Option<Session>)> = thread::scope(|scope| {
         let handles: Vec<_> = (0..workers.min(files.len()))
             .map(|_| {
                 scope.spawn(|| {
@@ -339,7 +390,7 @@ fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Sessi
                         let Some((modified, agent, file)) = files.get(at) else {
                             return own;
                         };
-                        own.extend(read(agent, file, *modified).map(|session| (at, session)));
+                        own.push((at, read(agent, file, *modified)));
                     }
                 })
             })
@@ -349,8 +400,12 @@ fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Sessi
             .flat_map(|handle| handle.join().unwrap_or_default())
             .collect()
     });
-    read_ones.sort_by_key(|(at, _)| *at);
-    read_ones.into_iter().map(|(_, session)| session).collect()
+    // One answer for each file, in its place, whatever became of a thread.
+    let mut all = vec![None; files.len()];
+    for (at, session) in read_ones {
+        all[at] = session;
+    }
+    all
 }
 
 #[cfg(test)]
@@ -391,7 +446,7 @@ mod tests {
         )
         .expect("write");
 
-        let mut found = sessions(&roots, 10);
+        let mut found = sessions(&roots, 10, None);
         found.sort_by_key(|s| s.agent);
         assert_eq!(found.len(), 2, "{found:?}");
         assert_eq!(
@@ -405,7 +460,7 @@ mod tests {
             ("c-1", "Add tests")
         );
         assert!(!found[1].text.contains("rules"));
-        assert_eq!(sessions(&roots, 1).len(), 1);
+        assert_eq!(sessions(&roots, 1, None).len(), 1);
         let file = session_file_of(&roots, "claude", "abc").expect("file");
         let said = conversation("claude", &file);
         assert_eq!(said.len(), 2);
@@ -427,6 +482,44 @@ mod tests {
             Some(codex.join("rollout-1.jsonl"))
         );
         assert_eq!(session_file_of(&roots, "codex", "2"), None);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_transcript_is_read_again_only_when_it_changed() {
+        let root = std::env::temp_dir().join(format!("orcxide-cache-{}", std::process::id()));
+        let project = root.join("claude/projects/a");
+        fs::create_dir_all(&project).expect("directories");
+        let transcript = project.join("one.jsonl");
+        let line =
+            |text: &str| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"{text}\"}}}}\n");
+        fs::write(&transcript, line("first")).expect("write");
+        let roots = Roots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+        };
+        let cache = root.join("cache/sessions.json");
+        let titles = || -> Vec<String> {
+            sessions(&roots, 10, Some(&cache))
+                .into_iter()
+                .map(|s| s.title)
+                .collect()
+        };
+        assert_eq!(titles(), ["first"]);
+        // What is kept is what is shown, as long as time and size are the same.
+        let kept = fs::read_to_string(&cache).expect("cache");
+        fs::write(
+            &cache,
+            kept.replace("\"title\":\"first\"", "\"title\":\"kept\""),
+        )
+        .expect("write");
+        assert_eq!(titles(), ["kept"]);
+        fs::write(&transcript, line("second one")).expect("write");
+        assert_eq!(titles(), ["second one"]);
+        let mode = std::os::unix::fs::PermissionsExt::mode(
+            &fs::metadata(&cache).expect("metadata").permissions(),
+        );
+        assert_eq!(mode & 0o777, 0o600);
         let _ = fs::remove_dir_all(&root);
     }
 }

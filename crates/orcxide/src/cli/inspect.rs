@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::Path;
 
 use orcxide_core::{LineKind, Roots, Scope, changed_files, conversation, file_diff};
-use orcxide_core::{session_file_of, sessions};
+use orcxide_core::{session_cache, session_file_of, sessions};
 use orcxide_protocol::{connect, runtime_directory};
 use serde_json::json;
 
@@ -66,7 +66,7 @@ pub fn chat(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(),
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     match words[..] {
         ["list"] => {
-            let found = sessions(&roots, SESSIONS);
+            let found = sessions(&roots, SESSIONS, session_cache().as_deref());
             if as_json {
                 let list: Vec<_> = found
                     .iter()

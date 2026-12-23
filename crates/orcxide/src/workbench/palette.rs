@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Session, files, rank, sessions};
+use orcxide_core::{Session, files, rank, session_cache, sessions};
 use orcxide_terminal::{BACKGROUND, SpawnOptions};
 
 use super::Workbench;
@@ -196,7 +196,7 @@ impl Workbench {
             let mut found: Vec<(Option<String>, Session)> = places
                 .into_iter()
                 .flat_map(|(account, roots)| {
-                    sessions(&roots, SESSIONS)
+                    sessions(&roots, SESSIONS, session_cache().as_deref())
                         .into_iter()
                         .map(move |session| (account.clone(), session))
                 })

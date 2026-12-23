@@ -1,0 +1,138 @@
+//! What was read of each transcript, so that a list does not read every file again.
+
+use std::collections::BTreeMap;
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
+use std::os::unix::fs::OpenOptionsExt as _;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+use serde::{Deserialize, Serialize};
+
+use super::Session;
+
+/// Raised when what is read of a transcript changes.
+const VERSION: u32 = 1;
+
+/// What tells that a file is as it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stamp {
+    modified: u128,
+    size: u64,
+}
+
+impl Stamp {
+    pub fn of(file: &Path) -> Option<Self> {
+        let metadata = fs::metadata(file).ok()?;
+        let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+        Some(Self {
+            modified: modified.as_nanos(),
+            size: metadata.len(),
+        })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Kept {
+    id: String,
+    directory: Option<PathBuf>,
+    title: String,
+    text: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Entry {
+    stamp: Stamp,
+    /// Absent for a transcript without anything to list.
+    session: Option<Kept>,
+}
+
+/// What a transcript was found to hold.
+pub enum Known {
+    /// Nothing to list.
+    Nothing,
+    Listed(Session),
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Cache {
+    version: u32,
+    files: BTreeMap<PathBuf, Entry>,
+    #[serde(skip)]
+    changed: bool,
+}
+
+impl Cache {
+    /// What is in `file`; empty when there is none, or it is of another version of this program.
+    pub fn read(file: &Path) -> Self {
+        fs::read(file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
+            .filter(|cache| cache.version == VERSION)
+            .unwrap_or_else(|| Self {
+                version: VERSION,
+                ..Self::default()
+            })
+    }
+
+    /// What was read of `transcript` when it was as it is now; absent when it has to be read.
+    pub fn get(
+        &self,
+        agent: &'static str,
+        transcript: &Path,
+        stamp: Stamp,
+        modified: u64,
+    ) -> Option<Known> {
+        let entry = self.files.get(transcript).filter(|e| e.stamp == stamp)?;
+        let listed = |kept: &Kept| {
+            Known::Listed(Session {
+                agent,
+                id: kept.id.clone(),
+                directory: kept.directory.clone(),
+                title: kept.title.clone(),
+                modified,
+                text: kept.text.clone(),
+            })
+        };
+        Some(entry.session.as_ref().map_or(Known::Nothing, listed))
+    }
+
+    pub fn put(&mut self, transcript: PathBuf, stamp: Stamp, session: Option<&Session>) {
+        let session = session.map(|s| Kept {
+            id: s.id.clone(),
+            directory: s.directory.clone(),
+            title: s.title.clone(),
+            text: s.text.clone(),
+        });
+        self.files.insert(transcript, Entry { stamp, session });
+        self.changed = true;
+    }
+
+    /// Write it when it has more than before, without the files that are gone. Only the user can read it, as it
+    /// holds what was said.
+    pub fn write(mut self, file: &Path) {
+        if !self.changed {
+            return;
+        }
+        self.files.retain(|transcript, _| transcript.exists());
+        let Ok(bytes) = serde_json::to_vec(&self) else {
+            return;
+        };
+        let next = file.with_extension(format!("next-{}", std::process::id()));
+        let written = file
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| {
+                OpenOptions::new()
+                    .write(true)
+                    .create(true)
+                    .truncate(true)
+                    .mode(0o600)
+                    .open(&next)
+            })
+            .and_then(|mut open| open.write_all(&bytes))
+            .and_then(|()| fs::rename(&next, file));
+        // Without it the next list only takes longer.
+        drop(written);
+    }
+}

@@ -31,7 +31,9 @@ pub use projects::{Places, Project, Projects};
 pub use rank::rank;
 pub use registry::{Registry, Repository};
 pub use search::{Hit, search};
-pub use sessions::{Message, Roots, Session, conversation, session_file_of, sessions};
+pub use sessions::{
+    Message, Roots, Session, conversation, session_cache, session_file_of, sessions,
+};
 pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 pub use source::{
     Source, branch_change, commit, pull, push, source, stage, staged_change, switch, unstage,
