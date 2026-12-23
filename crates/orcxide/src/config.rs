@@ -25,6 +25,7 @@ pub struct Config {
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, String>,
     pub theme: ThemeChoice,
+    pub network: NetworkConfig,
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
@@ -38,6 +39,42 @@ pub enum ThemeChoice {
     Light,
     /// As the desktop says.
     System,
+}
+
+/// What orcxide and the programs it starts use to reach the network.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct NetworkConfig {
+    /// Such as `http://proxy.example:3128`.
+    pub proxy: Option<String>,
+    /// Hosts that are reached without it.
+    pub no_proxy: Vec<String>,
+}
+
+impl NetworkConfig {
+    /// The variables that are to be set and are not so already, given what `current` says.
+    pub fn missing(
+        &self,
+        current: impl Fn(&str) -> Option<std::ffi::OsString>,
+    ) -> Vec<(&'static str, String)> {
+        let Some(proxy) = &self.proxy else {
+            return Vec::new();
+        };
+        let hosts = self.no_proxy.join(",");
+        // Programs differ in which case they read.
+        let mut wanted: Vec<(&str, &str)> =
+            ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"]
+                .map(|name| (name, proxy.as_str()))
+                .into();
+        if !hosts.is_empty() {
+            wanted.extend([("no_proxy", hosts.as_str()), ("NO_PROXY", hosts.as_str())]);
+        }
+        wanted
+            .into_iter()
+            .filter(|(name, value)| current(name).is_none_or(|now| now != *value))
+            .map(|(name, value)| (name, value.to_owned()))
+            .collect()
+    }
 }
 
 /// How commit messages and pull requests are drafted.
@@ -385,6 +422,22 @@ mod tests {
         std::fs::write(&managed, "[font]\nsize = 0").expect("write");
         assert!(load().is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_proxy_is_set_where_it_is_not_yet() {
+        let config = Config::parse("[network]\nproxy = \"http://p:1\"\nno_proxy = [\"a\", \"b\"]")
+            .expect("valid");
+        let all = config.network.missing(|_| None);
+        assert_eq!(all.len(), 6);
+        assert!(all.contains(&("NO_PROXY", "a,b".to_owned())));
+        let set = |name: &str| {
+            all.iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, value)| value.into())
+        };
+        assert_eq!(config.network.missing(set).len(), 0);
+        assert_eq!(Config::default().network.missing(|_| None).len(), 0);
     }
 
     #[test]

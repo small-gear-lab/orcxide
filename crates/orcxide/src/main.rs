@@ -111,6 +111,27 @@ fn refused_profile() -> Option<ExitCode> {
     })
 }
 
+/// The environment of a process cannot be changed safely from inside it, so the program starts itself again with the
+/// proxy set; its daemon, its terminals and the programs it asks inherit it. Returns only when that failed.
+fn through_the_proxy(config: &Config) -> Option<ExitCode> {
+    let missing = config.network.missing(|name| std::env::var_os(name));
+    if missing.is_empty() {
+        return None;
+    }
+    let error = std::env::current_exe().map_or_else(
+        |error| error,
+        |program| {
+            std::os::unix::process::CommandExt::exec(
+                Command::new(program)
+                    .args(std::env::args_os().skip(1))
+                    .envs(missing),
+            )
+        },
+    );
+    eprintln!("orcxide: the proxy could not be set: {error}");
+    Some(ExitCode::FAILURE)
+}
+
 fn main() -> ExitCode {
     if let Some(refused) = refused_profile() {
         return refused;
@@ -169,6 +190,10 @@ fn main() -> ExitCode {
         eprintln!("orcxide: {error}; using the default settings");
         Config::default()
     });
+
+    if let Some(failed) = through_the_proxy(&config) {
+        return failed;
+    }
 
     let backend = Backend::daemon_or_local();
 

@@ -236,6 +236,12 @@ Ctrl+Shift+A then offers a shell in that repository on the host, with its port 3
 open. `orcxide remote worktrees box` lists its worktrees, without asking for a password, so a key or an agent of SSH is
 needed for that. The host needs a POSIX shell and git. Files, diffs and search of the window stay on this machine.
 
+## Proxy
+
+`[network]` `proxy = "http://proxy.example:3128"`, with `no_proxy = [...]` for hosts reached directly, is given to the
+window, to its terminals and to the programs it starts. A daemon that already runs keeps what it had until
+`orcxide daemon restart`.
+
 ## SSH
 
 The hosts of `~/.ssh/config` are offered with the agents (`ctrl-shift-a`); choosing one opens `ssh` to it in a new tab.
