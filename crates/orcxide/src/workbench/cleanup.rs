@@ -109,7 +109,7 @@ impl Workbench {
                     .collect(),
                 ..Cleanup::default()
             });
-            self.show_board = false;
+            self.overlay = None;
             self.read_candidates(window, cx, |this, candidates, _, _| {
                 if let Some(cleanup) = &mut this.cleanup {
                     cleanup.candidates = candidates;
@@ -330,7 +330,7 @@ impl Workbench {
         Some(
             div()
                 .id("cleanup")
-                .track_focus(&self.board_focus)
+                .track_focus(&self.overlay_focus)
                 .size_full()
                 .p_2()
                 .flex()

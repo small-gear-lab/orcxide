@@ -683,8 +683,16 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
         );
         std::thread::sleep(Duration::from_millis(20));
     }
-    cx.simulate_keystrokes("ctrl-shift-[");
-    assert!(cx.read_entity(&view, |workbench, _| !workbench.workspace().tabs[1].unread));
+    // The list of all agents leads back to it.
+    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.open_activity(0, window, cx));
+    });
+    assert!(cx.read_entity(&view, |workbench, _| {
+        workbench.overlay.is_none()
+            && workbench.workspace().current == 1
+            && !workbench.workspace().tabs[1].unread
+    }));
 
     // Awake exactly while an agent works. `cat` stands in for the inhibitor.
     cx.update(|_, cx| {

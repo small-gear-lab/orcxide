@@ -140,6 +140,8 @@ name = "work"
 directory = "/home/me/.claude-work"
 ```
 
+Ctrl+Shift+J lists what every agent is doing, those that want you first; a click goes to it.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

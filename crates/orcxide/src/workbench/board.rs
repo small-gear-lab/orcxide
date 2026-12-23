@@ -101,7 +101,7 @@ impl Workbench {
         });
         div()
             .id("board")
-            .track_focus(&self.board_focus)
+            .track_focus(&self.overlay_focus)
             .size_full()
             .p_2()
             .flex()

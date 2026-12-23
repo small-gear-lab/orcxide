@@ -21,6 +21,7 @@ use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 use orcxide_core::Roots;
 use orcxide_protocol::runtime_directory;
 
+mod activity;
 mod agents;
 mod attention;
 mod board;
@@ -54,13 +55,15 @@ mod keys {
             JumpTo,
             OpenFile,
             StartAgent,
-            ResumeSession
+            ResumeSession,
+            ShowActivity
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
-    ResumeSession, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleSidebar, ZoomPane,
+    ResumeSession, ShowActivity, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleSidebar,
+    ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -86,6 +89,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-p", OpenFile, context),
         KeyBinding::new("ctrl-shift-a", StartAgent, context),
         KeyBinding::new("ctrl-shift-h", ResumeSession, context),
+        KeyBinding::new("ctrl-shift-j", ShowActivity, context),
     ]);
 }
 
@@ -125,6 +129,13 @@ struct Workspace {
     current: usize,
 }
 
+/// What can take the place of the terminals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Overlay {
+    Board,
+    Activity,
+}
+
 pub struct Workbench {
     workspaces: Vec<Workspace>,
     /// The workspace that is shown.
@@ -133,8 +144,8 @@ pub struct Workbench {
     palette: Option<palette::Palette>,
     usage: usage::Usage,
     form: Option<details::Form>,
-    /// The board is shown instead of the terminals.
-    show_board: bool,
+    /// What is shown instead of the terminals.
+    overlay: Option<Overlay>,
     cleanup: Option<cleanup::Cleanup>,
     /// When worktrees are removed without being asked.
     rules: CleanupConfig,
@@ -154,7 +165,7 @@ pub struct Workbench {
     awake: Option<attention::Awake>,
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
-    board_focus: FocusHandle,
+    overlay_focus: FocusHandle,
     /// The workspaces that were shown, the last first.
     recent: Vec<PathBuf>,
     /// How `sh` opens the file `$1`.
@@ -189,7 +200,7 @@ impl Workbench {
             palette: None,
             usage: usage::Usage::default(),
             form: None,
-            show_board: false,
+            overlay: None,
             cleanup: None,
             rules: CleanupConfig::default(),
             agents: AgentsConfig::default(),
@@ -208,7 +219,7 @@ impl Workbench {
             programs: attention::Programs::default(),
             awake: None,
             cleanup_log: None,
-            board_focus: cx.focus_handle(),
+            overlay_focus: cx.focus_handle(),
             recent: Vec::new(),
             editor: if cfg!(test) {
                 r#"cat "$1"; exec sh"#
@@ -327,7 +338,7 @@ impl Workbench {
             self.recent.retain(|p| *p != left);
             self.recent.insert(0, left);
         }
-        self.show_board = false;
+        self.overlay = None;
         self.cleanup = None;
         self.active = self.workspace_of(path);
         if self.workspace().tabs.is_empty() {
@@ -486,6 +497,10 @@ impl Workbench {
             .unwrap_or_else(|| format!("Terminal {}", index + 1))
     }
 
+    fn toggle_overlay(&mut self, overlay: Overlay) {
+        self.overlay = (self.overlay != Some(overlay)).then_some(overlay);
+    }
+
     fn active_pane(&self) -> Option<Id> {
         self.tab().map(|tab| tab.active)
     }
@@ -501,8 +516,8 @@ impl Workbench {
     }
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.show_board || self.cleanup.is_some() {
-            self.board_focus.focus(window, cx);
+        if self.overlay.is_some() || self.cleanup.is_some() {
+            self.overlay_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
             let view = view.clone();
             view.update(cx, |view, cx| view.focus(window, cx));
@@ -519,7 +534,7 @@ impl Workbench {
 
     fn show_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         // A tab that is chosen is to be seen.
-        self.show_board = false;
+        self.overlay = None;
         self.cleanup = None;
         self.workspace_mut().current = index;
         if let Some(tab) = self.tab_mut() {
@@ -793,7 +808,7 @@ impl Render for Workbench {
             }))
             .relative()
             .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
-                this.show_board = !this.show_board;
+                this.toggle_overlay(Overlay::Board);
                 this.cleanup = None;
                 this.focus_active(window, cx);
                 cx.notify();
@@ -803,6 +818,12 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &ResumeSession, window, cx| {
                 this.open_palette(palette::Kind::Sessions, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowActivity, window, cx| {
+                this.toggle_overlay(Overlay::Activity);
+                this.cleanup = None;
+                this.focus_active(window, cx);
+                cx.notify();
             }))
             .children(self.sidebar(cx))
             .child(
@@ -815,8 +836,10 @@ impl Render for Workbench {
                     .child(div().flex_1().min_h_0().map(|area| {
                         if let Some(cleanup) = self.cleanup(cx) {
                             area.child(cleanup)
-                        } else if self.show_board {
+                        } else if self.overlay == Some(Overlay::Board) {
                             area.child(self.board(cx))
+                        } else if self.overlay == Some(Overlay::Activity) {
+                            area.child(self.activity(cx))
                         } else {
                             area.children(shown)
                         }
