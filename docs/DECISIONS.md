@@ -238,3 +238,7 @@ are also made away from the thread that draws.
 
 The language is that of the system (`LC_ALL`, `LC_MESSAGES`, `LANG`) unless set. Chinese, Japanese and Korean are
 given the Noto Sans CJK faces as fallbacks, the one of the locale first (#235).
+
+`locales/<code>.json` holds one language each, with the English text as the key. Where Orca has the same English text,
+its translation is taken; the others were written by a coding agent and no speaker of the language has read them
+(#234). Texts with a count do not have plural forms.

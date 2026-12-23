@@ -73,12 +73,8 @@ const SETTINGS: &[Setting] = &[
         key: "language",
         section: Section::General,
         title: "Language",
-        said: "The language of the window: that of the system, en or ja",
-        control: Control::Choice(&["system", "en", "ja"], |c| match c.language {
-            Language::System => "system",
-            Language::English => "en",
-            Language::Japanese => "ja",
-        }),
+        said: "The language of the window",
+        control: Control::Choice(Language::CODES, |c| c.language.code()),
     },
     Setting {
         key: "autosave",

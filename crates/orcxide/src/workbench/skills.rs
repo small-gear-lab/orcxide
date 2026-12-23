@@ -67,7 +67,7 @@ impl Workbench {
             let whose = if skill.of_project {
                 tr("of this repository")
             } else {
-                "yours"
+                tr("yours")
             };
             let remove = if self.skills.doomed == Some(index) {
                 tr("Remove for good?")
