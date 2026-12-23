@@ -3,9 +3,9 @@
 
 use std::cell::Cell;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
     #[default]
     #[serde(rename = "en")]
@@ -85,6 +85,12 @@ const JAPANESE: &[(&str, &str)] = &[
     ("now", "今"),
     ("Changes", "変更"),
     ("Stage all", "すべてステージ"),
+    ("All values", "すべての値"),
+    ("not set", "未設定"),
+    (
+        "Written as in the file; Enter saves. Most are used from the next start.",
+        "ファイルと同じ書き方で、Enter で保存します。多くは次の起動から使われます。",
+    ),
     ("Vim keys", "Vim のキー操作"),
     (
         "Normal and insert mode in the built-in editor",
@@ -139,7 +145,7 @@ const JAPANESE: &[(&str, &str)] = &[
     ),
     ("Find a setting", "設定を探す"),
     (
-        "Everything else: edit the file (read at the next start)",
+        "Edit the file (read at the next start)",
         "その他はファイルを編集(次の起動で反映)",
     ),
     ("set by the administrator", "管理者が設定"),

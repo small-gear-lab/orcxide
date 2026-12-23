@@ -37,16 +37,24 @@ pub(super) enum Section {
     General,
     Appearance,
     Notifications,
+    /// Every other setting, written as in the file.
+    Values,
 }
 
 impl Section {
-    const ALL: [Self; 3] = [Self::General, Self::Appearance, Self::Notifications];
+    const ALL: [Self; 4] = [
+        Self::General,
+        Self::Appearance,
+        Self::Notifications,
+        Self::Values,
+    ];
 
     const fn name(self) -> &'static str {
         match self {
             Self::General => "General",
             Self::Appearance => "Appearance",
             Self::Notifications => "Notifications",
+            Self::Values => "All values",
         }
     }
 
@@ -55,6 +63,7 @@ impl Section {
             Self::General => IconName::House,
             Self::Appearance => IconName::Palette,
             Self::Notifications => IconName::Bell,
+            Self::Values => IconName::List,
         }
     }
 }
@@ -130,6 +139,50 @@ impl Setting {
     }
 }
 
+/// The settings that no switch or choice gives, lists and tables among them.
+const VALUES: &[&str] = &[
+    "font.family",
+    "font.fallbacks",
+    "font.size",
+    "font.line_height",
+    "external_editor",
+    "formatters",
+    "keybindings",
+    "network.proxy",
+    "network.no_proxy",
+    "remotes",
+    "agents.permissions",
+    "agents.hibernate_after_minutes",
+    "agents.settings",
+    "agents.accounts",
+    "agents.custom",
+    "agents.mcp_servers",
+    "cleanup.enabled",
+    "cleanup.idle_days",
+    "cleanup.repositories",
+    "notifications.sound",
+    "drafts.command",
+    "drafts.attribution",
+    "drafts.recipes",
+    "drafts.repositories",
+];
+
+/// The value of `key` as a file would hold it; empty when it is not set.
+fn shown(config: &Config, key: &str) -> String {
+    let Ok(all) = toml::Value::try_from(config) else {
+        return String::new();
+    };
+    let found = key.split('.').try_fold(&all, |found, part| found.get(part));
+    match found {
+        // Without the digits that widening a number to 64 bits adds.
+        Some(toml::Value::Float(number)) => {
+            toml::Value::Float((number * 1e4).round() / 1e4).to_string()
+        }
+        Some(found) => found.to_string(),
+        None => String::new(),
+    }
+}
+
 /// The files of the settings: that of the user, and that of an administrator.
 #[derive(Debug, Clone)]
 pub struct SettingsFiles {
@@ -141,6 +194,8 @@ pub struct SettingsFiles {
 pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
     search: Option<(Entity<InputState>, Subscription)>,
+    /// A field for each of [`VALUES`], while the settings are shown.
+    values: Vec<(&'static str, Entity<InputState>, Subscription)>,
     said: Option<SharedString>,
     section: Section,
 }
@@ -161,8 +216,9 @@ fn managed(file: &Path, key: &str) -> bool {
         .is_some()
 }
 
-/// Set `key` in the file, and leave the rest of it, comments too, as it was.
-fn write(file: &Path, key: &str, new: toml_edit::Value) -> Result<(), String> {
+/// Set `key` in the file, or take it out, and leave the rest, comments too, as it was. A file that would not be
+/// read afterwards is not written.
+fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -184,18 +240,26 @@ fn write(file: &Path, key: &str, new: toml_edit::Value) -> Result<(), String> {
             key,
         ),
     };
-    // In its place, so that the comments around it stay.
-    if let Some(Item::Value(old)) = table.get_mut(key) {
-        let decor = old.decor().clone();
-        *old = new;
-        *old.decor_mut() = decor;
-    } else {
-        table.insert(key, value(new));
+    match (new, table.get_mut(key)) {
+        (None, _) => {
+            table.remove(key);
+        }
+        // In its place, so that the comments around it stay.
+        (Some(new), Some(Item::Value(old))) => {
+            let decor = old.decor().clone();
+            *old = new;
+            *old.decor_mut() = decor;
+        }
+        (Some(new), _) => {
+            table.insert(key, value(new));
+        }
     }
+    let written = document.to_string();
+    Config::parse(&written)?;
     if let Some(directory) = file.parent() {
         fs::create_dir_all(directory).map_err(|error| error.to_string())?;
     }
-    fs::write(file, document.to_string()).map_err(|error| error.to_string())
+    fs::write(file, written).map_err(|error| error.to_string())
 }
 
 /// Give the window the colors of the choice.
@@ -216,6 +280,7 @@ impl Workbench {
         self.toggle_overlay(Overlay::Settings);
         self.cleanup = None;
         self.settings.said = None;
+        self.settings.values.clear();
         if self.overlay == Some(Overlay::Settings) {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
@@ -224,10 +289,57 @@ impl Workbench {
                 }
             });
             self.settings.search = Some((input, typed));
+            self.settings.values = self.value_fields(window, cx);
         } else {
             self.settings.search = None;
         }
         self.focus_active(window, cx);
+    }
+
+    fn value_fields(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<(&'static str, Entity<InputState>, Subscription)> {
+        let Some(files) = &self.settings.files else {
+            return Vec::new();
+        };
+        let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
+        VALUES
+            .iter()
+            .map(|&key| {
+                let input = cx.new(|cx| {
+                    let mut input = InputState::new(window, cx).placeholder(tr("not set"));
+                    input.set_value(shown(&config, key), window, cx);
+                    input
+                });
+                let entered =
+                    cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                        if matches!(event, InputEvent::PressEnter { .. }) {
+                            let text = input.read(cx).value().to_string();
+                            this.enter_setting(key, &text, window, cx);
+                        }
+                    });
+                (key, input, entered)
+            })
+            .collect()
+    }
+
+    /// Put what was typed for `key` in the file; nothing typed gives the usual value back.
+    pub(super) fn enter_setting(
+        &mut self,
+        key: &str,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = text.trim();
+        // A text needs no quotes.
+        let new = (!text.is_empty()).then(|| {
+            text.parse::<toml_edit::Value>()
+                .unwrap_or_else(|_| text.into())
+        });
+        self.put_setting(key, new, window, cx);
     }
 
     pub(super) fn focus_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -251,20 +363,44 @@ impl Workbench {
         ) else {
             return;
         };
-        let load = || Config::load_from(Some(&files.user), &files.managed);
-        let changed = load()
-            .and_then(|config| {
+        match Config::load_from(Some(&files.user), &files.managed) {
+            Ok(config) => {
                 let new = wanted.map_or_else(|| setting.next(&config), Into::into);
-                write(&files.user, setting.key, new)
-            })
-            .and_then(|()| load());
+                self.put_setting(key, Some(new), window, cx);
+            }
+            Err(error) => {
+                self.settings.said = Some(error.into());
+                cx.notify();
+            }
+        }
+    }
+
+    fn put_setting(
+        &mut self,
+        key: &str,
+        new: Option<toml_edit::Value>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(files) = self.settings.files.clone() else {
+            return;
+        };
+        if managed(&files.managed, key) {
+            return;
+        }
+        let changed = write(&files.user, key, new)
+            .and_then(|()| Config::load_from(Some(&files.user), &files.managed));
         match changed {
             Ok(config) => {
                 set_language(config.language);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
                 self.set_vim(config.vim, window, cx);
-                self.set_notifications(config.notifications);
+                self.set_notifications(config.notifications.clone());
+                for (key, input, _) in &self.settings.values {
+                    let value = shown(&config, key);
+                    input.update(cx, |input, cx| input.set_value(value, window, cx));
+                }
                 self.settings.said = None;
             }
             Err(error) => self.settings.said = Some(error.into()),
@@ -272,6 +408,33 @@ impl Workbench {
         // The press took the focus from the search.
         self.focus_settings(window, cx);
         cx.notify();
+    }
+
+    /// The fields of the values that match what is sought.
+    fn value_rows(&self, files: &SettingsFiles, sought: &str, cx: &Context<Self>) -> Vec<Div> {
+        let muted = cx.theme().muted_foreground;
+        self.settings
+            .values
+            .iter()
+            .filter(|(key, ..)| key.contains(sought))
+            .map(|&(key, ref input, _)| {
+                let fixed = managed(&files.managed, key);
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .px_4()
+                    .py_2()
+                    .child(div().font_weight(FontWeight::MEDIUM).child(key))
+                    .child(Input::new(input).disabled(fixed))
+                    .children(fixed.then(|| {
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(tr("set by the administrator"))
+                    }))
+            })
+            .collect()
     }
 
     fn edit_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -435,18 +598,26 @@ impl Workbench {
             if sought.is_empty() && section != self.settings.section {
                 return None;
             }
+            let values = if section == Section::Values {
+                self.value_rows(files, &sought, cx)
+            } else {
+                Vec::new()
+            };
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought))
                 .map(|setting| {
                     let fixed = managed(&files.managed, setting.key);
-                    Self::setting_row(setting, &config, fixed, cx)
+                    Self::setting_row(setting, &config, fixed, cx).into_any_element()
                 })
+                .chain(values.into_iter().map(IntoElement::into_any_element))
                 .enumerate()
                 .map(|(at, row)| {
-                    row.when(at > 0, |row| {
-                        row.border_t_1().border_color(cx.theme().border)
-                    })
+                    div()
+                        .when(at > 0, |line| {
+                            line.border_t_1().border_color(cx.theme().border)
+                        })
+                        .child(row)
                 })
                 .collect();
             (!rows.is_empty()).then(|| {
@@ -466,6 +637,11 @@ impl Workbench {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(tr(section.name())),
                     )
+                    .children((section == Section::Values).then(|| {
+                        div().text_color(cx.theme().muted_foreground).child(tr(
+                            "Written as in the file; Enter saves. Most are used from the next start.",
+                        ))
+                    }))
                     .child(card)
             })
         });
@@ -493,9 +669,7 @@ impl Workbench {
                             .id("settings-file")
                             .cursor_pointer()
                             .text_color(cx.theme().muted_foreground)
-                            .child(tr(
-                                "Everything else: edit the file (read at the next start)",
-                            ))
+                            .child(tr("Edit the file (read at the next start)"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.edit_settings(window, cx)),
                             ),
@@ -526,16 +700,18 @@ fn switch(on: bool, cx: &App) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{managed, write};
+    use super::{Config, SETTINGS, VALUES, managed, shown, write};
+    use std::fs;
+    use std::path::Path;
 
     #[test]
     fn a_value_is_set_and_the_rest_is_kept() {
         let root = std::env::temp_dir().join(format!("orcxide-settings-{}", std::process::id()));
         let file = root.join("new/config.toml");
-        write(&file, "autosave", true.into()).expect("a new file");
+        write(&file, "autosave", Some(true.into())).expect("a new file");
         std::fs::write(&file, "# mine\nautosave = false\n[font]\nsize = 12\n").expect("write");
-        write(&file, "autosave", true.into()).expect("set");
-        write(&file, "notifications.enabled", false.into()).expect("a new table");
+        write(&file, "autosave", Some(true.into())).expect("set");
+        write(&file, "notifications.enabled", Some(false.into())).expect("a new table");
         let text = std::fs::read_to_string(&file).expect("read");
         assert!(
             text.starts_with("# mine\nautosave = true\n[font]\nsize = 12\n"),
@@ -545,7 +721,46 @@ mod tests {
         assert!(managed(&file, "notifications.enabled") && managed(&file, "autosave"));
         assert!(!managed(&file, "notifications.sound") && !managed(&file, "theme"));
         std::fs::write(&file, "nonsense").expect("write");
-        assert!(write(&file, "autosave", true.into()).is_err());
+        assert!(write(&file, "autosave", Some(true.into())).is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn every_setting_of_the_file_is_in_the_window() {
+        let all = toml::Value::try_from(Config::default()).unwrap();
+        for (name, value) in all.as_table().unwrap() {
+            let known = |key: &str| SETTINGS.iter().any(|s| s.key == key) || VALUES.contains(&key);
+            match value.as_table().filter(|_| !known(name)) {
+                Some(table) => {
+                    for inner in table.keys() {
+                        assert!(known(&format!("{name}.{inner}")), "{name}.{inner}");
+                    }
+                }
+                None => assert!(known(name), "{name}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_list_is_written_and_a_wrong_value_is_not() {
+        let root = std::env::temp_dir().join(format!("orcxide-values-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let file = root.join("config.toml");
+        fs::write(&file, "# mine\nautosave = true\n").unwrap();
+        let accounts = r#"[{ agent = "claude", name = "Work", directory = "/tmp/work" }]"#;
+        write(&file, "agents.accounts", Some(accounts.parse().unwrap())).unwrap();
+        let config = Config::load_from(Some(&file), Path::new("/nonexistent")).unwrap();
+        assert_eq!(config.agents.accounts[0].name, "Work");
+        assert!(shown(&config, "agents.accounts").contains("Work"));
+
+        let before = fs::read_to_string(&file).unwrap();
+        assert!(before.starts_with("# mine"));
+        assert!(write(&file, "font.size", Some(1.0.into())).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), before);
+
+        write(&file, "agents.accounts", None).unwrap();
+        let config = Config::load_from(Some(&file), Path::new("/nonexistent")).unwrap();
+        assert_eq!(config.agents.accounts, []);
+        let _ = fs::remove_dir_all(&root);
     }
 }

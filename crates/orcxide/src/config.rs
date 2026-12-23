@@ -8,9 +8,9 @@ use crate::i18n::Language;
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use orcxide_core::{AGENTS, Permissions};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub font: FontConfig,
@@ -35,7 +35,7 @@ pub struct Config {
     pub drafts: DraftsConfig,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
     #[default]
@@ -46,7 +46,7 @@ pub enum ThemeChoice {
 }
 
 /// What orcxide and the programs it starts use to reach the network.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NetworkConfig {
     /// Such as `http://proxy.example:3128`.
@@ -82,7 +82,7 @@ impl NetworkConfig {
 }
 
 /// How commit messages and pull requests are drafted.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DraftsConfig {
     /// A program that reads a request and writes the draft; Claude Code or Codex when empty.
@@ -95,14 +95,14 @@ pub struct DraftsConfig {
 }
 
 /// What is asked for, before the change itself.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Recipes {
     pub commit: Option<String>,
     pub pull_request: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NotificationsConfig {
     /// Say on the desktop that an agent asks or is done.
@@ -124,7 +124,7 @@ impl Default for NotificationsConfig {
 }
 
 /// How the agents are started.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgentsConfig {
     /// What agents may do without asking, unless said otherwise for one.
@@ -141,7 +141,7 @@ pub struct AgentsConfig {
     pub mcp_servers: Vec<McpServer>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgentSettings {
     pub permissions: Option<Permissions>,
@@ -151,7 +151,7 @@ pub struct AgentSettings {
 }
 
 /// Another account of Claude Code or Codex: the agent keeps its sign-in in the directory.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
     /// `claude` or `codex`.
@@ -171,7 +171,7 @@ impl Account {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CustomAgent {
     pub name: String,
@@ -180,7 +180,7 @@ pub struct CustomAgent {
 }
 
 /// When worktrees are removed without being asked. Off unless turned on.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CleanupConfig {
     pub enabled: bool,
@@ -189,7 +189,7 @@ pub struct CleanupConfig {
     pub repositories: BTreeMap<PathBuf, RepositoryCleanup>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RepositoryCleanup {
     pub enabled: Option<bool>,
@@ -223,7 +223,7 @@ impl CleanupConfig {
 }
 
 /// The font of the terminal.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FontConfig {
     /// The monospace font of the theme when absent.
@@ -323,7 +323,8 @@ impl Config {
         })
     }
 
-    fn parse(text: &str) -> Result<Self, String> {
+    /// The settings that this text of a file gives.
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
         toml::from_str::<Self>(text)
             .map_err(|error| error.to_string())?
             .checked()

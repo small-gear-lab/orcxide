@@ -168,3 +168,9 @@ such a dependency.
 The arrows are over the sidebar, not in a title row of their own. The age beside a workspace is when it was last
 shown (`now` under a minute), kept with the layout of the window. The cup in the status bar shows only while the
 machine is kept awake. A pane has a line with its title, split and close.
+
+## Every setting in the window (#189)
+
+What no switch or choice gives has a field in "All values", holding the value as the file would (inline TOML;
+a bare text needs no quotes). Enter writes it, an empty field takes the key out, and a file that would not be
+read is not written. One control for each kind of value, rather than a form for each table.
