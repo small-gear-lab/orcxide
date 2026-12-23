@@ -248,6 +248,8 @@ impl Workbench {
             self.browser.said.clone()
         };
         div()
+            .id("browser")
+            .track_focus(&self.overlay_focus)
             .size_full()
             .flex()
             .flex_col()

@@ -1471,3 +1471,16 @@ fn the_editor_takes_the_keys_of_vim(cx: &mut TestAppContext) {
     );
     std::fs::remove_dir_all(&directory).expect("remove");
 }
+
+#[gpui_kit::test]
+fn the_shortcuts_work_over_the_browser_view(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    // Closing the palette gives the focus back to the view under it, not to one of its fields.
+    cx.simulate_keystrokes("ctrl-shift-y ctrl-shift-k");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
+}
