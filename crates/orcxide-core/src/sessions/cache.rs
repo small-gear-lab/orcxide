@@ -24,24 +24,24 @@ pub struct Stamp {
 impl Stamp {
     /// Of `file` together with the files `beside` it, which may be missing.
     pub fn of(file: &Path, beside: &[PathBuf]) -> Option<Self> {
-        let one = |file: &Path| {
-            let metadata = fs::metadata(file).ok()?;
-            let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-            Some(Self {
-                modified: modified.as_nanos(),
-                size: metadata.len(),
-            })
+        let metadata = fs::metadata(file).ok()?;
+        let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+        let first = Self {
+            modified: modified.as_nanos(),
+            size: metadata.len(),
         };
-        let first = one(file)?;
-        Some(
-            beside
-                .iter()
-                .filter_map(|file| one(file))
-                .fold(first, |all, next| Self {
-                    modified: all.modified.max(next.modified),
-                    size: all.size.saturating_add(next.size),
-                }),
-        )
+        Some(first.with(beside))
+    }
+
+    /// Together with `files` too.
+    pub fn with(self, files: &[PathBuf]) -> Self {
+        files
+            .iter()
+            .filter_map(|file| Self::of(file, &[]))
+            .fold(self, |all, next| Self {
+                modified: all.modified.max(next.modified),
+                size: all.size.saturating_add(next.size),
+            })
     }
 
     /// Seconds since 1970 of the newest change.

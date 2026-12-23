@@ -1,6 +1,7 @@
 //! The past conversations that agents keep on this machine.
 
 mod cache;
+mod documents;
 mod graphs;
 mod others;
 #[cfg(test)]
@@ -48,6 +49,14 @@ pub struct Roots {
     pub prime_agent: PathBuf,
     /// Where OMP keeps sessions, one place for each profile.
     pub omp: Vec<PathBuf>,
+    /// The directories in which these keep their sessions.
+    pub cline: PathBuf,
+    pub kimi: PathBuf,
+    pub kiro: PathBuf,
+    pub rovo: PathBuf,
+    pub jcode: PathBuf,
+    pub muse: PathBuf,
+    pub dsh: PathBuf,
 }
 
 impl Roots {
@@ -67,6 +76,13 @@ impl Roots {
             openclaw: vec![at("openclaw")],
             prime_agent: at("prime-agent"),
             omp: vec![at("omp")],
+            cline: at("cline"),
+            kimi: at("kimi"),
+            kiro: at("kiro"),
+            rovo: at("rovo"),
+            jcode: at("jcode"),
+            muse: at("muse"),
+            dsh: at("dsh"),
         }
     }
 
@@ -75,7 +91,19 @@ impl Roots {
     pub fn of_user() -> Option<Self> {
         let home = variable("HOME")?;
         let openclaw = variable("OPENCLAW_STATE_DIR").unwrap_or_else(|| home.join(".openclaw"));
+        // A directory a variable names, or else one under the home.
+        let place = |name, usual: &str| variable(name).unwrap_or_else(|| home.join(usual));
+        let cline = variable("CLINE_SESSION_DATA_DIR")
+            .or_else(|| Some(variable("CLINE_DATA_DIR")?.join("sessions")))
+            .unwrap_or_else(|| place("CLINE_DIR", ".cline").join("data/sessions"));
         Some(Self {
+            cline,
+            kimi: place("KIMI_CODE_HOME", ".kimi-code").join("sessions"),
+            kiro: place("KIRO_HOME", ".kiro").join("sessions"),
+            rovo: home.join(".rovodev/sessions"),
+            jcode: place("JCODE_HOME", ".jcode").join("sessions"),
+            muse: place("XDG_DATA_HOME", ".local/share").join("muse/sessions"),
+            dsh: place("DSH_HOME", ".dsh").join("sessions"),
             openclaw: vec![openclaw, home.join(".clawdbot")],
             prime_agent: variable("PRIME_AGENT_SESSION_DIR")
                 .or_else(|| variable("PRIME_AGENT_CODING_AGENT_SESSION_DIR"))
@@ -403,6 +431,13 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
     }
     match agent {
         "openclaw" | "prime-agent" | "omp" => graphs::read(agent, file, &mut reading)?,
+        "cline" => documents::cline(file, &mut reading)?,
+        "kimi" => documents::kimi(file, &mut reading)?,
+        "kiro" => documents::kiro(file, &mut reading)?,
+        "rovo" => documents::rovo(file, &mut reading)?,
+        "jcode" => documents::jcode(file, &mut reading)?,
+        "muse" => documents::muse(file, &mut reading)?,
+        "dsh" => documents::dsh(file, &mut reading)?,
         _ => each_line(file, |value| match agent {
             // Qoder writes its records as Claude Code does.
             "claude" | "qoder" => reading.claude(&value),
@@ -441,6 +476,7 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     add(&mut files, "qoder", &roots.qoder, 1);
     add(&mut files, "codebuddy", &roots.codebuddy, 1);
     graphs::find(&roots.openclaw, &roots.prime_agent, &roots.omp, &mut files);
+    documents::find(roots, &mut files);
     files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);
@@ -480,6 +516,11 @@ impl Candidate {
             file,
             stamp,
         })
+    }
+
+    /// A change to `files` is read again too, but says nothing of when the conversation was held.
+    fn watch(&mut self, files: &[PathBuf]) {
+        self.stamp = self.stamp.with(files);
     }
 }
 

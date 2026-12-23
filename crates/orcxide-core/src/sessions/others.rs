@@ -30,9 +30,13 @@ pub fn resume_arguments(agent: &str, id: &str) -> Vec<String> {
         words.map(|&word| word.to_owned()).collect()
     };
     match agent.split(':').next() {
-        Some("codex") => after(&["resume"]),
+        Some("codex" | "muse") => after(&["resume"]),
         Some("copilot") => vec![format!("--resume={id}")],
-        Some("pi") => after(&["--session"]),
+        Some("pi" | "kimi") => after(&["--session"]),
+        Some("cline") => after(&["--id"]),
+        Some("kiro") => after(&["--resume-id"]),
+        Some("rovo") => after(&["--restore"]),
+        Some("dsh") => after(&["--backend=dsh", "--resume"]),
         Some("omp") => graphs::omp_profile(id).map_or_else(
             || after(&["--resume"]),
             |profile| after(&["--profile", profile, "--resume"]),
@@ -43,6 +47,10 @@ pub fn resume_arguments(agent: &str, id: &str) -> Vec<String> {
 
 /// Make the arguments an agent is started with into those that take up the session `id`.
 pub fn add_resume_arguments(arguments: &mut Vec<String>, agent: &str, id: &str) {
+    // `DeepSeek` Harness is started on the directory, which a resumed session brings itself.
+    if agent.split(':').next() == Some("dsh") {
+        arguments.retain(|argument| argument != ".");
+    }
     arguments.extend(resume_arguments(agent, id));
 }
 
