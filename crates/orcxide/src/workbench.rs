@@ -1,5 +1,6 @@
 //! The window: terminals in tabs, each tab split into panes.
 
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io;
@@ -18,7 +19,7 @@ use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
-use orcxide_core::Roots;
+use orcxide_core::{Limit, Roots};
 use orcxide_protocol::runtime_directory;
 
 mod activity;
@@ -158,6 +159,8 @@ pub struct Workbench {
     hook_program: String,
     /// Where past sessions are read; absent without a home directory.
     session_roots: Option<Roots>,
+    /// What the agents told of their limits, by agent and account.
+    limits: BTreeMap<String, Vec<Limit>>,
     /// How long a done agent is left running unseen.
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
@@ -215,6 +218,7 @@ impl Workbench {
             // Tests must not read the conversations of whoever runs them.
             session_roots: Roots::of_user().filter(|_| !cfg!(test)),
             hibernate_after: None,
+            limits: BTreeMap::new(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
@@ -821,6 +825,7 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &ShowActivity, window, cx| {
                 this.toggle_overlay(Overlay::Activity);
+                this.read_codex_limits(window, cx);
                 this.cleanup = None;
                 this.focus_active(window, cx);
                 cx.notify();

@@ -53,7 +53,7 @@ pub struct Session {
 }
 
 /// The `.jsonl` files at most `depth` directories under `directory`, with their times.
-fn transcripts(directory: &Path, depth: usize, found: &mut Vec<(u64, PathBuf)>) {
+pub fn transcripts(directory: &Path, depth: usize, found: &mut Vec<(u64, PathBuf)>) {
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };

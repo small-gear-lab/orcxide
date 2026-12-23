@@ -11,8 +11,10 @@ mod terminal_view;
 mod workbench;
 
 use orcxide_core::Places;
+use std::io::Write as _;
 use std::io::{IsTerminal as _, Read as _};
 use std::process::ExitCode;
+use std::process::{Command, Stdio};
 
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
@@ -20,6 +22,41 @@ use orcxide_terminal::SpawnOptions;
 use crate::backend::Backend;
 use crate::config::Config;
 use crate::workbench::Workbench;
+
+/// What Claude Code runs for its status line: keep the limits it tells of, and show the line of the user.
+fn status_line(theirs: Option<&str>) -> ExitCode {
+    let mut input = Vec::new();
+    if std::io::stdin()
+        .take(1 << 20)
+        .read_to_end(&mut input)
+        .is_err()
+    {
+        return ExitCode::FAILURE;
+    }
+    if let Some(file) = std::env::var_os(status::FILE_VARIABLE) {
+        // A line that could not be kept is no reason to show none.
+        let _ = status::report_limits(file.as_ref(), &String::from_utf8_lossy(&input));
+    }
+    let Some(theirs) = theirs else {
+        return ExitCode::SUCCESS;
+    };
+    let shown = Command::new("sh")
+        .args(["-c", theirs])
+        .stdin(Stdio::piped())
+        .spawn()
+        .and_then(|mut child| {
+            if let Some(mut stdin) = child.stdin.take() {
+                // It may end without reading all of it.
+                let _ = stdin.write_all(&input);
+            }
+            child.wait()
+        });
+    if shown.is_ok_and(|code| code.success()) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
 
 fn main() -> ExitCode {
     let mut arguments = std::env::args().skip(1).peekable();
@@ -30,6 +67,9 @@ fn main() -> ExitCode {
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {
         let words: Vec<String> = arguments.collect();
+        if words.first().is_some_and(|word| word == "statusline") {
+            return status_line(words.get(1).map(String::as_str));
+        }
         let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
             // An agent tells its hooks more on their input; at the end of an agent there is none.
             if !std::io::stdin().is_terminal() {

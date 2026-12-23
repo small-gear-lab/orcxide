@@ -2,17 +2,19 @@
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Roots, find_command};
+use orcxide_core::{AGENTS, Roots, claude_limits, find_command};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use crate::config::{Account, AgentsConfig};
 use crate::saved::Asleep;
-use crate::status::{FILE_VARIABLE, Status, claude_settings, session_file};
+use crate::status::{
+    FILE_VARIABLE, Status, claude_settings, limits_file, session_file, status_line,
+};
 
 /// An agent as it would be started now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -258,6 +260,23 @@ impl Workbench {
         usual.into_iter().chain(accounts).collect()
     }
 
+    /// The settings files that Claude Code reads for a run there, the nearest first.
+    fn claude_settings_files(&self, launch: &Launch, directory: Option<&Path>) -> Vec<PathBuf> {
+        let project = directory.into_iter().flat_map(|directory| {
+            ["settings.local.json", "settings.json"]
+                .map(|name| directory.join(".claude").join(name))
+        });
+        let account = launch
+            .environment
+            .iter()
+            .find(|(name, _)| name == "CLAUDE_CONFIG_DIR")
+            .map(|(_, value)| PathBuf::from(value));
+        let user = account
+            .or_else(|| self.session_roots.as_ref().map(|r| r.claude.clone()))
+            .map(|directory| directory.join("settings.json"));
+        project.chain(user).collect()
+    }
+
     pub(super) fn start_agent(
         &mut self,
         launch: Launch,
@@ -272,6 +291,10 @@ impl Workbench {
             format!("{shell} -l")
         };
         let status = self.new_status_file();
+        let directory = launch
+            .directory
+            .clone()
+            .or_else(|| self.workspace().path.clone());
         let mut arguments: Vec<String> = launch
             .environment
             .iter()
@@ -284,16 +307,17 @@ impl Workbench {
         arguments.push(shell);
         arguments.push(self.hook_program.clone());
         arguments.push(launch.program.to_string_lossy().into_owned());
-        arguments.extend(launch.arguments);
+        arguments.extend(launch.arguments.iter().cloned());
         // Claude Code takes more settings for one run, so that its own files are not touched.
         if launch.id == Some("claude") {
             arguments.push("--settings".to_owned());
-            arguments.push(claude_settings(&self.hook_program));
+            let line = status_line(&self.claude_settings_files(&launch, directory.as_deref()));
+            arguments.push(claude_settings(&self.hook_program, line));
         }
         let beside = self.active_pane();
         let options = SpawnOptions {
             command: Some(("env".to_owned(), arguments)),
-            working_directory: launch.directory.or_else(|| self.workspace().path.clone()),
+            working_directory: directory,
         };
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
@@ -339,6 +363,14 @@ impl Workbench {
         let active = self.active;
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
             for (index, tab) in workspace.tabs.iter_mut().enumerate() {
+                if let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file)
+                    && let Ok(told) = fs::read_to_string(limits_file(file))
+                {
+                    let found = claude_limits(&told);
+                    if !found.is_empty() {
+                        self.limits.insert(agent.clone(), found);
+                    }
+                }
                 let found = tab.status_file.as_deref().and_then(Status::read);
                 let seen = looking && at == active && index == workspace.current;
                 let resting = tab
