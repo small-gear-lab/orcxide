@@ -6,7 +6,7 @@ use std::path::Path;
 use serde_json::json;
 
 use super::usage;
-use crate::github::items::{feedback, list};
+use crate::github::items::{Act, act, feedback, list};
 
 pub fn run(
     here: &Path,
@@ -22,7 +22,7 @@ pub fn run(
                 let list: Vec<_> = items
                     .iter()
                     .map(|i| {
-                        json!({"number": i.number, "title": i.title, "url": i.url, "pull": i.pull, "checks": i.checks.name()})
+                        json!({"number": i.number, "title": i.title, "url": i.url, "kind": i.kind.name(), "checks": i.checks.name()})
                     })
                     .collect();
                 return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
@@ -30,16 +30,23 @@ pub fn run(
             items
                 .iter()
                 .try_for_each(|i| {
-                    let kind = if i.pull { "pr" } else { "issue" };
-                    writeln!(
-                        out,
-                        "{kind}\t{}\t{}\t{}",
-                        i.number,
-                        i.checks.name(),
-                        i.title
-                    )
+                    let (kind, checks) = (i.kind.name(), i.checks.name());
+                    writeln!(out, "{kind}\t{}\t{checks}\t{}", i.number, i.title)
                 })
                 .map_err(|error| error.to_string())
+        }
+        ["approve", number] => {
+            let number = number.parse().map_err(|_| usage())?;
+            act(here, number, Act::Approve)
+        }
+        ["merge", number, ref options @ ..] => {
+            let how = match options {
+                [] => Act::Merge,
+                ["--auto"] => Act::AutoMerge,
+                _ => return Err(usage()),
+            };
+            let number = number.parse().map_err(|_| usage())?;
+            act(here, number, how)
         }
         ["feedback", number] => {
             let number = number.parse().map_err(|_| usage())?;

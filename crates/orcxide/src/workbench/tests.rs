@@ -1232,3 +1232,21 @@ fn what_stands_against_a_pull_request_is_handed_only_to_an_agent(cx: &mut TestAp
             .is_some_and(|s| s.contains("agent"))
     }));
 }
+
+#[gpui_kit::test]
+fn a_pull_request_is_merged_only_on_the_second_press(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let merge = crate::github::items::Act::Merge;
+    view.update_in(cx, |this, window, cx| {
+        this.act_on_pull(3, merge, window, cx);
+    });
+    assert_eq!(
+        view.read_with(cx, |this, _| this.tasks.asked),
+        Some((3, merge))
+    );
+    // Without a repository nothing is told to anyone.
+    view.update_in(cx, |this, window, cx| {
+        this.act_on_pull(3, merge, window, cx);
+    });
+    assert_eq!(view.read_with(cx, |this, _| this.tasks.asked), None);
+}

@@ -96,6 +96,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide orchestration list|show ID|reset ID
   orcxide github list              open pull requests and issues of the repository here, asked with `gh`
   orcxide github feedback NUMBER   failed checks and review comments of a pull request
+  orcxide github approve NUMBER | merge NUMBER [--auto]
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive

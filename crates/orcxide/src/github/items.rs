@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// How the checks of a pull request are, the worst of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,20 +44,37 @@ impl Checks {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Pull,
+    Issue,
+    /// A run of Actions.
+    Run,
+}
+
+impl Kind {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Pull => "pr",
+            Self::Issue => "issue",
+            Self::Run => "run",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
     pub number: u64,
     pub title: String,
     pub url: String,
-    /// A pull request and not an issue.
-    pub pull: bool,
+    pub kind: Kind,
     pub checks: Checks,
 }
 
 impl Item {
     /// What a workspace for it is called.
     pub fn workspace_name(&self) -> String {
-        let kind = if self.pull { "pr" } else { "issue" };
+        let kind = self.kind.name();
         let words: Vec<&str> = self.title.split_whitespace().take(6).collect();
         format!("{kind} {} {}", self.number, words.join(" "))
     }
@@ -75,7 +92,7 @@ fn gh(directory: &Path, args: &[&str]) -> Result<Value, String> {
     serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())
 }
 
-fn parse(list: &Value, pull: bool) -> Vec<Item> {
+fn parse(list: &Value, kind: Kind) -> Vec<Item> {
     list.as_array()
         .into_iter()
         .flatten()
@@ -84,7 +101,7 @@ fn parse(list: &Value, pull: bool) -> Vec<Item> {
                 number: item["number"].as_u64()?,
                 title: item["title"].as_str()?.to_owned(),
                 url: item["url"].as_str()?.to_owned(),
-                pull,
+                kind,
                 checks: Checks::of(&item["statusCheckRollup"]),
             })
         })
@@ -103,9 +120,88 @@ pub fn list(directory: &Path) -> Result<Vec<Item>, String> {
         directory,
         &["issue", "list", "--limit", "50", "--json", fields],
     )?;
-    let mut all = parse(&pulls, true);
-    all.extend(parse(&issues, false));
+    let mut all = parse(&pulls, Kind::Pull);
+    all.extend(parse(&issues, Kind::Issue));
+    let fields = "databaseId,displayTitle,status,conclusion,url";
+    // A repository without Actions has none; that is no reason to show nothing at all.
+    if let Ok(runs) = gh(
+        directory,
+        &["run", "list", "--limit", "10", "--json", fields],
+    ) {
+        all.extend(parse_runs(&runs));
+    }
     Ok(all)
+}
+
+fn parse_runs(list: &Value) -> Vec<Item> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|run| {
+            // What has not ended has no conclusion yet.
+            let conclusion = run["conclusion"].as_str().filter(|c| !c.is_empty());
+            let state = json!({"state": conclusion.map(str::to_uppercase)});
+            Some(Item {
+                number: run["databaseId"].as_u64()?,
+                title: run["displayTitle"].as_str()?.to_owned(),
+                url: run["url"].as_str()?.to_owned(),
+                kind: Kind::Run,
+                checks: Checks::of_one(&state),
+            })
+        })
+        .collect()
+}
+
+/// What is done to a pull request. Each is seen by others and is not taken back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Approve,
+    Merge,
+    /// Merge as soon as what the repository asks for is met.
+    AutoMerge,
+}
+
+impl Act {
+    /// What `gh` is told. `method` is how the repository merges unless told otherwise.
+    fn arguments(self, number: u64, method: &str) -> Vec<String> {
+        let number = number.to_string();
+        let method = match method {
+            "SQUASH" => "--squash",
+            "REBASE" => "--rebase",
+            _ => "--merge",
+        };
+        let words: &[&str] = match self {
+            Self::Approve => &["pr", "review", &number, "--approve"],
+            Self::Merge => &["pr", "merge", &number, method],
+            Self::AutoMerge => &["pr", "merge", &number, method, "--auto"],
+        };
+        words.iter().map(|&w| w.to_owned()).collect()
+    }
+}
+
+pub fn act(directory: &Path, number: u64, act: Act) -> Result<(), String> {
+    let method = if act == Act::Approve {
+        String::new()
+    } else {
+        let said = gh(
+            directory,
+            &["repo", "view", "--json", "viewerDefaultMergeMethod"],
+        )?;
+        said["viewerDefaultMergeMethod"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let output = Command::new("gh")
+        .args(act.arguments(number, &method))
+        .current_dir(directory)
+        .output()
+        .map_err(|error| format!("gh: {error}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
+    }
 }
 
 /// Get the commits of a pull request, and say what a worktree for it starts from.
@@ -212,8 +308,6 @@ pub fn feedback(directory: &Path, number: u64) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]
@@ -225,10 +319,28 @@ mod tests {
             {"number": 2, "title": "b c", "url": "u/2", "statusCheckRollup": [{"state": "SUCCESS"}]},
             {"number": 3, "title": "d", "url": "u/3"},
         ]);
-        let items = parse(&list, true);
+        let items = parse(&list, Kind::Pull);
         let checks: Vec<_> = items.iter().map(|i| i.checks).collect();
         assert_eq!(checks, [Checks::Failed, Checks::Passed, Checks::None]);
         assert_eq!(items[1].workspace_name(), "pr 2 b c");
+    }
+
+    #[test]
+    fn runs_and_acts_on_a_pull_request() {
+        let runs = json!([
+            {"databaseId": 9, "displayTitle": "t", "url": "r/9", "conclusion": "failure"},
+            {"databaseId": 8, "displayTitle": "u", "url": "r/8", "conclusion": ""},
+        ]);
+        let checks: Vec<_> = parse_runs(&runs).iter().map(|i| i.checks).collect();
+        assert_eq!(checks, [Checks::Failed, Checks::Running]);
+        assert_eq!(
+            Act::AutoMerge.arguments(4, "SQUASH"),
+            ["pr", "merge", "4", "--squash", "--auto"]
+        );
+        assert_eq!(
+            Act::Approve.arguments(4, ""),
+            ["pr", "review", "4", "--approve"]
+        );
     }
 
     #[test]

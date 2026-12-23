@@ -215,7 +215,9 @@ the tasks before them are done, waits for them to end or to ask, answers, and pa
 is shown, asked with your `gh`. Each can be opened in the browser or be given a workspace; that of a pull request
 starts from its commits. "Send feedback" writes the failed checks and review comments to a file and puts a line about
 it into the input of the agent in the tab, for you to send. Comments of people without write access are left out.
-`orcxide github list|feedback` does the reading from the command line.
+A pull request can
+be approved, merged or set to merge by itself, each on a second press; runs of Actions are listed too.
+`orcxide github list|feedback|approve|merge` does the same from the command line.
 
 ## Checkpoints
 

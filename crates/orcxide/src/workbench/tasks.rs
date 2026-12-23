@@ -10,7 +10,7 @@ use orcxide_core::NewWorktree;
 
 use super::{Overlay, Workbench};
 use crate::backend::Change;
-use crate::github::items::{Item, feedback, fetch_pull, list};
+use crate::github::items::{Act, Item, Kind, act, feedback, fetch_pull, list};
 
 /// The list that is shown.
 #[derive(Default)]
@@ -18,6 +18,8 @@ pub(super) struct Tasks {
     pub(super) repository: Option<PathBuf>,
     pub(super) items: Vec<Item>,
     pub(super) said: Option<SharedString>,
+    /// What is done when its button is pressed once more.
+    pub(super) asked: Option<(u64, Act)>,
 }
 
 impl Workbench {
@@ -39,6 +41,7 @@ impl Workbench {
             repository: Some(directory.clone()),
             items: Vec::new(),
             said: Some("Asking GitHub…".into()),
+            asked: None,
         };
         let asking = cx.background_spawn({
             let directory = directory.clone();
@@ -79,7 +82,7 @@ impl Workbench {
         };
         let fetching = cx.background_spawn({
             let repository = repository.clone();
-            let (pull, number) = (item.pull, item.number);
+            let (pull, number) = (item.kind == Kind::Pull, item.number);
             async move { pull.then(|| fetch_pull(&repository, number)).transpose() }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -106,6 +109,37 @@ impl Workbench {
                     this.tasks.said = Some(error.into());
                     cx.notify();
                 }
+            });
+        })
+        .detach();
+    }
+
+    /// The first press asks again, the second one does it.
+    pub(super) fn act_on_pull(
+        &mut self,
+        number: u64,
+        how: Act,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.tasks.asked != Some((number, how)) {
+            self.tasks.asked = Some((number, how));
+            cx.notify();
+            return;
+        }
+        self.tasks.asked = None;
+        let Some(directory) = self.tasks.repository.clone() else {
+            return;
+        };
+        self.tasks.said = Some("Telling GitHub…".into());
+        cx.notify();
+        let acting = cx.background_spawn(async move { act(&directory, number, how) });
+        cx.spawn_in(window, async move |this, cx| {
+            let done = acting.await;
+            let _ = this.update(cx, |this, cx| {
+                let said = done.map_or_else(|error| error, |()| "Done".to_owned());
+                this.tasks.said = Some(said.into());
+                cx.notify();
             });
         })
         .detach();
@@ -177,39 +211,12 @@ impl Workbench {
     }
 
     pub(super) fn tasks_view(&self, cx: &Context<Self>) -> AnyElement {
-        let button = |id: (&'static str, usize), label: &'static str| {
-            div().id(id).px_2().cursor_pointer().child(label)
-        };
-        let rows = self.tasks.items.iter().enumerate().map(|(index, item)| {
-            let url = item.url.clone();
-            let number = item.number;
-            let kind = if item.pull { "PR" } else { "Issue" };
-            div()
-                .flex()
-                .gap_3()
-                .whitespace_nowrap()
-                .child(div().opacity(0.6).child(format!("{kind} #{number}")))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(item.title.clone()),
-                )
-                .child(item.checks.name())
-                .child(
-                    button(("task-open", index), "Open")
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
-                )
-                .child(button(("task-work", index), "Workspace").on_click(
-                    cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
-                ))
-                .children(item.pull.then(|| {
-                    button(("task-feedback", index), "Send feedback").on_click(cx.listener(
-                        move |this, _, window, cx| this.send_feedback(number, window, cx),
-                    ))
-                }))
-        });
+        let rows = self
+            .tasks
+            .items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| self.task_row(index, item, cx));
         div()
             .id("tasks")
             .track_focus(&self.overlay_focus)
@@ -229,5 +236,68 @@ impl Workbench {
                     .children(rows),
             )
             .into_any_element()
+    }
+
+    fn task_row(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {
+        let button = |id: (&'static str, usize), label: &'static str| {
+            div().id(id).px_2().cursor_pointer().child(label)
+        };
+        let url = item.url.clone();
+        let number = item.number;
+        let kind = match item.kind {
+            Kind::Pull => "PR",
+            Kind::Issue => "Issue",
+            Kind::Run => "Run",
+        };
+        let pull = item.kind == Kind::Pull;
+        let acts = [
+            (
+                ("task-approve", index),
+                Act::Approve,
+                "Approve",
+                "Approve now?",
+            ),
+            (("task-merge", index), Act::Merge, "Merge", "Merge now?"),
+            (
+                ("task-auto", index),
+                Act::AutoMerge,
+                "Auto-merge",
+                "Auto-merge now?",
+            ),
+        ];
+        div()
+            .flex()
+            .gap_3()
+            .whitespace_nowrap()
+            .child(div().opacity(0.6).child(format!("{kind} #{number}")))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(item.title.clone()),
+            )
+            .child(item.checks.name())
+            .child(button(("task-open", index), "Open").on_click(move |_, _, cx| cx.open_url(&url)))
+            .children((item.kind != Kind::Run).then(|| {
+                button(("task-work", index), "Workspace").on_click(
+                    cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
+                )
+            }))
+            .children(pull.then(|| {
+                button(("task-feedback", index), "Send feedback").on_click(
+                    cx.listener(move |this, _, window, cx| this.send_feedback(number, window, cx)),
+                )
+            }))
+            .children(
+                acts.into_iter()
+                    .filter(|_| pull)
+                    .map(|(id, how, label, again)| {
+                        let asked = self.tasks.asked == Some((number, how));
+                        button(id, if asked { again } else { label }).on_click(cx.listener(
+                            move |this, _, window, cx| this.act_on_pull(number, how, window, cx),
+                        ))
+                    }),
+            )
     }
 }
