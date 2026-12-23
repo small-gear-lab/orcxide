@@ -57,7 +57,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide repo list                the repositories
   orcxide repo add DIRECTORY       list a repository
   orcxide repo forget DIRECTORY    take it off the list; nothing on disk changes
-  orcxide repo import [FILE]       add the repositories that Orca lists (orca-data.json)
+  orcxide repo import [FILE]       add the repositories that Orca lists
 
   orcxide worktree list            the worktrees of the listed repositories
   orcxide worktree create REPOSITORY NAME [--from REF]
@@ -219,7 +219,7 @@ fn repo(
     }
 }
 
-/// Where Orca keeps what it lists, on Linux.
+/// Where Orca keeps what it lists, on Linux: the database of the profile in use, or the file that older versions wrote.
 fn orca_data() -> Result<PathBuf, String> {
     let variable = |name| {
         std::env::var_os(name)
@@ -228,17 +228,48 @@ fn orca_data() -> Result<PathBuf, String> {
     };
     variable("XDG_CONFIG_HOME")
         .or_else(|| variable("HOME").map(|home| home.join(".config")))
-        .map(|config| config.join("orca/orca-data.json"))
+        .map(|config| orca_data_in(&config.join("orca")))
         .ok_or_else(|| "HOME is not set".to_owned())
 }
 
-/// The directories of the repositories on this machine in a data file of Orca.
+fn orca_data_in(orca: &Path) -> PathBuf {
+    let profile = std::fs::read_to_string(orca.join("orca-profile-index.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|index| index["activeProfileId"].as_str().map(str::to_owned));
+    profile
+        .map(|profile| orca.join("profiles").join(profile).join("profile-state.db"))
+        .filter(|database| database.is_file())
+        .unwrap_or_else(|| orca.join("orca-data.json"))
+}
+
+/// The list of repositories in a database of Orca, which is only read.
+fn repositories_of_database(file: &Path) -> Result<serde_json::Value, String> {
+    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
+    let database =
+        rusqlite::Connection::open_with_flags(file, flags).map_err(|error| error.to_string())?;
+    let payload: String = database
+        .query_row(
+            "SELECT payload FROM profile_state_documents WHERE domain = 'repos'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    serde_json::from_str(&payload).map_err(|error| error.to_string())
+}
+
+/// The directories of the repositories on this machine in what Orca keeps.
 fn listed_by_orca(file: &Path) -> Result<Vec<PathBuf>, String> {
     let failed = |error: String| format!("{}: {error}", file.display());
-    let text = std::fs::read_to_string(file).map_err(|error| failed(error.to_string()))?;
-    let data: serde_json::Value =
-        serde_json::from_str(&text).map_err(|error| failed(error.to_string()))?;
-    let repositories = data["repos"]
+    let repositories = if file.extension().is_some_and(|e| e == "db") {
+        repositories_of_database(file).map_err(failed)?
+    } else {
+        let text = std::fs::read_to_string(file).map_err(|error| failed(error.to_string()))?;
+        let data: serde_json::Value =
+            serde_json::from_str(&text).map_err(|error| failed(error.to_string()))?;
+        data["repos"].clone()
+    };
+    let repositories = repositories
         .as_array()
         .ok_or_else(|| failed("there is no list of repositories in it".to_owned()))?;
     Ok(repositories
@@ -434,6 +465,34 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+
+    #[test]
+    fn the_repositories_are_read_from_the_database_of_the_profile_of_orca() {
+        let orca = std::env::temp_dir().join(format!("orcxide-orca-{}", std::process::id()));
+        let profile = orca.join("profiles/local-default");
+        std::fs::create_dir_all(&profile).expect("directory");
+        std::fs::write(
+            orca.join("orca-profile-index.json"),
+            r#"{"activeProfileId":"local-default"}"#,
+        )
+        .expect("write");
+        assert_eq!(orca_data_in(&orca), orca.join("orca-data.json"));
+        let file = profile.join("profile-state.db");
+        let database = rusqlite::Connection::open(&file).expect("database");
+        database
+            .execute_batch(
+                "CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY, payload TEXT);
+                 INSERT INTO profile_state_documents VALUES ('repos', '[
+                     {\"path\":\"/w/demo\",\"kind\":\"git\"},
+                     {\"path\":\"/w/notes\",\"kind\":\"folder\"},
+                     {\"path\":\"/w/far\",\"connectionId\":\"ssh-1\"}]');",
+            )
+            .expect("rows");
+        drop(database);
+        assert_eq!(orca_data_in(&orca), file);
+        assert_eq!(listed_by_orca(&file), Ok(vec![PathBuf::from("/w/demo")]));
+        let _ = std::fs::remove_dir_all(&orca);
+    }
 
     #[test]
     fn a_comment_is_written_on_the_workspace_one_is_in() {
