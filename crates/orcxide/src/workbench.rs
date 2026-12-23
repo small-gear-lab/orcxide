@@ -16,7 +16,7 @@ use orcxide_terminal::{BACKGROUND, FOREGROUND, SpawnOptions};
 
 use crate::backend::Backend;
 use crate::config::FontConfig;
-use crate::config::{AgentsConfig, CleanupConfig, NotificationsConfig};
+use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
@@ -32,6 +32,7 @@ mod chat;
 mod cleanup;
 mod details;
 mod diff;
+mod draft;
 mod explorer;
 mod file_view;
 mod palette;
@@ -187,6 +188,7 @@ pub struct Workbench {
     limits: BTreeMap<String, Vec<Limit>>,
     external_editor: Vec<String>,
     formatters: BTreeMap<String, Vec<String>>,
+    drafts: DraftsConfig,
     /// The file that is open in the window.
     file: Option<file_view::FileView>,
     chat: Option<chat::Chat>,
@@ -255,6 +257,7 @@ impl Workbench {
             limits: BTreeMap::new(),
             external_editor: Vec::new(),
             formatters: BTreeMap::new(),
+            drafts: DraftsConfig::default(),
             file: None,
             chat: None,
             diff: diff::Review::default(),
@@ -545,6 +548,10 @@ impl Workbench {
 
     pub fn set_formatters(&mut self, formatters: BTreeMap<String, Vec<String>>) {
         self.formatters = formatters;
+    }
+
+    pub fn set_drafts(&mut self, drafts: DraftsConfig) {
+        self.drafts = drafts;
     }
 
     pub fn set_external_editor(&mut self, command: Vec<String>) {

@@ -953,6 +953,28 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// With something staged, a draft of its commit message can be had.
+fn check_a_draft(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    // A stand-in writes the draft from what it is handed.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let script = "grep -c added >/dev/null && echo 'Add b'";
+            workbench.set_drafts(crate::config::DraftsConfig {
+                command: ["sh", "-c", script].map(str::to_owned).into(),
+                attribution: "Drafted by an agent".to_owned(),
+                ..crate::config::DraftsConfig::default()
+            });
+            workbench.draft(super::draft::Draft::Commit, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let message = cx.update(|_, cx| view.read(cx).message(cx));
+    assert!(
+        message.starts_with("Add b") && message.ends_with("Drafted by an agent"),
+        "{message:?}"
+    );
+}
+
 #[gpui_kit::test]
 fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -1042,6 +1064,7 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let staged = cx.read_entity(&view, |workbench, _| workbench.diff.source.staged.clone());
     assert_eq!(staged, ["b"]);
+    check_a_draft(&view, cx);
     cx.simulate_keystrokes("ctrl-shift-g");
     assert!(cx.read_entity(&view, |workbench, _| workbench.overlay.is_none()));
     let _ = std::fs::remove_dir_all(&root);

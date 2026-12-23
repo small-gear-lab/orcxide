@@ -18,6 +18,28 @@ pub struct Config {
     pub external_editor: Vec<String>,
     /// By extension: the command that formats a saved file, to which its path is added.
     pub formatters: BTreeMap<String, Vec<String>>,
+    pub drafts: DraftsConfig,
+}
+
+/// How commit messages and pull requests are drafted.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DraftsConfig {
+    /// A program that reads a request and writes the draft; Claude Code or Codex when empty.
+    pub command: Vec<String>,
+    /// What is added at the end of each draft, such as a line that says an agent wrote it. Nothing by default.
+    pub attribution: String,
+    pub recipes: Recipes,
+    /// What differs for one repository, by the path of its primary checkout.
+    pub repositories: BTreeMap<PathBuf, Recipes>,
+}
+
+/// What is asked for, before the change itself.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Recipes {
+    pub commit: Option<String>,
+    pub pull_request: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

@@ -68,6 +68,14 @@ impl Sidebar {
         self.problem = Some(problem.into());
     }
 
+    /// The repository that holds a worktree.
+    pub(super) fn repository_holding(&self, directory: &Path) -> Option<PathBuf> {
+        self.projects
+            .iter()
+            .find(|p| p.worktrees.iter().any(|w| w.path == directory))
+            .map(|p| p.repository.path.clone())
+    }
+
     pub(super) fn worktree_paths(&self) -> Vec<PathBuf> {
         self.projects
             .iter()

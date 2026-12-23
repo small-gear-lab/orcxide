@@ -170,6 +170,17 @@ agent of the workspace in one message.
 The same view stages files, commits or amends, pulls (only when no merge is needed), pushes (never forced) and switches
 or creates branches.
 
+"Draft message" and "Draft PR" ask an agent once (`claude -p`, or else `codex exec`) to write from what is staged or
+what the branch has committed. The draft is yours to edit; nothing is committed or opened by it.
+
+```toml
+[drafts]
+# command = ["claude", "-p", "--model", "haiku"]
+# attribution = "Drafted with an agent"   # nothing is added unless set
+recipes = { commit = "Write a commit message in Japanese for the change below." }
+# repositories."/home/me/project".pull_request = "…"
+```
+
 Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in `$EDITOR` at its line.
 
 Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file in the
