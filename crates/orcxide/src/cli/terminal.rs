@@ -139,7 +139,14 @@ fn wait(client: &Client, id: u64, options: &[&str], out: &mut impl Write) -> Res
             _ => return Err(usage()),
         }
     }
-    let (session, events) = client.attach(id, SIZE).map_err(|error| error.to_string())?;
+    let (session, events) = match client.attach(id, SIZE) {
+        Ok(attached) => attached,
+        // Nothing is left of its screen, but the end that is waited for has come.
+        Err(error) if wanted.is_none() && error.to_string().contains(orcxide_protocol::ENDED) => {
+            return Ok(());
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     loop {
         let mut ended = false;
         while let Ok(event) = events.try_recv() {
@@ -209,6 +216,20 @@ mod tests {
             ask(&["wait", id, "--timeout", "0"]),
             Err("timed out".to_owned())
         );
+        // One whose program ended before it was asked about is over, not unknown.
+        let over = ask(&["create", "--", "true"]).expect("create");
+        let over = over.trim();
+        while ask(&["list"])
+            .expect("list")
+            .lines()
+            .any(|line| line == over)
+        {
+            assert!(Instant::now() < deadline, "it did not end");
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(ask(&["wait", over]), Ok(String::new()));
+        assert!(ask(&["wait", over, "--for", "text"]).is_err());
+        assert!(ask(&["wait", "999"]).is_err());
         ask(&["close", id]).expect("close");
         assert_eq!(ask(&["list"]).expect("list"), "");
         assert!(ask(&["read", id]).is_err());

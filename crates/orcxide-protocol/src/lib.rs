@@ -12,3 +12,6 @@ pub use paths::{RuntimeDirectory, profile, profile_part, runtime_directory};
 
 /// Both sides must speak the same version.
 pub const VERSION: u32 = 6;
+
+/// Why a session cannot be attached to when its program has ended.
+pub const ENDED: &str = "the program of this session has ended";
