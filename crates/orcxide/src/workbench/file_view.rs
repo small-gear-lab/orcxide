@@ -4,7 +4,7 @@ mod aids;
 mod table;
 
 use crate::i18n::{tr, trf};
-use crate::pages;
+use crate::pages::{self, What};
 use crate::requests;
 use crate::vim;
 use std::fs;
@@ -42,7 +42,7 @@ enum Content {
         crlf: bool,
     },
     Image,
-    /// Pictures of the pages of a PDF.
+    /// Pictures that another program made of the file.
     Pages(Vec<PathBuf>),
     /// Why it cannot be shown.
     Other(SharedString),
@@ -62,6 +62,8 @@ pub(super) struct FileView {
     blame: SharedString,
     pub(super) said: Option<SharedString>,
     vim: vim::Vim,
+    /// The picture of a diagram, once it was asked for.
+    diagram: Option<Result<Vec<PathBuf>, String>>,
     /// What the schema of a JSON file finds wrong, and the text that was looked at.
     problems: (String, Vec<String>),
     /// The text as it was a moment ago, and the one that autosave tried last.
@@ -92,7 +94,7 @@ fn is_image(kind: &str) -> bool {
 fn has_preview(kind: &str) -> bool {
     matches!(
         kind,
-        "md" | "markdown" | "html" | "htm" | "ipynb" | "csv" | "tsv"
+        "md" | "markdown" | "html" | "htm" | "ipynb" | "csv" | "tsv" | "mmd" | "mermaid"
     )
 }
 
@@ -215,8 +217,8 @@ impl Workbench {
         let kind = kind(&path);
         let content = if is_image(&kind) {
             Content::Image
-        } else if kind == "pdf" {
-            Self::render_pages(path.clone(), window, cx);
+        } else if let Some(what) = What::of(&kind).filter(|&what| what != What::Diagram) {
+            Self::render_pages(what, path.clone(), window, cx);
             Content::Other(tr("Making the pages…").into())
         } else {
             match read_text(&path) {
@@ -242,6 +244,7 @@ impl Workbench {
             blame: SharedString::default(),
             said: None,
             vim: vim::Vim::default(),
+            diagram: None,
             problems: (String::new(), Vec::new()),
             seen: String::new(),
             tried: String::new(),
@@ -267,23 +270,28 @@ impl Workbench {
     }
 
     /// Make the pictures of a PDF aside, and show them when the file is still the one looked at.
-    fn render_pages(path: PathBuf, window: &Window, cx: &Context<Self>) {
+    fn render_pages(what: What, path: PathBuf, window: &Window, cx: &Context<Self>) {
         let Some(runtime) = orcxide_protocol::runtime_directory() else {
             return;
         };
-        let into = runtime.path().join("pages");
+        let into = pages::next_directory(&runtime.path().join("pages"));
         let making = cx.background_spawn({
             let path = path.clone();
-            async move { pages::render("pdftoppm".as_ref(), &path, &into) }
+            async move { pages::render(what, what.program().as_ref(), &path, &into) }
         });
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(file) = this.file.as_mut().filter(|file| file.path == path) {
-                    file.content = match made {
-                        Ok(pages) => Content::Pages(pages),
-                        Err(why) => Content::Other(why.into()),
-                    };
+                    if what == What::Diagram {
+                        // The text stays, to be edited beside its picture.
+                        file.diagram = Some(made);
+                    } else {
+                        file.content = match made {
+                            Ok(pages) => Content::Pages(pages),
+                            Err(why) => Content::Other(why.into()),
+                        };
+                    }
                     cx.notify();
                 }
             });
@@ -489,6 +497,10 @@ impl Workbench {
                 file.blame = blame(&file.path).into();
             }
             file.look = look;
+            if look == Look::Preview && What::of(&kind(&file.path)) == Some(What::Diagram) {
+                file.diagram = None;
+                Self::render_pages(What::Diagram, file.path.clone(), window, cx);
+            }
         }
         self.focus_active(window, cx);
     }
@@ -535,6 +547,7 @@ impl Workbench {
                     }
                     "html" | "htm" => TextView::html("preview", text),
                     "ipynb" => TextView::markdown("preview", notebook(&text)),
+                    "mmd" | "mermaid" => return Self::diagram(file),
                     _ => TextView::markdown("preview", text),
                 };
                 scrolled().child(shown).into_any_element()
@@ -585,6 +598,21 @@ impl Workbench {
             .flex_col()
             .overflow_hidden()
             .children(rows)
+    }
+
+    /// The picture of a diagram as it was saved last.
+    fn diagram(file: &FileView) -> AnyElement {
+        let shown = div().id("file-body").size_full().overflow_scroll();
+        match &file.diagram {
+            None => shown.child(tr("Making the pages…")),
+            Some(Err(why)) => shown.child(why.clone()),
+            Some(Ok(pictures)) => shown.children(
+                pictures
+                    .iter()
+                    .map(|picture| img(picture.clone()).flex_none()),
+            ),
+        }
+        .into_any_element()
     }
 
     fn look_button(look: Look, name: &'static str, shown: Look, cx: &Context<Self>) -> AnyElement {

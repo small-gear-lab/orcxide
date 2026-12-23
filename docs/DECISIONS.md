@@ -158,10 +158,14 @@ the command line.
 
 ## Viewers of #105
 
-A PDF is shown as pictures of its first 20 pages, made by `pdftoppm` of poppler-utils when it is installed; nothing
-of poppler is linked or shipped. Audio and video would need a media stack in the window, and Mermaid a browser to
-run its JavaScript: these stay with the outside program (↗) until the built-in browser (#162) or a decision to take
-such a dependency.
+What another program can turn into pictures is shown as pictures, when the program is installed; none of it is linked
+or shipped:
+
+- a PDF: its first 20 pages, by `pdftoppm` of poppler-utils;
+- a video: a still of every five seconds of its first minute, and a sound: its wave, by `ffmpeg`;
+- a Mermaid diagram: the file as saved, in the Preview look, by `mmdc` of mermaid-cli.
+
+Sound and video are not played in the window, which would take a media stack; the outside program (↗) plays them.
 
 ## The frame of #202
 
