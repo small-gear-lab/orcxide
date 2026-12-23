@@ -155,3 +155,49 @@ fn links_are_found_in_marked_and_wrapped_text() {
     assert_eq!(session.link_at(at(2, 2, false)), wrapped);
     assert_eq!(session.link_at(at(3, 0, false)), None);
 }
+
+#[test]
+fn the_output_is_handed_on_as_the_process_wrote_it() {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let tap = seen.clone();
+    let options = SpawnOptions {
+        command: Some((
+            "/bin/sh".to_owned(),
+            vec![
+                "-c".to_owned(),
+                "stty -opost; printf 'a\\033[1mb\\n'".to_owned(),
+            ],
+        )),
+        working_directory: None,
+    };
+    let (_session, events) = Session::spawn_with_output(options, SIZE, move |bytes| {
+        tap.lock().expect("lock").extend_from_slice(bytes);
+    })
+    .expect("spawn");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while events.try_recv() != Ok(Event::Exited) {
+        assert!(Instant::now() < deadline, "the process did not end");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(*seen.lock().expect("lock"), b"a\x1b[1mb\n");
+}
+
+#[test]
+fn an_update_that_is_never_finished_is_shown_after_a_while() {
+    let options = SpawnOptions {
+        command: Some((
+            "/bin/sh".to_owned(),
+            vec![
+                "-c".to_owned(),
+                "printf '\\033[?2026hheld'; sleep 30".to_owned(),
+            ],
+        )),
+        working_directory: None,
+    };
+    let (session, _events) = Session::spawn(options, SIZE).expect("spawn");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while session.snapshot().row_text(0) != "held" {
+        assert!(Instant::now() < deadline, "the screen stayed empty");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}

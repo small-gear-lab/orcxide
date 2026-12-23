@@ -13,7 +13,10 @@ publish.workspace = true
 
 [dependencies]
 alacritty_terminal = "0.26.0"
+# The error type of portable-pty.
+anyhow = "1"
 async-channel = "2"
+portable-pty = "0.9"
 
 [lints]
 workspace = true

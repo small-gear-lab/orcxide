@@ -1,25 +1,29 @@
 //! A running process and its terminal.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
-use std::io;
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use alacritty_terminal::Term;
-use alacritty_terminal::event::{Event as TermEvent, EventListener, WindowSize};
-use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
+use alacritty_terminal::event::{Event as TermEvent, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::selection::Selection;
-use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, TermMode};
-use alacritty_terminal::tty;
+use alacritty_terminal::vte::ansi::Processor;
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 use crate::keys::{Modifiers, encode_key};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::search::{self, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::Snapshot;
+
+/// How long the output of a process that ended is waited for, when something else still holds its PTY open.
+const DRAIN: Duration = Duration::from_millis(500);
 
 /// The size of the screen in cells, and of a cell in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,12 +35,12 @@ pub struct Size {
 }
 
 impl Size {
-    const fn window(self) -> WindowSize {
-        WindowSize {
-            num_lines: self.rows,
-            num_cols: self.columns,
-            cell_width: self.cell_width,
-            cell_height: self.cell_height,
+    const fn pty(self) -> PtySize {
+        PtySize {
+            rows: self.rows,
+            cols: self.columns,
+            pixel_width: self.cell_width.saturating_mul(self.columns),
+            pixel_height: self.cell_height.saturating_mul(self.rows),
         }
     }
 }
@@ -79,22 +83,18 @@ pub enum Event {
 #[derive(Clone)]
 struct Listener {
     events: async_channel::Sender<Event>,
-    input: Arc<OnceLock<EventLoopSender>>,
+    input: mpsc::Sender<Vec<u8>>,
 }
 
 impl EventListener for Listener {
     fn send_event(&self, event: TermEvent) {
         let event = match event {
-            TermEvent::Wakeup => Event::Changed,
             TermEvent::Title(title) => Event::Title(title),
             TermEvent::ResetTitle => Event::Title(String::new()),
-            TermEvent::Exit => Event::Exited,
             TermEvent::ClipboardStore(_, text) => Event::Copy(text),
             TermEvent::PtyWrite(reply) => {
-                if let Some(input) = self.input.get() {
-                    // Fails only when the session is ending.
-                    let _ = input.send(Msg::Input(reply.into_bytes().into()));
-                }
+                // Fails only when the session is ending.
+                let _ = self.input.send(reply.into_bytes());
                 return;
             }
             _ => return,
@@ -104,12 +104,127 @@ impl EventListener for Listener {
     }
 }
 
+/// The terminal and the parser that drives it.
+struct Emulator {
+    term: Term<Listener>,
+    parser: Processor,
+}
+
+fn locked(emulator: &Mutex<Emulator>) -> MutexGuard<'_, Emulator> {
+    // A panic while the lock was held leaves a screen that can still be shown.
+    emulator.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// One notice is enough while the last one has not been taken.
+fn changed(events: &async_channel::Sender<Event>) {
+    if events.is_empty() {
+        let _ = events.try_send(Event::Changed);
+    }
+}
+
+/// Feed what the process writes to the emulator, until the PTY closes.
+// The lock is meant to be held while `tap` runs.
+#[allow(clippy::significant_drop_tightening)]
+fn read_output(
+    mut output: Box<dyn Read + Send>,
+    emulator: &Arc<Mutex<Emulator>>,
+    events: &async_channel::Sender<Event>,
+    mut tap: impl FnMut(&[u8]),
+) {
+    let mut buffer = vec![0; 64 * 1024];
+    let mut waiting_for_sync = false;
+    loop {
+        let read = match output.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            // Linux reports the closing of the other side as an error.
+            Err(_) => break,
+        };
+        let deadline = {
+            let mut guard = locked(emulator);
+            let Emulator { term, parser } = &mut *guard;
+            parser.advance(term, &buffer[..read]);
+            // Under the lock, so that whoever holds it sees a screen and output that agree.
+            tap(&buffer[..read]);
+            parser.sync_timeout().sync_timeout()
+        };
+        match deadline {
+            // A program that holds back the screen and then says nothing must not freeze it.
+            Some(deadline) if !waiting_for_sync => {
+                waiting_for_sync = true;
+                end_sync_at(deadline, emulator.clone(), events.clone());
+            }
+            Some(_) => {}
+            None => waiting_for_sync = false,
+        }
+        changed(events);
+    }
+}
+
+// The screen and the parser are one thing behind the lock.
+#[allow(clippy::significant_drop_tightening)]
+fn end_sync_at(
+    deadline: Instant,
+    emulator: Arc<Mutex<Emulator>>,
+    events: async_channel::Sender<Event>,
+) {
+    thread::spawn(move || {
+        thread::sleep(deadline.saturating_duration_since(Instant::now()));
+        let mut guard = locked(&emulator);
+        let Emulator { term, parser } = &mut *guard;
+        if parser
+            .sync_timeout()
+            .sync_timeout()
+            .is_some_and(|end| end <= Instant::now())
+        {
+            parser.stop_sync(term);
+            changed(&events);
+        }
+    });
+}
+
+fn write_input(mut writer: Box<dyn Write + Send>, input: &mpsc::Receiver<Vec<u8>>) {
+    while let Ok(bytes) = input.recv() {
+        // Fails when the process is gone.
+        if writer
+            .write_all(&bytes)
+            .and_then(|()| writer.flush())
+            .is_err()
+        {
+            break;
+        }
+    }
+}
+
+fn command(options: SpawnOptions) -> CommandBuilder {
+    let mut command = match options.command {
+        Some((program, arguments)) => {
+            let mut command = CommandBuilder::new(program);
+            command.args(arguments);
+            command
+        }
+        None => CommandBuilder::new_default_prog(),
+    };
+    if let Some(directory) = options
+        .working_directory
+        .or_else(|| std::env::current_dir().ok())
+    {
+        command.cwd(directory);
+    }
+    command.env("TERM", "xterm-256color");
+    command.env("COLORTERM", "truecolor");
+    command
+}
+
 /// A process in a PTY. Dropping it hangs the process up.
 pub struct Session {
-    term: Arc<FairMutex<Term<Listener>>>,
-    input: EventLoopSender,
+    emulator: Arc<Mutex<Emulator>>,
+    input: mpsc::Sender<Vec<u8>>,
+    master: Box<dyn MasterPty + Send>,
+    killer: Box<dyn ChildKiller + Send + Sync>,
     size: Size,
-    process: u32,
+    process: Option<u32>,
 }
 
 impl Session {
@@ -122,50 +237,74 @@ impl Session {
         options: SpawnOptions,
         size: Size,
     ) -> io::Result<(Self, async_channel::Receiver<Event>)> {
+        Self::spawn_with_output(options, size, |_| {})
+    }
+
+    /// Start the process, and give `tap` each piece of its output, after the screen has taken it.
+    ///
+    /// # Errors
+    ///
+    /// When the PTY cannot be opened or the program cannot be started.
+    pub fn spawn_with_output(
+        options: SpawnOptions,
+        size: Size,
+        tap: impl FnMut(&[u8]) + Send + 'static,
+    ) -> io::Result<(Self, async_channel::Receiver<Event>)> {
+        let failed = |error: anyhow::Error| io::Error::other(format!("{error:#}"));
+        let pair = native_pty_system().openpty(size.pty()).map_err(failed)?;
+        let output = pair.master.try_clone_reader().map_err(failed)?;
+        let writer = pair.master.take_writer().map_err(failed)?;
+        let mut child = pair.slave.spawn_command(command(options)).map_err(failed)?;
+        // Only the process holds its side now, so that the end of the process closes the PTY.
+        drop(pair.slave);
+
         let (events, receiver) = async_channel::unbounded();
+        let (input, typed) = mpsc::channel();
         let listener = Listener {
-            events,
-            input: Arc::default(),
+            events: events.clone(),
+            input: input.clone(),
         };
-        let pty_options = tty::Options {
-            shell: options
-                .command
-                .map(|(program, arguments)| tty::Shell::new(program, arguments)),
-            working_directory: options.working_directory,
-            drain_on_exit: true,
-            env: HashMap::from([
-                ("TERM".to_owned(), "xterm-256color".to_owned()),
-                ("COLORTERM".to_owned(), "truecolor".to_owned()),
-            ]),
-        };
-        let pty = tty::new(&pty_options, size.window(), 0)?;
-        let process = pty.child().id();
-        let term = Arc::new(FairMutex::new(Term::new(
-            Config::default(),
-            &size,
-            listener.clone(),
-        )));
-        let event_loop = EventLoop::new(term.clone(), listener.clone(), pty, true, false)?;
-        let input = event_loop.channel();
-        // Set once, here: it cannot be full.
-        let _ = listener.input.set(input.clone());
-        // The thread ends by itself after `Msg::Shutdown` or the end of the process.
-        drop(event_loop.spawn());
+        let emulator = Arc::new(Mutex::new(Emulator {
+            term: Term::new(Config::default(), &size, listener),
+            parser: Processor::new(),
+        }));
+        let killer = child.clone_killer();
+        let process = child.process_id();
+
+        thread::spawn(move || write_input(writer, &typed));
+        let (drained, all_read) = mpsc::channel::<()>();
+        let shared = emulator.clone();
+        let notices = events.clone();
+        thread::spawn(move || {
+            read_output(output, &shared, &notices, tap);
+            drop(drained);
+        });
+        thread::spawn(move || {
+            let _ = child.wait();
+            let _ = all_read.recv_timeout(DRAIN);
+            let _ = events.try_send(Event::Exited);
+        });
 
         let session = Self {
-            term,
+            emulator,
             input,
+            master: pair.master,
+            killer,
             size,
             process,
         };
         Ok((session, receiver))
     }
 
+    fn with_term<T>(&self, read: impl FnOnce(&mut Term<Listener>) -> T) -> T {
+        read(&mut locked(&self.emulator).term)
+    }
+
     /// Where the program that was started is now, to start another one beside it.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn working_directory(&self) -> Option<PathBuf> {
-        std::fs::read_link(format!("/proc/{}/cwd", self.process)).ok()
+        std::fs::read_link(format!("/proc/{}/cwd", self.process?)).ok()
     }
 
     /// Not known on this platform.
@@ -181,13 +320,11 @@ impl Session {
         if bytes.is_empty() {
             return;
         }
-        {
-            let mut term = self.term.lock();
+        self.with_term(|term| {
             term.selection = None;
             term.scroll_display(Scroll::Bottom);
-        }
-        // Fails only when the process is gone.
-        let _ = self.input.send(Msg::Input(bytes));
+        });
+        self.send(bytes.into_owned());
     }
 
     /// Send pasted text, marked as pasted when the program asked for that.
@@ -206,13 +343,14 @@ impl Session {
             return;
         }
         self.size = size;
-        self.term.lock().resize(size);
-        let _ = self.input.send(Msg::Resize(size.window()));
+        self.with_term(|term| term.resize(size));
+        // Fails only when the process is gone.
+        let _ = self.master.resize(size.pty());
     }
 
     /// Move the view into the history: positive is towards older lines.
     pub fn scroll(&self, lines: i32) {
-        self.term.lock().scroll_display(Scroll::Delta(lines));
+        self.with_term(|term| term.scroll_display(Scroll::Delta(lines)));
     }
 
     /// Move the view by whole screens: positive is towards older lines.
@@ -222,11 +360,11 @@ impl Session {
     }
 
     pub fn scroll_to_oldest(&self) {
-        self.term.lock().scroll_display(Scroll::Top);
+        self.with_term(|term| term.scroll_display(Scroll::Top));
     }
 
     pub fn scroll_to_newest(&self) {
-        self.term.lock().scroll_display(Scroll::Bottom);
+        self.with_term(|term| term.scroll_display(Scroll::Bottom));
     }
 
     /// A full-screen program is shown, which has no history of its own to scroll.
@@ -246,8 +384,7 @@ impl Session {
             return false;
         }
         if let Some(bytes) = mouse::encode(report, mode) {
-            // Fails only when the process is gone.
-            let _ = self.input.send(Msg::Input(bytes.into()));
+            self.send(bytes);
         }
         true
     }
@@ -278,8 +415,7 @@ impl Session {
             let key = if lines > 0 { "up" } else { "down" };
             let application = mode.contains(TermMode::APP_CURSOR);
             if let Some(bytes) = encode_key(key, Modifiers::default(), application) {
-                let bytes = bytes.repeat(steps as usize);
-                let _ = self.input.send(Msg::Input(bytes.into()));
+                self.send(bytes.repeat(steps as usize));
             }
         } else {
             self.scroll(lines);
@@ -290,7 +426,7 @@ impl Session {
     pub fn report_focus(&self, focused: bool) {
         if self.mode().contains(TermMode::FOCUS_IN_OUT) {
             let bytes: &'static [u8] = if focused { b"\x1b[I" } else { b"\x1b[O" };
-            let _ = self.input.send(Msg::Input(bytes.into()));
+            self.send(bytes.to_vec());
         }
     }
 
@@ -302,30 +438,30 @@ impl Session {
 
     /// Start selecting at a cell of the screen, replacing what was selected.
     pub fn start_selection(&self, kind: SelectionKind, position: Position) {
-        let mut term = self.term.lock();
-        let (point, side) = position.in_grid(&term);
-        term.selection = Some(Selection::new(kind.into(), point, side));
+        self.with_term(|term| {
+            let (point, side) = position.in_grid(term);
+            term.selection = Some(Selection::new(kind.into(), point, side));
+        });
     }
 
     /// Move the end of the selection.
     pub fn update_selection(&self, position: Position) {
-        let mut term = self.term.lock();
-        let (point, side) = position.in_grid(&term);
-        if let Some(selection) = &mut term.selection {
-            selection.update(point, side);
-        }
+        self.with_term(|term| {
+            let (point, side) = position.in_grid(term);
+            if let Some(selection) = &mut term.selection {
+                selection.update(point, side);
+            }
+        });
     }
 
     pub fn clear_selection(&self) {
-        self.term.lock().selection = None;
+        self.with_term(|term| term.selection = None);
     }
 
     /// The selected text, when there is some.
     #[must_use]
     pub fn selected_text(&self) -> Option<String> {
-        self.term
-            .lock()
-            .selection_to_string()
+        self.with_term(|term| term.selection_to_string())
             .filter(|text| !text.is_empty())
     }
 
@@ -335,15 +471,16 @@ impl Session {
     /// Returns whether there is such a place.
     #[must_use]
     pub fn search(&self, text: &str, towards: Towards) -> bool {
-        search::select_next(&mut self.term.lock(), text, towards)
+        self.with_term(|term| search::select_next(term, text, towards))
     }
 
     /// The link at a cell: one that the program marked, or an address in the text.
     #[must_use]
     pub fn link_at(&self, position: Position) -> Option<String> {
-        let term = self.term.lock();
-        let (point, _) = position.in_grid(&term);
-        search::link_at(&term, point)
+        self.with_term(|term| {
+            let (point, _) = position.in_grid(term);
+            search::link_at(term, point)
+        })
     }
 
     #[must_use]
@@ -353,16 +490,23 @@ impl Session {
 
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
-        Snapshot::of(&self.term.lock())
+        self.with_term(|term| Snapshot::of(term))
     }
 
     fn mode(&self) -> TermMode {
-        *self.term.lock().mode()
+        self.with_term(|term| *term.mode())
+    }
+
+    /// Bytes for the process, that leave the view where it is.
+    fn send(&self, bytes: Vec<u8>) {
+        // Fails only when the process is gone.
+        let _ = self.input.send(bytes);
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        let _ = self.input.send(Msg::Shutdown);
+        // Fails when the process is gone already.
+        let _ = self.killer.kill();
     }
 }
