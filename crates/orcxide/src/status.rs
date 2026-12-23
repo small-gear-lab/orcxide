@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
 pub const FILE_VARIABLE: &str = "ORCXIDE_STATUS";
@@ -59,6 +59,21 @@ pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
     fs::rename(beside, file)
 }
 
+/// Where the id of the conversation of an agent is kept, beside its status.
+pub fn session_file(file: &Path) -> PathBuf {
+    file.with_extension("session")
+}
+
+/// Keep the id of the conversation from what an agent gives its hooks as JSON.
+pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
+    let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    match value.get("session_id").and_then(serde_json::Value::as_str) {
+        // It becomes an argument of a command.
+        Some(id) if !id.is_empty() && !id.starts_with('-') => fs::write(session_file(file), id),
+        _ => Ok(()),
+    }
+}
+
 /// The settings that make Claude Code report through `program`; they add to the settings of the user.
 pub fn claude_settings(program: &str) -> String {
     let quoted = format!("'{}'", program.replace('\'', r"'\''"));
@@ -94,6 +109,19 @@ mod tests {
         assert!(report(&file, &["dancing".to_owned()]).is_err());
         let _ = fs::remove_file(&file);
         assert_eq!(Status::read(&file), None);
+    }
+
+    #[test]
+    fn the_id_of_the_conversation_is_taken_from_the_input_of_a_hook() {
+        let file = std::env::temp_dir().join(format!("orcxide-hook-{}", std::process::id()));
+        report_session(&file, "{\"session_id\":\"abc\",\"other\":1}").expect("write");
+        report_session(&file, "not json").expect("ignored");
+        report_session(&file, "{\"session_id\":\"--x\"}").expect("ignored");
+        assert_eq!(
+            fs::read_to_string(session_file(&file)).expect("read"),
+            "abc"
+        );
+        let _ = fs::remove_file(session_file(&file));
     }
 
     #[test]

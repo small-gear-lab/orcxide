@@ -762,3 +762,74 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
     wait_for(&view, &expected, cx);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-sleep-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let program = root.join("claude");
+    // Says that it is done, as its hook would, and stays.
+    std::fs::write(
+        &program,
+        "#!/bin/sh\nif [ \"$1\" = --resume ]; then echo \"resumed $2\"; else echo started; fi\nprintf s-1 > \"${ORCXIDE_STATUS}.session\"\necho done > \"$ORCXIDE_STATUS\"\nexec cat\n",
+    )
+    .expect("write");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.hibernate_after = Some(Duration::ZERO);
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let read = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_secs(2));
+        cx.run_until_parked();
+    };
+    let counts = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let workspace = workbench.workspace();
+            (workspace.tabs.len(), workspace.asleep.len())
+        })
+    };
+    wait_for(&view, "started", cx);
+    // Looked at: it stays.
+    read(cx);
+    assert_eq!(counts(cx), (2, 0));
+    cx.simulate_keystrokes("ctrl-shift-[");
+    read(cx);
+    read(cx);
+    assert_eq!(counts(cx), (1, 1));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.hibernate_after = None;
+            workbench.wake(0, window, cx);
+        });
+    });
+    wait_for(&view, "resumed s-1", cx);
+    assert_eq!(counts(cx), (2, 0));
+    let _ = std::fs::remove_dir_all(&root);
+}

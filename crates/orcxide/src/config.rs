@@ -43,6 +43,8 @@ impl Default for NotificationsConfig {
 pub struct AgentsConfig {
     /// What agents may do without asking, unless said otherwise for one.
     pub permissions: Permissions,
+    /// Stop an agent that was done and not looked at for this long, to continue it when asked; never when 0.
+    pub hibernate_after_minutes: u32,
     /// What differs for one agent, by its id.
     pub settings: BTreeMap<String, AgentSettings>,
     /// Commands of the user, offered with the agents.

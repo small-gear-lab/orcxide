@@ -11,6 +11,7 @@ mod terminal_view;
 mod workbench;
 
 use orcxide_core::Places;
+use std::io::{IsTerminal as _, Read as _};
 use std::process::ExitCode;
 
 use gpui_kit::*;
@@ -29,8 +30,20 @@ fn main() -> ExitCode {
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {
         let words: Vec<String> = arguments.collect();
-        let written = std::env::var_os(status::FILE_VARIABLE)
-            .map_or(Ok(()), |file| status::report(file.as_ref(), &words));
+        let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
+            // An agent tells its hooks more on their input; at the end of an agent there is none.
+            if !std::io::stdin().is_terminal() {
+                let mut input = String::new();
+                if std::io::stdin()
+                    .take(1 << 20)
+                    .read_to_string(&mut input)
+                    .is_ok()
+                {
+                    status::report_session(file.as_ref(), &input)?;
+                }
+            }
+            status::report(file.as_ref(), &words)
+        });
         return match written {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

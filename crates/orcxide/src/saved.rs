@@ -6,6 +6,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::layout::{Id, Node};
 
+/// A conversation whose process was stopped, to be continued.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Asleep {
+    pub name: String,
+    pub agent: String,
+    pub session: String,
+    pub directory: Option<PathBuf>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {
     /// A name the tab keeps, rather than the title of its terminal.
@@ -14,6 +23,9 @@ pub struct SavedTab {
     /// Where the agent of the tab reports.
     #[serde(default)]
     pub status_file: Option<PathBuf>,
+    /// The agent of the catalog that runs in the tab.
+    #[serde(default)]
+    pub agent: Option<String>,
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,
@@ -21,6 +33,8 @@ pub struct SavedTab {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedWorkspace {
+    #[serde(default)]
+    pub asleep: Vec<Asleep>,
     pub path: Option<PathBuf>,
     pub tabs: Vec<SavedTab>,
     pub current: usize,

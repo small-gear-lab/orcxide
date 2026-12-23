@@ -276,7 +276,15 @@ impl Workbench {
             }
             Target::File(path) => self.open_file(&path, window, cx),
             Target::Agent(launch) => self.start_agent(launch, window, cx),
-            Target::Session(session) => self.resume(&session, window, cx),
+            Target::Session(session) => {
+                self.resume(
+                    session.agent,
+                    &session.id,
+                    session.directory.clone(),
+                    window,
+                    cx,
+                );
+            }
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }

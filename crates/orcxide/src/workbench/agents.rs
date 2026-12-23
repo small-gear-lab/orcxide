@@ -3,15 +3,16 @@
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Session, find_command};
+use orcxide_core::{AGENTS, find_command};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use crate::config::AgentsConfig;
-use crate::status::{FILE_VARIABLE, Status, claude_settings};
+use crate::saved::Asleep;
+use crate::status::{FILE_VARIABLE, Status, claude_settings, session_file};
 
 /// An agent as it would be started now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +32,8 @@ const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook"
 
 impl Workbench {
     pub fn set_agents(&mut self, agents: AgentsConfig) {
+        self.hibernate_after = (agents.hibernate_after_minutes > 0)
+            .then(|| Duration::from_secs(u64::from(agents.hibernate_after_minutes) * 60));
         self.agents = agents;
     }
 
@@ -78,29 +81,26 @@ impl Workbench {
     /// Continue a past conversation, where it was held.
     pub(super) fn resume(
         &mut self,
-        session: &Session,
+        agent: &str,
+        session: &str,
+        directory: Option<PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        let Some(mut launch) = self
-            .launches()
-            .into_iter()
-            .find(|l| l.id == Some(session.agent))
-        else {
-            self.sidebar
-                .report(format!("{} is not installed", session.agent));
+    ) -> bool {
+        let Some(mut launch) = self.launches().into_iter().find(|l| l.id == Some(agent)) else {
+            self.sidebar.report(format!("{agent} is not installed"));
             cx.notify();
-            return;
+            return false;
         };
-        let resume = if session.agent == "codex" {
+        let resume = if agent == "codex" {
             "resume"
         } else {
             "--resume"
         };
         launch
             .arguments
-            .extend([resume.to_owned(), session.id.clone()]);
-        if let Some(directory) = session.directory.clone().filter(|d| d.is_dir()) {
+            .extend([resume.to_owned(), session.to_owned()]);
+        if let Some(directory) = directory.filter(|d| d.is_dir()) {
             // In the workspace that holds that directory, when one is listed.
             let holder = self
                 .sidebar
@@ -114,6 +114,57 @@ impl Workbench {
             launch.directory = Some(directory);
         }
         self.start_agent(launch, window, cx);
+        true
+    }
+
+    /// Continue a conversation that was put to sleep.
+    pub(super) fn wake(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(asleep) = self.workspace().asleep.get(index).cloned() else {
+            return;
+        };
+        let at = self.active;
+        if self.resume(&asleep.agent, &asleep.session, asleep.directory, window, cx) {
+            self.workspaces[at].asleep.remove(index);
+            self.remember();
+        }
+    }
+
+    /// Stop the agents that are done and were left alone long enough, and keep what continues them.
+    fn hibernate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(after) = self.hibernate_after else {
+            return;
+        };
+        let mut stopped = Vec::new();
+        for (at, workspace) in self.workspaces.iter().enumerate() {
+            for (index, tab) in workspace.tabs.iter().enumerate() {
+                let visible = at == self.active && index == workspace.current;
+                let idle = tab.idle_since.is_some_and(|since| since.elapsed() >= after);
+                // Only a tab that is the agent and nothing else.
+                if visible || !idle || tab.layout.panes().len() != 1 {
+                    continue;
+                }
+                let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file) else {
+                    continue;
+                };
+                let Ok(session) = fs::read_to_string(session_file(file)) else {
+                    continue;
+                };
+                let asleep = Asleep {
+                    name: tab.name.clone().unwrap_or_else(|| agent.clone()),
+                    agent: agent.clone(),
+                    session,
+                    directory: self
+                        .panes
+                        .get(&tab.active)
+                        .and_then(|pane| pane.view.read(cx).working_directory()),
+                };
+                stopped.push((at, tab.active, asleep));
+            }
+        }
+        for (at, pane, asleep) in stopped {
+            self.workspaces[at].asleep.push(asleep);
+            self.close_pane(pane, window, cx);
+        }
     }
 
     pub(super) fn start_agent(
@@ -157,6 +208,7 @@ impl Workbench {
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);
             tab.status_file = status;
+            tab.agent = launch.id.map(str::to_owned);
         }
         self.remember();
     }
@@ -197,12 +249,21 @@ impl Workbench {
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
             for (index, tab) in workspace.tabs.iter_mut().enumerate() {
                 let found = tab.status_file.as_deref().and_then(Status::read);
+                let seen = looking && at == active && index == workspace.current;
+                let resting = tab
+                    .status_file
+                    .as_deref()
+                    .is_some_and(|f| fs::read_to_string(f).is_ok_and(|t| t.trim() == "done"));
+                if seen || !resting {
+                    tab.idle_since = None;
+                } else if tab.idle_since.is_none() {
+                    tab.idle_since = Some(Instant::now());
+                }
                 if found == tab.status {
                     continue;
                 }
                 tab.status = found;
                 changed = true;
-                let seen = looking && at == active && index == workspace.current;
                 if let Some(status) = found
                     && !seen
                 {
@@ -215,6 +276,7 @@ impl Workbench {
         for (agent, path, status) in calls {
             self.call_for(&agent, path.as_deref(), status);
         }
+        self.hibernate(window, cx);
         self.keep_awake();
         if changed {
             cx.notify();

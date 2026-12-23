@@ -127,6 +127,9 @@ keep_awake = true
 Ctrl+Shift+H lists the past sessions of Claude Code and Codex on this machine, finds them by title, directory or what
 was said, and resumes one where it was held.
 
+With `hibernate_after_minutes` under `[agents]`, a Claude Code tab whose agent was done and unseen for that long is
+closed to free memory; `zz` in the tab bar continues the conversation.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -14,7 +15,7 @@ use crate::backend::Backend;
 use crate::config::FontConfig;
 use crate::config::{AgentsConfig, CleanupConfig, NotificationsConfig};
 use crate::layout::{Direction, Id, Node};
-use crate::saved::{Saved, SavedTab, SavedWorkspace};
+use crate::saved::{Asleep, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 use orcxide_core::Roots;
@@ -95,6 +96,10 @@ struct Tab {
     status: Option<Status>,
     /// Its agent wanted the user, who has not looked since.
     unread: bool,
+    /// The agent of the catalog that runs in it.
+    agent: Option<String>,
+    /// Since when its agent is done and nobody looked.
+    idle_since: Option<Instant>,
     /// A name it keeps, rather than the title of its terminal.
     name: Option<String>,
     layout: Node,
@@ -114,6 +119,8 @@ struct Pane {
 /// The tabs of one checkout. The one without a path is for what belongs to no repository.
 struct Workspace {
     path: Option<PathBuf>,
+    /// Conversations that wait to be continued.
+    asleep: Vec<Asleep>,
     tabs: Vec<Tab>,
     current: usize,
 }
@@ -140,6 +147,8 @@ pub struct Workbench {
     hook_program: String,
     /// Where past sessions are read; absent without a home directory.
     session_roots: Option<Roots>,
+    /// How long a done agent is left running unseen.
+    hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
     programs: attention::Programs,
     awake: Option<attention::Awake>,
@@ -171,6 +180,7 @@ impl Workbench {
         let mut this = Self {
             workspaces: vec![Workspace {
                 path: None,
+                asleep: Vec::new(),
                 tabs: Vec::new(),
                 current: 0,
             }],
@@ -193,6 +203,7 @@ impl Workbench {
                 .map_or_else(|| "true".to_owned(), |p| p.to_string_lossy().into_owned()),
             // Tests must not read the conversations of whoever runs them.
             session_roots: Roots::of_user().filter(|_| !cfg!(test)),
+            hibernate_after: None,
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
@@ -298,6 +309,7 @@ impl Workbench {
         }
         self.workspaces.push(Workspace {
             path,
+            asleep: Vec::new(),
             tabs: Vec::new(),
             current: 0,
         });
@@ -330,6 +342,7 @@ impl Workbench {
     fn restore(&mut self, saved: &Saved, window: &mut Window, cx: &mut Context<Self>) {
         for (number, workspace) in saved.workspaces.iter().enumerate() {
             let at = self.workspace_of(workspace.path.clone());
+            self.workspaces[at].asleep.clone_from(&workspace.asleep);
             for (index, tab) in workspace.tabs.iter().enumerate() {
                 let Some(tab) = self.restore_tab(tab, window, cx) else {
                     continue;
@@ -382,6 +395,8 @@ impl Workbench {
             status_file: saved.status_file.clone(),
             status: saved.status_file.as_deref().and_then(Status::read),
             unread: false,
+            agent: None,
+            idle_since: None,
             layout,
             active,
             zoomed: saved.zoomed,
@@ -397,6 +412,7 @@ impl Workbench {
             .iter()
             .map(|workspace| SavedWorkspace {
                 path: workspace.path.clone(),
+                asleep: workspace.asleep.clone(),
                 current: workspace.current,
                 tabs: workspace
                     .tabs
@@ -410,6 +426,7 @@ impl Workbench {
                         Some(SavedTab {
                             title: tab.name.clone(),
                             status_file: tab.status_file.clone(),
+                            agent: tab.agent.clone(),
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
@@ -439,6 +456,8 @@ impl Workbench {
             status_file: None,
             status: None,
             unread: false,
+            agent: None,
+            idle_since: None,
             name: None,
             layout: Node::Pane(pane),
             active: pane,
@@ -659,13 +678,31 @@ impl Workbench {
                         },
                     )))
             });
-        div().flex().text_sm().children(tabs).child(
-            div()
-                .id("new-tab")
-                .px_3()
-                .child("+")
-                .on_click(cx.listener(|this, _, window, cx| this.open_shell_tab(window, cx))),
-        )
+        let asleep = self
+            .workspace()
+            .asleep
+            .iter()
+            .enumerate()
+            .map(|(index, asleep)| {
+                div()
+                    .id(("asleep", index))
+                    .px_3()
+                    .opacity(0.4)
+                    .child(format!("zz {}", asleep.name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.wake(index, window, cx)))
+            });
+        div()
+            .flex()
+            .text_sm()
+            .children(tabs)
+            .children(asleep)
+            .child(
+                div()
+                    .id("new-tab")
+                    .px_3()
+                    .child("+")
+                    .on_click(cx.listener(|this, _, window, cx| this.open_shell_tab(window, cx))),
+            )
     }
 
     fn tree(&self, node: &Node) -> AnyElement {
