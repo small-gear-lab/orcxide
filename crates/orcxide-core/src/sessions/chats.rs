@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use super::databases::{self, open, text};
 use super::{Candidate, Reading, Roots, add, document, each_line, entries, said};
 
 /// The rows with the role of the user that Grok shows as prompts although it made them.
@@ -254,6 +255,8 @@ fn antigravity_sessions(home: &Path, found: &mut Vec<Candidate>) {
         home.join("cache/conversation_metadata.json"),
         home.join("cache/projects.json"),
         home.join("cache/last_conversations.json"),
+        home.join(SUMMARIES),
+        home.join("conversation_summaries.db-wal"),
     ];
     for conversation in entries(&home.join("brain")) {
         let logs = conversation.join(".system_generated/logs");
@@ -303,6 +306,23 @@ pub(super) fn antigravity(file: &Path, reading: &mut Reading) -> Option<()> {
     Some(())
 }
 
+const SUMMARIES: &str = "conversation_summaries.db";
+
+/// The title and the directories that the database of `home` has for a conversation.
+fn antigravity_summary(home: &Path, id: &str) -> (Option<String>, Option<PathBuf>) {
+    let Some(db) = open(&home.join(SUMMARIES)) else {
+        return (None, None);
+    };
+    let sql = "SELECT * FROM conversation_summaries WHERE conversation_id = ?1";
+    let found = databases::query(&db, sql, [id], |row| {
+        let directory = text(row, "workspace_uris")
+            .and_then(|uris| serde_json::from_str(&uris).ok())
+            .and_then(|uris| workspace_of(&uris));
+        Some((text(row, "title"), directory))
+    });
+    found.into_iter().next().unwrap_or_default()
+}
+
 /// Where a conversation ran and how it is named, as the files of `home` say.
 fn antigravity_about(home: &Path, id: &str, reading: &mut Reading) {
     // The history names one directory, or none that can be trusted.
@@ -321,10 +341,14 @@ fn antigravity_about(home: &Path, id: &str, reading: &mut Reading) {
     let summary = metadata
         .get("conversations")
         .and_then(|all| all.get(id)?.get("summary"));
-    reading.named = summary
-        .and_then(|s| s.get("Title")?.as_str())
-        .filter(|title| !title.trim().is_empty())
-        .map(str::to_owned);
+    // The database has what the user renamed it to last.
+    let (title, directory) = antigravity_summary(home, id);
+    reading.named = title.or_else(|| {
+        summary
+            .and_then(|s| s.get("Title")?.as_str())
+            .filter(|title| !title.trim().is_empty())
+            .map(str::to_owned)
+    });
     reading.directory = match told.as_slice() {
         [one] => Some(PathBuf::from(one)),
         [] => {
@@ -349,9 +373,9 @@ fn antigravity_about(home: &Path, id: &str, reading: &mut Reading) {
                     })
             };
             of_last
-                .map(|(path, _)| path.clone())
-                .or_else(of_project)
-                .map(PathBuf::from)
+                .map(|(path, _)| PathBuf::from(path))
+                .or_else(|| of_project().map(PathBuf::from))
+                .or(directory)
                 .or_else(|| workspace_of(summary?.get("WorkspaceURIs")?))
         }
         _ => None,
@@ -359,7 +383,7 @@ fn antigravity_about(home: &Path, id: &str, reading: &mut Reading) {
 }
 
 /// The directory among `file:` addresses: one that is not temporary, if any.
-pub(super) fn workspace_of(addresses: &Value) -> Option<PathBuf> {
+fn workspace_of(addresses: &Value) -> Option<PathBuf> {
     let paths: Vec<PathBuf> = addresses
         .as_array()?
         .iter()
@@ -493,6 +517,25 @@ mod tests {
                 "antigravity a-2 [Chunks] /a b first\nsecond",
             ]
         );
+    }
+
+    #[test]
+    fn a_name_given_in_antigravity_is_read_from_its_database() {
+        let place = Place::new("antigravity-db");
+        place.write(
+            "antigravity/brain/a-3/.system_generated/logs/transcript.jsonl",
+            "{\"source\":\"USER\",\"type\":\"REQUEST\",\"content\":\"Etch\"}\n",
+        );
+        place.write("antigravity/conversation_summaries.db", "");
+        rusqlite::Connection::open(place.path("antigravity/conversation_summaries.db"))
+            .expect("database")
+            .execute_batch(
+                "CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT,
+                    workspace_uris TEXT, parent_conversation_id TEXT);
+                INSERT INTO conversation_summaries VALUES ('a-3', 'Plates', '[\"file:///p\"]', NULL);",
+            )
+            .expect("rows");
+        assert_eq!(told(&place.roots()), ["antigravity a-3 [Plates] /p etch"]);
     }
 
     #[test]

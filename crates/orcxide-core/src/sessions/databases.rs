@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
+use std::hash::{DefaultHasher, Hash, Hasher as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -61,6 +62,22 @@ pub(super) fn number(row: &Row<'_>, column: &str) -> u64 {
         Ok(ValueRef::Integer(number)) => u64::try_from(number).unwrap_or(0),
         _ => 0,
     }
+}
+
+/// Milliseconds of a column of seconds, which may have a fraction.
+pub(super) fn seconds(row: &Row<'_>, column: &str) -> u64 {
+    match row.get_ref(column) {
+        Ok(ValueRef::Real(seconds)) => Duration::try_from_secs_f64(seconds)
+            .map_or(0, |t| u64::try_from(t.as_millis()).unwrap_or(0)),
+        _ => number(row, column).saturating_mul(1000),
+    }
+}
+
+/// A number that differs when what stands for the content of a row does.
+pub(super) fn revision(content: &impl Hash) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    content.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// How many rows of `table` each session has.

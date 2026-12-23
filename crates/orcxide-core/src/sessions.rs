@@ -3,8 +3,10 @@
 mod cache;
 mod chats;
 mod databases;
+mod devin;
 mod documents;
 mod graphs;
+mod hermes;
 mod opencode;
 mod others;
 #[cfg(test)]
@@ -72,6 +74,10 @@ pub struct Roots {
     pub opencode_db: Option<PathBuf>,
     /// The database of `ZCode`.
     pub zcode: PathBuf,
+    /// The directory of the command line of Devin.
+    pub devin: PathBuf,
+    /// The home of Hermes, above its profiles.
+    pub hermes: PathBuf,
 }
 
 impl Roots {
@@ -105,6 +111,8 @@ impl Roots {
             opencode: at("opencode"),
             opencode_db: None,
             zcode: at("zcode/db.sqlite"),
+            devin: at("devin"),
+            hermes: at("hermes"),
         }
     }
 
@@ -124,7 +132,16 @@ impl Roots {
         let opencode_db = std::env::var_os("OPENCODE_DB")
             .filter(|name| !name.is_empty() && name != ":memory:")
             .map(|name| opencode.join(name));
+        let hermes = place("HERMES_HOME", ".hermes");
+        // That of a profile is below the one that holds them all.
+        let hermes = hermes
+            .parent()
+            .filter(|above| above.file_name().is_some_and(|name| name == "profiles"))
+            .and_then(Path::parent)
+            .map_or_else(|| hermes.clone(), Path::to_owned);
         Some(Self {
+            devin: variable("DEVIN_HOME").unwrap_or_else(|| data.join("devin/cli")),
+            hermes,
             opencode,
             opencode_db,
             zcode: home.join(".zcode/cli/db/db.sqlite"),
@@ -477,6 +494,8 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
         "cursor" => chats::cursor(file, &mut reading)?,
         "antigravity" => chats::antigravity(file, &mut reading)?,
         "opencode" | "opencode2" | "zcode" => opencode::read(agent, file, &mut reading)?,
+        "devin" => devin::read(file, &mut reading)?,
+        "hermes" => hermes::read(file, &mut reading)?,
         _ => each_line(file, |value| match agent {
             // Qoder writes its records as Claude Code does.
             "claude" | "qoder" => reading.claude(&value),
@@ -519,6 +538,8 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     chats::find(roots, &mut files);
     let mut databases = Vec::new();
     opencode::find(roots, &mut files, &mut databases);
+    devin::find(&roots.devin, &mut files, &mut databases);
+    hermes::find(&roots.hermes, &mut files, &mut databases);
     files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
     let workers = thread::available_parallelism().map_or(4, NonZero::get);
     let mut known = cache.map_or_default(Cache::read);

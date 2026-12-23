@@ -36,6 +36,11 @@ pub fn resume_arguments(agent: &str, id: &str) -> Vec<String> {
         Some("cline") => after(&["--id"]),
         Some("kiro") => after(&["--resume-id"]),
         Some("rovo") => after(&["--restore"]),
+        // The id says which profile holds the session.
+        Some("hermes") => id.rsplit_once('@').map_or_else(
+            || after(&["--resume"]),
+            |(id, profile)| ["-p", profile, "--resume", id].map(str::to_owned).to_vec(),
+        ),
         Some("antigravity") => after(&["--conversation"]),
         Some("dsh") => after(&["--backend=dsh", "--resume"]),
         Some("omp") => graphs::omp_profile(id).map_or_else(
