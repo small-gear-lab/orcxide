@@ -13,6 +13,7 @@ mod mcp;
 mod saved;
 mod status;
 mod terminal_view;
+mod webhook;
 mod workbench;
 
 use orcxide_core::Places;

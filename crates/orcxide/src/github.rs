@@ -15,6 +15,8 @@ pub enum Trigger {
     Issue,
     PullRequest,
     ChecksFailed,
+    /// Not of GitHub: something on this machine asks for it.
+    Webhook,
 }
 
 impl Trigger {
@@ -23,6 +25,7 @@ impl Trigger {
             "github:issue" => Some(Self::Issue),
             "github:pr" => Some(Self::PullRequest),
             "github:checks-failed" => Some(Self::ChecksFailed),
+            "webhook" => Some(Self::Webhook),
             _ => None,
         }
     }
@@ -32,11 +35,14 @@ impl Trigger {
             Self::Issue => "github:issue",
             Self::PullRequest => "github:pr",
             Self::ChecksFailed => "github:checks-failed",
+            Self::Webhook => "webhook",
         }
     }
 
+    /// What `gh` is asked; nothing for what is not of GitHub.
     const fn question(self) -> &'static [&'static str] {
         match self {
+            Self::Webhook => &[],
             // Pull requests are among the issues here, and each says who its author is to the repository.
             Self::Issue | Self::PullRequest => &[
                 "api",
@@ -102,6 +108,9 @@ pub fn events(trigger: Trigger, answer: &str, anyone: bool) -> Result<Vec<Event>
 
 /// Ask GitHub about the repository at `directory`.
 pub fn ask(trigger: Trigger, directory: &Path, anyone: bool) -> Result<Vec<Event>, String> {
+    if trigger.question().is_empty() {
+        return Ok(Vec::new());
+    }
     let output = Command::new("gh")
         .args(trigger.question())
         .current_dir(directory)

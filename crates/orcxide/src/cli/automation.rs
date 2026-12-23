@@ -1,6 +1,7 @@
 //! `orcxide automation ...`, and the starting of what is due.
 
 use std::io::Write;
+use std::net::TcpListener;
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -14,6 +15,7 @@ use super::agent::{self, Context};
 use super::usage;
 use crate::automations::{Automation, GRACE, Outcome, Run, Schedule, Store, passes};
 use crate::github::{self, Trigger};
+use crate::webhook;
 
 /// How often the daemon looks for what is due.
 const TICK: Duration = Duration::from_secs(20);
@@ -31,9 +33,11 @@ pub fn store() -> Result<Store, String> {
 
 /// What a thread of the daemon does for as long as the daemon lives.
 pub fn schedule() {
+    let mut listening = false;
     let mut tick = 0;
     loop {
         thread::sleep(TICK);
+        listening = listening || listen();
         tick = (tick + 1) % ASK_EVERY;
         let done = store().and_then(|store| {
             run_due(&store)?;
@@ -46,6 +50,39 @@ pub fn schedule() {
             complain(&error);
         }
     }
+}
+
+/// Wait for webhooks, once there is an automation that takes them. Whether it does now.
+fn listen() -> bool {
+    let wanted = store()
+        .and_then(|store| store.automations())
+        .is_ok_and(|all| all.iter().any(|a| a.on == Some(Trigger::Webhook)));
+    if !wanted {
+        return false;
+    }
+    let listener = match TcpListener::bind(("127.0.0.1", webhook::port())) {
+        Ok(listener) => listener,
+        Err(error) => {
+            complain(&format!("webhooks: {error}"));
+            return false;
+        }
+    };
+    thread::spawn(move || {
+        let found = |name: &str| {
+            let all = store().and_then(|store| store.automations()).ok()?;
+            all.into_iter()
+                .find(|a| a.name == name && a.on == Some(Trigger::Webhook))
+        };
+        webhook::serve(&listener, &|name| found(name)?.token, &mut |name| {
+            let done = found(name)
+                .ok_or_else(|| "it is gone".to_owned())
+                .and_then(|automation| run_now(&store()?, &automation));
+            if let Err(error) = done {
+                complain(&format!("{name}: {error}"));
+            }
+        });
+    });
+    true
 }
 
 fn complain(error: &str) {
@@ -146,6 +183,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         since: Timestamp::now().as_second(),
         on: None,
         anyone: false,
+        token: None,
     };
     let mut words = options.iter();
     while let Some(&option) = words.next() {
@@ -174,7 +212,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
 }
 
 fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
-    let automation = described(here, name, options)?;
+    let mut automation = described(here, name, options)?;
     if automation.on.is_none() {
         Schedule::parse(&automation.schedule)?;
     } else if !automation.schedule.is_empty() {
@@ -188,6 +226,16 @@ fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), S
     let agent = automation.agent.split(':').next();
     if !matches!(agent, Some("claude" | "codex")) {
         return Err("automations run claude or codex".to_owned());
+    }
+    if automation.on == Some(Trigger::Webhook) {
+        // It is part of an address.
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err("the name of a webhook is letters, digits, `-` and `_`".to_owned());
+        }
+        automation.token = Some(webhook::token().map_err(|error| error.to_string())?);
     }
     store.change(|all| {
         if all.iter().any(|a| a.name == automation.name) {
@@ -215,9 +263,24 @@ fn act(
             .ok_or_else(|| format!("there is no automation {name:?}"))
     };
     match words[..] {
-        ["add", name, ref options @ ..] => add(store, here, name, options),
+        ["add", name, ref options @ ..] => {
+            add(store, here, name, options)?;
+            let Some(token) = find(name)?.token else {
+                return Ok(());
+            };
+            let port = webhook::port();
+            writeln!(
+                out,
+                "curl -X POST -H 'Authorization: Bearer {token}' http://127.0.0.1:{port}/hooks/{name}"
+            )
+            .map_err(|error| error.to_string())
+        }
         ["list"] => {
-            let all = store.automations()?;
+            let mut all = store.automations()?;
+            // Shown once, when it is made.
+            for automation in &mut all {
+                automation.token = None;
+            }
             if as_json {
                 return writeln!(out, "{}", json!(all)).map_err(|error| error.to_string());
             }
@@ -313,6 +376,18 @@ mod tests {
                 .contains("triage\tgithub:issue\t")
         );
         ask(&["remove", "triage"]).expect("remove");
+        let shown = ask(&["add", "build", "--on", "webhook", "--prompt", "build"]).expect("hook");
+        assert!(shown.contains("/hooks/build"));
+        let mut out = Vec::new();
+        let none = || Err("no daemon here".to_owned());
+        let list = ["list".to_owned()];
+        act(&store, none, Path::new("/"), &list, true, &mut out).expect("json");
+        assert!(
+            String::from_utf8(out)
+                .expect("text")
+                .contains("\"token\":null")
+        );
+        ask(&["remove", "build"]).expect("remove");
         ask(&["remove", "nightly"]).expect("remove");
         assert_eq!(ask(&["list"]).expect("list"), "");
         let _ = std::fs::remove_dir_all(&root);

@@ -4,8 +4,10 @@
 //! command line when asked. Each has a file of its own.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io;
+use std::io::Write as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -125,6 +127,9 @@ pub struct Automation {
     /// Events of people who cannot write to the repository count too.
     #[serde(default)]
     pub anyone: bool,
+    /// The secret that a webhook has to show.
+    #[serde(default)]
+    pub token: Option<String>,
     /// When it was made or last looked at, so that the past is not run.
     pub since: i64,
 }
@@ -181,7 +186,14 @@ impl Store {
     pub fn write(&self, name: &str, value: &impl Serialize) -> Result<(), String> {
         let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
         let next = self.directory.join(format!("{name}.next"));
-        fs::write(&next, text)
+        // It can hold secrets of webhooks: only the user reads it.
+        OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&next)
+            .and_then(|mut file| file.write_all(text.as_bytes()))
             .and_then(|()| fs::rename(&next, self.directory.join(name)))
             .map_err(|error| error.to_string())
     }
@@ -356,6 +368,7 @@ mod tests {
             reuse: false,
             on: None,
             anyone: false,
+            token: None,
             since: MONDAY - 3600,
         };
         store

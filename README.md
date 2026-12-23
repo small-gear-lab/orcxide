@@ -200,6 +200,10 @@ repository, asked every three minutes with `gh`. The agent is given the address,
 people who cannot write to the repository are ignored unless `--anyone` is given; think twice before giving it, as
 whatever they wrote is then read by an agent on your machine.
 
+`--on webhook` prints a `curl` command that starts it. The daemon listens on `127.0.0.1` only (port 47815, or
+`ORCXIDE_WEBHOOK_PORT`) and asks for the secret; what a request carries is not read. How to reach it from elsewhere
+is up to you.
+
 ## Orchestration
 
 With `orcxide orchestration`, an agent that coordinates makes tasks, hands them to Claude Code or Codex workers once
