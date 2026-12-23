@@ -29,6 +29,8 @@ fn codex_turn_ended(words: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     };
     if let Some(file) = std::env::var_os(status::FILE_VARIABLE) {
+        // Which session this is, for the chat view.
+        let _ = status::report_thread(file.as_ref(), payload);
         let _ = status::report(file.as_ref(), &["done".to_owned()]);
     }
     let theirs: Vec<String> = serde_json::from_str(theirs).unwrap_or_default();

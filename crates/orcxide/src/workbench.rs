@@ -26,6 +26,7 @@ mod activity;
 mod agents;
 mod attention;
 mod board;
+mod chat;
 mod cleanup;
 mod details;
 mod palette;
@@ -57,14 +58,15 @@ mod keys {
             OpenFile,
             StartAgent,
             ResumeSession,
-            ShowActivity
+            ShowActivity,
+            ToggleChat
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
-    ResumeSession, ShowActivity, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleSidebar,
-    ZoomPane,
+    ResumeSession, ShowActivity, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
+    ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -91,6 +93,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-a", StartAgent, context),
         KeyBinding::new("ctrl-shift-h", ResumeSession, context),
         KeyBinding::new("ctrl-shift-j", ShowActivity, context),
+        KeyBinding::new("ctrl-shift-m", ToggleChat, context),
     ]);
 }
 
@@ -135,6 +138,7 @@ struct Workspace {
 enum Overlay {
     Board,
     Activity,
+    Chat,
 }
 
 pub struct Workbench {
@@ -161,6 +165,7 @@ pub struct Workbench {
     session_roots: Option<Roots>,
     /// What the agents told of their limits, by agent and account.
     limits: BTreeMap<String, Vec<Limit>>,
+    chat: Option<chat::Chat>,
     /// How long a done agent is left running unseen.
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
@@ -219,6 +224,7 @@ impl Workbench {
             session_roots: Roots::of_user().filter(|_| !cfg!(test)),
             hibernate_after: None,
             limits: BTreeMap::new(),
+            chat: None,
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
@@ -520,7 +526,13 @@ impl Workbench {
     }
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay.is_some() || self.cleanup.is_some() {
+        if let Some(chat) = self
+            .chat
+            .as_ref()
+            .filter(|_| self.overlay == Some(Overlay::Chat))
+        {
+            chat.input.update(cx, |input, cx| input.focus(window, cx));
+        } else if self.overlay.is_some() || self.cleanup.is_some() {
             self.overlay_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
             let view = view.clone();
@@ -830,6 +842,7 @@ impl Render for Workbench {
                 this.focus_active(window, cx);
                 cx.notify();
             }))
+            .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
             .children(self.sidebar(cx))
             .child(
                 div()
@@ -845,6 +858,8 @@ impl Render for Workbench {
                             area.child(self.board(cx))
                         } else if self.overlay == Some(Overlay::Activity) {
                             area.child(self.activity(cx))
+                        } else if self.overlay == Some(Overlay::Chat) {
+                            area.child(self.chat_view())
                         } else {
                             area.children(shown)
                         }

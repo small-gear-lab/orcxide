@@ -52,6 +52,43 @@ pub struct Session {
     pub text: String,
 }
 
+/// One thing said in a conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    pub from_user: bool,
+    pub text: String,
+}
+
+/// How many messages of a conversation are shown.
+const MESSAGES: usize = 200;
+
+/// The file of the session with this id.
+#[must_use]
+pub fn session_file_of(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> {
+    let mut found = Vec::new();
+    if agent == "codex" {
+        transcripts(&roots.codex.join("sessions"), 3, &mut found);
+    } else {
+        transcripts(&roots.claude.join("projects"), 1, &mut found);
+    }
+    found.into_iter().map(|(_, file)| file).find(|file| {
+        // Claude Code names the file after the session, Codex ends the name with it.
+        file.file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|stem| {
+                stem == id || (agent == "codex" && stem.ends_with(&format!("-{id}")))
+            })
+    })
+}
+
+/// What was said in a session, the oldest first, as far as it is shown.
+#[must_use]
+pub fn conversation(agent: &str, file: &Path) -> Vec<Message> {
+    let mut reading = reading_of(agent, file).unwrap_or_default();
+    let extra = reading.messages.len().saturating_sub(MESSAGES);
+    reading.messages.split_off(extra)
+}
+
 /// The `.jsonl` files at most `depth` directories under `directory`, with their times.
 pub fn transcripts(directory: &Path, depth: usize, found: &mut Vec<(u64, PathBuf)>) {
     let Ok(entries) = fs::read_dir(directory) else {
@@ -101,6 +138,7 @@ struct Reading {
     named: Option<String>,
     first: Option<String>,
     text: String,
+    messages: Vec<Message>,
 }
 
 impl Reading {
@@ -109,6 +147,14 @@ impl Reading {
         // What programs put into a conversation comes in tags.
         if message.is_empty() || message.starts_with('<') {
             return;
+        }
+        self.messages.push(Message {
+            from_user: role == "user",
+            text: message.to_owned(),
+        });
+        // Listing many sessions must not keep all they hold.
+        if self.messages.len() >= 2 * MESSAGES {
+            self.messages.drain(..MESSAGES);
         }
         if role == "user" && self.first.is_none() {
             self.first = Some(message.to_owned());
@@ -180,6 +226,10 @@ impl Reading {
 }
 
 fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
+    reading_of(agent, file)?.session(agent, file, modified)
+}
+
+fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
     let mut reading = Reading::default();
     let lines = BufReader::new(fs::File::open(file).ok()?);
     for line in lines.split(b'\n').map_while(Result::ok) {
@@ -192,7 +242,7 @@ fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
             reading.codex(&value);
         }
     }
-    reading.session(agent, file, modified)
+    Some(reading)
 }
 
 /// The sessions that were changed last, the latest first, at most `limit`. Those without anything the user said are
@@ -308,6 +358,16 @@ mod tests {
         );
         assert!(!found[1].text.contains("rules"));
         assert_eq!(sessions(&roots, 1).len(), 1);
+        let file = session_file_of(&roots, "claude", "abc").expect("file");
+        let said = conversation("claude", &file);
+        assert_eq!(said.len(), 2);
+        assert!(said[0].from_user && !said[1].from_user);
+        assert_eq!(said[1].text, "Done: the Cookie");
+        assert_eq!(
+            session_file_of(&roots, "codex", "1"),
+            Some(codex.join("rollout-1.jsonl"))
+        );
+        assert_eq!(session_file_of(&roots, "codex", "2"), None);
         let _ = fs::remove_dir_all(&root);
     }
 }
