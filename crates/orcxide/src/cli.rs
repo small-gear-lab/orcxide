@@ -1,13 +1,160 @@
 //! The commands that are run in a terminal, by a person or an agent.
 
-use std::path::Path;
+mod terminal;
 
-use orcxide_core::{Places, Projects, Status};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::{NewWorktree, Places, Projects, Removal, Status, running, search};
 use orcxide_protocol::{ConnectError, runtime_directory};
+use serde_json::json;
 
-use crate::backend::{Change, Client, Repositories};
+use crate::backend::{Backend, Change, Client, Repositories};
 
-pub const WORKTREE_USAGE: &str = "usage: orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done]";
+/// The words that are commands; anything else is a program to run in the window.
+pub const COMMANDS: [&str; 6] = ["help", "repo", "worktree", "ports", "search", "terminal"];
+
+pub const HELP: &str = "orcxide — work with agents in git worktrees
+
+  orcxide [PROGRAM ARGS...]        open the window, with PROGRAM in its first terminal
+  orcxide help                     this text
+
+  orcxide repo list                the repositories
+  orcxide repo add DIRECTORY       list a repository
+  orcxide repo forget DIRECTORY    take it off the list; nothing on disk changes
+
+  orcxide worktree list            the worktrees of the listed repositories
+  orcxide worktree create REPOSITORY NAME [--from REF]
+  orcxide worktree remove DIRECTORY [--force] [--delete-branch]
+  orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done]
+
+  orcxide ports                    what listens and runs in each worktree
+  orcxide search TEXT              lines of the files here that hold TEXT
+
+  orcxide terminal list                        the terminals of the daemon
+  orcxide terminal create [--cwd DIR] [-- PROGRAM ARGS...]
+  orcxide terminal read ID                     what its screen shows
+  orcxide terminal send ID TEXT [--enter]
+  orcxide terminal wait ID [--for TEXT] [--timeout SECONDS]
+  orcxide terminal close ID
+
+  orcxide daemon [stop|restart]    the process that keeps terminals alive
+
+`list`, `ports` and `search` take --json.
+";
+
+/// Run a command, and write what it answers to `out`.
+pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), String> {
+    let (json, words): (Vec<&String>, Vec<&String>) =
+        words.iter().partition(|word| *word == "--json");
+    let words: Vec<String> = words.into_iter().cloned().collect();
+    let json = !json.is_empty();
+    match words.first().map(String::as_str) {
+        Some("repo") => repo(&repositories()?, here, &words[1..], json, out),
+        Some("worktree") => worktree(&repositories()?, here, &words[1..], json, out),
+        Some("ports") => ports(&repositories()?, json, out),
+        Some("search") => found(here, &words[1..], json, out),
+        Some("terminal") => terminal::run(&Backend::daemon()?, here, &words[1..], json, out),
+        _ => out
+            .write_all(HELP.as_bytes())
+            .map_err(|error| error.to_string()),
+    }
+}
+
+fn usage() -> String {
+    "unknown command: see `orcxide help`".to_owned()
+}
+
+/// A directory as given on the command line.
+fn absolute(here: &Path, directory: &str) -> Result<PathBuf, String> {
+    here.join(directory)
+        .canonicalize()
+        .map_err(|error| format!("{directory}: {error}"))
+}
+
+fn repo(
+    repositories: &Repositories,
+    here: &Path,
+    words: &[String],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    match words[..] {
+        ["list"] => {
+            let found: Vec<_> = repositories
+                .list()
+                .into_iter()
+                .map(|p| p.repository)
+                .collect();
+            if as_json {
+                return writeln!(out, "{}", json!(found)).map_err(|error| error.to_string());
+            }
+            found
+                .iter()
+                .try_for_each(|r| writeln!(out, "{}\t{}", r.name, r.path.display()))
+                .map_err(|error| error.to_string())
+        }
+        ["add", directory] => {
+            let change = Change::Add(absolute(here, directory)?);
+            repositories.change(change).map(drop)
+        }
+        ["forget", directory] => {
+            let change = Change::Forget(absolute(here, directory)?);
+            repositories.change(change).map(drop)
+        }
+        _ => Err(usage()),
+    }
+}
+
+fn ports(repositories: &Repositories, as_json: bool, out: &mut impl Write) -> Result<(), String> {
+    let workspaces: Vec<PathBuf> = repositories
+        .list()
+        .into_iter()
+        .flat_map(|p| p.worktrees.into_iter().map(|w| w.path))
+        .collect();
+    let mut found: Vec<_> = running(&workspaces).into_iter().collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    if as_json {
+        let list: Vec<_> = found
+            .iter()
+            .map(|(path, r)| {
+                json!({"worktree": path, "ports": r.ports, "processes": r.processes, "memory": r.memory})
+            })
+            .collect();
+        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
+    }
+    found
+        .iter()
+        .try_for_each(|(path, r)| {
+            let ports: Vec<String> = r.ports.iter().map(ToString::to_string).collect();
+            writeln!(
+                out,
+                "{}\t{}\t{} processes",
+                path.display(),
+                ports.join(","),
+                r.processes
+            )
+        })
+        .map_err(|error| error.to_string())
+}
+
+fn found(here: &Path, words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {
+    let [query] = words else {
+        return Err(usage());
+    };
+    let hits = search(here, query).map_err(|error| error.to_string())?;
+    if as_json {
+        let list: Vec<_> = hits
+            .iter()
+            .map(|h| json!({"path": h.path, "line": h.line, "text": h.text}))
+            .collect();
+        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
+    }
+    hits.iter()
+        .try_for_each(|h| writeln!(out, "{}:{}: {}", h.path, h.line, h.text))
+        .map_err(|error| error.to_string())
+}
 
 /// The repositories as the window has them: of the daemon when one runs, which keeps them in memory, or else of the
 /// files.
@@ -34,18 +181,77 @@ fn status(word: &str) -> Option<Status> {
     })
 }
 
-/// `orcxide worktree set ...`: write what is said about the workspace that holds `directory`. An empty text takes
-/// back what was said before.
+/// `orcxide worktree ...`.
 pub fn worktree(
     repositories: &Repositories,
-    directory: &Path,
+    here: &Path,
     words: &[String],
+    as_json: bool,
+    out: &mut impl Write,
 ) -> Result<(), String> {
-    let [command, options @ ..] = words else {
-        return Err(WORKTREE_USAGE.to_owned());
-    };
-    if command != "set" || options.is_empty() || options.len() % 2 != 0 {
-        return Err(WORKTREE_USAGE.to_owned());
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    match words[..] {
+        ["list"] => {
+            let projects = repositories.list();
+            if as_json {
+                return writeln!(out, "{}", json!(projects)).map_err(|error| error.to_string());
+            }
+            projects
+                .iter()
+                .flat_map(|p| p.worktrees.iter())
+                .try_for_each(|w| {
+                    let branch = w.branch.as_deref().unwrap_or("-");
+                    writeln!(out, "{}\t{branch}", w.path.display())
+                })
+                .map_err(|error| error.to_string())
+        }
+        ["create", repository, name, ref options @ ..] => {
+            let start = match options {
+                [] => None,
+                ["--from", start] => Some((*start).to_owned()),
+                _ => return Err(usage()),
+            };
+            let wanted = NewWorktree {
+                name: name.to_owned(),
+                start,
+                ..NewWorktree::default()
+            };
+            let repository = absolute(here, repository)?;
+            let made = repositories.change(Change::Create { repository, wanted })?;
+            writeln!(out, "{}", made.display()).map_err(|error| error.to_string())
+        }
+        ["remove", directory, ref options @ ..] => {
+            let mut how = Removal::default();
+            for option in options {
+                match *option {
+                    "--force" => how.force = true,
+                    "--delete-branch" => how.delete_branch = true,
+                    _ => return Err(usage()),
+                }
+            }
+            let path = absolute(here, directory)?;
+            let repository = repositories
+                .list()
+                .into_iter()
+                .find(|p| p.worktrees.iter().any(|w| w.path == path))
+                .map(|p| p.repository.path)
+                .ok_or("this is no worktree of a listed repository")?;
+            let change = Change::Remove {
+                repository,
+                path,
+                how,
+            };
+            repositories.change(change).map(drop)
+        }
+        ["set", ref options @ ..] => set(repositories, here, options),
+        _ => Err(usage()),
+    }
+}
+
+/// Write what is said about the workspace that holds `directory`. An empty text takes back what was said before.
+fn set(repositories: &Repositories, directory: &Path, options: &[&str]) -> Result<(), String> {
+    if options.is_empty() || !options.len().is_multiple_of(2) {
+        return Err(usage());
     }
     let directory = directory
         .canonicalize()
@@ -66,11 +272,11 @@ pub fn worktree(
         .ok_or("this directory is in no workspace of orcxide")?;
     for [option, value] in options.as_chunks::<2>().0 {
         let text = (!value.trim().is_empty()).then(|| value.trim().to_owned());
-        match option.as_str() {
+        match *option {
             "--comment" => details.comment = text,
             "--name" => details.name = text,
-            "--status" => details.status = status(value).ok_or(WORKTREE_USAGE)?,
-            _ => return Err(WORKTREE_USAGE.to_owned()),
+            "--status" => details.status = status(value).ok_or_else(usage)?,
+            _ => return Err(usage()),
         }
     }
     repositories
@@ -107,8 +313,11 @@ mod tests {
 
         let inside = repository.join("inside");
         let set = words(&["set", "--comment", "tests pass", "--status", "in-review"]);
-        worktree(&repositories, &inside, &set).expect("set");
-        worktree(&repositories, &inside, &words(&["set", "--name", "login"])).expect("name");
+        let mut out = Vec::new();
+        let mut run =
+            |here: &Path, list: &[String]| worktree(&repositories, here, list, false, &mut out);
+        run(&inside, &set).expect("set");
+        run(&inside, &words(&["set", "--name", "login"])).expect("name");
         let details = projects.list().remove(0).details;
         let said = details.values().next().expect("details");
         assert_eq!(said.comment.as_deref(), Some("tests pass"));
@@ -117,9 +326,12 @@ mod tests {
             (Some("login"), Status::InReview)
         );
 
-        assert!(worktree(&repositories, &root, &set).is_err());
-        assert!(worktree(&repositories, &inside, &words(&["set", "--status", "soon"])).is_err());
-        assert!(worktree(&repositories, &inside, &words(&["set", "--comment"])).is_err());
+        assert!(run(&root, &set).is_err());
+        assert!(run(&inside, &words(&["set", "--status", "soon"])).is_err());
+        assert!(run(&inside, &words(&["set", "--comment"])).is_err());
+        run(&root, &words(&["create", "repo", "Next thing"])).expect_err("no commit yet");
+        run(&inside, &words(&["list"])).expect("list");
+        assert!(String::from_utf8(out).expect("text").contains("repo"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

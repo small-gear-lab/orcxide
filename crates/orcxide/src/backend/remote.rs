@@ -33,6 +33,7 @@ enum Pending {
     Projects(mpsc::Sender<Vec<Project>>),
     Change(mpsc::Sender<Result<PathBuf, String>>),
     Hooks(mpsc::Sender<Result<Hooks, String>>),
+    Sessions(mpsc::Sender<Vec<SessionId>>),
 }
 
 #[derive(Default)]
@@ -184,6 +185,13 @@ impl Client {
         Ok(opened)
     }
 
+    /// The sessions that run. The daemon answers in order, so what was sent before has arrived too.
+    pub fn sessions(&self) -> io::Result<Vec<SessionId>> {
+        self.ask(ANSWER, Pending::Sessions, |request| ClientMessage::List {
+            request,
+        })
+    }
+
     pub fn layout(&self) -> io::Result<Option<String>> {
         self.ask(ANSWER, Pending::Layout, |request| {
             ClientMessage::GetLayout { request }
@@ -324,6 +332,11 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
                 feeder.exited();
             }
         }
-        ServerMessage::Hello { .. } | ServerMessage::Sessions { .. } => {}
+        ServerMessage::Sessions { request, sessions } => {
+            if let Some(Pending::Sessions(answer)) = waiting.requests.remove(&request) {
+                let _ = answer.send(sessions.iter().map(|s| s.session).collect());
+            }
+        }
+        ServerMessage::Hello { .. } => {}
     }
 }

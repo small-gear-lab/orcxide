@@ -81,25 +81,32 @@ fn status_line(theirs: Option<&str>) -> ExitCode {
     }
 }
 
+/// A command of the command line, instead of the window.
+fn command(words: &[String]) -> ExitCode {
+    let mut out = std::io::stdout().lock();
+    let done = std::env::current_dir()
+        .map_err(|error| error.to_string())
+        .and_then(|here| cli::run(words, &here, &mut out));
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("orcxide: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let mut arguments = std::env::args().skip(1).peekable();
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
         return daemon::command(arguments.next().as_deref());
     }
-    if arguments.next_if(|first| first == "worktree").is_some() {
-        let words: Vec<String> = arguments.collect();
-        let done = cli::repositories().and_then(|repositories| {
-            let here = std::env::current_dir().map_err(|error| error.to_string())?;
-            cli::worktree(&repositories, &here, &words)
-        });
-        return match done {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("orcxide: {error}");
-                ExitCode::FAILURE
-            }
-        };
+    if arguments
+        .peek()
+        .is_some_and(|first| cli::COMMANDS.contains(&first.as_str()) || first == "--help")
+    {
+        return command(&arguments.collect::<Vec<_>>());
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {

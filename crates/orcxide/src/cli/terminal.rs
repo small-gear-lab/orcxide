@@ -1,0 +1,222 @@
+//! `orcxide terminal ...`: the terminals that the daemon keeps, for scripts and agents.
+
+use std::io::Write;
+use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use orcxide_terminal::{Event, Session, Size, SpawnOptions};
+use serde_json::json;
+
+use super::usage;
+use crate::backend::Client;
+
+/// The size of a terminal that no window shows.
+const SIZE: Size = Size {
+    columns: 120,
+    rows: 40,
+    cell_width: 8,
+    cell_height: 19,
+};
+
+/// The rows of the screen, without the empty ones at its end.
+fn screen(session: &Session) -> String {
+    let snapshot = session.snapshot();
+    let rows: Vec<String> = (0..session.size().rows)
+        .map(|row| snapshot.row_text(row))
+        .collect();
+    rows.join("\n").trim_end().to_owned()
+}
+
+fn number(word: &str) -> Result<u64, String> {
+    word.parse()
+        .map_err(|_| format!("{word:?} is not the number of a terminal"))
+}
+
+pub fn run(
+    client: &Client,
+    here: &Path,
+    words: &[String],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    match words[..] {
+        ["list"] => {
+            let sessions = client.sessions().map_err(|error| error.to_string())?;
+            if as_json {
+                return writeln!(out, "{}", json!(sessions)).map_err(|error| error.to_string());
+            }
+            sessions
+                .iter()
+                .try_for_each(|id| writeln!(out, "{id}"))
+                .map_err(|error| error.to_string())
+        }
+        ["create", ref options @ ..] => create(client, here, options, out),
+        ["read", id] => {
+            let (session, _events) = client
+                .attach(number(id)?, SIZE)
+                .map_err(|error| error.to_string())?;
+            writeln!(out, "{}", screen(&session)).map_err(|error| error.to_string())
+        }
+        ["send", id, message, ref options @ ..] => {
+            let enter = match options {
+                [] => false,
+                ["--enter"] => true,
+                _ => return Err(usage()),
+            };
+            let (session, _events) = client
+                .attach(number(id)?, SIZE)
+                .map_err(|error| error.to_string())?;
+            session.paste(message);
+            if enter {
+                session.input(&b"\r"[..]);
+            }
+            // Answered after the input has arrived, so that it is not lost when this process ends.
+            client
+                .sessions()
+                .map(drop)
+                .map_err(|error| error.to_string())
+        }
+        ["wait", id, ref options @ ..] => wait(client, number(id)?, options, out),
+        ["close", id] => {
+            let (mut session, _events) = client
+                .attach(number(id)?, SIZE)
+                .map_err(|error| error.to_string())?;
+            session.close();
+            client
+                .sessions()
+                .map(drop)
+                .map_err(|error| error.to_string())
+        }
+        _ => Err(usage()),
+    }
+}
+
+fn create(
+    client: &Client,
+    here: &Path,
+    options: &[&str],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let (directory, program) = match options {
+        ["--cwd", directory, rest @ ..] => (here.join(directory), rest),
+        rest => (here.to_owned(), rest),
+    };
+    let command = match program {
+        [] => None,
+        ["--", program, arguments @ ..] => Some((
+            (*program).to_owned(),
+            arguments.iter().map(|&a| a.to_owned()).collect(),
+        )),
+        _ => return Err(usage()),
+    };
+    let options = SpawnOptions {
+        command,
+        working_directory: Some(directory),
+    };
+    let (_, id) = client
+        .spawn(options, None, SIZE)
+        .map_err(|error| error.to_string())?;
+    writeln!(out, "{id}").map_err(|error| error.to_string())
+}
+
+/// Wait until the program ends, or until its screen shows a text, and print the screen.
+fn wait(client: &Client, id: u64, options: &[&str], out: &mut impl Write) -> Result<(), String> {
+    let mut wanted = None;
+    let mut limit = None;
+    let (pairs, rest) = options.as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err(usage());
+    }
+    for [option, value] in pairs {
+        match *option {
+            "--for" => wanted = Some(*value),
+            "--timeout" => {
+                let seconds = value.parse().map_err(|_| usage())?;
+                limit = Some(Instant::now() + Duration::from_secs(seconds));
+            }
+            _ => return Err(usage()),
+        }
+    }
+    let (session, events) = client.attach(id, SIZE).map_err(|error| error.to_string())?;
+    loop {
+        let mut ended = false;
+        while let Ok(event) = events.try_recv() {
+            match event {
+                Event::Exited => ended = true,
+                Event::Lost => return Err("the daemon is gone".to_owned()),
+                _ => {}
+            }
+        }
+        let shown = screen(&session);
+        let found = wanted.is_some_and(|w| shown.contains(w));
+        if found || (ended && wanted.is_none()) {
+            return writeln!(out, "{shown}").map_err(|error| error.to_string());
+        }
+        if ended {
+            return Err("the program ended without showing the text".to_owned());
+        }
+        if limit.is_some_and(|limit| Instant::now() > limit) {
+            return Err("timed out".to_owned());
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use orcxide_core::Places;
+    use orcxide_protocol::{ConnectError, RuntimeDirectory};
+
+    use super::*;
+
+    #[test]
+    fn a_script_runs_a_program_in_a_terminal_of_the_daemon() {
+        let path = std::env::temp_dir().join(format!("orcxide-term-{}", std::process::id()));
+        let directory = RuntimeDirectory::new(path.clone());
+        let places = Places {
+            registry: path.join("registry.json"),
+            worktrees: path.join("worktrees"),
+        };
+        let served = directory.clone();
+        let daemon = thread::spawn(move || orcxide_daemon::serve(&served, places));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let client = loop {
+            match Client::connect(&directory) {
+                Ok(client) => break client,
+                Err(ConnectError::Absent(_)) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let ask = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|&w| w.to_owned()).collect();
+            let mut out = Vec::new();
+            run(&client, Path::new("/"), &words, false, &mut out)
+                .map(|()| String::from_utf8(out).expect("text"))
+        };
+        let script = "read line; echo \"heard $line\"; read line";
+        let id = ask(&["create", "--", "sh", "-c", script]).expect("create");
+        let id = id.trim();
+        assert_eq!(ask(&["list"]).expect("list").trim(), id);
+        ask(&["send", id, "hello", "--enter"]).expect("send");
+        let shown = ask(&["wait", id, "--for", "heard hello", "--timeout", "10"]).expect("wait");
+        assert!(shown.contains("heard hello"));
+        assert!(ask(&["read", id]).expect("read").contains("heard hello"));
+        assert_eq!(
+            ask(&["wait", id, "--timeout", "0"]),
+            Err("timed out".to_owned())
+        );
+        ask(&["close", id]).expect("close");
+        assert_eq!(ask(&["list"]).expect("list"), "");
+        assert!(ask(&["read", id]).is_err());
+
+        let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+        let stop = orcxide_protocol::Frame::message(&orcxide_protocol::ClientMessage::Stop);
+        orcxide_protocol::write_frame(&mut stream, &stop).expect("stop");
+        daemon.join().expect("thread").expect("serve");
+        let _ = std::fs::remove_dir_all(&path);
+    }
+}

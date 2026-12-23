@@ -156,6 +156,11 @@ Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, r
 types into its terminal. Questions about permissions are answered in the terminal. A Codex conversation appears after
 its first turn.
 
+## Command line
+
+`orcxide help` lists the commands: repositories and worktrees, ports, text search, and the terminals of the daemon
+(create, send, read, wait, close), for scripts and agents. `list`, `ports` and `search` take `--json`.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.

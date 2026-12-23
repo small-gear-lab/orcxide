@@ -2,6 +2,8 @@
 
 use std::io::Write as _;
 use std::process::ExitCode;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use orcxide_core::Places;
 use orcxide_protocol::{
@@ -25,7 +27,10 @@ pub fn command(action: Option<&str>) -> ExitCode {
                 }
             }),
         Some("stop") => stop(&directory),
-        Some(other) => Err(format!("unknown daemon command {other:?}: expected `stop`")),
+        Some("restart") => restart(&directory),
+        Some(other) => Err(format!(
+            "unknown daemon command {other:?}: expected `stop` or `restart`"
+        )),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -35,6 +40,19 @@ pub fn command(action: Option<&str>) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Stop the daemon, which ends every session, and start a new one.
+fn restart(directory: &RuntimeDirectory) -> Result<(), String> {
+    stop(directory)?;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !matches!(connect(directory), Err(ConnectError::Absent(_))) {
+        if Instant::now() > deadline {
+            return Err("the daemon did not stop".to_owned());
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    crate::backend::Backend::daemon().map(drop)
 }
 
 fn stop(directory: &RuntimeDirectory) -> Result<(), String> {

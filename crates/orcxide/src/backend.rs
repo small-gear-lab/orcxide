@@ -168,7 +168,8 @@ impl Backend {
         }
     }
 
-    fn daemon() -> Result<Client, String> {
+    /// The daemon, started when none runs.
+    pub fn daemon() -> Result<Client, String> {
         let directory = runtime_directory().ok_or("there is no directory for the daemon")?;
         match Client::connect(&directory) {
             Err(ConnectError::Absent(_)) => {}
