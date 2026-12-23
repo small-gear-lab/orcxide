@@ -17,6 +17,7 @@ use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
+use orcxide_core::Roots;
 use orcxide_protocol::runtime_directory;
 
 mod agents;
@@ -51,13 +52,14 @@ mod keys {
             ToggleBoard,
             JumpTo,
             OpenFile,
-            StartAgent
+            StartAgent,
+            ResumeSession
         ]
     );
 }
 use keys::{
-    ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab, SplitDown,
-    SplitRight, StartAgent, ToggleBoard, ToggleSidebar, ZoomPane,
+    ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
+    ResumeSession, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -82,6 +84,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-k", JumpTo, context),
         KeyBinding::new("ctrl-shift-p", OpenFile, context),
         KeyBinding::new("ctrl-shift-a", StartAgent, context),
+        KeyBinding::new("ctrl-shift-h", ResumeSession, context),
     ]);
 }
 
@@ -135,6 +138,8 @@ pub struct Workbench {
     status_directory: Option<PathBuf>,
     /// What hooks run to report: orcxide itself.
     hook_program: String,
+    /// Where past sessions are read; absent without a home directory.
+    session_roots: Option<Roots>,
     notifications: NotificationsConfig,
     programs: attention::Programs,
     awake: Option<attention::Awake>,
@@ -186,6 +191,8 @@ impl Workbench {
                 .ok()
                 .filter(|_| !cfg!(test))
                 .map_or_else(|| "true".to_owned(), |p| p.to_string_lossy().into_owned()),
+            // Tests must not read the conversations of whoever runs them.
+            session_roots: Roots::of_user().filter(|_| !cfg!(test)),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
@@ -756,6 +763,9 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &StartAgent, window, cx| {
                 this.open_palette(palette::Kind::Agents, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ResumeSession, window, cx| {
+                this.open_palette(palette::Kind::Sessions, window, cx);
             }))
             .children(self.sidebar(cx))
             .child(

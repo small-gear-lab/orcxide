@@ -1,0 +1,313 @@
+//! The past conversations that agents keep on this machine.
+
+use std::fs;
+use std::io::{BufRead as _, BufReader};
+use std::num::NonZero;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::UNIX_EPOCH;
+
+use serde_json::Value;
+
+/// How much of a conversation is kept for searching, in bytes.
+const TEXT: usize = 64 * 1024;
+const TITLE: usize = 120;
+
+/// Where the agents keep their sessions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Roots {
+    pub claude: PathBuf,
+    pub codex: PathBuf,
+}
+
+impl Roots {
+    /// As the agents themselves decide it.
+    #[must_use]
+    pub fn of_user() -> Option<Self> {
+        let variable = |name| {
+            std::env::var_os(name)
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+        };
+        let home = variable("HOME")?;
+        Some(Self {
+            claude: variable("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude")),
+            codex: variable("CODEX_HOME").unwrap_or_else(|| home.join(".codex")),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Session {
+    /// The id of the agent in the catalog.
+    pub agent: &'static str,
+    pub id: String,
+    /// Where it ran.
+    pub directory: Option<PathBuf>,
+    pub title: String,
+    /// Seconds since 1970 of the last change.
+    pub modified: u64,
+    /// What was said, in lower case, as far as it is kept.
+    pub text: String,
+}
+
+/// The `.jsonl` files at most `depth` directories under `directory`, with their times.
+fn transcripts(directory: &Path, depth: usize, found: &mut Vec<(u64, PathBuf)>) {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if metadata.is_dir() {
+            if depth > 0 {
+                transcripts(&path, depth - 1, found);
+            }
+        } else if path.extension().is_some_and(|e| e == "jsonl") {
+            let modified = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                .map_or(0, |since| since.as_secs());
+            found.push((modified, path));
+        }
+    }
+}
+
+/// The text of a message, whose content is a string or a list of parts.
+fn said(content: &Value) -> String {
+    content.as_str().map_or_else(
+        || {
+            content
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|part| part.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join(" ")
+        },
+        str::to_owned,
+    )
+}
+
+#[derive(Default)]
+struct Reading {
+    id: Option<String>,
+    directory: Option<PathBuf>,
+    /// A title the agent or the user gave.
+    named: Option<String>,
+    first: Option<String>,
+    text: String,
+}
+
+impl Reading {
+    fn hear(&mut self, role: &str, message: &str) {
+        let message = message.trim();
+        // What programs put into a conversation comes in tags.
+        if message.is_empty() || message.starts_with('<') {
+            return;
+        }
+        if role == "user" && self.first.is_none() {
+            self.first = Some(message.to_owned());
+        }
+        if self.text.len() < TEXT {
+            self.text.push_str(&message.to_lowercase());
+            self.text.push('\n');
+        }
+    }
+
+    fn claude(&mut self, line: &Value) {
+        let field = |name| line.get(name).and_then(Value::as_str);
+        let flag = |name| line.get(name).and_then(Value::as_bool) == Some(true);
+        match field("type") {
+            Some("ai-title") => self.named = field("aiTitle").map(str::to_owned),
+            Some("custom-title") => self.named = field("customTitle").map(str::to_owned),
+            Some(role @ ("user" | "assistant")) if !flag("isMeta") && !flag("isSidechain") => {
+                if self.directory.is_none() {
+                    self.directory = field("cwd").map(PathBuf::from);
+                }
+                if let Some(content) = line.pointer("/message/content") {
+                    self.hear(role, &said(content));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn codex(&mut self, line: &Value) {
+        let Some(payload) = line.get("payload") else {
+            return;
+        };
+        let field = |name| payload.get(name).and_then(Value::as_str);
+        match line.get("type").and_then(Value::as_str) {
+            Some("session_meta") => {
+                self.id = field("id").map(str::to_owned);
+                self.directory = field("cwd").map(PathBuf::from);
+            }
+            Some("response_item") if field("type") == Some("message") => {
+                if let (Some(role @ ("user" | "assistant")), Some(content)) =
+                    (field("role"), payload.get("content"))
+                {
+                    self.hear(role, &said(content));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn session(self, agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
+        let id = self
+            .id
+            .or_else(|| file.file_stem()?.to_str().map(str::to_owned))?;
+        // It becomes an argument of a command.
+        if id.starts_with('-') {
+            return None;
+        }
+        let title = self.named.or(self.first)?;
+        let title = title.lines().next()?.chars().take(TITLE).collect();
+        Some(Session {
+            agent,
+            id,
+            directory: self.directory,
+            title,
+            modified,
+            text: self.text,
+        })
+    }
+}
+
+fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
+    let mut reading = Reading::default();
+    let lines = BufReader::new(fs::File::open(file).ok()?);
+    for line in lines.split(b'\n').map_while(Result::ok) {
+        let Ok(value) = serde_json::from_slice::<Value>(&line) else {
+            continue;
+        };
+        if agent == "claude" {
+            reading.claude(&value);
+        } else {
+            reading.codex(&value);
+        }
+    }
+    reading.session(agent, file, modified)
+}
+
+/// The sessions that were changed last, the latest first, at most `limit`. Those without anything the user said are
+/// left out.
+#[must_use]
+pub fn sessions(roots: &Roots, limit: usize) -> Vec<Session> {
+    let mut claude = Vec::new();
+    // One directory for each project; deeper are the files of subagents.
+    transcripts(&roots.claude.join("projects"), 1, &mut claude);
+    let mut codex = Vec::new();
+    // Year, month, day.
+    transcripts(&roots.codex.join("sessions"), 3, &mut codex);
+    let mut files: Vec<(u64, &'static str, PathBuf)> = claude
+        .into_iter()
+        .map(|(modified, file)| (modified, "claude", file))
+        .chain(
+            codex
+                .into_iter()
+                .map(|(modified, file)| (modified, "codex", file)),
+        )
+        .collect();
+    files.sort_by(|a, b| b.cmp(a));
+    let workers = thread::available_parallelism().map_or(4, NonZero::get);
+    let mut found = Vec::new();
+    // In batches, newest first, until there are enough: some files hold nothing the user said.
+    for batch in files.chunks(limit.max(1)) {
+        found.extend(read_all(batch, workers));
+        if found.len() >= limit {
+            break;
+        }
+    }
+    found.truncate(limit);
+    found
+}
+
+/// Read files on several threads, and keep their order.
+fn read_all(files: &[(u64, &'static str, PathBuf)], workers: usize) -> Vec<Session> {
+    let next = AtomicUsize::new(0);
+    let mut read_ones: Vec<(usize, Session)> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers.min(files.len()))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut own = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some((modified, agent, file)) = files.get(at) else {
+                            return own;
+                        };
+                        own.extend(read(agent, file, *modified).map(|session| (at, session)));
+                    }
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().unwrap_or_default())
+            .collect()
+    });
+    read_ones.sort_by_key(|(at, _)| *at);
+    read_ones.into_iter().map(|(_, session)| session).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions_of_both_agents_are_read() {
+        let root = std::env::temp_dir().join(format!("orcxide-sessions-{}", std::process::id()));
+        let roots = Roots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+        };
+        let claude = roots.claude.join("projects/-w");
+        let codex = roots.codex.join("sessions/2026/01/02");
+        fs::create_dir_all(claude.join("abc/subagents")).expect("directory");
+        fs::create_dir_all(&codex).expect("directory");
+        fs::write(
+            claude.join("abc.jsonl"),
+            concat!(
+                "{\"type\":\"user\",\"isMeta\":true,\"message\":{\"content\":\"meta\"}}\n",
+                "{\"type\":\"user\",\"cwd\":\"/w\",\"message\":{\"content\":\"<command>x</command>\"}}\n",
+                "{\"type\":\"user\",\"cwd\":\"/w\",\"message\":{\"content\":\"Fix the Login\\nplease\"}}\n",
+                "not json\n",
+                "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Done: the Cookie\"}]}}\n",
+            ),
+        )
+        .expect("write");
+        fs::write(claude.join("abc/subagents/deep.jsonl"), "{}").expect("write");
+        fs::write(claude.join("empty.jsonl"), "{\"type\":\"mode\"}\n").expect("write");
+        fs::write(
+            codex.join("rollout-1.jsonl"),
+            concat!(
+                "{\"type\":\"session_meta\",\"payload\":{\"id\":\"c-1\",\"cwd\":\"/v\"}}\n",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"developer\",\"content\":[{\"text\":\"rules\"}]}}\n",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"text\":\"Add tests\"}]}}\n",
+            ),
+        )
+        .expect("write");
+
+        let mut found = sessions(&roots, 10);
+        found.sort_by_key(|s| s.agent);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(
+            (found[0].id.as_str(), found[0].title.as_str()),
+            ("abc", "Fix the Login")
+        );
+        assert_eq!(found[0].directory, Some("/w".into()));
+        assert!(found[0].text.contains("cookie") && !found[0].text.contains("meta"));
+        assert_eq!(
+            (found[1].id.as_str(), found[1].title.as_str()),
+            ("c-1", "Add tests")
+        );
+        assert!(!found[1].text.contains("rules"));
+        assert_eq!(sessions(&roots, 1).len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+}

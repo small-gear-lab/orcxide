@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, find_command};
+use orcxide_core::{AGENTS, Session, find_command};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
@@ -16,6 +16,8 @@ use crate::status::{FILE_VARIABLE, Status, claude_settings};
 /// An agent as it would be started now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Launch {
+    /// Where to start it, when not in the workspace that is shown.
+    directory: Option<PathBuf>,
     /// Of the catalog; absent for a command of the user.
     id: Option<&'static str>,
     pub(super) name: String,
@@ -51,6 +53,7 @@ impl Workbench {
                 environment.extend(own.env.iter().map(|(n, v)| (n.clone(), v.clone())));
             }
             Some(Launch {
+                directory: None,
                 id: Some(agent.id),
                 name: agent.name.to_owned(),
                 program,
@@ -61,6 +64,7 @@ impl Workbench {
         let custom = self.agents.custom.iter().filter_map(|custom| {
             let (command, arguments) = custom.command.split_first()?;
             Some(Launch {
+                directory: None,
                 id: None,
                 name: custom.name.clone(),
                 program: find_command(command, &search).unwrap_or_else(|| command.into()),
@@ -69,6 +73,47 @@ impl Workbench {
             })
         });
         known.chain(custom).collect()
+    }
+
+    /// Continue a past conversation, where it was held.
+    pub(super) fn resume(
+        &mut self,
+        session: &Session,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mut launch) = self
+            .launches()
+            .into_iter()
+            .find(|l| l.id == Some(session.agent))
+        else {
+            self.sidebar
+                .report(format!("{} is not installed", session.agent));
+            cx.notify();
+            return;
+        };
+        let resume = if session.agent == "codex" {
+            "resume"
+        } else {
+            "--resume"
+        };
+        launch
+            .arguments
+            .extend([resume.to_owned(), session.id.clone()]);
+        if let Some(directory) = session.directory.clone().filter(|d| d.is_dir()) {
+            // In the workspace that holds that directory, when one is listed.
+            let holder = self
+                .sidebar
+                .worktree_paths()
+                .into_iter()
+                .filter(|path| directory.starts_with(path))
+                .max_by_key(|path| path.as_os_str().len());
+            if let Some(path) = holder {
+                self.show_workspace(Some(path), window, cx);
+            }
+            launch.directory = Some(directory);
+        }
+        self.start_agent(launch, window, cx);
     }
 
     pub(super) fn start_agent(
@@ -106,7 +151,7 @@ impl Workbench {
         let beside = self.active_pane();
         let options = SpawnOptions {
             command: Some(("env".to_owned(), arguments)),
-            working_directory: self.workspace().path.clone(),
+            working_directory: launch.directory.or_else(|| self.workspace().path.clone()),
         };
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {

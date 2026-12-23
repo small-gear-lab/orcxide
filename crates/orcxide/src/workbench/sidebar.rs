@@ -63,6 +63,18 @@ pub(super) struct Sidebar {
 }
 
 impl Sidebar {
+    /// Say what went wrong.
+    pub(super) fn report(&mut self, problem: String) {
+        self.problem = Some(problem.into());
+    }
+
+    pub(super) fn worktree_paths(&self) -> Vec<PathBuf> {
+        self.projects
+            .iter()
+            .flat_map(|project| project.worktrees.iter().map(|w| w.path.clone()))
+            .collect()
+    }
+
     pub(super) fn filter(&self) -> &str {
         &self.filter
     }

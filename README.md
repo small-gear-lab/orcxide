@@ -124,6 +124,9 @@ keep_awake = true
 # sound = "/path/to/sound.oga"
 ```
 
+Ctrl+Shift+H lists the past sessions of Claude Code and Codex on this machine, finds them by title, directory or what
+was said, and resumes one where it was held.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

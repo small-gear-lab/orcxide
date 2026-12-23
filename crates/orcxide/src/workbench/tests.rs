@@ -700,3 +700,65 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-resume-{}", std::process::id()));
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    let lines = format!(
+        "{{\"type\":\"user\",\"cwd\":{0},\"message\":{{\"content\":\"first words\"}}}}\n{{\"type\":\"assistant\",\"message\":{{\"content\":\"about Zebras\"}}}}\n",
+        serde_json::to_string(&root).expect("path")
+    );
+    std::fs::write(project.join("abc-1.jsonl"), lines).expect("write");
+    let program = root.join("claude-bin");
+    std::fs::create_dir_all(&program).expect("directory");
+    std::fs::write(
+        program.join("claude"),
+        "#!/bin/sh\necho \"resumed $1 $2 in $(pwd)\"\n",
+    )
+    .expect("write");
+    std::fs::set_permissions(
+        program.join("claude"),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .expect("mode");
+
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.agent_path = Some(program.clone().into_os_string());
+            workbench.session_roots = Some(orcxide_core::Roots {
+                claude: root.join("claude"),
+                codex: root.join("codex"),
+            });
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-h");
+    cx.run_until_parked();
+    cx.simulate_input("zebras");
+    cx.simulate_keystrokes("enter");
+    let expected = format!("resumed --resume abc-1 in {}", root.display());
+    wait_for(&view, &expected, cx);
+    let _ = std::fs::remove_dir_all(&root);
+}

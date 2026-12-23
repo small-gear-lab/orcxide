@@ -5,11 +5,24 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{files, rank};
+use orcxide_core::{Session, files, rank, sessions};
 use orcxide_terminal::{BACKGROUND, SpawnOptions};
 
 use super::Workbench;
 use super::details::name_of;
+
+/// How many past sessions are listed.
+const SESSIONS: usize = 200;
+
+/// The title, the agent and the directory.
+fn label(session: &Session) -> String {
+    let place = session
+        .directory
+        .as_ref()
+        .and_then(|d| d.file_name())
+        .map_or_default(|name| format!(" — {}", name.to_string_lossy()));
+    format!("{} ({}){place}", session.title, session.agent)
+}
 
 /// How many rows are shown at once.
 const ROWS: usize = 14;
@@ -20,6 +33,7 @@ enum Target {
     Tab { workspace: usize, tab: usize },
     File(PathBuf),
     Agent(super::agents::Launch),
+    Session(Box<Session>),
     NewWorktree { repository: PathBuf, name: String },
 }
 
@@ -28,6 +42,7 @@ pub(super) enum Kind {
     Jump,
     Files,
     Agents,
+    Sessions,
 }
 
 pub(super) struct Palette {
@@ -57,6 +72,7 @@ impl Workbench {
             Kind::Jump => "Jump to a workspace or a tab",
             Kind::Files => "Open a file",
             Kind::Agents => "Start an agent",
+            Kind::Sessions => "Resume a session",
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -67,7 +83,7 @@ impl Workbench {
         input.update(cx, |input, cx| input.focus(window, cx));
         let entries = match kind {
             Kind::Jump => self.places(cx),
-            Kind::Files => Vec::new(),
+            Kind::Files | Kind::Sessions => Vec::new(),
             Kind::Agents => self
                 .launches()
                 .into_iter()
@@ -85,8 +101,10 @@ impl Workbench {
             _events: events,
         });
         self.filter(cx);
-        if kind == Kind::Files {
-            self.read_files(window, cx);
+        match kind {
+            Kind::Files => self.read_files(window, cx),
+            Kind::Sessions => self.read_sessions(window, cx),
+            Kind::Jump | Kind::Agents => {}
         }
     }
 
@@ -161,6 +179,27 @@ impl Workbench {
         .detach();
     }
 
+    fn read_sessions(&self, window: &Window, cx: &Context<Self>) {
+        let Some(roots) = self.session_roots.clone() else {
+            return;
+        };
+        let listing = cx.background_spawn(async move { sessions(&roots, SESSIONS) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = listing.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(palette) = this.palette.as_mut().filter(|p| p.kind == Kind::Sessions) {
+                    palette.labels = found.iter().map(label).collect();
+                    palette.targets = found
+                        .into_iter()
+                        .map(|session| Target::Session(Box::new(session)))
+                        .collect();
+                    this.filter(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     fn filter(&mut self, cx: &mut Context<Self>) {
         // A new worktree can be made in the repository that is shown.
         let repository = self.sidebar.repository_of(self.workspace().path.as_ref());
@@ -168,7 +207,18 @@ impl Workbench {
             return;
         };
         let query = palette.input.read(cx).value().trim().to_owned();
-        palette.shown = rank(&query, &palette.labels)
+        let mut order = rank(&query, &palette.labels);
+        // Sessions are also found by what was said in them, after those found by their title.
+        if palette.kind == Kind::Sessions && !query.is_empty() {
+            let wanted = query.to_lowercase();
+            let said = palette.targets.iter().enumerate().filter(|(at, target)| {
+                !order.contains(at)
+                    && matches!(target, Target::Session(s) if s.text.contains(&wanted))
+            });
+            let said: Vec<usize> = said.map(|(at, _)| at).collect();
+            order.extend(said);
+        }
+        palette.shown = order
             .into_iter()
             .take(100)
             .map(|at| (palette.labels[at].clone(), palette.targets[at].clone()))
@@ -226,6 +276,7 @@ impl Workbench {
             }
             Target::File(path) => self.open_file(&path, window, cx),
             Target::Agent(launch) => self.start_agent(launch, window, cx),
+            Target::Session(session) => self.resume(&session, window, cx),
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }
