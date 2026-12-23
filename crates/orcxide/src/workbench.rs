@@ -33,6 +33,7 @@ mod cleanup;
 mod details;
 mod diff;
 mod explorer;
+mod file_view;
 mod palette;
 mod search;
 mod sidebar;
@@ -107,6 +108,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-s", SearchText, context),
         KeyBinding::new("ctrl-shift-e", ShowFiles, context),
         KeyBinding::new("ctrl-shift-x", OpenExternally, context),
+        // Only there: a terminal must get its Ctrl+S.
+        KeyBinding::new("ctrl-s", file_view::Save, Some(file_view::CONTEXT)),
     ]);
 }
 
@@ -155,6 +158,7 @@ enum Overlay {
     Diff,
     Search,
     Explorer,
+    File,
 }
 
 pub struct Workbench {
@@ -182,6 +186,9 @@ pub struct Workbench {
     /// What the agents told of their limits, by agent and account.
     limits: BTreeMap<String, Vec<Limit>>,
     external_editor: Vec<String>,
+    formatters: BTreeMap<String, Vec<String>>,
+    /// The file that is open in the window.
+    file: Option<file_view::FileView>,
     chat: Option<chat::Chat>,
     diff: diff::Review,
     search: Option<search::Search>,
@@ -247,6 +254,8 @@ impl Workbench {
             hibernate_after: None,
             limits: BTreeMap::new(),
             external_editor: Vec::new(),
+            formatters: BTreeMap::new(),
+            file: None,
             chat: None,
             diff: diff::Review::default(),
             search: None,
@@ -534,6 +543,10 @@ impl Workbench {
             .unwrap_or_else(|| format!("Terminal {}", index + 1))
     }
 
+    pub fn set_formatters(&mut self, formatters: BTreeMap<String, Vec<String>>) {
+        self.formatters = formatters;
+    }
+
     pub fn set_external_editor(&mut self, command: Vec<String>) {
         self.external_editor = command;
     }
@@ -594,6 +607,8 @@ impl Workbench {
             .filter(|_| self.overlay == Some(Overlay::Chat))
         {
             chat.input.update(cx, |input, cx| input.focus(window, cx));
+        } else if self.overlay == Some(Overlay::File) {
+            self.focus_file(window, cx);
         } else if self.overlay == Some(Overlay::Search) {
             self.focus_search(window, cx);
         } else if self.overlay.is_some() || self.cleanup.is_some() {
@@ -847,6 +862,7 @@ impl Workbench {
             Some(Overlay::Chat) => self.chat_view(),
             Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
             Some(Overlay::Search) => self.search_view(cx),
+            Some(Overlay::File) => self.file_view(cx),
             Some(Overlay::Explorer) => self.explorer_view(cx).into_any_element(),
             None => div().size_full().children(terminals).into_any_element(),
         }

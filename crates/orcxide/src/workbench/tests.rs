@@ -1091,11 +1091,34 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.choose_row(0, window, cx));
     });
-    wait_for(&view, "the needle", cx);
-    assert_eq!(
-        cx.read_entity(&view, |workbench, _| workbench.workspace().tabs.len()),
-        3
-    );
+    cx.run_until_parked();
+    let file = root.join("a");
+    let open = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let open = workbench.file.as_ref().expect("a file");
+            (open.path.clone(), open.said.clone())
+        })
+    };
+    assert_eq!(open(cx).0, file);
+    // Typed at the start of the editor, and saved with its key; the formatter then has its say.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            let format = ["sh", "-c", "echo formatted >> \"$1\"", "format"];
+            workbench.set_formatters([(String::new(), format.map(str::to_owned).into())].into());
+        });
+    });
+    cx.simulate_input("new ");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&file).expect("read");
+    assert_eq!(written, "new first\nthe needle\nformatted\n");
+    // What someone else wrote in the meantime is not overwritten.
+    std::fs::write(&file, "theirs\n").expect("write");
+    cx.simulate_input("mine ");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "theirs\n");
+    assert!(open(cx).1.expect("said").starts_with("Changed on disk"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
