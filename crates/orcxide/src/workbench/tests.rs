@@ -1076,5 +1076,16 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
         view.update(cx, |workbench, cx| workbench.open_hit(0, window, cx));
     });
     wait_for(&view, "at line 2", cx);
+    // The same file is found in the tree and opened from there.
+    cx.simulate_keystrokes("ctrl-shift-e");
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.choose_row(0, window, cx));
+    });
+    wait_for(&view, "the needle", cx);
+    assert_eq!(
+        cx.read_entity(&view, |workbench, _| workbench.workspace().tabs.len()),
+        3
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

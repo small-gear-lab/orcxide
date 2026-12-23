@@ -30,6 +30,7 @@ mod chat;
 mod cleanup;
 mod details;
 mod diff;
+mod explorer;
 mod palette;
 mod search;
 mod sidebar;
@@ -63,14 +64,15 @@ mod keys {
             ShowActivity,
             ToggleChat,
             ShowDiff,
-            SearchText
+            SearchText,
+            ShowFiles
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
-    ResumeSession, SearchText, ShowActivity, ShowDiff, SplitDown, SplitRight, StartAgent,
-    ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
+    ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, SplitDown, SplitRight,
+    StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -100,6 +102,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-m", ToggleChat, context),
         KeyBinding::new("ctrl-shift-g", ShowDiff, context),
         KeyBinding::new("ctrl-shift-s", SearchText, context),
+        KeyBinding::new("ctrl-shift-e", ShowFiles, context),
     ]);
 }
 
@@ -147,6 +150,7 @@ enum Overlay {
     Chat,
     Diff,
     Search,
+    Explorer,
 }
 
 pub struct Workbench {
@@ -176,6 +180,7 @@ pub struct Workbench {
     chat: Option<chat::Chat>,
     diff: diff::Review,
     search: Option<search::Search>,
+    explorer: explorer::Explorer,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
     /// How long a done agent is left running unseen.
@@ -239,6 +244,7 @@ impl Workbench {
             chat: None,
             diff: diff::Review::default(),
             search: None,
+            explorer: explorer::Explorer::default(),
             notes: BTreeMap::new(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
@@ -800,6 +806,7 @@ impl Workbench {
             Some(Overlay::Chat) => self.chat_view(),
             Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
             Some(Overlay::Search) => self.search_view(cx),
+            Some(Overlay::Explorer) => self.explorer_view(cx).into_any_element(),
             None => div().size_full().children(terminals).into_any_element(),
         }
     }
@@ -880,6 +887,9 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &ShowDiff, window, cx| this.toggle_diff(window, cx)))
             .on_action(cx.listener(|this, _: &SearchText, window, cx| {
                 this.toggle_search(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowFiles, window, cx| {
+                this.toggle_explorer(window, cx);
             }))
             .children(self.sidebar(cx))
             .child(
