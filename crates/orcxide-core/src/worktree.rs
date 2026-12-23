@@ -88,6 +88,9 @@ pub struct NewWorktree {
     pub start: Option<String>,
     /// The branch to make or to check out; made from the name when absent.
     pub branch: Option<String>,
+    /// Directories to check out, with the files at the root; everything when empty.
+    #[serde(default)]
+    pub sparse: Vec<String>,
 }
 
 /// The name of the work as it can be part of a branch and a directory.
@@ -133,9 +136,25 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
         return Err(Error::Invalid("the path is not UTF-8".to_owned()));
     };
 
+    if let Some(bad) = wanted
+        .sparse
+        .iter()
+        .find(|d| d.starts_with(['-', '/']) || d.split('/').any(|part| part == ".."))
+    {
+        return Err(Error::Invalid(format!(
+            "{bad:?} is not a directory of the repository"
+        )));
+    }
+    // Nothing is checked out before it is known what should be.
+    let checkout: &[&str] = if wanted.sparse.is_empty() {
+        &[]
+    } else {
+        &["--no-checkout"]
+    };
     let exists = format!("refs/heads/{branch}");
     if git::run(repository, &["show-ref", "--verify", "--quiet", &exists]).is_ok() {
-        git::run(repository, &["worktree", "add", "--", path_text, &branch])?;
+        let add = [&["worktree", "add"], checkout, &["--", path_text, &branch]].concat();
+        git::run(repository, &add)?;
     } else {
         let start = match &wanted.start {
             Some(start) => start.clone(),
@@ -149,16 +168,21 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
             let _ = git::run(repository, &["fetch", "--quiet", "origin", "--", name]);
         }
         let add = [
-            "worktree",
-            "add",
-            "--no-track",
-            "-b",
-            &branch,
-            "--",
-            path_text,
-            &start,
-        ];
+            &["worktree", "add", "--no-track", "-b", &branch],
+            checkout,
+            &["--", path_text, &start],
+        ]
+        .concat();
         git::run(repository, &add)?;
+    }
+    if !wanted.sparse.is_empty()
+        && let Err(error) = check_out(&path, &wanted.sparse)
+    {
+        let _ = git::run(
+            repository,
+            &["worktree", "remove", "--force", "--", path_text],
+        );
+        return Err(error);
     }
     // The worktree is made; what could not be carried into it does not undo that.
     for problem in crate::config::carry_over(repository, &path) {
@@ -168,6 +192,15 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
         .into_iter()
         .find(|w| w.branch.as_deref() == Some(branch.as_str()))
         .ok_or_else(|| Error::Invalid("git made no worktree".to_owned()))
+}
+
+/// Fill a worktree with the files at the root and the given directories.
+fn check_out(worktree: &Path, directories: &[String]) -> Result<(), Error> {
+    let mut set = vec!["sparse-checkout", "set", "--cone", "--"];
+    set.extend(directories.iter().map(String::as_str));
+    git::run(worktree, &set)?;
+    git::run(worktree, &["checkout", "--quiet"])?;
+    Ok(())
 }
 
 /// How to remove a worktree.

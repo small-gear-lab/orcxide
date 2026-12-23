@@ -11,4 +11,4 @@ pub use message::{ClientMessage, ServerMessage, SessionId, SessionInfo, Terminal
 pub use paths::{RuntimeDirectory, runtime_directory};
 
 /// Both sides must speak the same version.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;

@@ -189,7 +189,7 @@ impl Workbench {
     ) {
         self.ask(
             Question::Worktree(repository),
-            "Name of the work",
+            "Name of the work (: directories)",
             window,
             cx,
         );
@@ -221,10 +221,7 @@ impl Workbench {
             Question::Repository => Change::Add(expanded(answer)),
             Question::Worktree(repository) => Change::Create {
                 repository: repository.clone(),
-                wanted: NewWorktree {
-                    name: answer.to_owned(),
-                    ..NewWorktree::default()
-                },
+                wanted: wanted(answer),
             },
         };
         let created = match &change {
@@ -808,10 +805,37 @@ impl Workbench {
     }
 }
 
+/// `name`, or `name: directory directory` for a sparse checkout.
+fn wanted(answer: &str) -> NewWorktree {
+    let (name, directories) = answer.split_once(':').unwrap_or((answer, ""));
+    NewWorktree {
+        name: name.trim().to_owned(),
+        sparse: directories
+            .split_whitespace()
+            .map(|d| d.trim_end_matches('/').to_owned())
+            .collect(),
+        ..NewWorktree::default()
+    }
+}
+
 /// `~` as the shell reads it.
 fn expanded(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
         _ => PathBuf::from(path),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wanted;
+
+    #[test]
+    fn directories_after_a_colon_make_a_sparse_checkout() {
+        assert_eq!(wanted("fix it").name, "fix it");
+        assert_eq!(wanted("fix it").sparse.len(), 0);
+        let sparse = wanted("fix: docs/ src/ui");
+        assert_eq!(sparse.name, "fix");
+        assert_eq!(sparse.sparse, ["docs", "src/ui"]);
     }
 }

@@ -342,3 +342,25 @@ fn what_the_user_says_about_a_workspace_is_kept_until_it_is_removed() {
         .expect("create");
     assert_eq!(reopened.list()[0].details.get(&again.path), None);
 }
+
+#[test]
+fn a_sparse_worktree_has_only_the_asked_directories() {
+    let scratch = Scratch::new("sparse");
+    let repository = scratch.repository();
+    for directory in ["docs", "src"] {
+        fs::create_dir_all(repository.join(directory)).expect("directory");
+        commit(&repository, &format!("{directory}/a"));
+    }
+    let mut wanted = named("part");
+    wanted.sparse = vec!["docs".to_owned()];
+    let made = create(&repository, &wanted, &scratch.root()).expect("create");
+    assert!(made.path.join("docs/a").is_file());
+    assert!(made.path.join("first").is_file());
+    assert!(!made.path.join("src").exists());
+    assert!(repository.join("src/a").is_file());
+
+    let mut wanted = named("bad");
+    wanted.sparse = vec!["../x".to_owned()];
+    assert!(create(&repository, &wanted, &scratch.root()).is_err());
+    assert_eq!(list(&repository).expect("list").len(), 2);
+}
