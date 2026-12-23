@@ -298,3 +298,95 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
 fn active_path(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<PathBuf> {
     cx.read_entity(view, |workbench, _| workbench.workspace().path.clone())
 }
+
+#[gpui_kit::test]
+fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-hooks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    std::fs::write(
+        repository.join("orca.yaml"),
+        "scripts:\n  setup: echo made-$ORCA_WORKSPACE_NAME\n  archive: touch \"$ORCA_ROOT_PATH/archived\"\ndefaultTabs:\n  - title: Server\n    command: echo serving\n",
+    )
+    .expect("write");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(&repository, &["add", "orca.yaml"]);
+    git(&repository, &["commit", "-q", "-m", "first"]);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    let create = |name: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.ask_worktree(repository.clone(), window, cx);
+            });
+        });
+        cx.simulate_input(name);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    let names = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let tabs = workbench.workspace().tabs.iter();
+            tabs.map(|tab| tab.name.clone()).collect::<Vec<_>>()
+        })
+    };
+
+    // Asked first: only a shell until then.
+    create("one", cx);
+    assert_eq!(names(cx), [None]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.answer_prompt(true, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        names(cx),
+        [None, Some("Setup".to_owned()), Some("Server".to_owned())]
+    );
+    wait_for(&view, "serving", cx);
+
+    // Accepted commands run at once.
+    create("two", cx);
+    assert_eq!(
+        names(cx),
+        [Some("Setup".to_owned()), Some("Server".to_owned())]
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_tab(0, window, cx);
+        });
+    });
+    wait_for(&view, "made-two", cx);
+
+    let two = root.join("workspaces/repo/two");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.remove_worktree(repository.clone(), two.clone(), false, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(!two.exists());
+    assert!(repository.join("archived").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

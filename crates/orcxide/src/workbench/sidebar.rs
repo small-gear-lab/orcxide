@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{NewWorktree, Project, Removal};
+use orcxide_core::{Hooks, NewWorktree, Project, Removal, environment};
+use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use crate::backend::Change;
@@ -23,8 +24,27 @@ struct Field {
     _events: Subscription,
 }
 
+/// What accepting the commands of a repository leads to.
+#[derive(Clone, Copy)]
+enum Purpose {
+    /// Run them in a new worktree.
+    Start,
+    /// Run the archive script and remove the worktree.
+    Removal { force: bool },
+}
+
+/// Commands the user has not seen, waiting for an answer.
+#[derive(Clone)]
+struct Prompt {
+    repository: PathBuf,
+    path: PathBuf,
+    hooks: Hooks,
+    purpose: Purpose,
+}
+
 #[derive(Default)]
 pub(super) struct Sidebar {
+    prompt: Option<Prompt>,
     pub(super) hidden: bool,
     projects: Vec<Project>,
     field: Option<Field>,
@@ -32,8 +52,9 @@ pub(super) struct Sidebar {
     problem: Option<SharedString>,
     /// A change is being made.
     busy: bool,
-    /// A removal that was refused and can be forced: the repository and the worktree.
-    refused: Option<(PathBuf, PathBuf)>,
+    /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
+    /// script.
+    refused: Option<(PathBuf, PathBuf, bool)>,
 }
 
 impl Sidebar {
@@ -152,26 +173,212 @@ impl Workbench {
                 },
             },
         };
+        let created = match &change {
+            Change::Create { repository, .. } => Some(repository.clone()),
+            _ => None,
+        };
         self.close_field(window, cx);
         self.change(change, window, cx, |this, result, window, cx| {
-            if let Ok(path) = result {
-                this.show_workspace(Some(path), window, cx);
+            let Ok(path) = result else {
+                return;
+            };
+            match created {
+                Some(repository) => this.start_worktree(repository, path, window, cx),
+                None => this.show_workspace(Some(path), window, cx),
+            }
+        });
+    }
+
+    /// Read the commands for a worktree, and then do `then` with them.
+    fn with_hooks(
+        &self,
+        repository: PathBuf,
+        path: PathBuf,
+        window: &Window,
+        cx: &Context<Self>,
+        then: impl FnOnce(&mut Self, Result<Hooks, String>, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        let repositories = self.backend.repositories();
+        let reading = cx.background_spawn(async move { repositories.hooks(repository, path) });
+        cx.spawn_in(window, async move |this, cx| {
+            let hooks = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                then(this, hooks, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Show a new worktree, and run what its repository asks for if the user accepted that.
+    fn start_worktree(
+        &self,
+        repository: PathBuf,
+        path: PathBuf,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.with_hooks(
+            repository.clone(),
+            path.clone(),
+            window,
+            cx,
+            move |this, hooks, window, cx| match hooks {
+                Ok(hooks) if hooks.trusted => this.run_hooks(&repository, path, &hooks, window, cx),
+                Ok(hooks) => {
+                    this.show_workspace(Some(path.clone()), window, cx);
+                    if !hooks.commands().is_empty() {
+                        this.sidebar.prompt = Some(Prompt {
+                            repository,
+                            path,
+                            hooks,
+                            purpose: Purpose::Start,
+                        });
+                    }
+                }
+                Err(problem) => {
+                    this.show_workspace(Some(path), window, cx);
+                    this.sidebar.problem = Some(problem.into());
+                }
+            },
+        );
+    }
+
+    /// A tab for the setup script and one for each default tab. Each stays open with a shell when its command ends.
+    fn run_hooks(
+        &mut self,
+        repository: &Path,
+        path: PathBuf,
+        hooks: &Hooks,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.active = self.workspace_of(Some(path.clone()));
+        let shell = self.shell.clone().unwrap_or_else(|| {
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
+            (shell, vec!["-l".to_owned()])
+        });
+        let run = |flags: &str, script: &str| {
+            let wrapper = format!(
+                "script=$1; shift; bash {flags} -c \"$script\"; echo \"[exited with $?]\"; exec \"$@\""
+            );
+            let mut arguments: Vec<String> = environment(repository, &path)
+                .iter()
+                .map(|(name, value)| format!("{name}={}", value.to_string_lossy()))
+                .collect();
+            arguments.extend(["bash".to_owned(), "-c".to_owned(), wrapper]);
+            arguments.extend(["orcxide".to_owned(), script.to_owned(), shell.0.clone()]);
+            arguments.extend(shell.1.iter().cloned());
+            SpawnOptions {
+                command: Some(("env".to_owned(), arguments)),
+                working_directory: Some(path.clone()),
+            }
+        };
+        let mut tabs = Vec::new();
+        if let Some(setup) = &hooks.setup {
+            tabs.push((Some("Setup".to_owned()), run("-e", setup)));
+        }
+        for tab in &hooks.tabs {
+            let options = tab.command.as_ref().map_or_else(
+                || SpawnOptions {
+                    working_directory: Some(path.clone()),
+                    ..self.new_shell()
+                },
+                |command| run("", command),
+            );
+            tabs.push((tab.title.clone(), options));
+        }
+        if tabs.is_empty() {
+            self.show_workspace(Some(path), window, cx);
+            return;
+        }
+        for (name, options) in tabs {
+            self.open_tab(options, None, window, cx);
+            if let Some(tab) = self.tab_mut() {
+                tab.name = name;
+            }
+        }
+        self.remember();
+    }
+
+    /// The user's answer to the prompt: run the commands, or go on without them.
+    pub(super) fn answer_prompt(&mut self, run: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(prompt) = self.sidebar.prompt.take() else {
+            return;
+        };
+        self.focus_active(window, cx);
+        cx.notify();
+        let Prompt {
+            repository,
+            path,
+            hooks,
+            purpose,
+        } = prompt;
+        if !run {
+            if let Purpose::Removal { force } = purpose {
+                self.remove_now(repository, path, force, true, window, cx);
+            }
+            return;
+        }
+        let change = Change::Accept {
+            repository: repository.clone(),
+            commands: hooks.commands(),
+        };
+        self.change(change, window, cx, move |this, result, window, cx| {
+            if result.is_err() {
+                return;
+            }
+            match purpose {
+                Purpose::Start => this.run_hooks(&repository, path, &hooks, window, cx),
+                Purpose::Removal { force } => {
+                    this.remove_now(repository, path, force, false, window, cx);
+                }
             }
         });
     }
 
     /// Close the terminals of a worktree and remove it. Without `force`, one with uncommitted changes stays.
     pub(super) fn remove_worktree(
+        &self,
+        repository: PathBuf,
+        path: PathBuf,
+        force: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.with_hooks(
+            repository.clone(),
+            path.clone(),
+            window,
+            cx,
+            move |this, hooks, window, cx| match hooks {
+                Ok(hooks) if hooks.archive.is_some() && !hooks.trusted => {
+                    this.sidebar.prompt = Some(Prompt {
+                        repository,
+                        path,
+                        hooks,
+                        purpose: Purpose::Removal { force },
+                    });
+                }
+                // When they cannot be read, the removal says why.
+                _ => this.remove_now(repository, path, force, false, window, cx),
+            },
+        );
+    }
+
+    fn remove_now(
         &mut self,
         repository: PathBuf,
         path: PathBuf,
         force: bool,
+        skip_archive: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
         let how = Removal {
             force,
             delete_branch: true,
+            skip_archive,
         };
         let change = Change::Remove {
             repository: repository.clone(),
@@ -182,7 +389,7 @@ impl Workbench {
             if result.is_ok() {
                 this.drop_workspace(&path, window, cx);
             } else if !force {
-                this.sidebar.refused = Some((repository, path));
+                this.sidebar.refused = Some((repository, path, skip_archive));
             }
         });
     }
@@ -253,10 +460,8 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
-    pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
-        if self.sidebar.hidden {
-            return None;
-        }
+    /// A row for each repository and each of its worktrees.
+    fn rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let active = self.workspace().path.clone();
         let mut rows: Vec<AnyElement> = Vec::new();
         for (number, project) in self.sidebar.projects.iter().enumerate() {
@@ -306,6 +511,14 @@ impl Workbench {
                 );
             }
         }
+        rows
+    }
+
+    pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        if self.sidebar.hidden {
+            return None;
+        }
+        let rows = self.rows(cx);
         Some(
             div()
                 .w_56()
@@ -334,21 +547,64 @@ impl Workbench {
                         .clone()
                         .map(|problem| div().px_2().child(problem)),
                 )
-                .children(self.sidebar.refused.clone().map(|(repository, path)| {
+                .children(self.prompt(cx))
+                .children(
+                    self.sidebar
+                        .refused
+                        .clone()
+                        .map(|(repository, path, skip)| {
+                            div()
+                                .id("force")
+                                .px_2()
+                                .child("Remove anyway, losing what is not committed")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.remove_now(
+                                        repository.clone(),
+                                        path.clone(),
+                                        true,
+                                        skip,
+                                        window,
+                                        cx,
+                                    );
+                                }))
+                        }),
+                ),
+        )
+    }
+
+    fn prompt(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let prompt = self.sidebar.prompt.as_ref()?;
+        let (run, skip) = match prompt.purpose {
+            Purpose::Start => ("Run", "Do not run"),
+            Purpose::Removal { .. } => ("Run and remove", "Remove without running"),
+        };
+        Some(
+            div()
+                .id("prompt")
+                .px_2()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child("orca.yaml of this repository wants to run:")
+                .child(
                     div()
-                        .id("force")
-                        .px_2()
-                        .child("Remove anyway, losing what is not committed")
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.remove_worktree(
-                                repository.clone(),
-                                path.clone(),
-                                true,
-                                window,
-                                cx,
-                            );
-                        }))
-                })),
+                        .id("commands")
+                        .max_h_64()
+                        .overflow_y_scroll()
+                        .children(
+                            prompt
+                                .hooks
+                                .commands()
+                                .lines()
+                                .map(|line| div().child(line.to_owned())),
+                        ),
+                )
+                .child(div().id("run").child(run).on_click(
+                    cx.listener(|this, _, window, cx| this.answer_prompt(true, window, cx)),
+                ))
+                .child(div().id("skip").child(skip).on_click(
+                    cx.listener(|this, _, window, cx| this.answer_prompt(false, window, cx)),
+                )),
         )
     }
 

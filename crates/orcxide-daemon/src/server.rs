@@ -133,6 +133,13 @@ impl State {
                 let layout = locked(&self.layout).clone();
                 answer(outbox, &ServerMessage::Layout { request, layout });
             }
+            ClientMessage::Stop => self.stop(),
+            other => self.handle_repositories(other, outbox),
+        }
+    }
+
+    fn handle_repositories(&self, message: ClientMessage, outbox: &Outbox) {
+        match message {
             ClientMessage::Projects { request } => {
                 self.in_background(outbox, move |projects| ServerMessage::Projects {
                     request,
@@ -171,7 +178,30 @@ impl State {
                     projects.remove(&repository, &path, how).map(|_| path),
                 )
             }),
-            ClientMessage::Stop => self.stop(),
+            ClientMessage::Hooks {
+                request,
+                repository,
+                path,
+            } => self.in_background(outbox, move |projects| {
+                match projects.hooks(&repository, &path) {
+                    Ok(hooks) => ServerMessage::Hooks { request, hooks },
+                    Err(error) => ServerMessage::Refused {
+                        request,
+                        reason: error.to_string(),
+                    },
+                }
+            }),
+            ClientMessage::AcceptHooks {
+                request,
+                repository,
+                commands,
+            } => self.in_background(outbox, move |projects| {
+                changed(
+                    request,
+                    projects.accept(&repository, commands).map(|()| repository),
+                )
+            }),
+            _ => {}
         }
     }
 

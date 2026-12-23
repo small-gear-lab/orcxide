@@ -4,7 +4,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use orcxide_core::{NewWorktree, Registry, Removal, Removed, base_ref, create, list, remove};
+use orcxide_core::{
+    NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, create, list, remove,
+};
 
 struct Scratch(PathBuf);
 
@@ -86,6 +88,7 @@ fn a_worktree_is_made_listed_and_removed_with_its_branch() {
     let how = Removal {
         force: false,
         delete_branch: true,
+        skip_archive: false,
     };
     assert_eq!(
         remove(&repository, &made.path, how).expect("remove"),
@@ -104,6 +107,7 @@ fn work_that_is_not_committed_or_merged_is_not_thrown_away() {
     let how = Removal {
         force: false,
         delete_branch: true,
+        skip_archive: false,
     };
     assert!(remove(&repository, &made.path, how).is_err());
     assert!(made.path.join("draft").exists());
@@ -145,4 +149,115 @@ fn a_repository_is_added_once_from_any_of_its_worktrees() {
 
     fs::write(&file, "not json").expect("write");
     assert!(Registry::load(file).is_err());
+}
+
+#[test]
+fn a_new_worktree_gets_what_the_repository_asks_for() {
+    let scratch = Scratch::new("carry");
+    let repository = scratch.repository();
+    fs::write(repository.join(".gitignore"), "/.env\n/cache/\n/local/\n").expect("write");
+    fs::write(
+        repository.join("orca.yaml"),
+        "worktree:\n  sharedDirectories: [cache, src]\n",
+    )
+    .expect("write");
+    fs::write(
+        repository.join(".worktreeinclude"),
+        "# local\n.env\nlocal\nfirst\n../outside\n",
+    )
+    .expect("write");
+    git(
+        &repository,
+        &["add", ".gitignore", "orca.yaml", ".worktreeinclude"],
+    );
+    git(
+        &repository,
+        &["commit", "-q", "-m", "config", "--no-verify"],
+    );
+    fs::write(repository.join(".env"), "secret").expect("write");
+    for directory in ["cache", "local/deep"] {
+        fs::create_dir_all(repository.join(directory)).expect("directory");
+    }
+    fs::write(repository.join("local/deep/file"), "x").expect("write");
+
+    let made = create(&repository, &named("carry"), &scratch.root()).expect("create");
+    assert_eq!(
+        fs::read_to_string(made.path.join(".env")).expect("copy"),
+        "secret"
+    );
+    assert!(made.path.join("local/deep/file").is_file());
+    assert!(!made.path.join("local").is_symlink());
+    assert!(made.path.join("cache").is_symlink());
+    // Not ignored, so not shared.
+    assert!(!made.path.join("src").exists());
+}
+
+#[test]
+fn an_archive_script_runs_only_when_accepted_and_can_stop_the_removal() {
+    let scratch = Scratch::new("archive");
+    let repository = scratch.repository();
+    fs::write(
+        repository.join("orca.yaml"),
+        "scripts:\n  setup: echo hi\n  archive: |\n    echo \"$ORCA_WORKSPACE_NAME\" > \"$ORCA_ROOT_PATH/archived\"\n",
+    )
+    .expect("write");
+    git(&repository, &["add", "orca.yaml"]);
+    git(&repository, &["commit", "-q", "-m", "hooks", "--no-verify"]);
+    let projects = Projects::open(Places {
+        registry: scratch.0.join("registry.json"),
+        worktrees: scratch.root(),
+    })
+    .expect("projects");
+    let made = projects
+        .create(&repository, &named("done"))
+        .expect("create");
+
+    let hooks = projects.hooks(&repository, &made.path).expect("hooks");
+    assert_eq!(hooks.setup.as_deref(), Some("echo hi"));
+    assert!(!hooks.trusted);
+    let how = Removal::default();
+    assert!(projects.remove(&repository, &made.path, how).is_err());
+    assert!(made.path.exists() && !repository.join("archived").exists());
+
+    projects
+        .accept(&repository, hooks.commands())
+        .expect("accept");
+    assert!(
+        projects
+            .hooks(&repository, &made.path)
+            .expect("hooks")
+            .trusted
+    );
+    projects
+        .remove(&repository, &made.path, how)
+        .expect("remove");
+    assert!(!made.path.exists());
+    assert_eq!(
+        fs::read_to_string(repository.join("archived")).expect("ran"),
+        "done\n"
+    );
+
+    // Changed commands have to be accepted again.
+    fs::write(
+        repository.join("orca.yaml"),
+        "scripts:\n  archive: exit 1\n",
+    )
+    .expect("write");
+    let again = projects
+        .create(&repository, &named("again"))
+        .expect("create");
+    let hooks = projects.hooks(&repository, &again.path).expect("hooks");
+    assert!(!hooks.trusted);
+    projects
+        .accept(&repository, hooks.commands())
+        .expect("accept");
+    assert!(projects.remove(&repository, &again.path, how).is_err());
+    assert!(again.path.exists());
+    let skip = Removal {
+        skip_archive: true,
+        ..how
+    };
+    projects
+        .remove(&repository, &again.path, skip)
+        .expect("remove");
 }

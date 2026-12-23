@@ -64,6 +64,15 @@ default branch of `origin`; **×** removes one, with its branch when that is mer
 repository off the list once its terminals are closed. The list is kept in
 `~/.local/share/orcxide/registry.json`.
 
+A repository can say what its worktrees need, in the files Orca reads:
+
+- `orca.yaml`: `scripts.setup` runs in a tab of each new worktree and `scripts.archive` before one is removed;
+  `defaultTabs` opens tabs; `worktree.sharedDirectories` links ignored directories of the primary checkout.
+- `.worktreeinclude`: ignored files that each new worktree gets a copy of (literal paths, one per line).
+
+Commands run only after you have seen and accepted them, and again when they change. Scripts get `ORCA_ROOT_PATH`,
+`ORCA_WORKTREE_PATH` and `ORCA_WORKSPACE_NAME`.
+
 ## Settings
 
 `$XDG_CONFIG_HOME/orcxide/config.toml` (`~/.config/orcxide/config.toml`), all optional:

@@ -160,6 +160,10 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
         ];
         git::run(repository, &add)?;
     }
+    // The worktree is made; what could not be carried into it does not undo that.
+    for problem in crate::config::carry_over(repository, &path) {
+        eprintln!("orcxide: {problem}");
+    }
     list(repository)?
         .into_iter()
         .find(|w| w.branch.as_deref() == Some(branch.as_str()))
@@ -173,6 +177,8 @@ pub struct Removal {
     pub force: bool,
     /// Also delete its branch, if all its commits are merged.
     pub delete_branch: bool,
+    /// Do not run the archive script.
+    pub skip_archive: bool,
 }
 
 /// What became of the branch.

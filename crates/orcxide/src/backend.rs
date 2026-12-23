@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orcxide_core::{NewWorktree, Places, Project, Projects, Removal};
+use orcxide_core::{Hooks, NewWorktree, Places, Project, Projects, Removal};
 use orcxide_protocol::{
     ClientMessage, ConnectError, RuntimeDirectory, SessionId, runtime_directory,
 };
@@ -33,6 +33,10 @@ pub enum Backend {
 #[derive(Debug, Clone)]
 pub enum Change {
     Add(PathBuf),
+    Accept {
+        repository: PathBuf,
+        commands: String,
+    },
     Forget(PathBuf),
     Create {
         repository: PathBuf,
@@ -60,6 +64,17 @@ impl Repositories {
         }
     }
 
+    pub fn hooks(&self, repository: PathBuf, path: PathBuf) -> Result<Hooks, String> {
+        match self {
+            Self::Local(projects) => projects
+                .as_ref()
+                .ok_or("there is no home directory")?
+                .hooks(&repository, &path)
+                .map_err(|error| error.to_string()),
+            Self::Daemon(client) => client.hooks(repository, path),
+        }
+    }
+
     /// Make a change, and say which directory it was about.
     pub fn change(&self, change: Change) -> Result<PathBuf, String> {
         match self {
@@ -67,6 +82,10 @@ impl Repositories {
                 let projects = projects.as_ref().ok_or("there is no home directory")?;
                 match change {
                     Change::Add(directory) => projects.add(&directory).map(|r| r.path),
+                    Change::Accept {
+                        repository,
+                        commands,
+                    } => projects.accept(&repository, commands).map(|()| repository),
                     Change::Forget(repository) => projects.forget(&repository).map(|()| repository),
                     Change::Create { repository, wanted } => {
                         projects.create(&repository, &wanted).map(|w| w.path)
@@ -81,6 +100,14 @@ impl Repositories {
             }
             Self::Daemon(client) => client.change(|request| match change {
                 Change::Add(directory) => ClientMessage::AddRepository { request, directory },
+                Change::Accept {
+                    repository,
+                    commands,
+                } => ClientMessage::AcceptHooks {
+                    request,
+                    repository,
+                    commands,
+                },
                 Change::Forget(repository) => ClientMessage::ForgetRepository {
                     request,
                     repository,

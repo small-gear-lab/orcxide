@@ -68,6 +68,8 @@ pub fn bind_keys(cx: &mut App) {
 
 struct Tab {
     id: Id,
+    /// A name it keeps, rather than the title of its terminal.
+    name: Option<String>,
     layout: Node,
     /// The pane that has, or had last, the focus.
     active: Id,
@@ -286,6 +288,7 @@ impl Workbench {
             .unwrap_or_else(|| layout.panes()[0]);
         Some(Tab {
             id: self.next_id(),
+            name: saved.title.clone(),
             layout,
             active,
             zoomed: saved.zoomed,
@@ -312,6 +315,7 @@ impl Workbench {
                                 splits
                             })?;
                         Some(SavedTab {
+                            title: tab.name.clone(),
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
@@ -338,6 +342,7 @@ impl Workbench {
         let workspace = self.workspace_mut();
         workspace.tabs.push(Tab {
             id,
+            name: None,
             layout: Node::Pane(pane),
             active: pane,
             zoomed: false,
@@ -498,11 +503,15 @@ impl Workbench {
             .iter()
             .enumerate()
             .map(|(index, tab)| {
-                let title = self
-                    .panes
-                    .get(&tab.active)
-                    .map(|pane| pane.view.read(cx).title().to_owned())
-                    .filter(|title| !title.is_empty())
+                let title = tab
+                    .name
+                    .clone()
+                    .or_else(|| {
+                        self.panes
+                            .get(&tab.active)
+                            .map(|pane| pane.view.read(cx).title().to_owned())
+                            .filter(|title| !title.is_empty())
+                    })
                     .unwrap_or_else(|| format!("Terminal {}", index + 1));
                 let close = tab.layout.panes();
                 div()

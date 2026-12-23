@@ -8,6 +8,9 @@ use crate::layout::{Id, Node};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {
+    /// A name the tab keeps, rather than the title of its terminal.
+    #[serde(default)]
+    pub title: Option<String>,
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,

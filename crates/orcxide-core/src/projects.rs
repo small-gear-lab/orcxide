@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::git::Error;
+use crate::hooks::{self, Hooks, Trust};
 use crate::registry::{Registry, Repository};
 use crate::worktree::{self, NewWorktree, Removal, Removed, Worktree};
 
@@ -52,6 +53,7 @@ pub struct Project {
 pub struct Projects {
     registry: Mutex<Registry>,
     root: PathBuf,
+    trust: Mutex<Trust>,
 }
 
 impl Projects {
@@ -59,7 +61,9 @@ impl Projects {
     ///
     /// When the registry cannot be read.
     pub fn open(places: Places) -> Result<Self, Error> {
+        let trust = places.registry.with_file_name("trusted.json");
         Ok(Self {
+            trust: Mutex::new(Trust::new(trust)),
             registry: Mutex::new(Registry::load(places.registry)?),
             root: places.worktrees,
         })
@@ -110,10 +114,62 @@ impl Projects {
         worktree::create(repository, wanted, &self.root)
     }
 
+    /// The commands for a worktree, and whether the user accepted them.
+    ///
     /// # Errors
     ///
-    /// As [`worktree::remove`].
+    /// When an `orca.yaml` cannot be read.
+    pub fn hooks(&self, repository: &Path, path: &Path) -> Result<Hooks, Error> {
+        let mut hooks = Hooks::load(repository, path)?;
+        hooks.trusted = self.trusted().accepts(repository, &hooks.commands());
+        Ok(hooks)
+    }
+
+    /// Accept commands of a repository, exactly as they are.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written down.
+    pub fn accept(&self, repository: &Path, commands: String) -> Result<(), Error> {
+        self.trusted().accept(repository, commands)
+    }
+
+    fn trusted(&self) -> MutexGuard<'_, Trust> {
+        self.trust.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Run the archive script, then remove. The primary checkout stays.
+    ///
+    /// # Errors
+    ///
+    /// When the script is not accepted or fails (unless the removal is forced), or as [`worktree::remove`].
     pub fn remove(&self, repository: &Path, path: &Path, how: Removal) -> Result<Removed, Error> {
+        let worktrees = worktree::list(repository)?;
+        // Only for what will be removed.
+        let linked = worktrees
+            .iter()
+            .skip(1)
+            .any(|w| w.path == path && !w.missing);
+        if linked && !how.skip_archive {
+            // A broken `orca.yaml` must not keep a worktree for ever.
+            let found = match self.hooks(repository, path) {
+                Ok(found) => found,
+                Err(_) if how.force => Hooks::default(),
+                Err(error) => return Err(error),
+            };
+            if let Some(script) = &found.archive {
+                if !found.trusted {
+                    return Err(Error::Invalid(
+                        "the archive script is not accepted".to_owned(),
+                    ));
+                }
+                if let Err(error) = hooks::archive(repository, path, script)
+                    && !how.force
+                {
+                    return Err(error);
+                }
+            }
+        }
         worktree::remove(repository, path, how)
     }
 }

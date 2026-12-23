@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use orcxide_core::Project;
+use orcxide_core::{Hooks, Project};
 use orcxide_protocol::{
     ClientMessage, ConnectError, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize,
     connect, read_frame, write_frame,
@@ -32,6 +32,7 @@ enum Pending {
     Layout(mpsc::Sender<Option<String>>),
     Projects(mpsc::Sender<Vec<Project>>),
     Change(mpsc::Sender<Result<PathBuf, String>>),
+    Hooks(mpsc::Sender<Result<Hooks, String>>),
 }
 
 #[derive(Default)]
@@ -201,6 +202,15 @@ impl Client {
             .map_err(|error| error.to_string())?
     }
 
+    pub fn hooks(&self, repository: PathBuf, path: PathBuf) -> Result<Hooks, String> {
+        self.ask(CHANGE, Pending::Hooks, |request| ClientMessage::Hooks {
+            request,
+            repository,
+            path,
+        })
+        .map_err(|error| error.to_string())?
+    }
+
     pub fn set_layout(&self, layout: String) {
         self.send(&ClientMessage::SetLayout { layout });
     }
@@ -284,11 +294,19 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
             Some(Pending::Change(answer)) => {
                 let _ = answer.send(Err(reason));
             }
+            Some(Pending::Hooks(answer)) => {
+                let _ = answer.send(Err(reason));
+            }
             _ => {}
         },
         ServerMessage::Projects { request, projects } => {
             if let Some(Pending::Projects(answer)) = waiting.requests.remove(&request) {
                 let _ = answer.send(projects);
+            }
+        }
+        ServerMessage::Hooks { request, hooks } => {
+            if let Some(Pending::Hooks(answer)) = waiting.requests.remove(&request) {
+                let _ = answer.send(Ok(hooks));
             }
         }
         ServerMessage::Changed { request, path } => {

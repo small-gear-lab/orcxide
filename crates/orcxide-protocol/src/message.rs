@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use orcxide_core::{NewWorktree, Project, Removal};
+use orcxide_core::{Hooks, NewWorktree, Project, Removal};
 use serde::{Deserialize, Serialize};
 
 /// The number of a session, never used twice by one daemon.
@@ -85,6 +85,18 @@ pub enum ClientMessage {
         path: PathBuf,
         how: Removal,
     },
+    /// The commands `orca.yaml` wants run for a worktree.
+    Hooks {
+        request: u64,
+        repository: PathBuf,
+        path: PathBuf,
+    },
+    /// The user accepted these commands of a repository.
+    AcceptHooks {
+        request: u64,
+        repository: PathBuf,
+        commands: String,
+    },
     /// End the daemon and every session.
     Stop,
 }
@@ -123,6 +135,10 @@ pub enum ServerMessage {
     Projects {
         request: u64,
         projects: Vec<Project>,
+    },
+    Hooks {
+        request: u64,
+        hooks: Hooks,
     },
     /// A change to the repositories was made; `path` is what it was about.
     Changed {

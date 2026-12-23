@@ -51,3 +51,16 @@ Orca's defaults on Linux, except where they would take a key from the shell: Orc
 use, so orcxide asks for Shift too. Pane focus is on Ctrl+Alt+brackets, because Ctrl+[ is Escape in a terminal.
 Editable keys come with the settings (M10). The layout of the panes is our own tree; the dragging of their borders is
 `gpui-component`'s resizable group.
+
+## D6: the daemon owns the repositories
+
+Windows come and go; the daemon is one for each user, so it keeps the list of repositories and runs `git`. Without a
+daemon the window does the same itself, through the same crate (`orcxide-core`). `git` is run as a program, not linked
+as a library: it is what the user has configured, with their credentials and hooks. Branches are only deleted with
+`git branch -d`, so that commits are never thrown away without the user doing it.
+
+## D7: commands of a repository need the user's consent
+
+`orca.yaml` arrives with a clone, so its commands are shown first and run only once accepted; the accepted text is
+remembered for each repository, and changed commands are asked about again. YAML is read with `serde-saphyr`
+(MIT OR Apache-2.0), because `serde_yaml` is deprecated.
