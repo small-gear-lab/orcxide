@@ -25,6 +25,11 @@ pub(super) struct Usage {
 }
 
 impl Usage {
+    /// The size on disk, once it was measured.
+    pub(super) fn size(&self, path: &PathBuf) -> Option<String> {
+        self.sizes.get(path).map(|size| bytes(*size))
+    }
+
     /// What the list shows under a workspace.
     pub(super) fn line(&self, path: &PathBuf) -> Option<String> {
         let mut parts = Vec::new();

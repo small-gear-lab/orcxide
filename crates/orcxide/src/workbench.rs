@@ -16,6 +16,7 @@ use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 
 mod board;
+mod cleanup;
 mod details;
 mod palette;
 mod sidebar;
@@ -111,6 +112,7 @@ pub struct Workbench {
     form: Option<details::Form>,
     /// The board is shown instead of the terminals.
     show_board: bool,
+    cleanup: Option<cleanup::Cleanup>,
     /// Where the keys go while the board is shown.
     board_focus: FocusHandle,
     /// The workspaces that were shown, the last first.
@@ -147,6 +149,7 @@ impl Workbench {
             usage: usage::Usage::default(),
             form: None,
             show_board: false,
+            cleanup: None,
             board_focus: cx.focus_handle(),
             recent: Vec::new(),
             editor: if cfg!(test) {
@@ -265,6 +268,7 @@ impl Workbench {
             self.recent.insert(0, left);
         }
         self.show_board = false;
+        self.cleanup = None;
         self.active = self.workspace_of(path);
         if self.workspace().tabs.is_empty() {
             let shell = self.new_shell();
@@ -423,7 +427,7 @@ impl Workbench {
     }
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.show_board {
+        if self.show_board || self.cleanup.is_some() {
             self.board_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
             let view = view.clone();
@@ -442,6 +446,7 @@ impl Workbench {
     fn show_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         // A tab that is chosen is to be seen.
         self.show_board = false;
+        self.cleanup = None;
         self.workspace_mut().current = index;
         self.focus_active(window, cx);
     }
@@ -679,6 +684,7 @@ impl Render for Workbench {
             .relative()
             .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
                 this.show_board = !this.show_board;
+                this.cleanup = None;
                 this.focus_active(window, cx);
                 cx.notify();
             }))
@@ -690,11 +696,15 @@ impl Render for Workbench {
                     .flex()
                     .flex_col()
                     .child(self.tab_bar(cx))
-                    .child(if self.show_board {
-                        div().flex_1().min_h_0().child(self.board(cx))
-                    } else {
-                        div().flex_1().min_h_0().children(shown)
-                    }),
+                    .child(div().flex_1().min_h_0().map(|area| {
+                        if let Some(cleanup) = self.cleanup(cx) {
+                            area.child(cleanup)
+                        } else if self.show_board {
+                            area.child(self.board(cx))
+                        } else {
+                            area.children(shown)
+                        }
+                    })),
             )
             .children(self.palette(cx))
     }

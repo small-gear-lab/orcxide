@@ -82,6 +82,10 @@ workspaces that have the typed words in their name, branch, comment or status; *
 Pinned ones stay first. Ctrl+Shift+O shows
 the board: a column for each status, with the workspaces as cards that **‹** and **›** move.
 
+**Clean up…** lists the worktrees with how long they were idle, their size, and what they hold that is not committed or
+merged. The chosen ones are removed; one with uncommitted changes cannot be chosen, and commits that are not merged
+keep their branch.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

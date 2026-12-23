@@ -499,7 +499,12 @@ impl Workbench {
     }
 
     /// End the terminals of a workspace that is gone.
-    fn drop_workspace(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn drop_workspace(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(at) = self
             .workspaces
             .iter()
@@ -664,6 +669,15 @@ impl Workbench {
                         .child("+ Add repository or folder")
                         .on_click(
                             cx.listener(|this, _, window, cx| this.ask_repository(window, cx)),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("cleanup-worktrees")
+                        .px_2()
+                        .child("Clean up…")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.toggle_cleanup(window, cx)),
                         ),
                 )
                 .children(self.field(cx))

@@ -480,3 +480,64 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     assert_eq!(active_path(&view, cx), Some(root.join("beta")));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-clean-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let made = |name: &str| {
+        let wanted = orcxide_core::NewWorktree {
+            name: name.to_owned(),
+            ..orcxide_core::NewWorktree::default()
+        };
+        projects.create(&repository, &wanted).expect("create").path
+    };
+    let (clean, other, dirty) = (made("clean"), made("other"), made("dirty"));
+    std::fs::write(dirty.join("draft"), "x").expect("write");
+
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_cleanup(window, cx));
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            for path in [&clean, &other, &dirty] {
+                workbench.choose_candidate(path, cx);
+            }
+            workbench.remove_chosen(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(!clean.exists() && !other.exists());
+    assert!(dirty.join("draft").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

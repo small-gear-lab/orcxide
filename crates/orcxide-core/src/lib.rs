@@ -8,6 +8,7 @@ mod hooks;
 mod projects;
 mod rank;
 mod registry;
+mod state;
 mod usage;
 mod worktree;
 
@@ -19,5 +20,6 @@ pub use hooks::{Hooks, environment};
 pub use projects::{Places, Project, Projects};
 pub use rank::rank;
 pub use registry::{Registry, Repository};
+pub use state::{State, state};
 pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{NewWorktree, Removal, Removed, Worktree, base_ref, create, list, remove};
