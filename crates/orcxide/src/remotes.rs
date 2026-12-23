@@ -54,6 +54,56 @@ impl Remote {
         arguments
     }
 
+    /// The arguments of `ssh` to run the agent `program` of the host in the repository.
+    #[must_use]
+    pub fn agent(&self, program: &str) -> Vec<String> {
+        let command = format!(
+            "cd {} && exec \"${{SHELL:-/bin/sh}}\" -lc {}",
+            quoted(&self.repository.to_string_lossy()),
+            // Through a login shell, which knows where the user installed it.
+            quoted(&format!("exec {program}"))
+        );
+        ["-t", "--", &self.host, &command].map(str::to_owned).into()
+    }
+
+    /// Where the repository is put on this machine, under `root`.
+    #[must_use]
+    pub fn mount_point(&self, root: &Path) -> PathBuf {
+        let name = self.repository.file_name().unwrap_or_default();
+        root.join(self.host.replace('/', "_")).join(name)
+    }
+
+    /// Put the repository under `root` with `sshfs`, so that its files are read and changed as local ones.
+    ///
+    /// # Errors
+    ///
+    /// When the directory cannot be made, is not empty, or `sshfs` fails.
+    pub fn mount(&self, sshfs: &Path, root: &Path) -> Result<PathBuf, String> {
+        let point = self.mount_point(root);
+        let failed = |error: std::io::Error| format!("{}: {error}", point.display());
+        std::fs::create_dir_all(&point).map_err(failed)?;
+        // Something there would be hidden by the mount.
+        if std::fs::read_dir(&point).map_err(failed)?.next().is_some() {
+            return Err(format!(
+                "{} is not empty: is it mounted already?",
+                point.display()
+            ));
+        }
+        let status = Command::new(sshfs)
+            .args([
+                "-o",
+                "reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,idmap=user",
+            ])
+            .arg(format!("{}:{}", self.host, self.repository.display()))
+            .arg(&point)
+            .status()
+            .map_err(|error| format!("sshfs: {error}"))?;
+        if !status.success() {
+            return Err(format!("sshfs failed for {}", self.host));
+        }
+        Ok(point)
+    }
+
     /// The worktrees of the repository, each with its branch, asked of the host without asking the user anything.
     ///
     /// # Errors
@@ -137,6 +187,22 @@ mod tests {
         let shell = remote.shell();
         assert_eq!(shell[..5], ["-t", "-L", "3000:localhost:3000", "--", "box"]);
         assert!(shell[5].starts_with("cd '"), "{}", shell[5]);
+        let agent = remote.agent("claude");
+        assert_eq!(agent[..3], ["-t", "--", "box"]);
+        assert!(agent[3].ends_with("-lc 'exec claude'"), "{}", agent[3]);
+        // A mount that leaves what was asked of it where the files would be.
+        let sshfs = root.join("sshfs");
+        fs::write(
+            &sshfs,
+            "#!/bin/sh\nfor last; do :; done\necho \"$3\" > \"$last/asked\"\n",
+        )
+        .expect("write");
+        fs::set_permissions(&sshfs, fs::Permissions::from_mode(0o755)).expect("mode");
+        let point = remote.mount(&sshfs, &root.join("mounts")).expect("mounted");
+        assert!(point.ends_with("box/a 'quoted' $(repo)"), "{point:?}");
+        let asked = fs::read_to_string(point.join("asked")).expect("asked");
+        assert_eq!(asked.trim(), format!("box:{}", repository.display()));
+        assert!(remote.mount(&sshfs, &root.join("mounts")).is_err());
         for host in ["", "-oProxyCommand=x", "a\nb"] {
             let bad = Remote {
                 host: host.to_owned(),

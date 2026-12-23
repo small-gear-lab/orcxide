@@ -104,3 +104,9 @@ user does not drop it. It is a setting, not a boundary: a user can run another p
 
 The `x11` feature of `gpui-kit` is on since M10. GPUI takes Wayland when the session has it. Only Wayland is tried out;
 this replaces the "Wayland only" of D1.
+
+## D15: remote repositories are mounted, their programs run over SSH
+
+A repository on a host is put on this machine with `sshfs`, so that the parts that read files and run git work on it
+without a second implementation; shells and agents run on the host with `ssh`. Nothing of orcxide is installed there.
+git over the mount is slow for large repositories, and worktrees made on the host are not listed from the mount.

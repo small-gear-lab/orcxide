@@ -95,8 +95,22 @@ impl Workbench {
                 remote.shell(),
             ))
         });
+        let agents = self.remotes.iter().flat_map(|remote| {
+            let ssh = ssh.clone();
+            ["claude", "codex"].into_iter().filter_map(move |program| {
+                Some(chore(
+                    format!(
+                        "SSH: {program} on {}:{}",
+                        remote.host,
+                        remote.repository.display()
+                    ),
+                    ssh.clone()?,
+                    remote.agent(program),
+                ))
+            })
+        });
         let chores = updates.chain(installs).chain(terminals);
-        chores.chain(repositories).collect()
+        chores.chain(repositories).chain(agents).collect()
     }
 
     /// Continue a past conversation, where it was held.

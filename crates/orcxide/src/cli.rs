@@ -109,6 +109,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot list|show NAME|remove NAME
   orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
+  orcxide remote mount|unmount HOST      work on their files here, with sshfs
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive

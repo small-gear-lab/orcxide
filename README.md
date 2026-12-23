@@ -234,7 +234,11 @@ forward = [3000]
 
 Ctrl+Shift+A then offers a shell in that repository on the host, with its port 3000 reachable here while the shell is
 open. `orcxide remote worktrees box` lists its worktrees, without asking for a password, so a key or an agent of SSH is
-needed for that. The host needs a POSIX shell and git. Files, diffs and search of the window stay on this machine.
+needed for that. The host needs a POSIX shell and git.
+
+`orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
+an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.
+Ctrl+Shift+A also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.
 
 ## Proxy
 
