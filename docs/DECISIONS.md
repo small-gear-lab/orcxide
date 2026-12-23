@@ -268,6 +268,10 @@ portal for the picture, a RemoteDesktop session with a screen cast for keys and 
 the picture; it is turned into a point of one stream with the layout of the outputs that Wayland gives. The portal
 is spoken to with `zbus` directly: each command is a process of its own and needs no async runtime.
 
+GNOME presses a key of the keyboard layout for each keysym, and drops one that no key has. The keymap of the seat is
+read first, and `type` fails without typing anything when a character has no key. Typing any character there would need
+the clipboard and the paste key of each application, which is not done.
+
 ## Plugins (#170)
 
 A plugin of orcxide is a directory in `~/.config/orcxide/plugins` with a `plugin.toml`: commands that run in a

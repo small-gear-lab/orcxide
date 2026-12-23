@@ -11,6 +11,7 @@ use std::time::Duration;
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{DynamicType, ObjectPath, OwnedValue, Value};
 
+use super::keymap;
 use super::outputs::{self, Stream};
 
 const DESTINATION: &str = "org.freedesktop.portal.Desktop";
@@ -368,6 +369,18 @@ fn in_session(
         tell(connection, "NotifyKeyboardKeycode", &shift)?;
     }
     thread::sleep(Duration::from_millis(300));
+    // Asked now: without a keyboard plugged in, the seat has one only since the Shift above.
+    if !cosmic && let Some(layout) = keymap::of_the_seat() {
+        let wanted = inputs.iter().filter_map(|input| match *input {
+            Input::Keysym(key, true) => u32::try_from(key).ok(),
+            _ => None,
+        });
+        if let Some(what) = keymap::missing(wanted, &layout) {
+            return Err(format!(
+                "{what} cannot be typed: no key of the keyboard layout has it, so nothing was typed"
+            ));
+        }
+    }
     for input in inputs {
         let state = |pressed: bool| u32::from(pressed);
         match *input {
@@ -388,6 +401,8 @@ fn in_session(
                     outputs::locate((x, y), &outputs::list()?, &streams, cosmic)?;
                 let body = (session, &options, node, across, down);
                 tell(connection, "NotifyPointerMotionAbsolute", &body)?;
+                // So that the window under the pointer knows of it before a button is pressed.
+                thread::sleep(Duration::from_millis(50));
             }
         }
     }
