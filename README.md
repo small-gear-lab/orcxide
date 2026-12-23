@@ -34,6 +34,8 @@ Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at 
 | Middle click | paste the primary selection |
 | Ctrl+click | open a link |
 | Shift+PageUp, Shift+PageDown, Shift+Home, Shift+End | move through the history |
+| Wheel | the history; arrow keys for a full-screen program that asks for that |
+| Shift with any of the mouse | keeps it for the terminal when a program asks for the mouse |
 | Ctrl+Shift+F | search: Enter for older matches, Shift+Enter for newer ones, Escape to close |
 
 ## Settings

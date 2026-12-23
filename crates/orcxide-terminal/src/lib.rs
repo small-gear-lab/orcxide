@@ -4,6 +4,7 @@
 //! the protocol between processes) does not depend on it.
 
 mod keys;
+mod mouse;
 mod palette;
 mod search;
 mod selection;
@@ -11,6 +12,7 @@ mod session;
 mod snapshot;
 
 pub use keys::{Modifiers, encode_key};
+pub use mouse::{MouseAction, MouseButton, MouseReport};
 pub use palette::{BACKGROUND, FOREGROUND, Rgb};
 pub use search::Towards;
 pub use selection::{Position, SelectionKind};

@@ -15,6 +15,8 @@ use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::tty;
 
+use crate::keys::{Modifiers, encode_key};
+use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::search::{self, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::Snapshot;
@@ -67,6 +69,8 @@ pub enum Event {
     /// The screen changed: take a new snapshot.
     Changed,
     Title(String),
+    /// The program asks to put text on the clipboard (OSC 52). Reading the clipboard is not allowed.
+    Copy(String),
     /// The process ended, and all it wrote is on the screen.
     Exited,
 }
@@ -85,6 +89,7 @@ impl EventListener for Listener {
             TermEvent::Title(title) => Event::Title(title),
             TermEvent::ResetTitle => Event::Title(String::new()),
             TermEvent::Exit => Event::Exited,
+            TermEvent::ClipboardStore(_, text) => Event::Copy(text),
             TermEvent::PtyWrite(reply) => {
                 if let Some(input) = self.input.get() {
                     // Fails only when the session is ending.
@@ -206,6 +211,65 @@ impl Session {
     #[must_use]
     pub fn alternate_screen(&self) -> bool {
         self.mode().contains(TermMode::ALT_SCREEN)
+    }
+
+    /// Tell the program about the mouse, if it asked to be told.
+    ///
+    /// Returns whether it did: what the mouse does is then the program's.
+    // It acts, and the answer may be of no interest.
+    #[allow(clippy::must_use_candidate)]
+    pub fn report_mouse(&self, report: MouseReport) -> bool {
+        let mode = self.mode();
+        if !mode.intersects(TermMode::MOUSE_MODE) {
+            return false;
+        }
+        if let Some(bytes) = mouse::encode(report, mode) {
+            // Fails only when the process is gone.
+            let _ = self.input.send(Msg::Input(bytes.into()));
+        }
+        true
+    }
+
+    /// The wheel turned by `lines`, positive away from the user. It goes to the program if it asked for the mouse, as
+    /// arrow keys to a full-screen program that asked for that, and else moves through the history. With Shift it
+    /// always moves through the history.
+    pub fn wheel(&self, lines: i32, position: Position, modifiers: Modifiers) {
+        let mode = self.mode();
+        let steps = lines.unsigned_abs();
+        if !modifiers.shift && mode.intersects(TermMode::MOUSE_MODE) {
+            let button = if lines > 0 {
+                MouseButton::WheelUp
+            } else {
+                MouseButton::WheelDown
+            };
+            for _ in 0..steps {
+                self.report_mouse(MouseReport {
+                    action: MouseAction::Press,
+                    button: Some(button),
+                    position,
+                    modifiers,
+                });
+            }
+        } else if !modifiers.shift
+            && mode.contains(TermMode::ALT_SCREEN | TermMode::ALTERNATE_SCROLL)
+        {
+            let key = if lines > 0 { "up" } else { "down" };
+            let application = mode.contains(TermMode::APP_CURSOR);
+            if let Some(bytes) = encode_key(key, Modifiers::default(), application) {
+                let bytes = bytes.repeat(steps as usize);
+                let _ = self.input.send(Msg::Input(bytes.into()));
+            }
+        } else {
+            self.scroll(lines);
+        }
+    }
+
+    /// Tell the program that the terminal gained or lost the focus, if it asked to be told.
+    pub fn report_focus(&self, focused: bool) {
+        if self.mode().contains(TermMode::FOCUS_IN_OUT) {
+            let bytes: &'static [u8] = if focused { b"\x1b[I" } else { b"\x1b[O" };
+            let _ = self.input.send(Msg::Input(bytes.into()));
+        }
     }
 
     /// The arrow keys send other bytes in this mode.

@@ -1,7 +1,10 @@
 //! What the mouse does in the pane: selecting, pasting the primary selection, opening links.
 
 use gpui_kit::*;
-use orcxide_terminal::{Position, SelectionKind};
+use orcxide_terminal::{
+    Modifiers as KeyModifiers, MouseAction, MouseButton as ReportButton, MouseReport, Position,
+    SelectionKind,
+};
 
 use super::TerminalView;
 
@@ -25,6 +28,34 @@ impl TerminalView {
         Some((position, outside))
     }
 
+    /// Tell the program, if it wants the mouse. Shift keeps the mouse for the terminal.
+    fn report(
+        &self,
+        action: MouseAction,
+        button: Option<MouseButton>,
+        point: Point<Pixels>,
+        modifiers: Modifiers,
+    ) -> bool {
+        if modifiers.shift {
+            return false;
+        }
+        let (Some(session), Some((position, _))) = (&self.session, self.position_at(point)) else {
+            return false;
+        };
+        let button = button.and_then(|button| match button {
+            MouseButton::Left => Some(ReportButton::Left),
+            MouseButton::Middle => Some(ReportButton::Middle),
+            MouseButton::Right => Some(ReportButton::Right),
+            MouseButton::Navigate(_) => None,
+        });
+        session.report_mouse(MouseReport {
+            action,
+            button,
+            position,
+            modifiers: key_modifiers(modifiers),
+        })
+    }
+
     pub(super) fn press(
         &mut self,
         event: &MouseDownEvent,
@@ -32,10 +63,27 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.focus.focus(window, cx);
-        let Some((position, _)) = self.position_at(event.position) else {
+        if self.report(
+            MouseAction::Press,
+            Some(event.button),
+            event.position,
+            event.modifiers,
+        ) {
+            return;
+        }
+        match event.button {
+            MouseButton::Left => self.start_selecting(event, cx),
+            MouseButton::Middle => self.paste_primary(cx),
+            _ => {}
+        }
+    }
+
+    fn start_selecting(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) {
+        let (Some(session), Some((position, _))) =
+            (&self.session, self.position_at(event.position))
+        else {
             return;
         };
-        let Some(session) = &self.session else { return };
         if event.modifiers.control
             && let Some(link) = session.link_at(position)
         {
@@ -57,7 +105,23 @@ impl TerminalView {
     }
 
     pub(super) fn drag(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selecting || event.pressed_button != Some(MouseButton::Left) {
+        if !self.selecting {
+            // Programs are told when the mouse enters another cell, not at every pixel.
+            let cell = self
+                .position_at(event.position)
+                .map(|(p, _)| (p.row, p.column));
+            if cell != self.hovered {
+                self.hovered = cell;
+                self.report(
+                    MouseAction::Move,
+                    event.pressed_button,
+                    event.position,
+                    event.modifiers,
+                );
+            }
+            return;
+        }
+        if event.pressed_button != Some(MouseButton::Left) {
             return;
         }
         let Some((position, outside)) = self.position_at(event.position) else {
@@ -70,8 +134,14 @@ impl TerminalView {
         cx.notify();
     }
 
-    pub(super) fn release(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn release(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         if !std::mem::take(&mut self.selecting) {
+            self.report(
+                MouseAction::Release,
+                Some(event.button),
+                event.position,
+                event.modifiers,
+            );
             return;
         }
         if let Some(text) = self
@@ -83,16 +153,33 @@ impl TerminalView {
         }
     }
 
-    pub(super) fn paste_primary(
-        &mut self,
-        _: &MouseDownEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn paste_primary(&self, cx: &mut Context<Self>) {
         if let (Some(session), Some(text)) = (&self.session, read_primary(cx)) {
             session.paste(&text);
             cx.notify();
         }
+    }
+
+    pub(super) fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let height = self.line_height();
+        self.scrolled += event.delta.pixel_delta(height).y / height;
+        let lines = self.scrolled.trunc();
+        self.scrolled -= lines;
+        let position = self.position_at(event.position);
+        let (Some(session), Some((position, _))) = (&self.session, position) else {
+            return;
+        };
+        #[allow(clippy::cast_possible_truncation)]
+        session.wheel(lines as i32, position, key_modifiers(event.modifiers));
+        cx.notify();
+    }
+}
+
+const fn key_modifiers(modifiers: Modifiers) -> KeyModifiers {
+    KeyModifiers {
+        shift: modifiers.shift,
+        alt: modifiers.alt,
+        control: modifiers.control,
     }
 }
 

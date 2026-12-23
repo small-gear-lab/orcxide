@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use gpui_kit::{
-    AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
-    VisualTestContext, point,
+    AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent,
+    TestAppContext, VisualTestContext, point,
 };
 use orcxide_terminal::SpawnOptions;
 
@@ -161,4 +161,36 @@ fn the_search_field_keeps_its_keys_from_the_program(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.simulate_input("z");
     wait_for(&view, "7a", cx);
+}
+
+#[gpui_kit::test]
+fn a_program_that_asks_for_the_mouse_gets_clicks_and_the_wheel(cx: &mut TestAppContext) {
+    let (view, cx) = pane(
+        "stty raw -echo; printf '\\033[?1000h\\033[?1006h'; echo ready; head -c 28 | od -An -c -w28; sleep 30",
+        cx,
+    );
+    wait_for(&view, "ready", cx);
+    let at = cell(&view, 1, 2.5, cx);
+    cx.simulate_click(at, Modifiers::default());
+    cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Lines(point(0.0, 1.0)),
+        ..ScrollEvent::default()
+    });
+    wait_for(
+        &view,
+        r"033   [   <   0   ;   3   ;   2   M 033   [   <   0   ;   3   ;   2   m 033   [   <   6   4   ;   3   ;   2   M",
+        cx,
+    );
+}
+
+#[gpui_kit::test]
+fn a_program_can_put_text_on_the_clipboard(cx: &mut TestAppContext) {
+    // "copied" in base64.
+    let (view, cx) = pane("printf '\\033]52;c;Y29waWVk\\007'; echo done; sleep 30", cx);
+    wait_for(&view, "done", cx);
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("copied".to_owned())
+    );
 }

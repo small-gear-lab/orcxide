@@ -53,6 +53,9 @@ pub struct TerminalView {
     find: Option<find::Find>,
     /// A selection is being dragged.
     selecting: bool,
+    /// The row and column under the mouse.
+    hovered: Option<(u16, u16)>,
+    _focus_events: [Subscription; 2],
     layout: Option<Layout>,
     /// What is left of a scroll that was less than a line.
     scrolled: f32,
@@ -67,6 +70,10 @@ impl TerminalView {
     ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        let focus_events = [
+            cx.on_focus(&focus, window, |this, _, _| this.report_focus(true)),
+            cx.on_blur(&focus, window, |this, _, _| this.report_focus(false)),
+        ];
         // The first frame gives the real size.
         let size = CellSize {
             columns: 80,
@@ -81,6 +88,9 @@ impl TerminalView {
                         let alive = this.update_in(cx, |_, window, cx| match event {
                             Event::Changed => cx.notify(),
                             Event::Title(title) => window.set_window_title(&title),
+                            Event::Copy(text) => {
+                                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                            }
                             Event::Exited => window.remove_window(),
                         });
                         if alive.is_err() {
@@ -104,6 +114,8 @@ impl TerminalView {
             preedit: String::new(),
             find: None,
             selecting: false,
+            hovered: None,
+            _focus_events: focus_events,
             layout: None,
             scrolled: 0.0,
         }
@@ -112,6 +124,12 @@ impl TerminalView {
     /// A whole number of pixels, so that the backgrounds of the rows meet.
     fn line_height(&self) -> Pixels {
         px((self.font.size * self.font.line_height).round())
+    }
+
+    fn report_focus(&self, focused: bool) {
+        if let Some(session) = &self.session {
+            session.report_focus(focused);
+        }
     }
 
     fn send(&self, bytes: Vec<u8>) {
@@ -196,17 +214,6 @@ impl TerminalView {
             // Otherwise the text of the key would arrive a second time through the input handler.
             cx.stop_propagation();
         }
-    }
-
-    fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = &self.session else { return };
-        let height = self.line_height();
-        self.scrolled += event.delta.pixel_delta(height).y / height;
-        let lines = self.scrolled.trunc();
-        self.scrolled -= lines;
-        #[allow(clippy::cast_possible_truncation)]
-        session.scroll(lines as i32);
-        cx.notify();
     }
 
     /// Fit the session to the bounds, and take what is to be drawn.
@@ -415,9 +422,12 @@ impl Render for TerminalView {
             .on_key_down(cx.listener(Self::key_down))
             .on_scroll(cx.listener(Self::scroll))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
-            .on_mouse_down(MouseButton::Middle, cx.listener(Self::paste_primary))
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::press))
             .on_mouse_move(cx.listener(Self::drag))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
+            .on_mouse_up(MouseButton::Middle, cx.listener(Self::release))
+            .on_mouse_up(MouseButton::Right, cx.listener(Self::release))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
             .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
             .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
