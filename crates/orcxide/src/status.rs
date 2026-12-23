@@ -1,7 +1,7 @@
 //! What an agent is doing, as its hooks and its end tell it, through one small file for each.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
@@ -56,7 +56,41 @@ pub fn session_file(file: &Path) -> PathBuf {
 
 /// Keep the id of the conversation from what an agent gives its hooks as JSON.
 pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
+    let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    if let Some(path) = value
+        .get("transcript_path")
+        .and_then(serde_json::Value::as_str)
+    {
+        fs::write(file.with_extension("transcript"), path)?;
+    }
     keep_session(file, input, "session_id")
+}
+
+/// Whether the user refused what Claude Code asked for. No hook tells that: the conversation says that the request
+/// was interrupted, and nothing was answered since.
+pub fn refused(file: &Path) -> bool {
+    let end = || -> io::Result<Vec<u8>> {
+        let path = fs::read_to_string(file.with_extension("transcript"))?;
+        let mut transcript = fs::File::open(path.trim())?;
+        let length = transcript.metadata()?.len();
+        transcript.seek(SeekFrom::Start(length.saturating_sub(64 * 1024)))?;
+        let mut bytes = Vec::new();
+        transcript.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    };
+    end().is_ok_and(|bytes| {
+        String::from_utf8_lossy(&bytes)
+            .lines()
+            .rev()
+            .find_map(|line| {
+                if line.contains("[Request interrupted by user") {
+                    Some(true)
+                } else {
+                    line.contains("\"type\":\"assistant\"").then_some(false)
+                }
+            })
+            .unwrap_or(false)
+    })
 }
 
 /// The same from what Codex tells its `notify` command.
@@ -152,6 +186,26 @@ pub fn codex_notify_override(program: &str, theirs: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_request_is_read_from_the_conversation() {
+        let directory =
+            std::env::temp_dir().join(format!("orcxide-refused-{}", std::process::id()));
+        fs::create_dir_all(&directory).expect("directory");
+        let (status, transcript) = (directory.join("t.status"), directory.join("s.jsonl"));
+        assert!(!refused(&status));
+        let input = serde_json::json!({ "transcript_path": transcript }).to_string();
+        report_session(&status, &input).expect("kept");
+        let asked = "{\"type\":\"assistant\"}\n";
+        fs::write(&transcript, asked).expect("write");
+        assert!(!refused(&status));
+        let no = "{\"type\":\"user\",\"text\":\"[Request interrupted by user for tool use]\"}\n{\"type\":\"other\"}\n";
+        fs::write(&transcript, format!("{asked}{no}")).expect("write");
+        assert!(refused(&status));
+        fs::write(&transcript, format!("{asked}{no}{asked}")).expect("write");
+        assert!(!refused(&status));
+        fs::remove_dir_all(&directory).expect("remove");
+    }
 
     #[test]
     fn what_hooks_write_is_read_back() {

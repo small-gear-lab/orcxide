@@ -201,6 +201,13 @@ impl TerminalView {
         }
     }
 
+    /// Send a key to the program.
+    pub fn send_key(&self, key: &'static [u8]) {
+        if let Some(session) = &self.session {
+            session.input(key);
+        }
+    }
+
     /// Put a line into the input of the program, which the user sends.
     pub fn paste_line(&self, line: &str) {
         if let Some(session) = &self.session {

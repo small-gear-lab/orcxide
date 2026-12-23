@@ -133,6 +133,12 @@ const JAPANESE: &[(&str, &str)] = &[
     ("Save", "保存"),
     ("Message the agent", "エージェントへのメッセージ"),
     ("You", "あなた"),
+    (
+        "The agent asks for permission",
+        "エージェントが許可を求めています",
+    ),
+    ("Allow", "許可"),
+    ("Deny", "拒否"),
     ("Agent", "エージェント"),
     ("Nothing was said yet", "まだ会話はありません"),
     (

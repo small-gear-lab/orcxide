@@ -965,6 +965,54 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-permission-{}", std::process::id()));
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    // Says that it asks, then reads one key.
+    let script = "#!/bin/sh\necho waiting > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\necho started\nkey=$(dd bs=1 count=1 2>/dev/null)\necho \"pressed $key\"\nexec cat\n";
+    std::fs::write(bin.join("claude"), script).expect("write");
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
+        .expect("mode");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(bin.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, cx| workbench.answer_permission(true, cx));
+    cx.simulate_keystrokes("ctrl-shift-m");
+    wait_for(&view, "pressed 1", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// With something staged, a draft of its commit message can be had.
 fn check_a_draft(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
     // A stand-in writes the draft from what it is handed.
