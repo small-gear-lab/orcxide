@@ -18,5 +18,5 @@ pub use palette::{BACKGROUND, FOREGROUND, Rgb};
 pub use restore::Restoring;
 pub use search::Towards;
 pub use selection::{Position, SelectionKind};
-pub use session::{Event, Session, Size, SpawnOptions};
+pub use session::{Event, Feeder, Remote, Session, Size, SpawnOptions};
 pub use snapshot::{Cell, Snapshot};

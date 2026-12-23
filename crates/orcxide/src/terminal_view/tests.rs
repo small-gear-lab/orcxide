@@ -6,9 +6,9 @@ use gpui_kit::{
     AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent,
     TestAppContext, VisualTestContext, point,
 };
-use orcxide_terminal::SpawnOptions;
+use orcxide_terminal::{Session, SpawnOptions};
 
-use super::{TerminalView, bind_keys};
+use super::{FIRST_SIZE, TerminalView, bind_keys};
 use crate::config::FontConfig;
 use gpui_kit::EntityInputHandler as _;
 
@@ -28,7 +28,12 @@ fn pane<'a>(
         working_directory: None,
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
-        TerminalView::new(options, FontConfig::default(), window, cx)
+        TerminalView::new(
+            Session::spawn(options, FIRST_SIZE),
+            FontConfig::default(),
+            window,
+            cx,
+        )
     });
     cx.run_until_parked();
     (view, cx)

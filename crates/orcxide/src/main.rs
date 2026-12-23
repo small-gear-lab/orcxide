@@ -1,9 +1,11 @@
 //! orcxide: for now a window of terminals in tabs and splits. `orcxide PROGRAM ARGS...` runs that program in the first
 //! one instead of the shell.
 
+mod backend;
 mod config;
 mod daemon;
 mod layout;
+mod saved;
 mod terminal_view;
 mod workbench;
 
@@ -12,6 +14,7 @@ use std::process::ExitCode;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
+use crate::backend::Backend;
 use crate::config::Config;
 use crate::workbench::Workbench;
 
@@ -26,13 +29,15 @@ fn main() -> ExitCode {
         command: arguments
             .next()
             .map(|program| (program, arguments.collect())),
-        working_directory: std::env::current_dir().ok(),
+        working_directory: None,
     };
 
     let config = Config::load().unwrap_or_else(|error| {
         eprintln!("orcxide: {error}; using the default settings");
         Config::default()
     });
+
+    let backend = Backend::daemon_or_local();
 
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
@@ -55,7 +60,7 @@ fn main() -> ExitCode {
                 ..WindowOptions::default()
             };
             gpui_kit::open_window(window_options, cx, move |window, cx| {
-                cx.new(|cx| Workbench::new(options, config.font, window, cx))
+                cx.new(|cx| Workbench::new(options, backend, config.font, window, cx))
             })
             .detach_and_log_err(cx);
         });

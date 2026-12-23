@@ -1,7 +1,9 @@
 //! How the panes of a tab share its space: a tree of splits.
 
+use serde::{Deserialize, Serialize};
+
 /// Which way the children of a split are placed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Direction {
     Right,
     Down,
@@ -10,7 +12,7 @@ pub enum Direction {
 /// The number of a pane or of a split.
 pub type Id = u64;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Node {
     Pane(Id),
     Split {
@@ -27,6 +29,37 @@ impl Node {
         match self {
             Self::Pane(id) => vec![*id],
             Self::Split { children, .. } => children.iter().flat_map(Self::panes).collect(),
+        }
+    }
+
+    /// The same tree with other numbers for the panes, without those that have none. Splits get numbers from
+    /// `next_split`.
+    pub fn renumbered(
+        &self,
+        pane: &mut impl FnMut(Id) -> Option<Id>,
+        next_split: &mut impl FnMut() -> Id,
+    ) -> Option<Self> {
+        match self {
+            Self::Pane(id) => pane(*id).map(Self::Pane),
+            Self::Split {
+                direction,
+                children,
+                ..
+            } => {
+                let mut children: Vec<Self> = children
+                    .iter()
+                    .filter_map(|child| child.renumbered(pane, next_split))
+                    .collect();
+                if children.len() > 1 {
+                    Some(Self::Split {
+                        id: next_split(),
+                        direction: *direction,
+                        children,
+                    })
+                } else {
+                    children.pop()
+                }
+            }
         }
     }
 

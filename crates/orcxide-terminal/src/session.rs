@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -78,13 +79,18 @@ pub enum Event {
     Copy(String),
     /// The process ended, and all it wrote is on the screen.
     Exited,
+    /// Whoever ran the process for us is gone; the process may live on.
+    Lost,
 }
 
 /// Passes on what the emulator reports, and answers the questions that programs ask the terminal.
 #[derive(Clone)]
 struct Listener {
     events: async_channel::Sender<Event>,
-    input: mpsc::Sender<Vec<u8>>,
+    /// Absent when the process is run elsewhere, where the questions are answered too.
+    input: Option<mpsc::Sender<Vec<u8>>>,
+    /// Old output is being shown again: what it asked for once is not done again.
+    replaying: Arc<AtomicBool>,
 }
 
 impl EventListener for Listener {
@@ -92,10 +98,14 @@ impl EventListener for Listener {
         let event = match event {
             TermEvent::Title(title) => Event::Title(title),
             TermEvent::ResetTitle => Event::Title(String::new()),
-            TermEvent::ClipboardStore(_, text) => Event::Copy(text),
+            TermEvent::ClipboardStore(_, text) if !self.replaying.load(Ordering::Relaxed) => {
+                Event::Copy(text)
+            }
             TermEvent::PtyWrite(reply) => {
-                // Fails only when the session is ending.
-                let _ = self.input.send(reply.into_bytes());
+                if let Some(input) = &self.input {
+                    // Fails only when the session is ending.
+                    let _ = input.send(reply.into_bytes());
+                }
                 return;
             }
             _ => return,
@@ -218,14 +228,70 @@ fn command(options: SpawnOptions) -> CommandBuilder {
     command
 }
 
-/// A process in a PTY. Dropping it hangs the process up.
+/// A process that is run elsewhere, such as in the daemon.
+pub trait Remote: Send {
+    fn input(&self, bytes: Vec<u8>);
+    fn resize(&self, size: Size);
+    /// End the process.
+    fn close(&self);
+}
+
+/// Gives a session what its process, run elsewhere, writes.
+pub struct Feeder {
+    emulator: Arc<Mutex<Emulator>>,
+    events: async_channel::Sender<Event>,
+    replaying: Arc<AtomicBool>,
+}
+
+impl Feeder {
+    // The screen and the parser are one thing behind the lock.
+    #[allow(clippy::significant_drop_tightening)]
+    pub fn output(&self, bytes: &[u8]) {
+        {
+            let mut guard = locked(&self.emulator);
+            let Emulator { term, parser } = &mut *guard;
+            parser.advance(term, bytes);
+        }
+        changed(&self.events);
+    }
+
+    /// The size the output that follows was written for.
+    pub fn resize(&self, size: Size) {
+        locked(&self.emulator).term.resize(size);
+    }
+
+    /// The output from here on is new.
+    pub fn replayed(&self) {
+        self.replaying.store(false, Ordering::Relaxed);
+    }
+
+    pub fn exited(&self) {
+        let _ = self.events.try_send(Event::Exited);
+    }
+
+    pub fn lost(&self) {
+        let _ = self.events.try_send(Event::Lost);
+    }
+}
+
+/// Where the process is.
+enum Link {
+    Local {
+        input: mpsc::Sender<Vec<u8>>,
+        master: Box<dyn MasterPty + Send>,
+        killer: Box<dyn ChildKiller + Send + Sync>,
+        process: Option<u32>,
+    },
+    Remote(Box<dyn Remote>),
+}
+
+/// A terminal and its process. Dropping it hangs a process of our own up, and leaves a remote one running.
 pub struct Session {
     emulator: Arc<Mutex<Emulator>>,
-    input: mpsc::Sender<Vec<u8>>,
-    master: Box<dyn MasterPty + Send>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    link: Link,
     size: Size,
-    process: Option<u32>,
+    /// The process was told `size`.
+    told: bool,
 }
 
 impl Session {
@@ -263,7 +329,8 @@ impl Session {
         let (input, typed) = mpsc::channel();
         let listener = Listener {
             events: events.clone(),
-            input: input.clone(),
+            input: Some(input.clone()),
+            replaying: Arc::default(),
         };
         let emulator = Arc::new(Mutex::new(Emulator {
             term: Term::new(Config::default(), &size, listener),
@@ -288,13 +355,57 @@ impl Session {
 
         let session = Self {
             emulator,
-            input,
-            master: pair.master,
-            killer,
+            link: Link::Local {
+                input,
+                master: pair.master,
+                killer,
+                process,
+            },
             size,
-            process,
+            told: true,
         };
         Ok((session, receiver))
+    }
+
+    /// The terminal of a process that is run elsewhere. Until [`Feeder::replayed`] is called, what the output asks
+    /// to have done once, such as copying, is not done.
+    #[must_use]
+    pub fn remote(
+        size: Size,
+        remote: Box<dyn Remote>,
+    ) -> (Self, Feeder, async_channel::Receiver<Event>) {
+        let (events, receiver) = async_channel::unbounded();
+        let replaying = Arc::new(AtomicBool::new(true));
+        let listener = Listener {
+            events: events.clone(),
+            input: None,
+            replaying: replaying.clone(),
+        };
+        let emulator = Arc::new(Mutex::new(Emulator {
+            term: Term::new(Config::default(), &size, listener),
+            parser: Processor::new(),
+        }));
+        let feeder = Feeder {
+            emulator: emulator.clone(),
+            events,
+            replaying,
+        };
+        let session = Self {
+            emulator,
+            link: Link::Remote(remote),
+            size,
+            told: false,
+        };
+        (session, feeder, receiver)
+    }
+
+    /// End the process, wherever it runs.
+    pub fn close(&mut self) {
+        match &mut self.link {
+            // Fails when the process is gone already.
+            Link::Local { killer, .. } => drop(killer.kill()),
+            Link::Remote(remote) => remote.close(),
+        }
     }
 
     fn with_term<T>(&self, read: impl FnOnce(&mut Term<Listener>) -> T) -> T {
@@ -311,7 +422,10 @@ impl Session {
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn working_directory(&self) -> Option<PathBuf> {
-        std::fs::read_link(format!("/proc/{}/cwd", self.process?)).ok()
+        let Link::Local { process, .. } = &self.link else {
+            return None;
+        };
+        std::fs::read_link(format!("/proc/{}/cwd", (*process)?)).ok()
     }
 
     /// Not known on this platform.
@@ -346,13 +460,17 @@ impl Session {
     }
 
     pub fn resize(&mut self, size: Size) {
-        if size == self.size {
+        if size == self.size && self.told {
             return;
         }
         self.size = size;
+        self.told = true;
         self.with_term(|term| term.resize(size));
-        // Fails only when the process is gone.
-        let _ = self.master.resize(size.pty());
+        match &self.link {
+            // Fails only when the process is gone.
+            Link::Local { master, .. } => drop(master.resize(size.pty())),
+            Link::Remote(remote) => remote.resize(size),
+        }
     }
 
     /// Move the view into the history: positive is towards older lines.
@@ -506,14 +624,18 @@ impl Session {
 
     /// Bytes for the process, that leave the view where it is.
     fn send(&self, bytes: Vec<u8>) {
-        // Fails only when the process is gone.
-        let _ = self.input.send(bytes);
+        match &self.link {
+            // Fails only when the process is gone.
+            Link::Local { input, .. } => drop(input.send(bytes)),
+            Link::Remote(remote) => remote.input(bytes),
+        }
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // Fails when the process is gone already.
-        let _ = self.killer.kill();
+        if matches!(self.link, Link::Local { .. }) {
+            self.close();
+        }
     }
 }

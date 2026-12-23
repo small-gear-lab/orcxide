@@ -1,0 +1,121 @@
+//! Where the programs of the panes run: in the daemon, or else in this process.
+
+mod remote;
+
+use std::io;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use orcxide_protocol::{ConnectError, RuntimeDirectory, SessionId, runtime_directory};
+use orcxide_terminal::{Session, SpawnOptions};
+
+pub use remote::Client;
+
+use crate::saved::Saved;
+use crate::terminal_view::{FIRST_SIZE, Opened};
+
+/// How long a daemon that was just started may take to answer.
+const START: Duration = Duration::from_secs(5);
+
+pub enum Backend {
+    /// The programs end with the window.
+    Local,
+    Daemon(Client),
+}
+
+impl Backend {
+    /// The daemon, started when none runs. When that fails, say why and run the programs here.
+    pub fn daemon_or_local() -> Self {
+        match Self::daemon() {
+            Ok(client) => Self::Daemon(client),
+            Err(error) => {
+                eprintln!("orcxide: {error}; the programs will end with the window");
+                Self::Local
+            }
+        }
+    }
+
+    fn daemon() -> Result<Client, String> {
+        let directory = runtime_directory().ok_or("there is no directory for the daemon")?;
+        match Client::connect(&directory) {
+            Err(ConnectError::Absent(_)) => {}
+            other => return other.map_err(|error| error.to_string()),
+        }
+        start(&directory).map_err(|error| format!("the daemon could not be started: {error}"))?;
+        let deadline = Instant::now() + START;
+        loop {
+            match Client::connect(&directory) {
+                Err(ConnectError::Absent(_)) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                other => return other.map_err(|error| error.to_string()),
+            }
+        }
+    }
+
+    /// Start a program, and name its session when it has one in the daemon.
+    pub fn spawn(
+        &self,
+        options: SpawnOptions,
+        beside: Option<SessionId>,
+    ) -> (io::Result<Opened>, Option<SessionId>) {
+        match self {
+            Self::Local => (Session::spawn(options, FIRST_SIZE), None),
+            Self::Daemon(client) => match client.spawn(options, beside, FIRST_SIZE) {
+                Ok((opened, session)) => (Ok(opened), Some(session)),
+                Err(error) => (Err(error), None),
+            },
+        }
+    }
+
+    /// The session, when it still lives.
+    pub fn attach(&self, session: SessionId) -> Option<Opened> {
+        match self {
+            Self::Local => None,
+            Self::Daemon(client) => client.attach(session, FIRST_SIZE).ok(),
+        }
+    }
+
+    pub fn load_layout(&self) -> Option<Saved> {
+        match self {
+            Self::Local => None,
+            // A layout of another version of this program is not an error.
+            Self::Daemon(client) => serde_json::from_str(&client.layout().ok()??).ok(),
+        }
+    }
+
+    pub fn save_layout(&self, saved: &Saved) {
+        if let Self::Daemon(client) = self
+            && let Ok(layout) = serde_json::to_string(saved)
+        {
+            client.set_layout(layout);
+        }
+    }
+}
+
+/// Run `orcxide daemon` apart from this process, so that it stays when the window is closed.
+fn start(directory: &RuntimeDirectory) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt as _;
+    use std::os::unix::process::CommandExt as _;
+
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(directory.path())?;
+    let log = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(directory.path().join("daemon.log"))?;
+    let mut child = Command::new(std::env::current_exe()?)
+        .arg("daemon")
+        .current_dir("/")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(log)
+        // Signals for the terminal this window was started from do not reach it.
+        .process_group(0)
+        .spawn()?;
+    thread::spawn(move || child.wait());
+    Ok(())
+}

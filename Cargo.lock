@@ -5071,11 +5071,13 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 name = "orcxide"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "gpui-kit",
  "orcxide-daemon",
  "orcxide-protocol",
  "orcxide-terminal",
  "serde",
+ "serde_json",
  "toml 1.2.3+spec-1.1.0",
 ]
 

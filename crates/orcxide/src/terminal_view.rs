@@ -3,6 +3,7 @@
 mod find;
 mod pointer;
 
+use std::io;
 use std::ops::Range;
 
 use crate::config::FontConfig;
@@ -10,7 +11,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use orcxide_terminal::{
     BACKGROUND, Event, FOREGROUND, Modifiers as KeyModifiers, Session, Size as CellSize, Snapshot,
-    SpawnOptions, encode_key,
+    encode_key,
 };
 
 const CONTEXT: &str = "Terminal";
@@ -44,6 +45,17 @@ pub enum PaneEvent {
 
 impl EventEmitter<PaneEvent> for TerminalView {}
 
+/// A started terminal and what it reports.
+pub type Opened = (Session, async_channel::Receiver<Event>);
+
+/// The size before the first frame gives the real one.
+pub const FIRST_SIZE: CellSize = CellSize {
+    columns: 80,
+    rows: 24,
+    cell_width: 8,
+    cell_height: 19,
+};
+
 /// Where the cells were last drawn.
 #[derive(Clone, Copy)]
 struct Layout {
@@ -76,7 +88,7 @@ pub struct TerminalView {
 
 impl TerminalView {
     pub fn new(
-        options: SpawnOptions,
+        opened: io::Result<Opened>,
         font: FontConfig,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -90,14 +102,7 @@ impl TerminalView {
             }),
             cx.on_blur(&focus, window, |this, _, _| this.report_focus(false)),
         ];
-        // The first frame gives the real size.
-        let size = CellSize {
-            columns: 80,
-            rows: 24,
-            cell_width: 8,
-            cell_height: 19,
-        };
-        let (session, error) = match Session::spawn(options, size) {
+        let (session, error) = match opened {
             Ok((session, events)) => {
                 cx.spawn_in(window, async move |this, cx| {
                     while let Ok(event) = events.recv().await {
@@ -111,6 +116,10 @@ impl TerminalView {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                             }
                             Event::Exited => cx.emit(PaneEvent::Exited),
+                            Event::Lost => {
+                                this.error = Some("The connection to the daemon is lost".into());
+                                cx.notify();
+                            }
                         });
                         if alive.is_err() {
                             break;
@@ -148,6 +157,25 @@ impl TerminalView {
 
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    /// The rows of the screen, one per line.
+    #[cfg(test)]
+    pub fn screen_text(&self) -> String {
+        let Some(session) = &self.session else {
+            return String::new();
+        };
+        let snapshot = session.snapshot();
+        (0..session.size().rows)
+            .map(|row| snapshot.row_text(row) + "\n")
+            .collect()
+    }
+
+    /// End the program, wherever it runs.
+    pub fn close(&mut self) {
+        if let Some(session) = &mut self.session {
+            session.close();
+        }
     }
 
     pub fn working_directory(&self) -> Option<std::path::PathBuf> {

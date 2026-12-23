@@ -12,6 +12,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-channel = "2"
 orcxide-daemon = { path = "../orcxide-daemon", version = "0.1.0" }
 orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
 orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
@@ -19,6 +20,7 @@ orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
 gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
 
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 toml = "1.2"
 
 [dev-dependencies]

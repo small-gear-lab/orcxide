@@ -24,6 +24,13 @@ Names that must never appear in this repository go in a local file; see `scripts
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Unless you state otherwise, any contribution you intentionally submit for inclusion in this project is licensed as above, without additional terms or conditions.
 
+## The daemon
+
+The programs run in a background process, `orcxide daemon`, which the window starts when none runs. Closing the window
+leaves them running, and the next window brings back the tabs, panes and screens. `orcxide daemon stop` ends it and
+every program in it. After rebuilding orcxide, stop the daemon to run the new one. Its log is `daemon.log` in
+`$XDG_RUNTIME_DIR/orcxide`.
+
 ## Keys and mouse
 
 | | |

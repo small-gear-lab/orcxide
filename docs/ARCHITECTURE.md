@@ -1,6 +1,7 @@
 # Architecture
 
-What is decided, not what is built: today there is only the UI process, which holds its terminal itself.
+What is decided. Built so far: the daemon with its terminal sessions, and the UI as its client. The CLI, and the
+rest of the state in the daemon, are not.
 
 ## Processes
 

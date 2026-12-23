@@ -1,0 +1,278 @@
+//! The connection of this process to the daemon.
+
+use std::collections::HashMap;
+use std::io::{self, BufReader};
+use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
+use std::thread;
+use std::time::Duration;
+
+use orcxide_protocol::{
+    ClientMessage, ConnectError, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize,
+    connect, read_frame, write_frame,
+};
+use orcxide_terminal::{Feeder, Remote, Session, Size, SpawnOptions};
+
+use crate::terminal_view::Opened;
+
+/// How long the daemon may take to answer.
+const ANSWER: Duration = Duration::from_secs(10);
+
+/// What waits for an answer.
+enum Pending {
+    /// The session to feed, once its number is known.
+    Spawn(Feeder, mpsc::Sender<io::Result<SessionId>>),
+    /// Answered when the screen is rebuilt.
+    Attach(Feeder, mpsc::Sender<io::Result<SessionId>>),
+    Layout(mpsc::Sender<Option<String>>),
+}
+
+#[derive(Default)]
+struct Waiting {
+    requests: HashMap<u64, Pending>,
+    sessions: HashMap<SessionId, Feeder>,
+    /// Sessions whose screen is being rebuilt, and who waits for that.
+    replaying: HashMap<SessionId, mpsc::Sender<io::Result<SessionId>>>,
+    lost: bool,
+}
+
+fn locked(waiting: &Mutex<Waiting>) -> MutexGuard<'_, Waiting> {
+    waiting.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub struct Client {
+    outbox: mpsc::Sender<Frame>,
+    waiting: Arc<Mutex<Waiting>>,
+    last_request: AtomicU64,
+}
+
+/// One session, as its terminal sees it.
+struct Handle {
+    outbox: mpsc::Sender<Frame>,
+    session: Arc<OnceLock<SessionId>>,
+}
+
+impl Handle {
+    fn send(&self, frame: impl FnOnce(SessionId) -> Frame) {
+        if let Some(session) = self.session.get() {
+            // Fails only when the daemon is gone.
+            let _ = self.outbox.send(frame(*session));
+        }
+    }
+}
+
+const fn wire(size: Size) -> TerminalSize {
+    TerminalSize {
+        columns: size.columns,
+        rows: size.rows,
+        cell_width: size.cell_width,
+        cell_height: size.cell_height,
+    }
+}
+
+impl Remote for Handle {
+    fn input(&self, bytes: Vec<u8>) {
+        self.send(|session| Frame::Input(session, bytes));
+    }
+
+    fn resize(&self, size: Size) {
+        self.send(|session| {
+            Frame::message(&ClientMessage::Resize {
+                session,
+                size: wire(size),
+            })
+        });
+    }
+
+    fn close(&self) {
+        self.send(|session| Frame::message(&ClientMessage::Close { session }));
+    }
+}
+
+impl Client {
+    pub fn connect(directory: &RuntimeDirectory) -> Result<Self, ConnectError> {
+        let stream = connect(directory)?;
+        let reader = stream.try_clone().map_err(ConnectError::Broken)?;
+        let (outbox, frames) = mpsc::channel();
+        let waiting = Arc::new(Mutex::new(Waiting::default()));
+        thread::spawn(move || write(stream, &frames));
+        let shared = waiting.clone();
+        thread::spawn(move || read(reader, &shared));
+        Ok(Self {
+            outbox,
+            waiting,
+            last_request: AtomicU64::new(0),
+        })
+    }
+
+    fn send(&self, message: &ClientMessage) {
+        // Fails only when the daemon is gone.
+        let _ = self.outbox.send(Frame::message(message));
+    }
+
+    /// Ask, and wait for what the reading thread makes of the answer.
+    fn ask<T>(
+        &self,
+        pending: impl FnOnce(mpsc::Sender<T>) -> Pending,
+        message: impl FnOnce(u64) -> ClientMessage,
+    ) -> io::Result<T> {
+        let request = self.last_request.fetch_add(1, Ordering::Relaxed) + 1;
+        let (sender, answer) = mpsc::channel();
+        {
+            let mut waiting = locked(&self.waiting);
+            if waiting.lost {
+                return Err(io::Error::other("the daemon is gone"));
+            }
+            waiting.requests.insert(request, pending(sender));
+        }
+        self.send(&message(request));
+        answer
+            .recv_timeout(ANSWER)
+            .map_err(|_| io::Error::other("the daemon did not answer"))
+    }
+
+    fn terminal(&self, size: Size, session: &Arc<OnceLock<SessionId>>) -> (Opened, Feeder) {
+        let handle = Handle {
+            outbox: self.outbox.clone(),
+            session: session.clone(),
+        };
+        let (terminal, feeder, events) = Session::remote(size, Box::new(handle));
+        ((terminal, events), feeder)
+    }
+
+    pub fn spawn(
+        &self,
+        options: SpawnOptions,
+        beside: Option<SessionId>,
+        size: Size,
+    ) -> io::Result<(Opened, SessionId)> {
+        let number = Arc::new(OnceLock::new());
+        let (opened, feeder) = self.terminal(size, &number);
+        feeder.replayed();
+        let session = self.ask(
+            |answer| Pending::Spawn(feeder, answer),
+            |request| ClientMessage::Spawn {
+                request,
+                command: options.command,
+                working_directory: options.working_directory,
+                beside,
+                size: wire(size),
+            },
+        )??;
+        let _ = number.set(session);
+        Ok((opened, session))
+    }
+
+    pub fn attach(&self, session: SessionId, size: Size) -> io::Result<Opened> {
+        let number = Arc::new(OnceLock::from(session));
+        let (opened, feeder) = self.terminal(size, &number);
+        self.ask(
+            |answer| Pending::Attach(feeder, answer),
+            |request| ClientMessage::Attach { request, session },
+        )??;
+        Ok(opened)
+    }
+
+    pub fn layout(&self) -> io::Result<Option<String>> {
+        self.ask(Pending::Layout, |request| ClientMessage::GetLayout {
+            request,
+        })
+    }
+
+    pub fn set_layout(&self, layout: String) {
+        self.send(&ClientMessage::SetLayout { layout });
+    }
+}
+
+fn write(mut stream: UnixStream, frames: &mpsc::Receiver<Frame>) {
+    while let Ok(frame) = frames.recv() {
+        if write_frame(&mut stream, &frame).is_err() {
+            break;
+        }
+    }
+    // The client is gone: end the reading too.
+    let _ = stream.shutdown(std::net::Shutdown::Both);
+}
+
+fn read(stream: UnixStream, waiting: &Mutex<Waiting>) {
+    let mut reader = BufReader::new(stream);
+    loop {
+        match read_frame(&mut reader) {
+            Ok(Some(Frame::Output(session, bytes))) => {
+                if let Some(feeder) = locked(waiting).sessions.get(&session) {
+                    feeder.output(&bytes);
+                }
+            }
+            Ok(Some(Frame::Message(payload))) => {
+                let Ok(message) = Frame::parse(&payload) else {
+                    break;
+                };
+                take(message, &mut locked(waiting));
+            }
+            // Only clients send input.
+            Ok(Some(Frame::Input(..)) | None) | Err(_) => break,
+        }
+    }
+    let mut waiting = locked(waiting);
+    waiting.lost = true;
+    // Dropping the senders ends the waiting.
+    waiting.requests.clear();
+    waiting.replaying.clear();
+    for feeder in waiting.sessions.values() {
+        feeder.lost();
+    }
+}
+
+fn take(message: ServerMessage, waiting: &mut Waiting) {
+    match message {
+        ServerMessage::Spawned { request, session } => {
+            if let Some(Pending::Spawn(feeder, answer)) = waiting.requests.remove(&request) {
+                waiting.sessions.insert(session, feeder);
+                let _ = answer.send(Ok(session));
+            }
+        }
+        ServerMessage::Attached {
+            request,
+            session,
+            size,
+        } => {
+            if let Some(Pending::Attach(feeder, answer)) = waiting.requests.remove(&request) {
+                feeder.resize(Size {
+                    columns: size.columns,
+                    rows: size.rows,
+                    cell_width: size.cell_width,
+                    cell_height: size.cell_height,
+                });
+                waiting.sessions.insert(session, feeder);
+                waiting.replaying.insert(session, answer);
+            }
+        }
+        ServerMessage::Replayed { session } => {
+            if let Some(feeder) = waiting.sessions.get(&session) {
+                feeder.replayed();
+            }
+            if let Some(answer) = waiting.replaying.remove(&session) {
+                let _ = answer.send(Ok(session));
+            }
+        }
+        ServerMessage::Refused { request, reason } => {
+            if let Some(Pending::Spawn(_, answer) | Pending::Attach(_, answer)) =
+                waiting.requests.remove(&request)
+            {
+                let _ = answer.send(Err(io::Error::other(reason)));
+            }
+        }
+        ServerMessage::Layout { request, layout } => {
+            if let Some(Pending::Layout(answer)) = waiting.requests.remove(&request) {
+                let _ = answer.send(layout);
+            }
+        }
+        ServerMessage::Exited { session } => {
+            if let Some(feeder) = waiting.sessions.remove(&session) {
+                feeder.exited();
+            }
+        }
+        ServerMessage::Hello { .. } | ServerMessage::Sessions { .. } => {}
+    }
+}
