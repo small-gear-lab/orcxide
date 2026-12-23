@@ -20,6 +20,9 @@ pub enum Node {
         id: Id,
         direction: Direction,
         children: Vec<Self>,
+        /// The pixels of each child, once a divider was moved; empty for equal shares.
+        #[serde(default)]
+        sizes: Vec<u32>,
     },
 }
 
@@ -44,8 +47,10 @@ impl Node {
             Self::Split {
                 direction,
                 children,
+                sizes,
                 ..
             } => {
+                let before = children.len();
                 let mut children: Vec<Self> = children
                     .iter()
                     .filter_map(|child| child.renumbered(pane, next_split))
@@ -54,6 +59,11 @@ impl Node {
                     Some(Self::Split {
                         id: next_split(),
                         direction: *direction,
+                        sizes: if children.len() == before {
+                            sizes.clone()
+                        } else {
+                            Vec::new()
+                        },
                         children,
                     })
                 } else {
@@ -74,6 +84,7 @@ impl Node {
                     id: split,
                     direction,
                     children: vec![Self::Pane(target), Self::Pane(new)],
+                    sizes: Vec::new(),
                 };
                 true
             }
@@ -81,12 +92,14 @@ impl Node {
             Self::Split {
                 direction: along,
                 children,
+                sizes,
                 ..
             } => {
                 if *along == direction
                     && let Some(at) = children.iter().position(|c| *c == Self::Pane(target))
                 {
                     children.insert(at + 1, Self::Pane(new));
+                    sizes.clear();
                     return true;
                 }
                 children
@@ -94,6 +107,24 @@ impl Node {
                     .any(|child| child.split(target, direction, new, split))
             }
         }
+    }
+
+    /// Keep the sizes the children of the split `split` were given. Whether it is in the tree.
+    pub fn resize(&mut self, split: Id, given: &[u32]) -> bool {
+        let Self::Split {
+            id,
+            children,
+            sizes,
+            ..
+        } = self
+        else {
+            return false;
+        };
+        if *id == split && children.len() == given.len() {
+            given.clone_into(sizes);
+            return true;
+        }
+        children.iter_mut().any(|child| child.resize(split, given))
     }
 
     /// The tree without the pane `target`, or nothing when it was the only one. A split left with one child gives its
@@ -105,7 +136,9 @@ impl Node {
                 id,
                 direction,
                 children,
+                sizes,
             } => {
+                let before = children.len();
                 let mut children: Vec<Self> = children
                     .into_iter()
                     .filter_map(|child| child.without(target))
@@ -114,6 +147,11 @@ impl Node {
                     Some(Self::Split {
                         id,
                         direction,
+                        sizes: if children.len() == before {
+                            sizes
+                        } else {
+                            Vec::new()
+                        },
                         children,
                     })
                 } else {
@@ -127,6 +165,18 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_are_kept_as_long_as_the_children_are() {
+        let mut tree = Node::Pane(1);
+        tree.split(1, Direction::Right, 2, 10);
+        assert!(tree.resize(10, &[300, 500]));
+        assert!(!tree.resize(11, &[300, 500]) && !tree.resize(10, &[1]));
+        let renumbered = tree.renumbered(&mut |id| Some(id + 100), &mut || 20);
+        assert!(matches!(renumbered, Some(Node::Split { sizes, .. }) if sizes == [300, 500]));
+        tree.split(2, Direction::Right, 3, 11);
+        assert!(matches!(tree, Node::Split { sizes, .. } if sizes.is_empty()));
+    }
 
     #[test]
     fn splitting_the_same_way_adds_a_sibling() {
