@@ -16,6 +16,8 @@ pub struct Output {
     /// Width and height of its mode, before it is turned.
     pub mode: (i32, i32),
     pub turned: bool,
+    /// The number of its global, which is the same for every client.
+    pub global: u32,
 }
 
 impl Output {
@@ -181,7 +183,10 @@ pub fn list() -> Result<Vec<Output>, String> {
     for global in globals.contents().clone_list() {
         if global.interface == "wl_output" {
             let index = asked.outputs.len();
-            asked.outputs.push(Output::default());
+            asked.outputs.push(Output {
+                global: global.name,
+                ..Output::default()
+            });
             let output: wl_output::WlOutput =
                 registry.bind(global.name, global.version.min(3), &handle, index);
             manager.get_xdg_output(&output, &handle, index);
@@ -202,6 +207,7 @@ mod tests {
             size,
             mode,
             turned,
+            global: 0,
         }
     }
 

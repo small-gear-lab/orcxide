@@ -5331,8 +5331,10 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "toml_edit 0.25.22+spec-1.1.0",
  "tungstenite",
+ "wayland-backend",
  "wayland-client",
  "wayland-protocols",
+ "wayland-scanner",
  "xkbcommon 0.8.0",
  "zbus 5.19.0",
 ]

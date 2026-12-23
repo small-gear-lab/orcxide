@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 mod keymap;
 mod outputs;
 mod portal;
+mod toplevels;
 
 use super::usage;
 use crate::config::Config;
@@ -30,6 +31,9 @@ struct Window {
     /// Left, top, width and height on the screen.
     at: [i64; 4],
     focused: bool,
+    /// The process of the window, where the desktop tells it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pid: Option<u32>,
 }
 
 /// A program and its arguments.
@@ -110,6 +114,7 @@ fn of_sway(node: &Value, found: &mut Vec<Window>) {
             title: node["name"].as_str().unwrap_or_default().to_owned(),
             at: [side("x"), side("y"), side("width"), side("height")],
             focused: node["focused"] == true,
+            pid: None,
         });
     }
     for children in ["nodes", "floating_nodes"] {
@@ -135,6 +140,7 @@ fn of_hyprland(clients: &Value) -> Vec<Window> {
                 number(&client["size"][1]),
             ],
             focused: client["focusHistoryID"] == 0,
+            pid: None,
         })
         .collect()
 }
@@ -154,10 +160,13 @@ fn output(words: &[String]) -> Result<Vec<u8>, String> {
 }
 
 fn windows(desktop: Desktop) -> Result<Vec<Window>, String> {
+    if desktop == Desktop::Portal {
+        return toplevels::list();
+    }
     let ask: &[&str] = match desktop {
         Desktop::Sway => &["swaymsg", "-t", "get_tree", "-r"],
         Desktop::Hyprland => &["hyprctl", "-j", "clients"],
-        Desktop::Portal => return Err("this desktop gives no list of its windows".to_owned()),
+        Desktop::Portal => return Err(usage()),
     };
     let value: Value =
         serde_json::from_slice(&output(&call(ask))?).map_err(|error| error.to_string())?;
@@ -291,6 +300,7 @@ mod tests {
             title: "sh".to_owned(),
             at: [1, 2, 3, 4],
             focused: true,
+            pid: None,
         };
         assert_eq!(found, [foot]);
         let clients = json!([{"class": "foot", "title": "sh", "at": [1, 2], "size": [3, 4], "focusHistoryID": 0}]);
