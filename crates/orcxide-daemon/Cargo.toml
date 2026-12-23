@@ -12,6 +12,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+orcxide-core = { path = "../orcxide-core", version = "0.1.0" }
 orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
 orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
 

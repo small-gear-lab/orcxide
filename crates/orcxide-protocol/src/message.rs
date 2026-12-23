@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use orcxide_core::{NewWorktree, Project, Removal};
 use serde::{Deserialize, Serialize};
 
 /// The number of a session, never used twice by one daemon.
@@ -60,6 +61,30 @@ pub enum ClientMessage {
     GetLayout {
         request: u64,
     },
+    /// The repositories with their worktrees.
+    Projects {
+        request: u64,
+    },
+    AddRepository {
+        request: u64,
+        directory: PathBuf,
+    },
+    /// Take a repository off the list; nothing on disk changes.
+    ForgetRepository {
+        request: u64,
+        repository: PathBuf,
+    },
+    CreateWorktree {
+        request: u64,
+        repository: PathBuf,
+        wanted: NewWorktree,
+    },
+    RemoveWorktree {
+        request: u64,
+        repository: PathBuf,
+        path: PathBuf,
+        how: Removal,
+    },
     /// End the daemon and every session.
     Stop,
 }
@@ -94,6 +119,15 @@ pub enum ServerMessage {
     Layout {
         request: u64,
         layout: Option<String>,
+    },
+    Projects {
+        request: u64,
+        projects: Vec<Project>,
+    },
+    /// A change to the repositories was made; `path` is what it was about.
+    Changed {
+        request: u64,
+        path: PathBuf,
     },
     /// The process ended, and all its output was sent.
     Exited {

@@ -1,6 +1,6 @@
 # Architecture
 
-What is decided. Built so far: the daemon with its terminal sessions, and the UI as its client. The CLI, and the
+What is decided. Built so far: the daemon with its terminal sessions and the repositories, and the UI as its client. The CLI, and the
 rest of the state in the daemon, are not.
 
 ## Processes

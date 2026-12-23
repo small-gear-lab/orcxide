@@ -13,6 +13,7 @@ publish.workspace = true
 
 [dependencies]
 async-channel = "2"
+orcxide-core = { path = "../orcxide-core", version = "0.1.0" }
 orcxide-daemon = { path = "../orcxide-daemon", version = "0.1.0" }
 orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
 orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }

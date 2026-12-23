@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use orcxide_core::Places;
 use orcxide_protocol::{
     ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize, connect,
     read_frame, write_frame,
@@ -16,6 +17,14 @@ const SIZE: TerminalSize = TerminalSize {
     cell_width: 8,
     cell_height: 16,
 };
+
+/// Nothing of the user is read or written.
+fn places(directory: &RuntimeDirectory) -> Places {
+    Places {
+        registry: directory.path().join("registry.json"),
+        worktrees: directory.path().join("workspaces"),
+    }
+}
 
 struct Daemon {
     directory: RuntimeDirectory,
@@ -30,7 +39,7 @@ impl Daemon {
         let directory = RuntimeDirectory::new(path);
         let served = directory.clone();
         let thread = thread::spawn(move || {
-            assert!(orcxide_daemon::serve(&served).expect("serve"));
+            assert!(orcxide_daemon::serve(&served, places(&served)).expect("serve"));
         });
         let deadline = Instant::now() + Duration::from_secs(10);
         while connect(&directory).is_err() {
@@ -192,7 +201,7 @@ fn the_layout_is_kept_and_a_second_daemon_does_not_start() {
             layout: Some("tabs".to_owned())
         }
     );
-    assert!(!orcxide_daemon::serve(&daemon.directory).expect("serve"));
+    assert!(!orcxide_daemon::serve(&daemon.directory, places(&daemon.directory)).expect("serve"));
     // The first one still answers.
     daemon.client();
 }
@@ -220,5 +229,44 @@ fn a_program_that_is_not_there_is_refused_and_nothing_else() {
     assert!(matches!(
         client.message(),
         ServerMessage::Refused { request: 7, .. }
+    ));
+}
+
+#[test]
+fn repositories_are_added_and_listed() {
+    let daemon = Daemon::start("repos");
+    let repository = daemon.directory.path().join("repo");
+    let made = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .arg(&repository)
+        .env_remove("GIT_DIR")
+        .status()
+        .expect("git");
+    assert!(made.success());
+
+    let mut client = daemon.client();
+    client.send(&ClientMessage::AddRepository {
+        request: 8,
+        directory: repository,
+    });
+    assert!(matches!(
+        client.message(),
+        ServerMessage::Changed { request: 8, .. }
+    ));
+    client.send(&ClientMessage::Projects { request: 9 });
+    match client.message() {
+        ServerMessage::Projects { projects, .. } => {
+            assert_eq!(projects.len(), 1);
+            assert_eq!(projects[0].repository.name, "repo");
+        }
+        other => panic!("not the projects: {other:?}"),
+    }
+    client.send(&ClientMessage::AddRepository {
+        request: 10,
+        directory: "/".into(),
+    });
+    assert!(matches!(
+        client.message(),
+        ServerMessage::Refused { request: 10, .. }
     ));
 }

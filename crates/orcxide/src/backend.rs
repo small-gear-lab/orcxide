@@ -3,11 +3,16 @@
 mod remote;
 
 use std::io;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orcxide_protocol::{ConnectError, RuntimeDirectory, SessionId, runtime_directory};
+use orcxide_core::{NewWorktree, Places, Project, Projects, Removal};
+use orcxide_protocol::{
+    ClientMessage, ConnectError, RuntimeDirectory, SessionId, runtime_directory,
+};
 use orcxide_terminal::{Session, SpawnOptions};
 
 pub use remote::Client;
@@ -20,19 +25,107 @@ const START: Duration = Duration::from_secs(5);
 
 pub enum Backend {
     /// The programs end with the window.
-    Local,
-    Daemon(Client),
+    Local(Option<Arc<Projects>>),
+    Daemon(Arc<Client>),
+}
+
+/// A change to the repositories.
+#[derive(Debug, Clone)]
+pub enum Change {
+    Add(PathBuf),
+    Forget(PathBuf),
+    Create {
+        repository: PathBuf,
+        wanted: NewWorktree,
+    },
+    Remove {
+        repository: PathBuf,
+        path: PathBuf,
+        how: Removal,
+    },
+}
+
+/// The repositories, apart from the backend so that `git` can be waited for on another thread.
+#[derive(Clone)]
+pub enum Repositories {
+    Local(Option<Arc<Projects>>),
+    Daemon(Arc<Client>),
+}
+
+impl Repositories {
+    pub fn list(&self) -> Vec<Project> {
+        match self {
+            Self::Local(projects) => projects.as_ref().map_or_default(|p| p.list()),
+            Self::Daemon(client) => client.projects().unwrap_or_default(),
+        }
+    }
+
+    /// Make a change, and say which directory it was about.
+    pub fn change(&self, change: Change) -> Result<PathBuf, String> {
+        match self {
+            Self::Local(projects) => {
+                let projects = projects.as_ref().ok_or("there is no home directory")?;
+                match change {
+                    Change::Add(directory) => projects.add(&directory).map(|r| r.path),
+                    Change::Forget(repository) => projects.forget(&repository).map(|()| repository),
+                    Change::Create { repository, wanted } => {
+                        projects.create(&repository, &wanted).map(|w| w.path)
+                    }
+                    Change::Remove {
+                        repository,
+                        path,
+                        how,
+                    } => projects.remove(&repository, &path, how).map(|_| path),
+                }
+                .map_err(|error| error.to_string())
+            }
+            Self::Daemon(client) => client.change(|request| match change {
+                Change::Add(directory) => ClientMessage::AddRepository { request, directory },
+                Change::Forget(repository) => ClientMessage::ForgetRepository {
+                    request,
+                    repository,
+                },
+                Change::Create { repository, wanted } => ClientMessage::CreateWorktree {
+                    request,
+                    repository,
+                    wanted,
+                },
+                Change::Remove {
+                    repository,
+                    path,
+                    how,
+                } => ClientMessage::RemoveWorktree {
+                    request,
+                    repository,
+                    path,
+                    how,
+                },
+            }),
+        }
+    }
 }
 
 impl Backend {
     /// The daemon, started when none runs. When that fails, say why and run the programs here.
     pub fn daemon_or_local() -> Self {
         match Self::daemon() {
-            Ok(client) => Self::Daemon(client),
+            Ok(client) => Self::Daemon(Arc::new(client)),
             Err(error) => {
                 eprintln!("orcxide: {error}; the programs will end with the window");
-                Self::Local
+                let projects = Places::of_user().and_then(|places| {
+                    Projects::open(places)
+                        .map_err(|error| eprintln!("orcxide: {error}"))
+                        .ok()
+                });
+                Self::Local(projects.map(Arc::new))
             }
+        }
+    }
+
+    pub fn repositories(&self) -> Repositories {
+        match self {
+            Self::Local(projects) => Repositories::Local(projects.clone()),
+            Self::Daemon(client) => Repositories::Daemon(client.clone()),
         }
     }
 
@@ -61,7 +154,7 @@ impl Backend {
         beside: Option<SessionId>,
     ) -> (io::Result<Opened>, Option<SessionId>) {
         match self {
-            Self::Local => (Session::spawn(options, FIRST_SIZE), None),
+            Self::Local(_) => (Session::spawn(options, FIRST_SIZE), None),
             Self::Daemon(client) => match client.spawn(options, beside, FIRST_SIZE) {
                 Ok((opened, session)) => (Ok(opened), Some(session)),
                 Err(error) => (Err(error), None),
@@ -72,14 +165,14 @@ impl Backend {
     /// The session, when it still lives.
     pub fn attach(&self, session: SessionId) -> Option<Opened> {
         match self {
-            Self::Local => None,
+            Self::Local(_) => None,
             Self::Daemon(client) => client.attach(session, FIRST_SIZE).ok(),
         }
     }
 
     pub fn load_layout(&self) -> Option<Saved> {
         match self {
-            Self::Local => None,
+            Self::Local(_) => None,
             // A layout of another version of this program is not an error.
             Self::Daemon(client) => serde_json::from_str(&client.layout().ok()??).ok(),
         }

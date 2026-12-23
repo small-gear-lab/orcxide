@@ -3,6 +3,7 @@
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use orcxide_core::Places;
 use orcxide_protocol::{
     ClientMessage, ConnectError, Frame, RuntimeDirectory, connect, runtime_directory, write_frame,
 };
@@ -13,13 +14,16 @@ pub fn command(action: Option<&str>) -> ExitCode {
         return ExitCode::FAILURE;
     };
     let result = match action {
-        None => orcxide_daemon::serve(&directory)
+        None => Places::of_user()
+            .ok_or_else(|| "there is no home directory".to_owned())
+            .and_then(|places| {
+                orcxide_daemon::serve(&directory, places).map_err(|error| error.to_string())
+            })
             .map(|served| {
                 if !served {
                     eprintln!("orcxide: a daemon runs already");
                 }
-            })
-            .map_err(|error| error.to_string()),
+            }),
         Some("stop") => stop(&directory),
         Some(other) => Err(format!("unknown daemon command {other:?}: expected `stop`")),
     };

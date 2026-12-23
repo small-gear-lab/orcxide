@@ -1,0 +1,415 @@
+//! The list of repositories and their worktrees beside the terminals.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{NewWorktree, Project, Removal};
+
+use super::Workbench;
+use crate::backend::Change;
+
+/// What the field at the foot of the list is for.
+#[derive(Clone)]
+enum Question {
+    Repository,
+    Worktree(PathBuf),
+}
+
+struct Field {
+    question: Question,
+    input: Entity<InputState>,
+    _events: Subscription,
+}
+
+#[derive(Default)]
+pub(super) struct Sidebar {
+    pub(super) hidden: bool,
+    projects: Vec<Project>,
+    field: Option<Field>,
+    /// What went wrong last.
+    problem: Option<SharedString>,
+    /// A change is being made.
+    busy: bool,
+    /// A removal that was refused and can be forced: the repository and the worktree.
+    refused: Option<(PathBuf, PathBuf)>,
+}
+
+impl Sidebar {
+    /// How many repositories are listed.
+    #[cfg(test)]
+    pub(super) const fn listed(&self) -> usize {
+        self.projects.len()
+    }
+}
+
+impl Workbench {
+    /// Read the repositories again.
+    pub(super) fn refresh(&self, window: &Window, cx: &Context<Self>) {
+        let repositories = self.backend.repositories();
+        let listing = cx.background_spawn(async move { repositories.list() });
+        cx.spawn_in(window, async move |this, cx| {
+            let projects = listing.await;
+            let _ = this.update(cx, |this, cx| {
+                this.sidebar.projects = projects;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Make a change to the repositories, and then do `then` with the directory it was about.
+    fn change(
+        &mut self,
+        change: Change,
+        window: &Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Result<PathBuf, String>, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        let repositories = self.backend.repositories();
+        self.sidebar.busy = true;
+        self.sidebar.problem = None;
+        self.sidebar.refused = None;
+        cx.notify();
+        let changing = cx.background_spawn(async move { repositories.change(change) });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = changing.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.sidebar.busy = false;
+                if let Err(problem) = &result {
+                    this.sidebar.problem = Some(problem.clone().into());
+                }
+                then(this, result, window, cx);
+                this.refresh(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ask(
+        &mut self,
+        question: Question,
+        placeholder: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                let answer = input.read(cx).value().trim().to_owned();
+                this.answered(&answer, window, cx);
+            }
+        });
+        input.update(cx, |input, cx| input.focus(window, cx));
+        self.sidebar.hidden = false;
+        self.sidebar.field = Some(Field {
+            question,
+            input,
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    pub(super) fn ask_repository(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ask(Question::Repository, "Path of a repository", window, cx);
+    }
+
+    pub(super) fn ask_worktree(
+        &mut self,
+        repository: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask(
+            Question::Worktree(repository),
+            "Name of the work",
+            window,
+            cx,
+        );
+    }
+
+    fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sidebar.field = None;
+        self.focus_active(window, cx);
+    }
+
+    fn answered(&mut self, answer: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = &self.sidebar.field else {
+            return;
+        };
+        if answer.is_empty() {
+            return;
+        }
+        let change = match &field.question {
+            Question::Repository => Change::Add(expanded(answer)),
+            Question::Worktree(repository) => Change::Create {
+                repository: repository.clone(),
+                wanted: NewWorktree {
+                    name: answer.to_owned(),
+                    ..NewWorktree::default()
+                },
+            },
+        };
+        self.close_field(window, cx);
+        self.change(change, window, cx, |this, result, window, cx| {
+            if let Ok(path) = result {
+                this.show_workspace(Some(path), window, cx);
+            }
+        });
+    }
+
+    /// Close the terminals of a worktree and remove it. Without `force`, one with uncommitted changes stays.
+    pub(super) fn remove_worktree(
+        &mut self,
+        repository: PathBuf,
+        path: PathBuf,
+        force: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let how = Removal {
+            force,
+            delete_branch: true,
+        };
+        let change = Change::Remove {
+            repository: repository.clone(),
+            path: path.clone(),
+            how,
+        };
+        self.change(change, window, cx, move |this, result, window, cx| {
+            if result.is_ok() {
+                this.drop_workspace(&path, window, cx);
+            } else if !force {
+                this.sidebar.refused = Some((repository, path));
+            }
+        });
+    }
+
+    /// Take a repository off the list. Its terminals would be lost from sight, so they have to be closed first.
+    pub(super) fn forget_repository(
+        &mut self,
+        repository: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let worktrees: Vec<&PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .filter(|project| project.repository.path == repository)
+            .flat_map(|project| project.worktrees.iter().map(|w| &w.path))
+            .collect();
+        let open = self.workspaces.iter().any(|workspace| {
+            !workspace.tabs.is_empty()
+                && workspace
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| worktrees.contains(&path))
+        });
+        if open {
+            self.sidebar.problem = Some("Close the terminals of the repository first".into());
+            cx.notify();
+            return;
+        }
+        self.change(Change::Forget(repository), window, cx, |_, _, _, _| {});
+    }
+
+    /// End the terminals of a workspace that is gone.
+    fn drop_workspace(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self
+            .workspaces
+            .iter()
+            .position(|w| w.path.as_deref() == Some(path))
+        else {
+            return;
+        };
+        let shown = self.active;
+        // Elsewhere first, so that the window does not end with the last tab of the one that goes.
+        if shown == at {
+            let elsewhere = self
+                .workspaces
+                .iter()
+                .enumerate()
+                .position(|(i, w)| i != at && !w.tabs.is_empty());
+            match elsewhere {
+                Some(other) => self.active = other,
+                None => self.show_workspace(None, window, cx),
+            }
+        }
+        let panes: Vec<_> = self.workspaces[at]
+            .tabs
+            .iter()
+            .flat_map(|tab| tab.layout.panes())
+            .collect();
+        for pane in panes {
+            self.close_pane(pane, window, cx);
+        }
+        self.workspaces.remove(at);
+        if self.active > at {
+            self.active -= 1;
+        }
+        self.focus_active(window, cx);
+    }
+
+    pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        if self.sidebar.hidden {
+            return None;
+        }
+        let active = self.workspace().path.clone();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (number, project) in self.sidebar.projects.iter().enumerate() {
+            rows.push(Self::project_row(number, project, cx));
+            for (place, worktree) in project.worktrees.iter().enumerate() {
+                let name = worktree.branch.clone().unwrap_or_else(|| {
+                    worktree
+                        .path
+                        .file_name()
+                        .map_or_default(|n| n.to_string_lossy().into_owned())
+                });
+                let shown = active.as_ref() == Some(&worktree.path);
+                let path = worktree.path.clone();
+                let repository = project.repository.path.clone();
+                let removed = worktree.path.clone();
+                rows.push(
+                    div()
+                        .id(("worktree", number * 1000 + place))
+                        .flex()
+                        .justify_between()
+                        .pl_4()
+                        .pr_2()
+                        .when(!shown, |row| row.opacity(0.6))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.show_workspace(Some(path.clone()), window, cx);
+                        }))
+                        .child(div().overflow_hidden().whitespace_nowrap().child(name))
+                        // The primary checkout cannot be removed.
+                        .when(place > 0, |row| {
+                            row.child(
+                                div()
+                                    .id(("remove", number * 1000 + place))
+                                    .child("×")
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.remove_worktree(
+                                            repository.clone(),
+                                            removed.clone(),
+                                            false,
+                                            window,
+                                            cx,
+                                        );
+                                    })),
+                            )
+                        })
+                        .into_any_element(),
+                );
+            }
+        }
+        Some(
+            div()
+                .w_56()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .py_1()
+                .text_sm()
+                .overflow_hidden()
+                .children(rows)
+                .child(
+                    div()
+                        .id("add-repository")
+                        .px_2()
+                        .child("+ Add repository")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.ask_repository(window, cx)),
+                        ),
+                )
+                .children(self.field(cx))
+                .children(self.sidebar.busy.then(|| div().px_2().child("Working…")))
+                .children(
+                    self.sidebar
+                        .problem
+                        .clone()
+                        .map(|problem| div().px_2().child(problem)),
+                )
+                .children(self.sidebar.refused.clone().map(|(repository, path)| {
+                    div()
+                        .id("force")
+                        .px_2()
+                        .child("Remove anyway, losing what is not committed")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.remove_worktree(
+                                repository.clone(),
+                                path.clone(),
+                                true,
+                                window,
+                                cx,
+                            );
+                        }))
+                })),
+        )
+    }
+
+    fn project_row(number: usize, project: &Project, cx: &Context<Self>) -> AnyElement {
+        let repository = project.repository.path.clone();
+        let forgotten = project.repository.path.clone();
+        let buttons = div()
+            .flex()
+            .gap_2()
+            .child(
+                div()
+                    .id(("new-worktree", number))
+                    .child("+")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_worktree(repository.clone(), window, cx);
+                    })),
+            )
+            .child(
+                div()
+                    .id(("forget", number))
+                    .child("−")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.forget_repository(forgotten.clone(), window, cx);
+                    })),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .px_2()
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .font_weight(FontWeight::BOLD)
+                    .child(project.repository.name.clone())
+                    .child(buttons),
+            )
+            .children(project.problem.clone())
+            .into_any_element()
+    }
+
+    fn field(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let field = self.sidebar.field.as_ref()?;
+        Some(
+            div()
+                .px_2()
+                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.close_field(window, cx);
+                    }
+                }))
+                .child(Input::new(&field.input)),
+        )
+    }
+}
+
+/// `~` as the shell reads it.
+fn expanded(path: &str) -> PathBuf {
+    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => PathBuf::from(path),
+    }
+}

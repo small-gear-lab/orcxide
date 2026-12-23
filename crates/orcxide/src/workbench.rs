@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::io;
+use std::path::PathBuf;
 
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -11,9 +12,10 @@ use orcxide_terminal::{BACKGROUND, FOREGROUND, SpawnOptions};
 use crate::backend::Backend;
 use crate::config::FontConfig;
 use crate::layout::{Direction, Id, Node};
-use crate::saved::{Saved, SavedTab};
+use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 
+mod sidebar;
 #[cfg(test)]
 mod tests;
 
@@ -33,13 +35,14 @@ mod keys {
             SplitDown,
             NextPane,
             PreviousPane,
-            ZoomPane
+            ZoomPane,
+            ToggleSidebar
         ]
     );
 }
 use keys::{
     ClosePane, NewTab, NextPane, NextTab, PreviousPane, PreviousTab, SplitDown, SplitRight,
-    ZoomPane,
+    ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -59,6 +62,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-alt-]", NextPane, context),
         KeyBinding::new("ctrl-alt-[", PreviousPane, context),
         KeyBinding::new("ctrl-shift-enter", ZoomPane, context),
+        KeyBinding::new("ctrl-shift-b", ToggleSidebar, context),
     ]);
 }
 
@@ -78,10 +82,21 @@ struct Pane {
     _events: Subscription,
 }
 
-pub struct Workbench {
+/// The tabs of one checkout. The one without a path is for what belongs to no repository.
+struct Workspace {
+    path: Option<PathBuf>,
     tabs: Vec<Tab>,
     current: usize,
+}
+
+pub struct Workbench {
+    workspaces: Vec<Workspace>,
+    /// The workspace that is shown.
+    active: usize,
+    sidebar: sidebar::Sidebar,
     panes: HashMap<Id, Pane>,
+    /// What a new pane runs; the login shell of the user when there is none.
+    shell: Option<(String, Vec<String>)>,
     last_id: Id,
     font: FontConfig,
     backend: Backend,
@@ -98,9 +113,16 @@ impl Workbench {
     ) -> Self {
         let saved = backend.load_layout();
         let mut this = Self {
-            tabs: Vec::new(),
-            current: 0,
+            workspaces: vec![Workspace {
+                path: None,
+                tabs: Vec::new(),
+                current: 0,
+            }],
+            active: 0,
+            sidebar: sidebar::Sidebar::default(),
             panes: HashMap::new(),
+            // Tests must not run the shell of whoever runs them, with its settings and its history.
+            shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
             last_id: 0,
             font,
             backend,
@@ -108,9 +130,10 @@ impl Workbench {
         if let Some(saved) = saved {
             this.restore(&saved, window, cx);
         }
-        if this.tabs.is_empty() || options.command.is_some() {
+        if this.workspace().tabs.is_empty() || options.command.is_some() {
             this.open_tab(options, None, window, cx);
         }
+        this.refresh(window, cx);
         this
     }
 
@@ -155,6 +178,7 @@ impl Workbench {
         if options.working_directory.is_none() {
             options.working_directory = beside
                 .and_then(|pane| pane.view.read(cx).working_directory())
+                .or_else(|| self.workspace().path.clone())
                 .or_else(|| std::env::current_dir().ok());
         }
         let (opened, session) = self
@@ -163,64 +187,142 @@ impl Workbench {
         self.add_pane(opened, session, window, cx)
     }
 
-    /// Attach to the sessions of a remembered window that still live.
-    fn restore(&mut self, saved: &Saved, window: &mut Window, cx: &mut Context<Self>) {
-        for (index, tab) in saved.tabs.iter().enumerate() {
-            let mut panes = HashMap::new();
-            for session in tab.layout.panes() {
-                if let Some(opened) = self.backend.attach(session) {
-                    let pane = self.add_pane(Ok(opened), Some(session), window, cx);
-                    panes.insert(session, pane);
-                }
-            }
-            let layout = tab
-                .layout
-                .renumbered(&mut |session| panes.get(&session).copied(), &mut || {
-                    self.next_id()
-                });
-            let Some(layout) = layout else { continue };
-            let active = panes
-                .get(&tab.active)
-                .copied()
-                .unwrap_or_else(|| layout.panes()[0]);
-            if index <= saved.current {
-                self.current = self.tabs.len();
-            }
-            let id = self.next_id();
-            self.tabs.push(Tab {
-                id,
-                layout,
-                active,
-                zoomed: tab.zoomed,
-            });
+    fn workspace(&self) -> &Workspace {
+        &self.workspaces[self.active]
+    }
+
+    fn workspace_mut(&mut self) -> &mut Workspace {
+        &mut self.workspaces[self.active]
+    }
+
+    fn tab(&self) -> Option<&Tab> {
+        let workspace = self.workspace();
+        workspace.tabs.get(workspace.current)
+    }
+
+    fn tab_mut(&mut self) -> Option<&mut Tab> {
+        let workspace = self.workspace_mut();
+        workspace.tabs.get_mut(workspace.current)
+    }
+
+    /// The place of the workspace of a path, made when there is none.
+    fn workspace_of(&mut self, path: Option<PathBuf>) -> usize {
+        if let Some(index) = self.workspaces.iter().position(|w| w.path == path) {
+            return index;
         }
-        if !self.tabs.is_empty() {
+        self.workspaces.push(Workspace {
+            path,
+            tabs: Vec::new(),
+            current: 0,
+        });
+        self.workspaces.len() - 1
+    }
+
+    /// Show a workspace, with a shell when it has none yet.
+    fn show_workspace(
+        &mut self,
+        path: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.active = self.workspace_of(path);
+        if self.workspace().tabs.is_empty() {
+            let shell = self.new_shell();
+            self.open_tab(shell, None, window, cx);
+        } else {
             self.focus_active(window, cx);
         }
+    }
+
+    /// Attach to the sessions of a remembered window that still live.
+    fn restore(&mut self, saved: &Saved, window: &mut Window, cx: &mut Context<Self>) {
+        for (number, workspace) in saved.workspaces.iter().enumerate() {
+            let at = self.workspace_of(workspace.path.clone());
+            for (index, tab) in workspace.tabs.iter().enumerate() {
+                let Some(tab) = self.restore_tab(tab, window, cx) else {
+                    continue;
+                };
+                if index <= workspace.current {
+                    self.workspaces[at].current = self.workspaces[at].tabs.len();
+                }
+                self.workspaces[at].tabs.push(tab);
+            }
+            if number == saved.active && !self.workspaces[at].tabs.is_empty() {
+                self.active = at;
+            }
+        }
+        // The one that was shown may be gone: show another that lives.
+        if self.workspace().tabs.is_empty()
+            && let Some(index) = self.workspaces.iter().position(|w| !w.tabs.is_empty())
+        {
+            self.active = index;
+        }
+        if self.tab().is_some() {
+            self.focus_active(window, cx);
+        }
+    }
+
+    fn restore_tab(
+        &mut self,
+        saved: &SavedTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Tab> {
+        let mut panes = HashMap::new();
+        for session in saved.layout.panes() {
+            if let Some(opened) = self.backend.attach(session) {
+                let pane = self.add_pane(Ok(opened), Some(session), window, cx);
+                panes.insert(session, pane);
+            }
+        }
+        let layout = saved
+            .layout
+            .renumbered(&mut |session| panes.get(&session).copied(), &mut || {
+                self.next_id()
+            })?;
+        let active = panes
+            .get(&saved.active)
+            .copied()
+            .unwrap_or_else(|| layout.panes()[0]);
+        Some(Tab {
+            id: self.next_id(),
+            layout,
+            active,
+            zoomed: saved.zoomed,
+        })
     }
 
     /// Tell the daemon what the window looks like now.
     fn remember(&self) {
         let session = |pane: Id| self.panes.get(&pane).and_then(|pane| pane.session);
         let mut splits = 0;
-        let tabs = self
-            .tabs
+        let workspaces = self
+            .workspaces
             .iter()
-            .filter_map(|tab| {
-                let layout = tab.layout.renumbered(&mut |pane| session(pane), &mut || {
-                    splits += 1;
-                    splits
-                })?;
-                Some(SavedTab {
-                    layout,
-                    active: session(tab.active).unwrap_or_default(),
-                    zoomed: tab.zoomed,
-                })
+            .map(|workspace| SavedWorkspace {
+                path: workspace.path.clone(),
+                current: workspace.current,
+                tabs: workspace
+                    .tabs
+                    .iter()
+                    .filter_map(|tab| {
+                        let layout =
+                            tab.layout.renumbered(&mut |pane| session(pane), &mut || {
+                                splits += 1;
+                                splits
+                            })?;
+                        Some(SavedTab {
+                            layout,
+                            active: session(tab.active).unwrap_or_default(),
+                            zoomed: tab.zoomed,
+                        })
+                    })
+                    .collect(),
             })
             .collect();
         self.backend.save_layout(&Saved {
-            tabs,
-            current: self.current,
+            workspaces,
+            active: self.active,
         });
     }
 
@@ -233,25 +335,35 @@ impl Workbench {
     ) {
         let pane = self.open_pane(options, beside, window, cx);
         let id = self.next_id();
-        self.tabs.push(Tab {
+        let workspace = self.workspace_mut();
+        workspace.tabs.push(Tab {
             id,
             layout: Node::Pane(pane),
             active: pane,
             zoomed: false,
         });
-        self.show_tab(self.tabs.len() - 1, window, cx);
+        let index = workspace.tabs.len() - 1;
+        self.show_tab(index, window, cx);
+    }
+
+    fn new_shell(&self) -> SpawnOptions {
+        SpawnOptions {
+            command: self.shell.clone(),
+            working_directory: None,
+        }
     }
 
     fn active_pane(&self) -> Option<Id> {
-        self.tabs.get(self.current).map(|tab| tab.active)
+        self.tab().map(|tab| tab.active)
     }
 
     fn open_shell_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_tab(SpawnOptions::default(), self.active_pane(), window, cx);
+        let (shell, beside) = (self.new_shell(), self.active_pane());
+        self.open_tab(shell, beside, window, cx);
     }
 
     fn active_view(&self) -> Option<&Entity<TerminalView>> {
-        let tab = self.tabs.get(self.current)?;
+        let tab = self.tab()?;
         self.panes.get(&tab.active).map(|pane| &pane.view)
     }
 
@@ -271,19 +383,21 @@ impl Workbench {
     }
 
     fn show_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.current = index;
+        self.workspace_mut().current = index;
         self.focus_active(window, cx);
     }
 
     fn step_tab(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let index = around(self.current, step, self.tabs.len());
+        let workspace = self.workspace();
+        let index = around(workspace.current, step, workspace.tabs.len());
         self.show_tab(index, window, cx);
     }
 
     fn split(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
-        let pane = self.open_pane(SpawnOptions::default(), self.active_pane(), window, cx);
+        let (shell, beside) = (self.new_shell(), self.active_pane());
+        let pane = self.open_pane(shell, beside, window, cx);
         let split = self.next_id();
-        let Some(tab) = self.tabs.get_mut(self.current) else {
+        let Some(tab) = self.tab_mut() else {
             return;
         };
         tab.layout.split(tab.active, direction, pane, split);
@@ -293,7 +407,7 @@ impl Workbench {
     }
 
     fn step_pane(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab) = self.tabs.get_mut(self.current) else {
+        let Some(tab) = self.tab_mut() else {
             return;
         };
         let panes = tab.layout.panes();
@@ -302,20 +416,25 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
-    /// Take a pane away, with its tab when it was the last one there, and the window when that was the last tab.
+    /// Take a pane away, with its tab when it was the last one there, and the window when that was the last tab of
+    /// all workspaces.
     fn close_pane(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(index) = self
-            .tabs
-            .iter()
-            .position(|tab| tab.layout.panes().contains(&id))
-        else {
+        let found = self.workspaces.iter().enumerate().find_map(|(at, w)| {
+            let index = w
+                .tabs
+                .iter()
+                .position(|tab| tab.layout.panes().contains(&id))?;
+            Some((at, index))
+        });
+        let Some((at, index)) = found else {
             return;
         };
         if let Some(pane) = self.panes.remove(&id) {
             pane.view.update(cx, |view, _| view.close());
         }
-        let mut tab = self.tabs.remove(index);
-        let at = tab
+        let workspace = &mut self.workspaces[at];
+        let mut tab = workspace.tabs.remove(index);
+        let place = tab
             .layout
             .panes()
             .iter()
@@ -324,15 +443,20 @@ impl Workbench {
         if let Some(layout) = tab.layout.clone().without(id) {
             if tab.active == id {
                 let panes = layout.panes();
-                tab.active = panes[at.saturating_sub(1).min(panes.len() - 1)];
+                tab.active = panes[place.saturating_sub(1).min(panes.len() - 1)];
                 tab.zoomed = false;
             }
             tab.layout = layout;
-            self.tabs.insert(index, tab);
-        } else if index < self.current || self.current == self.tabs.len() {
-            self.current = self.current.saturating_sub(1);
+            workspace.tabs.insert(index, tab);
+        } else if index < workspace.current || workspace.current == workspace.tabs.len() {
+            workspace.current = workspace.current.saturating_sub(1);
         }
-        if self.tabs.is_empty() {
+        if self.workspace().tabs.is_empty()
+            && let Some(other) = self.workspaces.iter().position(|w| !w.tabs.is_empty())
+        {
+            self.active = other;
+        }
+        if self.tab().is_none() {
             self.remember();
             window.remove_window();
         } else {
@@ -354,7 +478,7 @@ impl Workbench {
                 cx.notify();
             }
             PaneEvent::Focused => {
-                if let Some(tab) = self.tabs.get_mut(self.current)
+                if let Some(tab) = self.tab_mut()
                     && tab.layout.panes().contains(&id)
                 {
                     tab.active = id;
@@ -367,34 +491,42 @@ impl Workbench {
     }
 
     fn tab_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let tabs = self.tabs.iter().enumerate().map(|(index, tab)| {
-            let title = self
-                .panes
-                .get(&tab.active)
-                .map(|pane| pane.view.read(cx).title().to_owned())
-                .filter(|title| !title.is_empty())
-                .unwrap_or_else(|| format!("Terminal {}", index + 1));
-            let close = tab.layout.panes();
-            div()
-                .id(("tab", tab.id))
-                .flex()
-                .gap_2()
-                .px_3()
-                .max_w_64()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .when(index != self.current, |this| this.opacity(0.5))
-                .on_click(cx.listener(move |this, _, window, cx| this.show_tab(index, window, cx)))
-                .child(div().overflow_hidden().child(title))
-                .child(div().id(("close", tab.id)).child("×").on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        for pane in &close {
-                            this.close_pane(*pane, window, cx);
-                        }
-                    },
-                )))
-        });
+        let current = self.workspace().current;
+        let tabs = self
+            .workspace()
+            .tabs
+            .iter()
+            .enumerate()
+            .map(|(index, tab)| {
+                let title = self
+                    .panes
+                    .get(&tab.active)
+                    .map(|pane| pane.view.read(cx).title().to_owned())
+                    .filter(|title| !title.is_empty())
+                    .unwrap_or_else(|| format!("Terminal {}", index + 1));
+                let close = tab.layout.panes();
+                div()
+                    .id(("tab", tab.id))
+                    .flex()
+                    .gap_2()
+                    .px_3()
+                    .max_w_64()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .when(index != current, |this| this.opacity(0.5))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.show_tab(index, window, cx)),
+                    )
+                    .child(div().overflow_hidden().child(title))
+                    .child(div().id(("close", tab.id)).child("×").on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            for pane in &close {
+                                this.close_pane(*pane, window, cx);
+                            }
+                        },
+                    )))
+            });
         div().flex().text_sm().children(tabs).child(
             div()
                 .id("new-tab")
@@ -441,7 +573,7 @@ const fn around(at: usize, step: isize, len: usize) -> usize {
 
 impl Render for Workbench {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shown = self.tabs.get(self.current).map(|tab| {
+        let shown = self.tab().map(|tab| {
             if tab.zoomed {
                 self.tree(&Node::Pane(tab.active))
             } else {
@@ -451,13 +583,12 @@ impl Render for Workbench {
         div()
             .size_full()
             .flex()
-            .flex_col()
             .bg(rgb(BACKGROUND.to_u32()))
             .text_color(rgb(FOREGROUND.to_u32()))
             .key_context(CONTEXT)
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
-                if let Some(tab) = this.tabs.get(this.current) {
+                if let Some(tab) = this.tab() {
                     this.close_pane(tab.active, window, cx);
                 }
             }))
@@ -476,12 +607,24 @@ impl Render for Workbench {
                 cx.listener(|this, _: &PreviousPane, window, cx| this.step_pane(-1, window, cx)),
             )
             .on_action(cx.listener(|this, _: &ZoomPane, window, cx| {
-                if let Some(tab) = this.tabs.get_mut(this.current) {
+                if let Some(tab) = this.tab_mut() {
                     tab.zoomed = !tab.zoomed;
                 }
                 this.focus_active(window, cx);
             }))
-            .child(self.tab_bar(cx))
-            .child(div().flex_1().min_h_0().children(shown))
+            .on_action(cx.listener(|this, _: &ToggleSidebar, window, cx| {
+                this.sidebar.hidden = !this.sidebar.hidden;
+                this.focus_active(window, cx);
+            }))
+            .children(self.sidebar(cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(self.tab_bar(cx))
+                    .child(div().flex_1().min_h_0().children(shown)),
+            )
     }
 }

@@ -56,6 +56,14 @@ Tabs and panes:
 | Ctrl+Alt+] / [ | next or previous pane |
 | Ctrl+Shift+Enter | show only the current pane, or all of them again |
 
+## Repositories and worktrees
+
+The sidebar (Ctrl+Shift+B) lists the repositories you added with their worktrees. Each checkout has its own tabs and
+splits. **+** beside a repository makes a worktree under `~/orcxide/workspaces/<repository>/`, on a new branch from the
+default branch of `origin`; **×** removes one, with its branch when that is merged; **−** takes a
+repository off the list once its terminals are closed. The list is kept in
+`~/.local/share/orcxide/registry.json`.
+
 ## Settings
 
 `$XDG_CONFIG_HOME/orcxide/config.toml` (`~/.config/orcxide/config.toml`), all optional:

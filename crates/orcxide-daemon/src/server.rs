@@ -5,10 +5,12 @@ use std::fs::{self, File, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+use orcxide_core::{Places, Projects};
 use orcxide_protocol::{
     ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, SessionInfo, TerminalSize,
 };
@@ -30,6 +32,7 @@ pub struct State {
     connections: Mutex<HashMap<ClientId, UnixStream>>,
     stopping: AtomicBool,
     directory: RuntimeDirectory,
+    projects: Arc<Projects>,
 }
 
 const fn size(size: TerminalSize) -> Size {
@@ -44,6 +47,16 @@ const fn size(size: TerminalSize) -> Size {
 /// A client that is gone cannot be answered, and needs no answer.
 fn answer(outbox: &Outbox, message: &ServerMessage) {
     let _ = outbox.send(Frame::message(message));
+}
+
+fn changed(request: u64, result: Result<PathBuf, orcxide_core::Error>) -> ServerMessage {
+    match result {
+        Ok(path) => ServerMessage::Changed { request, path },
+        Err(error) => ServerMessage::Refused {
+            request,
+            reason: error.to_string(),
+        },
+    }
 }
 
 impl State {
@@ -120,8 +133,57 @@ impl State {
                 let layout = locked(&self.layout).clone();
                 answer(outbox, &ServerMessage::Layout { request, layout });
             }
+            ClientMessage::Projects { request } => {
+                self.in_background(outbox, move |projects| ServerMessage::Projects {
+                    request,
+                    projects: projects.list(),
+                });
+            }
+            ClientMessage::AddRepository { request, directory } => {
+                self.in_background(outbox, move |projects| {
+                    changed(request, projects.add(&directory).map(|r| r.path))
+                });
+            }
+            ClientMessage::ForgetRepository {
+                request,
+                repository,
+            } => self.in_background(outbox, move |projects| {
+                changed(request, projects.forget(&repository).map(|()| repository))
+            }),
+            ClientMessage::CreateWorktree {
+                request,
+                repository,
+                wanted,
+            } => self.in_background(outbox, move |projects| {
+                changed(
+                    request,
+                    projects.create(&repository, &wanted).map(|w| w.path),
+                )
+            }),
+            ClientMessage::RemoveWorktree {
+                request,
+                repository,
+                path,
+                how,
+            } => self.in_background(outbox, move |projects| {
+                changed(
+                    request,
+                    projects.remove(&repository, &path, how).map(|_| path),
+                )
+            }),
             ClientMessage::Stop => self.stop(),
         }
+    }
+
+    /// `git` can take long, and the other messages of the client must not wait for it.
+    fn in_background(
+        &self,
+        outbox: &Outbox,
+        work: impl FnOnce(&Projects) -> ServerMessage + Send + 'static,
+    ) {
+        let projects = self.projects.clone();
+        let outbox = outbox.clone();
+        thread::spawn(move || answer(&outbox, &work(&projects)));
     }
 
     fn spawn(
@@ -230,7 +292,7 @@ impl State {
 /// # Errors
 ///
 /// When the directory, the lock or the socket cannot be made.
-pub fn serve(directory: &RuntimeDirectory) -> io::Result<bool> {
+pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -263,6 +325,7 @@ pub fn serve(directory: &RuntimeDirectory) -> io::Result<bool> {
         connections: Mutex::new(HashMap::new()),
         stopping: AtomicBool::new(false),
         directory: directory.clone(),
+        projects: Arc::new(Projects::open(places).map_err(io::Error::other)?),
     });
     for (client, stream) in (1..).zip(listener.incoming()) {
         if state.stopping.load(Ordering::SeqCst) {

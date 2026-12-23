@@ -3,11 +3,13 @@
 use std::collections::HashMap;
 use std::io::{self, BufReader};
 use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
+use orcxide_core::Project;
 use orcxide_protocol::{
     ClientMessage, ConnectError, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize,
     connect, read_frame, write_frame,
@@ -18,6 +20,8 @@ use crate::terminal_view::Opened;
 
 /// How long the daemon may take to answer.
 const ANSWER: Duration = Duration::from_secs(10);
+/// `git` may have to fetch or to check out a large repository.
+const CHANGE: Duration = Duration::from_secs(600);
 
 /// What waits for an answer.
 enum Pending {
@@ -26,6 +30,8 @@ enum Pending {
     /// Answered when the screen is rebuilt.
     Attach(Feeder, mpsc::Sender<io::Result<SessionId>>),
     Layout(mpsc::Sender<Option<String>>),
+    Projects(mpsc::Sender<Vec<Project>>),
+    Change(mpsc::Sender<Result<PathBuf, String>>),
 }
 
 #[derive(Default)]
@@ -114,6 +120,7 @@ impl Client {
     /// Ask, and wait for what the reading thread makes of the answer.
     fn ask<T>(
         &self,
+        patience: Duration,
         pending: impl FnOnce(mpsc::Sender<T>) -> Pending,
         message: impl FnOnce(u64) -> ClientMessage,
     ) -> io::Result<T> {
@@ -128,7 +135,7 @@ impl Client {
         }
         self.send(&message(request));
         answer
-            .recv_timeout(ANSWER)
+            .recv_timeout(patience)
             .map_err(|_| io::Error::other("the daemon did not answer"))
     }
 
@@ -151,6 +158,7 @@ impl Client {
         let (opened, feeder) = self.terminal(size, &number);
         feeder.replayed();
         let session = self.ask(
+            ANSWER,
             |answer| Pending::Spawn(feeder, answer),
             |request| ClientMessage::Spawn {
                 request,
@@ -168,6 +176,7 @@ impl Client {
         let number = Arc::new(OnceLock::from(session));
         let (opened, feeder) = self.terminal(size, &number);
         self.ask(
+            ANSWER,
             |answer| Pending::Attach(feeder, answer),
             |request| ClientMessage::Attach { request, session },
         )??;
@@ -175,9 +184,21 @@ impl Client {
     }
 
     pub fn layout(&self) -> io::Result<Option<String>> {
-        self.ask(Pending::Layout, |request| ClientMessage::GetLayout {
-            request,
+        self.ask(ANSWER, Pending::Layout, |request| {
+            ClientMessage::GetLayout { request }
         })
+    }
+
+    pub fn projects(&self) -> io::Result<Vec<Project>> {
+        self.ask(CHANGE, Pending::Projects, |request| {
+            ClientMessage::Projects { request }
+        })
+    }
+
+    /// Ask for a change to the repositories, and say what it was about.
+    pub fn change(&self, message: impl FnOnce(u64) -> ClientMessage) -> Result<PathBuf, String> {
+        self.ask(CHANGE, Pending::Change, message)
+            .map_err(|error| error.to_string())?
     }
 
     pub fn set_layout(&self, layout: String) {
@@ -256,11 +277,23 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
                 let _ = answer.send(Ok(session));
             }
         }
-        ServerMessage::Refused { request, reason } => {
-            if let Some(Pending::Spawn(_, answer) | Pending::Attach(_, answer)) =
-                waiting.requests.remove(&request)
-            {
+        ServerMessage::Refused { request, reason } => match waiting.requests.remove(&request) {
+            Some(Pending::Spawn(_, answer) | Pending::Attach(_, answer)) => {
                 let _ = answer.send(Err(io::Error::other(reason)));
+            }
+            Some(Pending::Change(answer)) => {
+                let _ = answer.send(Err(reason));
+            }
+            _ => {}
+        },
+        ServerMessage::Projects { request, projects } => {
+            if let Some(Pending::Projects(answer)) = waiting.requests.remove(&request) {
+                let _ = answer.send(projects);
+            }
+        }
+        ServerMessage::Changed { request, path } => {
+            if let Some(Pending::Change(answer)) = waiting.requests.remove(&request) {
+                let _ = answer.send(Ok(path));
             }
         }
         ServerMessage::Layout { request, layout } => {

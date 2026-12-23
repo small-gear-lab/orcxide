@@ -1,8 +1,11 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use orcxide_core::{Places, Projects};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::SpawnOptions;
 
@@ -23,7 +26,13 @@ fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestCont
         working_directory: Some("/".into()),
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
-        Workbench::new(options, Backend::Local, FontConfig::default(), window, cx)
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
     });
     cx.run_until_parked();
     (view, cx)
@@ -32,8 +41,9 @@ fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestCont
 /// The number of panes of each tab, and which tab is shown.
 fn shape(view: &Entity<Workbench>, cx: &VisualTestContext) -> (Vec<usize>, usize) {
     cx.read_entity(view, |workbench, _| {
-        let panes = workbench.tabs.iter().map(|tab| tab.layout.panes().len());
-        (panes.collect(), workbench.current)
+        let workspace = workbench.workspace();
+        let panes = workspace.tabs.iter().map(|tab| tab.layout.panes().len());
+        (panes.collect(), workspace.current)
     })
 }
 
@@ -92,7 +102,7 @@ fn connected<'a>(
     let (view, cx) = cx.add_window_view(|window, cx| {
         Workbench::new(
             SpawnOptions::default(),
-            Backend::Daemon(client),
+            Backend::Daemon(Arc::new(client)),
             FontConfig::default(),
             window,
             cx,
@@ -127,7 +137,11 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     let path = std::env::temp_dir().join(format!("orcxide-ui-{}", std::process::id()));
     let directory = RuntimeDirectory::new(path);
     let served = directory.clone();
-    let daemon = std::thread::spawn(move || orcxide_daemon::serve(&served));
+    let places = Places {
+        registry: directory.path().join("registry.json"),
+        worktrees: directory.path().join("workspaces"),
+    };
+    let daemon = std::thread::spawn(move || orcxide_daemon::serve(&served, places));
 
     {
         let (view, cx) = connected(&directory, first);
@@ -157,4 +171,130 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     .expect("stop");
     assert!(daemon.join().expect("join").expect("serve"));
     let _ = std::fs::remove_dir_all(directory.path());
+}
+
+fn git(directory: &Path, arguments: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(arguments)
+        .current_dir(directory)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .status()
+        .expect("git");
+    assert!(status.success(), "git {arguments:?}");
+}
+
+#[gpui_kit::test]
+fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-side-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+
+    // The path is typed into the field of the sidebar.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.ask_repository(window, cx));
+    });
+    cx.simulate_input(repository.to_str().expect("UTF-8"));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // Its primary checkout is shown, with a shell there.
+    assert_eq!(active_path(&view, cx), Some(repository.clone()));
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.simulate_input("new work");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/new-work");
+    assert_eq!(active_path(&view, cx), Some(made.clone()));
+    assert!(made.exists());
+    cx.simulate_input("pwd; echo end");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "end", cx);
+    wait_for(&view, "new-work", cx);
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.remove_worktree(repository.clone(), made.clone(), false, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(!made.exists());
+    assert_ne!(active_path(&view, cx), Some(made));
+
+    // Not while the primary checkout has a terminal.
+    let listed = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        cx.read_entity(view, |workbench, _| workbench.sidebar.listed())
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.forget_repository(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(listed(&view, cx), 1);
+    // Its terminal is the one shown: close it, and the repository can go.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(repository.clone()), window, cx);
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.forget_repository(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(listed(&view, cx), 0);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn active_path(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<PathBuf> {
+    cx.read_entity(view, |workbench, _| workbench.workspace().path.clone())
 }
