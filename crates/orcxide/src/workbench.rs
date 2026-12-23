@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
@@ -65,14 +67,15 @@ mod keys {
             ToggleChat,
             ShowDiff,
             SearchText,
-            ShowFiles
+            ShowFiles,
+            OpenExternally
         ]
     );
 }
 use keys::{
-    ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
-    ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, SplitDown, SplitRight,
-    StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
+    ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
+    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowDiff, ShowFiles, SplitDown,
+    SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -103,6 +106,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-g", ShowDiff, context),
         KeyBinding::new("ctrl-shift-s", SearchText, context),
         KeyBinding::new("ctrl-shift-e", ShowFiles, context),
+        KeyBinding::new("ctrl-shift-x", OpenExternally, context),
     ]);
 }
 
@@ -177,6 +181,7 @@ pub struct Workbench {
     session_roots: Option<Roots>,
     /// What the agents told of their limits, by agent and account.
     limits: BTreeMap<String, Vec<Limit>>,
+    external_editor: Vec<String>,
     chat: Option<chat::Chat>,
     diff: diff::Review,
     search: Option<search::Search>,
@@ -241,6 +246,7 @@ impl Workbench {
             session_roots: Roots::of_user().filter(|_| !cfg!(test)),
             hibernate_after: None,
             limits: BTreeMap::new(),
+            external_editor: Vec::new(),
             chat: None,
             diff: diff::Review::default(),
             search: None,
@@ -526,6 +532,41 @@ impl Workbench {
                     .filter(|title| !title.is_empty())
             })
             .unwrap_or_else(|| format!("Terminal {}", index + 1))
+    }
+
+    pub fn set_external_editor(&mut self, command: Vec<String>) {
+        self.external_editor = command;
+    }
+
+    /// Open a file, or else the workspace that is shown, in the editor outside of orcxide.
+    fn open_externally(&mut self, file: Option<PathBuf>, cx: &mut Context<Self>) {
+        let target = file
+            .or_else(|| self.workspace().path.clone())
+            .or_else(|| self.active_view()?.read(cx).working_directory());
+        let Some(target) = target else {
+            return;
+        };
+        let Some((program, arguments)) = self.external_editor.split_first() else {
+            self.sidebar
+                .report("set external_editor in the settings first".to_owned());
+            cx.notify();
+            return;
+        };
+        let started = Command::new(program)
+            .args(arguments)
+            .arg(target)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        match started {
+            // Waited for on a thread of its own, so that it does not stay as a zombie.
+            Ok(mut editor) => drop(thread::spawn(move || editor.wait())),
+            Err(error) => {
+                self.sidebar.report(format!("{program}: {error}"));
+                cx.notify();
+            }
+        }
     }
 
     fn toggle_overlay(&mut self, overlay: Overlay) {
@@ -890,6 +931,9 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &ShowFiles, window, cx| {
                 this.toggle_explorer(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &OpenExternally, _, cx| {
+                this.open_externally(None, cx);
             }))
             .children(self.sidebar(cx))
             .child(

@@ -14,6 +14,8 @@ pub struct Config {
     pub cleanup: CleanupConfig,
     pub agents: AgentsConfig,
     pub notifications: NotificationsConfig,
+    /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
+    pub external_editor: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
