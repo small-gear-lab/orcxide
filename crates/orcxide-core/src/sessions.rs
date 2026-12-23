@@ -30,6 +30,7 @@ pub struct Roots {
     pub copilot: PathBuf,
     /// The `.factory` directory of Droid.
     pub droid: PathBuf,
+    pub pi: PathBuf,
 }
 
 impl Roots {
@@ -52,6 +53,9 @@ impl Roots {
             droid: variable("FACTORY_HOME_OVERRIDE")
                 .unwrap_or_else(|| home.clone())
                 .join(".factory"),
+            pi: variable("PI_CODING_AGENT_DIR")
+                .unwrap_or_else(|| home.join(".pi/agent"))
+                .join("sessions"),
         })
     }
 }
@@ -320,6 +324,10 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
             .and_then(|name| name.to_str())
             .map(str::to_owned);
     }
+    // Pi takes up a session by its file.
+    if agent == "pi" {
+        reading.id = file.to_str().map(str::to_owned);
+    }
     // Older chats of Gemini are one document.
     if file.extension().is_some_and(|e| e == "json") {
         let document = serde_json::from_slice::<Value>(&fs::read(file).ok()?).ok()?;
@@ -336,7 +344,8 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
             "codex" => reading.codex(&value),
             "gemini" => reading.gemini(&value),
             "copilot" => reading.copilot(&value),
-            _ => reading.droid(&value),
+            "droid" => reading.droid(&value),
+            _ => reading.pi(&value),
         }
     }
     Some(reading)
@@ -360,12 +369,15 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     for directory in ["sessions", "projects"] {
         transcripts(&roots.droid.join(directory), 2, &mut droid);
     }
+    let mut pi = Vec::new();
+    transcripts(&roots.pi, 1, &mut pi);
     let mut files: Vec<(u64, &'static str, PathBuf)> = [
         ("claude", claude),
         ("codex", codex),
         ("gemini", gemini),
         ("copilot", copilot),
         ("droid", droid),
+        ("pi", pi),
     ]
     .into_iter()
     .flat_map(|(agent, found)| {
@@ -466,6 +478,7 @@ mod tests {
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
             droid: root.join("droid"),
+            pi: root.join("pi"),
         };
         let chats = roots.gemini.join("abc/chats");
         fs::create_dir_all(&chats).expect("directory");
@@ -523,6 +536,24 @@ mod tests {
         assert_eq!(resume_arguments("copilot", "p-2"), ["--resume=p-2"]);
         assert_eq!(resume_arguments("codex:work", "c"), ["resume", "c"]);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    fn roots_under(name: &str) -> (PathBuf, Roots) {
+        let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let roots = Roots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            gemini: root.join("gemini"),
+            copilot: root.join("copilot"),
+            droid: root.join("droid"),
+            pi: root.join("pi"),
+        };
+        (root, roots)
+    }
+
+    #[test]
+    fn the_histories_of_droid_and_pi_are_read() {
+        let (root, roots) = roots_under("droid-pi");
         let droid = roots.droid.join("sessions/-w");
         fs::create_dir_all(&droid).expect("directory");
         fs::write(
@@ -544,6 +575,24 @@ mod tests {
             ),
             ("droid", "d-1", "Dig")
         );
+        fs::remove_dir_all(&roots.droid).expect("removed");
+        let pi = roots.pi.join("--w--");
+        fs::create_dir_all(&pi).expect("directory");
+        let transcript = pi.join("s.jsonl");
+        fs::write(
+            &transcript,
+            concat!(
+                "{\"type\":\"session\",\"id\":\"p\",\"cwd\":\"/w\"}\n",
+                "{\"type\":\"message\",\"message\":{\"role\":\"user\",\"content\":\"Knead\"}}\n",
+                "{\"type\":\"session_info\",\"name\":\"Bread\"}\n",
+            ),
+        )
+        .expect("write");
+        let found = sessions(&roots, 10, None);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!((found[0].agent, found[0].title.as_str()), ("pi", "Bread"));
+        assert_eq!(Path::new(&found[0].id), transcript);
+        assert_eq!(resume_arguments("pi", &found[0].id)[0], "--session");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -556,6 +605,7 @@ mod tests {
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
             droid: root.join("droid"),
+            pi: root.join("pi"),
         };
         let claude = roots.claude.join("projects/-w");
         let codex = roots.codex.join("sessions/2026/01/02");
@@ -638,6 +688,7 @@ mod tests {
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
             droid: root.join("droid"),
+            pi: root.join("pi"),
         };
         let cache = root.join("cache/sessions.json");
         let titles = || -> Vec<String> {

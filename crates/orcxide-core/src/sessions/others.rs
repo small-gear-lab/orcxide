@@ -1,11 +1,12 @@
-//! The histories of Gemini, GitHub Copilot and Droid.
+//! The histories of Gemini, GitHub Copilot, Droid and Pi.
 //!
 //! What their records mean is ported from Orca (<https://github.com/stablyai/orca>) at 825c89df:
 //! src/main/ai-vault/scanners/gemini/session-scanner-gemini-parsers.ts,
 //! src/main/ai-vault/scanners/copilot/session-scanner-copilot-parser.ts,
 //! src/main/ai-vault/parsing/copilot-subagent-records.ts,
 //! src/main/ai-vault/scanners/droid/session-scanner-droid-parser.ts,
-//! src/main/ai-vault/scanners/droid/droid-message-visibility.ts and
+//! src/main/ai-vault/scanners/droid/droid-message-visibility.ts,
+//! src/main/ai-vault/scanners/session-scanner-graph-parsers.ts and
 //! src/shared/agent-launch/startup/agent-resume-argv.ts.
 //!
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
@@ -24,6 +25,7 @@ pub fn resume_arguments(agent: &str, id: &str) -> Vec<String> {
     match agent.split(':').next() {
         Some("codex") => vec!["resume".to_owned(), id.to_owned()],
         Some("copilot") => vec![format!("--resume={id}")],
+        Some("pi") => vec!["--session".to_owned(), id.to_owned()],
         _ => vec!["--resume".to_owned(), id.to_owned()],
     }
 }
@@ -168,6 +170,29 @@ impl Reading {
                 str::to_owned,
             );
             self.hear(role, &text);
+        }
+    }
+}
+
+impl Reading {
+    pub(super) fn pi(&mut self, line: &Value) {
+        let field = |name| line.get(name).and_then(Value::as_str);
+        match field("type") {
+            Some("session") => self.directory = field("cwd").map(PathBuf::from),
+            // An empty name takes it back.
+            Some("session_info") => {
+                self.named = field("name").filter(|n| !n.is_empty()).map(str::to_owned);
+            }
+            Some("message") => {
+                let message = line.get("message");
+                let role = message.and_then(|m| m.get("role")?.as_str());
+                if let (Some(role @ ("user" | "assistant")), Some(content)) =
+                    (role, message.and_then(|m| m.get("content")))
+                {
+                    self.hear(role, &said(content));
+                }
+            }
+            _ => {}
         }
     }
 }

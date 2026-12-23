@@ -281,6 +281,7 @@ mod tests {
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
             droid: root.join("droid"),
+            pi: root.join("pi"),
         };
         let all = configured(&roots, &claude, &root);
         let names: Vec<_> = all

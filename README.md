@@ -125,7 +125,7 @@ keep_awake = true
 # sound = "/path/to/sound.oga"
 ```
 
-Ctrl+Shift+H lists the past sessions of Claude Code, Codex, Gemini, GitHub Copilot and Droid on this machine, finds them by title, directory or what
+Ctrl+Shift+H lists the past sessions of Claude Code, Codex, Gemini, GitHub Copilot, Droid and Pi on this machine, finds them by title, directory or what
 was said, and resumes one where it was held.
 
 With `hibernate_after_minutes` under `[agents]`, a Claude Code tab whose agent was done and unseen for that long is
