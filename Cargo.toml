@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/orcxide", "crates/orcxide-terminal"]
+members = [
+    "crates/orcxide",
+    "crates/orcxide-daemon",
+    "crates/orcxide-protocol",
+    "crates/orcxide-terminal",
+]
 
 [workspace.package]
 version = "0.1.0"

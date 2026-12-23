@@ -1,0 +1,14 @@
+//! What the daemon and its clients say to each other over a Unix socket. See `docs/ARCHITECTURE.md`.
+
+mod connection;
+mod frame;
+mod message;
+mod paths;
+
+pub use connection::{ConnectError, connect};
+pub use frame::{Frame, MAX_FRAME, read_frame, write_frame};
+pub use message::{ClientMessage, ServerMessage, SessionId, SessionInfo, TerminalSize};
+pub use paths::{RuntimeDirectory, runtime_directory};
+
+/// Both sides must speak the same version.
+pub const VERSION: u32 = 1;

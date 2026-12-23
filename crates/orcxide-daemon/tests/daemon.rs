@@ -1,0 +1,207 @@
+//! A daemon in this process, with real clients on its socket and real shells behind it.
+
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use orcxide_protocol::{
+    ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize, connect,
+    read_frame, write_frame,
+};
+
+const SIZE: TerminalSize = TerminalSize {
+    columns: 80,
+    rows: 24,
+    cell_width: 8,
+    cell_height: 16,
+};
+
+struct Daemon {
+    directory: RuntimeDirectory,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Daemon {
+    fn start(name: &str) -> Self {
+        // Short: the path of a socket is limited to about 100 bytes.
+        let path: PathBuf =
+            std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let directory = RuntimeDirectory::new(path);
+        let served = directory.clone();
+        let thread = thread::spawn(move || {
+            assert!(orcxide_daemon::serve(&served).expect("serve"));
+        });
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while connect(&directory).is_err() {
+            assert!(Instant::now() < deadline, "the daemon did not start");
+            thread::sleep(Duration::from_millis(5));
+        }
+        Self {
+            directory,
+            thread: Some(thread),
+        }
+    }
+
+    fn client(&self) -> Client {
+        let stream = connect(&self.directory).expect("connect");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("timeout");
+        Client(stream)
+    }
+}
+
+impl Drop for Daemon {
+    fn drop(&mut self) {
+        self.client().send(&ClientMessage::Stop);
+        self.thread.take().map(JoinHandle::join);
+        let _ = std::fs::remove_dir_all(self.directory.path());
+    }
+}
+
+struct Client(UnixStream);
+
+impl Client {
+    fn send(&mut self, message: &ClientMessage) {
+        write_frame(&mut self.0, &Frame::message(message)).expect("send");
+    }
+
+    fn input(&mut self, session: SessionId, text: &str) {
+        let frame = Frame::Input(session, text.as_bytes().to_vec());
+        write_frame(&mut self.0, &frame).expect("send");
+    }
+
+    fn receive(&mut self) -> Frame {
+        read_frame(&mut self.0).expect("read").expect("open")
+    }
+
+    fn message(&mut self) -> ServerMessage {
+        loop {
+            if let Frame::Message(payload) = self.receive() {
+                return Frame::parse(&payload).expect("a message");
+            }
+        }
+    }
+
+    /// Read output until it contains `expected`.
+    fn output_until(&mut self, expected: &str) -> String {
+        let mut seen = Vec::new();
+        loop {
+            if let Frame::Output(_, bytes) = self.receive() {
+                seen.extend(bytes);
+                let text = String::from_utf8_lossy(&seen);
+                if text.contains(expected) {
+                    return text.into_owned();
+                }
+            }
+        }
+    }
+
+    fn spawn(&mut self, script: &str) -> SessionId {
+        self.send(&ClientMessage::Spawn {
+            request: 1,
+            command: Some(("sh".to_owned(), vec!["-c".to_owned(), script.to_owned()])),
+            working_directory: Some("/".into()),
+            beside: None,
+            size: SIZE,
+        });
+        match self.message() {
+            ServerMessage::Spawned { session, .. } => session,
+            other => panic!("not spawned: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_session_lives_on_and_its_screen_comes_back() {
+    let daemon = Daemon::start("live");
+    let mut first = daemon.client();
+    let session = first.spawn("echo before; read line; echo \"got $line\"; sleep 30");
+    first.output_until("before");
+    drop(first);
+
+    let mut second = daemon.client();
+    second.send(&ClientMessage::Attach {
+        request: 2,
+        session,
+    });
+    assert!(matches!(second.message(), ServerMessage::Attached { .. }));
+    second.output_until("before");
+    assert_eq!(second.message(), ServerMessage::Replayed { session });
+    second.input(session, "hello\r");
+    second.output_until("got hello");
+}
+
+#[test]
+fn the_end_of_a_process_is_told_and_the_session_is_gone() {
+    let daemon = Daemon::start("end");
+    let mut client = daemon.client();
+    let session = client.spawn("echo bye");
+    client.output_until("bye");
+    assert_eq!(client.message(), ServerMessage::Exited { session });
+    client.send(&ClientMessage::Attach {
+        request: 3,
+        session,
+    });
+    assert!(matches!(
+        client.message(),
+        ServerMessage::Refused { request: 3, .. }
+    ));
+}
+
+#[test]
+fn a_shell_can_start_where_another_one_is_and_can_be_closed() {
+    let daemon = Daemon::start("beside");
+    let mut client = daemon.client();
+    let first = client.spawn("cd /usr; echo there; sleep 30");
+    client.output_until("there");
+    client.send(&ClientMessage::Spawn {
+        request: 4,
+        command: Some(("pwd".to_owned(), Vec::new())),
+        working_directory: None,
+        beside: Some(first),
+        size: SIZE,
+    });
+    assert!(matches!(client.message(), ServerMessage::Spawned { .. }));
+    client.output_until("/usr");
+    assert!(matches!(client.message(), ServerMessage::Exited { .. }));
+
+    client.send(&ClientMessage::Close { session: first });
+    client.send(&ClientMessage::List { request: 5 });
+    loop {
+        if let ServerMessage::Sessions { sessions, .. } = client.message() {
+            assert_eq!(sessions, []);
+            break;
+        }
+    }
+}
+
+#[test]
+fn the_layout_is_kept_and_a_second_daemon_does_not_start() {
+    let daemon = Daemon::start("one");
+    let mut client = daemon.client();
+    client.send(&ClientMessage::SetLayout {
+        layout: "tabs".to_owned(),
+    });
+    client.send(&ClientMessage::GetLayout { request: 6 });
+    assert_eq!(
+        client.message(),
+        ServerMessage::Layout {
+            request: 6,
+            layout: Some("tabs".to_owned())
+        }
+    );
+    assert!(!orcxide_daemon::serve(&daemon.directory).expect("serve"));
+    // The first one still answers.
+    daemon.client();
+}
+
+#[test]
+fn a_socket_left_over_does_not_stop_a_daemon() {
+    let path = std::env::temp_dir().join(format!("orcxide-left-{}", std::process::id()));
+    std::fs::create_dir_all(&path).expect("directory");
+    std::fs::write(path.join("daemon.sock"), "").expect("left over");
+    let daemon = Daemon::start("left");
+    daemon.client();
+}

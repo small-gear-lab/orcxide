@@ -1,0 +1,19 @@
+[package]
+name = "orcxide-daemon"
+description = "The background process of orcxide, which owns the terminal sessions"
+readme = "../../README.md"
+keywords = ["daemon", "pty", "terminal"]
+categories = ["command-line-utilities"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
+orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
+
+[lints]
+workspace = true

@@ -1,0 +1,102 @@
+//! The control messages.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+/// The number of a session, never used twice by one daemon.
+pub type SessionId = u64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TerminalSize {
+    pub columns: u16,
+    pub rows: u16,
+    pub cell_width: u16,
+    pub cell_height: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionInfo {
+    pub session: SessionId,
+    pub size: TerminalSize,
+}
+
+/// `request` is a number of the client's choice, repeated in the answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    Hello {
+        version: u32,
+    },
+    /// Start a process. The one that asks receives its output.
+    Spawn {
+        request: u64,
+        command: Option<(String, Vec<String>)>,
+        working_directory: Option<PathBuf>,
+        /// Start where the process of this session is, when that is known.
+        beside: Option<SessionId>,
+        size: TerminalSize,
+    },
+    /// Receive what rebuilds the screen of a session, then its output.
+    Attach {
+        request: u64,
+        session: SessionId,
+    },
+    Resize {
+        session: SessionId,
+        size: TerminalSize,
+    },
+    /// Hang the process up.
+    Close {
+        session: SessionId,
+    },
+    List {
+        request: u64,
+    },
+    /// Keep the layout of the window, for the next window. The daemon does not look into it.
+    SetLayout {
+        layout: String,
+    },
+    GetLayout {
+        request: u64,
+    },
+    /// End the daemon and every session.
+    Stop,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Hello {
+        version: u32,
+    },
+    Spawned {
+        request: u64,
+        session: SessionId,
+    },
+    /// The output that follows, up to `Replayed`, rebuilds the screen.
+    Attached {
+        request: u64,
+        session: SessionId,
+        size: TerminalSize,
+    },
+    Replayed {
+        session: SessionId,
+    },
+    Refused {
+        request: u64,
+        reason: String,
+    },
+    Sessions {
+        request: u64,
+        sessions: Vec<SessionInfo>,
+    },
+    Layout {
+        request: u64,
+        layout: Option<String>,
+    },
+    /// The process ended, and all its output was sent.
+    Exited {
+        session: SessionId,
+    },
+}

@@ -1,0 +1,280 @@
+//! The sessions, and the socket they are reached over.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs::{self, File, Permissions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use orcxide_protocol::{
+    ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, SessionInfo, TerminalSize,
+};
+use orcxide_terminal::{Event, Session, Size, SpawnOptions};
+
+use crate::client;
+use crate::log::{ClientId, Log, Outbox, locked};
+
+struct Entry {
+    session: Session,
+    log: Arc<Mutex<Log>>,
+}
+
+pub struct State {
+    sessions: Arc<Mutex<BTreeMap<SessionId, Entry>>>,
+    last_session: AtomicU64,
+    layout: Mutex<Option<String>>,
+    /// The open connections, to close them when the daemon stops.
+    connections: Mutex<HashMap<ClientId, UnixStream>>,
+    stopping: AtomicBool,
+    directory: RuntimeDirectory,
+}
+
+const fn size(size: TerminalSize) -> Size {
+    Size {
+        columns: if size.columns < 2 { 2 } else { size.columns },
+        rows: if size.rows < 1 { 1 } else { size.rows },
+        cell_width: size.cell_width,
+        cell_height: size.cell_height,
+    }
+}
+
+/// A client that is gone cannot be answered, and needs no answer.
+fn answer(outbox: &Outbox, message: &ServerMessage) {
+    let _ = outbox.send(Frame::message(message));
+}
+
+impl State {
+    pub fn input(&self, session: SessionId, bytes: Vec<u8>) {
+        if let Some(entry) = locked(&self.sessions).get(&session) {
+            entry.session.input(bytes);
+        }
+    }
+
+    pub fn forget(&self, client: ClientId) {
+        for entry in locked(&self.sessions).values() {
+            locked(&entry.log).unsubscribe(client);
+        }
+        locked(&self.connections).remove(&client);
+    }
+
+    pub fn handle(&self, message: ClientMessage, client: ClientId, outbox: &Outbox) {
+        match message {
+            ClientMessage::Hello { .. } => {}
+            ClientMessage::Spawn {
+                request,
+                command,
+                working_directory,
+                beside,
+                size: wanted,
+            } => {
+                let working_directory = beside
+                    .and_then(|other| {
+                        let sessions = locked(&self.sessions);
+                        sessions.get(&other)?.session.working_directory()
+                    })
+                    .or(working_directory);
+                let options = SpawnOptions {
+                    command,
+                    working_directory,
+                };
+                self.spawn(request, options, size(wanted), client, outbox);
+            }
+            ClientMessage::Attach { request, session } => {
+                self.attach(request, session, client, outbox);
+            }
+            ClientMessage::Resize {
+                session,
+                size: wanted,
+            } => {
+                if let Some(entry) = locked(&self.sessions).get_mut(&session) {
+                    entry.session.resize(size(wanted));
+                }
+            }
+            ClientMessage::Close { session } => {
+                // Dropping the session hangs the process up.
+                locked(&self.sessions).remove(&session);
+            }
+            ClientMessage::List { request } => {
+                let sessions = locked(&self.sessions)
+                    .iter()
+                    .map(|(id, entry)| {
+                        let size = entry.session.size();
+                        SessionInfo {
+                            session: *id,
+                            size: TerminalSize {
+                                columns: size.columns,
+                                rows: size.rows,
+                                cell_width: size.cell_width,
+                                cell_height: size.cell_height,
+                            },
+                        }
+                    })
+                    .collect();
+                answer(outbox, &ServerMessage::Sessions { request, sessions });
+            }
+            ClientMessage::SetLayout { layout } => *locked(&self.layout) = Some(layout),
+            ClientMessage::GetLayout { request } => {
+                let layout = locked(&self.layout).clone();
+                answer(outbox, &ServerMessage::Layout { request, layout });
+            }
+            ClientMessage::Stop => self.stop(),
+        }
+    }
+
+    fn spawn(
+        &self,
+        request: u64,
+        options: SpawnOptions,
+        size: Size,
+        client: ClientId,
+        outbox: &Outbox,
+    ) {
+        let id = self.last_session.fetch_add(1, Ordering::Relaxed) + 1;
+        let log = Arc::new(Mutex::new(Log::default()));
+        // Before the process runs, so that nothing it writes is missed.
+        answer(
+            outbox,
+            &ServerMessage::Spawned {
+                request,
+                session: id,
+            },
+        );
+        locked(&log).subscribe(client, outbox.clone());
+        let tap = log.clone();
+        let spawned = Session::spawn_with_output(options, size, move |bytes| {
+            locked(&tap).output(id, bytes);
+        });
+        match spawned {
+            Ok((session, events)) => {
+                let entry = Entry {
+                    session,
+                    log: log.clone(),
+                };
+                locked(&self.sessions).insert(id, entry);
+                let sessions = self.sessions.clone();
+                thread::spawn(move || {
+                    while let Ok(event) = events.recv_blocking() {
+                        if event == Event::Exited {
+                            locked(&log)
+                                .send(&Frame::message(&ServerMessage::Exited { session: id }));
+                            locked(&sessions).remove(&id);
+                            break;
+                        }
+                    }
+                });
+            }
+            Err(error) => {
+                let reason = format!("could not start the program: {error}");
+                answer(outbox, &ServerMessage::Refused { request, reason });
+            }
+        }
+    }
+
+    // The session must not end while its screen is sent.
+    #[allow(clippy::significant_drop_tightening)]
+    fn attach(&self, request: u64, session: SessionId, client: ClientId, outbox: &Outbox) {
+        let sessions = locked(&self.sessions);
+        let Some(entry) = sessions.get(&session) else {
+            let reason = "there is no such session".to_owned();
+            answer(outbox, &ServerMessage::Refused { request, reason });
+            return;
+        };
+        let size = entry.session.size();
+        // Asked before the log is locked: the output takes the screen first and the log second.
+        let modes = entry.session.restoring_sequences();
+        let mut log = locked(&entry.log);
+        let (kept, cut) = log.kept();
+        answer(
+            outbox,
+            &ServerMessage::Attached {
+                request,
+                session,
+                size: TerminalSize {
+                    columns: size.columns,
+                    rows: size.rows,
+                    cell_width: size.cell_width,
+                    cell_height: size.cell_height,
+                },
+            },
+        );
+        // What set up the modes may be in what was cut off.
+        let replay = if cut {
+            [modes.before, kept, modes.after].concat()
+        } else {
+            kept
+        };
+        let _ = outbox.send(Frame::Output(session, replay));
+        answer(outbox, &ServerMessage::Replayed { session });
+        log.subscribe(client, outbox.clone());
+    }
+
+    fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        // Wakes the loop that accepts.
+        let _ = UnixStream::connect(self.directory.socket());
+    }
+}
+
+/// Run the daemon until a client asks it to stop. `Ok(false)` when another daemon runs already.
+///
+/// # Errors
+///
+/// When the directory, the lock or the socket cannot be made.
+pub fn serve(directory: &RuntimeDirectory) -> io::Result<bool> {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(directory.path())?;
+    // Fails for a directory of somebody else.
+    fs::set_permissions(directory.path(), Permissions::from_mode(0o700))?;
+
+    // Held as long as the daemon lives, and dropped by the kernel however it ends.
+    let lock = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(directory.lock())?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => return Ok(false),
+        Err(fs::TryLockError::Error(error)) => return Err(error),
+    }
+    // Only the holder of the lock may touch the socket: what is there is left over.
+    match fs::remove_file(directory.socket()) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    let listener = UnixListener::bind(directory.socket())?;
+
+    let state = Arc::new(State {
+        sessions: Arc::default(),
+        last_session: AtomicU64::new(0),
+        layout: Mutex::new(None),
+        connections: Mutex::new(HashMap::new()),
+        stopping: AtomicBool::new(false),
+        directory: directory.clone(),
+    });
+    for (client, stream) in (1..).zip(listener.incoming()) {
+        if state.stopping.load(Ordering::SeqCst) {
+            break;
+        }
+        let stream = stream?;
+        if let Ok(copy) = stream.try_clone() {
+            locked(&state.connections).insert(client, copy);
+        }
+        let state = state.clone();
+        thread::spawn(move || {
+            if let Err(error) = client::run(stream, client, &state) {
+                eprintln!("orcxide daemon: client {client}: {error}");
+            }
+        });
+    }
+    locked(&state.sessions).clear();
+    for stream in locked(&state.connections).values() {
+        let _ = stream.shutdown(std::net::Shutdown::Both);
+    }
+    Ok(true)
+}

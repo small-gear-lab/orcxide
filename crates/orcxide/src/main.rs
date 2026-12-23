@@ -2,9 +2,12 @@
 //! one instead of the shell.
 
 mod config;
+mod daemon;
 mod layout;
 mod terminal_view;
 mod workbench;
+
+use std::process::ExitCode;
 
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
@@ -12,8 +15,13 @@ use orcxide_terminal::SpawnOptions;
 use crate::config::Config;
 use crate::workbench::Workbench;
 
-fn main() {
-    let mut arguments = std::env::args().skip(1);
+fn main() -> ExitCode {
+    let mut arguments = std::env::args().skip(1).peekable();
+    if arguments.peek().is_some_and(|first| first == "daemon") {
+        arguments.next();
+        return daemon::command(arguments.next().as_deref());
+    }
+    arguments.next_if(|first| first == "--");
     let options = SpawnOptions {
         command: arguments
             .next()
@@ -51,4 +59,5 @@ fn main() {
             })
             .detach_and_log_err(cx);
         });
+    ExitCode::SUCCESS
 }

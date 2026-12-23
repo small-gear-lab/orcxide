@@ -5072,9 +5072,27 @@ name = "orcxide"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "orcxide-daemon",
+ "orcxide-protocol",
  "orcxide-terminal",
  "serde",
  "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "orcxide-daemon"
+version = "0.1.0"
+dependencies = [
+ "orcxide-protocol",
+ "orcxide-terminal",
+]
+
+[[package]]
+name = "orcxide-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

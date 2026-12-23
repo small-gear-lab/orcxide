@@ -18,6 +18,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 
 use crate::keys::{Modifiers, encode_key};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
+use crate::restore::{self, Restoring};
 use crate::search::{self, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::Snapshot;
@@ -298,6 +299,12 @@ impl Session {
 
     fn with_term<T>(&self, read: impl FnOnce(&mut Term<Listener>) -> T) -> T {
         read(&mut locked(&self.emulator).term)
+    }
+
+    /// What sets the modes of this terminal in another emulator, for one that has not seen all of the output.
+    #[must_use]
+    pub fn restoring_sequences(&self) -> Restoring {
+        restore::sequences(self.mode())
     }
 
     /// Where the program that was started is now, to start another one beside it.

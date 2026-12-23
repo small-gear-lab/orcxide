@@ -6,6 +6,7 @@
 mod keys;
 mod mouse;
 mod palette;
+mod restore;
 mod search;
 mod selection;
 mod session;
@@ -14,6 +15,7 @@ mod snapshot;
 pub use keys::{Modifiers, encode_key};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
 pub use palette::{BACKGROUND, FOREGROUND, Rgb};
+pub use restore::Restoring;
 pub use search::Towards;
 pub use selection::{Position, SelectionKind};
 pub use session::{Event, Session, Size, SpawnOptions};
