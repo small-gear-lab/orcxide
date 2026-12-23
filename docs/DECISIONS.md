@@ -155,3 +155,10 @@ As for the other forges, a token is read from the environment (`ORCXIDE_LINEAR_A
 `ORCXIDE_JIRA_EMAIL`, `ORCXIDE_JIRA_API_TOKEN`) and stored nowhere. Only the open issues assigned to the user are
 listed, 50 of each. The window lists them, moves them and makes a workspace; comments and titles are changed from
 the command line.
+
+## Viewers of #105
+
+A PDF is shown as pictures of its first 20 pages, made by `pdftoppm` of poppler-utils when it is installed; nothing
+of poppler is linked or shipped. Audio and video would need a media stack in the window, and Mermaid a browser to
+run its JavaScript: these stay with the outside program (↗) until the built-in browser (#162) or a decision to take
+such a dependency.

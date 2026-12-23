@@ -68,6 +68,11 @@ const JAPANESE: &[(&str, &str)] = &[
     ("Notifications", "通知"),
     ("Language", "言語"),
     ("Move", "移動"),
+    ("Making the pages…", "ページを作成中…"),
+    (
+        "Only the first pages are shown; ↗ opens all of it",
+        "最初のページだけを表示しています。全体は ↗ で開けます",
+    ),
     ("Vim keys", "Vim のキー操作"),
     (
         "Normal and insert mode in the built-in editor",

@@ -3,6 +3,7 @@
 mod table;
 
 use crate::i18n::{tr, trf};
+use crate::pages;
 use crate::requests;
 use crate::vim;
 use std::fs;
@@ -39,6 +40,8 @@ enum Content {
         crlf: bool,
     },
     Image,
+    /// Pictures of the pages of a PDF.
+    Pages(Vec<PathBuf>),
     /// Why it cannot be shown.
     Other(SharedString),
 }
@@ -207,6 +210,9 @@ impl Workbench {
         let kind = kind(&path);
         let content = if is_image(&kind) {
             Content::Image
+        } else if kind == "pdf" {
+            Self::render_pages(path.clone(), window, cx);
+            Content::Other(tr("Making the pages…").into())
         } else {
             match read_text(&path) {
                 Ok(text) => {
@@ -234,6 +240,31 @@ impl Workbench {
             seen: String::new(),
             tried: String::new(),
         }
+    }
+
+    /// Make the pictures of a PDF aside, and show them when the file is still the one looked at.
+    fn render_pages(path: PathBuf, window: &Window, cx: &Context<Self>) {
+        let Some(runtime) = orcxide_protocol::runtime_directory() else {
+            return;
+        };
+        let into = runtime.path().join("pages");
+        let making = cx.background_spawn({
+            let path = path.clone();
+            async move { pages::render("pdftoppm".as_ref(), &path, &into) }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let made = making.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(file) = this.file.as_mut().filter(|file| file.path == path) {
+                    file.content = match made {
+                        Ok(pages) => Content::Pages(pages),
+                        Err(why) => Content::Other(why.into()),
+                    };
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// Turn the keys of Vim in the editor on or off.
@@ -444,6 +475,17 @@ impl Workbench {
             (Content::Image, _) => scrolled()
                 .child(img(file.path.clone()).max_w_full())
                 .into_any_element(),
+            (Content::Pages(pages), _) => {
+                let more = (pages.len() == pages::MOST)
+                    .then(|| tr("Only the first pages are shown; ↗ opens all of it"));
+                scrolled()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .children(pages.iter().map(|page| img(page.clone()).flex_none()))
+                    .children(more)
+                    .into_any_element()
+            }
             (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
             (Content::Text { editor, .. }, Look::Source) => {
                 Editor::new(editor).h(relative(1.0)).into_any_element()

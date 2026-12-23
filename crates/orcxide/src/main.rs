@@ -13,6 +13,7 @@ mod layout;
 mod look;
 mod mcp;
 mod opencode;
+mod pages;
 mod remotes;
 mod requests;
 mod saved;
