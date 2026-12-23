@@ -156,7 +156,7 @@ impl Store {
         Self { directory }
     }
 
-    fn read<T: Default + for<'de> Deserialize<'de>>(&self, name: &str) -> Result<T, String> {
+    pub fn read<T: Default + for<'de> Deserialize<'de>>(&self, name: &str) -> Result<T, String> {
         let file = self.directory.join(name);
         match fs::read_to_string(&file) {
             Ok(text) => {
@@ -167,7 +167,7 @@ impl Store {
         }
     }
 
-    fn write(&self, name: &str, value: &impl Serialize) -> Result<(), String> {
+    pub fn write(&self, name: &str, value: &impl Serialize) -> Result<(), String> {
         let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
         let next = self.directory.join(format!("{name}.next"));
         fs::write(&next, text)
@@ -176,7 +176,7 @@ impl Store {
     }
 
     /// Held while a file is read and written again.
-    fn lock(&self) -> Result<File, String> {
+    pub fn lock(&self) -> Result<File, String> {
         fs::create_dir_all(&self.directory)
             .and_then(|()| File::create(self.directory.join("automations.lock")))
             .and_then(|file| file.lock().map(|()| file))

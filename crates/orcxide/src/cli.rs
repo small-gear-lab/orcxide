@@ -4,6 +4,7 @@ mod agent;
 mod automation;
 mod inspect;
 mod mcp;
+mod orchestration;
 mod skill;
 mod terminal;
 
@@ -19,7 +20,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 14] = [
+pub const COMMANDS: [&str; 15] = [
     "help",
     "repo",
     "worktree",
@@ -34,6 +35,7 @@ pub const COMMANDS: [&str; 14] = [
     "skill",
     "mcp",
     "automation",
+    "orchestration",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -81,6 +83,13 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
           [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse]
   orcxide automation list|remove NAME|run NAME|runs NAME
                                    the daemon runs them on time, while it lives
+  orcxide orchestration create TITLE [--spec TEXT] [--after ID,ID]
+  orcxide orchestration dispatch ID [--agent claude|codex] [--cwd DIR]
+  orcxide orchestration wait ID... [--timeout SECONDS]   until one ends or asks
+  orcxide orchestration answer ID TEXT
+  orcxide orchestration report ID --done|--failed TEXT   said by the worker
+  orcxide orchestration ask ID QUESTION [--timeout SECONDS]
+  orcxide orchestration list|show ID|reset ID
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
@@ -104,6 +113,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("file") => inspect::file(here, &words[1..], json, out),
         Some("chat") => inspect::chat(&words[1..], json, out),
         Some("automation") => automation::run(here, &words[1..], json, out),
+        Some("orchestration") => orchestration::run(here, &words[1..], json, out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),

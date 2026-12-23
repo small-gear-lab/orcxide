@@ -36,6 +36,20 @@ orcxide agent read "$id"                  # what its screen shows
 
 Do not answer a permission question of another agent for the user. `waiting` means that a person may be wanted.
 
+## Coordinate several agents
+
+```sh
+orcxide orchestration create "Parser" --spec "Write src/parse.rs and its tests"    # prints 1
+orcxide orchestration create "Command" --spec "Use the parser" --after 1          # prints 2
+orcxide orchestration dispatch 1 --cwd DIRECTORY
+orcxide orchestration wait 1 --timeout 600     # done, failed, or a question
+orcxide orchestration answer 1 "Use the existing error type"
+orcxide orchestration dispatch 2 --cwd DIRECTORY
+```
+
+When you are a worker, your task says how to `report` and to `ask`. A decision that is the user's is not yours to
+answer: ask the user.
+
 ## Terminals
 
 ```sh

@@ -195,6 +195,11 @@ workspace, with an optional command that has to succeed first. The daemon runs t
 not start within the grace time is written down as missed. `orcxide automation runs NAME` shows what happened. The
 terminals of the runs are read with `orcxide terminal read`; they are not tabs of the window yet.
 
+## Orchestration
+
+With `orcxide orchestration`, an agent that coordinates makes tasks, hands them to Claude Code or Codex workers once
+the tasks before them are done, waits for them to end or to ask, answers, and passes their results on.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.
