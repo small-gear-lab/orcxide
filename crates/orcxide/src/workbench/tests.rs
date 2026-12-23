@@ -801,7 +801,13 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
             workbench.agent_path = Some(root.clone().into_os_string());
             workbench.status_directory = Some(root.join("status"));
             workbench.hibernate_after = Some(Duration::ZERO);
-            let launch = workbench.launches().remove(0);
+            workbench.agents.accounts = vec![crate::config::Account {
+                agent: "claude".to_owned(),
+                name: "work".to_owned(),
+                directory: root.join("work"),
+            }];
+            // The account is offered after the usual one, and keeps to it when continued.
+            let launch = workbench.launches().remove(1);
             workbench.start_agent(launch, window, cx);
         });
     });
@@ -830,6 +836,12 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
         });
     });
     wait_for(&view, "resumed s-1", cx);
+    assert_eq!(
+        cx.read_entity(&view, |workbench, _| workbench.workspace().tabs[1]
+            .agent
+            .clone()),
+        Some("claude:work".to_owned())
+    );
     assert_eq!(counts(cx), (2, 0));
     let _ = std::fs::remove_dir_all(&root);
 }

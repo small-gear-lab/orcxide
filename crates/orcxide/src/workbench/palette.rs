@@ -15,13 +15,14 @@ use super::details::name_of;
 const SESSIONS: usize = 200;
 
 /// The title, the agent and the directory.
-fn label(session: &Session) -> String {
+fn label(session: &Session, account: Option<&str>) -> String {
     let place = session
         .directory
         .as_ref()
         .and_then(|d| d.file_name())
         .map_or_default(|name| format!(" — {}", name.to_string_lossy()));
-    format!("{} ({}){place}", session.title, session.agent)
+    let account = account.map_or_default(|name| format!(" {name}"));
+    format!("{} ({}{account}){place}", session.title, session.agent)
 }
 
 /// How many rows are shown at once.
@@ -30,11 +31,20 @@ const ROWS: usize = 14;
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Target {
     Workspace(PathBuf),
-    Tab { workspace: usize, tab: usize },
+    Tab {
+        workspace: usize,
+        tab: usize,
+    },
     File(PathBuf),
     Agent(super::agents::Launch),
-    Session(Box<Session>),
-    NewWorktree { repository: PathBuf, name: String },
+    Session {
+        session: Box<Session>,
+        account: Option<String>,
+    },
+    NewWorktree {
+        repository: PathBuf,
+        name: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,18 +190,33 @@ impl Workbench {
     }
 
     fn read_sessions(&self, window: &Window, cx: &Context<Self>) {
-        let Some(roots) = self.session_roots.clone() else {
-            return;
-        };
-        let listing = cx.background_spawn(async move { sessions(&roots, SESSIONS) });
+        let places = self.session_places();
+        let listing = cx.background_spawn(async move {
+            let mut found: Vec<(Option<String>, Session)> = places
+                .into_iter()
+                .flat_map(|(account, roots)| {
+                    sessions(&roots, SESSIONS)
+                        .into_iter()
+                        .map(move |session| (account.clone(), session))
+                })
+                .collect();
+            found.sort_by_key(|(_, session)| std::cmp::Reverse(session.modified));
+            found
+        });
         cx.spawn_in(window, async move |this, cx| {
             let found = listing.await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(palette) = this.palette.as_mut().filter(|p| p.kind == Kind::Sessions) {
-                    palette.labels = found.iter().map(label).collect();
+                    palette.labels = found
+                        .iter()
+                        .map(|(account, session)| label(session, account.as_deref()))
+                        .collect();
                     palette.targets = found
                         .into_iter()
-                        .map(|session| Target::Session(Box::new(session)))
+                        .map(|(account, session)| Target::Session {
+                            session: Box::new(session),
+                            account,
+                        })
                         .collect();
                     this.filter(cx);
                 }
@@ -213,7 +238,7 @@ impl Workbench {
             let wanted = query.to_lowercase();
             let said = palette.targets.iter().enumerate().filter(|(at, target)| {
                 !order.contains(at)
-                    && matches!(target, Target::Session(s) if s.text.contains(&wanted))
+                    && matches!(target, Target::Session { session, .. } if session.text.contains(&wanted))
             });
             let said: Vec<usize> = said.map(|(at, _)| at).collect();
             order.extend(said);
@@ -276,14 +301,12 @@ impl Workbench {
             }
             Target::File(path) => self.open_file(&path, window, cx),
             Target::Agent(launch) => self.start_agent(launch, window, cx),
-            Target::Session(session) => {
-                self.resume(
-                    session.agent,
-                    &session.id,
-                    session.directory.clone(),
-                    window,
-                    cx,
+            Target::Session { session, account } => {
+                let agent = account.map_or_else(
+                    || session.agent.to_owned(),
+                    |account| format!("{}:{account}", session.agent),
                 );
+                self.resume(&agent, &session.id, session.directory.clone(), window, cx);
             }
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);

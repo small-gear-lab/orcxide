@@ -6,11 +6,11 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, find_command};
+use orcxide_core::{AGENTS, Roots, find_command};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
-use crate::config::AgentsConfig;
+use crate::config::{Account, AgentsConfig};
 use crate::saved::Asleep;
 use crate::status::{FILE_VARIABLE, Status, claude_settings, session_file};
 
@@ -21,6 +21,8 @@ pub(super) struct Launch {
     directory: Option<PathBuf>,
     /// Of the catalog; absent for a command of the user.
     id: Option<&'static str>,
+    /// The id, with the account after a `:` when it is not the usual one.
+    key: Option<String>,
     pub(super) name: String,
     program: PathBuf,
     arguments: Vec<String>,
@@ -58,6 +60,7 @@ impl Workbench {
             Some(Launch {
                 directory: None,
                 id: Some(agent.id),
+                key: Some(agent.id.to_owned()),
                 name: agent.name.to_owned(),
                 program,
                 arguments,
@@ -69,13 +72,35 @@ impl Workbench {
             Some(Launch {
                 directory: None,
                 id: None,
+                key: None,
                 name: custom.name.clone(),
                 program: find_command(command, &search).unwrap_or_else(|| command.into()),
                 arguments: arguments.to_vec(),
                 environment: Vec::new(),
             })
         });
-        known.chain(custom).collect()
+        let mut launches: Vec<Launch> = known.collect();
+        // Each account is offered after the usual one of its agent.
+        for account in self.agents.accounts.iter().rev() {
+            let Some(at) = launches
+                .iter()
+                .position(|l| l.key.as_deref() == Some(account.agent.as_str()))
+            else {
+                continue;
+            };
+            let Some(variable) = Account::variable(&account.agent) else {
+                continue;
+            };
+            let mut launch = launches[at].clone();
+            launch.key = Some(format!("{}:{}", account.agent, account.name));
+            launch.name = format!("{} ({})", launch.name, account.name);
+            launch.environment.push((
+                variable.to_owned(),
+                account.directory.to_string_lossy().into_owned(),
+            ));
+            launches.insert(at + 1, launch);
+        }
+        launches.into_iter().chain(custom).collect()
     }
 
     /// Continue a past conversation, where it was held.
@@ -87,12 +112,16 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(mut launch) = self.launches().into_iter().find(|l| l.id == Some(agent)) else {
+        let Some(mut launch) = self
+            .launches()
+            .into_iter()
+            .find(|l| l.key.as_deref() == Some(agent))
+        else {
             self.sidebar.report(format!("{agent} is not installed"));
             cx.notify();
             return false;
         };
-        let resume = if agent == "codex" {
+        let resume = if agent.split(':').next() == Some("codex") {
             "resume"
         } else {
             "--resume"
@@ -167,6 +196,28 @@ impl Workbench {
         }
     }
 
+    /// Where sessions are read: the usual places, and the directory of each account.
+    pub(super) fn session_places(&self) -> Vec<(Option<String>, Roots)> {
+        let usual = self.session_roots.clone().map(|roots| (None, roots));
+        let accounts = self.agents.accounts.iter().map(|account| {
+            // Only the directory of its agent is looked in; the other one is a path without sessions.
+            let none = account.directory.join("none");
+            let roots = if account.agent == "codex" {
+                Roots {
+                    claude: none,
+                    codex: account.directory.clone(),
+                }
+            } else {
+                Roots {
+                    claude: account.directory.clone(),
+                    codex: none,
+                }
+            };
+            (Some(account.name.clone()), roots)
+        });
+        usual.into_iter().chain(accounts).collect()
+    }
+
     pub(super) fn start_agent(
         &mut self,
         launch: Launch,
@@ -208,7 +259,7 @@ impl Workbench {
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);
             tab.status_file = status;
-            tab.agent = launch.id.map(str::to_owned);
+            tab.agent = launch.key;
         }
         self.remember();
     }

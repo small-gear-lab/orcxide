@@ -47,6 +47,8 @@ pub struct AgentsConfig {
     pub hibernate_after_minutes: u32,
     /// What differs for one agent, by its id.
     pub settings: BTreeMap<String, AgentSettings>,
+    /// Accounts kept apart, each in a configuration directory of its own.
+    pub accounts: Vec<Account>,
     /// Commands of the user, offered with the agents.
     pub custom: Vec<CustomAgent>,
 }
@@ -58,6 +60,27 @@ pub struct AgentSettings {
     /// Added to the arguments.
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
+}
+
+/// Another account of Claude Code or Codex: the agent keeps its sign-in in the directory.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Account {
+    /// `claude` or `codex`.
+    pub agent: String,
+    pub name: String,
+    pub directory: PathBuf,
+}
+
+impl Account {
+    /// The variable that makes its agent use the directory.
+    pub fn variable(agent: &str) -> Option<&'static str> {
+        match agent {
+            "claude" => Some("CLAUDE_CONFIG_DIR"),
+            "codex" => Some("CODEX_HOME"),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -173,6 +196,15 @@ impl Config {
         {
             return Err("cleanup.idle_days must be at least 1".to_owned());
         }
+        let accounts = &config.agents.accounts;
+        if let Some(bad) = accounts.iter().find(|a| {
+            Account::variable(&a.agent).is_none() || a.name.is_empty() || !a.directory.is_absolute()
+        }) {
+            return Err(format!(
+                "agents.accounts {:?}: the agent is claude or codex, and the directory is an absolute path",
+                bad.name
+            ));
+        }
         if config.agents.custom.iter().any(|a| a.command.is_empty()) {
             return Err("agents.custom needs a command".to_owned());
         }
@@ -238,6 +270,18 @@ mod tests {
         assert_eq!(config.agents.custom.len(), 1);
         assert!(Config::parse("[agents.settings.nobody]").is_err());
         assert!(Config::parse("[[agents.custom]]\nname = \"x\"\ncommand = []").is_err());
+    }
+
+    #[test]
+    fn accounts_are_of_an_agent_that_can_keep_them_apart() {
+        let account = |agent: &str, directory: &str| {
+            format!(
+                "[[agents.accounts]]\nagent = \"{agent}\"\nname = \"work\"\ndirectory = \"{directory}\""
+            )
+        };
+        assert!(Config::parse(&account("claude", "/a")).is_ok());
+        assert!(Config::parse(&account("gemini", "/a")).is_err());
+        assert!(Config::parse(&account("codex", "a")).is_err());
     }
 
     #[test]

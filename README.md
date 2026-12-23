@@ -130,6 +130,16 @@ was said, and resumes one where it was held.
 With `hibernate_after_minutes` under `[agents]`, a Claude Code tab whose agent was done and unseen for that long is
 closed to free memory; `zz` in the tab bar continues the conversation.
 
+Further accounts of Claude Code and Codex are kept apart, each in a configuration directory of its own, and offered
+beside the usual one; the agent signs in there itself:
+
+```toml
+[[agents.accounts]]
+agent = "claude"
+name = "work"
+directory = "/home/me/.claude-work"
+```
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
