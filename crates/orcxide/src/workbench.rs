@@ -29,6 +29,7 @@ mod board;
 mod chat;
 mod cleanup;
 mod details;
+mod diff;
 mod palette;
 mod sidebar;
 #[cfg(test)]
@@ -59,14 +60,15 @@ mod keys {
             StartAgent,
             ResumeSession,
             ShowActivity,
-            ToggleChat
+            ToggleChat,
+            ShowDiff
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab,
-    ResumeSession, ShowActivity, SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat,
-    ToggleSidebar, ZoomPane,
+    ResumeSession, ShowActivity, ShowDiff, SplitDown, SplitRight, StartAgent, ToggleBoard,
+    ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -94,6 +96,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-h", ResumeSession, context),
         KeyBinding::new("ctrl-shift-j", ShowActivity, context),
         KeyBinding::new("ctrl-shift-m", ToggleChat, context),
+        KeyBinding::new("ctrl-shift-g", ShowDiff, context),
     ]);
 }
 
@@ -139,6 +142,7 @@ enum Overlay {
     Board,
     Activity,
     Chat,
+    Diff,
 }
 
 pub struct Workbench {
@@ -166,6 +170,7 @@ pub struct Workbench {
     /// What the agents told of their limits, by agent and account.
     limits: BTreeMap<String, Vec<Limit>>,
     chat: Option<chat::Chat>,
+    diff: diff::Review,
     /// How long a done agent is left running unseen.
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
@@ -225,6 +230,7 @@ impl Workbench {
             hibernate_after: None,
             limits: BTreeMap::new(),
             chat: None,
+            diff: diff::Review::default(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
@@ -843,6 +849,7 @@ impl Render for Workbench {
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
+            .on_action(cx.listener(|this, _: &ShowDiff, window, cx| this.toggle_diff(window, cx)))
             .children(self.sidebar(cx))
             .child(
                 div()
@@ -860,6 +867,8 @@ impl Render for Workbench {
                             area.child(self.activity(cx))
                         } else if self.overlay == Some(Overlay::Chat) {
                             area.child(self.chat_view())
+                        } else if self.overlay == Some(Overlay::Diff) {
+                            area.child(self.diff_view(cx))
                         } else {
                             area.children(shown)
                         }
