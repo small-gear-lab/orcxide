@@ -207,3 +207,17 @@ have it, and it takes no bound values.
 - A session is known to the cache as `<database>#<id>`, with the time its row says and the number of its messages.
   Rows that are gone are removed from the cache.
 - The compressed logs of DeepSeek Harness are unpacked with the `zstd` program. Without it they are not listed.
+
+## Environments of workspaces (#142)
+
+An environment is made by commands of the repository, not by providers that orcxide knows: the `orca.yaml` scripts
+`setup` (made with the workspace), `suspend` and `resume` (from the workspace, or `orcxide worktree suspend|resume`)
+and `archive` (removed with it). They are run only once the user accepted them. A provider that costs money is then
+something the user writes into a script.
+
+## Environments of workspaces (#142)
+
+An environment is made by commands of the repository, not by providers that orcxide knows: the `orca.yaml` scripts
+`setup` (made with the workspace), `suspend` and `resume` (from the workspace, or `orcxide worktree suspend|resume`)
+and `archive` (removed with it). They are run only once the user accepted them. A provider that costs money is then
+something the user writes into a script.

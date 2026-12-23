@@ -26,7 +26,7 @@ pub use details::{Details, Status};
 pub use diff::{ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff};
 pub use files::files;
 pub use git::Error;
-pub use hooks::{Hooks, environment};
+pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use projects::{Places, Project, Projects};
 pub use rank::rank;

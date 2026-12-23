@@ -20,6 +20,10 @@ pub struct Hooks {
     pub tabs: Vec<DefaultTab>,
     /// From the `orca.yaml` of the primary checkout.
     pub archive: Option<String>,
+    #[serde(default)]
+    pub suspend: Option<String>,
+    #[serde(default)]
+    pub resume: Option<String>,
     /// The user accepted exactly these commands.
     pub trusted: bool,
 }
@@ -38,17 +42,51 @@ impl Hooks {
         if let Some(archive) = &self.archive {
             all.push(format!("# archive\n{archive}"));
         }
+        for step in [Step::Suspend, Step::Resume] {
+            if let Some(script) = self.script(step) {
+                all.push(format!("# {}\n{script}", step.name()));
+            }
+        }
         all.join("\n")
+    }
+
+    /// The script of `step`, from the `orca.yaml` of the primary checkout.
+    #[must_use]
+    pub fn script(&self, step: Step) -> Option<&str> {
+        match step {
+            Step::Suspend => self.suspend.as_deref(),
+            Step::Resume => self.resume.as_deref(),
+        }
     }
 
     pub(crate) fn load(primary: &Path, worktree: &Path) -> Result<Self, Error> {
         let own = RepositoryConfig::load(worktree)?;
+        let primary = RepositoryConfig::load(primary)?;
         Ok(Self {
             setup: own.setup,
             tabs: own.tabs,
-            archive: RepositoryConfig::load(primary)?.archive,
+            archive: primary.archive,
+            suspend: primary.suspend,
+            resume: primary.resume,
             trusted: false,
         })
+    }
+}
+
+/// What can be done to the environment of a worktree besides making and removing it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Suspend,
+    Resume,
+}
+
+impl Step {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Suspend => "suspend",
+            Self::Resume => "resume",
+        }
     }
 }
 
@@ -108,8 +146,12 @@ pub fn environment(primary: &Path, worktree: &Path) -> [(&'static str, PathBuf);
     ]
 }
 
-/// Run the archive script in the worktree that is about to go. It stops at its first failing command.
-pub fn archive(primary: &Path, worktree: &Path, script: &str) -> Result<(), Error> {
+/// Run a script of `orca.yaml` named `what` in a worktree. It stops at its first failing command.
+///
+/// # Errors
+///
+/// When it cannot be started or fails.
+pub fn run(primary: &Path, worktree: &Path, what: &str, script: &str) -> Result<(), Error> {
     let output = Command::new("bash")
         .args(["-e", "-c", script])
         .current_dir(worktree)
@@ -121,5 +163,5 @@ pub fn archive(primary: &Path, worktree: &Path, script: &str) -> Result<(), Erro
     }
     let said = String::from_utf8_lossy(&output.stderr);
     let last = said.trim().lines().next_back().unwrap_or("no message");
-    Err(Error::Invalid(format!("the archive script failed: {last}")))
+    Err(Error::Invalid(format!("the {what} script failed: {last}")))
 }

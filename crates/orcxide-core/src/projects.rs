@@ -206,7 +206,7 @@ impl Projects {
                         "the archive script is not accepted".to_owned(),
                     ));
                 }
-                if let Err(error) = hooks::archive(repository, path, script)
+                if let Err(error) = hooks::run(repository, path, "archive", script)
                     && !how.force
                 {
                     return Err(error);

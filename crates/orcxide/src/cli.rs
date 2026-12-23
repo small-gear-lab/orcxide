@@ -62,6 +62,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide worktree list            the worktrees of the listed repositories
   orcxide worktree create REPOSITORY NAME [--from REF]
   orcxide worktree remove DIRECTORY [--force] [--delete-branch]
+  orcxide worktree suspend|resume DIRECTORY
+                                   run that script of orca.yaml
   orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done]
 
   orcxide ports                    what listens and runs in each worktree
@@ -418,9 +420,42 @@ pub fn worktree(
             };
             repositories.change(change).map(drop)
         }
+        [step @ ("suspend" | "resume"), directory] => {
+            let step = if step == "suspend" {
+                orcxide_core::Step::Suspend
+            } else {
+                orcxide_core::Step::Resume
+            };
+            environment_step(repositories, &absolute(here, directory)?, step)
+        }
         ["set", ref options @ ..] => set(repositories, here, options),
         _ => Err(usage()),
     }
+}
+
+/// Run the script of `orca.yaml` that suspends or resumes the environment of a worktree.
+fn environment_step(
+    repositories: &Repositories,
+    path: &Path,
+    step: orcxide_core::Step,
+) -> Result<(), String> {
+    let repository = repositories
+        .list()
+        .into_iter()
+        .find(|p| p.worktrees.iter().any(|w| w.path == path))
+        .map(|p| p.repository.path)
+        .ok_or("this is no worktree of a listed repository")?;
+    let hooks = repositories.hooks(repository.clone(), path.to_owned())?;
+    let name = step.name();
+    let script = hooks
+        .script(step)
+        .ok_or_else(|| format!("orca.yaml has no {name} script"))?;
+    if !hooks.trusted {
+        return Err(format!(
+            "the {name} script is not accepted; run it from the window once"
+        ));
+    }
+    orcxide_core::run_script(&repository, path, name, script).map_err(|error| error.to_string())
 }
 
 /// Write what is said about the workspace that holds `directory`. An empty text takes back what was said before.

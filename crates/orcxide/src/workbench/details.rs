@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
-use orcxide_core::{Details, Project, Status, Worktree};
+use orcxide_core::{Details, Project, RepositoryConfig, Status, Step, Worktree};
 
 use super::Workbench;
 use crate::backend::Change;
@@ -93,6 +93,8 @@ pub(super) fn arrange<'a>(
 pub(super) struct Form {
     path: PathBuf,
     details: Details,
+    /// The primary checkout, and the steps that its `orca.yaml` has scripts for.
+    steps: Vec<(PathBuf, Step)>,
     name: Entity<InputState>,
     comment: Entity<InputState>,
     _events: [Subscription; 2],
@@ -112,6 +114,20 @@ impl Workbench {
             .find_map(|project| project.details.get(&path))
             .cloned()
             .unwrap_or_default();
+        let primary = self.sidebar.projects.iter().find_map(|project| {
+            let linked = project.worktrees.iter().any(|w| w.path == path);
+            linked.then(|| project.repository.path.clone())
+        });
+        let steps = primary.map_or_else(Vec::new, |primary| {
+            let config = RepositoryConfig::load(&primary).unwrap_or_default();
+            [
+                (Step::Suspend, config.suspend),
+                (Step::Resume, config.resume),
+            ]
+            .into_iter()
+            .filter_map(|(step, script)| script.map(|_| (primary.clone(), step)))
+            .collect()
+        });
         let mut field = |value: &Option<String>, placeholder: &'static str| {
             let value = value.clone().unwrap_or_default();
             let input = cx.new(|cx| {
@@ -132,6 +148,7 @@ impl Workbench {
         self.form = Some(Form {
             path,
             details,
+            steps,
             name,
             comment,
             _events: [named, commented],
@@ -182,6 +199,15 @@ impl Workbench {
                 }))
                 .child(Input::new(&form.name))
                 .child(Input::new(&form.comment))
+                .children(form.steps.iter().map(|(primary, step)| {
+                    let (primary, step, path) = (primary.clone(), *step, form.path.clone());
+                    button(step.name(), super::sidebar::step_name(step).to_owned()).on_click(
+                        cx.listener(move |this, _, window, cx| {
+                            this.close_form(window, cx);
+                            this.environment_step(primary.clone(), path.clone(), step, window, cx);
+                        }),
+                    )
+                }))
                 .child(
                     button("status", trf("Status: {}", &[form.details.status.label()])).on_click(
                         cx.listener(|this, _, _, cx| {

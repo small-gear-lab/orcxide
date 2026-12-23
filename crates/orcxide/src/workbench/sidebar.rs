@@ -8,7 +8,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, environment};
+use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, Step, environment};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
@@ -37,7 +37,10 @@ enum Purpose {
     /// Run them in a new worktree.
     Start,
     /// Run the archive script and remove the worktree.
-    Removal { force: bool },
+    Removal {
+        force: bool,
+    },
+    Environment(Step),
 }
 
 /// Commands the user has not seen, waiting for an answer.
@@ -362,6 +365,87 @@ impl Workbench {
         );
     }
 
+    /// A terminal that runs `script` of a repository in a worktree, and stays with a shell when it ends.
+    fn script_tab(
+        &self,
+        repository: &Path,
+        path: &Path,
+        flags: &str,
+        script: &str,
+    ) -> SpawnOptions {
+        let shell = self.shell.clone().unwrap_or_else(|| {
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
+            (shell, vec!["-l".to_owned()])
+        });
+        let wrapper = format!(
+            "script=$1; shift; bash {flags} -c \"$script\"; echo \"[exited with $?]\"; exec \"$@\""
+        );
+        let mut arguments: Vec<String> = environment(repository, path)
+            .iter()
+            .map(|(name, value)| format!("{name}={}", value.to_string_lossy()))
+            .collect();
+        arguments.extend(["bash".to_owned(), "-c".to_owned(), wrapper]);
+        arguments.extend(["orcxide".to_owned(), script.to_owned(), shell.0]);
+        arguments.extend(shell.1);
+        SpawnOptions {
+            command: Some(("env".to_owned(), arguments)),
+            working_directory: Some(path.to_owned()),
+        }
+    }
+
+    fn run_step(
+        &mut self,
+        repository: &Path,
+        path: PathBuf,
+        step: Step,
+        hooks: &Hooks,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(script) = hooks.script(step) else {
+            return;
+        };
+        let options = self.script_tab(repository, &path, "-e", script);
+        self.active = self.workspace_of(Some(path));
+        self.open_tab(options, None, window, cx);
+        if let Some(tab) = self.tab_mut() {
+            tab.name = Some(step_name(step).to_owned());
+        }
+        self.remember();
+    }
+
+    /// Suspend or resume the environment of a worktree, once the user accepted the script for it.
+    pub(super) fn environment_step(
+        &self,
+        repository: PathBuf,
+        path: PathBuf,
+        step: Step,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.with_hooks(
+            repository.clone(),
+            path.clone(),
+            window,
+            cx,
+            move |this, hooks, window, cx| match hooks {
+                Ok(hooks) if hooks.trusted => {
+                    this.run_step(&repository, path, step, &hooks, window, cx);
+                }
+                Ok(hooks) if hooks.script(step).is_some() => {
+                    this.sidebar.prompt = Some(Prompt {
+                        repository,
+                        path,
+                        hooks,
+                        purpose: Purpose::Environment(step),
+                    });
+                }
+                Ok(_) => {}
+                Err(problem) => this.sidebar.problem = Some(problem.into()),
+            },
+        );
+    }
+
     /// A tab for the setup script and one for each default tab. Each stays open with a shell when its command ends.
     fn run_hooks(
         &mut self,
@@ -372,26 +456,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.active = self.workspace_of(Some(path.clone()));
-        let shell = self.shell.clone().unwrap_or_else(|| {
-            let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
-            (shell, vec!["-l".to_owned()])
-        });
-        let run = |flags: &str, script: &str| {
-            let wrapper = format!(
-                "script=$1; shift; bash {flags} -c \"$script\"; echo \"[exited with $?]\"; exec \"$@\""
-            );
-            let mut arguments: Vec<String> = environment(repository, &path)
-                .iter()
-                .map(|(name, value)| format!("{name}={}", value.to_string_lossy()))
-                .collect();
-            arguments.extend(["bash".to_owned(), "-c".to_owned(), wrapper]);
-            arguments.extend(["orcxide".to_owned(), script.to_owned(), shell.0.clone()]);
-            arguments.extend(shell.1.iter().cloned());
-            SpawnOptions {
-                command: Some(("env".to_owned(), arguments)),
-                working_directory: Some(path.clone()),
-            }
-        };
+        let run = |flags: &str, script: &str| self.script_tab(repository, &path, flags, script);
         let mut tabs = Vec::new();
         if let Some(setup) = &hooks.setup {
             tabs.push((Some(tr("Setup").to_owned()), run("-e", setup)));
@@ -448,6 +513,9 @@ impl Workbench {
             }
             match purpose {
                 Purpose::Start => this.run_hooks(&repository, path, &hooks, window, cx),
+                Purpose::Environment(step) => {
+                    this.run_step(&repository, path, step, &hooks, window, cx);
+                }
                 Purpose::Removal { force } => {
                     this.remove_now(repository, path, force, false, window, cx);
                 }
@@ -823,7 +891,7 @@ impl Workbench {
     pub(super) fn prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let prompt = self.sidebar.prompt.as_ref()?;
         let (run, skip) = match prompt.purpose {
-            Purpose::Start => (tr("Run"), tr("Do not run")),
+            Purpose::Start | Purpose::Environment(_) => (tr("Run"), tr("Do not run")),
             Purpose::Removal { .. } => (tr("Run and remove"), tr("Remove without running")),
         };
         Some(
@@ -1004,6 +1072,14 @@ fn expanded(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
         _ => PathBuf::from(path),
+    }
+}
+
+/// The name of the tab that runs a step.
+pub(super) fn step_name(step: Step) -> &'static str {
+    match step {
+        Step::Suspend => tr("Suspend environment"),
+        Step::Resume => tr("Resume environment"),
     }
 }
 

@@ -22,6 +22,9 @@ pub struct DefaultTab {
 pub struct RepositoryConfig {
     pub setup: Option<String>,
     pub archive: Option<String>,
+    /// Stop and start again what `setup` made for a worktree.
+    pub suspend: Option<String>,
+    pub resume: Option<String>,
     pub tabs: Vec<DefaultTab>,
     pub shared_directories: Vec<String>,
 }
@@ -79,6 +82,8 @@ impl RepositoryConfig {
         Ok(Self {
             setup: text(scripts.and_then(|s| s.get("setup"))),
             archive: text(scripts.and_then(|s| s.get("archive"))),
+            suspend: text(scripts.and_then(|s| s.get("suspend"))),
+            resume: text(scripts.and_then(|s| s.get("resume"))),
             tabs,
             shared_directories,
         })
@@ -183,11 +188,13 @@ mod tests {
     #[test]
     fn what_is_not_as_expected_is_left_out() {
         let config = RepositoryConfig::parse(
-            "scripts:\n  setup: |\n    pnpm install\n  archive: 3\ndefaultTabs:\n  - title: A\n  - {}\n  - command: ls\nworktree:\n  sharedDirectories: [.cache, 5]\nother: true\n",
+            "scripts:\n  setup: |\n    pnpm install\n  archive: 3\n  suspend: docker stop x\ndefaultTabs:\n  - title: A\n  - {}\n  - command: ls\nworktree:\n  sharedDirectories: [.cache, 5]\nother: true\n",
         )
         .expect("valid");
         assert_eq!(config.setup.as_deref(), Some("pnpm install"));
         assert_eq!(config.archive, None);
+        assert_eq!(config.suspend.as_deref(), Some("docker stop x"));
+        assert_eq!(config.resume, None);
         assert_eq!(config.tabs.len(), 2);
         assert_eq!(config.shared_directories, [".cache"]);
         assert!(RepositoryConfig::parse("a: 1\na: 2\n").is_err());

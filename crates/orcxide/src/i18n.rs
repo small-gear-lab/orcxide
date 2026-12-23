@@ -197,6 +197,8 @@ const JAPANESE: &[(&str, &str)] = &[
     ),
     ("Filter workspaces", "ワークスペースを絞り込む"),
     ("Setup", "セットアップ"),
+    ("Suspend environment", "環境を中断"),
+    ("Resume environment", "環境を再開"),
     (
         "Close the terminals of the repository first",
         "先にこのリポジトリのターミナルを閉じてください",
