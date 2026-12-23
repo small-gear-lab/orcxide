@@ -1,5 +1,6 @@
 //! What every agent is doing, in one list.
 
+use crate::i18n::tr;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -171,15 +172,17 @@ impl Workbench {
             .gap_1()
             .text_sm()
             .overflow_y_scroll()
-            .child(div().font_weight(FontWeight::BOLD).child("Agents"))
+            .child(div().font_weight(FontWeight::BOLD).child(tr("Agents")))
             .children(rows)
             .children(
                 sleeping.map(|asleep| div().opacity(0.5).child(format!("zz {}", asleep.name))),
             )
-            .children(
-                (!self.limits.is_empty())
-                    .then(|| div().mt_3().font_weight(FontWeight::BOLD).child("Limits")),
-            )
+            .children((!self.limits.is_empty()).then(|| {
+                div()
+                    .mt_3()
+                    .font_weight(FontWeight::BOLD)
+                    .child(tr("Limits"))
+            }))
             .children(limit_lines(&self.limits, now()).map(|line| div().child(line)))
     }
 }

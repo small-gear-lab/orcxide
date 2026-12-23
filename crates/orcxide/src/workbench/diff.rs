@@ -1,5 +1,6 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
+use crate::i18n::{tr, trf};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
@@ -124,8 +125,9 @@ impl Workbench {
                 scope: self.diff.scope,
                 ..Review::default()
             };
-            let message = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
-            let branch = cx.new(|cx| InputState::new(window, cx).placeholder("New branch"));
+            let message =
+                cx.new(|cx| InputState::new(window, cx).placeholder(tr("Commit message")));
+            let branch = cx.new(|cx| InputState::new(window, cx).placeholder(tr("New branch")));
             let events = cx.subscribe_in(&branch, window, |this, field, event, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
                     let branch = field.read(cx).value().trim().to_owned();
@@ -293,22 +295,22 @@ impl Workbench {
             .child(div().flex_1().child(Input::new(&fields.message)))
             .child(Self::act_button(
                 "commit",
-                "Commit",
+                tr("Commit"),
                 Act::Commit { amend: false },
                 cx,
             ))
             .child(Self::act_button(
                 "amend",
-                "Amend",
+                tr("Amend"),
                 Act::Commit { amend: true },
                 cx,
             ))
-            .child(Self::draft_button(Draft::Commit, "Draft message", cx))
-            .child(Self::draft_button(Draft::PullRequest, "Draft PR", cx))
-            .child(Self::act_button("pull", "Pull", Act::Pull, cx))
-            .child(Self::act_button("push", "Push", Act::Push, cx));
+            .child(Self::draft_button(Draft::Commit, tr("Draft message"), cx))
+            .child(Self::draft_button(Draft::PullRequest, tr("Draft PR"), cx))
+            .child(Self::act_button("pull", tr("Pull"), Act::Pull, cx))
+            .child(Self::act_button("push", tr("Push"), Act::Push, cx));
         let conflicts = (!source.conflicts.is_empty())
-            .then(|| format!("In conflict: {}", source.conflicts.join(", ")));
+            .then(|| trf("In conflict: {}", &[&source.conflicts.join(", ")]));
         [branches.into_any_element(), buttons.into_any_element()]
             .into_iter()
             .chain(conflicts.map(|text| div().child(text).into_any_element()))
@@ -335,7 +337,7 @@ impl Workbench {
             code: line.text.clone(),
             text: String::new(),
         };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Note on this line"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Note on this line")));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.keep_note(window, cx);
@@ -378,7 +380,7 @@ impl Workbench {
             Some((at, pane.view.clone()))
         });
         let Some((at, view)) = found else {
-            self.diff.problem = Some("Start an agent in this workspace first".into());
+            self.diff.problem = Some(tr("Start an agent in this workspace first").into());
             cx.notify();
             return;
         };
@@ -397,7 +399,7 @@ impl Workbench {
         let send = div()
             .id("send-notes")
             .font_weight(FontWeight::BOLD)
-            .child(format!("Send {} to the agent", notes.len()))
+            .child(trf("Send {} to the agent", &[&notes.len().to_string()]))
             .on_click(cx.listener(|this, _, window, cx| this.send_notes(window, cx)))
             .into_any_element();
         let rows = notes.iter().enumerate().map(|(index, note)| {
@@ -481,12 +483,13 @@ impl Workbench {
             .child(
                 div()
                     .flex()
-                    .child(self.scope_button(Scope::Uncommitted, "Uncommitted", cx))
-                    .child(self.scope_button(Scope::Branch, "Branch", cx)),
+                    .child(self.scope_button(Scope::Uncommitted, tr("Uncommitted"), cx))
+                    .child(self.scope_button(Scope::Branch, tr("Branch"), cx)),
             )
             .children(self.diff.problem.clone())
             .children(
-                (self.diff.files.is_empty() && self.diff.problem.is_none()).then_some("No changes"),
+                (self.diff.files.is_empty() && self.diff.problem.is_none())
+                    .then_some(tr("No changes")),
             )
             .child(
                 div()

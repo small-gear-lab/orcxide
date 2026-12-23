@@ -1,5 +1,6 @@
 //! The form for what the user says about a workspace, and the order and filter of the list.
 
+use crate::i18n::{tr, trf};
 use std::path::PathBuf;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -19,11 +20,11 @@ pub(super) enum Sort {
 }
 
 impl Sort {
-    pub(super) const fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Git => "Sort: as made",
-            Self::Name => "Sort: name",
-            Self::Status => "Sort: status",
+            Self::Git => tr("Sort: as made"),
+            Self::Name => tr("Sort: name"),
+            Self::Status => tr("Sort: status"),
         }
     }
 
@@ -125,8 +126,8 @@ impl Workbench {
             });
             (input, events)
         };
-        let (name, named) = field(&details.name, "Name");
-        let (comment, commented) = field(&details.comment, "Comment");
+        let (name, named) = field(&details.name, tr("Name"));
+        let (comment, commented) = field(&details.comment, tr("Comment"));
         name.update(cx, |input, cx| input.focus(window, cx));
         self.form = Some(Form {
             path,
@@ -183,7 +184,7 @@ impl Workbench {
                 .child(Input::new(&form.name))
                 .child(Input::new(&form.comment))
                 .child(
-                    button("status", format!("Status: {}", form.details.status.label())).on_click(
+                    button("status", trf("Status: {}", &[form.details.status.label()])).on_click(
                         cx.listener(|this, _, _, cx| {
                             if let Some(form) = &mut this.form {
                                 let at = Status::ALL.iter().position(|s| *s == form.details.status);
@@ -198,9 +199,9 @@ impl Workbench {
                     button(
                         "pin",
                         if form.details.pinned {
-                            "Unpin".to_owned()
+                            tr("Unpin").to_owned()
                         } else {
-                            "Pin".to_owned()
+                            tr("Pin").to_owned()
                         },
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -214,9 +215,9 @@ impl Workbench {
                     button(
                         "mute",
                         if form.details.muted {
-                            "Unmute".to_owned()
+                            tr("Unmute").to_owned()
                         } else {
-                            "Mute".to_owned()
+                            tr("Mute").to_owned()
                         },
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -227,7 +228,7 @@ impl Workbench {
                     })),
                 )
                 .child(
-                    button("save", "Save".to_owned())
+                    button("save", tr("Save").to_owned())
                         .on_click(cx.listener(|this, _, window, cx| this.save_details(window, cx))),
                 ),
         )

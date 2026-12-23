@@ -1,5 +1,6 @@
 //! The skills of the agents.
 
+use crate::i18n::tr;
 use gpui_kit::*;
 use orcxide_core::{Skill, remove_skill, skills};
 
@@ -69,9 +70,9 @@ impl Workbench {
                 "yours"
             };
             let remove = if self.skills.doomed == Some(index) {
-                "Remove for good?"
+                tr("Remove for good?")
             } else {
-                "Remove"
+                tr("Remove")
             };
             div()
                 .flex()
@@ -90,7 +91,7 @@ impl Workbench {
                         .truncate()
                         .child(skill.description.clone()),
                 )
-                .child(button(("skill-open", index), "Open").on_click(
+                .child(button(("skill-open", index), tr("Open")).on_click(
                     cx.listener(move |this, _, window, cx| this.open_file(&file, None, window, cx)),
                 ))
                 // What a repository holds is changed with git.
@@ -114,7 +115,7 @@ impl Workbench {
                 self.skills
                     .found
                     .is_empty()
-                    .then_some("No skills. `orcxide skill add DIRECTORY` adds one."),
+                    .then_some(tr("No skills. `orcxide skill add DIRECTORY` adds one.")),
             )
             .child(
                 div()

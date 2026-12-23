@@ -7,6 +7,7 @@ mod cli;
 mod config;
 mod daemon;
 mod github;
+mod i18n;
 mod launch;
 mod layout;
 mod mcp;
@@ -201,6 +202,7 @@ fn main() -> ExitCode {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            i18n::set_language(config.language);
             set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);
             workbench::bind_keys_with(cx, &config.keybindings);

@@ -1,5 +1,6 @@
 //! The open pull requests and issues of the repository that is shown.
 
+use crate::i18n::tr;
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -32,7 +33,7 @@ impl Workbench {
         }
         let Some(directory) = self.workspace().path.clone() else {
             self.tasks = Tasks {
-                said: Some("Choose a workspace of a repository first".into()),
+                said: Some(tr("Choose a workspace of a repository first").into()),
                 ..Tasks::default()
             };
             return;
@@ -40,7 +41,7 @@ impl Workbench {
         self.tasks = Tasks {
             repository: Some(directory.clone()),
             items: Vec::new(),
-            said: Some("Asking…".into()),
+            said: Some(tr("Asking…").into()),
             asked: None,
         };
         let asking = cx.background_spawn({
@@ -56,7 +57,7 @@ impl Workbench {
                 }
                 match found {
                     Ok(items) => {
-                        this.tasks.said = items.is_empty().then(|| "Nothing is open".into());
+                        this.tasks.said = items.is_empty().then(|| tr("Nothing is open").into());
                         this.tasks.items = items;
                     }
                     Err(error) => this.tasks.said = Some(error.into()),
@@ -76,7 +77,7 @@ impl Workbench {
             return;
         };
         let Some(repository) = self.sidebar.repository_of(Some(&directory)) else {
-            self.tasks.said = Some("Add this repository to orcxide first".into());
+            self.tasks.said = Some(tr("Add this repository to orcxide first").into());
             cx.notify();
             return;
         };
@@ -135,13 +136,13 @@ impl Workbench {
         let Some(directory) = self.tasks.repository.clone() else {
             return;
         };
-        self.tasks.said = Some("Telling GitHub…".into());
+        self.tasks.said = Some(tr("Telling GitHub…").into());
         cx.notify();
         let acting = cx.background_spawn(async move { act(&directory, number, how) });
         cx.spawn_in(window, async move |this, cx| {
             let done = acting.await;
             let _ = this.update(cx, |this, cx| {
-                let said = done.map_or_else(|error| error, |()| "Done".to_owned());
+                let said = done.map_or_else(|error| error, |()| tr("Done").to_owned());
                 this.tasks.said = Some(said.into());
                 cx.notify();
             });
@@ -154,7 +155,7 @@ impl Workbench {
         let Some(directory) = self.tasks.repository.clone() else {
             return;
         };
-        self.tasks.said = Some("Asking…".into());
+        self.tasks.said = Some(tr("Asking…").into());
         cx.notify();
         let asking = cx.background_spawn(async move { feedback(&directory, number) });
         cx.spawn_in(window, async move |this, cx| {
@@ -180,7 +181,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         if self.tab().is_none_or(|tab| tab.agent.is_none()) {
-            self.tasks.said = Some("Show the tab of an agent first".into());
+            self.tasks.said = Some(tr("Show the tab of an agent first").into());
             return;
         }
         let written = self.status_directory.clone().map(|directory| {
@@ -201,7 +202,7 @@ impl Workbench {
                 .map(|()| file)
         });
         let Some(Ok(file)) = written else {
-            self.tasks.said = Some("The report cannot be written".into());
+            self.tasks.said = Some(tr("The report cannot be written").into());
             return;
         };
         if let Some(view) = self.active_view() {
@@ -251,7 +252,7 @@ impl Workbench {
         let kind = match item.kind {
             Kind::Pull => "PR",
             Kind::Issue => "Issue",
-            Kind::Run => "Run",
+            Kind::Run => tr("Run"),
             Kind::MergeRequest => "MR",
         };
         let pull = item.kind == Kind::Pull;
@@ -259,15 +260,20 @@ impl Workbench {
             (
                 ("task-approve", index),
                 Act::Approve,
-                "Approve",
-                "Approve now?",
+                tr("Approve"),
+                tr("Approve now?"),
             ),
-            (("task-merge", index), Act::Merge, "Merge", "Merge now?"),
+            (
+                ("task-merge", index),
+                Act::Merge,
+                tr("Merge"),
+                tr("Merge now?"),
+            ),
             (
                 ("task-auto", index),
                 Act::AutoMerge,
-                "Auto-merge",
-                "Auto-merge now?",
+                tr("Auto-merge"),
+                tr("Auto-merge now?"),
             ),
         ];
         div()
@@ -283,14 +289,17 @@ impl Workbench {
                     .child(item.title.clone()),
             )
             .child(item.checks.name())
-            .child(button(("task-open", index), "Open").on_click(move |_, _, cx| cx.open_url(&url)))
+            .child(
+                button(("task-open", index), tr("Open"))
+                    .on_click(move |_, _, cx| cx.open_url(&url)),
+            )
             .children((item.kind != Kind::Run).then(|| {
-                button(("task-work", index), "Workspace").on_click(
+                button(("task-work", index), tr("Workspace")).on_click(
                     cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
                 )
             }))
             .children(pull.then(|| {
-                button(("task-feedback", index), "Send feedback").on_click(
+                button(("task-feedback", index), tr("Send feedback")).on_click(
                     cx.listener(move |this, _, window, cx| this.send_feedback(number, window, cx)),
                 )
             }))

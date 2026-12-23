@@ -1,5 +1,6 @@
 //! What a first start says: what is found on the machine, and the first keys.
 
+use crate::i18n::tr;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::PathBuf;
@@ -31,11 +32,11 @@ fn found(search: &OsStr) -> Vec<String> {
         .iter()
         .map(|(program, said)| {
             let state = if find_command(program, search).is_some() {
-                "found"
+                tr("found")
             } else {
-                "not found"
+                tr("not found")
             };
-            format!("{program}: {state} — {said}")
+            format!("{program}: {state} — {}", tr(said))
         })
         .collect()
 }
@@ -88,18 +89,18 @@ impl Workbench {
             .child(
                 div()
                     .font_weight(FontWeight::BOLD)
-                    .child("Welcome to orcxide"),
+                    .child(tr("Welcome to orcxide")),
             )
             .children(self.guide.lines.iter().map(|text| line(text)))
             .child(div().h_2())
-            .children(KEYS.iter().map(|&text| line(text)))
+            .children(KEYS.iter().map(|&text| line(tr(text))))
             .child(
                 div()
                     .id("guide-done")
                     .debug_selector(|| "guide-done".to_owned())
                     .cursor_pointer()
                     .font_weight(FontWeight::BOLD)
-                    .child("Start")
+                    .child(tr("Start"))
                     .on_click(cx.listener(|this, _, window, cx| this.close_guide(window, cx))),
             )
             .into_any_element()

@@ -1,5 +1,6 @@
 //! Drafts of commit messages and pull requests, written by an agent that is asked once, without a terminal.
 
+use crate::i18n::tr;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -89,7 +90,7 @@ impl Workbench {
         let command = self.draft_command();
         let config = self.drafts.clone();
         let repository: Option<PathBuf> = self.sidebar.repository_holding(&directory);
-        self.diff.problem = Some("Drafting…".into());
+        self.diff.problem = Some(tr("Drafting…").into());
         cx.notify();
         let drafting = cx.background_spawn({
             let directory = directory.clone();

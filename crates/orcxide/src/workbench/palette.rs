@@ -1,5 +1,6 @@
 //! The list that opens over the window: to jump to a workspace or a tab, or to open a file.
 
+use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -79,10 +80,10 @@ impl Workbench {
             return;
         }
         let placeholder = match kind {
-            Kind::Jump => "Jump to a workspace or a tab",
-            Kind::Files => "Open a file",
-            Kind::Agents => "Start an agent",
-            Kind::Sessions => "Resume a session",
+            Kind::Jump => tr("Jump to a workspace or a tab"),
+            Kind::Files => tr("Open a file"),
+            Kind::Agents => tr("Start an agent"),
+            Kind::Sessions => tr("Resume a session"),
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -254,7 +255,7 @@ impl Workbench {
             && let Some(repository) = repository
         {
             palette.shown.push((
-                format!("Create worktree “{query}”"),
+                trf("Create worktree “{}”", &[&query]),
                 Target::NewWorktree {
                     repository,
                     name: query,

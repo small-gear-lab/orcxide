@@ -1,5 +1,6 @@
 //! The worktrees with what each would leave behind, to remove the ones that are done with.
 
+use crate::i18n::{tr, trf};
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
@@ -341,20 +342,23 @@ impl Workbench {
                 .child(
                     div()
                         .font_weight(FontWeight::BOLD)
-                        .child("Clean up worktrees"),
+                        .child(tr("Clean up worktrees")),
                 )
-                .when(cleanup.reading, |list| list.child("Reading…"))
+                .when(cleanup.reading, |list| list.child(tr("Reading…")))
                 .children(rows)
                 .child(
                     div()
                         .id("choose-matching")
-                        .child("Choose what the rules match")
+                        .child(tr("Choose what the rules match"))
                         .on_click(cx.listener(|this, _, _, cx| this.choose_matching(cx))),
                 )
                 .child(
                     div()
                         .id("remove-chosen")
-                        .child(format!("Remove {} chosen", cleanup.chosen.len()))
+                        .child(trf(
+                            "Remove {} chosen",
+                            &[&cleanup.chosen.len().to_string()],
+                        ))
                         .on_click(
                             cx.listener(|this, _, window, cx| this.remove_chosen(window, cx)),
                         ),

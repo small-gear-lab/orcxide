@@ -1,5 +1,6 @@
 //! The window: terminals in tabs, each tab split into panes.
 
+use crate::i18n::trf;
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{bind_keys_with, check_keys};
 use std::collections::BTreeMap;
@@ -549,7 +550,7 @@ impl Workbench {
                     .map(|pane| pane.view.read(cx).title().to_owned())
                     .filter(|title| !title.is_empty())
             })
-            .unwrap_or_else(|| format!("Terminal {}", index + 1))
+            .unwrap_or_else(|| trf("Terminal {}", &[&(index + 1).to_string()]))
     }
 
     pub fn set_formatters(&mut self, formatters: BTreeMap<String, Vec<String>>) {

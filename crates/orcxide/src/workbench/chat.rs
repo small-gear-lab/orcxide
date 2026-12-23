@@ -1,5 +1,6 @@
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
+use crate::i18n::tr;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -43,7 +44,7 @@ impl Workbench {
             cx.notify();
             return;
         };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Message the agent"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Message the agent")));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.say(window, cx);
@@ -151,7 +152,11 @@ impl Workbench {
                 .child(
                     div()
                         .font_weight(FontWeight::BOLD)
-                        .child(if message.from_user { "You" } else { "Agent" }),
+                        .child(if message.from_user {
+                            tr("You")
+                        } else {
+                            tr("Agent")
+                        }),
                 )
                 .child(TextView::markdown(("said", index), text))
                 .into_any_element()
@@ -176,13 +181,15 @@ impl Workbench {
                     .overflow_y_scroll()
                     .track_scroll(&chat.scroll)
                     .children(messages)
-                    .children(chat.messages.is_empty().then_some("Nothing was said yet")),
+                    .children(
+                        chat.messages
+                            .is_empty()
+                            .then_some(tr("Nothing was said yet")),
+                    ),
             )
-            .children(
-                asks.then_some(
-                    "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
-                ),
-            )
+            .children(asks.then_some(tr(
+                "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
+            )))
             .child(Input::new(&chat.input))
             .into_any_element()
     }

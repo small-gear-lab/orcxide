@@ -1,5 +1,6 @@
 //! Starting an agent in a tab.
 
+use crate::i18n::{tr, trf};
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
@@ -55,7 +56,7 @@ impl Workbench {
             let program = agent.installed(&search)?;
             let arguments = agent.update_arguments()?.iter().map(ToString::to_string);
             Some(chore(
-                format!("Update {}", agent.name),
+                trf("Update {}", &[agent.name]),
                 program,
                 arguments.collect(),
             ))
@@ -67,7 +68,7 @@ impl Workbench {
             let command = agent.install_command()?;
             Some(chore(
                 // The whole line is shown: choosing it runs it.
-                format!("Install {}: {command}", agent.name),
+                trf("Install {}: {}", &[agent.name, command]),
                 "sh".into(),
                 vec!["-c".to_owned(), command.to_owned()],
             ))
@@ -331,7 +332,10 @@ impl Workbench {
                     && !seen
                 {
                     tab.unread = status != Status::Working && status != Status::Running;
-                    let agent = tab.name.clone().unwrap_or_else(|| "An agent".to_owned());
+                    let agent = tab
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| tr("An agent").to_owned());
                     calls.push((agent, workspace.path.clone(), status));
                 }
             }

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::i18n::Language;
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use orcxide_core::{AGENTS, Permissions};
@@ -25,6 +26,7 @@ pub struct Config {
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, String>,
     pub theme: ThemeChoice,
+    pub language: Language,
     pub network: NetworkConfig,
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,

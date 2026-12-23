@@ -1,5 +1,6 @@
 //! Searching the text of a workspace.
 
+use crate::i18n::tr;
 use std::path::PathBuf;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -36,7 +37,7 @@ impl Workbench {
             // What was found before is still there when it is opened again.
             if self.search.as_ref().is_none_or(|s| s.root != root) {
                 let input =
-                    cx.new(|cx| InputState::new(window, cx).placeholder("Search in the files"));
+                    cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search in the files")));
                 let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
                     if matches!(event, InputEvent::PressEnter { .. }) {
                         this.run_search(window, cx);
@@ -67,7 +68,7 @@ impl Workbench {
         };
         let query = shown.input.read(cx).value().to_string();
         shown.query.clone_from(&query);
-        shown.said = Some("Searching…".into());
+        shown.said = Some(tr("Searching…").into());
         let root = shown.root.clone();
         cx.notify();
         let searching = cx.background_spawn({
@@ -87,7 +88,7 @@ impl Workbench {
                 };
                 match found {
                     Ok(hits) => {
-                        shown.said = hits.is_empty().then(|| "Nothing was found".into());
+                        shown.said = hits.is_empty().then(|| tr("Nothing was found").into());
                         shown.hits = hits;
                     }
                     Err(error) => shown.said = Some(error.to_string().into()),

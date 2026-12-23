@@ -3,6 +3,7 @@
 mod find;
 mod pointer;
 
+use crate::i18n::{tr, trf};
 use std::io;
 use std::ops::Range;
 
@@ -130,7 +131,8 @@ impl TerminalView {
                             }
                             Event::Exited => cx.emit(PaneEvent::Exited),
                             Event::Lost => {
-                                this.error = Some("The connection to the daemon is lost".into());
+                                this.error =
+                                    Some(tr("The connection to the daemon is lost").into());
                                 cx.notify();
                             }
                         });
@@ -144,7 +146,7 @@ impl TerminalView {
             }
             Err(error) => (
                 None,
-                Some(format!("Could not start the program: {error}").into()),
+                Some(trf("Could not start the program: {}", &[&error.to_string()]).into()),
             ),
         };
         Self {

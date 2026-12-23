@@ -275,6 +275,11 @@ application menu. Running it from a newer build updates it, and `orcxide app uni
 Ctrl+, lists the settings that can be changed in the window; typing finds one, and a press gives it the next value. It is
 written to the configuration file, whose comments stay. The rest is edited in the file from there.
 
+## Language
+
+`language = "ja"` shows the text of the window in Japanese; `"en"` is the default. What programs, git and the hosts say
+stays as they say it, and so do the commands.
+
 ## Theme
 
 `theme = "dark"` (the default), `"light"` or `"system"`, which follows the desktop. The terminal follows the theme;

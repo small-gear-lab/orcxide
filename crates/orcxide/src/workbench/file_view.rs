@@ -2,6 +2,7 @@
 
 mod table;
 
+use crate::i18n::{tr, trf};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -167,7 +168,7 @@ impl Workbench {
         if !shown && self.unsaved(cx) {
             // Nothing that was typed is thrown away without being asked for.
             if let Some(file) = &mut self.file {
-                file.said = Some("Save or reload this file first".into());
+                file.said = Some(tr("Save or reload this file first").into());
             }
         } else if !shown || !self.unsaved(cx) {
             self.file = Some(Self::load(path.to_owned(), window, cx));
@@ -268,7 +269,7 @@ impl Workbench {
         let now = read_text(&file.path).map(|now| now.replace("\r\n", "\n"));
         if now.as_ref() != Ok(disk) {
             file.said =
-                Some("Changed on disk since it was read: reload to see that, then save".into());
+                Some(tr("Changed on disk since it was read: reload to see that, then save").into());
             cx.notify();
             return false;
         }
@@ -278,12 +279,12 @@ impl Workbench {
             text.clone()
         };
         if let Err(error) = fs::write(&file.path, written) {
-            file.said = Some(format!("Not saved: {error}").into());
+            file.said = Some(trf("Not saved: {}", &[&error.to_string()]).into());
             cx.notify();
             return false;
         }
         *disk = text;
-        file.said = Some("Saved".into());
+        file.said = Some(tr("Saved").into());
         cx.notify();
         true
     }
@@ -323,8 +324,8 @@ impl Workbench {
                 this.reload_file(window, cx);
                 if let Some(file) = &mut this.file {
                     file.said = Some(match done {
-                        Ok(()) => "Saved and formatted".into(),
-                        Err(error) => format!("Saved; {program}: {error}").into(),
+                        Ok(()) => tr("Saved and formatted").into(),
+                        Err(error) => trf("Saved; {}: {}", &[&program, &error.to_string()]).into(),
                     });
                 }
                 cx.notify();
@@ -400,21 +401,23 @@ impl Workbench {
                 file.path.display(),
                 if self.unsaved(cx) { " •" } else { "" }
             )))
-            .children(text.then(|| Self::look_button(Look::Source, "Source", file.look, cx)))
-            .children(preview.then(|| Self::look_button(Look::Preview, "Preview", file.look, cx)))
-            .children(text.then(|| Self::look_button(Look::Blame, "Blame", file.look, cx)))
+            .children(text.then(|| Self::look_button(Look::Source, tr("Source"), file.look, cx)))
+            .children(
+                preview.then(|| Self::look_button(Look::Preview, tr("Preview"), file.look, cx)),
+            )
+            .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
             .child(
                 div()
                     .id("reload")
                     .px_2()
-                    .child("Reload")
+                    .child(tr("Reload"))
                     .on_click(cx.listener(|this, _, window, cx| this.reload_file(window, cx))),
             )
             .child(
                 div()
                     .id("in-terminal")
                     .px_2()
-                    .child("Open in $EDITOR")
+                    .child(tr("Open in $EDITOR"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_file(&path, None, window, cx);
                     })),

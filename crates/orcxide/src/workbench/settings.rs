@@ -1,5 +1,6 @@
 //! The settings that can be changed in the window, found by typing.
 
+use crate::i18n::{Language, set_language, tr};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -22,6 +23,18 @@ struct Setting {
 }
 
 const SETTINGS: &[Setting] = &[
+    Setting {
+        key: "language",
+        said: "The language of the window: en or ja",
+        shown: |c| match c.language {
+            Language::English => "en".to_owned(),
+            Language::Japanese => "ja".to_owned(),
+        },
+        next: |c| match c.language {
+            Language::English => "ja".into(),
+            Language::Japanese => "en".into(),
+        },
+    },
     Setting {
         key: "theme",
         said: "Colors: dark, light, or as the desktop says",
@@ -141,7 +154,7 @@ impl Workbench {
         self.cleanup = None;
         self.settings.said = None;
         if self.overlay == Some(Overlay::Settings) {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Find a setting"));
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
                     cx.notify();
@@ -180,6 +193,7 @@ impl Workbench {
             .and_then(|()| load());
         match changed {
             Ok(config) => {
+                set_language(config.language);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
                 self.set_notifications(config.notifications);
@@ -220,7 +234,7 @@ impl Workbench {
         let rows = SETTINGS
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.key.contains(&sought) || s.said.to_lowercase().contains(&sought))
+            .filter(|(_, s)| s.key.contains(&sought) || tr(s.said).to_lowercase().contains(&sought))
             .map(|(index, setting)| {
                 let fixed = managed(&files.managed, setting.key);
                 let key = setting.key;
@@ -231,8 +245,8 @@ impl Workbench {
                     .gap_3()
                     .child(div().w(px(220.)).child(key))
                     .child(div().w(px(80.)).child((setting.shown)(&config)))
-                    .child(div().flex_1().opacity(0.6).child(setting.said))
-                    .children(fixed.then_some("set by the administrator"))
+                    .child(div().flex_1().opacity(0.6).child(tr(setting.said)))
+                    .children(fixed.then_some(tr("set by the administrator")))
                     .when(!fixed, |row| {
                         row.cursor_pointer()
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -261,7 +275,9 @@ impl Workbench {
                 div()
                     .id("settings-file")
                     .cursor_pointer()
-                    .child("Everything else: edit the file (read at the next start)")
+                    .child(tr(
+                        "Everything else: edit the file (read at the next start)",
+                    ))
                     .on_click(cx.listener(|this, _, window, cx| this.edit_settings(window, cx))),
             )
             .into_any_element()

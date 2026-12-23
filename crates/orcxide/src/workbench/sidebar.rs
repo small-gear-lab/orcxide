@@ -1,5 +1,6 @@
 //! The list of repositories and their worktrees beside the terminals.
 
+use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -195,7 +196,7 @@ impl Workbench {
     pub(super) fn ask_repository(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ask(
             Question::Repository,
-            "Path of a repository or a folder",
+            tr("Path of a repository or a folder"),
             window,
             cx,
         );
@@ -209,7 +210,7 @@ impl Workbench {
     ) {
         self.ask(
             Question::Worktree(repository),
-            "Name of the work (: directories)",
+            tr("Name of the work (: directories)"),
             window,
             cx,
         );
@@ -217,7 +218,7 @@ impl Workbench {
 
     pub(super) fn ask_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.filter.clear();
-        self.ask(Question::Filter, "Filter workspaces", window, cx);
+        self.ask(Question::Filter, tr("Filter workspaces"), window, cx);
     }
 
     fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -368,7 +369,7 @@ impl Workbench {
         };
         let mut tabs = Vec::new();
         if let Some(setup) = &hooks.setup {
-            tabs.push((Some("Setup".to_owned()), run("-e", setup)));
+            tabs.push((Some(tr("Setup").to_owned()), run("-e", setup)));
         }
         for tab in &hooks.tabs {
             let options = tab.command.as_ref().map_or_else(
@@ -508,7 +509,7 @@ impl Workbench {
                     .is_some_and(|path| worktrees.contains(&path))
         });
         if open {
-            self.sidebar.problem = Some("Close the terminals of the repository first".into());
+            self.sidebar.problem = Some(tr("Close the terminals of the repository first").into());
             cx.notify();
             return;
         }
@@ -671,9 +672,9 @@ impl Workbench {
                             div()
                                 .id("filter")
                                 .child(if self.sidebar.filter.is_empty() {
-                                    "Filter".to_owned()
+                                    tr("Filter").to_owned()
                                 } else {
-                                    format!("Filter: {}", self.sidebar.filter)
+                                    trf("Filter: {}", &[&self.sidebar.filter])
                                 })
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.ask_filter(window, cx)),
@@ -701,13 +702,17 @@ impl Workbench {
                     div()
                         .id("cleanup-worktrees")
                         .px_2()
-                        .child("Clean up…")
+                        .child(tr("Clean up…"))
                         .on_click(
                             cx.listener(|this, _, window, cx| this.toggle_cleanup(window, cx)),
                         ),
                 )
                 .children(self.field(cx))
-                .children(self.sidebar.busy.then(|| div().px_2().child("Working…")))
+                .children(
+                    self.sidebar
+                        .busy
+                        .then(|| div().px_2().child(tr("Working…"))),
+                )
                 .children(
                     self.sidebar
                         .problem
@@ -723,7 +728,7 @@ impl Workbench {
                             div()
                                 .id("force")
                                 .px_2()
-                                .child("Remove anyway, losing what is not committed")
+                                .child(tr("Remove anyway, losing what is not committed"))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.remove_now(
                                         repository.clone(),
@@ -742,8 +747,8 @@ impl Workbench {
     fn prompt(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let prompt = self.sidebar.prompt.as_ref()?;
         let (run, skip) = match prompt.purpose {
-            Purpose::Start => ("Run", "Do not run"),
-            Purpose::Removal { .. } => ("Run and remove", "Remove without running"),
+            Purpose::Start => (tr("Run"), tr("Do not run")),
+            Purpose::Removal { .. } => (tr("Run and remove"), tr("Remove without running")),
         };
         Some(
             div()
