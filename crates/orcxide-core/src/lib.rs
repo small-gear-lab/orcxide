@@ -13,6 +13,7 @@ mod rank;
 mod registry;
 mod search;
 mod sessions;
+mod skills;
 mod source;
 mod state;
 mod usage;
@@ -31,6 +32,7 @@ pub use rank::rank;
 pub use registry::{Registry, Repository};
 pub use search::{Hit, search};
 pub use sessions::{Message, Roots, Session, conversation, session_file_of, sessions};
+pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 pub use source::{
     Source, branch_change, commit, pull, push, source, stage, staged_change, switch, unstage,
 };

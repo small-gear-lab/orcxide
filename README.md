@@ -161,6 +161,12 @@ its first turn.
 `orcxide help` lists the commands: repositories and worktrees, ports, text search, and the terminals of the daemon
 (create, send, read, wait, close), for scripts and agents. `list`, `ports` and `search` take `--json`.
 
+## Skills
+
+`ctrl-shift-l` lists the skills of Claude Code, Codex and `.agents/skills`, yours and those of the repository that is
+shown, with a button to read one and, for yours, to remove it. `orcxide skill list|add|remove` does the same from the
+command line.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.

@@ -1189,3 +1189,29 @@ fn a_workspace_is_opened_in_the_chosen_editor(cx: &mut TestAppContext) {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_skill_is_listed_and_removed_on_the_second_press(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-ui-skills-{}", std::process::id()));
+    let skill = root.join("claude/review");
+    std::fs::create_dir_all(&skill).expect("directories");
+    std::fs::write(skill.join("SKILL.md"), "---\nname: review\n---\n").expect("write");
+    let (view, cx) = workbench(cx);
+    view.update(cx, |this, _| {
+        this.skill_roots = Some(orcxide_core::SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-l");
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 1);
+
+    view.update(cx, |this, cx| this.remove_shown_skill(0, cx));
+    assert!(skill.is_dir());
+    view.update(cx, |this, cx| this.remove_shown_skill(0, cx));
+    assert!(!skill.exists());
+    assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 0);
+    let _ = std::fs::remove_dir_all(&root);
+}

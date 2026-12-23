@@ -2,6 +2,7 @@
 
 mod agent;
 mod inspect;
+mod skill;
 mod terminal;
 
 use std::io::Write;
@@ -14,7 +15,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 11] = [
+pub const COMMANDS: [&str; 12] = [
     "help",
     "repo",
     "worktree",
@@ -26,6 +27,7 @@ pub const COMMANDS: [&str; 11] = [
     "chat",
     "account",
     "diagnostics",
+    "skill",
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -63,11 +65,14 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide chat list                past sessions of Claude Code and Codex, newest first
   orcxide chat read AGENT ID       what was said in one
   orcxide account list             the accounts of the configuration
+  orcxide skill list               the skills of the agents, and of the repository here
+  orcxide skill add DIRECTORY [--for claude|codex|shared]
+  orcxide skill remove NAME [--for claude|codex|shared]
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
 
-`list`, `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
+`list` (also of skills), `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
 ";
 
 /// Run a command, and write what it answers to `out`.
@@ -85,6 +90,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("agent") => agent::run(&agent::Context::of_user()?, here, &words[1..], json, out),
         Some("file") => inspect::file(here, &words[1..], json, out),
         Some("chat") => inspect::chat(&words[1..], json, out),
+        Some("skill") => skill::run(here, &words[1..], json, out),
         Some("account") => inspect::account(&words[1..], json, out),
         Some("diagnostics") => inspect::diagnostics(&words[1..], json, out),
         _ => out
