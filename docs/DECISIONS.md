@@ -137,3 +137,8 @@ OpenCode 2 is heard through a small plugin, named in `OPENCODE_CONFIG_CONTENT` f
 user has there. Its windows share a server in the background, which does not have the environment of the terminal,
 so orcxide starts it with `--standalone`. Which version is installed is asked with `--version` at every start.
 OpenCode 1 has another form of plugin and is not heard.
+
+## Asking the open window
+
+The window listens on `window.sock` in the runtime directory, and looks at it once a second. `orcxide file open` is
+what uses it. With several windows the one opened last is asked.

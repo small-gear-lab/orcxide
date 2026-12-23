@@ -171,6 +171,7 @@ pub struct Workbench {
     agent_path: Option<OsString>,
     /// Where agents report, one file each; absent without a runtime directory.
     status_directory: Option<PathBuf>,
+    requests: Option<std::os::unix::net::UnixListener>,
     /// What hooks run to report: orcxide itself.
     hook_program: String,
     /// Where past sessions are read; absent without a home directory.
@@ -245,6 +246,7 @@ impl Workbench {
             rules: CleanupConfig::default(),
             agents: AgentsConfig::default(),
             agent_path: None,
+            requests: None,
             status_directory: runtime_directory()
                 .filter(|_| !cfg!(test))
                 .map(|runtime| runtime.path().join("status")),

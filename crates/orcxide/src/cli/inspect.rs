@@ -8,8 +8,10 @@ use orcxide_core::{session_cache, session_file_of, sessions};
 use orcxide_protocol::{connect, runtime_directory};
 use serde_json::json;
 
+use super::accounts;
 use super::usage;
 use crate::config::Config;
+use crate::requests;
 
 /// How many past sessions are listed.
 const SESSIONS: usize = 50;
@@ -23,6 +25,17 @@ pub fn file(
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let changed = || changed_files(here, Scope::Uncommitted).map_err(|error| error.to_string());
     match words[..] {
+        ["open", path] => {
+            let file = here
+                .join(path)
+                .canonicalize()
+                .map_err(|error| format!("{path}: {error}"))?;
+            if !file.is_file() {
+                return Err(format!("{path}: not a file"));
+            }
+            let socket = requests::socket().ok_or("no runtime directory")?;
+            requests::ask(&socket, &file)
+        }
         ["changes"] => {
             let files = changed()?;
             if as_json {
@@ -99,9 +112,21 @@ pub fn chat(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(),
     }
 }
 
-pub fn account(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {
-    if words != ["list"] {
-        return Err(usage());
+pub fn account(
+    here: &Path,
+    words: &[String],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let file = || Config::user_file().ok_or_else(|| "no home directory".to_owned());
+    match words[..] {
+        ["add", agent, name, directory] => {
+            return accounts::add(&file()?, agent, name, &here.join(directory));
+        }
+        ["remove", agent, name] => return accounts::remove(&file()?, agent, name),
+        ["list"] => {}
+        _ => return Err(usage()),
     }
     let accounts = Config::load()?.agents.accounts;
     if as_json {

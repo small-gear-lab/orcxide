@@ -3,8 +3,10 @@
 mod table;
 
 use crate::i18n::{tr, trf};
+use crate::requests;
 use std::fs;
 use std::io;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -168,6 +170,20 @@ impl Workbench {
         self.file.as_ref().is_some_and(|file| {
             matches!(&file.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
         })
+    }
+
+    /// Take what the command line asks of this window from `listener`.
+    pub fn listen(&mut self, listener: UnixListener) {
+        self.requests = Some(listener);
+    }
+
+    pub(super) fn open_asked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = self.requests.as_ref().map(requests::take);
+        if let Some(file) = asked.and_then(|mut files| files.pop()) {
+            self.view_file(&file, window, cx);
+            window.activate_window();
+            cx.notify();
+        }
     }
 
     pub(super) fn view_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {

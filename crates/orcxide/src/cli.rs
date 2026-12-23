@@ -1,5 +1,6 @@
 //! The commands that are run in a terminal, by a person or an agent.
 
+mod accounts;
 mod agent;
 mod app;
 mod automation;
@@ -79,9 +80,13 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
 
   orcxide file changes             what changed here since the last commit
   orcxide file diff PATH           the changed lines of a file
+  orcxide file open PATH           show a file in the window that is open
   orcxide chat list                past sessions of Claude Code and Codex, newest first
   orcxide chat read AGENT ID       what was said in one
   orcxide account list             the accounts of the configuration
+  orcxide account add claude|codex NAME DIRECTORY
+  orcxide account remove claude|codex NAME
+                                   only the configuration changes; signing in is the agent's own
   orcxide skill list               the skills of the agents, and of the repository here
   orcxide skill add DIRECTORY [--for claude|codex|shared]
   orcxide skill remove NAME [--for claude|codex|shared]
@@ -140,7 +145,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("remote") => remote::run(&words[1..], json, out),
         Some("mcp") => mcp::run(here, &words[1..], json, out),
         Some("skill") => skill::run(here, &words[1..], json, out),
-        Some("account") => inspect::account(&words[1..], json, out),
+        Some("account") => inspect::account(here, &words[1..], json, out),
         Some("diagnostics") => inspect::diagnostics(&words[1..], json, out),
         _ => out
             .write_all(HELP.as_bytes())

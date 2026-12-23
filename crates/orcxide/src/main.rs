@@ -14,6 +14,7 @@ mod look;
 mod mcp;
 mod opencode;
 mod remotes;
+mod requests;
 mod saved;
 mod status;
 mod terminal_view;
@@ -135,6 +136,19 @@ fn through_the_proxy(config: &Config) -> Option<ExitCode> {
     Some(ExitCode::FAILURE)
 }
 
+/// What a window does when it opens: show the guide the first time, and listen to the command line.
+fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbench>) {
+    if let Some(places) = Places::of_user() {
+        let seen = places.registry.with_file_name("welcomed");
+        workbench.welcome(seen, window, cx);
+    }
+    match requests::socket().map(|socket| requests::listen(&socket)) {
+        Some(Ok(listener)) => workbench.listen(listener),
+        Some(Err(error)) => eprintln!("orcxide: window socket: {error}"),
+        None => {}
+    }
+}
+
 fn main() -> ExitCode {
     if let Some(refused) = refused_profile() {
         return refused;
@@ -232,10 +246,7 @@ fn main() -> ExitCode {
                     let mut workbench =
                         Workbench::new(options, backend, config.font.clone(), window, cx);
                     apply(&mut workbench, config, log, window, cx);
-                    if let Some(places) = Places::of_user() {
-                        let seen = places.registry.with_file_name("welcomed");
-                        workbench.welcome(seen, window, cx);
-                    }
+                    greet(&mut workbench, window, cx);
                     workbench
                 })
             })
