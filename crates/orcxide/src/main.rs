@@ -196,6 +196,10 @@ fn main() -> ExitCode {
                     let mut workbench =
                         Workbench::new(options, backend, config.font.clone(), window, cx);
                     apply(&mut workbench, config, log, window, cx);
+                    if let Some(places) = Places::of_user() {
+                        let seen = places.registry.with_file_name("welcomed");
+                        workbench.welcome(seen, window, cx);
+                    }
                     workbench
                 })
             })

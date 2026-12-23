@@ -237,6 +237,10 @@ A bot is an agent with files of its own that stay: `orcxide bot create triage` m
 it works), `SOUL.md` and `MEMORY.md` under `~/.local/share/orcxide/bots/triage`. Edit them with any editor.
 `orcxide bot start triage "Sort the new issues"` starts its agent, told to read both and to add to the memory.
 
+## First start
+
+The first window says which of git, Claude Code, Codex and `gh` are found, and the first keys.
+
 ## Install
 
 After `cargo build --release`, `target/release/orcxide app install` puts the program in `~/.local/bin` and adds it to the

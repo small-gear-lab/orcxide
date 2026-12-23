@@ -37,6 +37,7 @@ mod diff;
 mod draft;
 mod explorer;
 mod file_view;
+mod guide;
 mod palette;
 mod search;
 mod settings;
@@ -144,6 +145,7 @@ enum Overlay {
     File,
     Skills,
     Settings,
+    Guide,
     Tasks,
 }
 
@@ -181,6 +183,7 @@ pub struct Workbench {
     search: Option<search::Search>,
     skills: skills::Skills,
     settings: settings::Settings,
+    guide: guide::Guide,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
     autosave: bool,
@@ -256,6 +259,7 @@ impl Workbench {
             search: None,
             skills: skills::Skills::default(),
             settings: settings::Settings::default(),
+            guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
             autosave: false,
             ssh_home: std::env::var_os("HOME")
@@ -877,6 +881,7 @@ impl Workbench {
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
             Some(Overlay::Settings) => self.settings_view(cx),
+            Some(Overlay::Guide) => self.guide_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::File) => self.file_view(cx),
             Some(Overlay::Explorer) => self.explorer_view(cx).into_any_element(),

@@ -1344,3 +1344,45 @@ fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-guide-{}", std::process::id()));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: None,
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let seen = root.join("state/welcomed");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.welcome(seen.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let done = cx.debug_bounds("guide-done").expect("the guide");
+    cx.simulate_click(done.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(seen.exists());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.welcome(seen.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("guide-done").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
