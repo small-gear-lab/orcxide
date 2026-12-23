@@ -23,6 +23,8 @@ pub struct Config {
     pub formatters: BTreeMap<String, Vec<String>>,
     /// Save a file that is edited a moment after the typing stops.
     pub autosave: bool,
+    /// The keys of Vim in the built-in editor.
+    pub vim: bool,
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, String>,
     pub theme: ThemeChoice,

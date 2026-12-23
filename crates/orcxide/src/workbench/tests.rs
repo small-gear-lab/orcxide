@@ -1439,3 +1439,27 @@ fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("guide-done").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_editor_takes_the_keys_of_vim(cx: &mut TestAppContext) {
+    let directory = std::env::temp_dir().join(format!("orcxide-vim-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("directory");
+    let file = directory.join("a.txt");
+    std::fs::write(&file, "one two\nthree\n").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_vim(true, window, cx);
+            workbench.view_file(&file, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // Delete a line, write before what is left, and save.
+    cx.simulate_keystrokes("j d d k w i n o space escape : w enter");
+    cx.run_until_parked();
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("read"),
+        "one no two\n"
+    );
+    std::fs::remove_dir_all(&directory).expect("remove");
+}

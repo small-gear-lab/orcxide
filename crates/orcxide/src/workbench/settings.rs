@@ -78,6 +78,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.autosave),
     },
     Setting {
+        key: "vim",
+        section: Section::General,
+        title: "Vim keys",
+        said: "Normal and insert mode in the built-in editor",
+        control: Control::Switch(|c| c.vim),
+    },
+    Setting {
         key: "theme",
         section: Section::Appearance,
         title: "Theme",
@@ -256,6 +263,7 @@ impl Workbench {
                 set_language(config.language);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
+                self.set_vim(config.vim, window, cx);
                 self.set_notifications(config.notifications);
                 self.settings.said = None;
             }

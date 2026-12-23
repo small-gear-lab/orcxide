@@ -18,6 +18,7 @@ mod requests;
 mod saved;
 mod status;
 mod terminal_view;
+mod vim;
 mod webhook;
 mod workbench;
 
@@ -261,7 +262,7 @@ fn apply(
     config: Config,
     log: Option<PathBuf>,
     window: &Window,
-    cx: &Context<Workbench>,
+    cx: &mut Context<Workbench>,
 ) {
     workbench.set_cleanup(config.cleanup, log, window, cx);
     workbench.set_agents(config.agents);
@@ -269,6 +270,7 @@ fn apply(
     workbench.set_external_editor(config.external_editor);
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
+    workbench.set_vim(config.vim, window, cx);
     workbench.set_drafts(config.drafts);
     workbench.set_remotes(config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {

@@ -192,6 +192,8 @@ pub struct Workbench {
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
     autosave: bool,
+    /// Listens to the keys of the editor while Vim keys are on.
+    vim: Option<Subscription>,
     /// Where `.ssh/config` is looked for.
     ssh_home: Option<PathBuf>,
     remotes: Vec<crate::remotes::Remote>,
@@ -270,6 +272,7 @@ impl Workbench {
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
             autosave: false,
+            vim: None,
             remotes: Vec::new(),
             ssh_home: std::env::var_os("HOME")
                 .map(PathBuf::from)

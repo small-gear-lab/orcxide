@@ -4,13 +4,14 @@ mod table;
 
 use crate::i18n::{tr, trf};
 use crate::requests;
+use crate::vim;
 use std::fs;
 use std::io;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use gpui_kit::component::input::{Editor, EditorState};
+use gpui_kit::component::input::{Editor, EditorState, Undo};
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 
@@ -55,6 +56,7 @@ pub(super) struct FileView {
     look: Look,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
+    vim: vim::Vim,
     /// The text as it was a moment ago, and the one that autosave tried last.
     seen: String,
     tried: String,
@@ -228,9 +230,71 @@ impl Workbench {
             look: Look::Source,
             blame: SharedString::default(),
             said: None,
+            vim: vim::Vim::default(),
             seen: String::new(),
             tried: String::new(),
         }
+    }
+
+    /// Turn the keys of Vim in the editor on or off.
+    pub fn set_vim(&mut self, on: bool, window: &Window, cx: &mut Context<Self>) {
+        if !on {
+            self.vim = None;
+        } else if self.vim.is_none() {
+            let this = cx.weak_entity();
+            let own = window.window_handle();
+            // Before the editor and its key bindings see the key.
+            self.vim = Some(cx.intercept_keystrokes(move |event, window, cx| {
+                if window.window_handle() == own {
+                    let _ = this.update(cx, |this, cx| this.vim_key(&event.keystroke, window, cx));
+                }
+            }));
+        }
+    }
+
+    fn vim_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+        let held = stroke.modifiers;
+        if held.control || held.alt || held.platform || self.overlay != Some(Overlay::File) {
+            return;
+        }
+        let Some(file) = &mut self.file else {
+            return;
+        };
+        let (Content::Text { editor, .. }, Look::Source) = (&file.content, file.look) else {
+            return;
+        };
+        let editor = editor.clone();
+        if !editor.focus_handle(cx).is_focused(window) {
+            return;
+        }
+        let typed = stroke
+            .key_char
+            .as_deref()
+            .filter(|typed| !typed.chars().any(char::is_control));
+        let state = editor.read(cx);
+        let action = file
+            .vim
+            .key(&stroke.key, typed, &state.value(), state.cursor());
+        match action {
+            vim::Action::Pass => return,
+            vim::Action::Nothing => {}
+            vim::Action::MoveTo(to) => {
+                editor.update(cx, |editor, cx| editor.set_selected_range(to..to, cx));
+            }
+            vim::Action::Replace {
+                range,
+                text,
+                cursor,
+            } => editor.update(cx, |editor, cx| {
+                editor.set_selected_range(range, cx);
+                editor.replace(text, window, cx);
+                editor.set_selected_range(cursor..cursor, cx);
+            }),
+            vim::Action::Undo => window.dispatch_action(Box::new(Undo), cx),
+            vim::Action::Save => self.save_file(window, cx),
+        }
+        cx.stop_propagation();
+        cx.notify();
     }
 
     pub(super) fn focus_file(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -458,6 +522,11 @@ impl Workbench {
                         this.open_file(&path, None, window, cx);
                     })),
             )
+            .children(self.vim.is_some().then(|| match file.vim.mode {
+                _ if !file.vim.pending.is_empty() => file.vim.pending.clone(),
+                vim::Mode::Normal => "NORMAL".to_owned(),
+                vim::Mode::Insert => "INSERT".to_owned(),
+            }))
             .children(file.said.clone());
         div()
             .id("file")

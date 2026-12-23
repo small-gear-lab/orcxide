@@ -142,3 +142,9 @@ OpenCode 1 has another form of plugin and is not heard.
 
 The window listens on `window.sock` in the runtime directory, and looks at it once a second. `orcxide file open` is
 what uses it. With several windows the one opened last is asked.
+
+## Vim keys
+
+`vim = true` turns them on in the built-in editor. What a key does to the text is in `vim.rs`, apart from the window;
+the window hears the keys before the editor does. Only what #214 names is there, with `a`, `A`, `o` and `u`: no
+counts, no visual mode, no other commands after `:` than `:w`. A file is closed as without them.

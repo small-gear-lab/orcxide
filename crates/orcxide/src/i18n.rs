@@ -67,6 +67,11 @@ const JAPANESE: &[(&str, &str)] = &[
     ("Appearance", "外観"),
     ("Notifications", "通知"),
     ("Language", "言語"),
+    ("Vim keys", "Vim のキー操作"),
+    (
+        "Normal and insert mode in the built-in editor",
+        "内蔵エディタのノーマルモードと挿入モード",
+    ),
     ("Autosave", "自動保存"),
     ("Theme", "テーマ"),
     ("Desktop notifications", "デスクトップ通知"),
