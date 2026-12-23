@@ -106,7 +106,7 @@ impl Workbench {
                     this.change(change, window, cx, |this, result, window, cx| {
                         if let Ok(path) = result {
                             this.overlay = None;
-                            this.start_worktree(repository, path, window, cx);
+                            this.start_worktree(repository, path, None, window, cx);
                         }
                     });
                 }

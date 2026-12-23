@@ -34,6 +34,7 @@ mod board;
 mod chat;
 mod cleanup;
 mod details;
+mod dialog;
 mod diff;
 mod draft;
 mod explorer;
@@ -824,10 +825,10 @@ impl Workbench {
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
             Some(Overlay::Settings) => self.settings_view(cx),
-            Some(Overlay::Guide) => self.guide_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::File) => self.file_view(cx),
-            None => div().size_full().children(terminals).into_any_element(),
+            // The guide is a dialog over the terminals.
+            Some(Overlay::Guide) | None => div().size_full().children(terminals).into_any_element(),
         }
     }
 }
@@ -928,6 +929,7 @@ impl Render for Workbench {
             .flex_col()
             .child(self.body(shown, cx))
             .child(Self::status_bar(cx))
+            .children(self.dialog(cx))
             .children(self.palette(cx))
     }
 }

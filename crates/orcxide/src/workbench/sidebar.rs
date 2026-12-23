@@ -13,19 +13,21 @@ use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::details::{Sort, arrange, name_of};
+use super::dialog::button;
 use crate::backend::Change;
+use crate::launch::Launch;
 
 /// What the field at the foot of the list is for.
 #[derive(Clone)]
-enum Question {
+pub(super) enum Question {
     Repository,
     Filter,
     Worktree(PathBuf),
 }
 
-struct Field {
-    question: Question,
-    input: Entity<InputState>,
+pub(super) struct Field {
+    pub(super) question: Question,
+    pub(super) input: Entity<InputState>,
     _events: Subscription,
 }
 
@@ -55,7 +57,9 @@ pub(super) struct Sidebar {
     /// Only workspaces that have these words are listed.
     filter: String,
     sort: Sort,
-    field: Option<Field>,
+    pub(super) field: Option<Field>,
+    /// The agent that starts in the workspace being made.
+    pub(super) agent: Option<String>,
     /// What went wrong last.
     problem: Option<SharedString>,
     /// A change is being made.
@@ -223,9 +227,18 @@ impl Workbench {
         self.ask(Question::Filter, tr("Filter workspaces"), window, cx);
     }
 
-    fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
         self.focus_active(window, cx);
+    }
+
+    /// Answer what is asked with what is typed, as the return key does.
+    pub(super) fn confirm_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = &self.sidebar.field else {
+            return;
+        };
+        let answer = field.input.read(cx).value().trim().to_owned();
+        self.answered(&answer, window, cx);
     }
 
     fn answered(&mut self, answer: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -252,12 +265,14 @@ impl Workbench {
             _ => None,
         };
         self.close_field(window, cx);
+        let agent = self.sidebar.agent.take();
+        let launch = agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
         self.change(change, window, cx, |this, result, window, cx| {
             let Ok(path) = result else {
                 return;
             };
             match created {
-                Some(repository) => this.start_worktree(repository, path, window, cx),
+                Some(repository) => this.start_worktree(repository, path, launch, window, cx),
                 None => this.show_workspace(Some(path), window, cx),
             }
         });
@@ -279,7 +294,7 @@ impl Workbench {
         };
         self.change(change, window, cx, |this, result, window, cx| {
             if let Ok(path) = result {
-                this.start_worktree(repository, path, window, cx);
+                this.start_worktree(repository, path, None, window, cx);
             }
         });
     }
@@ -310,6 +325,7 @@ impl Workbench {
         &self,
         repository: PathBuf,
         path: PathBuf,
+        agent: Option<Launch>,
         window: &Window,
         cx: &Context<Self>,
     ) {
@@ -318,22 +334,29 @@ impl Workbench {
             path.clone(),
             window,
             cx,
-            move |this, hooks, window, cx| match hooks {
-                Ok(hooks) if hooks.trusted => this.run_hooks(&repository, path, &hooks, window, cx),
-                Ok(hooks) => {
-                    this.show_workspace(Some(path.clone()), window, cx);
-                    if !hooks.commands().is_empty() {
-                        this.sidebar.prompt = Some(Prompt {
-                            repository,
-                            path,
-                            hooks,
-                            purpose: Purpose::Start,
-                        });
+            move |this, hooks, window, cx| {
+                match hooks {
+                    Ok(hooks) if hooks.trusted => {
+                        this.run_hooks(&repository, path, &hooks, window, cx);
+                    }
+                    Ok(hooks) => {
+                        this.show_workspace(Some(path.clone()), window, cx);
+                        if !hooks.commands().is_empty() {
+                            this.sidebar.prompt = Some(Prompt {
+                                repository,
+                                path,
+                                hooks,
+                                purpose: Purpose::Start,
+                            });
+                        }
+                    }
+                    Err(problem) => {
+                        this.show_workspace(Some(path), window, cx);
+                        this.sidebar.problem = Some(problem.into());
                     }
                 }
-                Err(problem) => {
-                    this.show_workspace(Some(path), window, cx);
-                    this.sidebar.problem = Some(problem.into());
+                if let Some(agent) = agent {
+                    this.start_agent(agent, window, cx);
                 }
             },
         );
@@ -673,11 +696,12 @@ impl Workbench {
                 .py_1p5()
                 .text_sm()
                 .overflow_hidden()
-                .child(self.search_box(cx))
+                .child(self.field(cx).map_or_else(
+                    || self.search_box(cx).into_any_element(),
+                    IntoElement::into_any_element,
+                ))
                 .child(self.projects_heading(cx))
                 .children(rows)
-                .children(self.form(cx))
-                .children(self.field(cx))
                 .children(
                     self.sidebar
                         .busy
@@ -689,7 +713,6 @@ impl Workbench {
                         .clone()
                         .map(|problem| div().px_2().child(problem)),
                 )
-                .children(self.prompt(cx))
                 .children(
                     self.sidebar
                         .refused
@@ -775,7 +798,7 @@ impl Workbench {
             )
     }
 
-    fn prompt(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+    pub(super) fn prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let prompt = self.sidebar.prompt.as_ref()?;
         let (run, skip) = match prompt.purpose {
             Purpose::Start => (tr("Run"), tr("Do not run")),
@@ -784,16 +807,27 @@ impl Workbench {
         Some(
             div()
                 .id("prompt")
-                .px_2()
                 .flex()
                 .flex_col()
-                .gap_1()
+                .gap_3()
+                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    // Put away, and nothing is run or removed.
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.sidebar.prompt = None;
+                        this.focus_active(window, cx);
+                        cx.notify();
+                    }
+                }))
                 .child("orca.yaml of this repository wants to run:")
                 .child(
                     div()
                         .id("commands")
                         .max_h_64()
                         .overflow_y_scroll()
+                        .p_2()
+                        .rounded_md()
+                        .bg(cx.theme().muted)
                         .children(
                             prompt
                                 .hooks
@@ -802,12 +836,21 @@ impl Workbench {
                                 .map(|line| div().child(line.to_owned())),
                         ),
                 )
-                .child(div().id("run").child(run).on_click(
-                    cx.listener(|this, _, window, cx| this.answer_prompt(true, window, cx)),
-                ))
-                .child(div().id("skip").child(skip).on_click(
-                    cx.listener(|this, _, window, cx| this.answer_prompt(false, window, cx)),
-                )),
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(button("skip", skip, false, cx).on_click(cx.listener(
+                            |this, _, window, cx| {
+                                this.answer_prompt(false, window, cx);
+                            },
+                        )))
+                        .child(button("run", run, true, cx).on_click(
+                            cx.listener(|this, _, window, cx| this.answer_prompt(true, window, cx)),
+                        )),
+                )
+                .into_any_element(),
         )
     }
 
@@ -860,6 +903,9 @@ impl Workbench {
 
     fn field(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let field = self.sidebar.field.as_ref()?;
+        if !matches!(field.question, Question::Filter) {
+            return None;
+        }
         Some(
             div()
                 .px_2()

@@ -166,15 +166,14 @@ impl Workbench {
         cx.notify();
     }
 
-    pub(super) fn form(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+    pub(super) fn form(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let form = self.form.as_ref()?;
-        let button = |id: &'static str, label: String| div().id(id).child(label);
+        let button = |id: &'static str, label: String| super::dialog::button(id, label, false, cx);
         Some(
             div()
-                .px_2()
                 .flex()
                 .flex_col()
-                .gap_1()
+                .gap_2()
                 .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     if event.keystroke.key == "escape" {
                         cx.stop_propagation();
@@ -228,9 +227,13 @@ impl Workbench {
                     })),
                 )
                 .child(
-                    button("save", tr("Save").to_owned())
-                        .on_click(cx.listener(|this, _, window, cx| this.save_details(window, cx))),
-                ),
+                    div().flex().justify_end().child(
+                        super::dialog::button("save", tr("Save"), true, cx).on_click(
+                            cx.listener(|this, _, window, cx| this.save_details(window, cx)),
+                        ),
+                    ),
+                )
+                .into_any_element(),
         )
     }
 }

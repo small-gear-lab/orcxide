@@ -3,6 +3,7 @@
 use crate::i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -356,10 +357,14 @@ impl Workbench {
                 .map(|(index, (label, _))| {
                     div()
                         .id(("choice", index))
+                        .flex_none()
                         .px_2()
+                        .py_1()
+                        .rounded_md()
                         .overflow_hidden()
                         .whitespace_nowrap()
-                        .when(index != palette.selected, |row| row.opacity(0.6))
+                        .cursor_pointer()
+                        .when(index == palette.selected, |row| row.bg(cx.theme().accent))
                         .child(label.clone())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if let Some(palette) = &mut this.palette {
@@ -380,9 +385,11 @@ impl Workbench {
                     div()
                         .w(px(560.))
                         .p_2()
-                        .rounded_md()
+                        .rounded_xl()
                         .border_1()
-                        .bg(rgb(crate::terminal_view::scheme(cx).background().to_u32()))
+                        .border_color(cx.theme().border)
+                        .bg(cx.theme().popover)
+                        .shadow_lg()
                         .text_sm()
                         .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                             match event.keystroke.key.as_str() {

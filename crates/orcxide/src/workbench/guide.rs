@@ -80,28 +80,18 @@ impl Workbench {
         div()
             .id("guide")
             .track_focus(&self.overlay_focus)
-            .size_full()
             .flex()
             .flex_col()
-            .p_4()
             .gap_1()
-            .text_sm()
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(tr("Welcome to orcxide")),
-            )
             .children(self.guide.lines.iter().map(|text| line(text)))
             .child(div().h_2())
             .children(KEYS.iter().map(|&text| line(tr(text))))
             .child(
-                div()
-                    .id("guide-done")
-                    .debug_selector(|| "guide-done".to_owned())
-                    .cursor_pointer()
-                    .font_weight(FontWeight::BOLD)
-                    .child(tr("Start"))
-                    .on_click(cx.listener(|this, _, window, cx| this.close_guide(window, cx))),
+                div().flex().justify_end().child(
+                    super::dialog::button("guide-done", tr("Start"), true, cx)
+                        .debug_selector(|| "guide-done".to_owned())
+                        .on_click(cx.listener(|this, _, window, cx| this.close_guide(window, cx))),
+                ),
             )
             .into_any_element()
     }

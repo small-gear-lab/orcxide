@@ -1,0 +1,171 @@
+//! What is asked over the window: one card at a time, on a veil.
+
+use std::path::Path;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::Input;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::sidebar::Question;
+use super::{Overlay, Workbench};
+use crate::i18n::tr;
+
+/// A button of a dialog; the one that does what was asked for is filled.
+pub(super) fn button(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    primary: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = cx.theme();
+    div()
+        .id(id)
+        .px_3()
+        .py_1()
+        .rounded_md()
+        .border_1()
+        .cursor_pointer()
+        .font_weight(FontWeight::MEDIUM)
+        .when(primary, |button| {
+            button
+                .bg(theme.primary)
+                .border_color(theme.primary)
+                .text_color(theme.primary_foreground)
+        })
+        .when(!primary, |button| button.border_color(theme.border))
+        .child(label.into())
+}
+
+/// The veil over the window, and the card with `content` in its middle.
+fn modal(title: &str, content: AnyElement, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .occlude()
+        .bg(hsla(0., 0., 0., 0.4))
+        .child(
+            div()
+                .w(px(480.))
+                .max_h_full()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .p_5()
+                .rounded_xl()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .text_color(theme.popover_foreground)
+                .text_sm()
+                .shadow_lg()
+                .child(
+                    div()
+                        .text_base()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title.to_owned()),
+                )
+                .child(content),
+        )
+}
+
+impl Workbench {
+    /// The dialog that is waited for, when there is one.
+    pub(super) fn dialog(&self, cx: &Context<Self>) -> Option<Div> {
+        if let Some(prompt) = self.prompt(cx) {
+            return Some(modal(
+                tr("Run the commands of this repository?"),
+                prompt,
+                cx,
+            ));
+        }
+        if let Some((title, content)) = self.question(cx) {
+            return Some(modal(title, content, cx));
+        }
+        if let Some(form) = self.form(cx) {
+            return Some(modal(tr("Edit workspace"), form, cx));
+        }
+        (self.overlay == Some(Overlay::Guide))
+            .then(|| modal(tr("Welcome to orcxide"), self.guide_view(cx), cx))
+    }
+
+    /// The path of a repository, or the name and the agent of a new workspace.
+    fn question(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
+        let field = self.sidebar.field.as_ref()?;
+        let (title, confirm, project) = match &field.question {
+            Question::Filter => return None,
+            Question::Repository => (tr("Add a project"), tr("Add"), None),
+            Question::Worktree(repository) => (
+                tr("Create a workspace"),
+                tr("Create"),
+                repository.file_name().map(Path::new),
+            ),
+        };
+        let agents = project.is_some().then(|| self.agent_choice(cx));
+        let content =
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.close_field(window, cx);
+                    }
+                }))
+                .children(project.map(|project| {
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(project.display().to_string())
+                }))
+                .child(Input::new(&field.input))
+                .children(agents)
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(button("cancel", tr("Cancel"), false, cx).on_click(
+                            cx.listener(|this, _, window, cx| this.close_field(window, cx)),
+                        ))
+                        .child(button("confirm", confirm, true, cx).on_click(
+                            cx.listener(|this, _, window, cx| this.confirm_field(window, cx)),
+                        )),
+                );
+        Some((title, content.into_any_element()))
+    }
+
+    /// Which agent starts in the workspace that is made, if any.
+    fn agent_choice(&self, cx: &Context<Self>) -> Div {
+        let chosen = self.sidebar.agent.clone();
+        let names = std::iter::once(None).chain(self.launches().into_iter().map(|l| Some(l.name)));
+        let choices = names.enumerate().map(|(index, name)| {
+            let shown = name.clone().unwrap_or_else(|| tr("No agent").to_owned());
+            div()
+                .id(("agent", index))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().border)
+                .cursor_pointer()
+                .when(chosen == name, |choice| {
+                    choice
+                        .bg(cx.theme().secondary)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .child(shown)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.sidebar.agent.clone_from(&name);
+                    cx.notify();
+                }))
+        });
+        div().flex().flex_wrap().gap_1().children(choices)
+    }
+}
