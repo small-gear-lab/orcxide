@@ -264,9 +264,10 @@ impl State {
                 thread::spawn(move || {
                     while let Ok(event) = events.recv_blocking() {
                         if event == Event::Exited {
+                            // Gone before it is told, so that who asks for the list after that does not find it.
+                            locked(&sessions).remove(&id);
                             locked(&log)
                                 .send(&Frame::message(&ServerMessage::Exited { session: id }));
-                            locked(&sessions).remove(&id);
                             break;
                         }
                     }
