@@ -52,6 +52,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide repo list                the repositories
   orcxide repo add DIRECTORY       list a repository
   orcxide repo forget DIRECTORY    take it off the list; nothing on disk changes
+  orcxide repo import [FILE]       add the repositories that Orca lists (orca-data.json)
 
   orcxide worktree list            the worktrees of the listed repositories
   orcxide worktree create REPOSITORY NAME [--from REF]
@@ -176,6 +177,20 @@ fn repo(
                 .try_for_each(|r| writeln!(out, "{}\t{}", r.name, r.path.display()))
                 .map_err(|error| error.to_string())
         }
+        ["import", ref files @ ..] if files.len() <= 1 => {
+            let file = files
+                .first()
+                .map_or_else(orca_data, |file| Ok(here.join(file)))?;
+            for directory in listed_by_orca(&file)? {
+                let said = match repositories.change(Change::Add(directory.clone())) {
+                    Ok(_) => "added".to_owned(),
+                    Err(error) => error,
+                };
+                writeln!(out, "{}\t{said}", directory.display())
+                    .map_err(|error| error.to_string())?;
+            }
+            Ok(())
+        }
         ["add", directory] => {
             let change = Change::Add(absolute(here, directory)?);
             repositories.change(change).map(drop)
@@ -186,6 +201,38 @@ fn repo(
         }
         _ => Err(usage()),
     }
+}
+
+/// Where Orca keeps what it lists, on Linux.
+fn orca_data() -> Result<PathBuf, String> {
+    let variable = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    variable("XDG_CONFIG_HOME")
+        .or_else(|| variable("HOME").map(|home| home.join(".config")))
+        .map(|config| config.join("orca/orca-data.json"))
+        .ok_or_else(|| "HOME is not set".to_owned())
+}
+
+/// The directories of the repositories on this machine in a data file of Orca.
+fn listed_by_orca(file: &Path) -> Result<Vec<PathBuf>, String> {
+    let failed = |error: String| format!("{}: {error}", file.display());
+    let text = std::fs::read_to_string(file).map_err(|error| failed(error.to_string()))?;
+    let data: serde_json::Value =
+        serde_json::from_str(&text).map_err(|error| failed(error.to_string()))?;
+    let repositories = data["repos"]
+        .as_array()
+        .ok_or_else(|| failed("there is no list of repositories in it".to_owned()))?;
+    Ok(repositories
+        .iter()
+        // Those on another host have paths of that host, and folders are not repositories.
+        .filter(|r| r["connectionId"].is_null() && r["kind"] != "folder")
+        .filter_map(|r| r["path"].as_str())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .collect())
 }
 
 fn ports(repositories: &Repositories, as_json: bool, out: &mut impl Write) -> Result<(), String> {
@@ -414,5 +461,26 @@ mod tests {
         run(&inside, &words(&["list"])).expect("list");
         assert!(String::from_utf8(out).expect("text").contains("repo"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_repositories_of_orca_on_this_machine_are_taken() {
+        let file = std::env::temp_dir().join(format!("orcxide-orca-{}.json", std::process::id()));
+        std::fs::write(
+            &file,
+            r#"{"repos":[{"path":"/a"},{"path":"/b","connectionId":"host"},{"path":"/c","kind":"folder"},
+                {"path":"relative"},{"path":"/d","kind":"git","connectionId":null}]}"#,
+        )
+        .expect("write");
+        assert_eq!(
+            listed_by_orca(&file),
+            Ok(vec![
+                std::path::PathBuf::from("/a"),
+                std::path::PathBuf::from("/d")
+            ])
+        );
+        std::fs::write(&file, "{}").expect("write");
+        assert!(listed_by_orca(&file).is_err());
+        let _ = std::fs::remove_file(&file);
     }
 }
