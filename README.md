@@ -159,7 +159,8 @@ its first turn.
 ## Changes
 
 Ctrl+Shift+G shows the changed files of the workspace and the diff of each: against the last commit, or against the
-point where its branch left the one it was made from.
+point where its branch left the one it was made from. A click on a line writes a note on it; the notes are sent to the
+agent of the workspace in one message.
 
 ## Jump and open
 

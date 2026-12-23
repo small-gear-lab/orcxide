@@ -171,6 +171,8 @@ pub struct Workbench {
     limits: BTreeMap<String, Vec<Limit>>,
     chat: Option<chat::Chat>,
     diff: diff::Review,
+    /// Notes on changed lines that were not sent yet, by the directory of the changes.
+    notes: BTreeMap<PathBuf, Vec<diff::Note>>,
     /// How long a done agent is left running unseen.
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
@@ -231,6 +233,7 @@ impl Workbench {
             limits: BTreeMap::new(),
             chat: None,
             diff: diff::Review::default(),
+            notes: BTreeMap::new(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
