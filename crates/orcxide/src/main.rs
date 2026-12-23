@@ -200,7 +200,7 @@ fn main() -> ExitCode {
     let backend = Backend::daemon_or_local();
 
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
             i18n::set_language(config.language);

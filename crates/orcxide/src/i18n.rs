@@ -51,6 +51,7 @@ const JAPANESE: &[(&str, &str)] = &[
         "画面の言語: en または ja",
     ),
     ("Terminal", "ターミナル"),
+    ("Usage", "利用状況"),
     ("Terminal {}", "ターミナル {}"),
     (
         "The connection to the daemon is lost",

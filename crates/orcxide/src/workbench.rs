@@ -12,8 +12,8 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
@@ -38,6 +38,7 @@ mod diff;
 mod draft;
 mod explorer;
 mod file_view;
+mod frame;
 mod guide;
 mod palette;
 mod search;
@@ -771,74 +772,6 @@ impl Workbench {
         }
     }
 
-    fn tab_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let current = self.workspace().current;
-        let tabs = self
-            .workspace()
-            .tabs
-            .iter()
-            .enumerate()
-            .map(|(index, tab)| {
-                let mut title = self.tab_title(tab, index, cx);
-                if let Some(status) = tab.status {
-                    title = format!("{} {title}", status.mark());
-                }
-                let unread = tab.unread;
-                let close = tab.layout.panes();
-                div()
-                    .id(("tab", tab.id))
-                    .flex()
-                    .gap_2()
-                    .px_3()
-                    .max_w_64()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .when(index != current, |this| this.opacity(0.5))
-                    .on_click(
-                        cx.listener(move |this, _, window, cx| this.show_tab(index, window, cx)),
-                    )
-                    .child(
-                        div()
-                            .overflow_hidden()
-                            .when(unread, |title| title.font_weight(FontWeight::BOLD))
-                            .child(title),
-                    )
-                    .child(div().id(("close", tab.id)).child("×").on_click(cx.listener(
-                        move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            for pane in &close {
-                                this.close_pane(*pane, window, cx);
-                            }
-                        },
-                    )))
-            });
-        let asleep = self
-            .workspace()
-            .asleep
-            .iter()
-            .enumerate()
-            .map(|(index, asleep)| {
-                div()
-                    .id(("asleep", index))
-                    .px_3()
-                    .opacity(0.4)
-                    .child(format!("zz {}", asleep.name))
-                    .on_click(cx.listener(move |this, _, window, cx| this.wake(index, window, cx)))
-            });
-        div()
-            .flex()
-            .text_sm()
-            .children(tabs)
-            .children(asleep)
-            .child(
-                div()
-                    .id("new-tab")
-                    .px_3()
-                    .child("+")
-                    .on_click(cx.listener(|this, _, window, cx| this.open_shell_tab(window, cx))),
-            )
-    }
-
     fn tree(&self, node: &Node) -> AnyElement {
         match node {
             Node::Pane(id) => div()
@@ -909,8 +842,8 @@ impl Render for Workbench {
         div()
             .size_full()
             .flex()
-            .bg(rgb(crate::terminal_view::scheme(cx).background().to_u32()))
-            .text_color(rgb(crate::terminal_view::scheme(cx).foreground().to_u32()))
+            .bg(cx.theme().sidebar)
+            .text_color(cx.theme().foreground)
             .key_context(CONTEXT)
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
@@ -988,16 +921,9 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &OpenExternally, _, cx| {
                 this.open_externally(None, cx);
             }))
-            .children(self.sidebar(cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(self.tab_bar(cx))
-                    .child(div().flex_1().min_h_0().child(self.middle(shown, cx))),
-            )
+            .flex_col()
+            .child(self.body(shown, cx))
+            .child(Self::status_bar(cx))
             .children(self.palette(cx))
     }
 }
