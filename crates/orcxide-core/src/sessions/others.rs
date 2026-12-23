@@ -1,9 +1,11 @@
-//! The histories of Gemini and GitHub Copilot.
+//! The histories of Gemini, GitHub Copilot and Droid.
 //!
 //! What their records mean is ported from Orca (<https://github.com/stablyai/orca>) at 825c89df:
 //! src/main/ai-vault/scanners/gemini/session-scanner-gemini-parsers.ts,
 //! src/main/ai-vault/scanners/copilot/session-scanner-copilot-parser.ts,
-//! src/main/ai-vault/parsing/copilot-subagent-records.ts and
+//! src/main/ai-vault/parsing/copilot-subagent-records.ts,
+//! src/main/ai-vault/scanners/droid/session-scanner-droid-parser.ts,
+//! src/main/ai-vault/scanners/droid/droid-message-visibility.ts and
 //! src/shared/agent-launch/startup/agent-resume-argv.ts.
 //!
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
@@ -132,6 +134,40 @@ impl Reading {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+impl Reading {
+    pub(super) fn droid(&mut self, line: &Value) {
+        let field = |name| line.get(name).and_then(Value::as_str);
+        let kind = field("type");
+        if kind == Some("session_start") {
+            self.id = field("id").map(str::to_owned).or_else(|| self.id.take());
+            self.named = field("title").filter(|t| !t.is_empty()).map(str::to_owned);
+            self.directory = field("cwd").map(PathBuf::from);
+            return;
+        }
+        if let Some(id) = field("session_id").or_else(|| field("sessionId")) {
+            self.id = Some(id.to_owned());
+        }
+        let message = line.get("message");
+        let of_message = |name| message.and_then(|m| m.get(name));
+        // Notices of hooks and what is put into the context are not turns of the conversation.
+        let hidden = matches!(
+            of_message("visibility").and_then(Value::as_str),
+            Some("user_only" | "llm_only")
+        );
+        if kind != Some("message") || hidden {
+            return;
+        }
+        let role = field("role").or_else(|| of_message("role")?.as_str());
+        if let Some(role @ ("user" | "assistant")) = role {
+            let text = field("text").map_or_else(
+                || said(of_message("content").unwrap_or(&Value::Null)),
+                str::to_owned,
+            );
+            self.hear(role, &text);
         }
     }
 }

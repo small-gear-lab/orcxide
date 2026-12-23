@@ -28,6 +28,8 @@ pub struct Roots {
     pub codex: PathBuf,
     pub gemini: PathBuf,
     pub copilot: PathBuf,
+    /// The `.factory` directory of Droid.
+    pub droid: PathBuf,
 }
 
 impl Roots {
@@ -47,6 +49,9 @@ impl Roots {
             copilot: variable("COPILOT_HOME")
                 .unwrap_or_else(|| home.join(".copilot"))
                 .join("session-state"),
+            droid: variable("FACTORY_HOME_OVERRIDE")
+                .unwrap_or_else(|| home.clone())
+                .join(".factory"),
         })
     }
 }
@@ -330,7 +335,8 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
             "claude" => reading.claude(&value),
             "codex" => reading.codex(&value),
             "gemini" => reading.gemini(&value),
-            _ => reading.copilot(&value),
+            "copilot" => reading.copilot(&value),
+            _ => reading.droid(&value),
         }
     }
     Some(reading)
@@ -350,11 +356,16 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     others::gemini_chats(&roots.gemini, &mut gemini);
     let mut copilot = Vec::new();
     transcripts(&roots.copilot, 1, &mut copilot);
+    let mut droid = Vec::new();
+    for directory in ["sessions", "projects"] {
+        transcripts(&roots.droid.join(directory), 2, &mut droid);
+    }
     let mut files: Vec<(u64, &'static str, PathBuf)> = [
         ("claude", claude),
         ("codex", codex),
         ("gemini", gemini),
         ("copilot", copilot),
+        ("droid", droid),
     ]
     .into_iter()
     .flat_map(|(agent, found)| {
@@ -454,6 +465,7 @@ mod tests {
             codex: root.join("codex"),
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
+            droid: root.join("droid"),
         };
         let chats = roots.gemini.join("abc/chats");
         fs::create_dir_all(&chats).expect("directory");
@@ -511,6 +523,28 @@ mod tests {
         assert_eq!(resume_arguments("copilot", "p-2"), ["--resume=p-2"]);
         assert_eq!(resume_arguments("codex:work", "c"), ["resume", "c"]);
         let _ = fs::remove_dir_all(&root);
+        let droid = roots.droid.join("sessions/-w");
+        fs::create_dir_all(&droid).expect("directory");
+        fs::write(
+            droid.join("d.jsonl"),
+            concat!(
+                "{\"type\":\"session_start\",\"id\":\"d-1\",\"cwd\":\"/d\"}\n",
+                "{\"type\":\"message\",\"message\":{\"role\":\"user\",\"visibility\":\"llm_only\",\"content\":\"context\"}}\n",
+                "{\"type\":\"message\",\"message\":{\"role\":\"user\",\"content\":[{\"text\":\"Dig\"}]}}\n",
+            ),
+        )
+        .expect("write");
+        let found = sessions(&roots, 10, None);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            (
+                found[0].agent,
+                found[0].id.as_str(),
+                found[0].title.as_str()
+            ),
+            ("droid", "d-1", "Dig")
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -521,6 +555,7 @@ mod tests {
             codex: root.join("codex"),
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
+            droid: root.join("droid"),
         };
         let claude = roots.claude.join("projects/-w");
         let codex = roots.codex.join("sessions/2026/01/02");
@@ -602,6 +637,7 @@ mod tests {
             codex: root.join("codex"),
             gemini: root.join("gemini"),
             copilot: root.join("copilot"),
+            droid: root.join("droid"),
         };
         let cache = root.join("cache/sessions.json");
         let titles = || -> Vec<String> {

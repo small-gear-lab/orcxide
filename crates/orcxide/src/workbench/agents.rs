@@ -182,14 +182,16 @@ impl Workbench {
                     claude: none.clone(),
                     codex: account.directory.clone(),
                     gemini: none.clone(),
-                    copilot: none,
+                    copilot: none.clone(),
+                    droid: none,
                 }
             } else {
                 Roots {
                     claude: account.directory.clone(),
                     codex: none.clone(),
                     gemini: none.clone(),
-                    copilot: none,
+                    copilot: none.clone(),
+                    droid: none,
                 }
             };
             (Some(account.name.clone()), roots)
