@@ -54,7 +54,8 @@ fn top(directory: &Path) -> Result<PathBuf, Error> {
     Ok(PathBuf::from(top.trim_end_matches('\n')))
 }
 
-/// The branch of the remote's default, or else that of the main worktree.
+/// The branch of the remote's default, or else that of the main worktree. When that is the branch of `top` itself,
+/// a comparison with it shows nothing: then the usual names of a default branch are tried.
 fn base_branch(top: &Path) -> Result<String, Error> {
     let remote = [
         "symbolic-ref",
@@ -66,12 +67,27 @@ fn base_branch(top: &Path) -> Result<String, Error> {
         return Ok(found.trim().to_owned());
     }
     let worktrees = git::run(top, &["worktree", "list", "--porcelain"])?;
-    Ok(worktrees
+    let main = worktrees
         .split("\n\n")
         .next()
         .and_then(|main| main.lines().find_map(|l| l.strip_prefix("branch ")))
-        .unwrap_or("HEAD")
-        .to_owned())
+        .unwrap_or("HEAD");
+    let current = git::run(top, &["symbolic-ref", "--quiet", "HEAD"]).unwrap_or_default();
+    if main == current.trim() {
+        let usual = [
+            "refs/remotes/origin/main",
+            "refs/remotes/origin/master",
+            "refs/heads/main",
+            "refs/heads/master",
+        ];
+        let exists = |name: &&str| {
+            *name != main && git::run(top, &["rev-parse", "--verify", "--quiet", name]).is_ok()
+        };
+        if let Some(name) = usual.into_iter().find(exists) {
+            return Ok(name.to_owned());
+        }
+    }
+    Ok(main.to_owned())
 }
 
 fn against(top: &Path, scope: Scope) -> Result<String, Error> {
@@ -233,6 +249,26 @@ fn parse(diff: &str) -> Vec<DiffLine> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_branch_of_the_main_worktree_is_not_compared_with_itself() {
+        let root = std::env::temp_dir().join(format!("orcxide-base-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("directory");
+        let run = |arguments: &[&str]| {
+            let fixed = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            git::run(&root, &[&fixed, arguments].concat()).expect("git")
+        };
+        run(&["init", "-q", "-b", "main"]);
+        run(&["commit", "-qm", "one", "--allow-empty"]);
+        run(&["switch", "-qc", "topic"]);
+        assert_eq!(base_branch(&root).expect("base"), "refs/heads/main");
+        run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        assert_eq!(
+            base_branch(&root).expect("base"),
+            "refs/remotes/origin/main"
+        );
+        fs::remove_dir_all(&root).expect("remove");
+    }
 
     #[test]
     fn changes_are_listed_and_read_with_their_line_numbers() {
