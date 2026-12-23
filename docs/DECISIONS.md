@@ -261,6 +261,13 @@ GPUI has no web view. The browser view (`Ctrl+Shift+Y`) shows pictures of the pa
 hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
 what is done, or with Reload. Profiles are directories of the browser, chosen with `[browser] profile`.
 
+## Computer use on other desktops (#249)
+
+Where the compositor is not sway or Hyprland, `orcxide computer` goes through `xdg-desktop-portal`: the Screenshot
+portal for the picture, a RemoteDesktop session with a screen cast for keys and the pointer. A click names a point of
+the picture; it is turned into a point of one stream with the layout of the outputs that Wayland gives. The portal
+is spoken to with `zbus` directly: each command is a process of its own and needs no async runtime.
+
 ## Plugins (#170)
 
 A plugin of orcxide is a directory in `~/.config/orcxide/plugins` with a `plugin.toml`: commands that run in a

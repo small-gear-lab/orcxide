@@ -1,12 +1,15 @@
-//! `orcxide computer`: what an agent does with the desktop, through the programs of the compositor: the list of the
-//! windows, a picture of the screen, keys and the pointer. Only on sway and Hyprland, and only once the user allowed
-//! it in the configuration.
+//! `orcxide computer`: what an agent does with the desktop: the list of the windows, a picture of the screen, keys
+//! and the pointer. Through the programs of the compositor on sway and Hyprland, and through the desktop portal
+//! elsewhere; only once the user allowed it in the configuration.
 
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
+
+mod outputs;
+mod portal;
 
 use super::usage;
 use crate::config::Config;
@@ -15,6 +18,8 @@ use crate::config::Config;
 enum Desktop {
     Sway,
     Hyprland,
+    /// Any other desktop, through `xdg-desktop-portal`.
+    Portal,
 }
 
 #[derive(Debug, PartialEq, serde::Serialize)]
@@ -61,6 +66,7 @@ fn plan(desktop: Desktop, words: &[&str]) -> Result<Vec<Call>, String> {
                         cursor(&["release", sway]),
                     ]
                 }
+                Desktop::Portal => return Err(usage()),
                 Desktop::Hyprland => vec![
                     call(&["hyprctl", "dispatch", "movecursor", &x, &y]),
                     call(&["wlrctl", "pointer", "click", name]),
@@ -150,6 +156,7 @@ fn windows(desktop: Desktop) -> Result<Vec<Window>, String> {
     let ask: &[&str] = match desktop {
         Desktop::Sway => &["swaymsg", "-t", "get_tree", "-r"],
         Desktop::Hyprland => &["hyprctl", "-j", "clients"],
+        Desktop::Portal => return Err("this desktop gives no list of its windows".to_owned()),
     };
     let value: Value =
         serde_json::from_slice(&output(&call(ask))?).map_err(|error| error.to_string())?;
@@ -160,6 +167,7 @@ fn windows(desktop: Desktop) -> Result<Vec<Window>, String> {
             found
         }
         Desktop::Hyprland => of_hyprland(&value),
+        Desktop::Portal => Vec::new(),
     })
 }
 
@@ -180,8 +188,10 @@ pub fn run(
         Desktop::Hyprland
     } else if set("SWAYSOCK") {
         Desktop::Sway
+    } else if set("WAYLAND_DISPLAY") {
+        Desktop::Portal
     } else {
-        return Err("computer use works on sway and Hyprland only".to_owned());
+        return Err("computer use works on Wayland desktops only".to_owned());
     };
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if words == ["windows"] {
@@ -211,9 +221,31 @@ pub fn run(
         }
         _ => words,
     };
+    if desktop == Desktop::Portal {
+        return through_the_portal(&words);
+    }
     plan(desktop, &words)?
         .iter()
         .try_for_each(|words| output(words).map(drop))
+}
+
+fn through_the_portal(words: &[&str]) -> Result<(), String> {
+    let cosmic = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.contains("COSMIC"));
+    let inputs = match *words {
+        ["screenshot", file] => return portal::screenshot(Path::new(file)),
+        ["type", text] => portal::typing(text)?,
+        ["key", chord] => portal::chord(chord)?,
+        ["click", x, y, ref button @ ..] if button.len() <= 1 => {
+            let number = |word: &str| word.parse::<u16>().map_err(|_| usage());
+            let button = button.first().copied().unwrap_or("left");
+            if !["left", "middle", "right"].contains(&button) {
+                return Err(usage());
+            }
+            portal::click(number(x)?, number(y)?, button)
+        }
+        _ => return Err(usage()),
+    };
+    portal::send(&inputs, cosmic)
 }
 
 #[cfg(test)]
