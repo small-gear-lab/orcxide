@@ -1,6 +1,7 @@
 //! The window: terminals in tabs, each tab split into panes.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
 
@@ -10,12 +11,13 @@ use gpui_kit::*;
 use orcxide_terminal::{BACKGROUND, FOREGROUND, SpawnOptions};
 
 use crate::backend::Backend;
-use crate::config::CleanupConfig;
 use crate::config::FontConfig;
+use crate::config::{AgentsConfig, CleanupConfig};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 
+mod agents;
 mod board;
 mod cleanup;
 mod details;
@@ -45,13 +47,14 @@ mod keys {
             ToggleSidebar,
             ToggleBoard,
             JumpTo,
-            OpenFile
+            OpenFile,
+            StartAgent
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab, SplitDown,
-    SplitRight, ToggleBoard, ToggleSidebar, ZoomPane,
+    SplitRight, StartAgent, ToggleBoard, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -75,6 +78,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-o", ToggleBoard, context),
         KeyBinding::new("ctrl-shift-k", JumpTo, context),
         KeyBinding::new("ctrl-shift-p", OpenFile, context),
+        KeyBinding::new("ctrl-shift-a", StartAgent, context),
     ]);
 }
 
@@ -116,6 +120,9 @@ pub struct Workbench {
     cleanup: Option<cleanup::Cleanup>,
     /// When worktrees are removed without being asked.
     rules: CleanupConfig,
+    agents: AgentsConfig,
+    /// Where agents are looked for; `PATH` when absent.
+    agent_path: Option<OsString>,
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     board_focus: FocusHandle,
@@ -155,6 +162,8 @@ impl Workbench {
             show_board: false,
             cleanup: None,
             rules: CleanupConfig::default(),
+            agents: AgentsConfig::default(),
+            agent_path: None,
             cleanup_log: None,
             board_focus: cx.focus_handle(),
             recent: Vec::new(),
@@ -693,6 +702,9 @@ impl Render for Workbench {
                 this.cleanup = None;
                 this.focus_active(window, cx);
                 cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &StartAgent, window, cx| {
+                this.open_palette(palette::Kind::Agents, window, cx);
             }))
             .children(self.sidebar(cx))
             .child(

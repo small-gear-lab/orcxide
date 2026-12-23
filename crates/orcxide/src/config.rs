@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use orcxide_core::{AGENTS, Permissions};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -11,6 +12,36 @@ use serde::Deserialize;
 pub struct Config {
     pub font: FontConfig,
     pub cleanup: CleanupConfig,
+    pub agents: AgentsConfig,
+}
+
+/// How the agents are started.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AgentsConfig {
+    /// What agents may do without asking, unless said otherwise for one.
+    pub permissions: Permissions,
+    /// What differs for one agent, by its id.
+    pub settings: BTreeMap<String, AgentSettings>,
+    /// Commands of the user, offered with the agents.
+    pub custom: Vec<CustomAgent>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AgentSettings {
+    pub permissions: Option<Permissions>,
+    /// Added to the arguments.
+    pub args: Vec<String>,
+    pub env: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomAgent {
+    pub name: String,
+    /// The program and its arguments.
+    pub command: Vec<String>,
 }
 
 /// When worktrees are removed without being asked. Off unless turned on.
@@ -118,6 +149,17 @@ impl Config {
         {
             return Err("cleanup.idle_days must be at least 1".to_owned());
         }
+        if config.agents.custom.iter().any(|a| a.command.is_empty()) {
+            return Err("agents.custom needs a command".to_owned());
+        }
+        if let Some(unknown) = config
+            .agents
+            .settings
+            .keys()
+            .find(|id| AGENTS.iter().all(|agent| agent.id != *id))
+        {
+            return Err(format!("agents.settings.{unknown}: there is no such agent"));
+        }
         Ok(config)
     }
 }
@@ -160,6 +202,18 @@ mod tests {
         assert_eq!(config.cleanup.of(Path::new("/r")), (true, 10));
         assert_eq!(config.cleanup.of(Path::new("/s")), (false, 10));
         assert!(Config::parse("[cleanup]\nidle_days = 0").is_err());
+    }
+
+    #[test]
+    fn agents_are_configured_by_their_id() {
+        let config = Config::parse(
+            "[agents]\npermissions = \"auto\"\n[agents.settings.codex]\npermissions = \"yolo\"\nargs = [\"-m\", \"x\"]\n[[agents.custom]]\nname = \"Mine\"\ncommand = [\"mine\"]",
+        )
+        .expect("valid");
+        assert_eq!(config.agents.permissions, Permissions::Auto);
+        assert_eq!(config.agents.custom.len(), 1);
+        assert!(Config::parse("[agents.settings.nobody]").is_err());
+        assert!(Config::parse("[[agents.custom]]\nname = \"x\"\ncommand = []").is_err());
     }
 
     #[test]

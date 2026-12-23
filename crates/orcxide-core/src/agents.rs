@@ -1,0 +1,196 @@
+// The table of agents below is ported from Orca (https://github.com/stablyai/orca), commit 825c89df6db8:
+//   src/shared/agent-launch/catalog/tui-agent-config.ts
+//   src/shared/agent-launch/catalog/tui-agent-display-names.ts
+//   src/shared/agent-launch/permissions/tui-agent-permissions.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The command line agents that can be started in a terminal.
+
+use std::ffi::OsStr;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::PathBuf;
+
+use serde::Deserialize;
+
+/// What an agent may do without asking.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Permissions {
+    /// It asks, as it does on its own.
+    #[default]
+    Manual,
+    /// It does what it judges safe and asks for the rest, where the agent can do that.
+    Auto,
+    /// It never asks.
+    Yolo,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Agent {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Any of these on the search path means that it is installed.
+    commands: &'static [&'static str],
+    /// Other commands that have to be there too.
+    requires: &'static [&'static str],
+    /// What follows the command to start it.
+    arguments: &'static [&'static str],
+    /// Added for [`Permissions::Auto`].
+    auto: &'static [&'static str],
+    /// Added for [`Permissions::Yolo`].
+    yolo: &'static [&'static str],
+    yolo_environment: &'static [(&'static str, &'static str)],
+}
+
+const BASE: Agent = Agent {
+    id: "",
+    name: "",
+    commands: &[],
+    requires: &[],
+    arguments: &[],
+    auto: &[],
+    yolo: &[],
+    yolo_environment: &[],
+};
+
+macro_rules! agent {
+    ($id:literal, $name:literal, $commands:expr $(, $field:ident: $value:expr)*) => {
+        Agent { id: $id, name: $name, commands: &$commands, $($field: &$value,)* ..BASE }
+    };
+}
+
+const SKIP: &str = "--dangerously-skip-permissions";
+
+/// In the order they are offered.
+pub const AGENTS: &[Agent] = &[
+    agent!("claude", "Claude", ["claude"], auto: ["--permission-mode", "auto"], yolo: [SKIP]),
+    agent!("codex", "Codex", ["codex"], auto: ["--approve-for-me"], yolo: ["--dangerously-bypass-approvals-and-sandbox"]),
+    agent!("copilot", "GitHub Copilot", ["copilot"], yolo: ["--yolo"]),
+    agent!("opencode", "OpenCode", ["opencode"]),
+    agent!("opencode2", "OpenCode 2", ["opencode2"], arguments: ["--standalone"]),
+    agent!("gemini", "Gemini", ["gemini"], yolo: ["--yolo"]),
+    agent!("antigravity", "Antigravity", ["agy"], auto: ["--mode", "auto"], yolo: [SKIP]),
+    agent!("cursor", "Cursor", ["cursor-agent"], auto: ["--auto-review"], yolo: ["--yolo"]),
+    agent!("grok", "Grok", ["grok"], yolo: ["--permission-mode", "bypassPermissions"]),
+    agent!("droid", "Droid", ["droid"], yolo: ["--auto", "high"]),
+    agent!("amp", "Amp", ["amp"], yolo: ["--dangerously-allow-all"]),
+    agent!("aider", "Aider", ["aider"], yolo: ["--yes-always"]),
+    agent!("goose", "Goose", ["goose"], yolo_environment: [("GOOSE_MODE", "auto")]),
+    agent!("openclaude", "OpenClaude", ["openclaude"], yolo: [SKIP]),
+    agent!("codebuddy", "CodeBuddy", ["codebuddy", "cbc"], yolo: [SKIP]),
+    agent!("devin", "Devin", ["devin"], yolo: ["--permission-mode", "bypass", "--respect-workspace-trust", "false"]),
+    agent!("ante", "Ante", ["ante"], yolo: ["--yolo"]),
+    agent!("trae", "Trae", ["traecli"], yolo: ["--yolo"]),
+    agent!("muse", "Muse", ["muse"], yolo: ["--yolo"]),
+    agent!("dsh", "DeepSeek Harness", ["dsh-tui", "dst"], requires: ["dsh"], arguments: ["."], yolo_environment: [("DSH_PERMISSION_MODE", "danger-full-access")]),
+    agent!("reasonix", "Reasonix", ["reasonix"]),
+    agent!("zcode", "ZCode", ["zcode"], yolo: ["--mode", "yolo"]),
+    agent!("autohand", "Autohand Code", ["autohand"], yolo: ["--unrestricted"]),
+    agent!("mimo-code", "MiMo Code", ["mimo"]),
+    agent!("minimax-code", "MiniMax Code", ["mcode"]),
+    agent!("pi", "Pi", ["pi"]),
+    agent!("omp", "OMP", ["omp"]),
+    agent!("prime-agent", "Prime Agent", ["prime-agent"]),
+    agent!("qoder", "Qoder CLI", ["qodercli", "qoder"], yolo: [SKIP]),
+    agent!("qoder-cn", "Qoder CLI China", ["qoderclicn", "qodercn"], yolo: [SKIP]),
+    agent!("kilo", "Kilocode", ["kilo"]),
+    agent!("kiro", "Kiro", ["kiro-cli"], arguments: ["chat", "--tui"], yolo: ["--trust-all-tools"]),
+    agent!("crush", "Charm", ["crush"], yolo: ["--yolo"]),
+    agent!("aug", "Auggie", ["auggie"]),
+    agent!("cline", "Cline", ["cline"], yolo: ["--auto-approve", "true"]),
+    agent!("codebuff", "Codebuff", ["codebuff"]),
+    agent!("freebuff", "Freebuff", ["freebuff"]),
+    agent!("command-code", "Command Code", ["command-code"], yolo: ["--yolo"]),
+    agent!("continue", "Continue", ["cn"], yolo: ["--allow", "*"]),
+    agent!("kimi", "Kimi", ["kimi", "kimi-code"], yolo: ["--auto"]),
+    agent!("mistral-vibe", "Mistral Vibe", ["vibe", "mistral-vibe"], yolo: ["--agent", "auto-approve"]),
+    agent!("qwen-code", "Qwen Code", ["qwen"], yolo: ["--approval-mode", "yolo"]),
+    agent!("rovo", "Rovo Dev", ["acli"], arguments: ["rovodev", "run"], yolo: ["--yolo"]),
+    agent!("hermes", "Hermes", ["hermes"], arguments: ["--tui"], yolo: ["--yolo"]),
+    agent!("openclaw", "OpenClaw", ["openclaw"]),
+    agent!("jcode", "Jcode", ["jcode"]),
+];
+
+/// Where a command is on a search path like `PATH`.
+#[must_use]
+pub fn find_command(command: &str, search: &OsStr) -> Option<PathBuf> {
+    std::env::split_paths(search)
+        .filter(|directory| directory.is_absolute())
+        .map(|directory| directory.join(command))
+        .find(|path| {
+            path.metadata()
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
+}
+
+impl Agent {
+    /// The program, when it is installed.
+    #[must_use]
+    pub fn installed(&self, search: &OsStr) -> Option<PathBuf> {
+        if !self
+            .requires
+            .iter()
+            .all(|c| find_command(c, search).is_some())
+        {
+            return None;
+        }
+        self.commands
+            .iter()
+            .find_map(|command| find_command(command, search))
+    }
+
+    /// The arguments and variables to start it with.
+    #[must_use]
+    pub fn launch(&self, permissions: Permissions) -> (Vec<String>, Vec<(String, String)>) {
+        let (added, environment): (&[&str], &[(&str, &str)]) = match permissions {
+            Permissions::Manual => (&[], &[]),
+            Permissions::Auto => (self.auto, &[]),
+            Permissions::Yolo => (self.yolo, self.yolo_environment),
+        };
+        let arguments = self.arguments.iter().chain(added);
+        (
+            arguments.map(|a| (*a).to_owned()).collect(),
+            environment
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn every_agent_has_its_own_id_and_a_command() {
+        let ids: HashSet<&str> = AGENTS.iter().map(|a| a.id).collect();
+        assert_eq!(ids.len(), AGENTS.len());
+        assert!(AGENTS.iter().all(|a| !a.commands.is_empty()));
+    }
+
+    #[test]
+    fn an_agent_is_installed_when_a_program_of_its_name_can_be_run() {
+        let directory = std::env::temp_dir().join(format!("orcxide-agents-{}", std::process::id()));
+        fs::create_dir_all(&directory).expect("directory");
+        let search = directory.as_os_str();
+        let claude = &AGENTS[0];
+        fs::write(directory.join("claude"), "").expect("write");
+        assert_eq!(claude.installed(search), None);
+        fs::set_permissions(directory.join("claude"), fs::Permissions::from_mode(0o755))
+            .expect("mode");
+        assert_eq!(claude.installed(search), Some(directory.join("claude")));
+        assert_eq!(claude.installed(OsStr::new(".")), None);
+        let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn nothing_is_allowed_unasked_unless_chosen() {
+        let claude = &AGENTS[0];
+        assert_eq!(claude.launch(Permissions::default()).0.len(), 0);
+        assert_eq!(claude.launch(Permissions::Yolo).0, [SKIP]);
+    }
+}

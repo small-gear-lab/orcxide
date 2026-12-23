@@ -66,6 +66,7 @@ fn main() -> ExitCode {
                 cx.new(|cx| {
                     let mut workbench = Workbench::new(options, backend, config.font, window, cx);
                     workbench.set_cleanup(config.cleanup, log, window, cx);
+                    workbench.set_agents(config.agents);
                     workbench
                 })
             })

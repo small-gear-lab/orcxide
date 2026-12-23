@@ -70,3 +70,9 @@ remembered for each repository, and changed commands are asked about again. YAML
 Orca's Ctrl+K and Ctrl+P are keys that shells use, so orcxide asks for Shift too. Until the editor exists (M3), a file
 is opened with `$VISUAL` or `$EDITOR` in a new tab. The ranking is our own few lines; a fuzzy matching library can
 replace it if large repositories show that it is needed.
+
+## D9: agents ask before they act unless told otherwise
+
+The catalog and the flags of the permission modes are ported from Orca. orcxide starts agents in their own manual mode
+until the settings say `auto` or `yolo`, and leaves out the flags of Orca's commands that skip a trust prompt
+(`--trust`, `--trust-workspace`): giving up a question of the agent is for the user to choose.

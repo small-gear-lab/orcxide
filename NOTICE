@@ -3,3 +3,7 @@ Copyright 2026 Small Gear Lab
 Copyright 2026 Marie
 
 This product includes software developed by Small Gear Lab and Marie.
+
+This product includes material ported from Orca (https://github.com/stablyai/orca),
+Copyright (c) 2026 Lovecast Inc., under the MIT License: see licenses/orca-MIT.txt.
+The files that hold ported material say so at their start.

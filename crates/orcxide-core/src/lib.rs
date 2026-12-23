@@ -1,5 +1,6 @@
 //! What orcxide knows besides its terminals: the repositories of the user and their worktrees.
 
+mod agents;
 mod config;
 mod details;
 mod files;
@@ -12,6 +13,7 @@ mod state;
 mod usage;
 mod worktree;
 
+pub use agents::{AGENTS, Agent, Permissions, find_command};
 pub use config::{DefaultTab, RepositoryConfig};
 pub use details::{Details, Status};
 pub use files::files;

@@ -19,6 +19,7 @@ enum Target {
     Workspace(PathBuf),
     Tab { workspace: usize, tab: usize },
     File(PathBuf),
+    Agent(super::agents::Launch),
     NewWorktree { repository: PathBuf, name: String },
 }
 
@@ -26,6 +27,7 @@ enum Target {
 pub(super) enum Kind {
     Jump,
     Files,
+    Agents,
 }
 
 pub(super) struct Palette {
@@ -54,6 +56,7 @@ impl Workbench {
         let placeholder = match kind {
             Kind::Jump => "Jump to a workspace or a tab",
             Kind::Files => "Open a file",
+            Kind::Agents => "Start an agent",
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -65,6 +68,11 @@ impl Workbench {
         let entries = match kind {
             Kind::Jump => self.places(cx),
             Kind::Files => Vec::new(),
+            Kind::Agents => self
+                .launches()
+                .into_iter()
+                .map(|launch| (launch.name.clone(), Target::Agent(launch)))
+                .collect(),
         };
         let (labels, targets) = entries.into_iter().unzip();
         self.palette = Some(Palette {
@@ -217,6 +225,7 @@ impl Workbench {
                 }
             }
             Target::File(path) => self.open_file(&path, window, cx),
+            Target::Agent(launch) => self.start_agent(launch, window, cx),
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }

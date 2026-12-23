@@ -91,6 +91,25 @@ uncommitted changes or unmerged commits, that are not pinned, have no terminals 
 `idle_days`. Ignored files go with the worktree. What they remove is written to `~/.local/share/orcxide/cleanup.log`.
 "Choose what the rules match" shows it beforehand.
 
+## Agents
+
+Ctrl+Shift+A lists the installed CLI agents (Claude, Codex and the others of Orca's catalog) and starts one in a new
+tab of the workspace. A shell stays when it ends. By default an agent asks before it acts, as on its own:
+
+```toml
+[agents]
+permissions = "manual"   # or "auto", "yolo"
+
+[agents.settings.codex]
+permissions = "yolo"
+args = []
+env = {}
+
+[[agents.custom]]
+name = "My agent"
+command = ["my-agent", "--flag"]
+```
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

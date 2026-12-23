@@ -599,3 +599,54 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
     the_rules_remove_only_what_loses_nothing(&view, cx, &root, &dirty);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-agent-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let program = root.join("claude");
+    std::fs::write(&program, "#!/bin/sh\necho \"agent got: $* $EXTRA\"\n").expect("write");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            let mut config = crate::config::AgentsConfig {
+                permissions: orcxide_core::Permissions::Yolo,
+                ..crate::config::AgentsConfig::default()
+            };
+            let own = crate::config::AgentSettings {
+                env: [("EXTRA".to_owned(), "more".to_owned())].into(),
+                ..crate::config::AgentSettings::default()
+            };
+            config.settings.insert("claude".to_owned(), own);
+            workbench.set_agents(config);
+            workbench.agent_path = Some(root.clone().into_os_string());
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-a");
+    cx.simulate_input("claude");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "agent got: --dangerously-skip-permissions more", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
