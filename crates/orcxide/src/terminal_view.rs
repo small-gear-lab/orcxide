@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use crate::config::FontConfig;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use orcxide_terminal::{
@@ -10,8 +11,6 @@ use orcxide_terminal::{
 };
 
 const CONTEXT: &str = "Terminal";
-const FONT_SIZE: f32 = 14.0;
-const LINE_HEIGHT: f32 = 19.0;
 
 // The derives that `actions!` writes are not ours to change.
 #[allow(clippy::derive_partial_eq_without_eq)]
@@ -40,6 +39,7 @@ pub struct TerminalView {
     session: Option<Session>,
     error: Option<SharedString>,
     focus: FocusHandle,
+    font: FontConfig,
     /// What the input method is composing.
     preedit: String,
     layout: Option<Layout>,
@@ -48,7 +48,12 @@ pub struct TerminalView {
 }
 
 impl TerminalView {
-    pub fn new(options: SpawnOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        options: SpawnOptions,
+        font: FontConfig,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         // The first frame gives the real size.
@@ -84,10 +89,16 @@ impl TerminalView {
             session,
             error,
             focus,
+            font,
             preedit: String::new(),
             layout: None,
             scrolled: 0.0,
         }
+    }
+
+    /// A whole number of pixels, so that the backgrounds of the rows meet.
+    fn line_height(&self) -> Pixels {
+        px((self.font.size * self.font.line_height).round())
     }
 
     fn send(&self, bytes: Vec<u8>) {
@@ -130,7 +141,7 @@ impl TerminalView {
 
     fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = &self.session else { return };
-        let height = px(LINE_HEIGHT);
+        let height = self.line_height();
         self.scrolled += event.delta.pixel_delta(height).y / height;
         let lines = self.scrolled.trunc();
         self.scrolled -= lines;
@@ -178,8 +189,15 @@ fn cell_origin(
     )
 }
 
+/// The font and the size the screen is drawn with.
+struct CellFont {
+    font: Font,
+    size: Pixels,
+}
+
 fn shape(
     text: &str,
+    size: Pixels,
     font: Font,
     color: Hsla,
     underline: bool,
@@ -201,12 +219,9 @@ fn shape(
             color: Some(color),
         }),
     };
-    window.text_system().shape_line(
-        SharedString::from(text.to_owned()),
-        px(FONT_SIZE),
-        &[run],
-        None,
-    )
+    window
+        .text_system()
+        .shape_line(SharedString::from(text.to_owned()), size, &[run], None)
 }
 
 fn paint_text(
@@ -225,7 +240,7 @@ fn paint_screen(
     preedit: &str,
     origin: Point<Pixels>,
     cell: gpui_kit::Size<Pixels>,
-    font: &Font,
+    style: &CellFont,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -244,7 +259,7 @@ fn paint_screen(
                 rgb(background.to_u32()),
             ));
         }
-        let mut font = font.clone();
+        let mut font = style.font.clone();
         if c.bold {
             font.weight = FontWeight::BOLD;
         }
@@ -252,7 +267,15 @@ fn paint_screen(
             font.style = FontStyle::Italic;
         }
         let color = rgb(foreground.to_u32()).into();
-        let line = shape(&c.text, font, color, c.underline, c.strikeout, window);
+        let line = shape(
+            &c.text,
+            style.size,
+            font,
+            color,
+            c.underline,
+            c.strikeout,
+            window,
+        );
         paint_text(&line, at, cell.height, window, cx);
     }
 
@@ -263,7 +286,8 @@ fn paint_screen(
     if !preedit.is_empty() {
         let line = shape(
             preedit,
-            font.clone(),
+            style.size,
+            style.font.clone(),
             rgb(FOREGROUND.to_u32()).into(),
             true,
             false,
@@ -284,23 +308,34 @@ impl Render for TerminalView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity();
         let focus = self.focus.clone();
-        let font = font(cx.theme().mono_font_family.clone());
+        let family = self
+            .font
+            .family
+            .clone()
+            .map_or_else(|| cx.theme().mono_font_family.clone(), SharedString::from);
+        let mut font = font(family);
+        font.fallbacks = Some(FontFallbacks::from_fonts(self.font.fallbacks.clone()));
+        let style = CellFont {
+            font,
+            size: px(self.font.size),
+        };
+        let line_height = self.line_height();
 
         let screen = canvas(
             |_, _, _| {},
             move |bounds, (), window, cx| {
-                let font_id = window.text_system().resolve_font(&font);
+                let font_id = window.text_system().resolve_font(&style.font);
                 let width = window
                     .text_system()
-                    .em_advance(font_id, px(FONT_SIZE))
-                    .unwrap_or_else(|_| px(FONT_SIZE * 0.6));
-                let cell = size(width, px(LINE_HEIGHT));
+                    .em_advance(font_id, style.size)
+                    .unwrap_or_else(|_| style.size * 0.6);
+                let cell = size(width, line_height);
                 window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let (snapshot, preedit) = view.update(cx, |this, _| {
                     (this.prepare(bounds, cell), this.preedit.clone())
                 });
                 if let Some(snapshot) = snapshot {
-                    paint_screen(&snapshot, &preedit, bounds.origin, cell, &font, window, cx);
+                    paint_screen(&snapshot, &preedit, bounds.origin, cell, &style, window, cx);
                 }
             },
         )

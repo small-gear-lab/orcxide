@@ -63,3 +63,18 @@ fn questions_to_the_terminal_are_answered() {
     );
     assert_eq!(screen.row_text(1), "[1;1R");
 }
+
+#[test]
+fn text_after_japanese_and_emoji_stays_in_its_column() {
+    // Each line ends in a bar at column 6. The last one is a letter with a combining mark, which takes one column.
+    let screen =
+        run("printf '日本語|\\r\\n🦀🎉ab|\\r\\nか\\343\\202\\231きく|\\r\\nabcde\\314\\201f|'");
+    for row in 0..4 {
+        let bar = screen
+            .cells
+            .iter()
+            .find(|c| c.row == row && c.text == "|")
+            .map(|c| c.column);
+        assert_eq!(bar, Some(6), "row {row}: {:?}", screen.row_text(row));
+    }
+}

@@ -1,10 +1,12 @@
 //! orcxide: for now a window with one terminal. `orcxide PROGRAM ARGS...` runs that program instead of the shell.
 
+mod config;
 mod terminal_view;
 
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
+use crate::config::Config;
 use crate::terminal_view::TerminalView;
 
 fn main() {
@@ -15,6 +17,11 @@ fn main() {
             .map(|program| (program, arguments.collect())),
         working_directory: std::env::current_dir().ok(),
     };
+
+    let config = Config::load().unwrap_or_else(|error| {
+        eprintln!("orcxide: {error}; using the default settings");
+        Config::default()
+    });
 
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
@@ -36,7 +43,7 @@ fn main() {
                 ..WindowOptions::default()
             };
             gpui_kit::open_window(window_options, cx, move |window, cx| {
-                cx.new(|cx| TerminalView::new(options, window, cx))
+                cx.new(|cx| TerminalView::new(options, config.font, window, cx))
             })
             .detach_and_log_err(cx);
         });

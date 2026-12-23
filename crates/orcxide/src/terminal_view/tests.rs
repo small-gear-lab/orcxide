@@ -6,6 +6,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use orcxide_terminal::SpawnOptions;
 
 use super::{TerminalView, bind_keys};
+use crate::config::FontConfig;
 use gpui_kit::EntityInputHandler as _;
 
 /// A pane that runs a shell script, with the terminal left as a program finds it.
@@ -23,7 +24,9 @@ fn pane<'a>(
         command: Some(("sh".to_owned(), vec!["-c".to_owned(), script.to_owned()])),
         working_directory: None,
     };
-    let (view, cx) = cx.add_window_view(|window, cx| TerminalView::new(options, window, cx));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        TerminalView::new(options, FontConfig::default(), window, cx)
+    });
     cx.run_until_parked();
     (view, cx)
 }

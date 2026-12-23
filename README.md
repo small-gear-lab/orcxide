@@ -23,3 +23,15 @@ Names that must never appear in this repository go in a local file; see `scripts
 ## License
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. Unless you state otherwise, any contribution you intentionally submit for inclusion in this project is licensed as above, without additional terms or conditions.
+
+## Settings
+
+`$XDG_CONFIG_HOME/orcxide/config.toml` (`~/.config/orcxide/config.toml`), all optional:
+
+```toml
+[font]
+family = "DejaVu Sans Mono"   # the monospace font of the theme when absent
+fallbacks = ["Symbols Nerd Font Mono", "Noto Color Emoji"]
+size = 14
+line_height = 1.35
+```
