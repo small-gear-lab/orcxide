@@ -1,5 +1,6 @@
 //! Telling the user that an agent wants them, and keeping the machine awake while agents work.
 
+use crate::i18n::tr;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -74,7 +75,7 @@ impl Workbench {
 
     /// An agent came to `status` in a tab the user does not look at.
     pub(super) fn call_for(&self, agent: &str, workspace: Option<&Path>, status: Status) {
-        let Some(said) = wants_the_user(status) else {
+        let Some(said) = wants_the_user(status).map(tr) else {
             return;
         };
         let muted = workspace.is_some_and(|path| {

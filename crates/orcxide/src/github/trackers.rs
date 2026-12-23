@@ -1,6 +1,7 @@
 //! Issues of Linear and Jira assigned to the user. As with [`super::forges`], a token is read from the environment
 //! and kept nowhere, and `curl` is given it on its standard input.
 
+use crate::i18n::{tr, trf};
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
@@ -27,7 +28,7 @@ impl Tracker {
         match name {
             "linear" => Ok(Self::Linear),
             "jira" => Ok(Self::Jira),
-            _ => Err(format!("{name}: the trackers are linear and jira")),
+            _ => Err(trf("{}: the trackers are linear and jira", &[name])),
         }
     }
 }
@@ -142,7 +143,7 @@ fn ask(service: &Service, method: &str, url: &str, body: Option<&Value>) -> Resu
     if output.stdout.is_empty() {
         return Ok(Value::Null);
     }
-    serde_json::from_slice(&output.stdout).map_err(|_| "the answer is not JSON".to_owned())
+    serde_json::from_slice(&output.stdout).map_err(|_| tr("the answer is not JSON").to_owned())
 }
 
 /// A question to Linear, and what it answers under `data`.
@@ -159,13 +160,13 @@ fn graphql(service: &Service, query: &str, variables: &Value) -> Result<Value, S
 fn checked(key: &str) -> Result<&str, String> {
     let fits = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
     fits.then_some(key)
-        .ok_or_else(|| format!("{key}: not the key of an issue"))
+        .ok_or_else(|| trf("{}: not the key of an issue", &[key]))
 }
 
 fn text<'a>(value: &'a Value, what: &str) -> Result<&'a str, String> {
     value
         .as_str()
-        .ok_or_else(|| format!("the answer has no {what}"))
+        .ok_or_else(|| trf("the answer has no {}", &[what]))
 }
 
 /// The open issues of the user in one tracker.
@@ -187,7 +188,9 @@ fn open(tracker: Tracker, service: &Service) -> Result<Vec<Ticket>, String> {
             ask(service, "GET", &url, None)?["issues"].take()
         }
     };
-    let found = found.as_array().ok_or("the answer has no list of issues")?;
+    let found = found
+        .as_array()
+        .ok_or_else(|| tr("the answer has no list of issues"))?;
     Ok(found
         .iter()
         .filter_map(|issue| {
@@ -258,7 +261,9 @@ fn states_of(
             (ask(service, "GET", &url, None)?["transitions"].take(), "to")
         }
     };
-    let found = found.as_array().ok_or("the answer has no states")?;
+    let found = found
+        .as_array()
+        .ok_or_else(|| tr("the answer has no states"))?;
     Ok(found
         .iter()
         .filter_map(|state| {
@@ -287,7 +292,7 @@ pub fn change(tracker: Tracker, key: &str, change: Change, env: Env) -> Result<(
             .into_iter()
             .find(|(known, _)| known.eq_ignore_ascii_case(name))
             .map(|(_, id)| id)
-            .ok_or_else(|| format!("{key} cannot be moved to {name}"))
+            .ok_or_else(|| trf("{} cannot be moved to {}", &[key, name]))
     };
     match tracker {
         Tracker::Linear => {
@@ -318,7 +323,7 @@ pub fn change(tracker: Tracker, key: &str, change: Change, env: Env) -> Result<(
             let answer = graphql(&service, query, &variables)?;
             (answer[done]["success"] == true)
                 .then_some(())
-                .ok_or_else(|| "Linear did not make the change".to_owned())
+                .ok_or_else(|| tr("Linear did not make the change").to_owned())
         }
         Tracker::Jira => {
             let issue = format!("{}/rest/api/3/issue/{key}", service.base);

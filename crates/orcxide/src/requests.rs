@@ -1,5 +1,6 @@
 //! What the command line asks of the window that is open, over a socket in the runtime directory.
 
+use crate::i18n::tr;
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -28,7 +29,7 @@ pub fn listen(socket: &Path) -> std::io::Result<UnixListener> {
 
 /// Ask the window to show `file`.
 pub fn ask(socket: &Path, file: &Path) -> Result<(), String> {
-    let mut stream = UnixStream::connect(socket).map_err(|_| "no window is open".to_owned())?;
+    let mut stream = UnixStream::connect(socket).map_err(|_| tr("no window is open").to_owned())?;
     stream
         .write_all(file.as_os_str().as_encoded_bytes())
         .map_err(|error| error.to_string())

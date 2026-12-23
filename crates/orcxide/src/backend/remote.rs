@@ -1,5 +1,6 @@
 //! The connection of this process to the daemon.
 
+use crate::i18n::tr;
 use std::collections::HashMap;
 use std::io::{self, BufReader};
 use std::os::unix::net::UnixStream;
@@ -131,14 +132,14 @@ impl Client {
         {
             let mut waiting = locked(&self.waiting);
             if waiting.lost {
-                return Err(io::Error::other("the daemon is gone"));
+                return Err(io::Error::other(tr("the daemon is gone")));
             }
             waiting.requests.insert(request, pending(sender));
         }
         self.send(&message(request));
         answer
             .recv_timeout(patience)
-            .map_err(|_| io::Error::other("the daemon did not answer"))
+            .map_err(|_| io::Error::other(tr("the daemon did not answer")))
     }
 
     fn terminal(&self, size: Size, session: &Arc<OnceLock<SessionId>>) -> (Opened, Feeder) {

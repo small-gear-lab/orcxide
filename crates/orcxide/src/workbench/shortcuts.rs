@@ -1,5 +1,6 @@
 //! The shortcuts of the window: what they are unless the configuration says otherwise.
 
+use crate::i18n::trf;
 use std::collections::{BTreeMap, BTreeSet};
 
 use gpui_kit::*;
@@ -89,18 +90,26 @@ fn effective(chosen: &BTreeMap<String, String>) -> Vec<(&str, &str)> {
 pub fn check_keys(chosen: &BTreeMap<String, String>) -> Result<(), String> {
     for (name, keys) in chosen {
         if !DEFAULTS.iter().any(|(known, _)| known == name) {
-            return Err(format!("keybindings: there is no action {name:?}"));
+            return Err(trf(
+                "keybindings: there is no action {}",
+                &[&format!("{name:?}")],
+            ));
         }
         for (at, key) in keys.split_whitespace().enumerate() {
-            let stroke = Keystroke::parse_with_os(key, OperatingSystem::Linux)
-                .map_err(|_| format!("keybindings.{name}: {key:?} is not a key"))?;
+            let stroke = Keystroke::parse_with_os(key, OperatingSystem::Linux).map_err(|_| {
+                trf(
+                    "keybindings.{}: {} is not a key",
+                    &[name, &format!("{key:?}")],
+                )
+            })?;
             let held =
                 stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform;
             let function = stroke.key.len() > 1 && stroke.key.starts_with('f');
             // A key that types would be taken from the terminal.
             if at == 0 && !held && !function {
-                return Err(format!(
-                    "keybindings.{name}: {key:?} needs Ctrl, Alt or Super, as it would be typed otherwise"
+                return Err(trf(
+                    "keybindings.{}: {} needs Ctrl, Alt or Super, as it would be typed otherwise",
+                    &[name, &format!("{key:?}")],
                 ));
             }
         }
@@ -113,8 +122,9 @@ pub fn check_keys(chosen: &BTreeMap<String, String>) -> Result<(), String> {
             .map(|k| format!("{:?} {}", k.modifiers, k.key))
             .collect();
         if !taken.insert(strokes) {
-            return Err(format!(
-                "keybindings: {key:?} is bound twice, once to {name}"
+            return Err(trf(
+                "keybindings: {} is bound twice, once to {}",
+                &[&format!("{key:?}"), name],
             ));
         }
     }

@@ -1,7 +1,7 @@
 //! The text of the window in the language of the configuration. The English text is the key; what has no translation
 //! is shown as it is.
 
-use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -14,18 +14,38 @@ pub enum Language {
     Japanese,
 }
 
+// Texts are also made away from the thread that draws the window, so the language is one for the process. In a test
+// each thread has its own, so that a test that chooses a language leaves the others alone.
+#[cfg(not(test))]
+static JAPANESE_CHOSEN: AtomicBool = AtomicBool::new(false);
+#[cfg(test)]
 thread_local! {
-    // The window is drawn on one thread; a test that chooses a language leaves the others alone.
-    static CHOSEN: Cell<Language> = const { Cell::new(Language::English) };
+    static JAPANESE_CHOSEN: AtomicBool = const { AtomicBool::new(false) };
+}
+
+fn chosen() -> Language {
+    #[cfg(not(test))]
+    let japanese = JAPANESE_CHOSEN.load(Ordering::Relaxed);
+    #[cfg(test)]
+    let japanese = JAPANESE_CHOSEN.with(|chosen| chosen.load(Ordering::Relaxed));
+    if japanese {
+        Language::Japanese
+    } else {
+        Language::English
+    }
 }
 
 pub fn set_language(language: Language) {
-    CHOSEN.set(language);
+    let japanese = language == Language::Japanese;
+    #[cfg(not(test))]
+    JAPANESE_CHOSEN.store(japanese, Ordering::Relaxed);
+    #[cfg(test)]
+    JAPANESE_CHOSEN.with(|chosen| chosen.store(japanese, Ordering::Relaxed));
 }
 
 /// `text` in the chosen language.
 pub fn tr(text: &'static str) -> &'static str {
-    match CHOSEN.get() {
+    match chosen() {
         Language::English => text,
         Language::Japanese => JAPANESE
             .iter()
@@ -46,6 +66,153 @@ pub fn trf(template: &'static str, parts: &[&str]) -> String {
 }
 
 const JAPANESE: &[(&str, &str)] = &[
+    ("{} is not a status", "{} は状態の名前ではありません"),
+    (
+        "there is no home directory",
+        "ホームディレクトリがありません",
+    ),
+    (
+        "there is no directory for the daemon",
+        "デーモン用のディレクトリがありません",
+    ),
+    (
+        "the daemon could not be started: {}",
+        "デーモンを起動できませんでした: {}",
+    ),
+    (
+        "{} is not a schedule: give `minute hour day month weekday`",
+        "{} は予定の書式ではありません: `分 時 日 月 曜日` で指定してください",
+    ),
+    (
+        "remotes: {} is not a host",
+        "remotes: {} はホスト名ではありません",
+    ),
+    (
+        "remotes {}: the repository is an absolute path on that host",
+        "remotes {}: repository はそのホスト上の絶対パスで指定してください",
+    ),
+    (
+        "remotes {}: there is no port 0",
+        "remotes {}: ポート 0 は使えません",
+    ),
+    (
+        "{} is not empty: is it mounted already?",
+        "{} が空ではありません。すでにマウントされていませんか?",
+    ),
+    ("sshfs failed for {}", "{} の sshfs が失敗しました"),
+    (
+        "font.size must be between 4 and 200",
+        "font.size は 4 から 200 の間にしてください",
+    ),
+    (
+        "font.line_height must be between 0.8 and 3",
+        "font.line_height は 0.8 から 3 の間にしてください",
+    ),
+    (
+        "cleanup.idle_days must be at least 1",
+        "cleanup.idle_days は 1 以上にしてください",
+    ),
+    (
+        "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path",
+        "agents.accounts {}: agent は claude か codex、directory は絶対パスにしてください",
+    ),
+    (
+        "agents.settings.{}: there is no such agent",
+        "agents.settings.{}: そのエージェントはありません",
+    ),
+    (
+        "A PDF is shown with pdftoppm of poppler-utils, which is not installed",
+        "PDF の表示には poppler-utils の pdftoppm が必要ですが、入っていません",
+    ),
+    (
+        "Sound and video are shown with ffmpeg, which is not installed",
+        "音声と動画の表示には ffmpeg が必要ですが、入っていません",
+    ),
+    (
+        "A diagram is drawn with mmdc of mermaid-cli, which is not installed",
+        "図の描画には mermaid-cli の mmdc が必要ですが、入っていません",
+    ),
+    ("no window is open", "開いているウィンドウがありません"),
+    ("the daemon is gone", "デーモンがいなくなりました"),
+    ("the daemon did not answer", "デーモンが応答しませんでした"),
+    (
+        "{}: the trackers are linear and jira",
+        "{}: トラッカーは linear か jira です",
+    ),
+    ("the answer is not JSON", "応答が JSON ではありません"),
+    (
+        "{}: not the key of an issue",
+        "{} は Issue のキーではありません",
+    ),
+    ("the answer has no {}", "応答に {} がありません"),
+    (
+        "the answer has no list of issues",
+        "応答に Issue の一覧がありません",
+    ),
+    ("the answer has no states", "応答に状態がありません"),
+    ("{} cannot be moved to {}", "{} は {} に移せません"),
+    (
+        "Linear did not make the change",
+        "Linear が変更を行いませんでした",
+    ),
+    (
+        "the address of origin names no repository",
+        "origin のアドレスからリポジトリが分かりません",
+    ),
+    (
+        "a token or an address has a control character",
+        "トークンかアドレスに制御文字があります",
+    ),
+    ("of this repository", "このリポジトリのもの"),
+    ("asks for input", "入力を待っています"),
+    ("is done", "完了しました"),
+    ("working", "作業中"),
+    ("done", "完了"),
+    ("running", "実行中"),
+    (
+        "too large to be edited here ({} bytes)",
+        "大きすぎてここでは編集できません({} バイト)",
+    ),
+    ("not a text in UTF-8", "UTF-8 のテキストではありません"),
+    ("not a text", "テキストではありません"),
+    ("{} is not installed", "{} は入っていません"),
+    (
+        "there is no agent in this tab",
+        "このタブにエージェントはいません",
+    ),
+    ("{} is not a table", "{} はテーブルではありません"),
+    (
+        "keybindings: there is no action {}",
+        "keybindings: {} という操作はありません",
+    ),
+    (
+        "keybindings.{}: {} is not a key",
+        "keybindings.{}: {} はキーではありません",
+    ),
+    (
+        "keybindings.{}: {} needs Ctrl, Alt or Super, as it would be typed otherwise",
+        "keybindings.{}: {} はそのままだと文字入力になるため、Ctrl・Alt・Super のいずれかが必要です",
+    ),
+    (
+        "keybindings: {} is bound twice, once to {}",
+        "keybindings: {} が重複しています。片方は {} です",
+    ),
+    (
+        "neither claude nor codex is installed: set drafts.command",
+        "claude も codex も入っていません。drafts.command を設定してください",
+    ),
+    ("{} gave no draft: {}", "{} が下書きを返しませんでした: {}"),
+    ("just now", "たった今"),
+    ("{} h idle", "{} 時間放置"),
+    ("{} d idle", "{} 日放置"),
+    ("unknown", "不明"),
+    ("uncommitted changes", "未コミットの変更あり"),
+    ("{} commits not merged", "未マージのコミット {} 件"),
+    ("No match", "一致なし"),
+    (
+        "set external_editor in the settings first",
+        "先に設定で external_editor を指定してください",
+    ),
     (
         "The language of the window: en or ja",
         "画面の言語: en または ja",
@@ -369,6 +536,113 @@ mod tests {
         }
         assert!(asked > 60, "{asked}");
     }
+
+    /// The literals of a source file that read as words for a person: two words of letters with a space.
+    fn prose(source: &str) -> Vec<String> {
+        let code = source.split("#[cfg(test)]").next().unwrap_or_default();
+        let mut found = Vec::new();
+        for line in code
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+        {
+            // What is said by a failed expectation or on standard error is for whoever reads a log.
+            if ["expect(", "eprintln!(", "assert"]
+                .iter()
+                .any(|call| line.contains(call))
+            {
+                continue;
+            }
+            let mut characters = line.chars();
+            while let Some(c) = characters.next() {
+                if c != '"' {
+                    continue;
+                }
+                let mut text = String::new();
+                while let Some(c) = characters.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => text.extend(
+                            characters
+                                .next()
+                                .map(|escaped| ['\\', escaped])
+                                .into_iter()
+                                .flatten(),
+                        ),
+                        _ => text.push(c),
+                    }
+                }
+                let word =
+                    |word: &str| word.len() > 1 && word.chars().all(|c| c.is_ascii_alphabetic());
+                let words: Vec<&str> = text.split(' ').collect();
+                if words.windows(2).any(|pair| word(pair[0]) && word(pair[1])) {
+                    found.push(text);
+                }
+            }
+        }
+        found
+    }
+
+    /// The window shows what these files say; the command line and the daemon stay English.
+    #[test]
+    fn what_the_window_says_has_a_translation() {
+        const ELSEWHERE: [&str; 5] = ["cli", "i18n.rs", "mcp.rs", "daemon.rs", "main.rs"];
+        let mut directories = vec![std::path::PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src"
+        ))];
+        let mut missing = Vec::new();
+        while let Some(directory) = directories.pop() {
+            for entry in std::fs::read_dir(directory).expect("sources").flatten() {
+                let path = entry.path();
+                let name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or_default();
+                if ELSEWHERE
+                    .iter()
+                    .any(|other| name == *other || name == format!("{other}.rs"))
+                    || name == "tests.rs"
+                {
+                    continue;
+                }
+                if path.is_dir() {
+                    directories.push(path);
+                    continue;
+                }
+                for text in prose(&std::fs::read_to_string(&path).expect("source")) {
+                    let known = JAPANESE.iter().any(|(english, _)| {
+                        english.replace('\n', "\\n").replace('"', "\\\"") == text
+                    });
+                    if !known && !NOT_SHOWN.iter().any(|start| text.starts_with(start)) {
+                        missing.push(format!("{name}: {text}"));
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "{}", missing.join("\n"));
+    }
+
+    /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
+    const NOT_SHOWN: &[&str] = &[
+        // Sent to an agent or a program.
+        "[Request interrupted",
+        "Please address these notes",
+        "Read {} and address",
+        "What stands against",
+        "this pull request",
+        "\\n(Comments of people",
+        "Write a git commit message",
+        "Write a pull request title",
+        "query($id",
+        "git -C {}",
+        "; code=$?",
+        " hook exited",
+        "--why=",
+        "404 Not Found",
+        // Names of fonts.
+        "Symbols Nerd Font",
+        "Noto Color Emoji",
+    ];
 
     #[test]
     fn a_template_keeps_the_order_of_its_parts() {

@@ -65,7 +65,7 @@ impl Workbench {
         let rows = self.skills.found.iter().enumerate().map(|(index, skill)| {
             let file = skill.path.join("SKILL.md");
             let whose = if skill.of_project {
-                "of this repository"
+                tr("of this repository")
             } else {
                 "yours"
             };

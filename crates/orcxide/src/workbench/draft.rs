@@ -1,6 +1,6 @@
 //! Drafts of commit messages and pull requests, written by an agent that is asked once, without a terminal.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -43,7 +43,7 @@ fn request(directory: &Path, draft: Draft, recipes: &[Option<&Recipes>]) -> Resu
 fn ask(command: &[String], directory: &Path, request: &str) -> Result<String, String> {
     let (program, arguments) = command
         .split_first()
-        .ok_or("neither claude nor codex is installed: set drafts.command")?;
+        .ok_or_else(|| tr("neither claude nor codex is installed: set drafts.command"))?;
     let failed = |error: std::io::Error| format!("{program}: {error}");
     let mut child = Command::new(program)
         .args(arguments)
@@ -66,7 +66,7 @@ fn ask(command: &[String], directory: &Path, request: &str) -> Result<String, St
     let answer = String::from_utf8_lossy(&done.stdout).trim().to_owned();
     if !done.status.success() || answer.is_empty() {
         let said = String::from_utf8_lossy(&done.stderr);
-        return Err(format!("{program} gave no draft: {}", said.trim()));
+        return Err(trf("{} gave no draft: {}", &[program, said.trim()]));
     }
     Ok(answer)
 }

@@ -7,6 +7,7 @@
 //! src/main/azure-devops/ (client.ts, azure-devops-api-request.ts, repository-ref.ts).
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
+use crate::i18n::tr;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
@@ -73,7 +74,7 @@ pub(super) fn basic(user: &str, secret: &str) -> String {
 
 fn bitbucket(path: &[&str], env: Env) -> Result<Question, String> {
     let [.., workspace, name] = path else {
-        return Err("the address of origin names no repository".to_owned());
+        return Err(tr("the address of origin names no repository").to_owned());
     };
     let authorization = if let Some(token) = env("ORCXIDE_BITBUCKET_ACCESS_TOKEN") {
         format!("Bearer {token}")
@@ -97,7 +98,7 @@ fn bitbucket(path: &[&str], env: Env) -> Result<Question, String> {
 
 fn gitea(path: &[&str], env: Env) -> Result<Question, String> {
     let [.., owner, name] = path else {
-        return Err("the address of origin names no repository".to_owned());
+        return Err(tr("the address of origin names no repository").to_owned());
     };
     let base = env("ORCXIDE_GITEA_URL").unwrap_or_default();
     let base = base.trim_end_matches('/').trim_end_matches("/api/v1");
@@ -145,7 +146,7 @@ fn azure_repository(host: &str, path: &[&str], env: Env) -> Option<(String, Stri
 
 fn azure(host: &str, path: &[&str], env: Env) -> Result<Question, String> {
     let (base, name) = azure_repository(host, path, env)
-        .ok_or_else(|| "the address of origin names no repository".to_owned())?;
+        .ok_or_else(|| tr("the address of origin names no repository").to_owned())?;
     let authorization = if let Some(token) = env("ORCXIDE_AZURE_DEVOPS_ACCESS_TOKEN") {
         format!("Bearer {token}")
     } else {
@@ -182,7 +183,7 @@ fn question(address: &str, env: Env) -> Option<(Forge, Result<Question, String>)
 /// `value` inside quotes of a configuration of `curl`.
 pub(super) fn quoted(value: &str) -> Result<String, String> {
     if value.chars().any(char::is_control) {
-        return Err("a token or an address has a control character".to_owned());
+        return Err(tr("a token or an address has a control character").to_owned());
     }
     Ok(value.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -220,7 +221,7 @@ fn ask(question: &Question) -> Result<Value, String> {
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
     }
-    serde_json::from_slice(&output.stdout).map_err(|_| "the answer is not JSON".to_owned())
+    serde_json::from_slice(&output.stdout).map_err(|_| tr("the answer is not JSON").to_owned())
 }
 
 fn read(forge: Forge, question: &Question, answer: &Value) -> Vec<Item> {

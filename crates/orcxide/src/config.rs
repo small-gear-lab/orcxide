@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::i18n::Language;
+use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use orcxide_core::{AGENTS, Permissions};
@@ -341,15 +341,15 @@ impl Config {
     fn checked(self) -> Result<Self, String> {
         let config = self;
         if !(4.0..=200.0).contains(&config.font.size) {
-            return Err("font.size must be between 4 and 200".to_owned());
+            return Err(tr("font.size must be between 4 and 200").to_owned());
         }
         if !(0.8..=3.0).contains(&config.font.line_height) {
-            return Err("font.line_height must be between 0.8 and 3".to_owned());
+            return Err(tr("font.line_height must be between 0.8 and 3").to_owned());
         }
         let repositories = config.cleanup.repositories.values();
         if config.cleanup.idle_days == 0 || repositories.filter_map(|r| r.idle_days).any(|d| d == 0)
         {
-            return Err("cleanup.idle_days must be at least 1".to_owned());
+            return Err(tr("cleanup.idle_days must be at least 1").to_owned());
         }
         config
             .agents
@@ -362,9 +362,9 @@ impl Config {
         if let Some(bad) = accounts.iter().find(|a| {
             Account::variable(&a.agent).is_none() || a.name.is_empty() || !a.directory.is_absolute()
         }) {
-            return Err(format!(
-                "agents.accounts {:?}: the agent is claude or codex, and the directory is an absolute path",
-                bad.name
+            return Err(trf(
+                "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path",
+                &[&format!("{:?}", bad.name)],
             ));
         }
         if config.agents.custom.iter().any(|a| a.command.is_empty()) {
@@ -376,7 +376,10 @@ impl Config {
             .keys()
             .find(|id| AGENTS.iter().all(|agent| agent.id != *id))
         {
-            return Err(format!("agents.settings.{unknown}: there is no such agent"));
+            return Err(trf(
+                "agents.settings.{}: there is no such agent",
+                &[unknown],
+            ));
         }
         Ok(config)
     }

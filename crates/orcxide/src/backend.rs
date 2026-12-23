@@ -2,6 +2,7 @@
 
 mod remote;
 
+use crate::i18n::{tr, trf};
 use std::io;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -72,7 +73,7 @@ impl Repositories {
         match self {
             Self::Local(projects) => projects
                 .as_ref()
-                .ok_or("there is no home directory")?
+                .ok_or_else(|| tr("there is no home directory"))?
                 .hooks(&repository, &path)
                 .map_err(|error| error.to_string()),
             Self::Daemon(client) => client.hooks(repository, path),
@@ -83,7 +84,9 @@ impl Repositories {
     pub fn change(&self, change: Change) -> Result<PathBuf, String> {
         match self {
             Self::Local(projects) => {
-                let projects = projects.as_ref().ok_or("there is no home directory")?;
+                let projects = projects
+                    .as_ref()
+                    .ok_or_else(|| tr("there is no home directory"))?;
                 match change {
                     Change::Add(directory) => projects.add(&directory).map(|r| r.path),
                     Change::Details { path, details } => {
@@ -170,12 +173,14 @@ impl Backend {
 
     /// The daemon, started when none runs.
     pub fn daemon() -> Result<Client, String> {
-        let directory = runtime_directory().ok_or("there is no directory for the daemon")?;
+        let directory =
+            runtime_directory().ok_or_else(|| tr("there is no directory for the daemon"))?;
         match Client::connect(&directory) {
             Err(ConnectError::Absent(_)) => {}
             other => return other.map_err(|error| error.to_string()),
         }
-        start(&directory).map_err(|error| format!("the daemon could not be started: {error}"))?;
+        start(&directory)
+            .map_err(|error| trf("the daemon could not be started: {}", &[&error.to_string()]))?;
         let deadline = Instant::now() + START;
         loop {
             match Client::connect(&directory) {

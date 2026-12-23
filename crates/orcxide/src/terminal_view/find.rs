@@ -1,5 +1,6 @@
 //! The search field over the terminal: Enter goes to older matches, Shift+Enter to newer ones, Escape closes it.
 
+use crate::i18n::tr;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use orcxide_terminal::Towards;
@@ -69,7 +70,7 @@ impl TerminalView {
                     }
                 }))
                 .child(div().w_64().child(Input::new(&find.input)))
-                .children(find.missed.then_some("No match")),
+                .children(find.missed.then(|| tr("No match"))),
         )
     }
 }

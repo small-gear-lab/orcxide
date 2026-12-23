@@ -101,12 +101,15 @@ fn has_preview(kind: &str) -> bool {
 fn read_text(path: &Path) -> Result<String, String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > LARGEST {
-        return Err(format!("too large to be edited here ({size} bytes)"));
+        return Err(trf(
+            "too large to be edited here ({} bytes)",
+            &[&size.to_string()],
+        ));
     }
     let text = fs::read(path).map_err(|e| e.to_string())?;
-    let text = String::from_utf8(text).map_err(|_| "not a text in UTF-8".to_owned())?;
+    let text = String::from_utf8(text).map_err(|_| tr("not a text in UTF-8").to_owned())?;
     if text.contains('\0') {
-        return Err("not a text".to_owned());
+        return Err(tr("not a text").to_owned());
     }
     Ok(text)
 }

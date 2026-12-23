@@ -41,7 +41,7 @@ impl Workbench {
             .and_then(|tab| Some((tab.active, tab.agent.clone()?, tab.status_file.clone()?)))
         else {
             self.sidebar
-                .report("there is no agent in this tab".to_owned());
+                .report(tr("there is no agent in this tab").to_owned());
             cx.notify();
             return;
         };

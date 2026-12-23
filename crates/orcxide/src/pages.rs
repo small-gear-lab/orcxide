@@ -1,6 +1,7 @@
 //! Files that are shown as pictures, which other programs make when they are installed: the pages of a PDF by
 //! `pdftoppm` of poppler, stills of a video and the wave of a sound by `ffmpeg`, a Mermaid diagram by `mmdc`.
 
+use crate::i18n::tr;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -111,7 +112,7 @@ pub fn render(
         .stdin(Stdio::null())
         .output()
         .map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => what.missing().to_owned(),
+            std::io::ErrorKind::NotFound => tr(what.missing()).to_owned(),
             _ => error.to_string(),
         })?;
     if !output.status.success() {

@@ -125,7 +125,7 @@ impl Workbench {
             keyed("opencode").filter(|l| agent == "opencode2" && crate::opencode::is_2(&l.program))
         });
         let Some(mut launch) = found.cloned() else {
-            self.sidebar.report(format!("{agent} is not installed"));
+            self.sidebar.report(trf("{} is not installed", &[agent]));
             cx.notify();
             return false;
         };

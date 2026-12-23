@@ -656,7 +656,7 @@ impl Workbench {
         };
         let Some((program, arguments)) = self.external_editor.split_first() else {
             self.sidebar
-                .report("set external_editor in the settings first".to_owned());
+                .report(tr("set external_editor in the settings first").to_owned());
             cx.notify();
             return;
         };

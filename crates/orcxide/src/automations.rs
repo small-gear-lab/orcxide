@@ -3,6 +3,7 @@
 //! The definitions are written by the command line, the runs by whoever starts them: the daemon on time, or the
 //! command line when asked. Each has a file of its own.
 
+use crate::i18n::trf;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
 use std::io;
@@ -41,7 +42,12 @@ const RANGES: [(u32, u32); 5] = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)];
 impl Schedule {
     pub fn parse(text: &str) -> Result<Self, String> {
         let words: Vec<&str> = text.split_whitespace().collect();
-        let bad = || format!("{text:?} is not a schedule: give `minute hour day month weekday`");
+        let bad = || {
+            trf(
+                "{} is not a schedule: give `minute hour day month weekday`",
+                &[&format!("{text:?}")],
+            )
+        };
         if words.len() != RANGES.len() {
             return Err(bad());
         }

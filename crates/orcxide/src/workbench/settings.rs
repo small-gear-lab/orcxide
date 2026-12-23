@@ -1,6 +1,6 @@
 //! The settings that can be changed in the window, found by typing.
 
-use crate::i18n::{Language, set_language, tr};
+use crate::i18n::{Language, set_language, tr, trf};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -239,7 +239,7 @@ fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), St
                 .or_insert_with(|| Item::Table(Table::new()));
             let found = found
                 .as_table_like_mut()
-                .ok_or_else(|| format!("{table} is not a table"))?;
+                .ok_or_else(|| trf("{} is not a table", &[table]))?;
             (found, key)
         }
         None => (

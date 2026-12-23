@@ -1,5 +1,6 @@
 //! Repositories on hosts that are reached with `ssh`: their worktrees, shells in them, and forwarded ports.
 
+use crate::i18n::trf;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -24,17 +25,20 @@ impl Remote {
     pub fn check(&self) -> Result<(), String> {
         let plain = |text: &str| !text.is_empty() && !text.chars().any(char::is_control);
         if !plain(&self.host) || self.host.starts_with('-') {
-            return Err(format!("remotes: {:?} is not a host", self.host));
+            return Err(trf(
+                "remotes: {} is not a host",
+                &[&format!("{:?}", self.host)],
+            ));
         }
         let repository = self.repository.to_str().filter(|path| plain(path));
         if repository.is_none() || !self.repository.is_absolute() {
-            return Err(format!(
+            return Err(trf(
                 "remotes {}: the repository is an absolute path on that host",
-                self.host
+                &[&self.host],
             ));
         }
         if self.forward.contains(&0) {
-            return Err(format!("remotes {}: there is no port 0", self.host));
+            return Err(trf("remotes {}: there is no port 0", &[&self.host]));
         }
         Ok(())
     }
@@ -90,9 +94,9 @@ impl Remote {
         std::fs::create_dir_all(&point).map_err(failed)?;
         // Something there would be hidden by the mount.
         if std::fs::read_dir(&point).map_err(failed)?.next().is_some() {
-            return Err(format!(
+            return Err(trf(
                 "{} is not empty: is it mounted already?",
-                point.display()
+                &[&point.display().to_string()],
             ));
         }
         let status = Command::new(sshfs)
@@ -105,7 +109,7 @@ impl Remote {
             .status()
             .map_err(|error| format!("sshfs: {error}"))?;
         if !status.success() {
-            return Err(format!("sshfs failed for {}", self.host));
+            return Err(trf("sshfs failed for {}", &[&self.host]));
         }
         Ok(point)
     }

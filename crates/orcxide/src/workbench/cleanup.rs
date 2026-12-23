@@ -43,22 +43,22 @@ pub(super) struct Cleanup {
 
 fn age(seconds: u64) -> String {
     match seconds {
-        0..3600 => "just now".to_owned(),
-        3600..86_400 => format!("{} h idle", seconds / 3600),
-        _ => format!("{} d idle", seconds / 86_400),
+        0..3600 => tr("just now").to_owned(),
+        3600..86_400 => trf("{} h idle", &[&(seconds / 3600).to_string()]),
+        _ => trf("{} d idle", &[&(seconds / 86_400).to_string()]),
     }
 }
 
 fn summary(state: Option<State>) -> String {
     let Some(state) = state else {
-        return "unknown".to_owned();
+        return tr("unknown").to_owned();
     };
     let mut parts = vec![age(state.idle_seconds)];
     if state.changed {
-        parts.push("uncommitted changes".to_owned());
+        parts.push(tr("uncommitted changes").to_owned());
     }
     if state.ahead > 0 {
-        parts.push(format!("{} commits not merged", state.ahead));
+        parts.push(trf("{} commits not merged", &[&state.ahead.to_string()]));
     }
     parts.join(" · ")
 }

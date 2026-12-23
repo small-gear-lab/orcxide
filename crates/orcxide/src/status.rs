@@ -1,5 +1,6 @@
 //! What an agent is doing, as its hooks and its end tell it, through one small file for each.
 
+use crate::i18n::trf;
 use std::fs;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -42,7 +43,10 @@ impl Status {
 pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
     let text = words.join(" ");
     if Status::parse(&text).is_none() {
-        return Err(io::Error::other(format!("{text:?} is not a status")));
+        return Err(io::Error::other(trf(
+            "{} is not a status",
+            &[&format!("{text:?}")],
+        )));
     }
     let beside = file.with_extension("new");
     fs::write(&beside, text)?;
