@@ -250,7 +250,7 @@ impl Workbench {
         let url = item.url.clone();
         let number = item.number;
         let kind = match item.kind {
-            Kind::Pull => "PR",
+            Kind::Pull | Kind::Review => "PR",
             Kind::Issue => "Issue",
             Kind::Run => tr("Run"),
             Kind::MergeRequest => "MR",
@@ -293,7 +293,7 @@ impl Workbench {
                 button(("task-open", index), tr("Open"))
                     .on_click(move |_, _, cx| cx.open_url(&url)),
             )
-            .children((item.kind != Kind::Run).then(|| {
+            .children((!matches!(item.kind, Kind::Run | Kind::Review)).then(|| {
                 button(("task-work", index), tr("Workspace")).on_click(
                     cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
                 )

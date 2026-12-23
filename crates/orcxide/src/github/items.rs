@@ -6,6 +6,8 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
+use super::forges;
+
 /// How the checks of a pull request are, the worst of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Checks {
@@ -52,12 +54,14 @@ pub enum Kind {
     Run,
     /// A merge request of GitLab.
     MergeRequest,
+    /// A pull request of Bitbucket, Gitea or Azure DevOps, which is only listed.
+    Review,
 }
 
 impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Pull => "pr",
+            Self::Pull | Self::Review => "pr",
             Self::Issue => "issue",
             Self::Run => "run",
             Self::MergeRequest => "mr",
@@ -164,8 +168,13 @@ pub fn list(directory: &Path) -> Result<Vec<Item>, String> {
         .current_dir(directory)
         .output()
         .map_err(|error| format!("git: {error}"))?;
-    if is_gitlab(String::from_utf8_lossy(&origin.stdout).trim()) {
+    let origin = String::from_utf8_lossy(&origin.stdout);
+    if is_gitlab(origin.trim()) {
         return list_gitlab(directory);
+    }
+    let env = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
+    if let Some(reviews) = forges::list(origin.trim(), &env) {
+        return reviews;
     }
     let fields = "number,title,url,statusCheckRollup";
     let pulls = gh(

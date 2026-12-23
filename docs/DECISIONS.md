@@ -110,3 +110,10 @@ this replaces the "Wayland only" of D1.
 A repository on a host is put on this machine with `sshfs`, so that the parts that read files and run git work on it
 without a second implementation; shells and agents run on the host with `ssh`. Nothing of orcxide is installed there.
 git over the mount is slow for large repositories, and worktrees made on the host are not listed from the mount.
+
+## D16: tokens of hosts come from the environment
+
+For services with no command line client to borrow a sign-in from, orcxide reads a token from an environment variable
+and stores nothing: no file of its own, no keyring. HTTP requests are made with `curl`, which gets the token on its
+standard input, and a token is sent only to the official host or to the host whose address the user put in the
+environment, never to one found in a repository alone.

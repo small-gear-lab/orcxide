@@ -279,6 +279,17 @@ application menu. Running it from a newer build updates it, and `orcxide app uni
 Ctrl+, lists the settings that can be changed in the window; typing finds one, and a press gives it the next value. It is
 written to the configuration file, whose comments stay. The rest is edited in the file from there.
 
+## Bitbucket, Gitea and Azure DevOps
+
+`orcxide github list` and Ctrl+Shift+U also list the open pull requests of a repository whose `origin` is on one of
+these. A token is read from the environment (of the window, or of the shell) and stored nowhere; `curl` is needed.
+
+| Forge | Variables |
+| --- | --- |
+| Bitbucket | `ORCXIDE_BITBUCKET_ACCESS_TOKEN`, or `ORCXIDE_BITBUCKET_EMAIL` and `ORCXIDE_BITBUCKET_API_TOKEN` |
+| Gitea | `ORCXIDE_GITEA_URL` (the address of the server) and `ORCXIDE_GITEA_TOKEN` |
+| Azure DevOps | `ORCXIDE_AZURE_DEVOPS_TOKEN` (or `..._ACCESS_TOKEN`); `ORCXIDE_AZURE_DEVOPS_URL` for a server of your own |
+
 ## Language
 
 `language = "ja"` shows the text of the window in Japanese; `"en"` is the default. What programs, git and the hosts say
