@@ -74,9 +74,42 @@ pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
     }
 }
 
-/// The settings that make Claude Code report through `program`; they add to the settings of the user.
-pub fn claude_settings(program: &str) -> String {
-    let quoted = format!("'{}'", program.replace('\'', r"'\''"));
+/// Where the limits an agent told of are kept, beside its status.
+pub fn limits_file(file: &Path) -> PathBuf {
+    file.with_extension("limits")
+}
+
+/// Keep the limits from what Claude Code gives its status line.
+pub fn report_limits(file: &Path, input: &str) -> io::Result<()> {
+    let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    value.get("rate_limits").map_or(Ok(()), |limits| {
+        fs::write(limits_file(file), limits.to_string())
+    })
+}
+
+/// The status line of the user: that of the nearest of these settings files that has one.
+pub fn status_line(files: &[PathBuf]) -> Option<serde_json::Value> {
+    files.iter().find_map(|file| {
+        let text = fs::read_to_string(file).ok()?;
+        let settings: serde_json::Value = serde_json::from_str(&text).ok()?;
+        settings.get("statusLine").cloned()
+    })
+}
+
+fn quote(word: &str) -> String {
+    format!("'{}'", word.replace('\'', r"'\''"))
+}
+
+/// The settings that make Claude Code report through `program`; they add to the settings of the user. The status line
+/// of the user, when there is one, is shown as before: it is run by ours, which only looks at what it is given.
+pub fn claude_settings(program: &str, status_line: Option<serde_json::Value>) -> String {
+    let quoted = quote(program);
+    let mut line = status_line.unwrap_or_else(|| serde_json::json!({ "type": "command" }));
+    let theirs = line
+        .get("command")
+        .and_then(serde_json::Value::as_str)
+        .map_or_default(|command| format!(" {}", quote(command)));
+    line["command"] = format!("{quoted} hook statusline{theirs}").into();
     let hook = |state: &str, matcher: &str| {
         serde_json::json!([{
             "matcher": matcher,
@@ -84,6 +117,7 @@ pub fn claude_settings(program: &str) -> String {
         }])
     };
     serde_json::json!({
+        "statusLine": line,
         "hooks": {
             "UserPromptSubmit": hook("working", ""),
             "PreToolUse": hook("working", "*"),
@@ -125,8 +159,20 @@ mod tests {
     }
 
     #[test]
+    fn the_status_line_of_the_user_is_kept() {
+        let theirs = serde_json::json!({"type": "command", "command": "mine -a", "padding": 0});
+        let settings: serde_json::Value =
+            serde_json::from_str(&claude_settings("o", Some(theirs))).expect("json");
+        assert_eq!(
+            settings["statusLine"]["command"],
+            "'o' hook statusline 'mine -a'"
+        );
+        assert_eq!(settings["statusLine"]["padding"], 0);
+    }
+
+    #[test]
     fn a_program_with_a_quote_in_its_path_stays_one_word() {
-        let settings = claude_settings("/a'b/orcxide");
+        let settings = claude_settings("/a'b/orcxide", None);
         assert!(
             settings.contains(r"'/a'\\''b/orcxide' hook waiting"),
             "{settings}"

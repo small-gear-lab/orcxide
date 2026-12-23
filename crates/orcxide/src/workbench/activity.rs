@@ -1,8 +1,11 @@
 //! What every agent is doing, in one list.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
+use orcxide_core::{Limit, codex_limits};
 
 use super::{Overlay, Workbench};
 use crate::status::Status;
@@ -25,6 +28,40 @@ const fn said(status: Status) -> &'static str {
         Status::Done => "done",
         Status::Running => "running",
     }
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// Days, hours or minutes, in the two largest that are not nothing.
+fn duration(seconds: u64) -> String {
+    let (days, hours, minutes) = (seconds / 86400, seconds / 3600 % 24, seconds / 60 % 60);
+    match (days, hours) {
+        (0, 0) => format!("{minutes}m"),
+        (0, _) => format!("{hours}h {minutes}m"),
+        _ => format!("{days}d {hours}h"),
+    }
+}
+
+/// A line for each window of each account. A window that has started again since it was told of is unused.
+fn limit_lines(limits: &BTreeMap<String, Vec<Limit>>, now: u64) -> impl Iterator<Item = String> {
+    limits.iter().flat_map(move |(key, limits)| {
+        limits.iter().map(move |limit| {
+            let window = duration(limit.minutes * 60);
+            match limit.resets {
+                Some(at) if at <= now => format!("{key} {window}: started again"),
+                Some(at) => format!(
+                    "{key} {window}: {:.0}% used, resets in {}",
+                    limit.used_percent,
+                    duration(at - now)
+                ),
+                None => format!("{key} {window}: {:.0}% used", limit.used_percent),
+            }
+        })
+    })
 }
 
 impl Workbench {
@@ -70,6 +107,34 @@ impl Workbench {
         self.show_tab(entry.tab, window, cx);
     }
 
+    /// Codex writes its limits into its sessions, which are read when the list is opened.
+    pub(super) fn read_codex_limits(&self, window: &Window, cx: &Context<Self>) {
+        let places: Vec<(String, PathBuf)> = self
+            .session_places()
+            .into_iter()
+            .map(|(account, roots)| {
+                let key =
+                    account.map_or_else(|| "codex".to_owned(), |name| format!("codex:{name}"));
+                (key, roots.codex)
+            })
+            .collect();
+        let reading = cx.background_spawn(async move {
+            places
+                .into_iter()
+                .map(|(key, codex)| (key, codex_limits(&codex)))
+                .filter(|(_, limits)| !limits.is_empty())
+                .collect::<Vec<_>>()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = reading.await;
+            let _ = this.update(cx, |this, cx| {
+                this.limits.extend(found);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(super) fn activity(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         debug_assert_eq!(self.overlay, Some(Overlay::Activity));
         let rows: Vec<AnyElement> = self
@@ -111,5 +176,34 @@ impl Workbench {
             .children(
                 sleeping.map(|asleep| div().opacity(0.5).child(format!("zz {}", asleep.name))),
             )
+            .children(
+                (!self.limits.is_empty())
+                    .then(|| div().mt_3().font_weight(FontWeight::BOLD).child("Limits")),
+            )
+            .children(limit_lines(&self.limits, now()).map(|line| div().child(line)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BTreeMap, Limit, limit_lines};
+
+    #[test]
+    fn limits_are_said_with_the_time_left() {
+        let limit = |resets| Limit {
+            minutes: 300,
+            used_percent: 40.4,
+            resets,
+        };
+        let limits =
+            BTreeMap::from([("claude".to_owned(), vec![limit(Some(7300)), limit(Some(5))])]);
+        let lines: Vec<String> = limit_lines(&limits, 100).collect();
+        assert_eq!(
+            lines,
+            [
+                "claude 5h 0m: 40% used, resets in 2h 0m",
+                "claude 5h 0m: started again"
+            ]
+        );
     }
 }
