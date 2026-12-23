@@ -22,7 +22,7 @@ pub struct Places {
 }
 
 impl Places {
-    /// `$ORCXIDE_DATA_DIR`, else `$XDG_DATA_HOME/orcxide`, else `~/.local/share/orcxide`; worktrees under
+    /// `$ORCXIDE_DATA_DIR`, else `$XDG_DATA_HOME/orcxide`, else `~/.local/share/orcxide`, the last two under `profiles/$ORCXIDE_PROFILE` when one is chosen; worktrees under
     /// `~/orcxide/workspaces`.
     #[must_use]
     pub fn of_user() -> Option<Self> {
@@ -32,9 +32,21 @@ impl Places {
                 .filter(|path| path.is_absolute())
         };
         let home = variable("HOME")?;
-        let data = variable("ORCXIDE_DATA_DIR")
-            .or_else(|| variable("XDG_DATA_HOME").map(|path| path.join("orcxide")))
-            .unwrap_or_else(|| home.join(".local/share/orcxide"));
+        // As `orcxide_protocol::profile_part`: a name that would lead elsewhere gives no place at all.
+        let chosen = std::env::var_os("ORCXIDE_PROFILE").unwrap_or_default();
+        let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+        let name = chosen.to_str().filter(|name| name.chars().all(plain))?;
+        let data = variable("ORCXIDE_DATA_DIR").unwrap_or_else(|| {
+            let usual = variable("XDG_DATA_HOME").map_or_else(
+                || home.join(".local/share/orcxide"),
+                |path| path.join("orcxide"),
+            );
+            if name.is_empty() {
+                usual
+            } else {
+                usual.join("profiles").join(name)
+            }
+        });
         Some(Self {
             registry: data.join("registry.json"),
             worktrees: home.join("orcxide/workspaces"),

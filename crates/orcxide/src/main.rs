@@ -102,7 +102,18 @@ fn command(words: &[String]) -> ExitCode {
     }
 }
 
+/// Falling back to the usual profile would mix what was to be kept apart.
+fn refused_profile() -> Option<ExitCode> {
+    orcxide_protocol::profile().is_none().then(|| {
+        eprintln!("orcxide: ORCXIDE_PROFILE is a name of letters, digits, - and _");
+        ExitCode::FAILURE
+    })
+}
+
 fn main() -> ExitCode {
+    if let Some(refused) = refused_profile() {
+        return refused;
+    }
     let mut arguments = std::env::args().skip(1).peekable();
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
@@ -173,15 +184,7 @@ fn main() -> ExitCode {
                 }
             })
             .detach();
-            let window_options = WindowOptions {
-                app_id: Some("orcxide".to_owned()),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("orcxide".into()),
-                    ..TitlebarOptions::default()
-                }),
-                ..WindowOptions::default()
-            };
-            gpui_kit::open_window(window_options, cx, move |window, cx| {
+            gpui_kit::open_window(window_options(), cx, move |window, cx| {
                 let log =
                     Places::of_user().map(|places| places.registry.with_file_name("cleanup.log"));
                 if config.theme == ThemeChoice::System {
@@ -227,4 +230,15 @@ fn apply(
         user,
         managed: config::MANAGED.into(),
     }));
+}
+
+fn window_options() -> WindowOptions {
+    WindowOptions {
+        app_id: Some("orcxide".to_owned()),
+        titlebar: Some(TitlebarOptions {
+            title: Some("orcxide".into()),
+            ..TitlebarOptions::default()
+        }),
+        ..WindowOptions::default()
+    }
 }

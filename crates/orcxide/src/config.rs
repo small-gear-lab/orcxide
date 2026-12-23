@@ -221,10 +221,12 @@ impl Config {
 
     /// Where the settings of the user are.
     pub fn user_file() -> Option<PathBuf> {
-        path(
+        let usual = path(
             std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from),
             std::env::var_os("HOME").map(PathBuf::from),
-        )
+        )?;
+        let profile = orcxide_protocol::profile()?;
+        Some(usual.parent()?.join(profile).join("config.toml"))
     }
 
     /// As [`Self::load`], of these files.

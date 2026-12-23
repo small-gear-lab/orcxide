@@ -241,6 +241,11 @@ it works), `SOUL.md` and `MEMORY.md` under `~/.local/share/orcxide/bots/triage`.
 
 The first window says which of git, Claude Code, Codex and `gh` are found, and the first keys.
 
+## Profiles
+
+`ORCXIDE_PROFILE=work orcxide` has a configuration, a list of repositories, a daemon and terminals of its own, apart from
+those without a profile. The variable also chooses the profile of the commands.
+
 ## Install
 
 After `cargo build --release`, `target/release/orcxide app install` puts the program in `~/.local/bin` and adds it to the
