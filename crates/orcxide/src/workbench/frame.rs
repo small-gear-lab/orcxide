@@ -181,10 +181,8 @@ impl Workbench {
             .iter()
             .enumerate()
             .map(|(index, tab)| {
-                let mut title = self.tab_title(tab, index, cx);
-                if let Some(status) = tab.status {
-                    title = format!("{} {title}", status.mark());
-                }
+                let title = self.tab_title(tab, index, cx);
+                let status = tab.status;
                 let unread = tab.unread;
                 let close = tab.layout.panes();
                 pill()
@@ -198,7 +196,10 @@ impl Workbench {
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.show_tab(index, window, cx)),
                     )
-                    .child(Icon::new(IconName::SquareTerminal).size_3p5().flex_none())
+                    .child(status.map_or_else(
+                        || Icon::new(IconName::SquareTerminal).size_3p5().flex_none(),
+                        |status| crate::look::status_icon(status, cx),
+                    ))
                     .child(
                         div()
                             .overflow_hidden()

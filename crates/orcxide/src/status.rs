@@ -21,16 +21,6 @@ pub enum Status {
 }
 
 impl Status {
-    pub const fn mark(self) -> &'static str {
-        match self {
-            Self::Running => "○",
-            Self::Done => "✓",
-            Self::Working => "●",
-            Self::Failed => "✗",
-            Self::Waiting => "?",
-        }
-    }
-
     pub fn parse(text: &str) -> Option<Self> {
         let mut words = text.split_whitespace();
         match (words.next()?, words.next()) {

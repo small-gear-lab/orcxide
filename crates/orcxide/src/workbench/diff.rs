@@ -237,6 +237,28 @@ impl Workbench {
         fields.map_or_default(|f| f.message.read(cx).value().to_string())
     }
 
+    fn act_icon(
+        id: impl Into<ElementId>,
+        icon: IconName,
+        act: Act,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        div()
+            .id(id)
+            .flex_none()
+            .size_5()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_sm()
+            .child(Icon::new(icon).size_3p5())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.act(act.clone(), window, cx);
+            }))
+            .into_any_element()
+    }
+
     fn act_button(
         id: impl Into<ElementId>,
         name: impl Into<SharedString>,
@@ -482,9 +504,19 @@ impl Workbench {
                 .when(shown, |row| row.bg(cx.theme().sidebar_accent))
                 .hover(|row| row.bg(cx.theme().sidebar_accent))
                 .child(if self.diff.source.staged.contains(&file.path) {
-                    Self::act_button(("unstage", index), "−", Act::Unstage(file.path.clone()), cx)
+                    Self::act_icon(
+                        ("unstage", index),
+                        IconName::Minus,
+                        Act::Unstage(file.path.clone()),
+                        cx,
+                    )
                 } else {
-                    Self::act_button(("stage", index), "+", Act::Stage(file.path.clone()), cx)
+                    Self::act_icon(
+                        ("stage", index),
+                        IconName::Plus,
+                        Act::Stage(file.path.clone()),
+                        cx,
+                    )
                 })
                 .child(
                     div()

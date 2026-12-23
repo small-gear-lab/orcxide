@@ -592,17 +592,13 @@ impl Workbench {
             for (place, worktree) in arrange(project, &self.sidebar.filter, self.sidebar.sort) {
                 let details = project.details.get(&worktree.path);
                 let mut name = name_of(project, worktree);
-                if let Some(details) = details {
-                    if details.status != Status::default() {
-                        name = format!("{name} [{}]", details.status.label());
-                    }
-                    if details.pinned {
-                        name = format!("▲ {name}");
-                    }
+                if let Some(details) = details
+                    && details.status != Status::default()
+                {
+                    name = format!("{name} [{}]", details.status.label());
                 }
-                if let Some(status) = self.agent_status(&worktree.path) {
-                    name = format!("{} {name}", status.mark());
-                }
+                let pinned = details.is_some_and(|d| d.pinned);
+                let status = self.agent_status(&worktree.path);
                 let comment = details.and_then(|d| d.comment.clone());
                 let edited = worktree.path.clone();
                 let shown = active.as_ref() == Some(&worktree.path);
@@ -627,6 +623,10 @@ impl Workbench {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.show_workspace(Some(path.clone()), window, cx);
                         }))
+                        .children(status.map(|status| crate::look::status_icon(status, cx)))
+                        .children(
+                            pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)),
+                        )
                         .child(
                             div()
                                 .flex_1()

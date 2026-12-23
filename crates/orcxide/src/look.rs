@@ -7,8 +7,11 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig};
-use gpui_kit::{App, Hsla, rgb};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
+use gpui_kit::{App, Hsla, Styled as _, rgb};
+
+use crate::status::Status;
 use serde_json::{Value, json};
 
 const FONTS: [&[u8]; 4] = [
@@ -118,6 +121,18 @@ pub fn git_color(status: char, cx: &App) -> Hsla {
         light
     })
     .into()
+}
+
+/// The picture of what an agent is doing.
+pub fn status_icon(status: Status, cx: &App) -> Icon {
+    let (icon, color) = match status {
+        Status::Running => (IconName::Circle, cx.theme().muted_foreground),
+        Status::Done => (IconName::CircleCheck, git_color('A', cx)),
+        Status::Working => (IconName::LoaderCircle, git_color('M', cx)),
+        Status::Failed => (IconName::CircleX, git_color('D', cx)),
+        Status::Waiting => (IconName::CircleQuestionMark, git_color('R', cx)),
+    };
+    Icon::new(icon).size_3p5().flex_none().text_color(color)
 }
 
 #[cfg(test)]

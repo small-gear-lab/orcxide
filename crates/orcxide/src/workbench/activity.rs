@@ -152,7 +152,9 @@ impl Workbench {
                     .id(("agent", number))
                     .flex()
                     .gap_3()
-                    .child(format!("{} {}", entry.status.mark(), said(entry.status)))
+                    .items_center()
+                    .child(crate::look::status_icon(entry.status, cx))
+                    .child(said(entry.status))
                     .child(entry.name)
                     .child(div().opacity(0.7).child(place))
                     .on_click(cx.listener(move |this, _, window, cx| {
