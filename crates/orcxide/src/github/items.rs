@@ -50,6 +50,8 @@ pub enum Kind {
     Issue,
     /// A run of Actions.
     Run,
+    /// A merge request of GitLab.
+    MergeRequest,
 }
 
 impl Kind {
@@ -58,6 +60,7 @@ impl Kind {
             Self::Pull => "pr",
             Self::Issue => "issue",
             Self::Run => "run",
+            Self::MergeRequest => "mr",
         }
     }
 }
@@ -108,8 +111,62 @@ fn parse(list: &Value, kind: Kind) -> Vec<Item> {
         .collect()
 }
 
+/// Whether the `origin` at this address is a GitLab; one under another name of a host is not known to be.
+fn is_gitlab(address: &str) -> bool {
+    let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
+    let host = rest.split(['/', ':']).next().unwrap_or_default();
+    host.rsplit('@')
+        .next()
+        .unwrap_or_default()
+        .contains("gitlab")
+}
+
+fn parse_gitlab(list: &Value, kind: Kind) -> Vec<Item> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            Some(Item {
+                number: item["iid"].as_u64()?,
+                title: item["title"].as_str()?.to_owned(),
+                url: item["web_url"].as_str()?.to_owned(),
+                kind,
+                checks: Checks::None,
+            })
+        })
+        .collect()
+}
+
+/// The open merge requests and issues, asked with `glab`.
+fn list_gitlab(directory: &Path) -> Result<Vec<Item>, String> {
+    let glab = |args: &[&str]| -> Result<Value, String> {
+        let output = Command::new("glab")
+            .args(args)
+            .current_dir(directory)
+            .output()
+            .map_err(|error| format!("glab: {error}"))?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+        }
+        serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())
+    };
+    let requests = glab(&["mr", "list", "--per-page", "50", "--output", "json"])?;
+    let issues = glab(&["issue", "list", "--per-page", "50", "--output", "json"])?;
+    let mut all = parse_gitlab(&requests, Kind::MergeRequest);
+    all.extend(parse_gitlab(&issues, Kind::Issue));
+    Ok(all)
+}
+
 /// The open pull requests and then the open issues of the repository at `directory`.
 pub fn list(directory: &Path) -> Result<Vec<Item>, String> {
+    let origin = Command::new("git")
+        .args(["remote", "get-url", "origin"])
+        .current_dir(directory)
+        .output()
+        .map_err(|error| format!("git: {error}"))?;
+    if is_gitlab(String::from_utf8_lossy(&origin.stdout).trim()) {
+        return list_gitlab(directory);
+    }
     let fields = "number,title,url,statusCheckRollup";
     let pulls = gh(
         directory,
@@ -204,10 +261,23 @@ pub fn act(directory: &Path, number: u64, act: Act) -> Result<(), String> {
     }
 }
 
-/// Get the commits of a pull request, and say what a worktree for it starts from.
-pub fn fetch_pull(directory: &Path, number: u64) -> Result<String, String> {
-    let start = format!("origin/pr/{number}");
-    let wanted = format!("+pull/{number}/head:refs/remotes/{start}");
+/// Where the server keeps the commits of a pull or merge request, and where they are kept here.
+fn refs(kind: Kind, number: u64) -> (String, String) {
+    let (there, here) = if kind == Kind::MergeRequest {
+        ("merge-requests", "mr")
+    } else {
+        ("pull", "pr")
+    };
+    (
+        format!("{there}/{number}/head"),
+        format!("origin/{here}/{number}"),
+    )
+}
+
+/// Get the commits of a pull or merge request, and say what a worktree for it starts from.
+pub fn fetch_pull(directory: &Path, kind: Kind, number: u64) -> Result<String, String> {
+    let (there, start) = refs(kind, number);
+    let wanted = format!("+{there}:refs/remotes/{start}");
     let output = Command::new("git")
         .args(["fetch", "origin", &wanted])
         .current_dir(directory)
@@ -341,6 +411,24 @@ mod tests {
             Act::Approve.arguments(4, ""),
             ["pr", "review", "4", "--approve"]
         );
+    }
+
+    #[test]
+    fn a_gitlab_is_known_by_its_host() {
+        for address in ["git@gitlab.com:a/b.git", "https://gitlab.example.org/a/b"] {
+            assert!(is_gitlab(address), "{address}");
+        }
+        for address in [
+            "git@github.com:a/gitlab.git",
+            "https://github.com/gitlab/x",
+            "",
+        ] {
+            assert!(!is_gitlab(address), "{address}");
+        }
+        let list = json!([{"iid": 5, "title": "t", "web_url": "w"}]);
+        assert_eq!(parse_gitlab(&list, Kind::MergeRequest)[0].number, 5);
+        assert_eq!(refs(Kind::MergeRequest, 5).0, "merge-requests/5/head");
+        assert_eq!(refs(Kind::Pull, 5).1, "origin/pr/5");
     }
 
     #[test]

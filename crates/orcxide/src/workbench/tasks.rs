@@ -40,7 +40,7 @@ impl Workbench {
         self.tasks = Tasks {
             repository: Some(directory.clone()),
             items: Vec::new(),
-            said: Some("Asking GitHub…".into()),
+            said: Some("Asking…".into()),
             asked: None,
         };
         let asking = cx.background_spawn({
@@ -82,8 +82,12 @@ impl Workbench {
         };
         let fetching = cx.background_spawn({
             let repository = repository.clone();
-            let (pull, number) = (item.kind == Kind::Pull, item.number);
-            async move { pull.then(|| fetch_pull(&repository, number)).transpose() }
+            let (kind, number) = (item.kind, item.number);
+            async move {
+                matches!(kind, Kind::Pull | Kind::MergeRequest)
+                    .then(|| fetch_pull(&repository, kind, number))
+                    .transpose()
+            }
         });
         cx.spawn_in(window, async move |this, cx| {
             let start = fetching.await;
@@ -150,7 +154,7 @@ impl Workbench {
         let Some(directory) = self.tasks.repository.clone() else {
             return;
         };
-        self.tasks.said = Some("Asking GitHub…".into());
+        self.tasks.said = Some("Asking…".into());
         cx.notify();
         let asking = cx.background_spawn(async move { feedback(&directory, number) });
         cx.spawn_in(window, async move |this, cx| {
@@ -248,6 +252,7 @@ impl Workbench {
             Kind::Pull => "PR",
             Kind::Issue => "Issue",
             Kind::Run => "Run",
+            Kind::MergeRequest => "MR",
         };
         let pull = item.kind == Kind::Pull;
         let acts = [

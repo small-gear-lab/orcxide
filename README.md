@@ -219,6 +219,9 @@ A pull request can
 be approved, merged or set to merge by itself, each on a second press; runs of Actions are listed too.
 `orcxide github list|feedback|approve|merge` does the same from the command line.
 
+For a repository whose `origin` is on a host with `gitlab` in its name, the list shows its merge requests and issues,
+asked with your `glab`; they can be opened and given a workspace.
+
 ## Checkpoints
 
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.
