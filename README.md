@@ -156,6 +156,11 @@ Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, r
 types into its terminal. Questions about permissions are answered in the terminal. A Codex conversation appears after
 its first turn.
 
+## Checkpoints
+
+In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.
+Agents started from the list find the program in `$ORCXIDE_CLI`.
+
 ## Changes
 
 Ctrl+Shift+G shows the changed files of the workspace and the diff of each: against the last commit, or against the

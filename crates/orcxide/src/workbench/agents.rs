@@ -32,6 +32,9 @@ pub(super) struct Launch {
     environment: Vec<(String, String)>,
 }
 
+/// Every this many seconds the repositories are read again.
+const REREAD: u32 = 5;
+
 /// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
 const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; exec $shell"#;
 
@@ -305,6 +308,8 @@ impl Workbench {
             .iter()
             .map(|(name, value)| format!("{name}={value}"))
             .collect();
+        // For an agent that is told to write how far it is: `"$ORCXIDE_CLI" worktree set --comment ...`.
+        arguments.push(format!("ORCXIDE_CLI={}", self.hook_program));
         if let Some(file) = &status {
             arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
         }
@@ -363,9 +368,16 @@ impl Workbench {
     /// Read what the agents say, again and again while the window lives.
     pub(super) fn watch_agents(window: &Window, cx: &Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
-            loop {
+            for tick in 1_u32.. {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this.update_in(cx, Self::read_statuses).is_err() {
+                let told = this.update_in(cx, |this, window, cx| {
+                    this.read_statuses(window, cx);
+                    // What was said or made outside of the window, as by an agent, is read in too.
+                    if tick.is_multiple_of(REREAD) {
+                        this.refresh(window, cx);
+                    }
+                });
+                if told.is_err() {
                     break;
                 }
             }
