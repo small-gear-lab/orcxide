@@ -1,10 +1,12 @@
 //! The repositories with their worktrees, as the user works with them.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::details::Details;
 use crate::git::Error;
 use crate::hooks::{self, Hooks, Trust};
 use crate::registry::{Registry, Repository};
@@ -45,6 +47,9 @@ pub struct Project {
     pub repository: Repository,
     /// The primary checkout is first.
     pub worktrees: Vec<Worktree>,
+    /// Of those worktrees that the user said something about.
+    #[serde(default)]
+    pub details: BTreeMap<PathBuf, Details>,
     /// Why the worktrees could not be listed.
     pub problem: Option<String>,
 }
@@ -92,19 +97,31 @@ impl Projects {
         let repositories = self.registry().repositories().to_vec();
         repositories
             .into_iter()
-            .map(|repository| match worktrees_of(&repository) {
-                Ok(worktrees) => Project {
+            .map(|repository| {
+                let (worktrees, problem) = match worktrees_of(&repository) {
+                    Ok(worktrees) => (worktrees, None),
+                    Err(error) => (Vec::new(), Some(error.to_string())),
+                };
+                let registry = self.registry();
+                let details = worktrees
+                    .iter()
+                    .filter_map(|w| Some((w.path.clone(), registry.details(&w.path)?.clone())))
+                    .collect();
+                Project {
                     repository,
                     worktrees,
-                    problem: None,
-                },
-                Err(error) => Project {
-                    repository,
-                    worktrees: Vec::new(),
-                    problem: Some(error.to_string()),
-                },
+                    details,
+                    problem,
+                }
             })
             .collect()
+    }
+
+    /// # Errors
+    ///
+    /// As [`Registry::set_details`].
+    pub fn set_details(&self, path: &Path, details: Details) -> Result<(), Error> {
+        self.registry().set_details(path, details)
     }
 
     /// # Errors
@@ -184,6 +201,9 @@ impl Projects {
                 }
             }
         }
-        worktree::remove(repository, path, how)
+        let removed = worktree::remove(repository, path, how)?;
+        // A new worktree at the same place is other work.
+        self.registry().set_details(path, Details::default())?;
+        Ok(removed)
     }
 }

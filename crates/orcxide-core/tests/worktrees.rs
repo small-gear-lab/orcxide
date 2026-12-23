@@ -309,3 +309,36 @@ fn the_files_of_a_workspace_are_found_with_and_without_git() {
     fs::write(folder.join("target/built"), "x").expect("write");
     assert_eq!(orcxide_core::files(&folder), ["deep/file"]);
 }
+
+#[test]
+fn what_the_user_says_about_a_workspace_is_kept_until_it_is_removed() {
+    let scratch = Scratch::new("details");
+    let repository = scratch.repository();
+    let places = Places {
+        registry: scratch.0.join("registry.json"),
+        worktrees: scratch.root(),
+    };
+    let projects = Projects::open(places.clone()).expect("projects");
+    projects.add(&repository).expect("add");
+    let made = projects
+        .create(&repository, &named("work"))
+        .expect("create");
+    let details = orcxide_core::Details {
+        comment: Some("half done".to_owned()),
+        status: orcxide_core::Status::InReview,
+        ..orcxide_core::Details::default()
+    };
+    projects
+        .set_details(&made.path, details.clone())
+        .expect("set");
+
+    let reopened = Projects::open(places).expect("projects");
+    assert_eq!(reopened.list()[0].details.get(&made.path), Some(&details));
+    reopened
+        .remove(&repository, &made.path, Removal::default())
+        .expect("remove");
+    let again = reopened
+        .create(&repository, &named("work"))
+        .expect("create");
+    assert_eq!(reopened.list()[0].details.get(&again.path), None);
+}

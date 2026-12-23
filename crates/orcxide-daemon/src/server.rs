@@ -191,6 +191,13 @@ impl State {
                     },
                 }
             }),
+            ClientMessage::SetDetails {
+                request,
+                path,
+                details,
+            } => self.in_background(outbox, move |projects| {
+                changed(request, projects.set_details(&path, details).map(|()| path))
+            }),
             ClientMessage::AcceptHooks {
                 request,
                 repository,

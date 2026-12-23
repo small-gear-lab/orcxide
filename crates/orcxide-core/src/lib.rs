@@ -1,6 +1,7 @@
 //! What orcxide knows besides its terminals: the repositories of the user and their worktrees.
 
 mod config;
+mod details;
 mod files;
 mod git;
 mod hooks;
@@ -11,6 +12,7 @@ mod usage;
 mod worktree;
 
 pub use config::{DefaultTab, RepositoryConfig};
+pub use details::{Details, Status};
 pub use files::files;
 pub use git::Error;
 pub use hooks::{Hooks, environment};

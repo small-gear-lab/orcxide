@@ -77,6 +77,10 @@ Commands run only after you have seen and accepted them, and again when they cha
 Under each workspace the list shows the ports its programs listen on, their number, memory and processor use, and its
 size on disk. A process counts for the workspace its working directory is in.
 
+**⋯** gives a workspace a name, a comment, a status (Todo, In progress, In review, Done) and a pin. **Filter** keeps the
+workspaces that have the typed words in their name, branch, comment or status; **Sort** orders them by name or status.
+Pinned ones stay first.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

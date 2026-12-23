@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orcxide_core::{Hooks, NewWorktree, Places, Project, Projects, Removal};
+use orcxide_core::{Details, Hooks, NewWorktree, Places, Project, Projects, Removal};
 use orcxide_protocol::{
     ClientMessage, ConnectError, RuntimeDirectory, SessionId, runtime_directory,
 };
@@ -33,6 +33,10 @@ pub enum Backend {
 #[derive(Debug, Clone)]
 pub enum Change {
     Add(PathBuf),
+    Details {
+        path: PathBuf,
+        details: Details,
+    },
     Accept {
         repository: PathBuf,
         commands: String,
@@ -82,6 +86,9 @@ impl Repositories {
                 let projects = projects.as_ref().ok_or("there is no home directory")?;
                 match change {
                     Change::Add(directory) => projects.add(&directory).map(|r| r.path),
+                    Change::Details { path, details } => {
+                        projects.set_details(&path, details).map(|()| path)
+                    }
                     Change::Accept {
                         repository,
                         commands,
@@ -100,6 +107,11 @@ impl Repositories {
             }
             Self::Daemon(client) => client.change(|request| match change {
                 Change::Add(directory) => ClientMessage::AddRepository { request, directory },
+                Change::Details { path, details } => ClientMessage::SetDetails {
+                    request,
+                    path,
+                    details,
+                },
                 Change::Accept {
                     repository,
                     commands,

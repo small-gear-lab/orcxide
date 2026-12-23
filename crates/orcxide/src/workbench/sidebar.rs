@@ -5,16 +5,18 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Hooks, NewWorktree, Project, Removal, environment};
+use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, environment};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
+use super::details::{Sort, arrange, name_of};
 use crate::backend::Change;
 
 /// What the field at the foot of the list is for.
 #[derive(Clone)]
 enum Question {
     Repository,
+    Filter,
     Worktree(PathBuf),
 }
 
@@ -47,6 +49,9 @@ pub(super) struct Sidebar {
     prompt: Option<Prompt>,
     pub(super) hidden: bool,
     pub(super) projects: Vec<Project>,
+    /// Only workspaces that have these words are listed.
+    filter: String,
+    sort: Sort,
     field: Option<Field>,
     /// What went wrong last.
     problem: Option<SharedString>,
@@ -90,7 +95,7 @@ impl Workbench {
     }
 
     /// Make a change to the repositories, and then do `then` with the directory it was about.
-    fn change(
+    pub(super) fn change(
         &mut self,
         change: Change,
         window: &Window,
@@ -127,6 +132,23 @@ impl Workbench {
     ) {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
+            // The list follows the filter as it is typed.
+            if matches!(event, InputEvent::Change)
+                && matches!(
+                    this.sidebar.field,
+                    Some(Field {
+                        question: Question::Filter,
+                        ..
+                    })
+                )
+            {
+                input
+                    .read(cx)
+                    .value()
+                    .as_ref()
+                    .clone_into(&mut this.sidebar.filter);
+                cx.notify();
+            }
             if matches!(event, InputEvent::PressEnter { .. }) {
                 let answer = input.read(cx).value().trim().to_owned();
                 this.answered(&answer, window, cx);
@@ -165,6 +187,11 @@ impl Workbench {
         );
     }
 
+    pub(super) fn ask_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sidebar.filter.clear();
+        self.ask(Question::Filter, "Filter workspaces", window, cx);
+    }
+
     fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
         self.focus_active(window, cx);
@@ -174,10 +201,15 @@ impl Workbench {
         let Some(field) = &self.sidebar.field else {
             return;
         };
+        if matches!(field.question, Question::Filter) {
+            self.close_field(window, cx);
+            return;
+        }
         if answer.is_empty() {
             return;
         }
         let change = match &field.question {
+            Question::Filter => return,
             Question::Repository => Change::Add(expanded(answer)),
             Question::Worktree(repository) => Change::Create {
                 repository: repository.clone(),
@@ -501,13 +533,19 @@ impl Workbench {
         let mut rows: Vec<AnyElement> = Vec::new();
         for (number, project) in self.sidebar.projects.iter().enumerate() {
             rows.push(Self::project_row(number, project, cx));
-            for (place, worktree) in project.worktrees.iter().enumerate() {
-                let name = worktree.branch.clone().unwrap_or_else(|| {
-                    worktree
-                        .path
-                        .file_name()
-                        .map_or_default(|n| n.to_string_lossy().into_owned())
-                });
+            for (place, worktree) in arrange(project, &self.sidebar.filter, self.sidebar.sort) {
+                let details = project.details.get(&worktree.path);
+                let mut name = name_of(project, worktree);
+                if let Some(details) = details {
+                    if details.status != Status::default() {
+                        name = format!("{name} [{}]", details.status.label());
+                    }
+                    if details.pinned {
+                        name = format!("▲ {name}");
+                    }
+                }
+                let comment = details.and_then(|d| d.comment.clone());
+                let edited = worktree.path.clone();
                 let shown = active.as_ref() == Some(&worktree.path);
                 let path = worktree.path.clone();
                 let repository = project.repository.path.clone();
@@ -528,11 +566,21 @@ impl Workbench {
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .child(name)
+                                .children(comment.map(|comment| div().text_xs().child(comment)))
                                 .children(
                                     self.usage
                                         .line(&worktree.path)
                                         .map(|line| div().text_xs().opacity(0.7).child(line)),
                                 ),
+                        )
+                        .child(
+                            div()
+                                .id(("edit", number * 1000 + place))
+                                .child("⋯")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.edit_details(edited.clone(), window, cx);
+                                })),
                         )
                         // The primary checkout cannot be removed.
                         .when(place > 0, |row| {
@@ -574,7 +622,33 @@ impl Workbench {
                 .py_1()
                 .text_sm()
                 .overflow_hidden()
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .px_2()
+                        .opacity(0.7)
+                        .child(
+                            div()
+                                .id("filter")
+                                .child(if self.sidebar.filter.is_empty() {
+                                    "Filter".to_owned()
+                                } else {
+                                    format!("Filter: {}", self.sidebar.filter)
+                                })
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.ask_filter(window, cx)),
+                                ),
+                        )
+                        .child(div().id("sort").child(self.sidebar.sort.label()).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.sidebar.sort = this.sidebar.sort.next();
+                                cx.notify();
+                            }),
+                        )),
+                )
                 .children(rows)
+                .children(self.form(cx))
                 .child(
                     div()
                         .id("add-repository")
@@ -695,6 +769,15 @@ impl Workbench {
                 .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     if event.keystroke.key == "escape" {
                         cx.stop_propagation();
+                        if matches!(
+                            this.sidebar.field,
+                            Some(Field {
+                                question: Question::Filter,
+                                ..
+                            })
+                        ) {
+                            this.sidebar.filter.clear();
+                        }
                         this.close_field(window, cx);
                     }
                 }))

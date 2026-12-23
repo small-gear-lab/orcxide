@@ -9,6 +9,7 @@ use orcxide_core::{files, rank};
 use orcxide_terminal::{BACKGROUND, SpawnOptions};
 
 use super::Workbench;
+use super::details::name_of;
 
 /// How many rows are shown at once.
 const ROWS: usize = 14;
@@ -87,10 +88,12 @@ impl Workbench {
         for project in &self.sidebar.projects {
             for worktree in &project.worktrees {
                 let name = &project.repository.name;
-                let label = worktree
-                    .branch
-                    .as_ref()
-                    .map_or_else(|| name.clone(), |branch| format!("{name}/{branch}"));
+                let shown = name_of(project, worktree);
+                let label = if shown == *name {
+                    shown
+                } else {
+                    format!("{name}/{shown}")
+                };
                 let age = self
                     .recent
                     .iter()

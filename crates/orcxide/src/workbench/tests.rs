@@ -432,8 +432,18 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     });
     assert!(line.is_some_and(|line| line.ends_with("kB")));
 
+    // What the user says about a workspace is kept, and the jump list uses the name.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.edit_details(root.join("beta"), window, cx);
+        });
+    });
+    cx.simulate_input("gamma");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+
     cx.simulate_keystrokes("ctrl-shift-k");
-    cx.simulate_input("beta");
+    cx.simulate_input("gamma");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(active_path(&view, cx), Some(root.join("beta")));

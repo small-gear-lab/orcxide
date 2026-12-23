@@ -1,11 +1,13 @@
 //! The repositories the user has added, kept in a file.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::details::Details;
 use crate::git::Error;
 use crate::worktree;
 
@@ -23,6 +25,9 @@ pub struct Repository {
 struct Data {
     #[serde(default)]
     repositories: Vec<Repository>,
+    /// What the user said about workspaces, by their path.
+    #[serde(default)]
+    details: BTreeMap<PathBuf, Details>,
 }
 
 #[derive(Debug)]
@@ -90,6 +95,25 @@ impl Registry {
         self.data.repositories.push(repository.clone());
         self.save()?;
         Ok(repository)
+    }
+
+    #[must_use]
+    pub fn details(&self, path: &Path) -> Option<&Details> {
+        self.data.details.get(path)
+    }
+
+    /// Keep what the user says about a workspace; nothing is kept when that is nothing.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn set_details(&mut self, path: &Path, details: Details) -> Result<(), Error> {
+        if details == Details::default() {
+            self.data.details.remove(path);
+        } else {
+            self.data.details.insert(path.to_owned(), details);
+        }
+        self.save()
     }
 
     /// Forget a repository. Nothing on disk but the registry changes.

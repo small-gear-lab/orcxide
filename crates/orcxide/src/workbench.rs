@@ -15,6 +15,7 @@ use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 
+mod details;
 mod palette;
 mod sidebar;
 #[cfg(test)]
@@ -104,6 +105,7 @@ pub struct Workbench {
     sidebar: sidebar::Sidebar,
     palette: Option<palette::Palette>,
     usage: usage::Usage,
+    form: Option<details::Form>,
     /// The workspaces that were shown, the last first.
     recent: Vec<PathBuf>,
     /// How `sh` opens the file `$1`.
@@ -136,6 +138,7 @@ impl Workbench {
             sidebar: sidebar::Sidebar::default(),
             palette: None,
             usage: usage::Usage::default(),
+            form: None,
             recent: Vec::new(),
             editor: if cfg!(test) {
                 r#"cat "$1"; exec sh"#
