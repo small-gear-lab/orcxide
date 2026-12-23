@@ -4,8 +4,9 @@ use crate::i18n::{Language, set_language, tr};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{Theme, ThemeMode};
+use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeMode};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
@@ -13,60 +14,114 @@ use toml_edit::{DocumentMut, Item, Table, value};
 use super::{Overlay, Workbench};
 use crate::config::{Config, ThemeChoice};
 
-/// A setting with a few values; a press goes to the next one.
+/// How a setting is shown and changed.
+enum Control {
+    /// On or off.
+    Switch(fn(&Config) -> bool),
+    /// One of a few values, and which of them is chosen.
+    Choice(&'static [&'static str], fn(&Config) -> &'static str),
+}
+
 struct Setting {
     /// The table and the key, as in the file.
     key: &'static str,
+    section: Section,
+    title: &'static str,
     said: &'static str,
-    shown: fn(&Config) -> String,
-    next: fn(&Config) -> toml_edit::Value,
+    control: Control,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Section {
+    #[default]
+    General,
+    Appearance,
+    Notifications,
+}
+
+impl Section {
+    const ALL: [Self; 3] = [Self::General, Self::Appearance, Self::Notifications];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::General => "General",
+            Self::Appearance => "Appearance",
+            Self::Notifications => "Notifications",
+        }
+    }
+
+    const fn icon(self) -> IconName {
+        match self {
+            Self::General => IconName::House,
+            Self::Appearance => IconName::Palette,
+            Self::Notifications => IconName::Bell,
+        }
+    }
 }
 
 const SETTINGS: &[Setting] = &[
     Setting {
         key: "language",
+        section: Section::General,
+        title: "Language",
         said: "The language of the window: en or ja",
-        shown: |c| match c.language {
-            Language::English => "en".to_owned(),
-            Language::Japanese => "ja".to_owned(),
-        },
-        next: |c| match c.language {
-            Language::English => "ja".into(),
-            Language::Japanese => "en".into(),
-        },
-    },
-    Setting {
-        key: "theme",
-        said: "Colors: dark, light, or as the desktop says",
-        shown: |c| format!("{:?}", c.theme).to_lowercase(),
-        next: |c| {
-            match c.theme {
-                ThemeChoice::Dark => "light",
-                ThemeChoice::Light => "system",
-                ThemeChoice::System => "dark",
-            }
-            .into()
-        },
+        control: Control::Choice(&["en", "ja"], |c| match c.language {
+            Language::English => "en",
+            Language::Japanese => "ja",
+        }),
     },
     Setting {
         key: "autosave",
+        section: Section::General,
+        title: "Autosave",
         said: "Save an edited file when the typing stops",
-        shown: |c| c.autosave.to_string(),
-        next: |c| (!c.autosave).into(),
+        control: Control::Switch(|c| c.autosave),
+    },
+    Setting {
+        key: "theme",
+        section: Section::Appearance,
+        title: "Theme",
+        said: "Colors: dark, light, or as the desktop says",
+        control: Control::Choice(&["system", "dark", "light"], |c| match c.theme {
+            ThemeChoice::System => "system",
+            ThemeChoice::Dark => "dark",
+            ThemeChoice::Light => "light",
+        }),
     },
     Setting {
         key: "notifications.enabled",
+        section: Section::Notifications,
+        title: "Desktop notifications",
         said: "Say on the desktop that an agent asks or is done",
-        shown: |c| c.notifications.enabled.to_string(),
-        next: |c| (!c.notifications.enabled).into(),
+        control: Control::Switch(|c| c.notifications.enabled),
     },
     Setting {
         key: "notifications.keep_awake",
+        section: Section::Notifications,
+        title: "Keep awake",
         said: "Do not sleep while an agent works",
-        shown: |c| c.notifications.keep_awake.to_string(),
-        next: |c| (!c.notifications.keep_awake).into(),
+        control: Control::Switch(|c| c.notifications.keep_awake),
     },
 ];
+
+impl Setting {
+    /// The value a press on the row gives: the other one, or the one after.
+    fn next(&self, config: &Config) -> toml_edit::Value {
+        match self.control {
+            Control::Switch(on) => (!on(config)).into(),
+            Control::Choice(values, chosen) => {
+                let at = values.iter().position(|v| *v == chosen(config));
+                values[at.map_or(0, |at| (at + 1) % values.len())].into()
+            }
+        }
+    }
+
+    fn matches(&self, sought: &str) -> bool {
+        self.key.contains(sought)
+            || tr(self.title).to_lowercase().contains(sought)
+            || tr(self.said).to_lowercase().contains(sought)
+    }
+}
 
 /// The files of the settings: that of the user, and that of an administrator.
 #[derive(Debug, Clone)]
@@ -80,6 +135,7 @@ pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
     search: Option<(Entity<InputState>, Subscription)>,
     said: Option<SharedString>,
+    section: Section,
 }
 
 /// Whether the file of an administrator fixes `key`.
@@ -174,10 +230,11 @@ impl Workbench {
         }
     }
 
-    /// Give the setting its next value, in the file and in the window.
+    /// Give the setting `wanted`, or its next value, in the file and in the window.
     pub(super) fn change_setting(
         &mut self,
         key: &str,
+        wanted: Option<&'static str>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -189,7 +246,10 @@ impl Workbench {
         };
         let load = || Config::load_from(Some(&files.user), &files.managed);
         let changed = load()
-            .and_then(|config| write(&files.user, setting.key, (setting.next)(&config)))
+            .and_then(|config| {
+                let new = wanted.map_or_else(|| setting.next(&config), Into::into);
+                write(&files.user, setting.key, new)
+            })
             .and_then(|()| load());
         match changed {
             Ok(config) => {
@@ -219,69 +279,241 @@ impl Workbench {
         self.view_file(&files.user, window, cx);
     }
 
-    pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
-        let Some(files) = &self.settings.files else {
-            return div().into_any_element();
-        };
-        let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
-        let sought = self
-            .settings
+    fn sought(&self, cx: &Context<Self>) -> String {
+        self.settings
             .search
             .as_ref()
             .map_or_else(String::new, |(input, _)| {
                 input.read(cx).value().to_lowercase()
-            });
-        let rows = SETTINGS
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.key.contains(&sought) || tr(s.said).to_lowercase().contains(&sought))
-            .map(|(index, setting)| {
-                let fixed = managed(&files.managed, setting.key);
-                let key = setting.key;
-                div()
-                    .id(("setting", index))
-                    .debug_selector(move || format!("setting-{key}"))
-                    .flex()
-                    .gap_3()
-                    .child(div().w(px(220.)).child(key))
-                    .child(div().w(px(80.)).child((setting.shown)(&config)))
-                    .child(div().flex_1().opacity(0.6).child(tr(setting.said)))
-                    .children(fixed.then_some(tr("set by the administrator")))
-                    .when(!fixed, |row| {
-                        row.cursor_pointer()
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.change_setting(key, window, cx);
-                            }))
-                    })
-            });
+            })
+    }
+
+    /// What stands in the place of the sidebar: the way back, the search and the sections.
+    pub(super) fn settings_nav(&self, cx: &Context<Self>) -> Div {
+        let searching = !self.sought(cx).is_empty();
+        let row = |id: &'static str, icon: IconName, name: &'static str| {
+            div()
+                .id(id)
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_2()
+                .h_8()
+                .px_3()
+                .rounded_lg()
+                .cursor_pointer()
+                .hover(|row| row.bg(cx.theme().sidebar_accent))
+                .child(Icon::new(icon).size_4())
+                .child(tr(name))
+        };
+        let sections = Section::ALL.into_iter().map(|section| {
+            row(section.name(), section.icon(), section.name())
+                .when(!searching && self.settings.section == section, |row| {
+                    row.bg(cx.theme().sidebar_accent)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.settings.section = section;
+                    this.focus_settings(window, cx);
+                    cx.notify();
+                }))
+        });
         div()
-            .id("settings")
-            .track_focus(&self.overlay_focus)
-            .size_full()
+            .w(px(256.))
+            .flex_none()
             .flex()
             .flex_col()
-            .p_2()
             .gap_1()
+            .p_2()
             .text_sm()
+            .child(
+                row("back-to-app", IconName::ArrowLeft, "Back to app")
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_settings(window, cx))),
+            )
             .children(
                 self.settings
                     .search
                     .as_ref()
                     .map(|(input, _)| Input::new(input)),
             )
-            .children(self.settings.said.clone())
-            .children(rows)
+            .children(sections)
+    }
+
+    fn setting_row(
+        setting: &'static Setting,
+        config: &Config,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let key = setting.key;
+        let control = match setting.control {
+            Control::Switch(on) => switch(on(config), cx),
+            Control::Choice(values, chosen) => {
+                let chosen = chosen(config);
+                let segments = values.iter().map(|&value| {
+                    div()
+                        .id(value)
+                        .px_2()
+                        .py_0p5()
+                        .rounded_md()
+                        .when(value == chosen, |segment| {
+                            segment
+                                .bg(cx.theme().secondary)
+                                .font_weight(FontWeight::MEDIUM)
+                        })
+                        .when(!fixed, |segment| {
+                            segment.cursor_pointer().on_click(cx.listener(
+                                move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.change_setting(key, Some(value), window, cx);
+                                },
+                            ))
+                        })
+                        .child(value)
+                });
+                div()
+                    .flex()
+                    .gap_0p5()
+                    .p_0p5()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .children(segments)
+            }
+        };
+        let muted = cx.theme().muted_foreground;
+        div()
+            .id(key)
+            .debug_selector(move || format!("setting-{key}"))
+            .flex()
+            .items_center()
+            .gap_4()
+            .px_4()
+            .py_3()
             .child(
                 div()
-                    .id("settings-file")
-                    .cursor_pointer()
-                    .child(tr(
-                        "Everything else: edit the file (read at the next start)",
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| this.edit_settings(window, cx))),
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tr(setting.title)),
+                    )
+                    .child(div().text_color(muted).child(tr(setting.said)))
+                    .children(fixed.then(|| {
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(tr("set by the administrator"))
+                    })),
+            )
+            .child(control)
+            .when(!fixed, |row| {
+                row.cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.change_setting(key, None, window, cx);
+                    }))
+            })
+    }
+
+    pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
+        let Some(files) = &self.settings.files else {
+            return div().into_any_element();
+        };
+        let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
+        let sought = self.sought(cx);
+        // A search looks in every section.
+        let cards = Section::ALL.into_iter().filter_map(|section| {
+            if sought.is_empty() && section != self.settings.section {
+                return None;
+            }
+            let rows: Vec<_> = SETTINGS
+                .iter()
+                .filter(|s| s.section == section && s.matches(&sought))
+                .map(|setting| {
+                    let fixed = managed(&files.managed, setting.key);
+                    Self::setting_row(setting, &config, fixed, cx)
+                })
+                .enumerate()
+                .map(|(at, row)| {
+                    row.when(at > 0, |row| {
+                        row.border_t_1().border_color(cx.theme().border)
+                    })
+                })
+                .collect();
+            (!rows.is_empty()).then(|| {
+                let card = div()
+                    .flex()
+                    .flex_col()
+                    .rounded_xl()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .children(rows);
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr(section.name())),
+                    )
+                    .child(card)
+            })
+        });
+        div()
+            .id("settings")
+            .track_focus(&self.overlay_focus)
+            .size_full()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .items_center()
+            .p_6()
+            .text_sm()
+            .child(
+                div()
+                    .w_full()
+                    .max_w(px(720.))
+                    .flex()
+                    .flex_col()
+                    .gap_6()
+                    .children(self.settings.said.clone())
+                    .children(cards)
+                    .child(
+                        div()
+                            .id("settings-file")
+                            .cursor_pointer()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(tr(
+                                "Everything else: edit the file (read at the next start)",
+                            ))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.edit_settings(window, cx)),
+                            ),
+                    ),
             )
             .into_any_element()
     }
+}
+
+/// The picture of a switch; the row it is in takes the press.
+fn switch(on: bool, cx: &App) -> Div {
+    div()
+        .w(px(32.))
+        .h(px(18.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .px(px(2.))
+        .rounded_full()
+        .bg(if on {
+            cx.theme().primary
+        } else {
+            cx.theme().input
+        })
+        .when(on, Styled::justify_end)
+        .child(div().size(px(14.)).rounded_full().bg(cx.theme().background))
 }
 
 #[cfg(test)]

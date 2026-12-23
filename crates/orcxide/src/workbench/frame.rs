@@ -102,9 +102,8 @@ impl Workbench {
             .min_h_0()
             .flex()
             .child(self.rail(cx))
-            .children(self.sidebar(cx))
-            .child(
-                div()
+            .map(|body| {
+                let card = div()
                     .flex_1()
                     .min_w_0()
                     .flex()
@@ -114,12 +113,20 @@ impl Workbench {
                     .overflow_hidden()
                     .rounded_lg()
                     .border_1()
-                    .border_color(cx.theme().border)
+                    .border_color(cx.theme().border);
+                // The settings are a page of their own, with their sections at the left.
+                if self.overlay == Some(Overlay::Settings) {
+                    let page = card.bg(cx.theme().background).child(self.middle(shown, cx));
+                    return body.child(self.settings_nav(cx)).child(page);
+                }
+                let panes = card
                     .bg(rgb(crate::terminal_view::scheme(cx).background().to_u32()))
                     .child(self.tab_bar(cx))
-                    .child(div().flex_1().min_h_0().child(self.middle(shown, cx))),
-            )
-            .children(self.side_panel(cx))
+                    .child(div().flex_1().min_h_0().child(self.middle(shown, cx)));
+                body.children(self.sidebar(cx))
+                    .child(panes)
+                    .children(self.side_panel(cx))
+            })
     }
 
     /// The line at the foot of the window.
