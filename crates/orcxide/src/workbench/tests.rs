@@ -424,6 +424,14 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     });
     cx.run_until_parked();
 
+    // The shell of the folder that was added last runs nowhere listed; sizes are read once the list is there.
+    cx.executor().advance_clock(Duration::from_secs(4));
+    cx.run_until_parked();
+    let line = cx.read_entity(&view, |workbench, _| {
+        workbench.usage_line(&root.join("beta"))
+    });
+    assert!(line.is_some_and(|line| line.ends_with("kB")));
+
     cx.simulate_keystrokes("ctrl-shift-k");
     cx.simulate_input("beta");
     cx.simulate_keystrokes("enter");

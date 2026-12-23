@@ -1,0 +1,168 @@
+//! The line under each workspace in the list: ports, processes and size.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use gpui_kit::*;
+use orcxide_core::{Running, TICKS_PER_SECOND, disk_use, running};
+
+use super::Workbench;
+
+/// How often processes are read.
+const EVERY: Duration = Duration::from_secs(3);
+/// Directories are large; their size is read less often.
+const SIZES_EVERY: Duration = Duration::from_secs(120);
+
+#[derive(Default)]
+pub(super) struct Usage {
+    running: HashMap<PathBuf, Running>,
+    /// Percent of one processor, between the last two readings.
+    busy: HashMap<PathBuf, u64>,
+    sizes: HashMap<PathBuf, u64>,
+    read: Option<Instant>,
+    sized: Option<Instant>,
+}
+
+impl Usage {
+    /// What the list shows under a workspace.
+    pub(super) fn line(&self, path: &PathBuf) -> Option<String> {
+        let mut parts = Vec::new();
+        if let Some(running) = self.running.get(path) {
+            if !running.ports.is_empty() {
+                let listed: Vec<String> = running.ports.iter().map(|p| format!(":{p}")).collect();
+                parts.push(listed.join(" "));
+            }
+            parts.push(format!(
+                "{} proc {} {}%",
+                running.processes,
+                bytes(running.memory),
+                self.busy.get(path).copied().unwrap_or_default()
+            ));
+        }
+        if let Some(size) = self.sizes.get(path) {
+            parts.push(bytes(*size));
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+
+    fn take(&mut self, found: HashMap<PathBuf, Running>) {
+        let elapsed = self
+            .read
+            .map_or(0, |at| u64::try_from(at.elapsed().as_millis()).unwrap_or(0));
+        self.busy = found
+            .iter()
+            .filter_map(|(path, now)| {
+                let before = self.running.get(path)?;
+                let spent: u64 = now
+                    .ticks
+                    .iter()
+                    .filter_map(|(pid, ticks)| Some(ticks.saturating_sub(*before.ticks.get(pid)?)))
+                    .sum();
+                let percent = (spent * 100 * 1000).checked_div(TICKS_PER_SECOND * elapsed)?;
+                Some((path.clone(), percent))
+            })
+            .collect();
+        self.running = found;
+        self.read = Some(Instant::now());
+    }
+}
+
+fn bytes(count: u64) -> String {
+    const UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
+    let mut unit = 0;
+    let mut tenths = count / 100;
+    while tenths >= 10_000 && unit < UNITS.len() - 1 {
+        tenths /= 1000;
+        unit += 1;
+    }
+    if tenths < 100 {
+        format!("{}.{} {}", tenths / 10, tenths % 10, UNITS[unit])
+    } else {
+        format!("{} {}", tenths / 10, UNITS[unit])
+    }
+}
+
+impl Workbench {
+    #[cfg(test)]
+    pub(super) fn usage_line(&self, path: &PathBuf) -> Option<String> {
+        self.usage.line(path)
+    }
+
+    fn listed_paths(&self) -> Vec<PathBuf> {
+        self.sidebar
+            .projects
+            .iter()
+            .flat_map(|project| project.worktrees.iter().map(|w| w.path.clone()))
+            .collect()
+    }
+
+    /// Read again and again while the window lives.
+    pub(super) fn watch_usage(window: &Window, cx: &Context<Self>) {
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                if Self::read_usage(&this, cx).await.is_err() {
+                    break;
+                }
+                cx.background_executor().timer(EVERY).await;
+            }
+        })
+        .detach();
+    }
+
+    /// One reading; an error when the window is gone.
+    // It runs on the thread of the window, which is what `AsyncWindowContext` is for.
+    #[allow(clippy::future_not_send)]
+    pub(super) async fn read_usage(
+        this: &WeakEntity<Self>,
+        cx: &mut AsyncWindowContext,
+    ) -> Result<()> {
+        let (paths, sizes_due) = this.update(cx, |this, _| {
+            let due = !this.sidebar.hidden
+                && this
+                    .usage
+                    .sized
+                    .is_none_or(|at| at.elapsed() >= SIZES_EVERY);
+            (this.listed_paths(), due && !this.listed_paths().is_empty())
+        })?;
+        let watched = paths.clone();
+        let found = cx.background_spawn(async move { running(&watched) }).await;
+        this.update(cx, |this, cx| {
+            this.usage.take(found);
+            cx.notify();
+        })?;
+        if sizes_due {
+            this.update(cx, |this, _| this.usage.sized = Some(Instant::now()))?;
+            for path in &paths {
+                // A workspace inside another counts for itself only.
+                let without: Vec<PathBuf> = paths
+                    .iter()
+                    .filter(|other| *other != path && other.starts_with(path))
+                    .cloned()
+                    .collect();
+                let measured = path.clone();
+                let size = cx
+                    .background_spawn(async move { disk_use(&measured, &without) })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.usage.sizes.insert(path.clone(), size);
+                    cx.notify();
+                })?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bytes;
+
+    #[test]
+    fn sizes_are_short() {
+        assert_eq!(bytes(0), "0.0 kB");
+        assert_eq!(bytes(1500), "1.5 kB");
+        assert_eq!(bytes(120_000_000), "120 MB");
+        assert_eq!(bytes(1_230_000_000), "1.2 GB");
+    }
+}

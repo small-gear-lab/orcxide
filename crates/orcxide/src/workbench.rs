@@ -19,6 +19,7 @@ mod palette;
 mod sidebar;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 const CONTEXT: &str = "Workbench";
 
@@ -102,6 +103,7 @@ pub struct Workbench {
     active: usize,
     sidebar: sidebar::Sidebar,
     palette: Option<palette::Palette>,
+    usage: usage::Usage,
     /// The workspaces that were shown, the last first.
     recent: Vec<PathBuf>,
     /// How `sh` opens the file `$1`.
@@ -133,6 +135,7 @@ impl Workbench {
             active: 0,
             sidebar: sidebar::Sidebar::default(),
             palette: None,
+            usage: usage::Usage::default(),
             recent: Vec::new(),
             editor: if cfg!(test) {
                 r#"cat "$1"; exec sh"#
@@ -153,6 +156,7 @@ impl Workbench {
             this.open_tab(options, None, window, cx);
         }
         this.refresh(window, cx);
+        Self::watch_usage(window, cx);
         this
     }
 

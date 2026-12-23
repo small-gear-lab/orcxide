@@ -523,7 +523,17 @@ impl Workbench {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.show_workspace(Some(path.clone()), window, cx);
                         }))
-                        .child(div().overflow_hidden().whitespace_nowrap().child(name))
+                        .child(
+                            div()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .child(name)
+                                .children(
+                                    self.usage
+                                        .line(&worktree.path)
+                                        .map(|line| div().text_xs().opacity(0.7).child(line)),
+                                ),
+                        )
                         // The primary checkout cannot be removed.
                         .when(place > 0, |row| {
                             row.child(

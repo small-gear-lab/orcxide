@@ -74,6 +74,9 @@ A repository can say what its worktrees need, in the files Orca reads:
 Commands run only after you have seen and accepted them, and again when they change. Scripts get `ORCA_ROOT_PATH`,
 `ORCA_WORKTREE_PATH` and `ORCA_WORKSPACE_NAME`.
 
+Under each workspace the list shows the ports its programs listen on, their number, memory and processor use, and its
+size on disk. A process counts for the workspace its working directory is in.
+
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.

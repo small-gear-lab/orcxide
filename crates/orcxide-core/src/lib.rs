@@ -7,6 +7,7 @@ mod hooks;
 mod projects;
 mod rank;
 mod registry;
+mod usage;
 mod worktree;
 
 pub use config::{DefaultTab, RepositoryConfig};
@@ -16,4 +17,5 @@ pub use hooks::{Hooks, environment};
 pub use projects::{Places, Project, Projects};
 pub use rank::rank;
 pub use registry::{Registry, Repository};
+pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{NewWorktree, Removal, Removed, Worktree, base_ref, create, list, remove};
