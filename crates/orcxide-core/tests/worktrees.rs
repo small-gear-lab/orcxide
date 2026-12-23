@@ -289,3 +289,23 @@ fn a_folder_without_git_is_a_workspace_of_its_own() {
     projects.forget(&folder).expect("forget");
     assert_eq!(projects.list().len(), 0);
 }
+
+#[test]
+fn the_files_of_a_workspace_are_found_with_and_without_git() {
+    let scratch = Scratch::new("files");
+    let repository = scratch.repository();
+    fs::write(repository.join(".gitignore"), "/out\n/node_modules/\n").expect("write");
+    fs::write(repository.join("out"), "x").expect("write");
+    fs::write(repository.join("new"), "x").expect("write");
+    fs::create_dir_all(repository.join("node_modules/a")).expect("directory");
+    fs::write(repository.join("node_modules/a/b"), "x").expect("write");
+    let found = orcxide_core::files(&repository);
+    assert_eq!(found, [".gitignore", "first", "new", "out"]);
+
+    let folder = scratch.0.join("plain");
+    fs::create_dir_all(folder.join("deep")).expect("directory");
+    fs::create_dir_all(folder.join("target")).expect("directory");
+    fs::write(folder.join("deep/file"), "x").expect("write");
+    fs::write(folder.join("target/built"), "x").expect("write");
+    assert_eq!(orcxide_core::files(&folder), ["deep/file"]);
+}

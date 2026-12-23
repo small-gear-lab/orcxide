@@ -64,3 +64,9 @@ as a library: it is what the user has configured, with their credentials and hoo
 `orca.yaml` arrives with a clone, so its commands are shown first and run only once accepted; the accepted text is
 remembered for each repository, and changed commands are asked about again. YAML is read with `serde-saphyr`
 (MIT OR Apache-2.0), because `serde_yaml` is deprecated.
+
+## D8: jump and quick open
+
+Orca's Ctrl+K and Ctrl+P are keys that shells use, so orcxide asks for Shift too. Until the editor exists (M3), a file
+is opened with `$VISUAL` or `$EDITOR` in a new tab. The ranking is our own few lines; a fuzzy matching library can
+replace it if large repositories show that it is needed.

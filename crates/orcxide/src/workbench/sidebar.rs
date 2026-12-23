@@ -46,7 +46,7 @@ struct Prompt {
 pub(super) struct Sidebar {
     prompt: Option<Prompt>,
     pub(super) hidden: bool,
-    projects: Vec<Project>,
+    pub(super) projects: Vec<Project>,
     field: Option<Field>,
     /// What went wrong last.
     problem: Option<SharedString>,
@@ -58,6 +58,15 @@ pub(super) struct Sidebar {
 }
 
 impl Sidebar {
+    /// The git repository that a checkout belongs to.
+    pub(super) fn repository_of(&self, path: Option<&PathBuf>) -> Option<PathBuf> {
+        self.projects
+            .iter()
+            .filter(|project| !project.repository.folder)
+            .find(|project| project.worktrees.iter().any(|w| Some(&w.path) == path))
+            .map(|project| project.repository.path.clone())
+    }
+
     /// How many repositories are listed.
     #[cfg(test)]
     pub(super) const fn listed(&self) -> usize {
@@ -190,6 +199,27 @@ impl Workbench {
             match created {
                 Some(repository) => this.start_worktree(repository, path, window, cx),
                 None => this.show_workspace(Some(path), window, cx),
+            }
+        });
+    }
+
+    pub(super) fn create_worktree(
+        &mut self,
+        repository: PathBuf,
+        name: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let change = Change::Create {
+            repository: repository.clone(),
+            wanted: NewWorktree {
+                name,
+                ..NewWorktree::default()
+            },
+        };
+        self.change(change, window, cx, |this, result, window, cx| {
+            if let Ok(path) = result {
+                this.start_worktree(repository, path, window, cx);
             }
         });
     }

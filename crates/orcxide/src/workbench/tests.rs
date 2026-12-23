@@ -390,3 +390,61 @@ fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) 
     assert!(repository.join("archived").exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-jump-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for folder in ["alpha", "beta"] {
+        std::fs::create_dir_all(root.join(folder)).expect("directory");
+    }
+    let root = root.canonicalize().expect("canonical");
+    std::fs::write(root.join("beta/needle.txt"), "found-it\n").expect("write");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    for folder in ["alpha", "beta"] {
+        projects.add(&root.join(folder)).expect("add");
+    }
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+
+    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.simulate_input("beta");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(active_path(&view, cx), Some(root.join("beta")));
+
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    cx.simulate_input("ndl");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "found-it", cx);
+
+    // Down once from the first tab listed is the second; escape leaves everything as it is.
+    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.simulate_keystrokes("down");
+    let selected = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.palette_selection())
+    };
+    assert_eq!(selected(cx), Some(1));
+    cx.simulate_keystrokes("escape");
+    assert_eq!(selected(cx), None);
+    assert_eq!(active_path(&view, cx), Some(root.join("beta")));
+    let _ = std::fs::remove_dir_all(&root);
+}

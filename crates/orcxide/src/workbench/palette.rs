@@ -1,0 +1,298 @@
+//! The list that opens over the window: to jump to a workspace or a tab, or to open a file.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{files, rank};
+use orcxide_terminal::{BACKGROUND, SpawnOptions};
+
+use super::Workbench;
+
+/// How many rows are shown at once.
+const ROWS: usize = 14;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Target {
+    Workspace(PathBuf),
+    Tab { workspace: usize, tab: usize },
+    File(PathBuf),
+    NewWorktree { repository: PathBuf, name: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Jump,
+    Files,
+}
+
+pub(super) struct Palette {
+    kind: Kind,
+    input: Entity<InputState>,
+    /// What can be chosen, with the words that are searched.
+    targets: Vec<Target>,
+    labels: Vec<String>,
+    /// What fits the query, best first.
+    shown: Vec<(String, Target)>,
+    selected: usize,
+    _events: Subscription,
+}
+
+impl Workbench {
+    #[cfg(test)]
+    pub(super) fn palette_selection(&self) -> Option<usize> {
+        self.palette.as_ref().map(|palette| palette.selected)
+    }
+
+    pub(super) fn open_palette(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
+        if self.palette.as_ref().is_some_and(|p| p.kind == kind) {
+            self.close_palette(window, cx);
+            return;
+        }
+        let placeholder = match kind {
+            Kind::Jump => "Jump to a workspace or a tab",
+            Kind::Files => "Open a file",
+        };
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::Change => this.filter(cx),
+            InputEvent::PressEnter { .. } => this.choose(window, cx),
+            _ => {}
+        });
+        input.update(cx, |input, cx| input.focus(window, cx));
+        let entries = match kind {
+            Kind::Jump => self.places(cx),
+            Kind::Files => Vec::new(),
+        };
+        let (labels, targets) = entries.into_iter().unzip();
+        self.palette = Some(Palette {
+            kind,
+            input,
+            targets,
+            labels,
+            shown: Vec::new(),
+            selected: 0,
+            _events: events,
+        });
+        self.filter(cx);
+        if kind == Kind::Files {
+            self.read_files(window, cx);
+        }
+    }
+
+    /// The workspaces, the one used last first, and then the tabs.
+    fn places(&self, cx: &App) -> Vec<(String, Target)> {
+        let mut workspaces: Vec<(usize, String, PathBuf)> = Vec::new();
+        for project in &self.sidebar.projects {
+            for worktree in &project.worktrees {
+                let name = &project.repository.name;
+                let label = worktree
+                    .branch
+                    .as_ref()
+                    .map_or_else(|| name.clone(), |branch| format!("{name}/{branch}"));
+                let age = self
+                    .recent
+                    .iter()
+                    .position(|path| *path == worktree.path)
+                    .unwrap_or(usize::MAX);
+                workspaces.push((age, label, worktree.path.clone()));
+            }
+        }
+        // The one that is shown is not somewhere to go.
+        workspaces.retain(|(_, _, path)| Some(path) != self.workspace().path.as_ref());
+        workspaces.sort_by_key(|(age, ..)| *age);
+        let mut places: Vec<_> = workspaces
+            .into_iter()
+            .map(|(_, label, path)| (label, Target::Workspace(path)))
+            .collect();
+        for (at, workspace) in self.workspaces.iter().enumerate() {
+            let location = workspace
+                .path
+                .as_ref()
+                .and_then(|path| path.file_name())
+                .map_or_default(|name| format!(" — {}", name.to_string_lossy()));
+            for (index, tab) in workspace.tabs.iter().enumerate() {
+                let title = self.tab_title(tab, index, cx);
+                places.push((
+                    format!("{title}{location}"),
+                    Target::Tab {
+                        workspace: at,
+                        tab: index,
+                    },
+                ));
+            }
+        }
+        places
+    }
+
+    fn read_files(&self, window: &Window, cx: &Context<Self>) {
+        let Some(root) = self
+            .workspace()
+            .path
+            .clone()
+            .or_else(|| self.active_view()?.read(cx).working_directory())
+        else {
+            return;
+        };
+        let listed = root.clone();
+        let listing = cx.background_spawn(async move { files(&listed) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = listing.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(palette) = this.palette.as_mut().filter(|p| p.kind == Kind::Files) {
+                    palette.targets = found.iter().map(|f| Target::File(root.join(f))).collect();
+                    palette.labels = found;
+                    this.filter(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn filter(&mut self, cx: &mut Context<Self>) {
+        // A new worktree can be made in the repository that is shown.
+        let repository = self.sidebar.repository_of(self.workspace().path.as_ref());
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        let query = palette.input.read(cx).value().trim().to_owned();
+        palette.shown = rank(&query, &palette.labels)
+            .into_iter()
+            .take(100)
+            .map(|at| (palette.labels[at].clone(), palette.targets[at].clone()))
+            .collect();
+        if palette.kind == Kind::Jump
+            && !query.is_empty()
+            && let Some(repository) = repository
+        {
+            palette.shown.push((
+                format!("Create worktree “{query}”"),
+                Target::NewWorktree {
+                    repository,
+                    name: query,
+                },
+            ));
+        }
+        palette.selected = 0;
+        cx.notify();
+    }
+
+    fn move_selection(&mut self, step: isize, cx: &mut Context<Self>) {
+        if let Some(palette) = &mut self.palette
+            && !palette.shown.is_empty()
+        {
+            palette.selected = super::around(palette.selected, step, palette.shown.len());
+            cx.notify();
+        }
+    }
+
+    fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        self.focus_active(window, cx);
+    }
+
+    fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, target)) = self
+            .palette
+            .as_ref()
+            .and_then(|p| p.shown.get(p.selected).cloned())
+        else {
+            return;
+        };
+        self.close_palette(window, cx);
+        match target {
+            Target::Workspace(path) => self.show_workspace(Some(path), window, cx),
+            Target::Tab { workspace, tab } => {
+                if self
+                    .workspaces
+                    .get(workspace)
+                    .is_some_and(|w| tab < w.tabs.len())
+                {
+                    self.active = workspace;
+                    self.show_tab(tab, window, cx);
+                }
+            }
+            Target::File(path) => self.open_file(&path, window, cx),
+            Target::NewWorktree { repository, name } => {
+                self.create_worktree(repository, name, window, cx);
+            }
+        }
+    }
+
+    /// Open a file in the editor of the user, in a new tab.
+    fn open_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let arguments = vec![
+            "-c".to_owned(),
+            self.editor.to_owned(),
+            "orcxide".to_owned(),
+            path.to_string_lossy().into_owned(),
+        ];
+        let options = SpawnOptions {
+            command: Some(("sh".to_owned(), arguments)),
+            working_directory: self.workspace().path.clone(),
+        };
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        self.open_tab(options, self.active_pane(), window, cx);
+        if let Some(tab) = self.tab_mut() {
+            tab.name = name;
+        }
+        self.remember();
+    }
+
+    pub(super) fn palette(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let palette = self.palette.as_ref()?;
+        let first = palette.selected.saturating_sub(ROWS - 1);
+        let rows =
+            palette
+                .shown
+                .iter()
+                .enumerate()
+                .skip(first)
+                .take(ROWS)
+                .map(|(index, (label, _))| {
+                    div()
+                        .id(("choice", index))
+                        .px_2()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .when(index != palette.selected, |row| row.opacity(0.6))
+                        .child(label.clone())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if let Some(palette) = &mut this.palette {
+                                palette.selected = index;
+                            }
+                            this.choose(window, cx);
+                        }))
+                });
+        Some(
+            div()
+                .absolute()
+                .top_8()
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .w(px(560.))
+                        .p_2()
+                        .rounded_md()
+                        .border_1()
+                        .bg(rgb(BACKGROUND.to_u32()))
+                        .text_sm()
+                        .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                            match event.keystroke.key.as_str() {
+                                "escape" => this.close_palette(window, cx),
+                                "up" => this.move_selection(-1, cx),
+                                "down" => this.move_selection(1, cx),
+                                _ => return,
+                            }
+                            cx.stop_propagation();
+                        }))
+                        .child(Input::new(&palette.input))
+                        .children(rows),
+                ),
+        )
+    }
+}

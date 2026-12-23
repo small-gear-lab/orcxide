@@ -15,6 +15,7 @@ use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 
+mod palette;
 mod sidebar;
 #[cfg(test)]
 mod tests;
@@ -36,13 +37,15 @@ mod keys {
             NextPane,
             PreviousPane,
             ZoomPane,
-            ToggleSidebar
+            ToggleSidebar,
+            JumpTo,
+            OpenFile
         ]
     );
 }
 use keys::{
-    ClosePane, NewTab, NextPane, NextTab, PreviousPane, PreviousTab, SplitDown, SplitRight,
-    ToggleSidebar, ZoomPane,
+    ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab, SplitDown,
+    SplitRight, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -63,6 +66,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-alt-[", PreviousPane, context),
         KeyBinding::new("ctrl-shift-enter", ZoomPane, context),
         KeyBinding::new("ctrl-shift-b", ToggleSidebar, context),
+        KeyBinding::new("ctrl-shift-k", JumpTo, context),
+        KeyBinding::new("ctrl-shift-p", OpenFile, context),
     ]);
 }
 
@@ -96,6 +101,11 @@ pub struct Workbench {
     /// The workspace that is shown.
     active: usize,
     sidebar: sidebar::Sidebar,
+    palette: Option<palette::Palette>,
+    /// The workspaces that were shown, the last first.
+    recent: Vec<PathBuf>,
+    /// How `sh` opens the file `$1`.
+    editor: &'static str,
     panes: HashMap<Id, Pane>,
     /// What a new pane runs; the login shell of the user when there is none.
     shell: Option<(String, Vec<String>)>,
@@ -122,6 +132,13 @@ impl Workbench {
             }],
             active: 0,
             sidebar: sidebar::Sidebar::default(),
+            palette: None,
+            recent: Vec::new(),
+            editor: if cfg!(test) {
+                r#"cat "$1"; exec sh"#
+            } else {
+                r#"exec ${VISUAL:-${EDITOR:-vi}} "$1""#
+            },
             panes: HashMap::new(),
             // Tests must not run the shell of whoever runs them, with its settings and its history.
             shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
@@ -227,6 +244,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(left) = self.workspace().path.clone() {
+            self.recent.retain(|p| *p != left);
+            self.recent.insert(0, left);
+        }
         self.active = self.workspace_of(path);
         if self.workspace().tabs.is_empty() {
             let shell = self.new_shell();
@@ -356,6 +377,18 @@ impl Workbench {
             command: self.shell.clone(),
             working_directory: None,
         }
+    }
+
+    fn tab_title(&self, tab: &Tab, index: usize, cx: &App) -> String {
+        tab.name
+            .clone()
+            .or_else(|| {
+                self.panes
+                    .get(&tab.active)
+                    .map(|pane| pane.view.read(cx).title().to_owned())
+                    .filter(|title| !title.is_empty())
+            })
+            .unwrap_or_else(|| format!("Terminal {}", index + 1))
     }
 
     fn active_pane(&self) -> Option<Id> {
@@ -503,16 +536,7 @@ impl Workbench {
             .iter()
             .enumerate()
             .map(|(index, tab)| {
-                let title = tab
-                    .name
-                    .clone()
-                    .or_else(|| {
-                        self.panes
-                            .get(&tab.active)
-                            .map(|pane| pane.view.read(cx).title().to_owned())
-                            .filter(|title| !title.is_empty())
-                    })
-                    .unwrap_or_else(|| format!("Terminal {}", index + 1));
+                let title = self.tab_title(tab, index, cx);
                 let close = tab.layout.panes();
                 div()
                     .id(("tab", tab.id))
@@ -625,6 +649,13 @@ impl Render for Workbench {
                 this.sidebar.hidden = !this.sidebar.hidden;
                 this.focus_active(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &JumpTo, window, cx| {
+                this.open_palette(palette::Kind::Jump, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &OpenFile, window, cx| {
+                this.open_palette(palette::Kind::Files, window, cx);
+            }))
+            .relative()
             .children(self.sidebar(cx))
             .child(
                 div()
@@ -635,5 +666,6 @@ impl Render for Workbench {
                     .child(self.tab_bar(cx))
                     .child(div().flex_1().min_h_0().children(shown)),
             )
+            .children(self.palette(cx))
     }
 }

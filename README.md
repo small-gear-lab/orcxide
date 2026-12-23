@@ -74,6 +74,11 @@ A repository can say what its worktrees need, in the files Orca reads:
 Commands run only after you have seen and accepted them, and again when they change. Scripts get `ORCA_ROOT_PATH`,
 `ORCA_WORKTREE_PATH` and `ORCA_WORKSPACE_NAME`.
 
+## Jump and open
+
+Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
+Ctrl+Shift+P finds a file of the workspace and opens it with `$VISUAL` or `$EDITOR` in a new tab.
+
 ## Settings
 
 `$XDG_CONFIG_HOME/orcxide/config.toml` (`~/.config/orcxide/config.toml`), all optional:
