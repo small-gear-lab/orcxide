@@ -79,7 +79,8 @@ size on disk. A process counts for the workspace its working directory is in.
 
 **⋯** gives a workspace a name, a comment, a status (Todo, In progress, In review, Done) and a pin. **Filter** keeps the
 workspaces that have the typed words in their name, branch, comment or status; **Sort** orders them by name or status.
-Pinned ones stay first.
+Pinned ones stay first. Ctrl+Shift+O shows
+the board: a column for each status, with the workspaces as cards that **‹** and **›** move.
 
 ## Jump and open
 

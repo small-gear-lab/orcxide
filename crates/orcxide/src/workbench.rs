@@ -15,6 +15,7 @@ use crate::layout::{Direction, Id, Node};
 use crate::saved::{Saved, SavedTab, SavedWorkspace};
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 
+mod board;
 mod details;
 mod palette;
 mod sidebar;
@@ -40,6 +41,7 @@ mod keys {
             PreviousPane,
             ZoomPane,
             ToggleSidebar,
+            ToggleBoard,
             JumpTo,
             OpenFile
         ]
@@ -47,7 +49,7 @@ mod keys {
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenFile, PreviousPane, PreviousTab, SplitDown,
-    SplitRight, ToggleSidebar, ZoomPane,
+    SplitRight, ToggleBoard, ToggleSidebar, ZoomPane,
 };
 
 pub fn bind_keys(cx: &mut App) {
@@ -68,6 +70,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-alt-[", PreviousPane, context),
         KeyBinding::new("ctrl-shift-enter", ZoomPane, context),
         KeyBinding::new("ctrl-shift-b", ToggleSidebar, context),
+        KeyBinding::new("ctrl-shift-o", ToggleBoard, context),
         KeyBinding::new("ctrl-shift-k", JumpTo, context),
         KeyBinding::new("ctrl-shift-p", OpenFile, context),
     ]);
@@ -106,6 +109,10 @@ pub struct Workbench {
     palette: Option<palette::Palette>,
     usage: usage::Usage,
     form: Option<details::Form>,
+    /// The board is shown instead of the terminals.
+    show_board: bool,
+    /// Where the keys go while the board is shown.
+    board_focus: FocusHandle,
     /// The workspaces that were shown, the last first.
     recent: Vec<PathBuf>,
     /// How `sh` opens the file `$1`.
@@ -139,6 +146,8 @@ impl Workbench {
             palette: None,
             usage: usage::Usage::default(),
             form: None,
+            show_board: false,
+            board_focus: cx.focus_handle(),
             recent: Vec::new(),
             editor: if cfg!(test) {
                 r#"cat "$1"; exec sh"#
@@ -255,6 +264,7 @@ impl Workbench {
             self.recent.retain(|p| *p != left);
             self.recent.insert(0, left);
         }
+        self.show_board = false;
         self.active = self.workspace_of(path);
         if self.workspace().tabs.is_empty() {
             let shell = self.new_shell();
@@ -413,7 +423,9 @@ impl Workbench {
     }
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(view) = self.active_view() {
+        if self.show_board {
+            self.board_focus.focus(window, cx);
+        } else if let Some(view) = self.active_view() {
             let view = view.clone();
             view.update(cx, |view, cx| view.focus(window, cx));
         }
@@ -428,6 +440,8 @@ impl Workbench {
     }
 
     fn show_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // A tab that is chosen is to be seen.
+        self.show_board = false;
         self.workspace_mut().current = index;
         self.focus_active(window, cx);
     }
@@ -663,6 +677,11 @@ impl Render for Workbench {
                 this.open_palette(palette::Kind::Files, window, cx);
             }))
             .relative()
+            .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
+                this.show_board = !this.show_board;
+                this.focus_active(window, cx);
+                cx.notify();
+            }))
             .children(self.sidebar(cx))
             .child(
                 div()
@@ -671,7 +690,11 @@ impl Render for Workbench {
                     .flex()
                     .flex_col()
                     .child(self.tab_bar(cx))
-                    .child(div().flex_1().min_h_0().children(shown)),
+                    .child(if self.show_board {
+                        div().flex_1().min_h_0().child(self.board(cx))
+                    } else {
+                        div().flex_1().min_h_0().children(shown)
+                    }),
             )
             .children(self.palette(cx))
     }

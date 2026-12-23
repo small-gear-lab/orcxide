@@ -63,6 +63,14 @@ pub(super) struct Sidebar {
 }
 
 impl Sidebar {
+    pub(super) fn filter(&self) -> &str {
+        &self.filter
+    }
+
+    pub(super) const fn sort(&self) -> Sort {
+        self.sort
+    }
+
     /// The git repository that a checkout belongs to.
     pub(super) fn repository_of(&self, path: Option<&PathBuf>) -> Option<PathBuf> {
         self.projects

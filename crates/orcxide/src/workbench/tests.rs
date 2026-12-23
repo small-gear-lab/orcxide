@@ -442,6 +442,20 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
 
+    cx.simulate_keystrokes("ctrl-shift-o");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.move_card(root.join("beta"), 1, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_entity(&view, |workbench, _| workbench
+            .status_of(&root.join("beta"))),
+        Some(orcxide_core::Status::InReview)
+    );
+    cx.simulate_keystrokes("ctrl-shift-o");
+
     cx.simulate_keystrokes("ctrl-shift-k");
     cx.simulate_input("gamma");
     cx.simulate_keystrokes("enter");
