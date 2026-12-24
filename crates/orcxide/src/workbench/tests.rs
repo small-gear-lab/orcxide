@@ -112,10 +112,10 @@ fn connected_with<'a>(
     });
     let deadline = Instant::now() + Duration::from_secs(10);
     let client = loop {
-        if let Ok(client) = Client::connect(directory) {
-            break client;
+        match Client::connect(directory) {
+            Ok(client) => break client,
+            Err(error) => assert!(Instant::now() < deadline, "no daemon: {error}"),
         }
-        assert!(Instant::now() < deadline, "no daemon");
         std::thread::sleep(Duration::from_millis(5));
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
@@ -220,7 +220,12 @@ fn serve(
         registry: root.join("registry.json"),
         worktrees: root.join("workspaces"),
     };
-    std::thread::spawn(move || orcxide_daemon::serve(&served, places))
+    std::thread::spawn(move || {
+        let ended = orcxide_daemon::serve(&served, places);
+        // Shown when the test fails: it says why a window found no daemon.
+        eprintln!("the daemon of the test ended: {ended:?}");
+        ended
+    })
 }
 
 #[gpui_kit::test]
