@@ -11,9 +11,11 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::design::Grabbed;
 use super::{Overlay, Workbench};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
+use crate::design::Picked;
 use crate::i18n::tr;
 use crate::pages;
 
@@ -106,9 +108,11 @@ pub(super) struct Browser {
     /// The tabs of the browser, in the order they are shown in, and the one that is shown.
     tabs: Vec<BrowserTab>,
     shown: String,
-    picking: bool,
+    pub(super) picking: bool,
+    /// The element that was picked, while nothing has been done with it.
+    pub(super) grabbed: Option<Grabbed>,
     busy: bool,
-    said: Option<SharedString>,
+    pub(super) said: Option<SharedString>,
     /// Where the page is on the screen, as drawn last: the picture is at its top left.
     area: Rc<Cell<Bounds<Pixels>>>,
 }
@@ -188,7 +192,7 @@ fn tab_title(tab: &BrowserTab) -> String {
 
 /// What the page is after something was asked of it.
 struct Shown {
-    picked: Option<String>,
+    picked: Option<(Picked, Option<Vec<u8>>)>,
     picture: PathBuf,
     size: (u32, u32),
     place: Place,
@@ -255,7 +259,11 @@ fn ask(
                 moved = true;
             }
             Ask::Enter(text) => page.enter(&text)?,
-            Ask::Pick(x, y) => picked = Some(page.element_at(x, y)?),
+            Ask::Pick(x, y) => {
+                let element = page.element_at(x, y)?;
+                let picture = page.element_picture(&element);
+                picked = Some((element, picture));
+            }
         }
     }
     // A wheel scrolls smoothly and a key may open a page: the picture is taken where that ends.
@@ -398,8 +406,8 @@ impl Workbench {
                         let other = this.browser.shown != shown.current;
                         this.browser.shown = shown.current;
                         this.show_place(shown.place, other, window, cx);
-                        if let Some(element) = shown.picked {
-                            this.hand_element(&element, window, cx);
+                        if let Some((element, picture)) = shown.picked {
+                            this.browser.grabbed = Some(Grabbed::new(element, picture));
                         }
                     }
                     Err(problem) => {
@@ -437,23 +445,6 @@ impl Workbench {
                 .update(cx, |input, cx| input.set_value(url, window, cx));
         }
         self.browser.place = place;
-    }
-
-    /// Put an element of the page into the prompt of the agent of this workspace.
-    fn hand_element(&mut self, element: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.browser.picking = false;
-        let workspace = self.workspace();
-        let found = std::iter::once(workspace.current)
-            .chain(0..workspace.tabs.len())
-            .find(|&at| workspace.tabs.get(at).is_some_and(|t| t.agent.is_some()))
-            .and_then(|at| Some((at, self.panes.get(&workspace.tabs[at].active)?.view.clone())));
-        let Some((at, view)) = found else {
-            self.browser.said = Some(tr("Start an agent in this workspace first").into());
-            return;
-        };
-        view.read(cx)
-            .say(&format!("About this element of a page:\n{element}\n"));
-        self.show_tab(at, window, cx);
     }
 
     pub(super) fn browser_view(&self, cx: &Context<Self>) -> AnyElement {
@@ -560,6 +551,16 @@ impl Workbench {
             return;
         }
         let held = stroke.modifiers;
+        // While an element is picked, its keys are those of Orca's menu.
+        if self.browser.grabbed.is_some() && !held.control && !held.alt {
+            match stroke.key.as_str() {
+                "c" => self.copy_contents(cx),
+                "s" => self.copy_picture(cx),
+                "escape" => self.drop_grab(cx),
+                _ => return,
+            }
+            return cx.stop_propagation();
+        }
         let what = match stroke.key.as_str() {
             "left" if held.alt => Ask::Back,
             "right" if held.alt => Ask::Forward,
@@ -655,6 +656,12 @@ impl Workbench {
                     .left_0()
                     .size_full(),
             )
+            .children(
+                self.browser
+                    .grabbed
+                    .as_ref()
+                    .map(|grabbed| Self::grab_menu(grabbed, cx)),
+            )
             // Over the page: a line of its own would change the size of the page while it loads.
             .children(status.map(|said| {
                 div()
@@ -748,7 +755,7 @@ impl Workbench {
                 button("browser-pick", tr("Pick an element"), self.browser.picking).on_click(
                     cx.listener(|this, _, _, cx| {
                         this.browser.picking = !this.browser.picking;
-                        cx.notify();
+                        this.drop_grab(cx);
                     }),
                 ),
             )

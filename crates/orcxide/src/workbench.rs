@@ -62,6 +62,7 @@ mod cleanup;
 mod closing;
 mod composer;
 mod confirm;
+mod design;
 mod details;
 mod dialog;
 mod diff;

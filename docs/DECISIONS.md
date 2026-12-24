@@ -1342,3 +1342,15 @@ choices do not.
 
 Missing: creating a Linear project or a sub-issue, Jira's prompt templates and generated summary, and a picker of
 several people for a field that takes many users (their ids are typed, parted by commas).
+
+## The pictures of design mode (#408)
+
+Picking an element no longer types it into the agent at once: a menu over the page shows the element and its picture,
+with Orca's "Copy Contents" (C) and "Copy Screenshot" (S), and "Send to agent" and "Cancel". The element is described
+by Orca's own script of the page (`design/grab.js`, ported), with its limits and redaction of secrets; frames and
+shadow roots are not reached into, and the picker does not highlight what is under the pointer. The picture is what the
+page shows of the element, PNG up to 2 MB. It is sent to an agent as a file only the user can read, in the status
+directory of orcxide.
+
+The vendored Wayland clipboard offered text only. It now also offers a picture as its own type, so that "Copy
+Screenshot" can be pasted elsewhere.

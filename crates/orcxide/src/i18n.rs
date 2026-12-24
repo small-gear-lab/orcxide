@@ -328,8 +328,9 @@ mod tests {
         // Sent to an agent or a program.
         "Read {} and answer in the group chat",
         "answer in the group chat",
-        "About this element",
         "(x, y) =>",
+        "Attached browser context",
+        "Full DOM path:",
         "(() => {",
         "document.querySelector",
         "(() => {{ const e",

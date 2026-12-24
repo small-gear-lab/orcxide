@@ -12,6 +12,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
+use crate::design::{self, Picked};
 use crate::i18n::{tr, trf};
 
 /// How long the browser is waited for, to start or to load a page.
@@ -491,30 +492,39 @@ impl Session {
         self.call("Input.dispatchKeyEvent", &event).map(drop)
     }
 
-    /// What is at a point of the page, said for an agent: where it is and how it is written.
-    pub fn element_at(&mut self, x: f32, y: f32) -> Result<String, String> {
-        let script = format!("({ELEMENT})({x}, {y})");
+    /// The element at a point of the page, described for an agent.
+    pub fn element_at(&mut self, x: f32, y: f32) -> Result<Picked, String> {
+        let script = format!("({})({x}, {y})", design::GRAB);
         let said = self.evaluate(&script)?;
         said.as_str()
-            .map(str::to_owned)
+            .and_then(Picked::read)
             .ok_or_else(|| tr("there is no element there").to_owned())
     }
-}
 
-/// The address, the selector and the markup of the element at a point.
-const ELEMENT: &str = r"(x, y) => {
-  let element = document.elementFromPoint(x, y);
-  if (!element) return null;
-  const path = [];
-  for (let e = element; e && e.nodeType === 1; e = e.parentElement) {
-    if (e.id) { path.unshift('#' + CSS.escape(e.id)); break; }
-    const same = e.parentElement ? [...e.parentElement.children].filter(c => c.tagName === e.tagName) : [e];
-    path.unshift(e.tagName.toLowerCase() + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(e) + 1) + ')' : ''));
-  }
-  const secret = element.matches('input[type=password]');
-  const markup = secret ? '<input type=password>' : element.outerHTML.slice(0, 2000);
-  return location.href + '\n' + path.join(' > ') + '\n' + markup;
-}";
+    /// A picture of what of the element the page shows, as PNG; none when it shows nothing of it or it is large.
+    pub fn element_picture(&mut self, picked: &Picked) -> Option<Vec<u8>> {
+        let (area, page) = (picked.target.rect_viewport, &picked.page);
+        let x = area.x.max(0.);
+        let y = area.y.max(0.);
+        let width = (area.x + area.width).min(page.viewport_width) - x;
+        let height = (area.y + area.height).min(page.viewport_height) - y;
+        if width < 1. || height < 1. {
+            return None;
+        }
+        let clip = json!({ "x": x + page.scroll_x, "y": y + page.scroll_y,
+            "width": width, "height": height, "scale": 1 });
+        let picture = self
+            .call(
+                "Page.captureScreenshot",
+                &json!({ "format": "png", "clip": clip }),
+            )
+            .ok()?;
+        let picture = base64::engine::general_purpose::STANDARD
+            .decode(picture["data"].as_str()?)
+            .ok()?;
+        (picture.len() <= design::PICTURE_BYTES).then_some(picture)
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -524,7 +534,7 @@ mod tests {
 
     #[test]
     fn no_string_of_the_scripts_is_broken_over_lines() {
-        for script in [SNAPSHOT, ELEMENT] {
+        for script in [SNAPSHOT] {
             for line in script.lines() {
                 assert_eq!(line.matches('\'').count() % 2, 0, "{line}");
             }

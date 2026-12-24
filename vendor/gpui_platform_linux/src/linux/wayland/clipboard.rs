@@ -174,8 +174,37 @@ impl Clipboard {
         self.self_mime.clone()
     }
 
-    pub fn send(&self, _mime_type: String, fd: OwnedFd) {
-        if let Some(text) = self.contents.as_ref().and_then(|contents| contents.text()) {
+    /// What the own clipboard can be read as: text types for text, and the type of each picture.
+    pub fn offered_types(&self) -> Vec<String> {
+        let Some(contents) = self.contents.as_ref() else {
+            return Vec::new();
+        };
+        let images = contents.entries.iter().filter_map(|entry| match entry {
+            ClipboardEntry::Image(image) => Some(image.format.mime_type()),
+            _ => None,
+        });
+        let text = contents.text().is_some();
+        TEXT_MIME_TYPES
+            .into_iter()
+            .filter(|_| text)
+            .chain(images)
+            .map(str::to_string)
+            .collect()
+    }
+
+    pub fn send(&self, mime_type: String, fd: OwnedFd) {
+        let Some(contents) = self.contents.as_ref() else {
+            return;
+        };
+        let image = contents.entries.iter().find_map(|entry| match entry {
+            ClipboardEntry::Image(image) if image.format.mime_type() == mime_type => {
+                Some(image.bytes.clone())
+            }
+            _ => None,
+        });
+        if let Some(bytes) = image {
+            self.send_bytes(fd, bytes);
+        } else if let Some(text) = contents.text() {
             self.send_bytes(fd, text.as_bytes().to_owned());
         }
     }

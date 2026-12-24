@@ -10,6 +10,7 @@ use orcxide_core::{Places, Projects, Removal};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
+use super::design::Grabbed;
 use super::new_project::Kind;
 use super::review;
 use super::write::Field;
@@ -6489,5 +6490,29 @@ fn a_new_issue_of_a_tracker_is_created_and_shown(cx: &mut TestAppContext) {
         asked[2].contains(r#""teamId":"t1","title":"A title","priority":0,"description":"Words""#),
         "{}",
         asked[2]
+    );
+}
+
+#[gpui_kit::test]
+fn a_picked_element_is_copied_and_needs_an_agent_to_be_sent(cx: &mut TestAppContext) {
+    use crate::design::{Picked, tests::BUTTON};
+
+    let (view, cx) = workbench(cx);
+    let picked = Picked::read(BUTTON).expect("read");
+    let contents = picked.contents();
+    view.update_in(cx, |this, window, cx| {
+        this.browser.grabbed = Some(Grabbed::new(picked.clone(), None));
+        this.send_grab(window, cx);
+        assert!(this.browser.grabbed.is_some());
+        assert_eq!(
+            this.browser.said.as_deref(),
+            Some("Start an agent in this workspace first")
+        );
+        this.copy_contents(cx);
+        assert!(this.browser.grabbed.is_none());
+    });
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some(contents)
     );
 }
