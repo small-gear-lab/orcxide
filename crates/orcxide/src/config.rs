@@ -542,7 +542,7 @@ impl Config {
             )
         });
         // A mistake of the user must not take away what the administrator set.
-        of_user.and_then(&both).or_else(|error| {
+        of_user.and_then(both).or_else(|error| {
             eprintln!("orcxide: {error}; using only {}", managed.display());
             both(toml::Table::new()).map_err(|error| named(managed, error))
         })

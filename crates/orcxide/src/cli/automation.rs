@@ -358,7 +358,7 @@ fn act(
             }
             all.iter()
                 .try_for_each(|a| {
-                    let when = a.on.map_or_else(|| a.schedule.as_str(), |on| on.name());
+                    let when = a.on.map_or(a.schedule.as_str(), |on| on.name());
                     let directory = a.directory.display();
                     writeln!(out, "{}\t{when}\t{}\t{directory}", a.name, a.agent)
                 })
