@@ -777,5 +777,22 @@
   "No messages yet": "Henüz mesaj yok",
   "{} · Side chats": "{} · Yan sohbetler",
   "Home": "Ana sayfa",
-  "Chats": "Sohbetler"
+  "Chats": "Sohbetler",
+  "Save or close MEMORY.md in the editor first.": "Önce düzenleyicide MEMORY.md dosyasını kaydedin veya kapatın.",
+  "That fact is already in memory.": "Bu bilgi zaten bellekte.",
+  "Those words would not be read as a fact.": "Bu sözcükler bir bilgi olarak okunmaz.",
+  "That fact is no longer in memory.": "Bu bilgi artık bellekte yok.",
+  "MEMORY.md changed meanwhile. Try again.": "MEMORY.md bu arada değişti. Tekrar deneyin.",
+  "Add some words first.": "Önce birkaç kelime yazın.",
+  "Forget": "Unut",
+  "Forget this fact?": "Bu bilgi unutulsun mu?",
+  "Back to Home": "Ana sayfaya dön",
+  "Memory": "Hafıza",
+  "MEMORY.md cannot be read: {}": "MEMORY.md okunamıyor: {}",
+  "No facts saved yet.": "Henüz kayıtlı bilgi yok.",
+  "Open as file": "Dosya olarak aç",
+  "{} / {} lines": "{} / {} satır",
+  "From {}": "Kaynak: {}",
+  "Edit": "Düzenle",
+  "Remember something new…": "Yeni bir bilgi hatırla…"
 }

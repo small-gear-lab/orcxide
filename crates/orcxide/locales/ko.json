@@ -777,5 +777,22 @@
   "No messages yet": "아직 메시지가 없습니다",
   "{} · Side chats": "{} · 사이드 채팅",
   "Home": "홈",
-  "Chats": "채팅"
+  "Chats": "채팅",
+  "Save or close MEMORY.md in the editor first.": "먼저 편집기에서 MEMORY.md를 저장하거나 닫으세요.",
+  "That fact is already in memory.": "이미 메모리에 있는 내용입니다.",
+  "Those words would not be read as a fact.": "그 문구는 사실로 읽히지 않습니다.",
+  "That fact is no longer in memory.": "그 사실은 더 이상 메모리에 없습니다.",
+  "MEMORY.md changed meanwhile. Try again.": "그사이에 MEMORY.md가 변경되었습니다. 다시 시도하세요.",
+  "Add some words first.": "먼저 내용을 입력하세요.",
+  "Forget": "잊기",
+  "Forget this fact?": "이 사실을 잊을까요?",
+  "Back to Home": "홈으로 돌아가기",
+  "Memory": "메모리",
+  "MEMORY.md cannot be read: {}": "MEMORY.md를 읽을 수 없습니다: {}",
+  "No facts saved yet.": "아직 저장된 사실이 없습니다.",
+  "Open as file": "파일로 열기",
+  "{} / {} lines": "{} / {}줄",
+  "From {}": "출처: {}",
+  "Edit": "편집",
+  "Remember something new…": "새로 기억할 내용…"
 }

@@ -777,5 +777,22 @@
   "No messages yet": "Сообщений пока нет",
   "{} · Side chats": "{} · Побочные чаты",
   "Home": "Главная",
-  "Chats": "Чаты"
+  "Chats": "Чаты",
+  "Save or close MEMORY.md in the editor first.": "Сначала сохраните или закройте MEMORY.md в редакторе.",
+  "That fact is already in memory.": "Это уже есть в памяти.",
+  "Those words would not be read as a fact.": "Эти слова не будут прочитаны как факт.",
+  "That fact is no longer in memory.": "Этого факта больше нет в памяти.",
+  "MEMORY.md changed meanwhile. Try again.": "MEMORY.md тем временем изменился. Повторите попытку.",
+  "Add some words first.": "Сначала введите несколько слов.",
+  "Forget": "Забыть",
+  "Forget this fact?": "Забыть этот факт?",
+  "Back to Home": "Назад на главную",
+  "Memory": "Память",
+  "MEMORY.md cannot be read: {}": "Не удаётся прочитать MEMORY.md: {}",
+  "No facts saved yet.": "Сохранённых фактов пока нет.",
+  "Open as file": "Открыть как файл",
+  "{} / {} lines": "Строк: {} / {}",
+  "From {}": "Из {}",
+  "Edit": "Изменить",
+  "Remember something new…": "Запомнить что-то новое…"
 }

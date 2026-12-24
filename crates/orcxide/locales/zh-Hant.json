@@ -777,5 +777,22 @@
   "No messages yet": "尚無訊息",
   "{} · Side chats": "{} · 側邊聊天",
   "Home": "Home",
-  "Chats": "聊天"
+  "Chats": "聊天",
+  "Save or close MEMORY.md in the editor first.": "請先在編輯器中儲存或關閉 MEMORY.md。",
+  "That fact is already in memory.": "這條已經在記憶裡了",
+  "Those words would not be read as a fact.": "這些文字不會被讀成一則事實。",
+  "That fact is no longer in memory.": "記憶中已沒有這則事實。",
+  "MEMORY.md changed meanwhile. Try again.": "MEMORY.md 在此期間已變更。請再試一次。",
+  "Add some words first.": "請先輸入一些文字",
+  "Forget": "忘記",
+  "Forget this fact?": "要忘記這則事實嗎？",
+  "Back to Home": "返回 Home",
+  "Memory": "記憶",
+  "MEMORY.md cannot be read: {}": "無法讀取 MEMORY.md：{}",
+  "No facts saved yet.": "還沒有儲存任何記憶。",
+  "Open as file": "以檔案開啟",
+  "{} / {} lines": "{} / {} 行",
+  "From {}": "來自 {}",
+  "Edit": "編輯",
+  "Remember something new…": "記住新的內容…"
 }

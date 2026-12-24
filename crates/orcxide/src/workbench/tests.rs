@@ -4648,3 +4648,57 @@ fn a_side_chat_with_another_agent_is_the_bot_with_that_agents_model(cx: &mut Tes
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_fact_of_a_bot_is_added_changed_and_forgotten_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-memory", cx);
+    let file = root.join("bots/scout/MEMORY.md");
+    let start = "# Memory\n\n| a table stays |\n```\ncode\n```\n";
+    std::fs::write(&file, start).expect("written");
+    let read = || std::fs::read_to_string(&file).expect("read");
+    press("bot-banner", cx);
+    press("bot-memory", cx);
+    cx.run_until_parked();
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        let add = view.read(cx).page_here().expect("page").1.add.clone();
+        add.update(cx, |input, cx| input.focus(window, cx));
+    });
+    cx.simulate_input("The build takes ten minutes");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let added = read();
+    assert!(added.ends_with(" The build takes ten minutes\n"), "{added}");
+    // With no list yet it goes at the end, after a blank line.
+    assert!(added.starts_with(&format!("{start}\n- 2")), "{added}");
+
+    press("edit-fact-0", cx);
+    // The bot writes above the fact meanwhile: the field stays with its line.
+    let above = added.replace("\n- 2", "\n- new from the bot\n- 2");
+    std::fs::write(&file, &above).expect("written");
+    cx.update(|_, cx| view.update(cx, Workbench::read_bot_page));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("save-fact").is_some(), "the field is gone");
+    std::fs::write(&file, &added).expect("written");
+    cx.update(|_, cx| view.update(cx, Workbench::read_bot_page));
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("The build takes an hour");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(read(), added.replace("ten minutes", "an hour"));
+
+    press("forget-fact-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Forget this fact?"), "{said}");
+    assert!(said.contains("The build takes an hour"), "{said}");
+    // The key that is chosen at the start cancels.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(read(), added.replace("ten minutes", "an hour"));
+    press("forget-fact-0", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!read().contains("an hour"));
+    assert_eq!(read(), format!("{start}\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -24,11 +24,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::bot_memory::MEMORY_LINES;
+
 pub const BOT_NAME_MAX_LENGTH: usize = 64;
 /// The name of a bot that was given none.
 pub const UNNAMED_BOT_NAME: &str = "New bot";
-/// Lines of `MEMORY.md` a session loads at start; the rest stays on disk for the bot to read.
-const MEMORY_LINES: usize = 200;
 /// How much of one file a session loads at start at most.
 const LOADED_BYTES: usize = 64 * 1024;
 

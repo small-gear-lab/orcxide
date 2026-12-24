@@ -760,3 +760,15 @@ open tabs that have no record yet. A chat that is open is shown, one that is not
 preamble again. So an agent whose sessions orcxide does not read lists nothing, the chats of a bot that was made with
 `--cwd` are not listed once they are closed, and Orca's home chat, its workers under a chat, renaming and deleting a
 chat, and what was not seen of one are missing.
+
+## Bots: memory in the window (#328)
+
+As in Orca, the page of a bot lists the facts of `MEMORY.md` with their dates and sources, the newest first as the file
+has them, with a field for a new one, a button to correct and one to forget, and how many of the 200 lines that a chat
+loads are used. Every line with words in it is a fact, but headings, table rows, rules, comments and code. A change
+writes its own line and keeps every other byte, line ends included; it is written only when the file still says what was
+read, and not while the file has unsaved changes in the editor. Forget asks first and shows the fact; Orca forgets at
+once, and can undo it.
+
+Missing: Orca's history of the changes with Undo, the tidy-up, the topic files listed under the facts, and saving what
+was typed when the page is left (orcxide keeps it on the page while the window lives).

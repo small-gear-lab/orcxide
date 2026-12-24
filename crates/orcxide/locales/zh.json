@@ -777,5 +777,22 @@
   "No messages yet": "暂无消息",
   "{} · Side chats": "{} · 侧边聊天",
   "Home": "主页",
-  "Chats": "聊天"
+  "Chats": "聊天",
+  "Save or close MEMORY.md in the editor first.": "请先在编辑器中保存或关闭 MEMORY.md。",
+  "That fact is already in memory.": "这条已经在记忆里了",
+  "Those words would not be read as a fact.": "这些文字不会被读作一条事实。",
+  "That fact is no longer in memory.": "记忆中已没有这条事实。",
+  "MEMORY.md changed meanwhile. Try again.": "MEMORY.md 在此期间已更改。请重试。",
+  "Add some words first.": "请先输入一些文字",
+  "Forget": "忘记",
+  "Forget this fact?": "要忘记这条事实吗？",
+  "Back to Home": "返回主页",
+  "Memory": "记忆",
+  "MEMORY.md cannot be read: {}": "无法读取 MEMORY.md：{}",
+  "No facts saved yet.": "还没有保存任何记忆",
+  "Open as file": "以文件形式打开",
+  "{} / {} lines": "{} / {} 行",
+  "From {}": "来自 {}",
+  "Edit": "编辑",
+  "Remember something new…": "记住新的内容…"
 }

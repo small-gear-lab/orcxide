@@ -777,5 +777,22 @@
   "No messages yet": "Aún no hay mensajes",
   "{} · Side chats": "{} · Chats paralelos",
   "Home": "Inicio",
-  "Chats": "Chats"
+  "Chats": "Chats",
+  "Save or close MEMORY.md in the editor first.": "Primero guarda o cierra MEMORY.md en el editor.",
+  "That fact is already in memory.": "Ese dato ya está en la memoria.",
+  "Those words would not be read as a fact.": "Esas palabras no se leerían como un dato.",
+  "That fact is no longer in memory.": "Ese dato ya no está en la memoria.",
+  "MEMORY.md changed meanwhile. Try again.": "MEMORY.md cambió mientras tanto. Vuelve a intentarlo.",
+  "Add some words first.": "Escribe algunas palabras primero.",
+  "Forget": "Olvidar",
+  "Forget this fact?": "¿Olvidar este dato?",
+  "Back to Home": "Volver a Inicio",
+  "Memory": "Memoria",
+  "MEMORY.md cannot be read: {}": "No se puede leer MEMORY.md: {}",
+  "No facts saved yet.": "Aún no hay datos guardados.",
+  "Open as file": "Abrir como archivo",
+  "{} / {} lines": "{} / {} líneas",
+  "From {}": "De {}",
+  "Edit": "Editar",
+  "Remember something new…": "Recuerda algo nuevo…"
 }

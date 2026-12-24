@@ -777,5 +777,22 @@
   "No messages yet": "Aucun message pour l’instant",
   "{} · Side chats": "{} · Discussions parallèles",
   "Home": "Home",
-  "Chats": "Chats"
+  "Chats": "Chats",
+  "Save or close MEMORY.md in the editor first.": "Enregistrez ou fermez d’abord MEMORY.md dans l’éditeur.",
+  "That fact is already in memory.": "Ce fait est déjà en mémoire.",
+  "Those words would not be read as a fact.": "Ces mots ne seraient pas lus comme un fait.",
+  "That fact is no longer in memory.": "Ce fait n’est plus en mémoire.",
+  "MEMORY.md changed meanwhile. Try again.": "MEMORY.md a changé entre-temps. Réessayez.",
+  "Add some words first.": "Ajoutez d’abord quelques mots.",
+  "Forget": "Oublier",
+  "Forget this fact?": "Oublier ce fait ?",
+  "Back to Home": "Retour à Home",
+  "Memory": "Mémoire",
+  "MEMORY.md cannot be read: {}": "Impossible de lire MEMORY.md : {}",
+  "No facts saved yet.": "Aucun fait enregistré pour l’instant.",
+  "Open as file": "Ouvrir le fichier",
+  "{} / {} lines": "{} / {} lignes",
+  "From {}": "Depuis {}",
+  "Edit": "Modifier",
+  "Remember something new…": "Retenir quelque chose de nouveau…"
 }

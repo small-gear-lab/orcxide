@@ -22,9 +22,13 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, is_bot_opening, models, session_cache, sessions_where, soul_description};
+use orcxide_core::{
+    Bot, is_bot_opening, memory_facts, models, read_memory, session_cache, sessions_where,
+    soul_description,
+};
 
 use super::Workbench;
+use super::bot_memory::Edit;
 use super::palette::SESSIONS;
 use super::past::{Found, matches, time_ago};
 use super::side::Side;
@@ -38,9 +42,8 @@ const STEP: usize = 8;
 /// How much of `SOUL.md` is read for the line that says what a bot is for.
 const SOUL_BYTES: u64 = 16 * 1024;
 
-/// What is read for the page of one bot.
+/// What is read for the page of one bot, and what is typed there.
 pub(super) struct BotPage {
-    folder: String,
     /// The first paragraph of its soul.
     description: Option<String>,
     /// Its agent and model, as they are named.
@@ -49,6 +52,15 @@ pub(super) struct BotPage {
     chats: Option<Vec<Found>>,
     filter: Entity<InputState>,
     steps: usize,
+    /// Its memory, or why it cannot be read.
+    pub(super) memory: Result<String, String>,
+    /// Whether the memory is shown in place of the home.
+    memory_shown: bool,
+    /// The field of a new fact.
+    pub(super) add: Entity<InputState>,
+    pub(super) edit: Option<Edit>,
+    /// What went wrong with the last change.
+    pub(super) problem: Option<String>,
     _events: Subscription,
 }
 
@@ -92,47 +104,94 @@ impl Workbench {
         format!("{agent} · {}", label.map_or(model.as_str(), |m| m.name))
     }
 
+    /// The bot whose home is shown, with its page.
+    pub(super) fn page_here(&self) -> Option<(&Bot, &BotPage)> {
+        let bot = self.bot_here()?;
+        Some((bot, self.bots.pages.get(&bot.folder)?))
+    }
+
+    fn page_mut(&mut self) -> Option<&mut BotPage> {
+        let folder = self.bot_here()?.folder.clone();
+        self.bots.pages.get_mut(&folder)
+    }
+
+    /// A field in which Return does `run`.
+    pub(super) fn enter_input(
+        run: fn(&mut Self, &mut Window, &mut Context<Self>),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        let input = cx.new(|cx| InputState::new(window, cx));
+        cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                run(this, window, cx);
+            }
+        })
+        .detach();
+        input
+    }
+
+    fn new_page(window: &mut Window, cx: &mut Context<Self>) -> BotPage {
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search chats")));
+        let events = cx.subscribe(&filter, |_, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        let add = Self::enter_input(Self::add_fact, window, cx);
+        add.update(cx, |input, cx| {
+            input.set_placeholder(tr("Remember something new…"), window, cx);
+        });
+        BotPage {
+            description: None,
+            agent: String::new(),
+            chats: None,
+            filter,
+            steps: 0,
+            memory: Ok(String::new()),
+            memory_shown: false,
+            add,
+            edit: None,
+            problem: None,
+            _events: events,
+        }
+    }
+
     /// Read what the page of the bot that is shown says; false when no bot is shown.
     pub(super) fn open_bot_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(bot) = self.bot_here().cloned() else {
+        let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) else {
             return false;
         };
-        if self
-            .bots
-            .page
-            .as_ref()
-            .is_none_or(|p| p.folder != bot.folder)
-        {
-            let filter = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search chats")));
-            let events = cx.subscribe(&filter, |_, _, event, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
-                }
-            });
-            self.bots.page = Some(BotPage {
-                folder: bot.folder,
-                description: None,
-                agent: String::new(),
-                chats: None,
-                filter,
-                steps: 0,
-                _events: events,
-            });
-        }
+        self.bots
+            .pages
+            .entry(folder)
+            .or_insert_with(|| Self::new_page(window, cx));
         self.read_bot_page(cx);
         true
     }
 
-    /// Read the soul and, when they are listed, the chats again.
+    /// The memory in place of the home of the page, or the home again.
+    pub(super) fn show_memory(&mut self, shown: bool, cx: &mut Context<Self>) {
+        let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) else {
+            return;
+        };
+        if let Some(page) = self.bots.pages.get_mut(&folder) {
+            page.memory_shown = shown;
+        }
+        self.read_bot_page(cx);
+    }
+
+    /// Read the soul, the memory and, when they are listed, the chats again.
     pub(super) fn read_bot_page(&mut self, cx: &mut Context<Self>) {
         let Some(bot) = self.bot_here().cloned() else {
             return;
         };
         let agent = self.agent_line(&bot);
-        let Some(page) = self.bots.page.as_mut().filter(|p| p.folder == bot.folder) else {
+        let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
         };
         page.description = described(&bot.home);
+        page.memory = read_memory(&bot.home).map_err(|error| error.to_string());
         page.agent = agent;
         cx.notify();
         if self.side != Some(Side::BotChats) {
@@ -158,7 +217,7 @@ impl Workbench {
         cx.spawn(async move |this, cx| {
             let found = reading.await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(page) = this.bots.page.as_mut().filter(|p| p.folder == bot.folder) {
+                if let Some(page) = this.bots.pages.get_mut(&bot.folder) {
                     page.chats = Some(found);
                     cx.notify();
                 }
@@ -170,7 +229,7 @@ impl Workbench {
     /// The line of the soul and that of the agent, as the page says them.
     #[cfg(test)]
     pub(super) fn bot_page_says(&self, _: &App) -> (&str, &str) {
-        let page = self.bots.page.as_ref().expect("a page");
+        let (_, page) = self.page_here().expect("a page");
         (page.description.as_deref().unwrap_or_default(), &page.agent)
     }
 
@@ -207,9 +266,12 @@ impl Workbench {
     /// Who the bot is, and the files that say it.
     pub(super) fn bot_home_panel(&self, cx: &Context<Self>) -> Div {
         let panel = div().size_full().flex().flex_col().gap_3().px_3().pt_2();
-        let Some((bot, page)) = self.bot_here().zip(self.bots.page.as_ref()) else {
+        let Some((bot, page)) = self.page_here() else {
             return panel;
         };
+        if page.memory_shown {
+            return Self::bot_memory_panel(bot, page, cx);
+        }
         let muted = cx.theme().muted_foreground;
         let description = page.description.clone().unwrap_or_else(|| {
             trf(
@@ -250,21 +312,33 @@ impl Workbench {
                     })),
             )
             .child(Self::bot_more(&bot.home, cx));
-        let file = |id: &'static str, name: &'static str| {
-            let path = bot.home.join(name);
+        let line = |id: &'static str| {
             div()
                 .id(id)
                 .debug_selector(move || id.to_owned())
+                .flex()
+                .justify_between()
                 .px_2()
                 .py_1()
                 .rounded_md()
                 .cursor_pointer()
                 .hover(|row| row.bg(cx.theme().sidebar_accent))
-                .child(name)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.view_file(&path, window, cx);
-                }))
         };
+        let soul = bot.home.join("SOUL.md");
+        let soul =
+            line("bot-soul")
+                .child("SOUL.md")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.view_file(&soul, window, cx);
+                }));
+        let facts = page
+            .memory
+            .as_ref()
+            .map_or_default(|text| memory_facts(text).len());
+        let memory = line("bot-memory")
+            .child(tr("Memory"))
+            .child(div().text_color(muted).child(facts.to_string()))
+            .on_click(cx.listener(|this, _, _, cx| this.show_memory(true, cx)));
         panel
             .child(header)
             .child(div().line_clamp(4).text_color(muted).child(description))
@@ -279,8 +353,8 @@ impl Workbench {
                             .text_color(muted)
                             .child(tr("Soul and memory")),
                     )
-                    .child(file("bot-soul", "SOUL.md"))
-                    .child(file("bot-memory", "MEMORY.md")),
+                    .child(soul)
+                    .child(memory),
             )
     }
 
@@ -343,7 +417,7 @@ impl Workbench {
 
     pub(super) fn bot_chats_panel(&self, cx: &Context<Self>) -> Div {
         let panel = div().size_full().flex().flex_col().gap_1().min_h_0();
-        let Some((bot, page)) = self.bot_here().zip(self.bots.page.as_ref()) else {
+        let Some((bot, page)) = self.page_here() else {
             return panel;
         };
         let muted = cx.theme().muted_foreground;
@@ -415,7 +489,7 @@ impl Workbench {
                 trf("Show {} older", &[&count])
             };
             link("chats-older", label).on_click(cx.listener(|this, _, _, cx| {
-                if let Some(page) = &mut this.bots.page {
+                if let Some(page) = this.page_mut() {
                     page.steps += 1;
                     cx.notify();
                 }
@@ -424,7 +498,7 @@ impl Workbench {
         let fewer = stepped.then(|| {
             link("chats-fewer", tr("Show fewer").to_owned()).on_click(cx.listener(
                 |this, _, _, cx| {
-                    if let Some(page) = &mut this.bots.page {
+                    if let Some(page) = this.page_mut() {
                         page.steps = 0;
                         cx.notify();
                     }

@@ -10,6 +10,7 @@
 
 //! The bots beside the projects: each has a home, shown as a workspace whose terminals are its chats.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
@@ -40,8 +41,8 @@ pub(super) struct Roster {
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
     folded: bool,
-    /// What is read for the page of the bot that is shown.
-    pub(super) page: Option<BotPage>,
+    /// The pages of the bots that were shown, by folder: what is typed there stays.
+    pub(super) pages: HashMap<String, BotPage>,
 }
 
 impl Default for Roster {
@@ -53,7 +54,7 @@ impl Default for Roster {
             list: Vec::new(),
             enabled: true,
             folded: false,
-            page: None,
+            pages: HashMap::new(),
         }
     }
 }

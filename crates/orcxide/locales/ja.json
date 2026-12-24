@@ -776,5 +776,22 @@
   "No messages yet": "まだメッセージはありません",
   "{} · Side chats": "{} · サイドチャット",
   "Home": "ホーム",
-  "Chats": "チャット"
+  "Chats": "チャット",
+  "Save or close MEMORY.md in the editor first.": "先にエディターの MEMORY.md を保存するか閉じてください。",
+  "That fact is already in memory.": "その内容はすでにメモリーにあります。",
+  "Those words would not be read as a fact.": "その文言は事実として読み取られません。",
+  "That fact is no longer in memory.": "その事実はもうメモリーにありません。",
+  "MEMORY.md changed meanwhile. Try again.": "その間に MEMORY.md が変更されました。もう一度お試しください。",
+  "Add some words first.": "先に内容を入力してください。",
+  "Forget": "忘れる",
+  "Forget this fact?": "この事実を忘れますか？",
+  "Back to Home": "ホームに戻る",
+  "Memory": "メモリー",
+  "MEMORY.md cannot be read: {}": "MEMORY.md を読み取れません: {}",
+  "No facts saved yet.": "覚えていることはまだありません。",
+  "Open as file": "ファイルとして開く",
+  "{} / {} lines": "{} / {} 行",
+  "From {}": "{} から",
+  "Edit": "編集",
+  "Remember something new…": "新しく覚えておくこと…"
 }
