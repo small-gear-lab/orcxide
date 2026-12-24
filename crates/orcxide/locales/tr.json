@@ -1248,5 +1248,15 @@
   "Display name": "Görünen ad",
   "Project-specific display details for the sidebar and tabs.": "Kenar çubuğu ve sekmeler için projeye özel görünüm ayrıntıları.",
   "Files stay on disk, so you can add it again later.": "Dosyalar diskte kalır, daha sonra yeniden ekleyebilirsiniz.",
-  "These settings of the project are forgotten:": "Projenin şu ayarları unutulur:"
+  "These settings of the project are forgotten:": "Projenin şu ayarları unutulur:",
+  "Search skills": "Beceri ara",
+  "All agents": "Tüm ajanlar",
+  "View details": "Ayrıntıları gör",
+  "No skill matches the current search and filters.": "Mevcut arama ve filtrelerle eşleşen beceri yok.",
+  "No description found.": "Açıklama bulunamadı.",
+  "Copy path": "Yolu kopyala",
+  "Delete…": "Sil…",
+  "Removes the link. The skill itself stays at {}.": "Bağlantıyı kaldırır. Becerinin kendisi {} konumunda kalır.",
+  "Removes the folder and its {} files for good.": "Klasörü ve içindeki {} dosyayı kalıcı olarak siler.",
+  "This skill changed since the list was loaded — refresh and try again": "Bu beceri liste yüklendikten sonra değişti — yenileyip yeniden deneyin"
 }

@@ -1248,5 +1248,15 @@
   "Display name": "顯示名稱",
   "Project-specific display details for the sidebar and tabs.": "側邊欄與分頁中此專案的顯示資訊。",
   "Files stay on disk, so you can add it again later.": "檔案仍保留在磁碟上，之後可以重新加入。",
-  "These settings of the project are forgotten:": "以下專案設定將被捨棄："
+  "These settings of the project are forgotten:": "以下專案設定將被捨棄：",
+  "Search skills": "搜尋技能",
+  "All agents": "所有代理",
+  "View details": "檢視詳細資料",
+  "No skill matches the current search and filters.": "沒有符合目前搜尋與篩選的技能。",
+  "No description found.": "找不到說明。",
+  "Copy path": "複製路徑",
+  "Delete…": "刪除…",
+  "Removes the link. The skill itself stays at {}.": "僅移除連結。技能本身保留在 {}。",
+  "Removes the folder and its {} files for good.": "永久刪除該資料夾及其中的 {} 個檔案。",
+  "This skill changed since the list was loaded — refresh and try again": "此技能在清單載入後已變更，請重新整理後再試"
 }

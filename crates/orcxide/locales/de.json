@@ -1248,5 +1248,15 @@
   "Display name": "Anzeigename",
   "Project-specific display details for the sidebar and tabs.": "Projektbezogene Anzeige in Seitenleiste und Tabs.",
   "Files stay on disk, so you can add it again later.": "Die Dateien bleiben auf der Festplatte, du kannst es später wieder hinzufügen.",
-  "These settings of the project are forgotten:": "Diese Einstellungen des Projekts werden verworfen:"
+  "These settings of the project are forgotten:": "Diese Einstellungen des Projekts werden verworfen:",
+  "Search skills": "Skills suchen",
+  "All agents": "Alle Agenten",
+  "View details": "Details anzeigen",
+  "No skill matches the current search and filters.": "Kein Skill passt zu Suche und Filtern.",
+  "No description found.": "Keine Beschreibung gefunden.",
+  "Copy path": "Pfad kopieren",
+  "Delete…": "Löschen…",
+  "Removes the link. The skill itself stays at {}.": "Entfernt die Verknüpfung. Der Skill selbst bleibt unter {}.",
+  "Removes the folder and its {} files for good.": "Entfernt den Ordner und seine {} Dateien endgültig.",
+  "This skill changed since the list was loaded — refresh and try again": "Dieser Skill hat sich seit dem Laden der Liste geändert – aktualisieren und erneut versuchen"
 }

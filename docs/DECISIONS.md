@@ -1137,3 +1137,9 @@ This is protocol version 8. A script of `orca.yaml` is used in place of the one 
 only what the repository brings has to be accepted. Not there: Orca's icon and color, the policy of the command
 source, when setup runs, sparse presets, and the overrides that orcxide already has in `config.toml`
 (`cleanup.repositories`, `drafts.repositories`), which have no form here.
+
+## The Skills screen (#384)
+
+The screen searches, filters by the agent that reads a skill, shows the details and deletes after a question that
+names what goes. Not there of Orca's screen: sharing and installing from links, plugin and bundled skills, updates,
+the selection of several, and the date and the usage examples.

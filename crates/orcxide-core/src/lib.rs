@@ -97,7 +97,9 @@ pub use sessions::{
     Message, Roots, Session, add_resume_arguments, conversation, resume_arguments, session_cache,
     session_file_of, sessions, sessions_where,
 };
-pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
+pub use skills::{
+    Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,
+};
 pub use source::{
     Source, branch_change, commit, fetch, pull, push, source, stage, stage_all, staged_change,
     switch, unstage,

@@ -1248,5 +1248,15 @@
   "Display name": "표시 이름",
   "Project-specific display details for the sidebar and tabs.": "사이드바와 탭에 표시할 프로젝트별 정보.",
   "Files stay on disk, so you can add it again later.": "파일은 디스크에 남으므로 나중에 다시 추가할 수 있습니다.",
-  "These settings of the project are forgotten:": "다음 프로젝트 설정은 삭제됩니다:"
+  "These settings of the project are forgotten:": "다음 프로젝트 설정은 삭제됩니다:",
+  "Search skills": "스킬 검색",
+  "All agents": "모든 에이전트",
+  "View details": "세부 정보 보기",
+  "No skill matches the current search and filters.": "현재 검색 및 필터와 일치하는 스킬이 없습니다.",
+  "No description found.": "설명이 없습니다.",
+  "Copy path": "경로 복사",
+  "Delete…": "삭제…",
+  "Removes the link. The skill itself stays at {}.": "링크를 제거합니다. 스킬 자체는 {}에 남습니다.",
+  "Removes the folder and its {} files for good.": "폴더와 그 안의 파일 {}개를 영구 삭제합니다.",
+  "This skill changed since the list was loaded — refresh and try again": "목록을 불러온 뒤 이 스킬이 변경되었습니다. 새로 고치고 다시 시도하세요"
 }

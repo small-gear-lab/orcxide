@@ -1248,5 +1248,15 @@
   "Display name": "Отображаемое имя",
   "Project-specific display details for the sidebar and tabs.": "Отображение проекта на боковой панели и во вкладках.",
   "Files stay on disk, so you can add it again later.": "Файлы останутся на диске, проект можно добавить снова.",
-  "These settings of the project are forgotten:": "Эти настройки проекта будут забыты:"
+  "These settings of the project are forgotten:": "Эти настройки проекта будут забыты:",
+  "Search skills": "Поиск навыков",
+  "All agents": "Все агенты",
+  "View details": "Подробности",
+  "No skill matches the current search and filters.": "Нет навыков по текущему поиску и фильтрам.",
+  "No description found.": "Описание не найдено.",
+  "Copy path": "Копировать путь",
+  "Delete…": "Удалить…",
+  "Removes the link. The skill itself stays at {}.": "Удаляет ссылку. Сам навык остаётся в {}.",
+  "Removes the folder and its {} files for good.": "Безвозвратно удаляет папку и файлы в ней: {}.",
+  "This skill changed since the list was loaded — refresh and try again": "Навык изменился после загрузки списка: обновите и повторите"
 }

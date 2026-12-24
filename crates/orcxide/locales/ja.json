@@ -1247,5 +1247,15 @@
   "Display name": "表示名",
   "Project-specific display details for the sidebar and tabs.": "サイドバーとタブに表示するプロジェクト固有の情報。",
   "Files stay on disk, so you can add it again later.": "ファイルはディスクに残るので、後で追加し直せます。",
-  "These settings of the project are forgotten:": "次のプロジェクト設定は破棄されます:"
+  "These settings of the project are forgotten:": "次のプロジェクト設定は破棄されます:",
+  "Search skills": "スキルを検索",
+  "All agents": "すべてのエージェント",
+  "View details": "詳細を表示",
+  "No skill matches the current search and filters.": "現在の検索とフィルタに一致するスキルはありません。",
+  "No description found.": "説明がありません。",
+  "Copy path": "パスをコピー",
+  "Delete…": "削除…",
+  "Removes the link. The skill itself stays at {}.": "リンクを削除します。スキル本体は {} に残ります。",
+  "Removes the folder and its {} files for good.": "フォルダーと中の {} 個のファイルを完全に削除します。",
+  "This skill changed since the list was loaded — refresh and try again": "一覧の読み込み後にこのスキルが変わりました。更新してやり直してください"
 }

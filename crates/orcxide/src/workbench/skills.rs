@@ -1,9 +1,25 @@
+// The list, its search and filter, the details and the words of a deletion follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/skills/SkillsPage.tsx
+//   src/renderer/src/components/skills/catalog/SkillDetailDialog.tsx
+//   src/renderer/src/components/skills/catalog/SkillRow.tsx
+//   src/renderer/src/components/skills/catalog/SkillsFilterToolbar.tsx
+//   src/renderer/src/components/skills/catalog/skills-page-states.tsx
+//   src/renderer/src/components/skills/deletion/skill-delete-copy.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! The skills of the agents.
 
+use std::path::PathBuf;
+
+use super::confirm::{Choice, Confirmation, Line};
 use super::page::nothing;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Skill, remove_skill, skills};
+use orcxide_core::{Deletion, Reader, Skill, remove_skill, skill_deletion, skills};
 
 use super::{Overlay, Workbench};
 
@@ -11,9 +27,41 @@ use super::{Overlay, Workbench};
 #[derive(Default)]
 pub(super) struct Skills {
     pub(super) found: Vec<Skill>,
-    /// The one that is removed when its button is pressed once more.
-    pub(super) doomed: Option<usize>,
+    /// What is typed to find one.
+    pub(super) search: Option<(Entity<InputState>, Subscription)>,
+    /// Only those that this one reads.
+    reader: Option<Reader>,
+    /// The one whose details are shown, by its directory.
+    opened: Option<PathBuf>,
     said: Option<SharedString>,
+}
+
+/// Whether it has every word of `sought` and is read by `reader`.
+fn shown(skill: &Skill, sought: &str, reader: Option<Reader>) -> bool {
+    let text = format!("{}\n{}", skill.name, skill.description).to_lowercase();
+    reader.is_none_or(|reader| skill.reader == reader)
+        && sought
+            .to_lowercase()
+            .split_whitespace()
+            .all(|word| text.contains(word))
+}
+
+fn whose(skill: &Skill) -> String {
+    let whose = if skill.of_project {
+        tr("of this repository")
+    } else {
+        tr("yours")
+    };
+    format!("{} · {whose}", skill.reader.name())
+}
+
+fn text_button(id: &'static str, at: usize, label: &'static str) -> Stateful<Div> {
+    div()
+        .id((id, at))
+        .debug_selector(move || format!("{id}-{at}"))
+        .px_2()
+        .cursor_pointer()
+        .child(tr(label))
 }
 
 impl Workbench {
@@ -21,7 +69,15 @@ impl Workbench {
         self.toggle_overlay(Overlay::Skills);
         self.cleanup = None;
         if self.overlay == Some(Overlay::Skills) {
+            self.skills = super::skills::Skills::default();
             self.read_skills();
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search skills")));
+            let typed = cx.subscribe(&input, |_, _, event, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            });
+            self.skills.search = Some((input, typed));
         }
         self.focus_active(window, cx);
     }
@@ -32,76 +88,93 @@ impl Workbench {
             return;
         };
         let project = self.workspace().path.clone();
-        self.skills = Skills {
-            found: skills(roots, project.as_deref()),
-            ..Skills::default()
-        };
+        self.skills.found = skills(roots, project.as_deref());
     }
 
-    /// The first press asks again, the second one deletes.
-    pub(super) fn remove_shown_skill(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.skills.doomed == Some(index) {
-            if let Some(skill) = self.skills.found.get(index) {
-                let removed = remove_skill(skill);
-                self.read_skills();
-                if let Err(error) = removed {
-                    self.skills.said = Some(error.to_string().into());
-                }
+    fn skill_at(&self, path: &std::path::Path) -> Option<&Skill> {
+        self.skills.found.iter().find(|skill| skill.path == path)
+    }
+
+    /// Ask before a skill is deleted, naming what that takes away.
+    pub(super) fn ask_to_delete_skill(
+        &mut self,
+        path: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(skill) = self.skill_at(path) else {
+            return;
+        };
+        let lost = match skill_deletion(skill) {
+            Ok(lost) => lost,
+            Err(error) => {
+                self.skills.said = Some(error.to_string().into());
+                cx.notify();
+                return;
             }
+        };
+        let skill = skill.clone();
+        let mut lines = vec![Line::Text(skill.path.display().to_string())];
+        match lost {
+            Deletion::Link(target) => lines.push(Line::Text(trf(
+                "Removes the link. The skill itself stays at {}.",
+                &[&target.display().to_string()],
+            ))),
+            Deletion::Folder(files) => lines.push(Line::Warning(trf(
+                "Removes the folder and its {} files for good.",
+                &[&files.to_string()],
+            ))),
+        }
+        let title = trf("Delete {}?", &[&skill.name]);
+        let delete = Choice::new(
+            "confirm-delete-skill",
+            "Delete",
+            true,
+            move |this, _, cx| this.delete_skill(&skill, cx),
+        );
+        let asked = Confirmation::new(title, lines, vec![delete], 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn delete_skill(&mut self, skill: &Skill, cx: &mut Context<Self>) {
+        // What was looked at, and nothing that took its place since.
+        self.read_skills();
+        if self.skill_at(&skill.path) == Some(skill) {
+            self.skills.said = remove_skill(skill)
+                .err()
+                .map(|error| error.to_string().into());
+            self.read_skills();
         } else {
-            self.skills.doomed = Some(index);
+            self.skills.said = Some(
+                tr("This skill changed since the list was loaded — refresh and try again").into(),
+            );
         }
         cx.notify();
     }
 
     pub(super) fn skills_view(&self, cx: &Context<Self>) -> AnyElement {
-        let button = |id: (&'static str, usize), label: &'static str| {
-            div()
-                .id(id)
-                .debug_selector(move || format!("{}-{}", id.0, id.1))
-                .px_2()
-                .cursor_pointer()
-                .child(label)
+        let sought = self
+            .skills
+            .search
+            .as_ref()
+            .map_or_else(String::new, |(input, _)| input.read(cx).value().to_string());
+        let listed: Vec<&Skill> = self
+            .skills
+            .found
+            .iter()
+            .filter(|skill| shown(skill, &sought, self.skills.reader))
+            .collect();
+        let empty = if self.skills.found.is_empty() {
+            Some(tr("No skills. `orcxide skill add DIRECTORY` adds one."))
+        } else if listed.is_empty() {
+            Some(tr("No skill matches the current search and filters."))
+        } else {
+            None
         };
-        let rows = self.skills.found.iter().enumerate().map(|(index, skill)| {
-            let file = skill.path.join("SKILL.md");
-            let whose = if skill.of_project {
-                tr("of this repository")
-            } else {
-                tr("yours")
-            };
-            let remove = if self.skills.doomed == Some(index) {
-                tr("Remove for good?")
-            } else {
-                tr("Remove")
-            };
-            div()
-                .flex()
-                .gap_3()
-                .whitespace_nowrap()
-                .child(skill.name.clone())
-                .child(
-                    div()
-                        .opacity(0.6)
-                        .child(format!("{} · {whose}", skill.reader.name())),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(skill.description.clone()),
-                )
-                .child(button(("skill-open", index), tr("Open")).on_click(
-                    cx.listener(move |this, _, window, cx| this.open_file(&file, None, window, cx)),
-                ))
-                // What a repository holds is changed with git.
-                .children((!skill.of_project).then(|| {
-                    button(("skill-remove", index), remove).on_click(
-                        cx.listener(move |this, _, _, cx| this.remove_shown_skill(index, cx)),
-                    )
-                }))
-        });
+        let rows = listed
+            .iter()
+            .enumerate()
+            .map(|(at, skill)| self.skill_row(at, skill, cx));
         div()
             .id("skills")
             .track_focus(&self.overlay_focus)
@@ -109,20 +182,12 @@ impl Workbench {
             .flex()
             .flex_col()
             .p_4()
-            .gap_1()
+            .gap_2()
             .text_sm()
-            .child(Self::page_heading(
-                tr("Skills"),
-                self.skills.found.len(),
-                cx,
-            ))
+            .child(Self::page_heading(tr("Skills"), listed.len(), cx))
+            .child(self.skill_toolbar(cx))
             .children(self.skills.said.clone())
-            .children(
-                self.skills
-                    .found
-                    .is_empty()
-                    .then(|| nothing(tr("No skills. `orcxide skill add DIRECTORY` adds one."), cx)),
-            )
+            .children(empty.map(|said| nothing(said, cx)))
             .child(
                 div()
                     .id("skill-list")
@@ -132,5 +197,134 @@ impl Workbench {
                     .children(rows),
             )
             .into_any_element()
+    }
+
+    fn skill_toolbar(&self, cx: &Context<Self>) -> Div {
+        let chosen = self.skills.reader;
+        let readers = std::iter::once(None).chain(Reader::ALL.map(Some));
+        let filters = readers.enumerate().map(|(at, reader)| {
+            let said = reader.map_or_else(|| tr("All agents"), Reader::name);
+            div()
+                .id(("skill-reader", at))
+                .debug_selector(move || format!("skill-reader-{at}"))
+                .px_2()
+                .py_0p5()
+                .rounded_md()
+                .cursor_pointer()
+                .when(reader == chosen, |chip| {
+                    chip.bg(cx.theme().secondary)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .child(said)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.skills.reader = reader;
+                    cx.notify();
+                }))
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .children(
+                self.skills
+                    .search
+                    .as_ref()
+                    .map(|(input, _)| div().w_64().child(Input::new(input))),
+            )
+            .children(filters)
+    }
+
+    /// One skill, with its details under it while they are open.
+    fn skill_row(&self, at: usize, skill: &Skill, cx: &Context<Self>) -> Div {
+        let opened = self.skills.opened.as_ref() == Some(&skill.path);
+        let path = skill.path.clone();
+        let line = div()
+            .flex()
+            .gap_3()
+            .whitespace_nowrap()
+            .child(skill.name.clone())
+            .child(div().opacity(0.6).child(whose(skill)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(skill.description.clone()),
+            )
+            .child(
+                text_button("skill-details", at, "View details").on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        let open = this.skills.opened.as_ref() != Some(&path);
+                        this.skills.opened = open.then(|| path.clone());
+                        cx.notify();
+                    },
+                )),
+            );
+        div()
+            .py_1()
+            .child(line)
+            .children(opened.then(|| Self::skill_details(at, skill, cx)))
+    }
+
+    fn skill_details(at: usize, skill: &Skill, cx: &Context<Self>) -> Div {
+        let description = if skill.description.is_empty() {
+            tr("No description found.").to_owned()
+        } else {
+            skill.description.clone()
+        };
+        let file = skill.path.join("SKILL.md");
+        let path = skill.path.display().to_string();
+        let (copied, deleted) = (path.clone(), skill.path.clone());
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .m_1()
+            .p_3()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(description)
+            .child(div().text_color(cx.theme().muted_foreground).child(path))
+            .child(
+                div()
+                    .flex()
+                    .child(text_button("skill-open", at, "Open").on_click(cx.listener(
+                        move |this, _, window, cx| this.open_file(&file, None, window, cx),
+                    )))
+                    .child(
+                        text_button("skill-copy", at, "Copy path").on_click(move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                        }),
+                    )
+                    // What a repository holds is changed with git.
+                    .children((!skill.of_project).then(|| {
+                        text_button("skill-remove", at, "Delete…").on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.ask_to_delete_skill(&deleted, window, cx);
+                            },
+                        ))
+                    })),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Reader, Skill, shown};
+
+    #[test]
+    fn every_word_and_the_reader_must_fit() {
+        let skill = Skill {
+            name: "Review".to_owned(),
+            description: "Look at a change".to_owned(),
+            path: "/s/review".into(),
+            reader: Reader::Claude,
+            of_project: false,
+        };
+        assert!(shown(&skill, "", None));
+        assert!(shown(&skill, "change REVIEW", Some(Reader::Claude)));
+        assert!(!shown(&skill, "review deploy", None));
+        assert!(!shown(&skill, "", Some(Reader::Codex)));
     }
 }

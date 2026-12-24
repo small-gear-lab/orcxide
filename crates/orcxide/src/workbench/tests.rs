@@ -2036,7 +2036,7 @@ fn a_workspace_is_opened_in_the_chosen_editor(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_skill_is_listed_and_removed_on_the_second_press(cx: &mut TestAppContext) {
+fn a_skill_is_listed_and_deleted_once_the_question_is_answered(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-ui-skills-{}", std::process::id()));
     let skill = root.join("claude/review");
     std::fs::create_dir_all(&skill).expect("directories");
@@ -2053,9 +2053,15 @@ fn a_skill_is_listed_and_removed_on_the_second_press(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 1);
 
-    view.update(cx, |this, cx| this.remove_shown_skill(0, cx));
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.ask_to_delete_skill(&skill, window, cx);
+        });
+    });
+    cx.run_until_parked();
     assert!(skill.is_dir());
-    view.update(cx, |this, cx| this.remove_shown_skill(0, cx));
+    click_selector("confirm-delete-skill", cx);
+    cx.run_until_parked();
     assert!(!skill.exists());
     assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 0);
     let _ = std::fs::remove_dir_all(&root);

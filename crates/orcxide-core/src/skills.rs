@@ -193,6 +193,41 @@ pub fn add_skill(roots: &SkillRoots, source: &Path, reader: Reader) -> io::Resul
     Ok(target)
 }
 
+/// What deleting a skill takes away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Deletion {
+    /// The link alone; the skill stays where it leads.
+    Link(PathBuf),
+    /// The folder with this many files, links counted as files.
+    Folder(usize),
+}
+
+fn files_under(directory: &Path) -> io::Result<usize> {
+    let mut count = 0;
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        count += if entry.file_type()?.is_dir() {
+            files_under(&entry.path())?
+        } else {
+            1
+        };
+    }
+    Ok(count)
+}
+
+/// What [`remove_skill`] would take away.
+///
+/// # Errors
+///
+/// When it cannot be looked at.
+pub fn skill_deletion(skill: &Skill) -> io::Result<Deletion> {
+    if skill.path.symlink_metadata()?.is_symlink() {
+        fs::read_link(&skill.path).map(Deletion::Link)
+    } else {
+        files_under(&skill.path).map(Deletion::Folder)
+    }
+}
+
 /// Delete a skill. Of a link to a skill elsewhere only the link is deleted.
 ///
 /// # Errors
@@ -252,6 +287,14 @@ mod tests {
         );
         assert_eq!(found[1].description, "Look at a change.");
 
+        assert_eq!(
+            skill_deletion(&found[2]).expect("a link"),
+            Deletion::Link(source.clone())
+        );
+        assert_eq!(
+            skill_deletion(&found[1]).expect("a folder"),
+            Deletion::Folder(2)
+        );
         remove_skill(&found[2]).expect("remove the link");
         assert!(source.join("SKILL.md").is_file());
         remove_skill(&found[1]).expect("remove");

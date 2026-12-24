@@ -1248,5 +1248,15 @@
   "Display name": "显示名称",
   "Project-specific display details for the sidebar and tabs.": "侧边栏和标签页中此项目的显示信息。",
   "Files stay on disk, so you can add it again later.": "文件仍保留在磁盘上，之后可以重新添加。",
-  "These settings of the project are forgotten:": "以下项目设置将被丢弃："
+  "These settings of the project are forgotten:": "以下项目设置将被丢弃：",
+  "Search skills": "搜索技能",
+  "All agents": "所有智能体",
+  "View details": "查看详情",
+  "No skill matches the current search and filters.": "没有符合当前搜索和筛选的技能。",
+  "No description found.": "未找到说明。",
+  "Copy path": "复制路径",
+  "Delete…": "删除…",
+  "Removes the link. The skill itself stays at {}.": "仅删除链接。技能本身保留在 {}。",
+  "Removes the folder and its {} files for good.": "永久删除该文件夹及其中的 {} 个文件。",
+  "This skill changed since the list was loaded — refresh and try again": "此技能在列表加载后已更改，请刷新后重试"
 }
