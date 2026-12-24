@@ -1,5 +1,7 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
+mod discard;
+
 use crate::i18n::{tr, trf};
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -531,6 +533,7 @@ impl Workbench {
                         .child(name.to_owned())
                         .child(div().text_xs().text_color(muted).child(folder.to_owned())),
                 )
+                .children(self.discard_icon(index, &file.path, cx))
                 .child(div().text_xs().text_color(muted).child(counts))
                 .child(
                     div()
@@ -578,7 +581,31 @@ impl Workbench {
             .children(files)
     }
 
-    /// How many files are changed, and the button that stages them all.
+    /// The button that throws the changes of one file away; not for a conflict, which is to be solved.
+    fn discard_icon(&self, index: usize, path: &str, cx: &Context<Self>) -> Option<AnyElement> {
+        let offered = self.diff.scope == Scope::Uncommitted
+            && !self.diff.source.conflicts.iter().any(|c| c == path);
+        let path = path.to_owned();
+        offered.then(|| {
+            div()
+                .id(("discard", index))
+                .flex_none()
+                .size_5()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(Icon::new(IconName::Undo2).size_3p5())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.ask_discard(Some(path.clone()), window, cx);
+                }))
+                .into_any_element()
+        })
+    }
+
+    /// How many files are changed, and the buttons that stage them all and throw them all away.
     fn changes_heading(&self, cx: &Context<Self>) -> Div {
         let unstaged = self
             .diff
@@ -592,17 +619,29 @@ impl Workbench {
             .text_xs()
             .text_color(cx.theme().muted_foreground)
             .child(format!("{} {}", tr("Changes"), self.diff.files.len()))
-            .children(
-                (self.diff.scope == Scope::Uncommitted && unstaged).then(|| {
-                    div()
-                        .id("stage-all")
-                        .cursor_pointer()
-                        .child(tr("Stage all"))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.act(Act::StageAll, window, cx)),
-                        )
-                }),
-            )
+            .children((self.diff.scope == Scope::Uncommitted).then(|| {
+                div()
+                    .flex()
+                    .gap_3()
+                    .child(
+                        div()
+                            .id("discard-all")
+                            .cursor_pointer()
+                            .child(tr("Discard all"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask_discard(None, window, cx);
+                            })),
+                    )
+                    .children(unstaged.then(|| {
+                        div()
+                            .id("stage-all")
+                            .cursor_pointer()
+                            .child(tr("Stage all"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.act(Act::StageAll, window, cx);
+                            }))
+                    }))
+            }))
     }
 
     /// The diff of the chosen file, with the notes on it.

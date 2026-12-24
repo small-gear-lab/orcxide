@@ -2035,3 +2035,86 @@ fn files_are_made_renamed_copied_and_deleted_with_the_keys_of_the_explorer(
     assert_eq!(read("z").as_deref(), Some("z"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-throw-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    git(&root, &["init", "-q", "-b", "main"]);
+    std::fs::write(root.join("a"), "old\n").expect("write");
+    std::fs::write(root.join("b"), "old\n").expect("write");
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "one"]);
+    std::fs::write(root.join("a"), "new\n").expect("write");
+    std::fs::write(root.join("b"), "new\n").expect("write");
+    std::fs::write(root.join("untracked"), "new\n").expect("write");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.simulate_keystrokes("ctrl-shift-g");
+    cx.run_until_parked();
+    let read = |name: &str| std::fs::read_to_string(root.join(name)).ok();
+    let ask = |only: Option<&str>, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.ask_discard(only.map(str::to_owned), window, cx);
+            });
+        });
+        cx.run_until_parked();
+        asked(&view, cx).expect("asked")
+    };
+    let said = ask(Some("a"), cx);
+    assert!(said.starts_with("Discard changes to “a”?"), "{said:?}");
+    assert!(!said.contains("untracked"), "{said:?}");
+    // Return keeps the changes.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(read("a").as_deref(), Some("new\n"));
+    ask(Some("a"), cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(
+        (read("a").as_deref(), read("b").as_deref()),
+        (Some("old\n"), Some("new\n"))
+    );
+
+    // The open file with unsaved changes is named, and follows what is thrown away.
+    edit(&view, &root.join("untracked"), cx);
+    let said = ask(None, cx);
+    for wanted in [
+        "Discard all changes?",
+        "Uncommitted changes that will be lost: 1\nb",
+        "Files that will be deleted: 1\nuntracked",
+        "Unsaved changes of untracked will be lost",
+    ] {
+        assert!(said.contains(wanted), "{wanted:?} not in {said:?}");
+    }
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(
+        (read("b").as_deref(), read("untracked")),
+        (Some("old\n"), None)
+    );
+    cx.read_entity(&view, |workbench, _| {
+        assert!(workbench.file.is_none() && workbench.diff.files.is_empty());
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

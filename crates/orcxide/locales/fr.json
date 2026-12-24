@@ -280,5 +280,12 @@
   "It is moved to the trash.": "L’élément est placé dans la corbeille.",
   "Delete permanently": "Supprimer définitivement",
   "Deleting it for good cannot be undone.": "La suppression définitive est irréversible.",
-  "“{}” could not be moved to the trash": "Impossible de placer « {} » dans la corbeille"
+  "“{}” could not be moved to the trash": "Impossible de placer « {} » dans la corbeille",
+  "Discard": "Abandonner",
+  "Discard all": "Tout abandonner",
+  "Discard all changes?": "Annuler toutes les modifications ?",
+  "Discard changes to “{}”?": "Abandonner les modifications de « {} » ?",
+  "Left as they are: {}": "Laissés tels quels : {}",
+  "Files that will be deleted: {}": "Fichiers qui seront supprimés : {}",
+  "This cannot be undone.": "Cette action est irréversible."
 }

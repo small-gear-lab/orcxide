@@ -346,7 +346,7 @@ point where its branch left the one it was made from. A click on a line writes a
 agent of the workspace in one message.
 
 The same view stages files, commits or amends, pulls (only when no merge is needed), pushes (never forced) and switches
-or creates branches.
+or creates branches. The changes of a file, or of all files, are discarded after a question that names what is lost.
 
 "Draft message" and "Draft PR" ask an agent once (`claude -p`, or else `codex exec`) to write from what is staged or
 what the branch has committed. The draft is yours to edit; nothing is committed or opened by it.

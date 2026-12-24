@@ -339,3 +339,17 @@ explorer, so that they act on it; before, the editor took them.
 - Folders without a file are listed, so that a new folder is seen. They are found by walking the workspace, without
   `.git`, `node_modules`, `target` and `.venv`.
 - Not built: choosing several rows, undo, drag and drop, and revealing in a file manager.
+
+## Discarding changes (#279)
+
+The changes of orcxide are one list against the last commit, not Orca's lists of staged, unstaged and untracked files.
+So discarding a file brings it back to the last commit, staged changes too, and deletes it when it is new, whether git
+knows it or not. "Discard all" does that for every file. It is offered only for uncommitted changes, not in the
+comparison of a branch.
+
+- The question is made from `git status`, and exactly what it names is thrown away; a file that appears afterwards
+  stays. Cancel is chosen first, unlike in Orca.
+- Left as they are, and said so: conflicts, submodules and repositories inside the workspace. A restore that would
+  replace a directory or a file that is not named is refused.
+- Deleted files are not moved to the trash: they are deleted by `git clean` and `git rm`, as in Orca. Ignored files
+  are not touched.

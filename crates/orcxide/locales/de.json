@@ -280,5 +280,12 @@
   "It is moved to the trash.": "Es wird in den Papierkorb verschoben.",
   "Delete permanently": "Endgültig löschen",
   "Deleting it for good cannot be undone.": "Endgültiges Löschen kann nicht rückgängig gemacht werden.",
-  "“{}” could not be moved to the trash": "„{}“ konnte nicht in den Papierkorb verschoben werden"
+  "“{}” could not be moved to the trash": "„{}“ konnte nicht in den Papierkorb verschoben werden",
+  "Discard": "Verwerfen",
+  "Discard all": "Alle verwerfen",
+  "Discard all changes?": "Alle Änderungen verwerfen?",
+  "Discard changes to “{}”?": "Änderungen an „{}“ verwerfen?",
+  "Left as they are: {}": "Unverändert gelassen: {}",
+  "Files that will be deleted: {}": "Dateien, die gelöscht werden: {}",
+  "This cannot be undone.": "Dies kann nicht rückgängig gemacht werden."
 }

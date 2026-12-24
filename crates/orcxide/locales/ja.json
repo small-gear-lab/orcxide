@@ -279,5 +279,12 @@
   "It is moved to the trash.": "ゴミ箱に移動されます。",
   "Delete permanently": "完全に削除",
   "Deleting it for good cannot be undone.": "完全に削除すると元に戻せません。",
-  "“{}” could not be moved to the trash": "「{}」をゴミ箱に移動できませんでした"
+  "“{}” could not be moved to the trash": "「{}」をゴミ箱に移動できませんでした",
+  "Discard": "破棄",
+  "Discard all": "すべて破棄",
+  "Discard all changes?": "すべての変更を破棄しますか?",
+  "Discard changes to “{}”?": "「{}」への変更を破棄しますか?",
+  "Left as they are: {}": "そのまま残すもの: {}",
+  "Files that will be deleted: {}": "削除されるファイル: {}",
+  "This cannot be undone.": "これを元に戻すことはできません。"
 }

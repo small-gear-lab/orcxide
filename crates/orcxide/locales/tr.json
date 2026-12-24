@@ -280,5 +280,12 @@
   "It is moved to the trash.": "Çöp kutusuna taşınır.",
   "Delete permanently": "Kalıcı olarak sil",
   "Deleting it for good cannot be undone.": "Kalıcı silme geri alınamaz.",
-  "“{}” could not be moved to the trash": "“{}” çöp kutusuna taşınamadı"
+  "“{}” could not be moved to the trash": "“{}” çöp kutusuna taşınamadı",
+  "Discard": "Geri Al",
+  "Discard all": "Tümünü geri al",
+  "Discard all changes?": "Tüm değişiklikler atılsın mı?",
+  "Discard changes to “{}”?": "\"{}\" üzerindeki değişiklikler geri alınsın mı?",
+  "Left as they are: {}": "Olduğu gibi bırakılanlar: {}",
+  "Files that will be deleted: {}": "Silinecek dosyalar: {}",
+  "This cannot be undone.": "Bu geri alınamaz."
 }

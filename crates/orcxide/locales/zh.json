@@ -280,5 +280,12 @@
   "It is moved to the trash.": "将移到回收站。",
   "Delete permanently": "永久删除",
   "Deleting it for good cannot be undone.": "永久删除后无法撤销。",
-  "“{}” could not be moved to the trash": "无法将“{}”移到回收站"
+  "“{}” could not be moved to the trash": "无法将“{}”移到回收站",
+  "Discard": "放弃",
+  "Discard all": "全部丢弃",
+  "Discard all changes?": "放弃所有更改？",
+  "Discard changes to “{}”?": "放弃对“{}”的更改？",
+  "Left as they are: {}": "保持原样：{}",
+  "Files that will be deleted: {}": "将删除的文件：{}",
+  "This cannot be undone.": "此操作无法撤销"
 }

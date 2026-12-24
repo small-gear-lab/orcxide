@@ -280,5 +280,12 @@
   "It is moved to the trash.": "Será movido para a lixeira.",
   "Delete permanently": "Excluir permanentemente",
   "Deleting it for good cannot be undone.": "A exclusão definitiva não pode ser desfeita.",
-  "“{}” could not be moved to the trash": "Não foi possível mover “{}” para a lixeira"
+  "“{}” could not be moved to the trash": "Não foi possível mover “{}” para a lixeira",
+  "Discard": "Descartar",
+  "Discard all": "Descartar tudo",
+  "Discard all changes?": "Descartar todas as alterações?",
+  "Discard changes to “{}”?": "Descartar alterações em \"{}\"?",
+  "Left as they are: {}": "Ficam como estão: {}",
+  "Files that will be deleted: {}": "Arquivos que serão excluídos: {}",
+  "This cannot be undone.": "Isso não pode ser desfeito."
 }

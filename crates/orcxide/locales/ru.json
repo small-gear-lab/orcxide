@@ -280,5 +280,12 @@
   "It is moved to the trash.": "Будет перемещено в корзину.",
   "Delete permanently": "Удалить навсегда",
   "Deleting it for good cannot be undone.": "Окончательное удаление нельзя отменить.",
-  "“{}” could not be moved to the trash": "Не удалось переместить «{}» в корзину"
+  "“{}” could not be moved to the trash": "Не удалось переместить «{}» в корзину",
+  "Discard": "Отменить изменения",
+  "Discard all": "Отменить все изменения",
+  "Discard all changes?": "Отменить все изменения?",
+  "Discard changes to “{}”?": "Отменить изменения в «{}»?",
+  "Left as they are: {}": "Останутся без изменений: {}",
+  "Files that will be deleted: {}": "Файлы, которые будут удалены: {}",
+  "This cannot be undone.": "Это действие нельзя отменить."
 }

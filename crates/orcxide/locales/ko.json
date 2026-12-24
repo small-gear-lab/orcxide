@@ -280,5 +280,12 @@
   "It is moved to the trash.": "휴지통으로 이동합니다.",
   "Delete permanently": "영구 삭제",
   "Deleting it for good cannot be undone.": "영구 삭제는 되돌릴 수 없습니다.",
-  "“{}” could not be moved to the trash": "“{}”을(를) 휴지통으로 옮기지 못했습니다"
+  "“{}” could not be moved to the trash": "“{}”을(를) 휴지통으로 옮기지 못했습니다",
+  "Discard": "버리기",
+  "Discard all": "모두 버리기",
+  "Discard all changes?": "모든 변경 사항을 버릴까요?",
+  "Discard changes to “{}”?": "'{}'의 변경 사항을 버리시겠습니까?",
+  "Left as they are: {}": "그대로 두는 항목: {}",
+  "Files that will be deleted: {}": "삭제될 파일: {}",
+  "This cannot be undone.": "이 작업은 취소할 수 없습니다."
 }

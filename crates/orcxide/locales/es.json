@@ -280,5 +280,12 @@
   "It is moved to the trash.": "Se mueve a la papelera.",
   "Delete permanently": "Eliminar permanentemente",
   "Deleting it for good cannot be undone.": "La eliminación definitiva no se puede deshacer.",
-  "“{}” could not be moved to the trash": "No se pudo mover «{}» a la papelera"
+  "“{}” could not be moved to the trash": "No se pudo mover «{}» a la papelera",
+  "Discard": "Descartar",
+  "Discard all": "Descartar todo",
+  "Discard all changes?": "¿Descartar todos los cambios?",
+  "Discard changes to “{}”?": "¿Descartar cambios en \"{}\"?",
+  "Left as they are: {}": "Se dejan como están: {}",
+  "Files that will be deleted: {}": "Archivos que se eliminarán: {}",
+  "This cannot be undone.": "Esto no se puede deshacer."
 }

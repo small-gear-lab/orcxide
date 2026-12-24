@@ -280,5 +280,12 @@
   "It is moved to the trash.": "將移到垃圾桶。",
   "Delete permanently": "永久刪除",
   "Deleting it for good cannot be undone.": "永久刪除後無法復原。",
-  "“{}” could not be moved to the trash": "無法將「{}」移到垃圾桶"
+  "“{}” could not be moved to the trash": "無法將「{}」移到垃圾桶",
+  "Discard": "放棄",
+  "Discard all": "全部捨棄",
+  "Discard all changes?": "要捨棄所有變更嗎？",
+  "Discard changes to “{}”?": "放棄對「{}」的變更？",
+  "Left as they are: {}": "保持原狀：{}",
+  "Files that will be deleted: {}": "將刪除的檔案：{}",
+  "This cannot be undone.": "此操作無法復原。"
 }
