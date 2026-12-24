@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::{Session, databases};
 
 /// Raised when what is read of a transcript changes.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// What tells that a file is as it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +64,7 @@ struct Kept {
     directory: Option<PathBuf>,
     title: String,
     text: String,
+    preview: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -118,6 +119,7 @@ impl Cache {
                 title: kept.title.clone(),
                 modified,
                 text: kept.text.clone(),
+                preview: kept.preview.clone(),
             })
         };
         Some(entry.session.as_ref().map_or(Known::Nothing, listed))
@@ -129,6 +131,7 @@ impl Cache {
             directory: s.directory.clone(),
             title: s.title.clone(),
             text: s.text.clone(),
+            preview: s.preview.clone(),
         });
         self.files.insert(transcript, Entry { stamp, session });
         self.changed = true;

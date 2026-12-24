@@ -29,6 +29,8 @@ use cache::{Cache, Known, Stamp};
 /// How much of a conversation is kept for searching, in bytes.
 const TEXT: usize = 64 * 1024;
 const TITLE: usize = 120;
+/// How much of the last thing said is kept to be shown.
+const PREVIEW: usize = 200;
 
 /// The directory a variable of the environment names, when it is a whole path.
 fn variable(name: &str) -> Option<PathBuf> {
@@ -197,6 +199,8 @@ pub struct Session {
     pub modified: u64,
     /// What was said, in lower case, as far as it is kept.
     pub text: String,
+    /// The last thing that was said, on one line.
+    pub preview: String,
 }
 
 /// One thing said in a conversation.
@@ -447,6 +451,11 @@ impl Reading {
         }
         let title = self.named.or(self.first)?;
         let title = title.lines().next()?.chars().take(TITLE).collect();
+        let last = self.messages.iter().rev().find(|message| !message.tool);
+        let preview = last.map_or_default(|message| {
+            let words: Vec<&str> = message.text.split_whitespace().collect();
+            words.join(" ").chars().take(PREVIEW).collect()
+        });
         Some(Session {
             agent,
             id,
@@ -454,6 +463,7 @@ impl Reading {
             title,
             modified,
             text: self.text,
+            preview,
         })
     }
 }
@@ -668,6 +678,19 @@ fn read_all(files: &[Candidate], workers: usize) -> Vec<Option<Session>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_thing_said_is_the_preview_on_one_line() {
+        let mut reading = Reading::default();
+        reading.hear("user", "first words");
+        reading.hear("assistant", "done,\n\n  see Zebras");
+        reading.call("Bash", &Value::Null);
+        let session = reading
+            .session("claude", Path::new("a.jsonl"), 1)
+            .expect("session");
+        assert_eq!(session.title, "first words");
+        assert_eq!(session.preview, "done, see Zebras");
+    }
 
     #[test]
     fn the_histories_of_gemini_and_copilot_are_read() {

@@ -2910,8 +2910,9 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
     // The sidebar at the right leads to the past sessions.
     cx.simulate_keystrokes("ctrl-shift-e");
     press("side-sessions", cx);
-    assert!(view.read_with(cx, |workbench, _| workbench.palette_selection().is_some()));
-    cx.simulate_keystrokes("escape");
+    assert!(view.read_with(cx, |workbench, _| {
+        workbench.side == Some(super::side::Side::Sessions)
+    }));
 
     // The menu of the button for a new tab starts with a terminal, then the agents.
     press("new-tab", cx);
@@ -3091,4 +3092,96 @@ fn a_question_of_the_agent_is_answered_in_the_chat(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("submit-answer"), None);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-past-{}", std::process::id()));
+    let project = root.join("claude/projects/p");
+    let program = root.join("bin");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::create_dir_all(&program).expect("directory");
+    let session = |id: &str, directory: &Path, first: &str, last: &str| {
+        let lines = format!(
+            "{{\"type\":\"user\",\"cwd\":{},\"message\":{{\"content\":\"{first}\"}}}}\n{{\"type\":\"assistant\",\"message\":{{\"content\":\"{last}\"}}}}\n",
+            serde_json::to_string(directory).expect("path")
+        );
+        std::fs::write(project.join(format!("{id}.jsonl")), lines).expect("write");
+    };
+    session("here-1", &root, "first words", "about Zebras");
+    session(
+        "there-1",
+        Path::new("/elsewhere"),
+        "other words",
+        "about Yaks",
+    );
+    std::fs::write(program.join("claude"), "#!/bin/sh\necho \"resumed $2\"\n").expect("write");
+    std::fs::set_permissions(
+        program.join("claude"),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .expect("mode");
+
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(program.clone().into_os_string());
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.toggle_side(super::side::Side::Sessions, window, cx);
+        });
+    });
+    // The workspace is where the shell is, so the other directory is left out until all are asked for.
+    wait_for_rows(&view, cx, 1);
+    press("scope-true", cx);
+    wait_for_rows(&view, cx, 2);
+    view.update_in(cx, |workbench, window, cx| {
+        let past = workbench.past.as_ref().expect("panel");
+        past.filter
+            .clone()
+            .update(cx, |filter, cx| filter.set_value("zebras", window, cx));
+        cx.notify();
+    });
+    wait_for_rows(&view, cx, 1);
+    press("past-0", cx);
+    wait_for(&view, "resumed here-1", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Wait until the panel of past sessions has `rows` rows.
+fn wait_for_rows(view: &Entity<Workbench>, cx: &mut VisualTestContext, rows: usize) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let names = ["past-0", "past-1"];
+    loop {
+        cx.run_until_parked();
+        let listed = names
+            .iter()
+            .filter(|&&name| cx.debug_bounds(name).is_some())
+            .count();
+        if listed == rows {
+            return;
+        }
+        assert!(Instant::now() < deadline, "{listed} rows instead of {rows}");
+        view.update(cx, |_, cx| cx.notify());
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }

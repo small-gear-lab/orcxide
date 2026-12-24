@@ -6,13 +6,14 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Overlay, Workbench, palette};
+use super::{Overlay, Workbench};
 use crate::i18n::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Side {
     Files,
     Changes,
+    Sessions,
 }
 
 impl Workbench {
@@ -35,6 +36,10 @@ impl Workbench {
         let found = match self.side {
             Some(Side::Files) => self.open_files(window, cx),
             Some(Side::Changes) => self.open_changes(window, cx),
+            Some(Side::Sessions) => {
+                self.open_past(window, cx);
+                true
+            }
             None => true,
         };
         if !found {
@@ -67,6 +72,7 @@ impl Workbench {
         let content = match side {
             Side::Files => self.explorer_view(cx).into_any_element(),
             Side::Changes => self.changes_panel(cx).into_any_element(),
+            Side::Sessions => self.past_panel(cx).into_any_element(),
         };
         Some(
             div()
@@ -90,23 +96,11 @@ impl Workbench {
                         .child(tab("side-files", IconName::Files, Side::Files))
                         .child(tab("side-changes", IconName::GitBranch, Side::Changes))
                         .child(
-                            div()
-                                .id("side-sessions")
+                            tab("side-sessions", IconName::RotateCcwClock, Side::Sessions)
                                 .debug_selector(|| "side-sessions".to_owned())
-                                .size_7()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded_md()
-                                .cursor_pointer()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(Icon::new(IconName::RotateCcwClock).size_4())
                                 .tooltip(|window, cx| {
-                                    Tooltip::new(tr("Resume a session")).build(window, cx)
-                                })
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_palette(palette::Kind::Sessions, window, cx);
-                                })),
+                                    Tooltip::new(tr("Session history")).build(window, cx)
+                                }),
                         ),
                 )
                 .child(div().flex_1().min_h_0().child(content))

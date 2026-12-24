@@ -55,6 +55,7 @@ mod new_workspace;
 mod page;
 mod palette;
 mod panel;
+mod past;
 mod question;
 mod removal;
 mod review;
@@ -217,6 +218,8 @@ pub struct Workbench {
     /// The file that is open in the window.
     file: Option<file_view::FileView>,
     chat: Option<chat::Chat>,
+    /// The past sessions, as the sidebar lists them.
+    past: Option<past::Past>,
     /// What is being written into the terminal of an agent.
     writing: Option<Task<()>>,
     diff: diff::Review,
@@ -322,6 +325,7 @@ impl Workbench {
             drafts: DraftsConfig::default(),
             file: None,
             chat: None,
+            past: None,
             writing: None,
             diff: diff::Review::default(),
             search: None,
@@ -376,15 +380,20 @@ impl Workbench {
             this.open_tab(options, None, window, cx);
         }
         this.refresh(window, cx);
+        Self::ask_before_closing(window, cx);
+        Self::watch_usage(window, cx);
+        Self::watch_agents(window, cx);
+        this
+    }
+
+    /// The window stays while something in it would be lost.
+    fn ask_before_closing(window: &Window, cx: &Context<Self>) {
         let asked = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             asked
                 .update(cx, |this, cx| this.may_close_window(window, cx))
                 .unwrap_or(true)
         });
-        Self::watch_usage(window, cx);
-        Self::watch_agents(window, cx);
-        this
     }
 
     const fn next_id(&mut self) -> Id {

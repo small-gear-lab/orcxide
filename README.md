@@ -129,7 +129,9 @@ keep_awake = true
 Ctrl+Shift+H lists the past sessions of Claude Code, Codex, Gemini, GitHub Copilot, Droid, Pi, Qoder, CodeBuddy,
 OpenCode (1 and 2), Cursor, Grok, Cline, Kimi, Kiro, Devin, Antigravity, DeepSeek Harness, Hermes, jcode, Muse, OMP,
 OpenClaw, Prime Agent, Rovo Dev and ZCode on this machine, finds them by title, directory or what was said, and resumes
-one where it was held. The compressed logs of DeepSeek Harness need the `zstd` program.
+one where it was held. The compressed logs of DeepSeek Harness need the `zstd` program. The right sidebar has the same
+sessions as a list, each with how long ago it was, what was said last, a filter, and a choice of this workspace or all
+and of the agent.
 
 With `hibernate_after_minutes` under `[agents]`, a Claude Code tab whose agent was done and unseen for that long is
 closed to free memory; `zz` in the tab bar continues the conversation.
@@ -156,7 +158,7 @@ credential is read.
 Claude Code says when it works, asks and is done. Codex, started from the list, says only when a turn ended: orcxide
 puts its own `notify` command in front of yours for that run.
 
-The **+** of the tab bar offers a terminal and the installed agents, the clock of the right sidebar the past sessions,
+The **+** of the tab bar offers a terminal and the installed agents, the clock of the right sidebar the history of sessions,
 and a button over the agent's terminal, or the menu of its tab, switches between terminal and chat.
 
 Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, read from its session, and a field that

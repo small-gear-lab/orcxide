@@ -8,14 +8,15 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Session, files, rank, session_cache, sessions};
+use orcxide_core::{Session, files, rank};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::details::name_of;
+use super::past::time_ago;
 
 /// How many past sessions are listed.
-const SESSIONS: usize = 200;
+pub(super) const SESSIONS: usize = 200;
 
 /// The title, the agent and the directory.
 fn label(session: &Session, account: Option<&str>) -> String {
@@ -200,19 +201,7 @@ impl Workbench {
     }
 
     fn read_sessions(&self, window: &Window, cx: &Context<Self>) {
-        let places = self.session_places();
-        let listing = cx.background_spawn(async move {
-            let mut found: Vec<(Option<String>, Session)> = places
-                .into_iter()
-                .flat_map(|(account, roots)| {
-                    sessions(&roots, SESSIONS, session_cache().as_deref())
-                        .into_iter()
-                        .map(move |session| (account.clone(), session))
-                })
-                .collect();
-            found.sort_by_key(|(_, session)| std::cmp::Reverse(session.modified));
-            found
-        });
+        let listing = self.read_past(cx);
         cx.spawn_in(window, async move |this, cx| {
             let found = listing.await;
             let _ = this.update(cx, |this, cx| {
@@ -312,11 +301,7 @@ impl Workbench {
             Target::File(path) => self.open_file(&path, None, window, cx),
             Target::Agent(launch) => self.start_agent(launch, window, cx),
             Target::Session { session, account } => {
-                let agent = account.map_or_else(
-                    || session.agent.to_owned(),
-                    |account| format!("{}:{account}", session.agent),
-                );
-                self.resume(&agent, &session.id, session.directory.clone(), window, cx);
+                self.resume_session(account.as_deref(), &session, window, cx);
             }
             Target::PluginCommand(action) => self.run_plugin_command(&action, window, cx),
             Target::PluginPanel(action) => self.open_panel(action, window, cx),
@@ -356,32 +341,54 @@ impl Workbench {
     pub(super) fn palette(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let palette = self.palette.as_ref()?;
         let first = palette.selected.saturating_sub(ROWS - 1);
-        let rows =
-            palette
-                .shown
-                .iter()
-                .enumerate()
-                .skip(first)
-                .take(ROWS)
-                .map(|(index, (label, _))| {
-                    div()
-                        .id(("choice", index))
-                        .flex_none()
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .cursor_pointer()
-                        .when(index == palette.selected, |row| row.bg(cx.theme().accent))
-                        .child(label.clone())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            if let Some(palette) = &mut this.palette {
-                                palette.selected = index;
-                            }
-                            this.choose(window, cx);
-                        }))
-                });
+        let rows = palette.shown.iter().enumerate().skip(first).take(ROWS).map(
+            |(index, (label, target))| {
+                // A past session also says when it was and what was said last.
+                let past = match target {
+                    Target::Session { session, .. } => Some(session),
+                    _ => None,
+                };
+                div()
+                    .id(("choice", index))
+                    .flex_none()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .when(index == palette.selected, |row| row.bg(cx.theme().accent))
+                    .map(|row| match past {
+                        None => row.child(label.clone()),
+                        Some(session) => row
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .child(div().flex_1().min_w_0().truncate().child(label.clone()))
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .opacity(0.6)
+                                            .child(time_ago(session.modified, super::now())),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_xs()
+                                    .opacity(0.6)
+                                    .child(session.preview.clone()),
+                            ),
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if let Some(palette) = &mut this.palette {
+                            palette.selected = index;
+                        }
+                        this.choose(window, cx);
+                    }))
+            },
+        );
         Some(
             div()
                 .absolute()

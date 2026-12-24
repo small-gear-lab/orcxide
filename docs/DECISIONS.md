@@ -473,3 +473,12 @@ The commands are those Orca writes down, for Claude Code and Codex, with its tra
 A question of Claude Code is read from the input of its `PreToolUse` hook, which also reports it as waiting; that of
 Codex (`request_user_input`) from its session. The answer is given with the keys that its selector takes, a second
 apart. Which keys those are depends on the version of the agent; they are Orca's.
+
+## The history of sessions (#294)
+
+The clock of the right sidebar shows the past sessions as Orca's history does: only those of the directory of the
+workspace at first, "All" for the others, a filter by agent, and a field whose words must each be in the title, the
+directory or what was said. A row says how long ago the session was (the date and time on hover) and the last thing
+that was said; clicking it resumes it. Ctrl+Shift+H keeps the list in the middle, with the same two. The preview is
+kept in the cache of sessions, which is therefore read anew once. Not built from Orca: its grouping by project and
+sort orders, the details of a row with several turns, `repo:` and `path:` in the filter, and deleting a session.
