@@ -1858,5 +1858,14 @@
   "Name of the work, or empty (: directories)": "工作名称，可留空 (: 目录)",
   "Automatically rename branches and worktrees": "自动重命名分支和工作树",
   "Rename the auto-generated branch based on the work once an agent starts.": "智能体启动后，根据工作重命名自动生成的分支",
-  "The workspace was not renamed: {}": "未能重命名工作区：{}"
+  "The workspace was not renamed: {}": "未能重命名工作区：{}",
+  "Create worktree": "创建工作树",
+  "Toggle Right Sidebar": "显示/隐藏右侧边栏",
+  "Close all editor tabs": "关闭所有编辑器标签页",
+  "Delete Selected Workspace": "删除所选工作区",
+  "Collapse / Expand All Projects": "折叠/展开所有项目",
+  "Show Markdown Preview": "显示 Markdown 预览",
+  "Toggle Word Wrap": "切换自动换行",
+  "Go to Previous Change": "转到上一处更改",
+  "Go to Next Change": "转到下一处更改"
 }

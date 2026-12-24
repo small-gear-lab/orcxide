@@ -1858,5 +1858,14 @@
   "Name of the work, or empty (: directories)": "Название работы или пусто (: каталоги)",
   "Automatically rename branches and worktrees": "Автоматически переименовывать ветки и рабочие деревья",
   "Rename the auto-generated branch based on the work once an agent starts.": "Переименовать автоматически созданную ветку по задаче после начала работы агента.",
-  "The workspace was not renamed: {}": "Рабочая область не переименована: {}"
+  "The workspace was not renamed: {}": "Рабочая область не переименована: {}",
+  "Create worktree": "Создать рабочее дерево",
+  "Toggle Right Sidebar": "Показать или скрыть правую панель",
+  "Close all editor tabs": "Закрыть все вкладки редактора",
+  "Delete Selected Workspace": "Удалить выбранную рабочую область",
+  "Collapse / Expand All Projects": "Свернуть / развернуть все проекты",
+  "Show Markdown Preview": "Показать предпросмотр Markdown",
+  "Toggle Word Wrap": "Переключить перенос строк",
+  "Go to Previous Change": "К предыдущему изменению",
+  "Go to Next Change": "К следующему изменению"
 }

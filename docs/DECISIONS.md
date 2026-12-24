@@ -1563,3 +1563,16 @@ be read, so nothing was made up.
   first name: an agent is running in it. Orca moves it.
 - The request is what the hook of the agent is given. An agent whose hooks do not tell it leaves the name as it is.
 - A failure is said once and not tried again while the window is open. Workspaces on SSH hosts are left alone.
+
+## The shortcuts that were missing (#448)
+
+- New workspace (Ctrl+N), delete the workspace that is shown (Ctrl+Shift+Backspace, which asks first), the right
+  sidebar (Ctrl+L), word wrap (Alt+Z), Markdown preview (Ctrl+Shift+V), close all editor tabs (Ctrl+Alt+W), next and
+  previous change (F7, Shift+F7) and collapsing all projects (Ctrl+Shift+H) have the keys of Orca, and can be changed
+  in the settings.
+- Ctrl+Shift+H was "Resume a session", which Orca has no key for: it moves to Ctrl+Alt+H.
+- As in Orca, the keys of the window are taken before the program of a terminal gets them (Ctrl+N, Ctrl+L), unless the
+  setting says terminal first.
+- F7, Shift+F7 and the preview key work only where the changes or a file are shown, so that terminal programs keep
+  them. Next and previous change move in the view of the changes; the editor of a file has no marks of changes.
+- Word wrap is kept with the window: files are wrapped and changes are not unless told otherwise, as in Orca.

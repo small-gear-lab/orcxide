@@ -1858,5 +1858,14 @@
   "Name of the work, or empty (: directories)": "İşin adı ya da boş (: dizinler)",
   "Automatically rename branches and worktrees": "Dalları ve worktree'leri otomatik yeniden adlandır",
   "Rename the auto-generated branch based on the work once an agent starts.": "Bir ajan başladığında otomatik oluşturulan branch'i yapılan işe göre yeniden adlandırın.",
-  "The workspace was not renamed: {}": "Çalışma alanı yeniden adlandırılmadı: {}"
+  "The workspace was not renamed: {}": "Çalışma alanı yeniden adlandırılmadı: {}",
+  "Create worktree": "Worktree oluştur",
+  "Toggle Right Sidebar": "Sağ Kenar Çubuğunu Aç/Kapat",
+  "Close all editor tabs": "Tüm düzenleyici sekmelerini kapat",
+  "Delete Selected Workspace": "Seçili çalışma alanını sil",
+  "Collapse / Expand All Projects": "Tüm projeleri daralt / genişlet",
+  "Show Markdown Preview": "Markdown önizlemesini göster",
+  "Toggle Word Wrap": "Sözcük kaydırmayı aç/kapat",
+  "Go to Previous Change": "Önceki değişikliğe git",
+  "Go to Next Change": "Sonraki değişikliğe git"
 }

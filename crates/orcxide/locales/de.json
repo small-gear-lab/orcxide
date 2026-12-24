@@ -1858,5 +1858,14 @@
   "Name of the work, or empty (: directories)": "Name der Arbeit oder leer (: Verzeichnisse)",
   "Automatically rename branches and worktrees": "Branches und Worktrees automatisch umbenennen",
   "Rename the auto-generated branch based on the work once an agent starts.": "Den automatisch generierten Branch anhand der Arbeit umbenennen, sobald ein Agent startet.",
-  "The workspace was not renamed: {}": "Der Arbeitsbereich wurde nicht umbenannt: {}"
+  "The workspace was not renamed: {}": "Der Arbeitsbereich wurde nicht umbenannt: {}",
+  "Create worktree": "Worktree erstellen",
+  "Toggle Right Sidebar": "Rechte Seitenleiste ein-/ausblenden",
+  "Close all editor tabs": "Alle Editor-Tabs schließen",
+  "Delete Selected Workspace": "Ausgewählten Arbeitsbereich löschen",
+  "Collapse / Expand All Projects": "Alle Projekte ein-/ausklappen",
+  "Show Markdown Preview": "Markdown-Vorschau anzeigen",
+  "Toggle Word Wrap": "Zeilenumbruch umschalten",
+  "Go to Previous Change": "Zur vorherigen Änderung",
+  "Go to Next Change": "Zur nächsten Änderung"
 }

@@ -35,6 +35,10 @@ pub(super) struct View {
     /// How the list of workspaces is grouped, sorted and filtered.
     pub(super) list: Arrangement,
     pub(super) cards: Cards,
+    /// The long lines of a file run on to the right.
+    pub(super) no_wrap: bool,
+    /// The long lines of the changes are wrapped.
+    pub(super) diff_wrap: bool,
 }
 
 impl Default for View {
@@ -44,6 +48,8 @@ impl Default for View {
             side_width: 350,
             list: Arrangement::default(),
             cards: Cards::default(),
+            no_wrap: false,
+            diff_wrap: false,
         }
     }
 }

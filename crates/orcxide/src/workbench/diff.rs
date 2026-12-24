@@ -36,6 +36,9 @@ use super::draft::Draft;
 use super::{Overlay, Workbench};
 
 /// What is shown of the changes.
+/// The keys of the changes that are shown work there.
+pub(super) const CONTEXT: &str = "DiffView";
+
 #[derive(Default)]
 pub(super) struct Review {
     pub(super) directory: PathBuf,

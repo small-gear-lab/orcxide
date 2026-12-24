@@ -64,6 +64,7 @@ mod card;
 mod chat;
 mod cleanup;
 mod closing;
+mod commands;
 mod composer;
 mod confirm;
 mod design;
@@ -142,6 +143,15 @@ mod keys {
             OpenFile,
             StartAgent,
             ResumeSession,
+            NewWorktree,
+            DeleteWorktree,
+            ToggleRightSidebar,
+            CollapseProjects,
+            CloseAllEditorTabs,
+            ToggleMarkdownPreview,
+            ToggleWordWrap,
+            NextChange,
+            PreviousChange,
             ShowActivity,
             ToggleChat,
             ShowDiff,
@@ -157,6 +167,10 @@ mod keys {
         ]
     );
 }
+use keys::{
+    CloseAllEditorTabs, CollapseProjects, DeleteWorktree, NewWorktree, NextChange, PreviousChange,
+    ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
+};
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
     PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
@@ -1430,6 +1444,7 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &OpenExternally, _, cx| {
                 this.open_externally(None, cx);
             }))
+            .map(|root| Self::on_commands(root, cx))
             .flex_col()
             .children(frame::title_bar(window.window_decorations()).map(|bar| {
                 bar.on_close_window(cx.listener(|this, _, window, cx| {

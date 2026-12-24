@@ -1857,5 +1857,14 @@
   "Name of the work, or empty (: directories)": "作業の名前。空でもよい (: ディレクトリ)",
   "Automatically rename branches and worktrees": "ブランチとワークツリーの名前を自動変更",
   "Rename the auto-generated branch based on the work once an agent starts.": "Agent が起動したら、作業に基づいて自動生成されたブランチの名前を変更します。",
-  "The workspace was not renamed: {}": "ワークスペースの名前を変更できませんでした: {}"
+  "The workspace was not renamed: {}": "ワークスペースの名前を変更できませんでした: {}",
+  "Create worktree": "ワークツリーを作成する",
+  "Toggle Right Sidebar": "右サイドバーの表示/非表示",
+  "Close all editor tabs": "すべてのエディタータブを閉じる",
+  "Delete Selected Workspace": "選択中のワークスペースを削除",
+  "Collapse / Expand All Projects": "すべてのプロジェクトを折りたたむ/展開",
+  "Show Markdown Preview": "Markdown プレビューを表示",
+  "Toggle Word Wrap": "折り返しを切り替え",
+  "Go to Previous Change": "前の変更へ",
+  "Go to Next Change": "次の変更へ"
 }

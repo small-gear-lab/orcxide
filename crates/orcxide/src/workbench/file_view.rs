@@ -11,6 +11,7 @@ mod reading;
 mod table;
 mod viewer;
 
+use super::ToggleMarkdownPreview;
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests;
@@ -376,6 +377,7 @@ impl Workbench {
                             .language(grammar)
                             .line_number(true)
                             .searchable(true)
+                            .soft_wrap(!self.kept.view.no_wrap)
                             .default_value(disk.clone())
                     });
                     Content::Text { editor, disk, crlf }
@@ -729,6 +731,30 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
+    fn toggle_markdown_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.file() else {
+            return;
+        };
+        if file.preview_view() != Some(Preview::Markdown) {
+            return;
+        }
+        let look = if file.look == Look::Preview {
+            Look::Source
+        } else {
+            Look::Preview
+        };
+        self.look_at(look, window, cx);
+    }
+
+    /// Wrap the long lines of every file that is open, or no longer.
+    pub(super) fn set_editors_wrap(&self, wrap: bool, window: &mut Window, cx: &mut Context<Self>) {
+        for file in &self.files {
+            if let Content::Text { editor, .. } = &file.content {
+                editor.update(cx, |editor, cx| editor.set_soft_wrap(wrap, window, cx));
+            }
+        }
+    }
+
     fn file_body(file: &FileView, cx: &Context<Self>) -> AnyElement {
         let scrolled = || {
             div()
@@ -1055,6 +1081,10 @@ impl Workbench {
             .key_context(CONTEXT)
             .track_focus(&self.overlay_focus)
             .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
+            .on_action(cx.listener(Self::toggle_word_wrap))
+            .on_action(cx.listener(|this, _: &ToggleMarkdownPreview, window, cx| {
+                this.toggle_markdown_preview(window, cx);
+            }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.find_in_source(&event.keystroke, window, cx);
             }))

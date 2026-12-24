@@ -89,6 +89,8 @@ pub(super) struct Sidebar {
     /// The repositories under a folder, to choose which are added.
     pub(super) review: Option<Review>,
     pub(super) hidden: bool,
+    /// What the right sidebar showed before it was hidden.
+    pub(super) side_was: Option<super::side::Side>,
     pub(super) projects: Vec<Project>,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.

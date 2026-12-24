@@ -1,5 +1,6 @@
 //! The diffs in the middle of the window: of one file or of all, in one column or side by side.
 
+use crate::workbench::{NextChange, PreviousChange};
 use std::path::Path;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -133,12 +134,25 @@ impl Workbench {
     }
 
     /// The diffs that are wanted, with the notes on them.
+    fn step_change(&self, forward: bool, cx: &mut Context<Self>) {
+        if let Some(view) = &self.diff.view {
+            view.update(cx, |view, cx| {
+                if forward {
+                    view.next_change(cx);
+                } else {
+                    view.previous_change(cx);
+                }
+            });
+        }
+    }
+
     pub(in crate::workbench) fn diff_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let this = cx.weak_entity();
         let font = self.font.family.clone();
         let diff = self.diff.view.as_ref().map(|view| {
             Diff::new(view)
                 .size_full()
+                .soft_wrap(self.kept.view.diff_wrap)
                 .when_some(font, |diff, font| {
                     diff.font_family(SharedString::from(font))
                 })
@@ -162,6 +176,10 @@ impl Workbench {
         });
         div()
             .id("diff")
+            .key_context(super::CONTEXT)
+            .on_action(cx.listener(|this, _: &NextChange, _, cx| this.step_change(true, cx)))
+            .on_action(cx.listener(|this, _: &PreviousChange, _, cx| this.step_change(false, cx)))
+            .on_action(cx.listener(Self::toggle_word_wrap))
             .track_focus(&self.overlay_focus)
             .size_full()
             .flex()

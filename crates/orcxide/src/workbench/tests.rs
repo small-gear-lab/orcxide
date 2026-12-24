@@ -1567,7 +1567,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
             workbench.session_roots = Some(orcxide_core::Roots::under(&root));
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-h");
+    cx.simulate_keystrokes("ctrl-alt-h");
     cx.run_until_parked();
     cx.simulate_input("zebras");
     cx.simulate_keystrokes("enter");
@@ -3921,6 +3921,84 @@ fn a_workspace_without_a_name_is_named_after_its_first_request(cx: &mut TestAppC
         String::from_utf8_lossy(&head.stdout).trim(),
         "fix-the-login"
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_keys_of_workspaces_and_sidebars_ask_before_anything_is_lost(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-commands-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repository = root.join("demo");
+    std::fs::create_dir_all(&repository).expect("directory");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "start"],
+    );
+    let worktree = root.join("second");
+    let path = worktree.to_str().expect("a path");
+    git(
+        &repository,
+        &["worktree", "add", "-q", "-b", "second", path],
+    );
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("worktrees"),
+    };
+    let projects = Arc::new(Projects::open(places).expect("registry"));
+    projects.add(&repository).expect("added");
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            Backend::Local(Some(Arc::clone(&projects))),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while view.read_with(cx, |workbench, _| workbench.sidebar.projects.is_empty()) {
+        assert!(Instant::now() < deadline, "the project is not listed");
+        std::thread::sleep(Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    cx.simulate_keystrokes("ctrl-n");
+    view.update(cx, |workbench, _| {
+        assert!(workbench.sidebar.field.take().is_some(), "not asked for");
+    });
+    // The checkout of the project itself is not one to delete.
+    view.update_in(cx, |workbench, window, cx| {
+        workbench.show_workspace(Some(repository.clone()), window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-shift-backspace");
+    view.read_with(cx, |workbench, _| assert!(workbench.confirmation.is_none()));
+    view.update_in(cx, |workbench, window, cx| {
+        workbench.show_workspace(Some(worktree.clone()), window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-shift-backspace");
+    cx.run_until_parked();
+    view.read_with(cx, |workbench, _| assert!(workbench.confirmation.is_some()));
+    assert!(worktree.exists(), "asked first");
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("ctrl-l");
+    view.read_with(cx, |workbench, _| assert!(workbench.side.is_some()));
+    cx.simulate_keystrokes("ctrl-l");
+    view.read_with(cx, |workbench, _| assert!(workbench.side.is_none()));
+    cx.simulate_keystrokes("ctrl-shift-h");
+    view.read_with(cx, |workbench, _| {
+        assert_eq!(workbench.kept.view.list.folded.len(), 1);
+    });
+    cx.simulate_keystrokes("ctrl-shift-h");
+    view.read_with(cx, |workbench, _| {
+        assert_eq!(workbench.kept.view.list.folded, Vec::<String>::new());
+    });
     let _ = std::fs::remove_dir_all(&root);
 }
 

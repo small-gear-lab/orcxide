@@ -1858,5 +1858,14 @@
   "Name of the work, or empty (: directories)": "작업 이름, 비워도 됨 (: 디렉터리)",
   "Automatically rename branches and worktrees": "브랜치 및 워크트리 이름 자동 변경",
   "Rename the auto-generated branch based on the work once an agent starts.": "에이전트가 시작되면 작업을 기반으로 자동 생성된 브랜치의 이름을 바꿉니다.",
-  "The workspace was not renamed: {}": "워크스페이스 이름을 바꾸지 못했습니다: {}"
+  "The workspace was not renamed: {}": "워크스페이스 이름을 바꾸지 못했습니다: {}",
+  "Create worktree": "워크트리 만들기",
+  "Toggle Right Sidebar": "오른쪽 사이드바 표시/숨기기",
+  "Close all editor tabs": "모든 편집기 탭 닫기",
+  "Delete Selected Workspace": "선택한 워크스페이스 삭제",
+  "Collapse / Expand All Projects": "모든 프로젝트 접기/펼치기",
+  "Show Markdown Preview": "Markdown 미리보기 표시",
+  "Toggle Word Wrap": "자동 줄 바꿈 전환",
+  "Go to Previous Change": "이전 변경으로 이동",
+  "Go to Next Change": "다음 변경으로 이동"
 }

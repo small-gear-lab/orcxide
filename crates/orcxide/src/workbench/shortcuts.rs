@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
-use super::{CONTEXT, file_view};
+use super::{CONTEXT, diff, file_view};
 use crate::config::ShortcutPriority;
 use crate::i18n::trf;
 use crate::terminal_view;
@@ -133,7 +133,20 @@ const YIELDING: &[&str] = &[
     "NewTab",
     "ReopenClosedTab",
     "ClosePane",
+    "NewWorktree",
+    "DeleteWorktree",
+    "ToggleRightSidebar",
+    "CollapseProjects",
+    "ResumeSession",
+    "CloseAllEditorTabs",
+    "ToggleMarkdownPreview",
+    "ToggleWordWrap",
+    "PreviousChange",
+    "NextChange",
 ];
+
+/// Where a text is shown that has lines to wrap.
+const TEXT_SHOWN: &str = "FileView || DiffView";
 
 /// The strokes of `key`, each as a text that is the same for the same keys; for a row of digits, all nine of them.
 fn strokes(name: &str, key: &str) -> Vec<Vec<String>> {
@@ -185,6 +198,10 @@ mod shortcut_names {
         SelectWorkspace,
     };
     pub(super) use super::super::{
+        CloseAllEditorTabs, CollapseProjects, DeleteWorktree, NewWorktree, NextChange,
+        PreviousChange, ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
+    };
+    pub(super) use super::super::{
         ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
         PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
         ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown,
@@ -204,6 +221,8 @@ mod shortcut_names {
 
 shortcuts! {
     "Global" {
+        NewWorktree, "Create worktree", CONTEXT, ["ctrl-n"];
+        DeleteWorktree, "Delete Selected Workspace", CONTEXT, ["ctrl-shift-backspace"];
         OpenFile, "Go to File", CONTEXT, ["ctrl-p"];
         ShowSettings, "Open Settings", CONTEXT, ["ctrl-,"];
         JumpTo, "Search everything", CONTEXT, ["ctrl-k"];
@@ -213,13 +232,15 @@ shortcuts! {
         HistoryBack, "Worktree history back", CONTEXT, ["ctrl-alt--", "ctrl-alt-left"];
         HistoryForward, "Worktree history forward", CONTEXT, ["ctrl-alt-=", "ctrl-alt-right"];
         ToggleSidebar, "Toggle Sidebar", CONTEXT, ["ctrl-b"];
+        ToggleRightSidebar, "Toggle Right Sidebar", CONTEXT, ["ctrl-l"];
+        CollapseProjects, "Collapse / Expand All Projects", CONTEXT, ["ctrl-shift-h"];
         ToggleBoard, "Toggle Workspace Board", CONTEXT, ["ctrl-shift-o"];
         ShowTasks, "Open Tasks", CONTEXT, ["ctrl-shift-u"];
         ShowFiles, "Show Explorer", CONTEXT, ["ctrl-shift-e"];
         SearchText, "Show Search", CONTEXT, ["ctrl-shift-s"];
         ShowDiff, "Show Source Control", CONTEXT, ["ctrl-shift-g"];
         StartAgent, "Start an agent", CONTEXT, ["ctrl-shift-a"];
-        ResumeSession, "Resume a session", CONTEXT, ["ctrl-shift-h"];
+        ResumeSession, "Resume a session", CONTEXT, ["ctrl-alt-h"];
         ShowActivity, "Show activity", CONTEXT, ["ctrl-shift-j"];
         ShowAutomations, "Open Automations", CONTEXT, ["ctrl-shift-n"];
         ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-b"];
@@ -229,6 +250,7 @@ shortcuts! {
     "Tabs" {
         NewTab, "New terminal tab", CONTEXT, ["ctrl-t"];
         ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-t"];
+        CloseAllEditorTabs, "Close all editor tabs", CONTEXT, ["ctrl-alt-w"];
     }
     "Tab Navigation" {
         NextTabSameType, "Next tab (same type)", CONTEXT, ["ctrl-alt-]"];
@@ -244,6 +266,10 @@ shortcuts! {
     "Editors" {
         // Only there: a terminal must get its Ctrl+S.
         Save, "Save File", file_view::CONTEXT, ["ctrl-s"];
+        ToggleMarkdownPreview, "Show Markdown Preview", file_view::CONTEXT, ["ctrl-shift-v"];
+        ToggleWordWrap, "Toggle Word Wrap", TEXT_SHOWN, ["alt-z"];
+        PreviousChange, "Go to Previous Change", diff::CONTEXT, ["shift-f7"];
+        NextChange, "Go to Next Change", diff::CONTEXT, ["f7"];
     }
     "File Explorer" {
         ExplorerCopyPath, "Copy file path", operations::CONTEXT, ["alt-shift-c"];
@@ -307,8 +333,11 @@ fn meet(one: &str, other: &str) -> bool {
     let (one_context, other_context) = (context(one), context(other));
     // The two rows of digits may have the same modifiers: the workspaces are taken then.
     !(DIGITS.contains(&one) && DIGITS.contains(&other))
-        && (one_context == other_context
-            || one_context == Some(CONTEXT)
+        && (one_context.is_some_and(|one| {
+            let other = other_context.unwrap_or_default();
+            one.split(" || ")
+                .any(|one| other.split(" || ").any(|o| o == one))
+        }) || one_context == Some(CONTEXT)
             || other_context == Some(CONTEXT))
 }
 
