@@ -1812,3 +1812,16 @@ browser out.
   the one that wrote last.
 - The addresses of the browser's pages are kept, not their history, scrolling or what was typed into them. A browser
   that still runs keeps its own pages; a new one opens the remembered addresses once its tab is on the screen.
+
+
+
+## The rest of the menu of a terminal (#476)
+
+- Clearing and resetting are written as escape sequences (`orcxide-terminal/src/wipe.rs`), so that the daemon can put
+  them into what it keeps of the output: a window that attaches later does not get the cleared lines back. Clear keeps
+  the line of the cursor, as xterm's `clear()` does. Reset is Orca's "process boundary" sequence.
+- The daemon is told through an optional field of `Resize`. A new kind of message would make a daemon from before this
+  drop the connection, and a new protocol version would refuse it; with the field it only ignores the request, and its
+  replay shows what was cleared again.
+- Select all has no default key: Orca's Ctrl+Shift+A starts an agent in orcxide.
+- A pane title is shown over its pane, and is not the title of the tab.

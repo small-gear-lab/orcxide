@@ -5,7 +5,7 @@ mod drop;
 mod find;
 mod links;
 mod menu;
-pub use menu::Extra;
+pub use menu::{Asked, Extra, Facts, Known};
 mod pointer;
 mod scrollbar;
 mod zoom;
@@ -23,7 +23,7 @@ use gpui_kit::*;
 use orcxide_terminal::Match;
 use orcxide_terminal::{
     Event, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
-    Size as CellSize, Snapshot, encode_key,
+    Size as CellSize, Snapshot, Wipe, encode_key,
 };
 
 pub use drop::DraggedFile;
@@ -41,10 +41,18 @@ pub const SEARCH_KEY: &str = "ctrl-shift-f";
 mod keys {
     gpui_kit::actions!(
         terminal,
-        [SendTab, SendBackTab, CopySelection, Paste, Search]
+        [
+            SendTab,
+            SendBackTab,
+            CopySelection,
+            Paste,
+            Search,
+            SelectAll,
+            ClearScreen
+        ]
     );
 }
-pub use keys::{CopySelection, Paste, Search};
+pub use keys::{ClearScreen, CopySelection, Paste, Search, SelectAll};
 use keys::{SendBackTab, SendTab};
 
 /// Take Tab back from the focus navigation of the window.
@@ -87,6 +95,7 @@ pub enum PaneEvent {
     /// The menu of the pane asked for one of these.
     Split(Direction),
     Close,
+    Ask(Asked),
     /// What is selected goes to the field of an agent.
     AddToChat(String),
 }
@@ -133,6 +142,8 @@ pub struct TerminalView {
     hovered: Option<(u16, u16)>,
     /// What the holder of the pane adds to its menu.
     pub menu_extra: Option<menu::Extra>,
+    /// What the holder of the pane knows that decides which entries the menu has.
+    pub menu_known: Option<menu::Known>,
     /// The link under the mouse, which is underlined.
     link: Option<links::Found>,
     /// A press opened a link, so its release is not for the program.
@@ -217,6 +228,7 @@ impl TerminalView {
             selecting: false,
             hovered: None,
             menu_extra: None,
+            menu_known: None,
             link: None,
             opening: false,
             _focus_events: focus_events,
@@ -384,6 +396,21 @@ impl TerminalView {
     fn send(&self, bytes: Vec<u8>) {
         if let Some(session) = &self.session {
             session.input(bytes);
+        }
+    }
+
+    /// Clear or reset the screen.
+    fn wipe(&self, wipe: Wipe, cx: &mut Context<Self>) {
+        if let Some(session) = &self.session {
+            session.wipe(wipe);
+            cx.notify();
+        }
+    }
+
+    fn select_all(&self, cx: &mut Context<Self>) {
+        if let Some(session) = &self.session {
+            session.select_all();
+            cx.notify();
         }
     }
 
@@ -893,18 +920,14 @@ impl Render for TerminalView {
                     this.paste_clipboard(cx);
                 }
             }))
+            .on_action(cx.listener(|this, _: &SelectAll, _, cx| this.select_all(cx)))
+            .on_action(cx.listener(|this, _: &ClearScreen, _, cx| this.wipe(Wipe::Clear, cx)))
             .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
             .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
             .children(self.error.clone())
             .child(screen)
             // A program that asks for the mouse keeps the right button, unless Shift is held.
-            .context_menu(move |menu, window, cx| {
-                let menu = Self::menu(&menu_of, menu, cx);
-                match menu_of.read(cx).menu_extra.clone() {
-                    Some(extra) => extra(menu, window, cx),
-                    None => menu,
-                }
-            });
+            .context_menu(move |menu, window, cx| Self::menu(&menu_of, menu, window, cx));
 
         div()
             .relative()

@@ -8,6 +8,14 @@ use serde::{Deserialize, Serialize};
 /// The number of a session, never used twice by one daemon.
 pub type SessionId = u64;
 
+/// What is thrown away of the screen of a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScreenWipe {
+    Clear,
+    Reset,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalSize {
     pub columns: u16,
@@ -81,6 +89,10 @@ pub enum ClientMessage {
     Resize {
         session: SessionId,
         size: TerminalSize,
+        /// Then clear or reset the screen, which the sender has done itself. A daemon from before this ignores the
+        /// field and keeps what it has.
+        #[serde(default)]
+        wipe: Option<ScreenWipe>,
     },
     /// Hang the process up.
     Close {

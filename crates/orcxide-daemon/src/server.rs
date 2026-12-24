@@ -13,10 +13,12 @@ use std::time::Instant;
 
 use orcxide_core::{Places, Projects};
 use orcxide_protocol::{
-    ClientMessage, Frame, Lost, RuntimeDirectory, STATUS_VARIABLE, ServerMessage, SessionId,
-    SessionInfo, TerminalSize,
+    ClientMessage, Frame, Lost, RuntimeDirectory, STATUS_VARIABLE, ScreenWipe, ServerMessage,
+    SessionId, SessionInfo, TerminalSize,
 };
-use orcxide_terminal::{Event, SCROLLBACK_BYTES, SCROLLBACK_ROWS, Session, Size, SpawnOptions};
+use orcxide_terminal::{
+    Event, SCROLLBACK_BYTES, SCROLLBACK_ROWS, Session, Size, SpawnOptions, Wipe,
+};
 
 use crate::client;
 use crate::conversation::conversation;
@@ -148,13 +150,8 @@ impl State {
             ClientMessage::Resize {
                 session,
                 size: wanted,
-            } => {
-                if let Some(entry) = locked(&self.sessions).get_mut(&session) {
-                    entry.session.resize(size(wanted));
-                    let now = terminal_size(entry.session.size());
-                    locked(&entry.log).resized(now);
-                }
-            }
+                wipe,
+            } => self.resize(session, size(wanted), wipe, client),
             ClientMessage::Close { session } => {
                 // Dropping the session hangs the process up.
                 locked(&self.sessions).remove(&session);
@@ -182,6 +179,23 @@ impl State {
             }
             ClientMessage::Stop => self.stop(),
             other => self.handle_repositories(other, outbox),
+        }
+    }
+
+    fn resize(&self, session: SessionId, size: Size, wipe: Option<ScreenWipe>, by: ClientId) {
+        if let Some(entry) = locked(&self.sessions).get_mut(&session) {
+            entry.session.resize(size);
+            let now = terminal_size(entry.session.size());
+            locked(&entry.log).resized(now);
+            let wipe = wipe.map(|wipe| match wipe {
+                ScreenWipe::Clear => Wipe::Clear,
+                ScreenWipe::Reset => Wipe::Reset,
+            });
+            if let Some(wipe) = wipe {
+                entry.session.wipe_here(wipe, |sequences| {
+                    locked(&entry.log).wiped(session, sequences, by);
+                });
+            }
         }
     }
 

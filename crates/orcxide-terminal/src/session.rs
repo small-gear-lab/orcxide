@@ -12,11 +12,11 @@ use std::time::{Duration, Instant};
 use alacritty_terminal::Term;
 use alacritty_terminal::event::{Event as TermEvent, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::Line;
-use alacritty_terminal::selection::Selection;
+use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Config, TermMode};
-use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
+use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor, StdSyncHandler};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use regex::Regex;
 
@@ -30,6 +30,7 @@ use crate::scrollback;
 use crate::search::{self, BadPattern, Found, Query, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::{Cursor, Snapshot};
+use crate::wipe::Wipe;
 
 /// How long the output of a process that ended is waited for, when something else still holds its PTY open.
 const DRAIN: Duration = Duration::from_millis(500);
@@ -278,6 +279,8 @@ pub trait Remote: Send {
     fn resize(&self, size: Size);
     /// End the process.
     fn close(&self);
+    /// The screen was cleared or reset here, and so has to be what is kept of it there.
+    fn wiped(&self, wipe: Wipe, size: Size);
 }
 
 /// Gives a session what its process, run elsewhere, writes.
@@ -733,6 +736,42 @@ impl Session {
 
     pub fn clear_selection(&self) {
         self.with_term(|term| term.selection = None);
+    }
+
+    /// Select all that is retained: the history and the screen.
+    pub fn select_all(&self) {
+        self.with_term(|term| {
+            let start = Point::new(term.topmost_line(), Column(0));
+            let end = Point::new(term.bottommost_line(), term.last_column());
+            let mut selection = Selection::new(SelectionType::Simple, start, Side::Left);
+            selection.update(end, Side::Right);
+            term.selection = Some(selection);
+        });
+    }
+
+    /// Clear or reset this terminal, and tell whoever runs the process elsewhere.
+    pub fn wipe(&self, wipe: Wipe) {
+        self.wipe_here(wipe, |_| {});
+        if let Link::Remote(remote) = &self.link {
+            remote.wiped(wipe, self.size);
+        }
+    }
+
+    /// Clear or reset this emulator. `tap` gets the sequences that did it, before any later output reaches the
+    /// screen.
+    // The screen and `tap` are meant to agree.
+    #[allow(clippy::significant_drop_tightening)]
+    pub fn wipe_here(&self, wipe: Wipe, tap: impl FnOnce(&[u8])) {
+        let mut guard = locked(&self.emulator);
+        let term = &mut guard.term;
+        let cursor = term.grid().cursor.point;
+        let row = usize::try_from(cursor.line.0).unwrap_or_default();
+        let sequences = wipe.sequences(term.screen_lines(), row, cursor.column.0);
+        term.selection = None;
+        term.scroll_display(Scroll::Bottom);
+        // A parser of its own: that of the output may stand in the middle of a sequence.
+        Processor::<StdSyncHandler>::new().advance(term, &sequences);
+        tap(&sequences);
     }
 
     /// The selected text, when there is some.

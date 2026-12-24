@@ -155,6 +155,36 @@ impl Node {
             .find_map(|child| child.neighbor(target, direction, before))
     }
 
+    /// The same tree with equal shares: a split in a split that goes the same way joins it, so that three beside
+    /// each other get a third each. Splits get new numbers from `next_split`, so that nothing of the old sizes stays.
+    pub fn equalized(&self, next_split: &mut impl FnMut() -> Id) -> Self {
+        let Self::Split {
+            direction,
+            children,
+            ..
+        } = self
+        else {
+            return self.clone();
+        };
+        let mut joined = Vec::new();
+        for child in children {
+            match child.equalized(next_split) {
+                Self::Split {
+                    direction: along,
+                    children,
+                    ..
+                } if along == *direction => joined.extend(children),
+                child => joined.push(child),
+            }
+        }
+        Self::Split {
+            id: next_split(),
+            direction: *direction,
+            children: joined,
+            sizes: Vec::new(),
+        }
+    }
+
     /// Keep the sizes the children of the split `split` were given. Whether it is in the tree.
     pub fn resize(&mut self, split: Id, given: &[u32]) -> bool {
         let Self::Split {
@@ -222,6 +252,26 @@ mod tests {
         assert!(matches!(renumbered, Some(Node::Split { sizes, .. }) if sizes == [300, 500]));
         tree.split(2, Direction::Right, 3, 11);
         assert!(matches!(tree, Node::Split { sizes, .. } if sizes.is_empty()));
+    }
+
+    #[test]
+    fn equal_shares_join_splits_that_go_the_same_way() {
+        let split = |id, direction, children| Node::Split {
+            id,
+            direction,
+            children,
+            sizes: vec![1, 9],
+        };
+        let inner = split(2, Direction::Right, vec![Node::Pane(2), Node::Pane(3)]);
+        let tree = split(1, Direction::Right, vec![Node::Pane(1), inner]);
+        let mut last = 10;
+        let equal = tree.equalized(&mut || {
+            last += 1;
+            last
+        });
+        assert!(matches!(&equal, Node::Split { children, sizes, id, .. }
+            if children.len() == 3 && sizes.is_empty() && *id > 10));
+        assert_eq!(equal.panes(), [1, 2, 3]);
     }
 
     #[test]

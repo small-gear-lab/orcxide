@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use orcxide_core::Places;
 use orcxide_protocol::{
-    ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize, connect,
-    read_frame, write_frame,
+    ClientMessage, Frame, RuntimeDirectory, ScreenWipe, ServerMessage, SessionId, TerminalSize,
+    connect, read_frame, write_frame,
 };
 
 const SIZE: TerminalSize = TerminalSize {
@@ -163,6 +163,7 @@ fn what_is_replayed_comes_with_the_sizes_it_was_written_for() {
     first.send(&ClientMessage::Resize {
         session,
         size: wider,
+        wipe: None,
     });
     first.input(session, "go\r");
     first.output_until("after");
@@ -395,4 +396,29 @@ fn repositories_are_added_and_listed() {
         client.message(),
         ServerMessage::Refused { request: 10, .. }
     ));
+}
+
+#[test]
+fn what_was_cleared_does_not_come_back() {
+    let daemon = Daemon::start("wiped");
+    let mut first = daemon.client();
+    let session = first.spawn("echo secret; printf ready; sleep 30");
+    first.output_until("ready");
+    first.send(&ClientMessage::Resize {
+        session,
+        size: SIZE,
+        wipe: Some(ScreenWipe::Clear),
+    });
+    first.send(&ClientMessage::List { request: 2 });
+    assert!(matches!(first.message(), ServerMessage::Sessions { .. }));
+
+    // What is replayed ends with what clears it.
+    let mut second = daemon.client();
+    second.send(&ClientMessage::Attach {
+        request: 3,
+        session,
+    });
+    assert!(matches!(second.message(), ServerMessage::Attached { .. }));
+    let replayed = second.output_until("\x1b[3J");
+    assert!(replayed.find("secret") < replayed.find("\x1b[3J"));
 }

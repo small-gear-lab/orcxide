@@ -244,10 +244,9 @@ impl Workbench {
             };
             let commands = this.read(cx).quick_here();
             let workbench = workbench.clone();
-            menu.separator()
-                .submenu(tr("Quick Commands"), window, cx, move |menu, _, _| {
-                    Self::quick_pane_entries(&workbench, &commands, menu)
-                })
+            menu.submenu(tr("Quick Commands"), window, cx, move |menu, _, _| {
+                Self::quick_pane_entries(&workbench, &commands, menu)
+            })
         })
     }
 

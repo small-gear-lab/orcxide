@@ -21,6 +21,7 @@ use crate::config::{FontConfig, ShortcutPriority};
 use crate::github::item::Target;
 use crate::github::query::{Filter, State};
 use crate::github::trackers::Tracker;
+use crate::layout::Node;
 
 fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
     // The PTY is read on a real thread.
@@ -3487,18 +3488,20 @@ fn the_menu_of_a_pane_splits_and_closes_it(cx: &mut TestAppContext) {
             gpui_kit::Modifiers::default(),
         );
         cx.run_until_parked();
-        // Copy is not to be had without a selection, so the first is Paste.
+        // Copy is not to be had without a selection, so the first is Select All.
         for _ in 0..entry {
             cx.simulate_keystrokes("down");
         }
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
     };
-    choose(2, cx);
-    assert_eq!(shape(&view, cx), (vec![2], 0));
-    choose(3, cx);
-    assert_eq!(shape(&view, cx), (vec![3], 0));
+    // Split Terminal Right comes after Select All, Paste and the quick commands.
     choose(4, cx);
+    assert_eq!(shape(&view, cx), (vec![2], 0));
+    choose(5, cx);
+    assert_eq!(shape(&view, cx), (vec![3], 0));
+    // With panes beside it, Equalize Pane Sizes and Set Title come before Close Pane.
+    choose(8, cx);
     assert_eq!(shape(&view, cx), (vec![2], 0));
 }
 
@@ -7836,3 +7839,49 @@ fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppConte
 
 #[path = "tab_groups/tests.rs"]
 mod tab_groups;
+
+#[gpui_kit::test]
+fn a_pane_gets_a_title_equal_shares_and_gives_its_conversation(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let status = std::env::temp_dir().join(format!("orcxide-pane-{}", std::process::id()));
+    std::fs::write(status.with_extension("session"), "abc-1\n").expect("write");
+    cx.simulate_keystrokes("ctrl-shift-d");
+    let (first, split) = cx.update_entity(&view, |this, _| {
+        let tab = this.tab().expect("tab");
+        let panes = tab.layout.panes();
+        let Node::Split { id, .. } = &tab.layout else {
+            panic!("no split");
+        };
+        let split = *id;
+        this.resized(split, &[100, 500]);
+        this.panes.get_mut(&panes[1]).expect("pane").status_file = Some(status.clone());
+        (panes[0], split)
+    });
+
+    cx.dispatch_action(super::CopySessionId);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("abc-1"));
+
+    cx.dispatch_action(super::EqualizePanes);
+    cx.read_entity(&view, |this, _| {
+        let layout = &this.tab().expect("tab").layout;
+        assert!(matches!(layout, Node::Split { id, sizes, .. }
+            if sizes.is_empty() && *id != split));
+    });
+
+    cx.dispatch_action(super::SetPaneTitle);
+    cx.run_until_parked();
+    cx.simulate_input("logs");
+    cx.simulate_keystrokes("enter");
+    let title = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let second = this.tab().expect("tab").layout.panes()[1];
+            assert_ne!(second, first);
+            this.panes[&second].title.clone()
+        })
+    };
+    assert_eq!(title(cx).as_deref(), Some("logs"));
+    cx.dispatch_action(super::ClearPaneTitle);
+    assert_eq!(title(cx), None);
+    let _ = std::fs::remove_file(status.with_extension("session"));
+}

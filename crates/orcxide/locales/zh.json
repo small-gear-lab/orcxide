@@ -2031,5 +2031,17 @@
   "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "工作者完成任务 2 分钟后关闭其终端，除非你选择“保持打开”。仍在工作的工作者会等其完成。",
   "Let coordinators approve worker permissions": "允许协调者批准工作者权限",
   "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "协调者可以批准请求并说明原因。你仍可允许或拒绝，以最先给出的回答为准。",
-  "levels": "层"
+  "levels": "层",
+  "Clear Pane Title": "清除窗格标题",
+  "Clear Screen": "清屏",
+  "Clear active pane": "清除当前窗格",
+  "Copy Session ID": "复制会话 ID",
+  "Equalize Pane Sizes": "均衡窗格大小",
+  "Equalize pane sizes": "均分窗格大小",
+  "No session ID to copy": "没有可复制的会话 ID",
+  "Reset Terminal": "重置终端",
+  "Select All": "全选",
+  "Select all terminal text": "全选终端文本",
+  "Session ID copied": "已复制会话 ID",
+  "Set Title…": "设置标题..."
 }

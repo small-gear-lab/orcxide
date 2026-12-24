@@ -198,6 +198,7 @@ mod shortcut_names {
         PreviousRecentTab, PreviousTabSameType, PreviousTerminalTab, PreviousWorkspace, SelectTab,
         SelectWorkspace,
     };
+    pub(super) use super::super::{ClearPaneTitle, CopySessionId, EqualizePanes, SetPaneTitle};
     pub(super) use super::super::{
         CloseAllEditorTabs, CollapseProjects, DeleteWorktree, NewWorktree, NextChange,
         PreviousChange, ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
@@ -214,8 +215,8 @@ mod shortcut_names {
         DeleteChosen as ExplorerDelete,
     };
     pub(super) use super::terminal_view::{
-        CopySelection as CopyTerminalSelection, Paste as PasteIntoTerminal,
-        Search as SearchTerminal,
+        ClearScreen as ClearTerminal, CopySelection as CopyTerminalSelection,
+        Paste as PasteIntoTerminal, Search as SearchTerminal, SelectAll as SelectAllTerminal,
     };
     pub(super) use crate::terminal_view::{ResetSize, ZoomIn, ZoomOut};
 }
@@ -282,6 +283,13 @@ shortcuts! {
         CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEY];
         PasteIntoTerminal, "Paste into terminal", terminal_view::CONTEXT, [terminal_view::PASTE_KEY];
         SearchTerminal, "Search active pane", terminal_view::CONTEXT, [terminal_view::SEARCH_KEY];
+        // Orca's Ctrl+Shift+A starts an agent here.
+        SelectAllTerminal, "Select all terminal text", terminal_view::CONTEXT, [];
+        ClearTerminal, "Clear active pane", terminal_view::CONTEXT, [];
+        EqualizePanes, "Equalize pane sizes", CONTEXT, [];
+        SetPaneTitle, "Set Title…", CONTEXT, [];
+        ClearPaneTitle, "Clear Pane Title", CONTEXT, [];
+        CopySessionId, "Copy Session ID", CONTEXT, [];
         NextPane, "Focus next pane", CONTEXT, ["ctrl-]"];
         PreviousPane, "Focus previous pane", CONTEXT, ["ctrl-["];
         ZoomPane, "Expand / collapse pane", CONTEXT, ["ctrl-shift-enter"];
@@ -517,7 +525,13 @@ pub(super) fn hint(action: &dyn Action, cx: &App) -> String {
 }
 
 /// The actions of the window that a terminal does not take from them when it comes first: Orca's.
-const IN_TERMINAL: [&str; 9] = [
+const IN_TERMINAL: [&str; 15] = [
+    "SelectAllTerminal",
+    "ClearTerminal",
+    "EqualizePanes",
+    "SetPaneTitle",
+    "ClearPaneTitle",
+    "CopySessionId",
     "NextPane",
     "PreviousPane",
     "ZoomPane",
@@ -528,6 +542,17 @@ const IN_TERMINAL: [&str; 9] = [
     "ToggleChat",
     // What a terminal does itself; its search is for the program first.
     "CopyTerminalSelection",
+];
+
+/// The actions of the window that act on the pane of a terminal.
+const IN_PANE: [&str; 7] = [
+    "NextPane",
+    "PreviousPane",
+    "ZoomPane",
+    "EqualizePanes",
+    "SetPaneTitle",
+    "ClearPaneTitle",
+    "CopySessionId",
 ];
 
 fn runs_in_terminal(name: &str) -> bool {
@@ -541,8 +566,7 @@ pub(super) fn terminal_status(
     terminal_first: bool,
 ) -> Option<(&'static str, &'static str)> {
     let context = shortcut(name)?.context;
-    let own = context == terminal_view::CONTEXT
-        || ["NextPane", "PreviousPane", "ZoomPane"].contains(&name);
+    let own = context == terminal_view::CONTEXT || IN_PANE.contains(&name);
     if context != CONTEXT && context != terminal_view::CONTEXT {
         return None;
     }

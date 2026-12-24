@@ -35,9 +35,16 @@ pub(super) struct Closed {
     directory: Option<PathBuf>,
 }
 
-/// The name of a tab while it is typed.
+/// What gets a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Named {
+    Tab(Id),
+    Pane(Id),
+}
+
+/// The name of a tab or a pane while it is typed.
 pub(super) struct Rename {
-    pub(super) tab: Id,
+    pub(super) of: Named,
     pub(super) input: Entity<InputState>,
     /// What the field held at first.
     initial: String,
@@ -176,6 +183,17 @@ impl Workbench {
             return;
         };
         let initial = self.tab_title(tab, index, cx);
+        self.type_name(Named::Tab(id), initial, window, cx);
+    }
+
+    /// Show a field for the name of a tab or a pane, with `initial` in it.
+    pub(super) fn type_name(
+        &mut self,
+        of: Named,
+        initial: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let input = cx.new(|cx| InputState::new(window, cx).default_value(initial.clone()));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::PressEnter { .. } => {
@@ -191,7 +209,7 @@ impl Workbench {
             input.select_all(window, cx);
         });
         self.renaming = Some(Rename {
-            tab: id,
+            of,
             input,
             initial,
             _events: events,
@@ -204,11 +222,18 @@ impl Workbench {
             return;
         };
         let typed = rename.input.read(cx).value().trim().to_owned();
+        let id = match rename.of {
+            Named::Tab(id) => id,
+            Named::Pane(id) => {
+                self.title_pane(id, (!typed.is_empty()).then_some(typed), cx);
+                return;
+            }
+        };
         let tab = self
             .workspaces
             .iter_mut()
             .flat_map(|w| &mut w.tabs)
-            .find(|tab| tab.id == rename.tab);
+            .find(|tab| tab.id == id);
         // A title that was only looked at stays the one of the terminal.
         if let Some(tab) = tab
             && (tab.custom_title.is_some() || typed != rename.initial.trim())

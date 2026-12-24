@@ -43,6 +43,9 @@ pub struct SavedTab {
     /// Where each pane reports, by its session.
     #[serde(default)]
     pub pane_status: Vec<(Id, PathBuf)>,
+    /// The titles that were given to panes, by their sessions.
+    #[serde(default)]
+    pub pane_titles: Vec<(Id, String)>,
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,

@@ -90,6 +90,7 @@ mod new_ticket;
 mod new_workspace;
 mod page;
 mod palette;
+mod pane_menu;
 mod panel;
 mod past;
 mod plugin_market;
@@ -137,6 +138,10 @@ mod keys {
         [
             NewTab,
             ClosePane,
+            EqualizePanes,
+            SetPaneTitle,
+            ClearPaneTitle,
+            CopySessionId,
             NextTab,
             PreviousTab,
             SplitRight,
@@ -187,6 +192,8 @@ use keys::{
     StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleSidebar, ZoomPane,
 };
 
+use keys::{ClearPaneTitle, CopySessionId, EqualizePanes, SetPaneTitle};
+
 /// Bind the usual shortcuts.
 #[cfg(test)]
 pub fn bind_keys(cx: &mut App) {
@@ -231,6 +238,8 @@ struct Pane {
     recognised: Option<&'static str>,
     /// Said over a terminal that was brought back, until it is used.
     banner: Option<restore::Banner>,
+    /// What the user called it, shown over it.
+    title: Option<String>,
     _events: Subscription,
 }
 
@@ -624,6 +633,7 @@ impl Workbench {
         let view = cx.new(|cx| {
             let mut view = TerminalView::new(opened, font.clone(), window, cx);
             view.configure(font, terminal, cx);
+            view.menu_known = Some(Self::pane_facts(workbench.clone(), id));
             view.menu_extra = Some(Self::quick_pane_menu(workbench));
             view
         });
@@ -639,6 +649,7 @@ impl Workbench {
                 status: None,
                 recognised: None,
                 banner: None,
+                title: None,
                 _events: events,
             },
         );
@@ -826,6 +837,7 @@ impl Workbench {
                                     Some((session(pane)?, file))
                                 })
                                 .collect(),
+                            pane_titles: self.titles_to_save(&tab.layout),
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
@@ -1205,6 +1217,7 @@ impl Workbench {
                 }
             }
             PaneEvent::Close => self.request_close(vec![id], window, cx),
+            PaneEvent::Ask(asked) => self.pane_asked(id, asked, window, cx),
             PaneEvent::TitleChanged => {
                 self.read_title(id, window, cx);
                 self.name_window(window, cx);

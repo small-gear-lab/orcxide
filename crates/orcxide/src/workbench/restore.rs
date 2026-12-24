@@ -171,6 +171,7 @@ impl Workbench {
         let mut attached = panes.shown.clone();
         attached.retain(|session, _| !panes.anew.contains(session));
         let reported = self.restore_reports(saved, &attached, cx);
+        self.restore_pane_titles(saved, &panes.shown);
         let active = panes
             .shown
             .get(&saved.active)

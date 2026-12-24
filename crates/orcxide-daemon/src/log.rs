@@ -36,6 +36,19 @@ impl Log {
     }
 
     pub fn output(&mut self, session: SessionId, output: &[u8]) {
+        self.keep(output);
+        self.send(&Frame::Output(session, output.to_vec()));
+    }
+
+    /// The client `by` cleared or reset its screen: keep the sequences that do it, and pass them to the others.
+    pub fn wiped(&mut self, session: SessionId, sequences: &[u8], by: ClientId) {
+        self.keep(sequences);
+        let frame = Frame::Output(session, sequences.to_vec());
+        self.clients
+            .retain(|client, outbox| *client == by || outbox.try_send(frame.clone()).is_ok());
+    }
+
+    fn keep(&mut self, output: &[u8]) {
         self.bytes.extend(output);
         if self.bytes.len() > CAPACITY {
             let over = self.bytes.len() - CAPACITY;
@@ -61,7 +74,6 @@ impl Log {
                 self.sizes.pop_front();
             }
         }
-        self.send(&Frame::Output(session, output.to_vec()));
     }
 
     /// A client that does not keep up is left behind; it can attach again.

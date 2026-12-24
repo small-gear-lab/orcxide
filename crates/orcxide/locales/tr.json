@@ -2031,5 +2031,17 @@
   "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "Açık tutmayı seçmezseniz çalışanın terminali bittikten 2 dakika sonra kapatılır. Hâlâ çalışan bir çalışan işi bitene kadar bırakılır.",
   "Let coordinators approve worker permissions": "Koordinatörler çalışan izinlerini onaylayabilsin",
   "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "Koordinatörler bir isteği gerekçeyle onaylayabilir. Siz yine de izin verebilir veya reddedebilirsiniz. İlk yanıt geçerlidir.",
-  "levels": "düzey"
+  "levels": "düzey",
+  "Clear Pane Title": "Bölme başlığını temizle",
+  "Clear Screen": "Ekranı Temizle",
+  "Clear active pane": "Etkin bölmeyi temizle",
+  "Copy Session ID": "Oturum Kimliğini Kopyala",
+  "Equalize Pane Sizes": "Bölme boyutlarını eşitle",
+  "Equalize pane sizes": "Bölme boyutlarını eşitle",
+  "No session ID to copy": "Kopyalanacak oturum kimliği yok",
+  "Reset Terminal": "Terminali Sıfırla",
+  "Select All": "Tümünü Seç",
+  "Select all terminal text": "Terminaldeki tüm metni seç",
+  "Session ID copied": "Oturum Kimliği kopyalandı",
+  "Set Title…": "Başlık Belirle…"
 }

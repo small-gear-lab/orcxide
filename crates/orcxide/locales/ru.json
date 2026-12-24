@@ -2031,5 +2031,17 @@
   "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "Терминал исполнителя закрывается через 2 минуты после завершения, если не выбрано «Оставить открытым». Занятый исполнитель остаётся, пока не закончит.",
   "Let coordinators approve worker permissions": "Разрешить координаторам одобрять запросы прав исполнителей",
   "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "Координаторы могут одобрить запрос, указав причину. Вы по-прежнему можете разрешить или отклонить его. Учитывается первый ответ.",
-  "levels": "уровней"
+  "levels": "уровней",
+  "Clear Pane Title": "Убрать заголовок панели",
+  "Clear Screen": "Очистить экран",
+  "Clear active pane": "Очистить активную панель",
+  "Copy Session ID": "Копировать ID сессии",
+  "Equalize Pane Sizes": "Выровнять размеры панелей",
+  "Equalize pane sizes": "Выровнять размеры панелей",
+  "No session ID to copy": "Нет ID сессии для копирования",
+  "Reset Terminal": "Сбросить терминал",
+  "Select All": "Выделить всё",
+  "Select all terminal text": "Выделить весь текст терминала",
+  "Session ID copied": "ID сессии скопирован",
+  "Set Title…": "Задать заголовок…"
 }

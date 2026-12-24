@@ -12,10 +12,10 @@ use std::time::Duration;
 
 use orcxide_core::{Hooks, Project};
 use orcxide_protocol::{
-    ClientMessage, ConnectError, Frame, Lost, RuntimeDirectory, ServerMessage, SessionId,
-    SessionInfo, TerminalSize, connect, read_frame, write_frame,
+    ClientMessage, ConnectError, Frame, Lost, RuntimeDirectory, ScreenWipe, ServerMessage,
+    SessionId, SessionInfo, TerminalSize, connect, read_frame, write_frame,
 };
-use orcxide_terminal::{Feeder, Remote, Session, Size, SpawnOptions};
+use orcxide_terminal::{Feeder, Remote, Session, Size, SpawnOptions, Wipe};
 
 use crate::terminal_view::Opened;
 
@@ -102,6 +102,21 @@ impl Remote for Handle {
             Frame::message(&ClientMessage::Resize {
                 session,
                 size: wire(size),
+                wipe: None,
+            })
+        });
+    }
+
+    fn wiped(&self, wipe: Wipe, size: Size) {
+        let wipe = Some(match wipe {
+            Wipe::Clear => ScreenWipe::Clear,
+            Wipe::Reset => ScreenWipe::Reset,
+        });
+        self.send(|session| {
+            Frame::message(&ClientMessage::Resize {
+                session,
+                size: wire(size),
+                wipe,
             })
         });
     }

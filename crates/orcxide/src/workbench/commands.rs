@@ -18,6 +18,7 @@ use super::{
 impl Workbench {
     /// Take the actions of the window that are done here.
     pub(super) fn on_commands(root: Div, cx: &Context<Self>) -> Div {
+        let root = Self::pane_actions(root, cx);
         root.on_action(cx.listener(|this, _: &NewWorktree, window, cx| {
             this.new_worktree(window, cx);
         }))

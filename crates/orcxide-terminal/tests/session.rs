@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use orcxide_terminal::{
     BadPattern, Cursor, Event, Options, Position, Query, SelectionKind, Session, Size, Snapshot,
-    SpawnOptions, Towards,
+    SpawnOptions, Towards, Wipe,
 };
 
 const SIZE: Size = Size {
@@ -296,4 +296,52 @@ fn the_history_and_the_cursor_are_as_chosen_until_a_program_asks_otherwise() {
     session.input(&b"\n"[..]);
     // A steady underline, which the program asks for.
     wait(&|screen| (screen.shape, screen.blinks) == (Cursor::Underline, false));
+}
+
+/// A shell that writes `script` and then waits, once `last` is on its screen.
+fn waiting(script: &str, last: &str) -> Session {
+    let options = SpawnOptions {
+        command: Some((
+            "/bin/sh".to_owned(),
+            vec!["-c".to_owned(), format!("{script}; sleep 30")],
+        )),
+        ..SpawnOptions::default()
+    };
+    let (session, events) = Session::spawn(options, SIZE).expect("spawn");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !session.lines().iter().any(|line| line == last) {
+        assert!(Instant::now() < deadline, "no {last:?}");
+        let _ = events.try_recv();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    session
+}
+
+#[test]
+fn clearing_leaves_the_line_of_the_cursor_alone() {
+    let session = waiting("seq 30; printf 'prompt$'", "prompt$");
+    session.wipe(Wipe::Clear);
+    let mut lines = session.lines();
+    lines.retain(|line| !line.is_empty());
+    assert_eq!(lines, ["prompt$"]);
+    assert_eq!(session.snapshot().cursor, Some((0, 7)));
+}
+
+#[test]
+fn all_that_is_retained_is_selected() {
+    let session = waiting("seq 30; printf end", "end");
+    session.select_all();
+    let selected = session.selected_text().expect("selected");
+    assert!(selected.starts_with("1\n2\n") && selected.trim_end().ends_with("end"));
+}
+
+#[test]
+fn a_reset_ends_the_modes_a_program_left_on() {
+    let script = "printf '\\033[?1049h\\033[?2004h\\033[?1000h\\033[?1h\\033[?25lon'";
+    let session = waiting(script, "on");
+    assert!(session.alternate_screen() && session.takes_paste());
+    session.wipe(Wipe::Reset);
+    assert!(!session.alternate_screen() && !session.takes_paste());
+    assert!(!session.application_cursor());
+    assert!(session.snapshot().cursor.is_some());
 }

@@ -13,7 +13,7 @@ use gpui_kit::*;
 
 use super::settings::Section;
 use super::side::Side;
-use super::tabs::Dragged;
+use super::tabs::{Dragged, Named, Rename};
 use super::{
     Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
     ToggleSidebar, Workbench, palette,
@@ -318,9 +318,14 @@ impl Workbench {
         let title = self
             .panes
             .get(&pane)
-            .map(|p| p.view.read(cx).title().to_owned())
+            .and_then(|p| {
+                let own = p.title.clone();
+                own.or_else(|| Some(p.view.read(cx).title().to_owned()))
+            })
             .filter(|title| !title.is_empty())
             .unwrap_or_else(|| crate::i18n::tr("Terminal").to_owned());
+        let renaming = self.renaming.as_ref();
+        let renaming = renaming.filter(|r| r.of == Named::Pane(pane));
         let small = |id: (&'static str, u64), icon: IconName| button(id, icon).size_5();
         div()
             .h_6()
@@ -332,7 +337,10 @@ impl Workbench {
             .text_xs()
             .text_color(cx.theme().muted_foreground)
             .child(Icon::new(IconName::SquareTerminal).size_3())
-            .child(div().flex_1().min_w_0().truncate().child(title))
+            .child(renaming.map_or_else(
+                || div().flex_1().min_w_0().truncate().child(title),
+                |rename| Self::name_field(rename, cx).flex_1(),
+            ))
             .children(
                 self.workspace()
                     .tabs
@@ -377,6 +385,18 @@ impl Workbench {
             )
     }
 
+    /// The field a name is typed into; Escape leaves the name as it was.
+    fn name_field(rename: &Rename, cx: &Context<Self>) -> Div {
+        div()
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.cancel_rename(window, cx);
+                }
+            }))
+            .child(Input::new(&rename.input).xsmall())
+    }
+
     /// The tab at `index`, with its menu, at the place `place` of a group.
     fn tab_pill(
         &self,
@@ -392,7 +412,7 @@ impl Workbench {
         let unread = tab.unread;
         let close = tab.layout.panes();
         let id = tab.id;
-        let renaming = self.renaming.as_ref().filter(|r| r.tab == id);
+        let renaming = self.renaming.as_ref().filter(|r| r.of == Named::Tab(id));
         let dragged = Dragged {
             item: Item::Terminal(id),
             title: title.clone().into(),
@@ -429,17 +449,7 @@ impl Workbench {
                         .when(unread, |title| title.font_weight(FontWeight::BOLD))
                         .child(title)
                 },
-                |rename| {
-                    div()
-                        .w_40()
-                        .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                            if event.keystroke.key == "escape" {
-                                cx.stop_propagation();
-                                this.cancel_rename(window, cx);
-                            }
-                        }))
-                        .child(Input::new(&rename.input).xsmall())
-                },
+                |rename| Self::name_field(rename, cx).w_40(),
             ))
             .child(
                 div()

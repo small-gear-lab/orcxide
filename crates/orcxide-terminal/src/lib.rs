@@ -15,6 +15,7 @@ mod selection;
 mod session;
 mod snapshot;
 mod themes;
+mod wipe;
 
 pub use keys::{Modifiers, encode_key};
 pub use links::{ScreenLink, Target};
@@ -27,3 +28,4 @@ pub use search::{BadPattern, Found, MOST, Query, Towards};
 pub use selection::{Position, SelectionKind};
 pub use session::{Event, Feeder, Options, Remote, Session, Size, SpawnOptions};
 pub use snapshot::{Cell, Cursor, Match, Snapshot};
+pub use wipe::Wipe;

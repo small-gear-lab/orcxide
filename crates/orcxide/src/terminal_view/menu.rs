@@ -1,12 +1,13 @@
-// The entries of the menu and their order follow Orca (https://github.com/stablyai/orca), commit 5958ef38f8c1:
+// The entries of the menu and their order follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/terminal-pane/context-menu/TerminalContextMenu.tsx
+//   src/renderer/src/components/terminal-pane/titles/ClearPaneTitleMenuItem.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The menu of a right click on a terminal.
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
-use orcxide_terminal::Session;
+use orcxide_terminal::{Session, Wipe};
 use std::rc::Rc;
 
 use super::{PaneEvent, TerminalView};
@@ -16,20 +17,52 @@ use crate::layout::Direction;
 /// Entries that are added to the menu of a pane.
 pub type Extra = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
 
+/// What the holder of a pane knows about it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Facts {
+    /// The tab has other panes.
+    pub beside_others: bool,
+    /// The pane has a title of its own.
+    pub titled: bool,
+    /// The agent in it told which conversation it holds.
+    pub session: bool,
+}
+
+pub type Known = Rc<dyn Fn(&App) -> Facts>;
+
+/// What the menu asks of the holder of the pane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    Equalize,
+    SetTitle,
+    ClearTitle,
+    CopySessionId,
+}
+
 impl TerminalView {
     /// What the menu offers for the pane of `view`.
-    pub(super) fn menu(view: &Entity<Self>, menu: PopupMenu, cx: &App) -> PopupMenu {
-        let selected = view
-            .read(cx)
+    pub(super) fn menu(
+        view: &Entity<Self>,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let this = view.read(cx);
+        let selected = this
             .session
             .as_ref()
             .is_some_and(|session| session.selected_text().is_some());
+        let facts = this
+            .menu_known
+            .as_ref()
+            .map_or_else(Facts::default, |known| known(cx));
+        let extra = this.menu_extra.clone();
         let item = |label: &'static str, run: fn(&mut Self, &mut Context<Self>)| {
             let view = view.clone();
             PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| view.update(cx, run))
         };
-        menu.item(item("Copy", |this, cx| this.copy(cx)).disabled(!selected))
-            .item(item("Paste", Self::paste_clipboard))
+        let menu = menu
+            .item(item("Copy", |this, cx| this.copy(cx)).disabled(!selected))
             .item(
                 item("Add to chat", |this, cx| {
                     let session = this.session.as_ref();
@@ -39,14 +72,44 @@ impl TerminalView {
                 })
                 .disabled(!selected),
             )
+            .item(item("Select All", |this, cx| this.select_all(cx)))
+            .item(item("Paste", Self::paste_clipboard));
+        let menu = match extra {
+            Some(extra) => extra(menu, window, cx),
+            None => menu,
+        };
+        let mut menu = menu
             .separator()
             .item(item("Split Terminal Right", |_, cx| {
                 cx.emit(PaneEvent::Split(Direction::Right));
             }))
             .item(item("Split Terminal Down", |_, cx| {
                 cx.emit(PaneEvent::Split(Direction::Down));
-            }))
-            .separator()
+            }));
+        if facts.beside_others {
+            menu = menu.item(item("Equalize Pane Sizes", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::Equalize));
+            }));
+        }
+        menu = menu.separator().item(item("Set Title…", |_, cx| {
+            cx.emit(PaneEvent::Ask(Asked::SetTitle));
+        }));
+        if facts.titled {
+            menu = menu.item(item("Clear Pane Title", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::ClearTitle));
+            }));
+        }
+        if facts.session {
+            menu = menu.item(item("Copy Session ID", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::CopySessionId));
+            }));
+        }
+        menu.separator()
             .item(item("Close Pane", |_, cx| cx.emit(PaneEvent::Close)))
+            .separator()
+            .item(item("Clear Screen", |this, cx| this.wipe(Wipe::Clear, cx)))
+            .item(item("Reset Terminal", |this, cx| {
+                this.wipe(Wipe::Reset, cx);
+            }))
     }
 }

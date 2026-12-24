@@ -2031,5 +2031,17 @@
   "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "Cierra la terminal del trabajador 2 minutos después de que termine, salvo que elijas mantenerla abierta. Un trabajador que sigue ocupado se deja hasta que acabe.",
   "Let coordinators approve worker permissions": "Permitir que los coordinadores aprueben permisos de trabajadores",
   "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "Los coordinadores pueden aprobar una solicitud indicando un motivo. Tú aún puedes permitirla o denegarla. Cuenta la primera respuesta.",
-  "levels": "niveles"
+  "levels": "niveles",
+  "Clear Pane Title": "Borrar título del panel",
+  "Clear Screen": "Borrar pantalla",
+  "Clear active pane": "Limpiar panel activo",
+  "Copy Session ID": "Copiar ID de sesión",
+  "Equalize Pane Sizes": "Igualar tamaños de paneles",
+  "Equalize pane sizes": "Igualar el tamaño de los paneles",
+  "No session ID to copy": "No hay ningún ID de sesión para copiar",
+  "Reset Terminal": "Restablecer terminal",
+  "Select All": "Seleccionar todo",
+  "Select all terminal text": "Seleccionar todo el texto del terminal",
+  "Session ID copied": "ID de sesión copiado",
+  "Set Title…": "Establecer título…"
 }
