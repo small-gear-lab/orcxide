@@ -266,5 +266,19 @@
   "Stop the running command?": "Çalışan komut durdurulsun mu?",
   "“{}” has unsaved changes. Do you want to save before closing?": "\"{}\" dosyasında kaydedilmemiş değişiklikler var. Kapatmadan önce kaydetmek ister misiniz?",
   "Don't Save": "Kaydetme",
-  "Unsaved Changes": "Kaydedilmemiş Değişiklikler"
+  "Unsaved Changes": "Kaydedilmemiş Değişiklikler",
+  "New File": "Yeni Dosya",
+  "New Folder": "Yeni Klasör",
+  "Copy Path": "Yolu Kopyala",
+  "Copy Relative Path": "Göreli Yolu Kopyala",
+  "Duplicate": "Çoğalt",
+  "Rename": "Yeniden Adlandır",
+  "Delete": "Sil",
+  "Delete “{}”?": "“{}” silinsin mi?",
+  "The folder holds no files.": "Klasörde dosya yok.",
+  "Files in it that are deleted too: {}": "Birlikte silinecek içindeki dosyalar: {}",
+  "It is moved to the trash.": "Çöp kutusuna taşınır.",
+  "Delete permanently": "Kalıcı olarak sil",
+  "Deleting it for good cannot be undone.": "Kalıcı silme geri alınamaz.",
+  "“{}” could not be moved to the trash": "“{}” çöp kutusuna taşınamadı"
 }

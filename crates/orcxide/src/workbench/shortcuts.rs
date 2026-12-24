@@ -140,6 +140,7 @@ pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, String>) {
         .collect();
     cx.bind_keys(bound);
     super::confirm::bind_keys(cx);
+    super::explorer::operations::bind_keys(cx);
 }
 
 #[cfg(test)]

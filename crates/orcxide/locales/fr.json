@@ -266,5 +266,19 @@
   "Stop the running command?": "Arrêter la commande en cours ?",
   "“{}” has unsaved changes. Do you want to save before closing?": "« {} » contient des modifications non enregistrées. Voulez-vous enregistrer avant de fermer ?",
   "Don't Save": "Ne pas enregistrer",
-  "Unsaved Changes": "Modifications non enregistrées"
+  "Unsaved Changes": "Modifications non enregistrées",
+  "New File": "Nouveau fichier",
+  "New Folder": "Nouveau dossier",
+  "Copy Path": "Copier le chemin",
+  "Copy Relative Path": "Copier le chemin relatif",
+  "Duplicate": "Dupliquer",
+  "Rename": "Renommer",
+  "Delete": "Supprimer",
+  "Delete “{}”?": "Supprimer « {} » ?",
+  "The folder holds no files.": "Le dossier ne contient aucun fichier.",
+  "Files in it that are deleted too: {}": "Fichiers qu’il contient, supprimés aussi : {}",
+  "It is moved to the trash.": "L’élément est placé dans la corbeille.",
+  "Delete permanently": "Supprimer définitivement",
+  "Deleting it for good cannot be undone.": "La suppression définitive est irréversible.",
+  "“{}” could not be moved to the trash": "Impossible de placer « {} » dans la corbeille"
 }

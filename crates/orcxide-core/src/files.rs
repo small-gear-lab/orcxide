@@ -53,6 +53,36 @@ pub fn files(root: &Path) -> Vec<String> {
     found
 }
 
+/// The directories with nothing in them, which a list of files leaves out. Paths relative to `root`.
+#[must_use]
+pub fn empty_directories(root: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut directories = vec![root.to_path_buf()];
+    let mut seen = 0;
+    while let Some(directory) = directories.pop() {
+        let Ok(entries) = fs::read_dir(&directory) else {
+            continue;
+        };
+        let mut empty = true;
+        for entry in entries.flatten() {
+            empty = false;
+            seen += 1;
+            if entry.file_type().is_ok_and(|kind| kind.is_dir())
+                && !BULK.iter().any(|name| entry.file_name() == *name)
+            {
+                directories.push(entry.path());
+            }
+        }
+        if empty && let Some(relative) = directory.strip_prefix(root).ok().and_then(Path::to_str) {
+            found.extend((!relative.is_empty()).then(|| relative.to_owned()));
+        }
+        if seen >= LIMIT {
+            break;
+        }
+    }
+    found
+}
+
 fn names(output: &str) -> impl Iterator<Item = String> {
     output
         .split('\0')

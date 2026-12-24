@@ -265,5 +265,19 @@
   "Stop the running command?": "実行中のコマンドを停止しますか?",
   "“{}” has unsaved changes. Do you want to save before closing?": "「{}」には未保存の変更があります。閉じる前に保存しますか?",
   "Don't Save": "保存しない",
-  "Unsaved Changes": "未保存の変更"
+  "Unsaved Changes": "未保存の変更",
+  "New File": "新規ファイル",
+  "New Folder": "新規フォルダー",
+  "Copy Path": "パスのコピー",
+  "Copy Relative Path": "相対パスをコピー",
+  "Duplicate": "複製",
+  "Rename": "名前を変更する",
+  "Delete": "削除",
+  "Delete “{}”?": "「{}」を削除しますか?",
+  "The folder holds no files.": "フォルダーにファイルはありません。",
+  "Files in it that are deleted too: {}": "一緒に削除される中のファイル: {}",
+  "It is moved to the trash.": "ゴミ箱に移動されます。",
+  "Delete permanently": "完全に削除",
+  "Deleting it for good cannot be undone.": "完全に削除すると元に戻せません。",
+  "“{}” could not be moved to the trash": "「{}」をゴミ箱に移動できませんでした"
 }

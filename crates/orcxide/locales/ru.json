@@ -266,5 +266,19 @@
   "Stop the running command?": "Остановить выполняемую команду?",
   "“{}” has unsaved changes. Do you want to save before closing?": "В «{}» есть несохранённые изменения. Сохранить их перед закрытием?",
   "Don't Save": "Не сохранять",
-  "Unsaved Changes": "Несохранённые изменения"
+  "Unsaved Changes": "Несохранённые изменения",
+  "New File": "Новый файл",
+  "New Folder": "Новая папка",
+  "Copy Path": "Копировать путь",
+  "Copy Relative Path": "Копировать относительный путь",
+  "Duplicate": "Создать копию",
+  "Rename": "Переименовать",
+  "Delete": "Удалить",
+  "Delete “{}”?": "Удалить «{}»?",
+  "The folder holds no files.": "В папке нет файлов.",
+  "Files in it that are deleted too: {}": "Файлы внутри, которые тоже будут удалены: {}",
+  "It is moved to the trash.": "Будет перемещено в корзину.",
+  "Delete permanently": "Удалить навсегда",
+  "Deleting it for good cannot be undone.": "Окончательное удаление нельзя отменить.",
+  "“{}” could not be moved to the trash": "Не удалось переместить «{}» в корзину"
 }

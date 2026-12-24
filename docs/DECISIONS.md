@@ -320,3 +320,22 @@ nothing to keep, so the window stays with the file and asks. Save writes the fil
 formatter, and when that fails (the file changed on disk) the window stays and says why.
 
 The window does not ask about running programs when it closes: the daemon keeps them.
+
+## Files of the explorer (#278)
+
+The menu, the keys (Enter renames, Delete deletes, Alt+Shift+C and Ctrl+Alt+Shift+C copy the path) and the names of
+copies (`name copy.ext`, `name copy 2.ext`; files only) are those of Orca. New files, new folders and Duplicate have no
+keys of their own; Shift+F10 or the Menu key opens the menu of the chosen row. A press on a row leaves the keys in the
+explorer, so that they act on it; before, the editor took them.
+
+- Unlike Orca, which moves local files to the trash at once, deleting always asks first and names the files of a
+  folder. It goes to the trash of the desktop (the `trash` crate, MIT: the FreeDesktop one on Linux, and those of
+  Windows and macOS later). When that fails, a second question offers to remove it for good.
+- Every name is taken relative to the workspace. `..`, absolute names, `.git`, and a link on the way that leads out are
+  refused; a link itself is renamed, copied or deleted as a link.
+- Nothing is overwritten and nothing offers to: a taken name is an error. Renaming uses `renameat2` with
+  `RENAME_NOREPLACE` (`rustix`), so that this holds against another program too; a file system without it is looked at
+  first.
+- Folders without a file are listed, so that a new folder is seen. They are found by walking the workspace, without
+  `.git`, `node_modules`, `target` and `.venv`.
+- Not built: choosing several rows, undo, drag and drop, and revealing in a file manager.

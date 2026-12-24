@@ -266,5 +266,19 @@
   "Stop the running command?": "要停止正在运行的命令吗？",
   "“{}” has unsaved changes. Do you want to save before closing?": "“{}”有未保存的更改，你想在关闭前保存吗？",
   "Don't Save": "不保存",
-  "Unsaved Changes": "未保存的更改"
+  "Unsaved Changes": "未保存的更改",
+  "New File": "新文件",
+  "New Folder": "新建文件夹",
+  "Copy Path": "复制路径",
+  "Copy Relative Path": "复制相对路径",
+  "Duplicate": "创建副本",
+  "Rename": "重命名",
+  "Delete": "删除",
+  "Delete “{}”?": "删除“{}”？",
+  "The folder holds no files.": "文件夹中没有文件。",
+  "Files in it that are deleted too: {}": "其中会一并删除的文件：{}",
+  "It is moved to the trash.": "将移到回收站。",
+  "Delete permanently": "永久删除",
+  "Deleting it for good cannot be undone.": "永久删除后无法撤销。",
+  "“{}” could not be moved to the trash": "无法将“{}”移到回收站"
 }

@@ -27,6 +27,8 @@ toml_edit = "0.25"
 jiff = "1.1.1"
 rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 jsonschema = { version = "0.67.0", default-features = false }
+# The trash of the desktop, for what is deleted in the explorer.
+trash = "5.4"
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 base64 = "0.23.1"
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }

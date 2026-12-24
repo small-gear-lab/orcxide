@@ -332,6 +332,13 @@ SearchText, ShowFiles, OpenExternally, ShowSettings, ShowSkills, ShowTasks and S
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.
 Agents started from the list find the program in `$ORCXIDE_CLI`.
 
+## Files
+
+Ctrl+Shift+E shows the files of the workspace and gives them the keys. A right click, or Shift+F10 on the chosen one,
+opens a menu: new file, new folder, copy path, duplicate, rename, delete. Enter renames, Delete deletes after asking
+(to the trash of the desktop), the arrows move and fold, Space opens, Alt+Shift+C copies the path and
+Ctrl+Alt+Shift+C the relative one. Nothing that is there is overwritten.
+
 ## Changes
 
 Ctrl+Shift+G shows the changed files of the workspace and the diff of each: against the last commit, or against the

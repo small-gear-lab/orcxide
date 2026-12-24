@@ -101,6 +101,8 @@ pub(super) struct Confirmation {
     /// The chosen button; 0 is to cancel.
     chosen: usize,
     focus: FocusHandle,
+    /// Where the keys go back to when it is cancelled, other than to the middle of the window.
+    back: Option<FocusHandle>,
 }
 
 impl Confirmation {
@@ -119,7 +121,14 @@ impl Confirmation {
             ticket,
             chosen: 0,
             focus: cx.focus_handle(),
+            back: None,
         }
+    }
+
+    /// Give the keys back to what had them when it is cancelled.
+    pub(super) fn back_to(mut self, focus: FocusHandle) -> Self {
+        self.back = Some(focus);
+        self
     }
 }
 
@@ -145,8 +154,11 @@ impl Workbench {
     }
 
     fn cancel_confirmation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.confirmation = None;
+        let back = self.confirmation.take().and_then(|asked| asked.back);
         self.focus_active(window, cx);
+        if let Some(back) = back {
+            back.focus(window, cx);
+        }
     }
 
     /// Do what the button at `at` says; 0 is to cancel.

@@ -266,5 +266,19 @@
   "Stop the running command?": "要停止執行中的指令嗎？",
   "“{}” has unsaved changes. Do you want to save before closing?": "「{}」有未儲存的變更。你想在關閉前儲存嗎？",
   "Don't Save": "不儲存",
-  "Unsaved Changes": "未儲存的變更"
+  "Unsaved Changes": "未儲存的變更",
+  "New File": "新檔案",
+  "New Folder": "新增資料夾",
+  "Copy Path": "複製路徑",
+  "Copy Relative Path": "複製相對路徑",
+  "Duplicate": "複製",
+  "Rename": "重新命名",
+  "Delete": "刪除",
+  "Delete “{}”?": "要刪除「{}」嗎？",
+  "The folder holds no files.": "資料夾中沒有檔案。",
+  "Files in it that are deleted too: {}": "其中會一併刪除的檔案：{}",
+  "It is moved to the trash.": "將移到垃圾桶。",
+  "Delete permanently": "永久刪除",
+  "Deleting it for good cannot be undone.": "永久刪除後無法復原。",
+  "“{}” could not be moved to the trash": "無法將「{}」移到垃圾桶"
 }

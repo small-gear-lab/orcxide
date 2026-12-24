@@ -266,5 +266,19 @@
   "Stop the running command?": "Parar o comando em execução?",
   "“{}” has unsaved changes. Do you want to save before closing?": "\"{}\" tem alterações não salvas. Você quer salvar antes de fechar?",
   "Don't Save": "Não Salvar",
-  "Unsaved Changes": "Alterações Não Salvas"
+  "Unsaved Changes": "Alterações Não Salvas",
+  "New File": "Novo Arquivo",
+  "New Folder": "Nova Pasta",
+  "Copy Path": "Copiar Caminho",
+  "Copy Relative Path": "Copiar Caminho Relativo",
+  "Duplicate": "Duplicar",
+  "Rename": "Renomear",
+  "Delete": "Excluir",
+  "Delete “{}”?": "Excluir “{}”?",
+  "The folder holds no files.": "A pasta não contém arquivos.",
+  "Files in it that are deleted too: {}": "Arquivos dentro dela que também são excluídos: {}",
+  "It is moved to the trash.": "Será movido para a lixeira.",
+  "Delete permanently": "Excluir permanentemente",
+  "Deleting it for good cannot be undone.": "A exclusão definitiva não pode ser desfeita.",
+  "“{}” could not be moved to the trash": "Não foi possível mover “{}” para a lixeira"
 }

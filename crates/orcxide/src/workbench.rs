@@ -227,6 +227,9 @@ pub struct Workbench {
     /// What the hosts told of their worktrees, in the order of `remotes`.
     hosts: hosts::Listed,
     explorer: explorer::Explorer,
+    explorer_focus: FocusHandle,
+    /// How what is deleted in the explorer goes to the trash.
+    trash: explorer::operations::Trash,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: BTreeMap<PathBuf, Vec<diff::Note>>,
     /// How long a done agent is left running unseen.
@@ -316,6 +319,8 @@ impl Workbench {
                 .filter(|_| !cfg!(test)),
             skill_roots: SkillRoots::of_user().filter(|_| !cfg!(test)),
             explorer: explorer::Explorer::default(),
+            explorer_focus: cx.focus_handle(),
+            trash: explorer::operations::trash(),
             notes: BTreeMap::new(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
@@ -1110,6 +1115,9 @@ impl Render for Workbench {
             }))
             .on_action(cx.listener(|this, _: &ShowFiles, window, cx| {
                 this.toggle_side(side::Side::Files, window, cx);
+                if this.side == Some(side::Side::Files) {
+                    this.focus_explorer(window, cx);
+                }
             }))
             .on_action(cx.listener(|this, _: &OpenExternally, _, cx| {
                 this.open_externally(None, cx);

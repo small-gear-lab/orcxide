@@ -266,5 +266,19 @@
   "Stop the running command?": "Laufenden Befehl stoppen?",
   "“{}” has unsaved changes. Do you want to save before closing?": "„{}“ enthält ungespeicherte Änderungen. Vor dem Schließen speichern?",
   "Don't Save": "Nicht speichern",
-  "Unsaved Changes": "Ungespeicherte Änderungen"
+  "Unsaved Changes": "Ungespeicherte Änderungen",
+  "New File": "Datei erstellen",
+  "New Folder": "Ordner erstellen",
+  "Copy Path": "Pfad kopieren",
+  "Copy Relative Path": "Relativen Pfad kopieren",
+  "Duplicate": "Duplizieren",
+  "Rename": "Umbenennen",
+  "Delete": "Löschen",
+  "Delete “{}”?": "„{}“ löschen?",
+  "The folder holds no files.": "Der Ordner enthält keine Dateien.",
+  "Files in it that are deleted too: {}": "Dateien darin, die mitgelöscht werden: {}",
+  "It is moved to the trash.": "Es wird in den Papierkorb verschoben.",
+  "Delete permanently": "Endgültig löschen",
+  "Deleting it for good cannot be undone.": "Endgültiges Löschen kann nicht rückgängig gemacht werden.",
+  "“{}” could not be moved to the trash": "„{}“ konnte nicht in den Papierkorb verschoben werden"
 }

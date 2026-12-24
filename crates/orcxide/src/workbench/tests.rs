@@ -1906,3 +1906,132 @@ fn the_window_stays_over_unsaved_changes_until_told_what_to_do(
     assert_eq!(cx.cx.windows().len(), 0);
     let _ = std::fs::remove_file(&file);
 }
+
+/// Wait for what a key asked of the file system, which is done aside.
+fn explorer(view: &Entity<Workbench>, cx: &VisualTestContext) -> (Option<String>, Option<String>) {
+    cx.run_until_parked();
+    cx.read_entity(view, |workbench, _| workbench.explorer_state())
+}
+
+fn show_explorer(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.focus_explorer(window, cx));
+    });
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn files_are_made_renamed_copied_and_deleted_with_the_keys_of_the_explorer(
+    cx: &mut TestAppContext,
+) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-explorer-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("src")).expect("directory");
+    std::fs::write(root.join("src/a.rs"), "a").expect("write");
+    std::fs::write(root.join("z"), "z").expect("write");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.simulate_keystrokes("ctrl-shift-e");
+    let read = |name: &str| std::fs::read_to_string(root.join(name)).ok();
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down right down");
+    assert_eq!(explorer(&view, cx).0.as_deref(), Some("src/a.rs"));
+    cx.simulate_keystrokes("alt-shift-c");
+    let copied = |cx: &mut VisualTestContext| cx.read_from_clipboard().and_then(|c| c.text());
+    assert_eq!(
+        copied(cx),
+        Some(root.join("src/a.rs").display().to_string())
+    );
+    cx.simulate_keystrokes("ctrl-alt-shift-c");
+    assert_eq!(copied(cx).as_deref(), Some("src/a.rs"));
+
+    // Duplicate, from the menu: the fifth of a file.
+    cx.simulate_keystrokes("shift-f10 down down down down enter");
+    assert_eq!(explorer(&view, cx).0.as_deref(), Some("src/a copy.rs"));
+    assert_eq!(read("src/a copy.rs").as_deref(), Some("a"));
+
+    // A new file is made beside the chosen one and opened.
+    cx.simulate_keystrokes("shift-f10 enter");
+    cx.run_until_parked();
+    cx.simulate_input("b.rs");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(explorer(&view, cx).0.as_deref(), Some("src/b.rs"));
+    assert_eq!(read("src/b.rs").as_deref(), Some(""));
+
+    // Rename: the stem is chosen, and typing replaces it. A taken name is refused.
+    show_explorer(&view, cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("a");
+    cx.simulate_keystrokes("enter");
+    let problem = explorer(&view, cx).1.expect("refused");
+    assert!(problem.contains("already exists"), "{problem}");
+    assert_eq!(read("src/a.rs").as_deref(), Some("a"));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("c");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(explorer(&view, cx), (Some("src/c.rs".to_owned()), None));
+    assert_eq!(
+        (read("src/b.rs"), read("src/c.rs")),
+        (None, Some(String::new()))
+    );
+    // Escape leaves the name as it was.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("d");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(read("src/c.rs").is_some() && read("src/d.rs").is_none());
+
+    // A new folder is listed although there is nothing in it.
+    cx.simulate_keystrokes("shift-f10 down enter");
+    cx.run_until_parked();
+    cx.simulate_input("empty");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(explorer(&view, cx).0.as_deref(), Some("src/empty"));
+    assert!(root.join("src/empty").is_dir());
+
+    // Deleting a folder names what goes with it, and Cancel is chosen.
+    cx.simulate_keystrokes("left");
+    assert_eq!(explorer(&view, cx).0.as_deref(), Some("src"));
+    cx.simulate_keystrokes("delete");
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked");
+    for wanted in ["Delete “src”?", "a.rs", "a copy.rs", "c.rs"] {
+        assert!(said.contains(wanted), "{wanted:?} not in {said:?}");
+    }
+    cx.simulate_keystrokes("enter");
+    assert_eq!(asked(&view, cx), None);
+    assert!(root.join("src/a.rs").exists());
+    // There is no trash in a test: asked again before it is removed for good.
+    cx.simulate_keystrokes("delete");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked again");
+    assert!(said.contains("could not be moved to the trash"), "{said:?}");
+    assert!(root.join("src/a.rs").exists());
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!root.join("src").exists());
+    assert_eq!(read("z").as_deref(), Some("z"));
+    let _ = std::fs::remove_dir_all(&root);
+}
