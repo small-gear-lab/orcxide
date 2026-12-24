@@ -494,3 +494,12 @@ typed and the disk has changed.
 Other than in Orca, the file tabs come after the terminal tabs and are not dragged among them: terminal tabs are what
 the daemon keeps, and file tabs are of the window only. They are not brought back by the next window, and "Reopen Closed
 Tab" is of terminals. While files are open, closing the last terminal leaves the window.
+
+## Files and pictures given to a terminal (#296)
+
+As Orca: a dropped path is quoted for a POSIX shell, a picture among them is pasted with backslashes instead (what
+Claude Code and Codex read), a pasted picture becomes a file in the temporary directory whose path is pasted, and one
+folder at a time is dropped on the sidebar. Other than Orca, a paste is marked as one only when the program asked for
+that, as for text; the file is only its owner's; and a folder is added without the dialog of Orca. A clipboard with
+text in it is pasted as text, also when it holds a picture too: GPUI reads one of them.
+

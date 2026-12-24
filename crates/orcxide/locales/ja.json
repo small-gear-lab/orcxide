@@ -48,6 +48,8 @@
   "Close": "閉じる",
   "Close Others": "その他を閉じる",
   "Close All": "すべて閉じる",
+  "Drop a folder to add it as a project.": "プロジェクトとして追加するにはフォルダーをドロップしてください。",
+  "Drop one folder at a time.": "フォルダーは一度に 1 つずつドロップしてください。",
   "Close Pane": "ペインを閉じる",
   "Close the terminals of the repository first": "先にこのリポジトリのターミナルを閉じてください",
   "Codex, an agent": "エージェントの Codex",

@@ -1050,6 +1050,10 @@ impl Workbench {
             .follow(self.workspace().path.as_ref(), shown_at);
         Some(
             div()
+                .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+                .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+                    this.drop_folder(dropped.paths(), window, cx);
+                }))
                 .w(px(280.))
                 .flex_none()
                 .flex()
@@ -1122,6 +1126,26 @@ impl Workbench {
                         }),
                 ),
         )
+    }
+
+    /// A folder that is let go over the sidebar becomes a project, one at a time, as in Orca.
+    pub(super) fn drop_folder(
+        &mut self,
+        paths: &[PathBuf],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match paths {
+            [] => return,
+            [folder] if folder.is_dir() => self.add_repository(folder.clone(), window, cx),
+            [_] => self
+                .sidebar
+                .report(tr("Drop a folder to add it as a project.").to_owned()),
+            _ => self
+                .sidebar
+                .report(tr("Drop one folder at a time.").to_owned()),
+        }
+        cx.notify();
     }
 
     /// Filters the workspaces; the text stays in it.

@@ -24,7 +24,7 @@ impl TerminalView {
             PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| view.update(cx, run))
         };
         menu.item(item("Copy", |this, cx| this.copy(cx)).disabled(!selected))
-            .item(item("Paste", |this, cx| this.paste_clipboard(cx)))
+            .item(item("Paste", Self::paste_clipboard))
             .separator()
             .item(item("Split Terminal Right", |_, cx| {
                 cx.emit(PaneEvent::Split(Direction::Right));

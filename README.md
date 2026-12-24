@@ -46,6 +46,10 @@ every program in it. After rebuilding orcxide, stop the daemon to run the new on
 | Shift with any of the mouse | keeps it for the terminal when a program asks for the mouse |
 | Ctrl+Shift+F | search: Enter for older matches, Shift+Enter for newer ones, Escape to close |
 
+Files dropped onto a terminal, from a file manager or from the tree of the window, are typed as quoted paths; pictures
+among them are pasted, so that an agent attaches them. Pasting a picture saves it in the temporary directory and pastes
+its path. A folder dropped on the sidebar becomes a project.
+
 Tabs and panes:
 
 | | |

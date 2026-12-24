@@ -1,5 +1,6 @@
 //! The terminal pane: draws the screen of a session, and passes keys and the input method to it.
 
+mod drop;
 mod find;
 mod links;
 mod menu;
@@ -19,6 +20,8 @@ use orcxide_terminal::{
     Event, Modifiers as KeyModifiers, Position, Running, Scheme, Session, Size as CellSize,
     Snapshot, encode_key,
 };
+
+pub use drop::DraggedFile;
 
 const CONTEXT: &str = "Terminal";
 
@@ -328,14 +331,24 @@ impl TerminalView {
         }
     }
 
-    /// Enter the text of the clipboard into the program.
-    fn paste_clipboard(&self, cx: &mut Context<Self>) {
-        if let (Some(session), Some(text)) = (
-            &self.session,
-            cx.read_from_clipboard().and_then(|item| item.text()),
-        ) {
-            session.paste(&text);
-            cx.notify();
+    /// Enter the text of the clipboard into the program; of a picture, where it was saved.
+    fn paste_clipboard(&mut self, cx: &mut Context<Self>) {
+        let Some(item) = cx.read_from_clipboard() else {
+            return;
+        };
+        if let Some(text) = item.text().filter(|text| !text.is_empty()) {
+            if let Some(session) = &self.session {
+                session.paste(&text);
+                cx.notify();
+            }
+            return;
+        }
+        let picture = item.entries().iter().find_map(|entry| match entry {
+            ClipboardEntry::Image(picture) => Some(picture),
+            _ => None,
+        });
+        if let Some(picture) = picture {
+            self.paste_picture(picture, cx);
         }
     }
 
@@ -347,8 +360,7 @@ impl TerminalView {
             cx.stop_propagation();
             return;
         }
-        let Some(session) = &self.session else { return };
-        if pressed.platform {
+        if pressed.platform || self.session.is_none() {
             return;
         }
         // The keys of a composition belong to the input method. One that still arrives here must not be typed: it would
@@ -374,6 +386,7 @@ impl TerminalView {
                 return;
             }
         }
+        let Some(session) = &self.session else { return };
         if pressed.shift && !pressed.control && !pressed.alt && !session.alternate_screen() {
             let handled = match key {
                 "pageup" => {
@@ -720,6 +733,14 @@ impl Render for TerminalView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .on_scroll(cx.listener(Self::scroll))
+            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+                this.drop_files(dropped.paths(), window, cx);
+            }))
+            .on_drop(cx.listener(|this, dragged: &DraggedFile, window, cx| {
+                this.drop_files(std::slice::from_ref(&dragged.0), window, cx);
+            }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::press))

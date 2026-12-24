@@ -2,9 +2,12 @@
 
 use std::time::{Duration, Instant};
 
+use std::path::PathBuf;
+
 use gpui_kit::{
-    AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent,
-    TestAppContext, VisualTestContext, point,
+    AppContext as _, ClipboardItem, Entity, ExternalPaths, FileDropEvent, Image, ImageFormat,
+    Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
+    VisualTestContext, point,
 };
 use orcxide_terminal::{Session, SpawnOptions};
 
@@ -296,4 +299,42 @@ fn a_program_that_asks_for_the_mouse_keeps_the_right_button(cx: &mut TestAppCont
     cx.run_until_parked();
     let focused = cx.update(|window, cx| view.read(cx).focus.is_focused(window));
     assert!(!focused);
+}
+
+#[gpui_kit::test]
+fn dropped_files_are_typed_and_a_picture_of_the_clipboard_is_saved_and_pasted(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = pane("stty -echo; echo ready; cat", cx);
+    wait_for(&view, "ready", cx);
+    let at = cx.read_entity(&view, |view, _| view.cell_middle(0, 0).expect("drawn"));
+    let paths = ["/x/it's here.txt", "/x/plain"].map(PathBuf::from);
+    cx.simulate_event(FileDropEvent::Entered {
+        position: at,
+        paths: ExternalPaths(paths.into_iter().collect()),
+    });
+    cx.simulate_event(FileDropEvent::Submit { position: at });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "'/x/it'\\''s here.txt' /x/plain", cx);
+
+    let picture = Image::from_bytes(ImageFormat::Png, b"not really a picture".to_vec());
+    cx.write_to_clipboard(ClipboardItem::new_image(&picture));
+    cx.simulate_keystrokes("ctrl-shift-v enter");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let saved = loop {
+        cx.run_until_parked();
+        let shown = cx.read_entity(&view, |view, _| view.screen_text());
+        // The path is longer than a row may be.
+        let joined: String = shown.lines().collect();
+        if let Some(from) = joined.find("orcxide-paste-")
+            && let Some(to) = joined[from..].find(".png")
+        {
+            break std::env::temp_dir().join(&joined[from..from + to + 4]);
+        }
+        assert!(Instant::now() < deadline, "no path in {shown:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(std::fs::read(&saved).expect("saved"), picture.bytes);
+    std::fs::remove_file(saved).expect("removed");
 }

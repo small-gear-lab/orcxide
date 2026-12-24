@@ -2290,6 +2290,46 @@ fn quick_open_opens_a_file_in_the_editor_at_the_line_asked_for(cx: &mut TestAppC
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn one_folder_dropped_on_the_sidebar_becomes_a_project(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-dropped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("folder")).expect("directory");
+    std::fs::write(root.join("file"), "x").expect("written");
+    let root = root.canonicalize().expect("canonical");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let listed = |cx: &mut VisualTestContext, paths: &[PathBuf]| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.drop_folder(paths, window, cx));
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.repositories().list().len())
+    };
+    assert_eq!(listed(cx, &[root.join("file")]), 0);
+    assert_eq!(listed(cx, &[root.join("folder"), root.join("file")]), 0);
+    assert_eq!(listed(cx, &[root.join("folder")]), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Wait for what a key asked of the file system, which is done aside.
 fn explorer(view: &Entity<Workbench>, cx: &VisualTestContext) -> (Option<String>, Option<String>) {
     cx.run_until_parked();

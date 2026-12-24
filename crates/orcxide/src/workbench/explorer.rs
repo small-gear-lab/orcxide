@@ -12,6 +12,7 @@ use gpui_kit::*;
 use orcxide_core::{Scope, changed_files, empty_directories, files};
 
 use super::Workbench;
+use crate::terminal_view::DraggedFile;
 
 /// How many rows are drawn; more are not looked through by eye.
 const ROWS: usize = 2000;
@@ -217,6 +218,22 @@ impl Workbench {
         }
     }
 
+    /// The button of a row that opens it in the editor outside.
+    fn outside_button(index: usize, path: PathBuf, cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id(("outside", index))
+            .flex_none()
+            .child(
+                Icon::new(IconName::ExternalLink)
+                    .size_3()
+                    .text_color(cx.theme().muted_foreground),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.open_externally(Some(path.clone()), cx);
+            }))
+    }
+
     /// The rows of the tree, with the field for a name where it is being typed.
     fn explorer_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let muted = cx.theme().muted_foreground;
@@ -244,17 +261,10 @@ impl Workbench {
                 };
                 let mark = self.explorer.mark(&row);
                 let color = mark.map(|mark| crate::look::git_color(mark, cx));
-                let outside = (!self.external_editor.is_empty()).then(|| {
-                    let path = self.explorer.root.join(&row.path);
-                    div()
-                        .id(("outside", index))
-                        .flex_none()
-                        .child(Icon::new(IconName::ExternalLink).size_3().text_color(muted))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.open_externally(Some(path.clone()), cx);
-                        }))
-                });
+                let outside = (!self.external_editor.is_empty())
+                    .then(|| Self::outside_button(index, self.explorer.root.join(&row.path), cx));
+                let dragged = DraggedFile(self.explorer.root.join(&row.path));
+                let directory = row.directory;
                 div()
                     .id(("entry", index))
                     .flex()
@@ -285,6 +295,10 @@ impl Workbench {
                             .when_some(color, Styled::text_color)
                             .child(mark.to_string())
                     }))
+                    // A file can be dragged onto a terminal.
+                    .when(!directory, |row| {
+                        row.on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                    })
                     .on_click(cx.listener({
                         let path = path.clone();
                         move |this, event: &ClickEvent, window, cx| {
