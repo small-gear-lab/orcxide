@@ -243,7 +243,8 @@ fn hook(words: Vec<String>) -> ExitCode {
                 .read_to_string(&mut input)
                 .is_ok()
             {
-                status::report_session(file.as_ref(), &input)?;
+                let agent = std::env::var(status::AGENT_VARIABLE).unwrap_or_default();
+                status::report_session(file.as_ref(), &agent, &input)?;
                 words = status::report_question(file.as_ref(), &input, words)?;
                 if let Some(state) = words.first() {
                     said::keep(file.as_ref(), state, &input)?;

@@ -1,6 +1,8 @@
 // Which event of which agent means what is ported from Orca (https://github.com/stablyai/orca), commit 5958ef38f8c1:
 //   src/shared/agent-hook-listener/providers/*/*-events.ts
 //   src/shared/agent-status/lifecycle/agent-question-answered-intent.ts
+// Where an agent names its conversation is ported from commit f1b336028:
+//   src/shared/agent-session/lifecycle/agent-session-resume.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What the hook of an agent means for its status.
@@ -30,6 +32,30 @@ const WAITING: &str = "waiting";
 const DONE: &str = "done";
 /// A session that started or was cleared: the agent is there, and nothing of it is news.
 const IDLE: &str = "running";
+
+/// What `agent` gives its hooks to name its conversation: the id to resume it by.
+pub fn conversation<'a>(agent: &str, payload: &'a Value) -> Option<&'a str> {
+    let fields: &[&str] = match agent {
+        "claude" | "codex" | "codebuddy" | "qoder" | "qoder-cn" | "qwen-code" | "gemini"
+        | "droid" | "kimi" | "muse" | "zcode" | "hermes" | "kiro" | "dsh" | "omp" => {
+            &["session_id"]
+        }
+        "grok" => &["sessionId", "session_id"],
+        "devin" | "jcode" | "copilot" => &["session_id", "sessionId"],
+        "antigravity" => &["conversationId", "conversation_id"],
+        "cursor" => &["conversation_id"],
+        "opencode" | "opencode2" | "mimo-code" => &["sessionID"],
+        // These resume by the file of the conversation.
+        "pi" | "prime-agent" => &["session_file"],
+        _ => return None,
+    };
+    let id = text(payload, fields).trim();
+    let fine = !id.is_empty()
+        && id.len() <= 512
+        && !id.starts_with('-')
+        && !id.chars().any(char::is_control);
+    fine.then_some(id)
+}
 
 /// The status that `event` of `agent` tells, if it tells one.
 pub fn state(agent: &str, event: &str, payload: &Value) -> Option<&'static str> {

@@ -52,18 +52,49 @@ pub const fn running(_root: u32) -> Running {
     Running::Unknown
 }
 
-/// The arguments of the program in front on the terminal whose first process is `root`: the one that leads its job.
+/// The arguments of each program of the job in front, the first process of the terminal among them when the job is
+/// its own.
 #[cfg(target_os = "linux")]
 #[must_use]
-pub fn foreground(root: u32) -> Option<Vec<String>> {
-    let front = u32::try_from(Process::read(root)?.front).ok()?;
-    let line = std::fs::read(format!("/proc/{front}/cmdline")).ok()?;
+pub fn foreground_programs(root: u32) -> Vec<Vec<String>> {
+    let Some(first) = Process::read(root) else {
+        return Vec::new();
+    };
+    let front = u32::try_from(first.front).unwrap_or(first.group);
+    std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+        .filter_map(Process::read)
+        .filter(|p| p.group == front && !p.ended)
+        .filter_map(|p| words(p.id))
+        .collect()
+}
+
+/// Not told on this platform.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn foreground_programs(_root: u32) -> Vec<Vec<String>> {
+    Vec::new()
+}
+
+#[cfg(target_os = "linux")]
+fn words(id: u32) -> Option<Vec<String>> {
+    let line = std::fs::read(format!("/proc/{id}/cmdline")).ok()?;
     let words: Vec<String> = line
         .split(|&b| b == 0)
         .filter(|word| !word.is_empty())
         .map(|word| String::from_utf8_lossy(word).into_owned())
         .collect();
     (!words.is_empty()).then_some(words)
+}
+
+/// The arguments of the program in front on the terminal whose first process is `root`: the one that leads its job.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn foreground(root: u32) -> Option<Vec<String>> {
+    words(u32::try_from(Process::read(root)?.front).ok()?)
 }
 
 /// Not told on this platform.

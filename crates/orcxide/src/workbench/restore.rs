@@ -1,17 +1,26 @@
+// The words of the banner over a restored terminal are ported from Orca (https://github.com/stablyai/orca), commit
+// f1b336028: src/renderer/src/components/terminal-pane/session-restore/SessionRestoredBanner.tsx.
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! Bringing back the window the daemon remembers.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use gpui_kit::{Context, Window};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+use orcxide_core::add_resume_arguments;
+use orcxide_protocol::Conversation;
 use orcxide_terminal::SpawnOptions;
 
 use super::{Tab, Workbench};
 use crate::backend::Missing;
+use crate::i18n::tr;
+use crate::launch::Launch;
 use crate::layout::Id;
-use crate::saved::{Saved, SavedTab};
-use crate::status::Status;
+use crate::saved::{OnHost, Saved, SavedTab};
+use crate::status::{Status, keep_session};
 
 /// What came back of a remembered tab.
 #[derive(Default)]
@@ -25,8 +34,45 @@ struct Panes {
 }
 
 struct Again {
+    name: String,
     agent: Option<String>,
-    status_file: Option<std::path::PathBuf>,
+    host: Option<OnHost>,
+    status_file: Option<PathBuf>,
+}
+
+/// What is said over a terminal that was brought back with its agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Banner {
+    Restored,
+    Unavailable,
+}
+
+impl Banner {
+    const fn text(self) -> &'static str {
+        match self {
+            Self::Restored => "--- session restored ---",
+            Self::Unavailable => "--- previous session unavailable, started fresh ---",
+        }
+    }
+}
+
+/// A lost session.
+struct Was<'a> {
+    session: Id,
+    /// Given when the program of the session was the one the tab was opened for.
+    tab: Option<&'a SavedTab>,
+    workspace: Option<&'a Path>,
+    conversation: Option<Conversation>,
+    /// Where the program was.
+    directory: Option<PathBuf>,
+}
+
+struct Resumption {
+    /// Absent when the agent is not installed.
+    launch: Option<Launch>,
+    /// The agent and its conversation, when that is taken up.
+    goes_on: Option<(String, String)>,
+    banner: Banner,
 }
 
 /// The session in which the program the tab was opened for ran.
@@ -87,9 +133,16 @@ impl Workbench {
                     let pane = self.add_pane(Ok(opened), Some(session), window, cx);
                     panes.shown.insert(session, pane);
                 }
-                Err(Missing::Lost) => {
+                Err(Missing::Lost(lost)) => {
                     let tab = (first == Some(session)).then_some(saved);
-                    self.start_anew(session, tab, workspace, &mut panes, window, cx);
+                    let was = Was {
+                        session,
+                        tab,
+                        workspace,
+                        conversation: lost.conversation,
+                        directory: lost.directory,
+                    };
+                    self.start_anew(&was, &mut panes, window, cx);
                 }
                 Err(Missing::Gone) => {}
             }
@@ -109,12 +162,7 @@ impl Workbench {
         // The program the tab was opened for went with its pane: the tab is no longer named after it.
         let replaced = first.is_some_and(|first| panes.anew.contains(&first));
         let (name, status_file, agent, host) = match panes.again {
-            Some(again) => (
-                saved.title.clone(),
-                again.status_file,
-                again.agent,
-                saved.host.clone(),
-            ),
+            Some(again) => (Some(again.name), again.status_file, again.agent, again.host),
             None if replaced => (None, None, None, None),
             None => (
                 saved.title.clone(),
@@ -140,37 +188,40 @@ impl Workbench {
         })
     }
 
-    /// Start a program in the place of the lost `session`. `tab` is given for the pane of the program it was opened
-    /// for.
+    /// Start a program in the place of a lost one: the agent in the conversation it was in, or else what there was.
     fn start_anew(
         &mut self,
-        session: Id,
-        tab: Option<&SavedTab>,
-        workspace: Option<&Path>,
+        was: &Was<'_>,
         panes: &mut Panes,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         // What the lost program said is about nothing now.
-        let said = tab.iter().flat_map(|tab| &tab.status_file);
-        for file in said {
+        for file in was.tab.iter().flat_map(|tab| &tab.status_file) {
             let _ = fs::remove_file(file);
         }
         // A terminal of an SSH host is opened on the host again, or not at all: it must not turn into one of here.
-        let remote = tab.and_then(|tab| Some((tab.host.as_ref()?, tab.title.as_ref()?)));
-        let launch = match remote {
-            Some((host, name)) => {
-                let mut offered = self.chores().into_iter();
-                let Some(launch) =
-                    offered.find(|l| l.host.as_ref() == Some(host) && &l.name == name)
-                else {
-                    return;
-                };
-                Some(launch)
-            }
-            None => None,
+        let remote = was
+            .tab
+            .and_then(|tab| Some((tab.host.as_ref()?, tab.title.as_ref()?)));
+        // The first agent of a tab is the one the tab is for.
+        let free = was.tab.is_some() || panes.again.is_none();
+        let resumed = (free && remote.is_none())
+            .then(|| self.resumption(was))
+            .flatten();
+        let (launch, banner) = if let Some((host, name)) = remote {
+            let mut offered = self.chores().into_iter();
+            let Some(launch) = offered.find(|l| l.host.as_ref() == Some(host) && &l.name == name)
+            else {
+                return;
+            };
+            (Some(launch), None)
+        } else if let Some(resumed) = &resumed {
+            (resumed.launch.clone(), Some(resumed.banner))
+        } else {
+            (None, None)
         };
-        let directory = workspace.filter(|d| d.is_dir()).map(Path::to_path_buf);
+        let directory = was.workspace.filter(|d| d.is_dir()).map(Path::to_path_buf);
         let (mut options, status_file) = if let Some(launch) = &launch {
             self.launch_options(launch, directory)
         } else {
@@ -182,18 +233,101 @@ impl Workbench {
             (shell, None)
         };
         let reports_in = self.report_from(&mut options);
-        let (opened, number) = self.backend.restore(options, session);
+        // Which conversation it goes on with is known before the agent says so.
+        if let Some(file) = &status_file
+            && let Some((agent, id)) = resumed.as_ref().and_then(|r| r.goes_on.as_ref())
+        {
+            let _ = keep_session(file, agent, id);
+        }
+        let (opened, number) = self.backend.restore(options, was.session);
         let pane = self.add_pane(opened, number, window, cx);
         if let Some(added) = self.panes.get_mut(&pane) {
             added.status_file = reports_in;
+            added.banner = banner;
         }
-        panes.shown.insert(session, pane);
-        panes.anew.insert(session);
-        if let Some(launch) = launch {
+        panes.shown.insert(was.session, pane);
+        panes.anew.insert(was.session);
+        if free && let Some(launch) = launch {
+            let name = was.tab.and_then(|tab| tab.title.clone());
             panes.again = Some(Again {
+                name: name.unwrap_or(launch.name),
                 agent: launch.key,
+                host: launch.host,
                 status_file,
             });
+        }
+    }
+
+    /// How the conversation of a lost session is taken up again.
+    fn resumption(&mut self, was: &Was<'_>) -> Option<Resumption> {
+        let conversation = was.conversation.as_ref()?;
+        let agent = conversation.agent.as_str();
+        // The account the tab was started with, when it was for this agent.
+        let key = was
+            .tab
+            .and_then(|tab| tab.agent.as_deref())
+            .filter(|key| key.split(':').next() == Some(agent))
+            .unwrap_or(agent);
+        let launches = self.launches();
+        let keyed = |key: &str| launches.iter().find(|l| l.key.as_deref() == Some(key));
+        let found = keyed(key).or_else(|| {
+            keyed("opencode").filter(|l| agent == "opencode2" && crate::opencode::is_2(&l.program))
+        });
+        let Some(mut launch) = found.cloned() else {
+            return Some(Resumption {
+                launch: None,
+                goes_on: None,
+                banner: Banner::Unavailable,
+            });
+        };
+        let there = conversation.transcript.as_ref().is_none_or(|t| t.exists());
+        if there {
+            add_resume_arguments(&mut launch.arguments, key, &conversation.id);
+        }
+        let directory = was.directory.clone().filter(|d| d.is_dir());
+        let bots = self.bots.store.as_ref();
+        let bot = directory.as_ref().and_then(|d| bots?.of_home(d));
+        self.told_by_bot(&mut launch, bot.as_ref(), there);
+        launch.directory = directory;
+        Some(Resumption {
+            goes_on: there.then(|| (agent.to_owned(), conversation.id.clone())),
+            launch: Some(launch),
+            banner: if there {
+                Banner::Restored
+            } else {
+                Banner::Unavailable
+            },
+        })
+    }
+
+    /// The frame of a pane, with the banner of one that was brought back: it goes at the first key or press.
+    pub(super) fn pane_frame(&self, id: Id, cx: &Context<Self>) -> Div {
+        let frame = div().size_full().flex().flex_col();
+        let Some(banner) = self.panes.get(&id).and_then(|pane| pane.banner) else {
+            return frame;
+        };
+        let used = cx.listener(move |this, _: &KeyDownEvent, _, cx| this.dismiss_banner(id, cx));
+        let pressed =
+            cx.listener(move |this, _: &MouseDownEvent, _, cx| this.dismiss_banner(id, cx));
+        frame
+            .capture_key_down(used)
+            .capture_any_mouse_down(pressed)
+            .child(
+                div()
+                    .flex_none()
+                    .px_1p5()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .debug_selector(move || format!("banner-{banner:?}"))
+                    .child(tr(banner.text())),
+            )
+    }
+
+    fn dismiss_banner(&mut self, id: Id, cx: &mut Context<Self>) {
+        if let Some(pane) = self.panes.get_mut(&id)
+            && pane.banner.take().is_some()
+        {
+            cx.notify();
         }
     }
 }

@@ -2009,5 +2009,7 @@
   "The link stops working.": "O link deixa de funcionar.",
   "Save the file first.": "Salve o arquivo primeiro.",
   "Artifact unshared": "Artefato não compartilhado mais",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "O compartilhamento de artefatos não está configurado. Defina artifacts.url nas configurações."
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "O compartilhamento de artefatos não está configurado. Defina artifacts.url nas configurações.",
+  "--- session restored ---": "--- sessão restaurada ---",
+  "--- previous session unavailable, started fresh ---": "--- sessão anterior indisponível, iniciada do zero ---"
 }

@@ -227,6 +227,8 @@ struct Pane {
     status: Option<Status>,
     /// The agent that was typed into its shell and is in front.
     recognised: Option<&'static str>,
+    /// Said over a terminal that was brought back, until it is used.
+    banner: Option<restore::Banner>,
     _events: Subscription,
 }
 
@@ -627,6 +629,7 @@ impl Workbench {
                 status_file: None,
                 status: None,
                 recognised: None,
+                banner: None,
                 _events: events,
             },
         );
@@ -1187,10 +1190,8 @@ impl Workbench {
 
     fn tree(&self, node: &Node, cx: &Context<Self>) -> AnyElement {
         match node {
-            Node::Pane(id) => div()
-                .size_full()
-                .flex()
-                .flex_col()
+            Node::Pane(id) => self
+                .pane_frame(*id, cx)
                 .child(self.pane_header(*id, cx))
                 .child(
                     div()

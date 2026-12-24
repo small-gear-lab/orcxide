@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use orcxide_core::{Hooks, Project};
 use orcxide_protocol::{
-    ClientMessage, ConnectError, Frame, RuntimeDirectory, ServerMessage, SessionId, SessionInfo,
-    TerminalSize, connect, read_frame, write_frame,
+    ClientMessage, ConnectError, Frame, Lost, RuntimeDirectory, ServerMessage, SessionId,
+    SessionInfo, TerminalSize, connect, read_frame, write_frame,
 };
 use orcxide_terminal::{Feeder, Remote, Session, Size, SpawnOptions};
 
@@ -23,6 +23,18 @@ use crate::terminal_view::Opened;
 const ANSWER: Duration = Duration::from_secs(10);
 /// `git` may have to fetch or to check out a large repository.
 const CHANGE: Duration = Duration::from_secs(600);
+
+/// Why a session that ran before the daemon restarted cannot be attached to, and what is known of it.
+#[derive(Debug)]
+pub struct LostSession(pub Lost);
+
+impl std::fmt::Display for LostSession {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(orcxide_protocol::LOST)
+    }
+}
+
+impl std::error::Error for LostSession {}
 
 /// What waits for an answer.
 enum Pending {
@@ -345,18 +357,11 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
                 let _ = answer.send(Ok(session));
             }
         }
-        ServerMessage::Refused { request, reason } => match waiting.requests.remove(&request) {
-            Some(Pending::Spawn(_, answer) | Pending::Attach(_, answer)) => {
-                let _ = answer.send(Err(io::Error::other(reason)));
-            }
-            Some(Pending::Change(answer)) => {
-                let _ = answer.send(Err(reason));
-            }
-            Some(Pending::Hooks(answer)) => {
-                let _ = answer.send(Err(reason));
-            }
-            _ => {}
-        },
+        ServerMessage::Refused {
+            request,
+            reason,
+            lost,
+        } => refused(waiting.requests.remove(&request), reason, lost),
         ServerMessage::Projects { request, projects } => {
             if let Some(Pending::Projects(answer)) = waiting.requests.remove(&request) {
                 let _ = answer.send(projects);
@@ -388,5 +393,25 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
             }
         }
         ServerMessage::Hello { .. } => {}
+    }
+}
+
+/// Tell who waits for an answer that there is none.
+fn refused(pending: Option<Pending>, reason: String, lost: Option<Lost>) {
+    match pending {
+        Some(Pending::Attach(_, answer)) if lost.is_some() => {
+            let lost = LostSession(lost.unwrap_or_default());
+            let _ = answer.send(Err(io::Error::other(lost)));
+        }
+        Some(Pending::Spawn(_, answer) | Pending::Attach(_, answer)) => {
+            let _ = answer.send(Err(io::Error::other(reason)));
+        }
+        Some(Pending::Change(answer)) => {
+            let _ = answer.send(Err(reason));
+        }
+        Some(Pending::Hooks(answer)) => {
+            let _ = answer.send(Err(reason));
+        }
+        _ => {}
     }
 }

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
+use orcxide_core::Bot;
 use orcxide_core::{
     AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
 };
@@ -24,7 +25,7 @@ use crate::config::{AgentsConfig, Surface};
 use crate::launch::{Launch, for_bot, launches_of, select_account, terminal_command};
 use crate::said::Said;
 use crate::saved::Asleep;
-use crate::status::{FILE_VARIABLE, Status, limits_file, session_file};
+use crate::status::{FILE_VARIABLE, Status, keep_session, limits_file, session_file};
 
 /// Every this many seconds the repositories are read again.
 const REREAD: u32 = 5;
@@ -239,7 +240,8 @@ impl Workbench {
         self.start_launch(launch, true, window, cx);
         // Which conversation it goes on with is known before the agent says so.
         if let Some(file) = self.tab().and_then(|tab| tab.status_file.as_deref()) {
-            let _ = fs::write(session_file(file), session);
+            let base = agent.split(':').next().unwrap_or(agent);
+            let _ = keep_session(file, base, session);
         }
         true
     }
@@ -273,8 +275,8 @@ impl Workbench {
                 let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file) else {
                     continue;
                 };
-                // Codex says nothing when it starts again, so its `done` cannot be relied on.
-                if agent.split(':').next() == Some("codex") {
+                // Only Claude Code can be relied on: Codex, for one, says nothing when it starts again.
+                if agent.split(':').next() != Some("claude") {
                     continue;
                 }
                 let Ok(session) = fs::read_to_string(session_file(file)) else {
@@ -335,13 +337,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         // Every chat in the home of a bot is told who it is and what it remembers.
-        if launch.key.is_some()
-            && let Some(bot) = self.bot_of(launch.directory.as_deref())
-            && let Some(store) = &self.bots.store
-            && let Err(error) = for_bot(&mut launch, store, &bot, resumed)
-        {
-            self.sidebar.report(bots::said(&error));
-        }
+        let bot = self.bot_of(launch.directory.as_deref());
+        self.told_by_bot(&mut launch, bot.as_ref(), resumed);
         // After the bot has seen which agent it is.
         if !resumed {
             select_account(&mut launch, &self.agents);
@@ -368,6 +365,17 @@ impl Workbench {
             self.open_as_chat(window, cx);
         }
         self.remember();
+    }
+
+    /// Give an agent that starts in the home of `bot` what the bot is.
+    pub(super) fn told_by_bot(&mut self, launch: &mut Launch, bot: Option<&Bot>, resumed: bool) {
+        if launch.key.is_some()
+            && let Some(bot) = bot
+            && let Some(store) = &self.bots.store
+            && let Err(error) = for_bot(launch, store, bot, resumed)
+        {
+            self.sidebar.report(bots::said(&error));
+        }
     }
 
     /// What starts `launch`, in its own directory or else in `directory`, and the file it reports in.

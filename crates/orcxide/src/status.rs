@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
-pub const FILE_VARIABLE: &str = "ORCXIDE_STATUS";
+pub const FILE_VARIABLE: &str = orcxide_protocol::STATUS_VARIABLE;
 /// The variable that names the agent a terminal was opened for.
 pub const AGENT_VARIABLE: &str = "ORCXIDE_AGENT";
 
@@ -62,9 +62,7 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
         return Ok(());
     };
     let mut words = vec![state.to_owned()];
-    if matches!(agent, "claude" | "codex") {
-        report_session(file, input)?;
-    }
+    report_session(file, agent, input)?;
     if agent == "claude" {
         words = report_question(file, input, words)?;
     }
@@ -105,8 +103,8 @@ pub fn report_question(file: &Path, input: &str, words: Vec<String>) -> io::Resu
     Ok(words)
 }
 
-/// Keep the id of the conversation from what an agent gives its hooks as JSON.
-pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
+/// Keep the id of the conversation from what `agent` gives its hooks as JSON.
+pub fn report_session(file: &Path, agent: &str, input: &str) -> io::Result<()> {
     let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
     if let Some(path) = value
         .get("transcript_path")
@@ -114,7 +112,8 @@ pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
     {
         fs::write(file.with_extension("transcript"), path)?;
     }
-    keep_session(file, input, "session_id")
+    let id = crate::hook_events::conversation(agent, &value);
+    id.map_or(Ok(()), |id| keep_session(file, agent, id))
 }
 
 /// Whether the user refused what Claude Code asked for. No hook tells that: the conversation says that the request
@@ -167,16 +166,18 @@ fn ends_interrupted(transcript: &str) -> bool {
 
 /// The same from what Codex tells its `notify` command.
 pub fn report_thread(file: &Path, payload: &str) -> io::Result<()> {
-    keep_session(file, payload, "thread-id")
-}
-
-fn keep_session(file: &Path, input: &str, field: &str) -> io::Result<()> {
-    let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
-    match value.get(field).and_then(serde_json::Value::as_str) {
+    let value: serde_json::Value = serde_json::from_str(payload).unwrap_or_default();
+    match value.get("thread-id").and_then(serde_json::Value::as_str) {
         // It becomes an argument of a command.
-        Some(id) if !id.is_empty() && !id.starts_with('-') => fs::write(session_file(file), id),
+        Some(id) if !id.is_empty() && !id.starts_with('-') => keep_session(file, "codex", id),
         _ => Ok(()),
     }
+}
+
+/// Keep which conversation `agent` is in.
+pub fn keep_session(file: &Path, agent: &str, id: &str) -> io::Result<()> {
+    fs::write(session_file(file), id)?;
+    fs::write(file.with_extension("agent"), agent)
 }
 
 /// Where the limits an agent told of are kept, beside its status.
@@ -294,7 +295,7 @@ mod tests {
         let (status, transcript) = (directory.join("t.status"), directory.join("s.jsonl"));
         assert!(!refused(&status));
         let input = serde_json::json!({ "transcript_path": transcript }).to_string();
-        report_session(&status, &input).expect("kept");
+        report_session(&status, "claude", &input).expect("kept");
         let asked = "{\"type\":\"assistant\"}\n";
         fs::write(&transcript, asked).expect("write");
         assert!(!refused(&status));
@@ -368,9 +369,9 @@ mod tests {
     #[test]
     fn the_id_of_the_conversation_is_taken_from_the_input_of_a_hook() {
         let file = std::env::temp_dir().join(format!("orcxide-hook-{}", std::process::id()));
-        report_session(&file, "{\"session_id\":\"abc\",\"other\":1}").expect("write");
-        report_session(&file, "not json").expect("ignored");
-        report_session(&file, "{\"session_id\":\"--x\"}").expect("ignored");
+        report_session(&file, "claude", "{\"session_id\":\"abc\",\"other\":1}").expect("write");
+        report_session(&file, "claude", "not json").expect("ignored");
+        report_session(&file, "claude", "{\"session_id\":\"--x\"}").expect("ignored");
         assert_eq!(
             fs::read_to_string(session_file(&file)).expect("read"),
             "abc"

@@ -2009,5 +2009,7 @@
   "The link stops working.": "Ссылка перестанет работать.",
   "Save the file first.": "Сначала сохраните файл.",
   "Artifact unshared": "Доступ к артефакту закрыт",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Публикация артефактов не настроена. Задайте artifacts.url в настройках."
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Публикация артефактов не настроена. Задайте artifacts.url в настройках.",
+  "--- session restored ---": "--- сеанс восстановлен ---",
+  "--- previous session unavailable, started fresh ---": "--- прежний сеанс недоступен, начат новый ---"
 }

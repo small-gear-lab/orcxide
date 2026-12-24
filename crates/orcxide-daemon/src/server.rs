@@ -13,12 +13,14 @@ use std::time::Instant;
 
 use orcxide_core::{Places, Projects};
 use orcxide_protocol::{
-    ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, SessionInfo, TerminalSize,
+    ClientMessage, Frame, Lost, RuntimeDirectory, STATUS_VARIABLE, ServerMessage, SessionId,
+    SessionInfo, TerminalSize,
 };
 use orcxide_terminal::{Event, SCROLLBACK_BYTES, SCROLLBACK_ROWS, Session, Size, SpawnOptions};
 
 use crate::client;
-use crate::keeper::{Keeper, KeptSession, SCREENS_EVERY, TICK};
+use crate::conversation::conversation;
+use crate::keeper::{Keeper, SCREENS_EVERY, TICK};
 use crate::log::{ClientId, Log, Outbox, locked};
 
 /// Who asks for a session, and which lost one it stands for.
@@ -36,6 +38,8 @@ struct Entry {
     log: Arc<Mutex<Log>>,
     /// How much output was written out to disk.
     kept: usize,
+    /// Where the agent in the terminal reports.
+    reports_in: Option<PathBuf>,
 }
 
 pub struct State {
@@ -75,12 +79,21 @@ fn answer(outbox: &Outbox, message: &ServerMessage) {
     let _ = outbox.send(Frame::message(message));
 }
 
+const fn refused(request: u64, reason: String, lost: Option<Lost>) -> ServerMessage {
+    ServerMessage::Refused {
+        request,
+        reason,
+        lost,
+    }
+}
+
 fn changed(request: u64, result: Result<PathBuf, orcxide_core::Error>) -> ServerMessage {
     match result {
         Ok(path) => ServerMessage::Changed { request, path },
         Err(error) => ServerMessage::Refused {
             request,
             reason: error.to_string(),
+            lost: None,
         },
     }
 }
@@ -231,6 +244,7 @@ impl State {
                     Err(error) => ServerMessage::Refused {
                         request,
                         reason: error.to_string(),
+                        lost: None,
                     },
                 }
             }),
@@ -285,6 +299,11 @@ impl State {
             .environment
             .push(("ORCXIDE_TERMINAL_HANDLE".to_owned(), format!("term_{id}")));
         let screen = restores.map_or_else(Vec::new, |lost| locked(&self.keeper).screen(lost));
+        let reports_in = options
+            .environment
+            .iter()
+            .find(|(name, _)| name == STATUS_VARIABLE)
+            .map(|(_, file)| PathBuf::from(file));
         let spawned = Session::spawn_after(options, size, &screen, move |bytes| {
             locked(&tap).output(id, bytes);
         });
@@ -296,6 +315,7 @@ impl State {
                     title: None,
                     log: log.clone(),
                     kept: 0,
+                    reports_in,
                 };
                 locked(&self.sessions).insert(id, entry);
                 if let Some(lost) = restores {
@@ -340,7 +360,7 @@ impl State {
             }
             Err(error) => {
                 let reason = format!("could not start the program: {error}");
-                answer(outbox, &ServerMessage::Refused { request, reason });
+                answer(outbox, &refused(request, reason, None));
             }
         }
     }
@@ -352,14 +372,16 @@ impl State {
         let Some(entry) = sessions.get(&session) else {
             // The keeper is never waited for while the sessions are held.
             drop(sessions);
-            let reason = if locked(&self.ended).contains(&session) {
-                orcxide_protocol::ENDED.to_owned()
-            } else if locked(&self.keeper).lost(session).is_some() {
-                orcxide_protocol::LOST.to_owned()
+            let ended = locked(&self.ended).contains(&session);
+            let lost = locked(&self.keeper).lost(session).cloned();
+            let reason = if ended {
+                orcxide_protocol::ENDED
+            } else if lost.is_some() {
+                orcxide_protocol::LOST
             } else {
-                "there is no such session".to_owned()
+                "there is no such session"
             };
-            answer(outbox, &ServerMessage::Refused { request, reason });
+            answer(outbox, &refused(request, reason.to_owned(), lost));
             return;
         };
         let size = terminal_size(entry.session.size());
@@ -420,8 +442,11 @@ impl State {
         let running = locked(&self.sessions)
             .iter()
             .map(|(id, entry)| {
-                let directory = entry.session.working_directory();
-                (*id, KeptSession { directory })
+                let kept = Lost {
+                    directory: entry.session.working_directory(),
+                    conversation: conversation(&entry.session, entry.reports_in.as_deref()),
+                };
+                (*id, kept)
             })
             .collect();
         let last_session = self.last_session.load(Ordering::Relaxed);

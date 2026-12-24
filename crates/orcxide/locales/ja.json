@@ -2008,5 +2008,7 @@
   "The link stops working.": "リンクは使えなくなります。",
   "Save the file first.": "先にファイルを保存してください。",
   "Artifact unshared": "アーティファクトの共有を解除しました",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "アーティファクトの共有は未設定です。設定で artifacts.url を指定してください。"
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "アーティファクトの共有は未設定です。設定で artifacts.url を指定してください。",
+  "--- session restored ---": "--- セッションを復元しました ---",
+  "--- previous session unavailable, started fresh ---": "--- 前のセッションは利用できないため、新しく開始しました ---"
 }

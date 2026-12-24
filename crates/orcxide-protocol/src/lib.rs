@@ -7,8 +7,16 @@ mod paths;
 
 pub use connection::{ConnectError, connect};
 pub use frame::{Frame, MAX_FRAME, read_frame, write_frame};
-pub use message::{ClientMessage, ServerMessage, SessionId, SessionInfo, TerminalSize};
+pub use message::{
+    ClientMessage, Conversation, Lost, ServerMessage, SessionId, SessionInfo, TerminalSize,
+};
 pub use paths::{RuntimeDirectory, profile, profile_part, runtime_directory};
+
+/// The variable that names the file of the agent in whose terminal a hook runs.
+///
+/// Beside it are what the agent says of
+/// its conversation: `.session` its id, `.agent` which agent said so, and `.transcript` the file it writes.
+pub const STATUS_VARIABLE: &str = "ORCXIDE_STATUS";
 
 /// Both sides must speak the same version.
 pub const VERSION: u32 = 8;

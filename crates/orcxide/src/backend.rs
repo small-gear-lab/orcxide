@@ -14,11 +14,12 @@ use orcxide_core::{
     Details, Hooks, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
 };
 use orcxide_protocol::{
-    ClientMessage, ConnectError, LOST, RuntimeDirectory, SessionId, runtime_directory,
+    ClientMessage, ConnectError, Lost, RuntimeDirectory, SessionId, runtime_directory,
 };
 use orcxide_terminal::{Session, SpawnOptions};
 
 pub use remote::Client;
+use remote::LostSession;
 
 use crate::saved::Saved;
 use crate::terminal_view::{FIRST_SIZE, Opened};
@@ -35,7 +36,7 @@ pub enum Backend {
 /// Why a session cannot be attached to.
 pub enum Missing {
     /// It ran before the daemon restarted, and can be brought back.
-    Lost,
+    Lost(Lost),
     Gone,
 }
 
@@ -259,11 +260,10 @@ impl Backend {
         match self {
             Self::Local(_) => Err(Missing::Gone),
             Self::Daemon(client) => client.attach(session, FIRST_SIZE).map_err(|error| {
-                if error.to_string() == LOST {
-                    Missing::Lost
-                } else {
-                    Missing::Gone
-                }
+                let lost = error
+                    .get_ref()
+                    .and_then(|e| e.downcast_ref::<LostSession>());
+                lost.map_or(Missing::Gone, |lost| Missing::Lost(lost.0.clone()))
             }),
         }
     }

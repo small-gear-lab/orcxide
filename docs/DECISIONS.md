@@ -1686,3 +1686,11 @@ bound or is of a newer version is not written over: the whole directory is renam
   came, so that nothing in it moves the cursor, asks the terminal anything or leaves it in a mode. The new program
   starts below it. While a full-screen program is shown the lines before it cannot be read, and what was last written
   out stays. What a program printed in the seconds before the machine stopped can be missing.
+- An agent that was in front in a lost terminal is started again in its conversation, without asking, as Orca does;
+  `--- session restored ---` stays over the terminal until it is used. The id is what the agent gives its hooks (the
+  same fields Orca reads), kept beside the status file, and the daemon remembers it while that agent is in front, so
+  an agent that was quit is not started again. A conversation whose transcript is gone, or an agent that is not
+  installed, gives `--- previous session unavailable, started fresh ---`. Only agents that tell their conversation
+  through hooks can be resumed; Amp and Command Code tell none.
+- The daemon sends what it remembers of a lost session with its refusal, in an optional field, so the protocol version
+  stays 8. A daemon that runs on from before keeps working as it did: it loses nothing, having kept nothing.

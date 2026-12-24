@@ -2009,5 +2009,7 @@
   "The link stops working.": "링크가 더 이상 작동하지 않습니다.",
   "Save the file first.": "먼저 파일을 저장하세요.",
   "Artifact unshared": "아티팩트 공유를 해제했습니다",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "아티팩트 공유가 설정되지 않았습니다. 설정에서 artifacts.url을 지정하세요."
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "아티팩트 공유가 설정되지 않았습니다. 설정에서 artifacts.url을 지정하세요.",
+  "--- session restored ---": "--- 세션을 복원했습니다 ---",
+  "--- previous session unavailable, started fresh ---": "--- 이전 세션을 사용할 수 없어 새로 시작했습니다 ---"
 }

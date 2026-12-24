@@ -95,6 +95,15 @@ fn connected<'a>(
     directory: &RuntimeDirectory,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    connected_with(directory, cx, |_| {})
+}
+
+/// The same, with `set_up` done before anything is brought back.
+fn connected_with<'a>(
+    directory: &RuntimeDirectory,
+    cx: &'a mut TestAppContext,
+    set_up: impl FnOnce(&mut Workbench),
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -110,12 +119,13 @@ fn connected<'a>(
         std::thread::sleep(Duration::from_millis(5));
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
-        Workbench::new(
+        Workbench::with(
             SpawnOptions::default(),
             Backend::Daemon(Arc::new(client)),
             FontConfig::default(),
             window,
             cx,
+            |workbench, _, _| set_up(workbench),
         )
     });
     cx.run_until_parked();
@@ -253,6 +263,68 @@ fn a_restarted_daemon_brings_back_the_tabs_in_their_directories(
         sessions.len() == 3 && sessions.iter().all(|&s| s > 3),
         "{sessions:?}"
     );
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_restarted_daemon_resumes_the_conversations_of_agents(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-resume-{}", std::process::id()));
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    // Tells its conversation as the hooks of Claude Code do, with a transcript that is gone when `gone` is there.
+    let script = format!(
+        "#!/bin/sh\nprintf c-1 > \"$ORCXIDE_STATUS.session\"\nprintf claude > \"$ORCXIDE_STATUS.agent\"\n\
+         [ -e {gone} ] && printf {gone}.jsonl > \"$ORCXIDE_STATUS.transcript\"\n\
+         case \" $* \" in *\" --resume c-1 \"*) echo went-on;; *) echo started-fresh;; esac\ncat\n:\n",
+        gone = root.join("gone").display()
+    );
+    crate::stand_in::write(bin.join("claude"), &script);
+    let directory = RuntimeDirectory::new(root.join("runtime"));
+    let set_up = |workbench: &mut Workbench| {
+        workbench.agent_path = Some(bin.clone().into_os_string());
+        workbench.status_directory = Some(root.join("status"));
+    };
+    let daemon = serve(&directory, &root);
+    {
+        let (view, cx) = connected_with(&directory, first, set_up);
+        for gone in [false, true] {
+            if gone {
+                std::fs::write(root.join("gone"), "").expect("marker");
+            }
+            cx.update(|window, cx| {
+                view.update(cx, |workbench, cx| {
+                    let launch = workbench.launches().remove(0);
+                    workbench.start_agent(launch, window, cx);
+                });
+            });
+            wait_for(&view, "started-fresh", cx);
+        }
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    stop(&directory, daemon);
+
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected_with(&directory, second, set_up);
+    assert_eq!(shape(&view, cx), (vec![1, 1, 1], 2));
+    // The last one had no transcript any more: it starts anew, and says so.
+    assert!(cx.debug_bounds("banner-Unavailable").is_some());
+    cx.simulate_keystrokes("ctrl-pageup");
+    wait_for(&view, "went-on", cx);
+    assert!(cx.debug_bounds("banner-Restored").is_some());
+    cx.simulate_input("a");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("banner-Restored").is_none());
+    let agents = cx.read_entity(&view, |workbench, _| {
+        let tabs = workbench.workspace().tabs.iter();
+        tabs.map(|tab| tab.agent.clone()).collect::<Vec<_>>()
+    });
+    let claude = Some("claude".to_owned());
+    assert_eq!(agents, [None, claude.clone(), claude]);
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(&root);
 }

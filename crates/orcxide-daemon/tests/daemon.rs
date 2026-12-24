@@ -331,7 +331,11 @@ fn a_restarted_daemon_knows_what_was_lost_and_starts_in_its_directory() {
         client.message(),
         ServerMessage::Refused {
             request: 3,
-            reason: orcxide_protocol::LOST.to_owned()
+            reason: orcxide_protocol::LOST.to_owned(),
+            lost: Some(orcxide_protocol::Lost {
+                directory: Some("/usr".into()),
+                conversation: None,
+            }),
         }
     );
     client.send(&ClientMessage::Spawn {

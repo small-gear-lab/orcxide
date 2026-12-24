@@ -2009,5 +2009,7 @@
   "The link stops working.": "Bağlantı çalışmaz hale gelir.",
   "Save the file first.": "Önce dosyayı kaydedin.",
   "Artifact unshared": "Yapıt paylaşımı kaldırıldı",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Yapıt paylaşımı ayarlanmamış. Ayarlarda artifacts.url değerini belirleyin."
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Yapıt paylaşımı ayarlanmamış. Ayarlarda artifacts.url değerini belirleyin.",
+  "--- session restored ---": "--- oturum geri yüklendi ---",
+  "--- previous session unavailable, started fresh ---": "--- önceki oturum kullanılamıyor, yeni oturum başlatıldı ---"
 }

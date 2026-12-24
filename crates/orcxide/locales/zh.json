@@ -2009,5 +2009,7 @@
   "The link stops working.": "链接将失效。",
   "Save the file first.": "请先保存文件。",
   "Artifact unshared": "已取消分享制品",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "尚未设置制品分享。请在设置中指定 artifacts.url。"
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "尚未设置制品分享。请在设置中指定 artifacts.url。",
+  "--- session restored ---": "--- 会话已恢复 ---",
+  "--- previous session unavailable, started fresh ---": "--- 上一个会话不可用，已重新开始 ---"
 }

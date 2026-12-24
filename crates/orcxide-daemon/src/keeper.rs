@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use orcxide_protocol::SessionId;
+use orcxide_protocol::{Lost, SessionId};
 use orcxide_terminal::SCROLLBACK_BYTES;
 use serde::{Deserialize, Serialize};
 
@@ -29,13 +29,6 @@ fn screen_name(session: SessionId) -> String {
     format!("{session}{SCREEN}")
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KeptSession {
-    /// Where the program was.
-    #[serde(default)]
-    pub directory: Option<PathBuf>,
-}
-
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Kept {
     /// No number is used again, so that a layout never names another terminal than it meant.
@@ -44,19 +37,21 @@ pub struct Kept {
     #[serde(default)]
     pub layout: Option<String>,
     #[serde(default)]
-    pub sessions: BTreeMap<SessionId, KeptSession>,
+    pub sessions: BTreeMap<SessionId, Lost>,
 }
 
 struct Remembered {
-    session: KeptSession,
+    session: Lost,
     gone: Option<Instant>,
+    /// Since when the agent of the conversation is not seen.
+    agent_gone: Option<Instant>,
 }
 
 pub struct Keeper {
     /// Absent when nothing can be written.
     store: Option<Store>,
     /// Those of an earlier daemon that are not running.
-    lost: BTreeMap<SessionId, KeptSession>,
+    lost: BTreeMap<SessionId, Lost>,
     /// Lost ones that run again. They are forgotten once a layout no longer needs them.
     brought_back: BTreeSet<SessionId>,
     running: BTreeMap<SessionId, Remembered>,
@@ -96,7 +91,7 @@ impl Keeper {
     }
 
     /// What is known of a session that an earlier daemon ran.
-    pub fn lost(&self, session: SessionId) -> Option<&KeptSession> {
+    pub fn lost(&self, session: SessionId) -> Option<&Lost> {
         self.lost.get(&session)
     }
 
@@ -145,7 +140,7 @@ impl Keeper {
         &mut self,
         last_session: SessionId,
         layout: Option<String>,
-        running: Vec<(SessionId, KeptSession)>,
+        running: Vec<(SessionId, Lost)>,
         now: Instant,
     ) {
         if self.finished {
@@ -154,9 +149,28 @@ impl Keeper {
         for remembered in self.running.values_mut() {
             remembered.gone.get_or_insert(now);
         }
-        for (id, session) in running {
+        for (id, mut session) in running {
+            let mut agent_gone = None;
+            // An agent is forgotten as late as a session.
+            if session.conversation.is_none()
+                && let Some(before) = self.running.get(&id)
+                && before.session.conversation.is_some()
+            {
+                let since = before.agent_gone.unwrap_or(now);
+                if now - since < GRACE {
+                    session
+                        .conversation
+                        .clone_from(&before.session.conversation);
+                    agent_gone = Some(since);
+                }
+            }
             let gone = None;
-            self.running.insert(id, Remembered { session, gone });
+            let remembered = Remembered {
+                session,
+                gone,
+                agent_gone,
+            };
+            self.running.insert(id, remembered);
         }
         self.running
             .retain(|_, r| r.gone.is_none_or(|gone| now - gone < GRACE));
@@ -172,7 +186,7 @@ impl Keeper {
     }
 
     /// Remove the screens of the sessions that are not remembered any more.
-    fn remove_screens(&mut self, remembered: &BTreeMap<SessionId, KeptSession>) {
+    fn remove_screens(&mut self, remembered: &BTreeMap<SessionId, Lost>) {
         let Some(store) = &self.store else {
             return;
         };
@@ -215,10 +229,34 @@ impl Keeper {
 mod tests {
     use super::*;
 
-    fn session(directory: &str) -> KeptSession {
-        KeptSession {
+    fn session(directory: &str) -> Lost {
+        Lost {
             directory: Some(directory.into()),
+            conversation: None,
         }
+    }
+
+    #[test]
+    fn an_agent_is_forgotten_a_while_after_it_left() {
+        let root = std::env::temp_dir().join(format!("orcxide-agent-{}", std::process::id()));
+        let now = Instant::now();
+        let (mut keeper, _) = Keeper::open(root.join("sessions"));
+        let mut talking = session("/a");
+        talking.conversation = Some(orcxide_protocol::Conversation {
+            agent: "claude".to_owned(),
+            id: "c-1".to_owned(),
+            transcript: None,
+        });
+        let kept = |root: &std::path::Path| {
+            let (keeper, _) = Keeper::open(root.join("sessions"));
+            keeper.lost(1).and_then(|lost| lost.conversation.clone())
+        };
+        keeper.keep(1, None, vec![(1, talking.clone())], now);
+        keeper.keep(1, None, vec![(1, session("/a"))], now + GRACE / 4);
+        assert_eq!(kept(&root), talking.conversation);
+        keeper.keep(1, None, vec![(1, session("/a"))], now + GRACE * 2);
+        assert_eq!(kept(&root), None);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

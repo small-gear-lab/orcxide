@@ -523,6 +523,13 @@ impl Session {
         self.process().and_then(running::foreground)
     }
 
+    /// The arguments of each program in front, when the process is known.
+    #[must_use]
+    pub fn foreground_programs(&self) -> Vec<Vec<String>> {
+        self.process()
+            .map_or_else(Vec::new, running::foreground_programs)
+    }
+
     /// Where the program that was started is now, to start another one beside it, and to find the files it names.
     /// A process that the daemon runs for us is on this machine too.
     #[cfg(target_os = "linux")]

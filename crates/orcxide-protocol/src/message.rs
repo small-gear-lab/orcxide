@@ -28,6 +28,28 @@ pub struct SessionInfo {
     pub title: Option<String>,
 }
 
+/// A conversation of an agent that was running in a terminal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Conversation {
+    /// The agent of the catalog.
+    pub agent: String,
+    /// What the agent calls the conversation.
+    pub id: String,
+    /// The file the agent writes it to, when it says so.
+    #[serde(default)]
+    pub transcript: Option<PathBuf>,
+}
+
+/// What is known of a session that was lost when the daemon stopped.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lost {
+    /// Where the program was.
+    #[serde(default)]
+    pub directory: Option<PathBuf>,
+    #[serde(default)]
+    pub conversation: Option<Conversation>,
+}
+
 /// `request` is a number of the client's choice, repeated in the answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -153,6 +175,9 @@ pub enum ServerMessage {
     Refused {
         request: u64,
         reason: String,
+        /// With the reason `LOST`: what is known of the session.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lost: Option<Lost>,
     },
     Sessions {
         request: u64,

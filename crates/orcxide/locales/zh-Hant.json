@@ -2009,5 +2009,7 @@
   "The link stops working.": "連結將失效。",
   "Save the file first.": "請先儲存檔案。",
   "Artifact unshared": "已取消分享成品",
-  "Artifact sharing is not set up. Set artifacts.url in the settings.": "尚未設定成品分享。請在設定中指定 artifacts.url。"
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "尚未設定成品分享。請在設定中指定 artifacts.url。",
+  "--- session restored ---": "--- 工作階段已還原 ---",
+  "--- previous session unavailable, started fresh ---": "--- 先前的工作階段無法使用，已重新開始 ---"
 }
