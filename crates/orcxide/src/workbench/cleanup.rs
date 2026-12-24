@@ -206,8 +206,9 @@ impl Workbench {
             .any(|w| w.path.as_ref() == Some(path) && !(w.tabs.is_empty() && w.asleep.is_empty()))
             || self.usage.is_running(path)
             || self
-                .unsaved_file(cx)
-                .is_some_and(|file| file.starts_with(path))
+                .unsaved_files(cx)
+                .iter()
+                .any(|file| file.starts_with(path))
     }
 
     /// Whether the rules would remove it: nothing is in it that would be lost, nobody is using it, and it was left

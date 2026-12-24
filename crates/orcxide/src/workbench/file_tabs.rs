@@ -1,0 +1,305 @@
+// The tabs of files, the preview tab that the next file takes over, and the entries of their menu follow Orca
+// (https://github.com/stablyai/orca), commit 5958ef38f8c1:
+//   src/renderer/src/components/tab-bar/editor-tabs/EditorFileTab.tsx
+//   src/renderer/src/components/tab-bar/editor-tabs/EditorFileTabContextMenu.tsx
+//   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerHandlers.ts
+//   src/renderer/src/components/terminal/workspace-files/unsaved-close-queue.ts
+//   src/renderer/src/components/terminal/workbench/TerminalWorkspaceDialogs.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The files that are open: which tab each has, and what closing one asks.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::confirm::{Choice, Confirmation, Line};
+use super::file_view::FileView;
+use super::frame::pill;
+use super::removal::file_name;
+use super::{Overlay, Workbench};
+use crate::i18n::{tr, trf};
+use crate::layout::Id;
+
+impl Workbench {
+    /// The tabs of files of the workspace that is shown, in order.
+    pub(super) fn files_here(&self) -> impl Iterator<Item = &FileView> {
+        let here = &self.workspace().path;
+        self.files
+            .iter()
+            .filter(move |file| file.workspace == *here)
+    }
+
+    /// The files with changes that are not on disk.
+    pub(super) fn unsaved_files(&self, cx: &App) -> Vec<PathBuf> {
+        let unsaved = self.files.iter().filter(|file| file.unsaved(cx));
+        unsaved.map(|file| file.path.clone()).collect()
+    }
+
+    /// Open a file in a tab that stays.
+    pub(super) fn view_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_in_tab(path, false, window, cx);
+    }
+
+    /// Open a file to look at it: its tab goes to the next one that is only looked at, unless it was kept by then.
+    pub(super) fn preview_file(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_in_tab(path, true, window, cx);
+    }
+
+    fn open_in_tab(
+        &mut self,
+        path: &Path,
+        preview: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let here = self.workspace().path.clone();
+        // One file has one editor, which comes to where it is asked for.
+        if let Some(file) = self.files.iter_mut().find(|file| file.path == path) {
+            file.workspace = here;
+            file.preview &= preview;
+            let id = file.id;
+            self.refresh_file(id, window, cx);
+            self.show_file_tab(id, window, cx);
+            return;
+        }
+        let mut read = self.load(path.to_owned(), window, cx);
+        read.preview = preview;
+        let id = read.id;
+        // What was typed in a preview keeps it.
+        let replaced = preview
+            .then(|| {
+                self.files
+                    .iter()
+                    .position(|file| file.preview && file.workspace == here && !file.unsaved(cx))
+            })
+            .flatten();
+        match replaced {
+            Some(at) => self.files[at] = read,
+            None => self.files.push(read),
+        }
+        self.show_file_tab(id, window, cx);
+    }
+
+    /// Show the file of a tab.
+    pub(super) fn show_file_tab(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.shown_file = Some(id);
+        self.overlay = Some(Overlay::File);
+        self.cleanup = None;
+        self.check_file(cx);
+        self.focus_active(window, cx);
+    }
+
+    /// Keep the tab of a preview.
+    pub(super) fn keep_file(&mut self, path: &Path, cx: &mut Context<Self>) {
+        if let Some(file) = self.files.iter_mut().find(|file| file.path == path) {
+            file.preview = false;
+            cx.notify();
+        }
+    }
+
+    /// Take the tabs away that `gone` names, with what was typed there. A neighbor is shown in place of the one
+    /// that was.
+    pub(super) fn drop_files(&mut self, gone: impl Fn(&FileView) -> bool, cx: &mut Context<Self>) {
+        let here: Vec<Id> = self.files_here().map(|file| file.id).collect();
+        let shown = self
+            .shown_file
+            .and_then(|id| here.iter().position(|&tab| tab == id));
+        let before = self.files.len();
+        self.files.retain(|file| !gone(file));
+        if self.files.len() == before {
+            return;
+        }
+        let stays = |id: &&Id| self.files.iter().any(|file| file.id == **id);
+        if let Some(at) = shown
+            && !stays(&&here[at])
+        {
+            let next = here[at..].iter().find(stays);
+            self.shown_file = next
+                .or_else(|| here[..at].iter().rev().find(stays))
+                .copied();
+            if self.shown_file.is_none() && self.overlay == Some(Overlay::File) {
+                self.overlay = None;
+            }
+        }
+        cx.notify();
+    }
+
+    /// Where the window goes when the workspace that is shown has neither terminals nor files left: to one that has,
+    /// or away when there is none.
+    fn leave_empty(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tab().is_some() || self.files_here().next().is_some() {
+            self.focus_active(window, cx);
+        } else if let Some(other) = self.workspaces.iter().position(|w| !w.tabs.is_empty()) {
+            self.active = other;
+            self.overlay = None;
+            self.sidebar.reveal();
+            self.refresh_side(window, cx);
+            self.focus_active(window, cx);
+        } else if let Some(file) = self.files.first() {
+            let (id, workspace) = (file.id, file.workspace.clone());
+            self.active = self.workspace_of(workspace);
+            self.show_file_tab(id, window, cx);
+        } else {
+            window.remove_window();
+        }
+    }
+
+    /// Close the tabs of files, as the user asked for: those without changes at once, the others once each was asked
+    /// about. Cancelling one leaves it and those after it.
+    pub(super) fn close_files(
+        &mut self,
+        mut ids: Vec<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let clean: Vec<Id> = self
+            .files
+            .iter()
+            .filter(|file| ids.contains(&file.id) && !file.unsaved(cx))
+            .map(|file| file.id)
+            .collect();
+        self.drop_files(|file| clean.contains(&file.id), cx);
+        ids.retain(|id| self.files.iter().any(|file| file.id == *id));
+        if ids.is_empty() {
+            self.leave_empty(window, cx);
+        } else {
+            self.ask_close_file(ids, window, cx);
+        }
+    }
+
+    fn ask_close_file(&mut self, ids: Vec<Id>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter().find(|file| file.id == ids[0]) else {
+            return;
+        };
+        let (id, path, workspace) = (file.id, file.path.clone(), file.workspace.clone());
+        // The one that is asked about is seen.
+        if workspace == self.workspace().path {
+            self.show_file_tab(id, window, cx);
+        }
+        let said = trf(
+            "“{}” has unsaved changes. Do you want to save before closing?",
+            &[&file_name(&path)],
+        );
+        let discard = Choice::new("discard", "Don't Save", true, {
+            let ids = ids.clone();
+            move |this, window, cx| {
+                this.drop_files(|file| file.id == id, cx);
+                this.close_files(ids[1..].to_vec(), window, cx);
+            }
+        });
+        let save = Choice::new("save", "Save", false, move |this, window, cx| {
+            if this.write_file(id, cx) {
+                this.drop_files(|file| file.id == id, cx);
+                this.close_files(ids[1..].to_vec(), window, cx);
+            } else {
+                // Why it could not be saved is said beside the file.
+                this.show_file_tab(id, window, cx);
+            }
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(
+            tr("Unsaved Changes").to_owned(),
+            vec![Line::Text(said)],
+            vec![discard, save],
+            ticket,
+            cx,
+        );
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// The name of the tab of a file: with its folder when another tab has the same name.
+    fn file_title(&self, file: &FileView) -> String {
+        let name = file_name(&file.path);
+        let twice = self
+            .files_here()
+            .any(|other| other.id != file.id && file_name(&other.path) == name);
+        match file.path.parent() {
+            Some(folder) if twice => format!("{}/{name}", file_name(folder)),
+            _ => name,
+        }
+    }
+
+    fn file_menu(workbench: &WeakEntity<Self>, id: Id, menu: PopupMenu, cx: &App) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let alone = this.read(cx).files_here().count() < 2;
+        let item = |label: &'static str, which: fn(Id, Id) -> bool| {
+            let workbench = workbench.clone();
+            PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                // The window is gone with its last tab.
+                let _ = workbench.update(cx, |this, cx| {
+                    let ids = this.files_here().map(|file| file.id);
+                    let ids = ids.filter(|&other| which(id, other)).collect();
+                    this.close_files(ids, window, cx);
+                });
+            })
+        };
+        menu.item(item("Close", |id, other| other == id))
+            .item(item("Close Others", |id, other| other != id).disabled(alone))
+            .item(item("Close All", |_, _| true))
+    }
+
+    /// The tab of a file.
+    pub(super) fn file_pill(
+        &self,
+        file: &FileView,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let id = file.id;
+        let current = self.overlay == Some(Overlay::File) && self.shown_file == Some(id);
+        let unsaved = file.unsaved(cx);
+        let mut title = self.file_title(file);
+        if unsaved {
+            title.push_str(" •");
+        }
+        let workbench = cx.weak_entity();
+        pill()
+            .id(("file-tab", id))
+            .max_w_64()
+            .overflow_hidden()
+            .cursor_pointer()
+            .when(current, |this| this.bg(cx.theme().muted))
+            .when(!current, |this| {
+                this.text_color(cx.theme().muted_foreground)
+            })
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                if event.click_count() == 2
+                    && let Some(file) = this.files.iter_mut().find(|file| file.id == id)
+                {
+                    file.preview = false;
+                }
+                this.refresh_file(id, window, cx);
+                this.show_file_tab(id, window, cx);
+            }))
+            .child(Icon::new(IconName::File).size_3p5().flex_none())
+            .child(
+                div()
+                    .overflow_hidden()
+                    .when(file.preview && !unsaved, Styled::italic)
+                    .child(title),
+            )
+            .child(
+                div()
+                    .id(("close-file", id))
+                    .flex_none()
+                    .cursor_pointer()
+                    .child(Icon::new(IconName::X).xsmall())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.close_files(vec![id], window, cx);
+                    })),
+            )
+            .context_menu(move |menu, _, cx| Self::file_menu(&workbench, id, menu, cx))
+    }
+}

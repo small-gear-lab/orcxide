@@ -53,7 +53,7 @@ fn entry(
 }
 
 /// The shape of a tab.
-fn pill() -> Div {
+pub(super) fn pill() -> Div {
     div()
         .h(px(26.))
         .flex_none()
@@ -305,7 +305,7 @@ impl Workbench {
         &self,
         index: usize,
         tab: &Tab,
-        current: usize,
+        current: Option<usize>,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let title = self.tab_title(tab, index, cx);
@@ -323,8 +323,8 @@ impl Workbench {
             .id(("tab", tab.id))
             .max_w_64()
             .overflow_hidden()
-            .when(index == current, |this| this.bg(cx.theme().muted))
-            .when(index != current, |this| {
+            .when(current == Some(index), |this| this.bg(cx.theme().muted))
+            .when(current != Some(index), |this| {
                 this.text_color(cx.theme().muted_foreground)
             })
             // While its title is typed, a tab is a field and nothing else.
@@ -426,12 +426,26 @@ impl Workbench {
 
     /// The tabs as pills, with the button for a new one.
     pub(super) fn tab_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let current = self.workspace().current;
+        let terminals = self.workspace().tabs.len();
+        let file = (self.overlay == Some(Overlay::File))
+            .then(|| {
+                self.files_here()
+                    .position(|f| Some(f.id) == self.shown_file)
+            })
+            .flatten();
+        let current = file.is_none().then_some(self.workspace().current);
         // A tab that is new or newly chosen is scrolled into view.
-        let current_tab = self.workspace().tabs.get(current).map(|tab| tab.id);
+        let (at, current_tab) = file.map_or_else(
+            || {
+                let at = self.workspace().current;
+                (at, self.workspace().tabs.get(at).map(|tab| tab.id))
+            },
+            |file| (terminals + file, self.shown_file),
+        );
         if self.revealed_tab.replace(current_tab) != current_tab {
-            self.tab_scroll.scroll_to_item(current);
+            self.tab_scroll.scroll_to_item(at);
         }
+        let files = self.files_here().map(|file| self.file_pill(file, cx));
         let tabs = self
             .workspace()
             .tabs
@@ -471,6 +485,7 @@ impl Workbench {
                     .overflow_x_scroll()
                     .track_scroll(&self.tab_scroll)
                     .children(tabs)
+                    .children(files)
                     .children(asleep),
             )
             .child(Self::new_tab_menu(cx))

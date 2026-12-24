@@ -29,6 +29,36 @@ fn label(session: &Session, account: Option<&str>) -> String {
     format!("{} ({}{account}){place}", session.title, session.agent)
 }
 
+// Ported from Orca (https://github.com/stablyai/orca), commit 5958ef38f8c1:
+//   src/shared/quick-open/quick-open-query-target.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+/// `path:line[:column]` in its parts. A compiler prints a colon after it, which gets copied too.
+fn location(query: &str) -> (&str, Option<u32>, Option<u32>) {
+    let number = |text: &str| {
+        let digits = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        digits
+            .then(|| text.parse::<u32>().ok())
+            .flatten()
+            .filter(|&n| n > 0)
+    };
+    let trimmed = query.strip_suffix(':').unwrap_or(query);
+    let Some((rest, last)) = trimmed.rsplit_once(':') else {
+        return (query, None, None);
+    };
+    let Some(last) = number(last) else {
+        return (query, None, None);
+    };
+    let (name, line, column) = match rest.rsplit_once(':') {
+        Some((name, line)) if number(line).is_some() => (name, number(line), Some(last)),
+        _ => (rest, Some(last), None),
+    };
+    // A drive letter is not a name.
+    if name.is_empty() || name.ends_with(':') || (name.len() == 1 && name != ".") {
+        return (query, None, None);
+    }
+    (name, line, column)
+}
+
 /// How many rows are shown at once.
 const ROWS: usize = 14;
 
@@ -70,6 +100,8 @@ pub(super) struct Palette {
     /// What fits the query, best first.
     shown: Vec<(String, Target)>,
     selected: usize,
+    /// The line and column that were asked for with the name of a file.
+    at: (Option<u32>, Option<u32>),
     _events: Subscription,
 }
 
@@ -119,6 +151,7 @@ impl Workbench {
             labels,
             shown: Vec::new(),
             selected: 0,
+            at: (None, None),
             _events: events,
         });
         self.filter(cx);
@@ -230,7 +263,14 @@ impl Workbench {
         let Some(palette) = &mut self.palette else {
             return;
         };
-        let query = palette.input.read(cx).value().trim().to_owned();
+        let mut query = palette.input.read(cx).value().trim().to_owned();
+        palette.at = (None, None);
+        // A file that is named that way is asked for as it is.
+        if palette.kind == Kind::Files && !palette.labels.contains(&query) {
+            let (name, line, column) = location(&query);
+            palette.at = (line, column);
+            name.to_owned().clone_into(&mut query);
+        }
         let mut order = rank(&query, &palette.labels);
         // Sessions are also found by what was said in them, after those found by their title.
         if palette.kind == Kind::Sessions && !query.is_empty() {
@@ -278,10 +318,10 @@ impl Workbench {
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((_, target)) = self
+        let Some((at, (_, target))) = self
             .palette
             .as_ref()
-            .and_then(|p| p.shown.get(p.selected).cloned())
+            .and_then(|p| Some((p.at, p.shown.get(p.selected).cloned()?)))
         else {
             return;
         };
@@ -298,7 +338,7 @@ impl Workbench {
                     self.show_tab(tab, window, cx);
                 }
             }
-            Target::File(path) => self.open_file(&path, None, window, cx),
+            Target::File(path) => self.view_file_at(&path, at.0, at.1, window, cx),
             Target::Agent(launch) => self.start_agent(launch, window, cx),
             Target::Session { session, account } => {
                 self.resume_session(account.as_deref(), &session, window, cx);
@@ -435,4 +475,19 @@ fn plugin_actions() -> Vec<(String, Target)> {
         }
     }
     listed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::location;
+
+    #[test]
+    fn a_line_and_a_column_are_taken_from_what_is_asked() {
+        assert_eq!(location("src/a.rs"), ("src/a.rs", None, None));
+        assert_eq!(location("src/a.rs:12"), ("src/a.rs", Some(12), None));
+        assert_eq!(location("src/a.rs:12:3:"), ("src/a.rs", Some(12), Some(3)));
+        for as_it_is in ["a.rs:0", "a.rs:x", ":3", "C:3", "a::3"] {
+            assert_eq!(location(as_it_is), (as_it_is, None, None));
+        }
+    }
 }

@@ -2,55 +2,56 @@
 //   src/renderer/src/components/terminal/workbench/TerminalWorkspaceDialogs.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! Asking before the window goes with changes of a file that are not saved.
+//! Asking before the window goes with changes of files that are not saved, one file after the other.
 
 use gpui_kit::*;
 
+use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::removal::file_name;
-use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 
 impl Workbench {
     /// Whether the window may go at once, as the compositor or the title bar asks. When not, the user is asked.
     pub(super) fn may_close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.unsaved_file(cx).is_none() {
+        if self.unsaved_files(cx).is_empty() {
             return true;
         }
         self.ask_unsaved(Vec::new(), window, cx);
         false
     }
 
-    /// Ask to save the file, to discard its changes or to stay. Unless the user stays, `panes` are closed and the
-    /// window goes.
+    /// Ask to save a file, to discard its changes or to stay, and so on through all of them. Unless the user stays,
+    /// `panes` are closed and the window goes.
     pub(super) fn ask_unsaved(
         &mut self,
         panes: Vec<Id>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(path) = self.unsaved_file(cx) else {
+        let Some(file) = self.files.iter().find(|file| file.unsaved(cx)) else {
             return;
         };
+        let (id, path) = (file.id, file.path.clone());
         let said = trf(
             "“{}” has unsaved changes. Do you want to save before closing?",
-            &[&file_name(path)],
+            &[&file_name(&path)],
         );
         let discard = Choice::new("discard", "Don't Save", true, {
             let panes = panes.clone();
             move |this, window, cx| {
-                this.file = None;
-                this.end_window(&panes, window, cx);
+                this.drop_files(|file| file.id == id, cx);
+                this.ask_or_end(panes.clone(), window, cx);
             }
         });
         let save = Choice::new("save", "Save", false, move |this, window, cx| {
             // Not formatted: the window does not wait for that.
-            if this.write_file(cx) {
-                this.end_window(&panes, window, cx);
+            if this.write_file(id, cx) {
+                this.ask_or_end(panes.clone(), window, cx);
             } else {
                 // Why it could not be saved is said beside the file.
-                this.show_editor(window, cx);
+                this.show_file_tab(id, window, cx);
             }
         });
         let ticket = self.next_id();
@@ -64,16 +65,15 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    pub(super) fn show_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.overlay = Some(Overlay::File);
-        self.cleanup = None;
-        self.focus_active(window, cx);
-    }
-
-    fn end_window(&mut self, panes: &[Id], window: &mut Window, cx: &mut Context<Self>) {
-        for &pane in panes {
-            self.close_pane(pane, window, cx);
+    /// Ask about the next file, or close the window when none is left.
+    fn ask_or_end(&mut self, panes: Vec<Id>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.unsaved_files(cx).is_empty() {
+            for pane in panes {
+                self.close_pane(pane, window, cx);
+            }
+            window.remove_window();
+        } else {
+            self.ask_unsaved(panes, window, cx);
         }
-        window.remove_window();
     }
 }

@@ -10,9 +10,9 @@ use gpui_kit::*;
 use orcxide_core::{Discard, discard, discard_plan};
 
 use crate::i18n::{tr, trf};
+use crate::workbench::Workbench;
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
 use crate::workbench::removal::file_name;
-use crate::workbench::{Overlay, Workbench};
 
 impl Workbench {
     /// Find what discarding the changes of `only`, or of every file, would lose, and ask with that named.
@@ -66,14 +66,13 @@ impl Workbench {
         let mut lines = listed("Uncommitted changes that will be lost: {}", &plan.restored);
         let deleted: Vec<String> = plan.added.iter().chain(&plan.untracked).cloned().collect();
         lines.extend(listed("Files that will be deleted: {}", &deleted));
-        if let Some(file) = self
-            .unsaved_file(cx)
-            .filter(|file| plan.paths().any(|path| plan.top.join(path) == *file))
-        {
-            lines.push(Line::Warning(trf(
-                "Unsaved changes of {} will be lost",
-                &[&file_name(file)],
-            )));
+        for file in self.unsaved_files(cx) {
+            if plan.paths().any(|path| plan.top.join(path) == file) {
+                lines.push(Line::Warning(trf(
+                    "Unsaved changes of {} will be lost",
+                    &[&file_name(&file)],
+                )));
+            }
         }
         if !plan.kept.is_empty() {
             lines.push(Line::Text(trf(
@@ -111,22 +110,21 @@ impl Workbench {
         .detach();
     }
 
-    /// The editor shows what is on disk now, or nothing when its file is gone.
+    /// The editors show what is on disk now, and those whose file is gone are closed.
     fn follow_discard(&mut self, plan: &Discard, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = self.file.as_ref().map(|file| file.path.clone()) else {
-            return;
-        };
-        if !plan.paths().any(|path| plan.top.join(path) == open) {
-            return;
-        }
-        if open.symlink_metadata().is_ok() {
-            self.reload_file(window, cx);
-        } else {
-            self.file = None;
-            if self.overlay == Some(Overlay::File) {
-                self.overlay = None;
+        let discarded: Vec<_> = self
+            .files
+            .iter()
+            .filter(|file| plan.paths().any(|path| plan.top.join(path) == file.path))
+            .map(|file| (file.id, file.path.symlink_metadata().is_ok()))
+            .collect();
+        for (id, there) in discarded {
+            if there {
+                self.reload_file(id, window, cx);
+            } else {
+                self.drop_files(|file| file.id == id, cx);
             }
-            self.focus_active(window, cx);
         }
+        self.focus_active(window, cx);
     }
 }

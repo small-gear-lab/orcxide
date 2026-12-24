@@ -1,4 +1,5 @@
-//! One file in the window: an editor for text, and a way to look at Markdown, notebooks, images and blame.
+//! A file in the window: an editor for text, and a way to look at Markdown, notebooks, images and blame. Which files
+//! are open is in `file_tabs`.
 
 mod aids;
 mod table;
@@ -19,6 +20,7 @@ use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
+use crate::layout::Id;
 
 /// The largest file that is edited, in bytes.
 const LARGEST: u64 = 2 * 1024 * 1024;
@@ -56,6 +58,12 @@ enum Look {
 }
 
 pub(super) struct FileView {
+    /// Its tab.
+    pub(super) id: Id,
+    /// The workspace among whose tabs it is.
+    pub(super) workspace: Option<PathBuf>,
+    /// Gives its tab to the next file that is only looked at.
+    pub(super) preview: bool,
     pub(super) path: PathBuf,
     content: Content,
     look: Look,
@@ -178,18 +186,23 @@ fn blame(path: &Path) -> String {
     }
 }
 
+impl FileView {
+    /// Whether it has changes that are not on disk.
+    pub(super) fn unsaved(&self, cx: &App) -> bool {
+        matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
+    }
+}
+
 impl Workbench {
-    /// Whether the file that is open has changes that are not on disk.
-    fn unsaved(&self, cx: &App) -> bool {
-        self.file.as_ref().is_some_and(|file| {
-            matches!(&file.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
-        })
+    /// The file that was shown last, when its tab is of the workspace that is shown.
+    pub(super) fn file(&self) -> Option<&FileView> {
+        self.files_here()
+            .find(|file| Some(file.id) == self.shown_file)
     }
 
-    /// The file whose changes are not on disk.
-    pub(super) fn unsaved_file(&self, cx: &App) -> Option<&Path> {
-        let file = self.file.as_ref()?;
-        self.unsaved(cx).then_some(file.path.as_path())
+    pub(super) fn file_mut(&mut self) -> Option<&mut FileView> {
+        let id = self.file()?.id;
+        self.files.iter_mut().find(|file| file.id == id)
     }
 
     /// Take what the command line asks of this window from `listener`.
@@ -199,27 +212,14 @@ impl Workbench {
 
     pub(super) fn open_asked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = self.requests.as_ref().map(requests::take);
-        if let Some(file) = asked.and_then(|mut files| files.pop()) {
-            self.view_file(&file, window, cx);
+        let asked = asked.unwrap_or_default();
+        for file in &asked {
+            self.view_file(file, window, cx);
+        }
+        if !asked.is_empty() {
             window.activate_window();
             cx.notify();
         }
-    }
-
-    pub(super) fn view_file(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = self.file.as_ref().is_some_and(|file| file.path == path);
-        if !shown && self.unsaved(cx) {
-            // Nothing that was typed is thrown away without being asked for.
-            if let Some(file) = &mut self.file {
-                file.said = Some(tr("Save or reload this file first").into());
-            }
-        } else if !shown || !self.unsaved(cx) {
-            self.file = Some(Self::load(path.to_owned(), window, cx));
-        }
-        self.overlay = Some(Overlay::File);
-        self.cleanup = None;
-        self.check_file(cx);
-        self.focus_active(window, cx);
     }
 
     /// Show a file with the cursor on a line of it, both counted from 1.
@@ -235,8 +235,7 @@ impl Workbench {
         let Some(line) = line else {
             return;
         };
-        // Another file with unsaved changes stays where it is.
-        let Some(file) = self.file.as_mut().filter(|file| file.path == path) else {
+        let Some(file) = self.file_mut().filter(|file| file.path == path) else {
             return;
         };
         let Content::Text { editor, .. } = &file.content else {
@@ -253,7 +252,7 @@ impl Workbench {
     /// The line and column of the cursor of the file that is open, counted from 1.
     #[cfg(test)]
     pub(super) fn cursor_in_file(&self, cx: &App) -> Option<(PathBuf, u32, u32)> {
-        let file = self.file.as_ref()?;
+        let file = self.file()?;
         let Content::Text { editor, .. } = &file.content else {
             return None;
         };
@@ -261,7 +260,13 @@ impl Workbench {
         Some((file.path.clone(), at.line + 1, at.character + 1))
     }
 
-    fn load(path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> FileView {
+    /// Read the file for a tab of the workspace that is shown.
+    pub(super) fn load(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> FileView {
         let kind = kind(&path);
         let content = if is_image(&kind) {
             Content::Image
@@ -286,6 +291,9 @@ impl Workbench {
             }
         };
         FileView {
+            id: self.next_id(),
+            workspace: self.workspace().path.clone(),
+            preview: false,
             path,
             content,
             look: Look::Source,
@@ -301,7 +309,7 @@ impl Workbench {
 
     /// Check the JSON again when its text changed.
     pub(super) fn check_file(&mut self, cx: &mut Context<Self>) {
-        let Some(file) = &mut self.file else {
+        let Some(file) = self.file_mut() else {
             return;
         };
         let Content::Text { editor, .. } = &file.content else {
@@ -330,7 +338,7 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(file) = this.file.as_mut().filter(|file| file.path == path) {
+                if let Some(file) = this.files.iter_mut().find(|file| file.path == path) {
                     if what == What::Diagram {
                         // The text stays, to be edited beside its picture.
                         file.diagram = Some(made);
@@ -368,7 +376,10 @@ impl Workbench {
         if held.control || held.alt || held.platform || self.overlay != Some(Overlay::File) {
             return;
         }
-        let Some(file) = &mut self.file else {
+        let Some(id) = self.file().map(|file| file.id) else {
+            return;
+        };
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;
         };
         let (Content::Text { editor, .. }, Look::Source) = (&file.content, file.look) else {
@@ -409,7 +420,7 @@ impl Workbench {
     }
 
     pub(super) fn focus_file(&self, window: &mut Window, cx: &mut Context<Self>) {
-        match &self.file {
+        match self.file() {
             Some(FileView {
                 content: Content::Text { editor, .. },
                 look: Look::Source,
@@ -419,44 +430,84 @@ impl Workbench {
         }
     }
 
-    pub(super) fn reload_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(path) = self.file.as_ref().map(|f| f.path.clone()) {
-            self.file = Some(Self::load(path, window, cx));
-            self.focus_active(window, cx);
+    /// Read the file of a tab again, throwing away what was typed there.
+    pub(super) fn reload_file(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.files.iter().position(|file| file.id == id) else {
+            return;
+        };
+        let path = self.files[at].path.clone();
+        let read = self.load(path, window, cx);
+        let old = &mut self.files[at];
+        *old = FileView {
+            id,
+            workspace: old.workspace.take(),
+            preview: old.preview,
+            ..read
+        };
+        self.focus_active(window, cx);
+    }
+
+    /// Read a file again that has nothing typed in it and is not on disk as it was read.
+    pub(super) fn refresh_file(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter().find(|file| file.id == id) else {
+            return;
+        };
+        let stale = match &file.content {
+            Content::Text { disk, .. } => {
+                !file.unsaved(cx)
+                    && read_text(&file.path)
+                        .map(|now| now.replace("\r\n", "\n"))
+                        .as_ref()
+                        != Ok(disk)
+            }
+            // Why it could not be shown may no longer hold.
+            Content::Other(_) => What::of(&kind(&file.path)).is_none(),
+            Content::Image | Content::Pages(_) => false,
+        };
+        if stale {
+            self.reload_file(id, window, cx);
         }
     }
 
     pub(super) fn save_file(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.write_file(cx) {
-            self.format_file(window, cx);
+        if let Some(id) = self.file().map(|file| file.id)
+            && self.write_file(id, cx)
+        {
+            self.format_file(id, window, cx);
         }
     }
 
     /// Called every second: save what has not changed since the last call. The formatter is left to an asked for
     /// save, as reading its work back would move the cursor under the typing.
     pub(super) fn save_when_quiet(&mut self, cx: &mut Context<Self>) {
-        if !self.autosave || !self.unsaved(cx) {
+        if !self.autosave {
             return;
         }
-        let Some(file) = &mut self.file else {
-            return;
-        };
-        let Content::Text { editor, .. } = &file.content else {
-            return;
-        };
-        let text = editor.read(cx).value().to_string();
-        let quiet = file.seen == text;
-        file.seen.clone_from(&text);
-        // A save that failed is not tried again for the same text.
-        if quiet && file.tried != text {
-            file.tried = text;
-            self.write_file(cx);
+        let mut quiet_ones = Vec::new();
+        for file in &mut self.files {
+            if !file.unsaved(cx) {
+                continue;
+            }
+            let Content::Text { editor, .. } = &file.content else {
+                continue;
+            };
+            let text = editor.read(cx).value().to_string();
+            let quiet = file.seen == text;
+            file.seen.clone_from(&text);
+            // A save that failed is not tried again for the same text.
+            if quiet && file.tried != text {
+                file.tried = text;
+                quiet_ones.push(file.id);
+            }
+        }
+        for id in quiet_ones {
+            self.write_file(id, cx);
         }
     }
 
-    /// Write the text to the file, and say whether that was done.
-    pub(super) fn write_file(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(file) = &mut self.file else {
+    /// Write the text of a tab to its file, and say whether that was done.
+    pub(super) fn write_file(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return false;
         };
         let Content::Text { editor, disk, crlf } = &mut file.content else {
@@ -482,6 +533,8 @@ impl Workbench {
             return false;
         }
         *disk = text;
+        // A file that was changed is more than looked at.
+        file.preview = false;
         file.said = Some(tr("Saved").into());
         cx.notify();
         true
@@ -495,8 +548,13 @@ impl Workbench {
     }
 
     /// Run the formatter of the user for this kind of file, and read what it made of it.
-    fn format_file(&self, window: &Window, cx: &Context<Self>) {
-        let Some(path) = self.file.as_ref().map(|f| f.path.clone()) else {
+    fn format_file(&self, id: Id, window: &Window, cx: &Context<Self>) {
+        let Some(path) = self
+            .files
+            .iter()
+            .find(|file| file.id == id)
+            .map(|file| file.path.clone())
+        else {
             return;
         };
         let Some((program, arguments)) = self
@@ -523,11 +581,12 @@ impl Workbench {
             let done: Result<(), io::Error> = formatting.await.map_err(io::Error::other);
             let _ = this.update_in(cx, |this, window, cx| {
                 // What was typed while it ran stays.
-                if this.file.as_ref().is_none_or(|f| f.path != path) || this.unsaved(cx) {
+                let kept = |file: &FileView| file.id == id && !file.unsaved(cx);
+                if !this.files.iter().any(kept) {
                     return;
                 }
-                this.reload_file(window, cx);
-                if let Some(file) = &mut this.file {
+                this.reload_file(id, window, cx);
+                if let Some(file) = this.files.iter_mut().find(|file| file.id == id) {
                     file.said = Some(match done {
                         Ok(()) => tr("Saved and formatted").into(),
                         Err(error) => trf("Saved; {}: {}", &[&program, &error.to_string()]).into(),
@@ -540,7 +599,7 @@ impl Workbench {
     }
 
     fn look_at(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(file) = &mut self.file {
+        if let Some(file) = self.file_mut() {
             if look == Look::Blame {
                 file.blame = blame(&file.path).into();
             }
@@ -554,7 +613,12 @@ impl Workbench {
     }
 
     fn file_body(file: &FileView, cx: &Context<Self>) -> AnyElement {
-        let scrolled = || div().id("file-body").size_full().overflow_scroll();
+        let scrolled = || {
+            div()
+                .id(("file-body", file.id))
+                .size_full()
+                .overflow_scroll()
+        };
         match (&file.content, file.look) {
             (Content::Image, _) => scrolled()
                 .child(img(file.path.clone()).max_w_full())
@@ -593,10 +657,10 @@ impl Workbench {
                             .child(table::view(&text, '\t'))
                             .into_any_element();
                     }
-                    "html" | "htm" => TextView::html("preview", text),
-                    "ipynb" => TextView::markdown("preview", notebook(&text)),
+                    "html" | "htm" => TextView::html(("preview", file.id), text),
+                    "ipynb" => TextView::markdown(("preview", file.id), notebook(&text)),
                     "mmd" | "mermaid" => return Self::diagram(file),
-                    _ => TextView::markdown("preview", text),
+                    _ => TextView::markdown(("preview", file.id), text),
                 };
                 scrolled().child(shown).into_any_element()
             }
@@ -650,7 +714,10 @@ impl Workbench {
 
     /// The picture of a diagram as it was saved last.
     fn diagram(file: &FileView) -> AnyElement {
-        let shown = div().id("file-body").size_full().overflow_scroll();
+        let shown = div()
+            .id(("file-body", file.id))
+            .size_full()
+            .overflow_scroll();
         match &file.diagram {
             None => shown.child(tr("Making the pages…")),
             Some(Err(why)) => shown.child(why.clone()),
@@ -674,9 +741,10 @@ impl Workbench {
     }
 
     pub(super) fn file_view(&self, cx: &Context<Self>) -> AnyElement {
-        let Some(file) = &self.file else {
+        let Some(file) = self.file() else {
             return div().into_any_element();
         };
+        let id = file.id;
         let text = matches!(file.content, Content::Text { .. });
         let preview = text && has_preview(&kind(&file.path));
         let path = file.path.clone();
@@ -691,7 +759,7 @@ impl Workbench {
                     .child(format!(
                         "{}{}",
                         self.shown_path(&file.path),
-                        if self.unsaved(cx) { " •" } else { "" }
+                        if file.unsaved(cx) { " •" } else { "" }
                     )),
             )
             .children(text.then(|| Self::look_button(Look::Source, tr("Source"), file.look, cx)))
@@ -700,11 +768,9 @@ impl Workbench {
             )
             .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
             .child(
-                div()
-                    .id("reload")
-                    .px_2()
-                    .child(tr("Reload"))
-                    .on_click(cx.listener(|this, _, window, cx| this.reload_file(window, cx))),
+                div().id("reload").px_2().child(tr("Reload")).on_click(
+                    cx.listener(move |this, _, window, cx| this.reload_file(id, window, cx)),
+                ),
             )
             .child(
                 div()

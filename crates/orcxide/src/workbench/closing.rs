@@ -81,7 +81,7 @@ impl Workbench {
             .flat_map(|w| &w.tabs)
             .flat_map(|tab| tab.layout.panes())
             .all(|pane| panes.contains(&pane));
-        if last && self.unsaved_file(cx).is_some() {
+        if last && !self.unsaved_files(cx).is_empty() {
             self.ask_unsaved(panes.to_vec(), window, cx);
             return;
         }

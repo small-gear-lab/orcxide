@@ -115,11 +115,13 @@ impl Workbench {
             );
         }
         let mut lines = listed("Terminals and agents that will be closed: {}", &terminals);
-        if let Some(file) = self.unsaved_file(cx).filter(|file| file.starts_with(path)) {
-            lines.push(Line::Warning(trf(
-                "Unsaved changes of {} will be lost",
-                &[&file_name(file)],
-            )));
+        for file in self.unsaved_files(cx) {
+            if file.starts_with(path) {
+                lines.push(Line::Warning(trf(
+                    "Unsaved changes of {} will be lost",
+                    &[&file_name(&file)],
+                )));
+            }
         }
         lines
     }

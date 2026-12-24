@@ -67,8 +67,8 @@ remembered for each repository, and changed commands are asked about again. YAML
 
 ## D8: jump and quick open
 
-Orca's Ctrl+K and Ctrl+P are keys that shells use, so orcxide asks for Shift too. Until the editor exists (M3), a file
-is opened with `$VISUAL` or `$EDITOR` in a new tab. The ranking is our own few lines; a fuzzy matching library can
+Orca's Ctrl+K and Ctrl+P are keys that shells use, so orcxide asks for Shift too. A file that is found opens in the
+editor of the window (#295; before, in `$VISUAL` or `$EDITOR`). The ranking is our own few lines; a fuzzy matching library can
 replace it if large repositories show that it is needed.
 
 ## D9: agents ask before they act unless told otherwise
@@ -482,3 +482,15 @@ directory or what was said. A row says how long ago the session was (the date an
 that was said; clicking it resumes it. Ctrl+Shift+H keeps the list in the middle, with the same two. The preview is
 kept in the cache of sessions, which is therefore read anew once. Not built from Orca: its grouping by project and
 sort orders, the details of a row with several turns, `repo:` and `path:` in the filter, and deleting a session.
+
+## Files in tabs (#295)
+
+As in Orca, each open file has a tab in the row of the workspace it was opened in, a click in the explorer opens a
+preview that the next one replaces, and what closes a file with unsaved changes asks about one file at a time, where
+Cancel keeps it and all that follow. One file has one tab: opening it from another workspace moves the tab there, so
+that two editors never hold different texts of it. A tab that is shown again reads its file again when nothing was
+typed and the disk has changed.
+
+Other than in Orca, the file tabs come after the terminal tabs and are not dragged among them: terminal tabs are what
+the daemon keeps, and file tabs are of the window only. They are not brought back by the next window, and "Reopen Closed
+Tab" is of terminals. While files are open, closing the last terminal leaves the window.

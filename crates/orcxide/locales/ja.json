@@ -47,6 +47,7 @@
   "Clear the terminal and start a new chat": "ターミナルをクリアして新しいチャットを開始",
   "Close": "閉じる",
   "Close Others": "その他を閉じる",
+  "Close All": "すべて閉じる",
   "Close Pane": "ペインを閉じる",
   "Close the terminals of the repository first": "先にこのリポジトリのターミナルを閉じてください",
   "Codex, an agent": "エージェントの Codex",

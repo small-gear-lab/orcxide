@@ -46,6 +46,7 @@ mod dialog;
 mod diff;
 mod draft;
 mod explorer;
+mod file_tabs;
 mod file_view;
 mod frame;
 mod guide;
@@ -215,8 +216,9 @@ pub struct Workbench {
     external_editor: Vec<String>,
     formatters: BTreeMap<String, Vec<String>>,
     drafts: DraftsConfig,
-    /// The file that is open in the window.
-    file: Option<file_view::FileView>,
+    /// The files that are open in tabs, in the order of the tabs, and the one that was shown last.
+    files: Vec<file_view::FileView>,
+    shown_file: Option<Id>,
     chat: Option<chat::Chat>,
     /// The past sessions, as the sidebar lists them.
     past: Option<past::Past>,
@@ -323,7 +325,8 @@ impl Workbench {
             external_editor: Vec::new(),
             formatters: BTreeMap::new(),
             drafts: DraftsConfig::default(),
-            file: None,
+            files: Vec::new(),
+            shown_file: None,
             chat: None,
             past: None,
             writing: None,
@@ -791,6 +794,8 @@ impl Workbench {
         } else if let Some(view) = self.active_view() {
             let view = view.clone();
             view.update(cx, |view, cx| view.focus(window, cx));
+        } else {
+            self.focus_file(window, cx);
         }
         self.name_window(window, cx);
         self.remember();
@@ -813,10 +818,29 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
+    /// The next or the previous of the tabs: the terminals, then the files.
     fn step_tab(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let workspace = self.workspace();
-        let index = around(workspace.current, step, workspace.tabs.len());
-        self.show_tab(index, window, cx);
+        let terminals = self.workspace().tabs.len();
+        let files: Vec<Id> = self.files_here().map(|file| file.id).collect();
+        let file = (self.overlay == Some(Overlay::File))
+            .then(|| files.iter().position(|&id| Some(id) == self.shown_file))
+            .flatten();
+        let at = file.map_or_else(|| self.workspace().current, |file| terminals + file);
+        let to = around(at, step, terminals + files.len());
+        match to.checked_sub(terminals).and_then(|file| files.get(file)) {
+            Some(&id) => {
+                self.refresh_file(id, window, cx);
+                self.show_file_tab(id, window, cx);
+            }
+            None => self.show_tab(to, window, cx),
+        }
+    }
+
+    /// The file for the middle of the window: the shown one of this workspace, or else its first.
+    fn shown_here(&self) -> Option<Id> {
+        self.file()
+            .or_else(|| self.files_here().next())
+            .map(|file| file.id)
     }
 
     fn split(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
@@ -883,22 +907,30 @@ impl Workbench {
         } else if index < workspace.current || workspace.current == workspace.tabs.len() {
             workspace.current = workspace.current.saturating_sub(1);
         }
+        // Where files are open, their tabs stay.
         if self.workspace().tabs.is_empty()
+            && self.files_here().next().is_none()
             && let Some(other) = self.workspaces.iter().position(|w| !w.tabs.is_empty())
         {
             self.active = other;
         }
-        if self.tab().is_none() {
-            self.remember();
-            if self.unsaved_file(cx).is_none() {
-                window.remove_window();
-            } else {
-                // The program of the last terminal ended by itself: the window stays for the file.
-                self.show_editor(window, cx);
-                self.ask_unsaved(Vec::new(), window, cx);
-            }
-        } else {
+        if self.tab().is_some() {
             self.focus_active(window, cx);
+            return;
+        }
+        self.remember();
+        let terminals = self.workspaces.iter().any(|w| !w.tabs.is_empty());
+        if !terminals && !self.unsaved_files(cx).is_empty() {
+            // The program of the last terminal ended by itself: the window stays for the files.
+            self.ask_unsaved(Vec::new(), window, cx);
+        } else if let Some(id) = self.shown_here() {
+            self.show_file_tab(id, window, cx);
+        } else if let Some(file) = self.files.first() {
+            let (id, workspace) = (file.id, file.workspace.clone());
+            self.active = self.workspace_of(workspace);
+            self.show_file_tab(id, window, cx);
+        } else {
+            window.remove_window();
         }
     }
 
@@ -1058,9 +1090,13 @@ impl Workbench {
             Some(Overlay::Automations) => self.automations_view(cx),
             Some(Overlay::Browser) => self.browser_view(cx),
             Some(Overlay::Panel) => self.panel_view(cx),
-            Some(Overlay::File) => self.file_view(cx),
+            Some(Overlay::File) if self.file().is_some() => self.file_view(cx),
+            // Without terminals, the file that is left.
+            None if terminals.is_none() => self.file_view(cx),
             // The guide is a dialog over the terminals.
-            Some(Overlay::Guide) | None => div().size_full().children(terminals).into_any_element(),
+            Some(Overlay::Guide | Overlay::File) | None => {
+                div().size_full().children(terminals).into_any_element()
+            }
         }
     }
 }
@@ -1118,7 +1154,12 @@ impl Render for Workbench {
                 root.key_context(CONTEXT)
             })
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
-                if let Some(tab) = this.tab() {
+                // Over a file, it is the tab of the file that is closed.
+                if this.overlay == Some(Overlay::File)
+                    && let Some(id) = this.file().map(|file| file.id)
+                {
+                    this.close_files(vec![id], window, cx);
+                } else if let Some(tab) = this.tab() {
                     this.request_close(vec![tab.active], window, cx);
                 }
             }))

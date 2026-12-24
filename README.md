@@ -373,11 +373,17 @@ recipes = { commit = "Write a commit message in Japanese for the change below." 
 # repositories."/home/me/project".pull_request = "…"
 ```
 
-Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in `$EDITOR` at its line.
+Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in the editor of the window at
+its line.
 
 Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file in the
 window: text in an editor (Ctrl+S saves, Ctrl+F searches), images as images, and Markdown, HTML and notebooks also as a
-preview; Blame shows who wrote each line. A formatter runs on each save when one is set for the extension:
+preview; Blame shows who wrote each line.
+
+Each file has a tab beside those of the terminals, with • while it has changes that are not saved. A click in the tree
+opens a preview, whose tab (in italics) the next preview takes over; typing into it or a double click keeps it. Closing
+a tab (×, Ctrl+Shift+W, or its menu: Close, Close Others, Close All) asks first when there are unsaved changes, and so
+does closing the window, one file after the other. A formatter runs on each save when one is set for the extension:
 
 ```toml
 [formatters]
@@ -393,7 +399,8 @@ external_editor = ["code"]
 ## Jump and open
 
 Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
-Ctrl+Shift+P finds a file of the workspace and opens it with `$VISUAL` or `$EDITOR` in a new tab.
+Ctrl+Shift+P finds a file of the workspace and opens it in the editor of the window; `name:line` or
+`name:line:column` puts the cursor there. "Open in $EDITOR" over a file opens it in a terminal tab instead.
 
 ## Managed configuration
 

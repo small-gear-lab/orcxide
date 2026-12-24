@@ -21,7 +21,7 @@ use super::{Row, Workbench};
 use crate::i18n::{tr, trf};
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
 use crate::workbench::removal::file_name;
-use crate::workbench::{Overlay, side::Side};
+use crate::workbench::side::Side;
 
 pub(super) const CONTEXT: &str = "Explorer";
 const MENU: &str = "ExplorerMenu";
@@ -466,16 +466,16 @@ impl Workbench {
                     .into_iter()
                     .map(|path| moved(&path, &from, &to).unwrap_or(path))
                     .collect();
-                // The editor goes with its file, and keeps what was typed.
+                // The editors go with their files, and keep what was typed.
                 let (old, new) = (this.explorer.root.join(&from), this.explorer.root.join(&to));
-                if let Some(file) = &mut this.file
-                    && let Ok(rest) = file.path.strip_prefix(&old)
-                {
-                    file.path = if rest.as_os_str().is_empty() {
-                        new
-                    } else {
-                        new.join(rest)
-                    };
+                for file in &mut this.files {
+                    if let Ok(rest) = file.path.strip_prefix(&old) {
+                        file.path = if rest.as_os_str().is_empty() {
+                            new.clone()
+                        } else {
+                            new.join(rest)
+                        };
+                    }
                 }
                 this.reveal(&to);
                 this.explorer.selected = Some(to);
@@ -573,11 +573,13 @@ impl Workbench {
                     lines.push(Line::Text(tr("The folder holds no files.").to_owned()));
                 }
                 lines.extend(listed("Files in it that are deleted too: {}", &inside));
-                if let Some(file) = this.unsaved_file(cx).filter(|f| f.starts_with(&full)) {
-                    lines.push(Line::Warning(trf(
-                        "Unsaved changes of {} will be lost",
-                        &[&file_name(file)],
-                    )));
+                for file in this.unsaved_files(cx) {
+                    if file.starts_with(&full) {
+                        lines.push(Line::Warning(trf(
+                            "Unsaved changes of {} will be lost",
+                            &[&file_name(&file)],
+                        )));
+                    }
                 }
                 lines.push(Line::Text(tr("It is moved to the trash.").to_owned()));
                 if let Some(confirmation) =
@@ -664,14 +666,9 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    /// Forget what was at `full`: the editor that had it, and the choice of it.
+    /// Forget what was at `full`: the editors that had it, and the choice of it.
     fn gone(&mut self, full: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        if self.file.as_ref().is_some_and(|f| f.path.starts_with(full)) {
-            self.file = None;
-            if self.overlay == Some(Overlay::File) {
-                self.overlay = None;
-            }
-        }
+        self.drop_files(|file| file.path.starts_with(full), cx);
         self.explorer.selected = None;
         self.explorer.problem = None;
         self.read_tree(window, cx);

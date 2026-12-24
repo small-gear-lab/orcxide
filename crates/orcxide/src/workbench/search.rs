@@ -106,7 +106,7 @@ impl Workbench {
         }) else {
             return;
         };
-        self.open_file(&path, Some(line), window, cx);
+        self.view_file_at(&path, Some(line), None, window, cx);
     }
 
     pub(super) fn search_view(&self, cx: &Context<Self>) -> AnyElement {

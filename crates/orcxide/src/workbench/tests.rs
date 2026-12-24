@@ -799,8 +799,11 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     cx.simulate_keystrokes("ctrl-shift-p");
     cx.run_until_parked();
     cx.simulate_input("ndl");
+    cx.run_until_parked();
     cx.simulate_keystrokes("enter");
-    wait_for(&view, "found-it", cx);
+    cx.run_until_parked();
+    let opened = cx.read_entity(&view, Workbench::cursor_in_file);
+    assert_eq!(opened, Some((root.join("beta/needle.txt"), 1, 1)));
 
     // Down once from the first tab listed is the second; escape leaves everything as it is.
     cx.simulate_keystrokes("ctrl-shift-k");
@@ -1562,7 +1565,9 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.open_hit(0, window, cx));
     });
-    wait_for(&view, "at line 2", cx);
+    cx.run_until_parked();
+    let at = cx.read_entity(&view, Workbench::cursor_in_file);
+    assert_eq!(at, Some((root.join("a"), 2, 1)));
     // The same file is found in the tree and opened from there.
     cx.simulate_keystrokes("ctrl-shift-e");
     cx.run_until_parked();
@@ -1573,12 +1578,13 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     let file = root.join("a");
     let open = |cx: &VisualTestContext| {
         cx.read_entity(&view, |workbench, _| {
-            let open = workbench.file.as_ref().expect("a file");
+            let open = workbench.file().expect("a file");
             (open.path.clone(), open.said.clone())
         })
     };
     assert_eq!(open(cx).0, file);
-    // Typed at the start of the editor, and saved with its key; the formatter then has its say.
+    // The file has its tab, with the cursor where the match put it; what is typed there is saved with its key, and
+    // the formatter then has its say.
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| {
             let format = ["sh", "-c", "echo formatted >> \"$1\"", "format"];
@@ -1589,7 +1595,7 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let written = std::fs::read_to_string(&file).expect("read");
-    assert_eq!(written, "new first\nthe needle\nformatted\n");
+    assert_eq!(written, "first\nnew the needle\nformatted\n");
     // What someone else wrote in the meantime is not overwritten.
     std::fs::write(&file, "theirs\n").expect("write");
     cx.simulate_input("mine ");
@@ -1600,7 +1606,8 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     // With autosave, the text is written once it has stayed the same for a moment.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.reload_file(window, cx);
+            let shown = workbench.file().expect("a file").id;
+            workbench.reload_file(shown, window, cx);
             workbench.set_autosave(true);
         });
     });
@@ -2122,6 +2129,167 @@ fn the_window_stays_over_unsaved_changes_until_told_what_to_do(
     let _ = std::fs::remove_file(&file);
 }
 
+/// The names of the tabs of files, with `*` on the one that is shown, `?` on a preview and `+` on unsaved ones.
+fn file_tabs(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
+    cx.read_entity(view, |workbench, cx| {
+        let over = workbench.overlay == Some(super::Overlay::File);
+        let shown = workbench.file().filter(|_| over).map(|file| file.id);
+        workbench
+            .files_here()
+            .map(|file| {
+                let name = file.path.file_name().expect("a name").to_string_lossy();
+                let mut tab = name.into_owned();
+                for (mark, there) in [
+                    ('*', Some(file.id) == shown),
+                    ('?', file.preview),
+                    ('+', file.unsaved(cx)),
+                ] {
+                    if there {
+                        tab.push(mark);
+                    }
+                }
+                tab
+            })
+            .collect()
+    })
+}
+
+#[gpui_kit::test]
+fn files_are_open_in_tabs_and_closing_one_asks_about_its_changes(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-file-tabs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let [a, b, c] = ["a", "b", "c"].map(|name| {
+        let file = root.join(name);
+        std::fs::write(&file, "one\ntwo\n").expect("written");
+        file
+    });
+    let read = |file: &Path| std::fs::read_to_string(file).expect("read");
+    let (view, cx) = workbench(cx);
+    let open = |file: &Path, preview: bool, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                if preview {
+                    workbench.preview_file(file, window, cx);
+                } else {
+                    workbench.view_file(file, window, cx);
+                }
+            });
+        });
+        cx.run_until_parked();
+    };
+
+    // A preview gives its tab to the next, unless something was typed there.
+    open(&a, true, cx);
+    open(&b, true, cx);
+    assert_eq!(file_tabs(&view, cx), ["b*?"]);
+    cx.simulate_input("new ");
+    open(&c, true, cx);
+    assert_eq!(file_tabs(&view, cx), ["b?+", "c*?"]);
+    // What is opened to stay keeps the preview, and its own tab.
+    open(&c, false, cx);
+    open(&a, false, cx);
+    assert_eq!(file_tabs(&view, cx), ["b?+", "c", "a*"]);
+    // A file that has a tab is shown with what was typed there.
+    open(&b, false, cx);
+    assert_eq!(file_tabs(&view, cx), ["b*+", "c", "a"]);
+    assert_eq!(read(&b), "one\ntwo\n");
+    // The keys of the tabs go over the terminals and the files.
+    cx.simulate_keystrokes("ctrl-pagedown");
+    assert_eq!(file_tabs(&view, cx), ["b+", "c*", "a"]);
+    cx.simulate_keystrokes("ctrl-pagedown ctrl-pagedown");
+    assert_eq!(file_tabs(&view, cx), ["b+", "c", "a"]);
+    cx.simulate_keystrokes("ctrl-pageup ctrl-pageup ctrl-pageup");
+    assert_eq!(file_tabs(&view, cx), ["b*+", "c", "a"]);
+
+    // What changed on disk is read when the tab is shown again.
+    std::fs::write(&c, "theirs\n").expect("written");
+    open(&c, false, cx);
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(read(&c), "theirs\n");
+
+    // Without changes a tab goes at once, and its neighbor is shown.
+    cx.simulate_keystrokes("ctrl-shift-w");
+    assert_eq!(asked(&view, cx), None);
+    assert_eq!(file_tabs(&view, cx), ["b+", "a*"]);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+
+    // With changes it asks, and Cancel keeps it.
+    open(&b, false, cx);
+    cx.simulate_keystrokes("ctrl-shift-w");
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.contains("\u{201c}b\u{201d} has unsaved changes"),
+        "{said:?}"
+    );
+    cx.simulate_keystrokes("enter");
+    assert_eq!(file_tabs(&view, cx), ["b*+", "a"]);
+    cx.simulate_keystrokes("ctrl-shift-w tab enter");
+    cx.run_until_parked();
+    assert_eq!(file_tabs(&view, cx), ["a*"]);
+    assert_eq!(read(&b), "one\ntwo\n");
+
+    // Closing several asks about each file with changes in turn.
+    cx.simulate_input("new ");
+    open(&b, false, cx);
+    cx.simulate_input("new ");
+    open(&c, false, cx);
+    let all = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let ids = workbench.files_here().map(|file| file.id).collect();
+                workbench.close_files(ids, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    all(cx);
+    // The one without changes went, and the first of the others is asked about.
+    assert_eq!(file_tabs(&view, cx), ["a*+", "b+"]);
+    cx.simulate_keystrokes("tab tab enter");
+    cx.run_until_parked();
+    assert_eq!(read(&a), "new one\ntwo\n");
+    assert_eq!(file_tabs(&view, cx), ["b*+"]);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(file_tabs(&view, cx), ["b*+"]);
+
+    // The last terminal goes and the window stays with the files.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.show_tab(0, window, cx));
+    });
+    cx.simulate_keystrokes("ctrl-shift-w");
+    assert!(asked(&view, cx).expect("asked").contains("unsaved changes"));
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(cx.cx.windows().len(), 0);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn quick_open_opens_a_file_in_the_editor_at_the_line_asked_for(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-quick-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    std::fs::write(root.join("notes"), "one\ntwo\nthree\n").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.simulate_input(&format!("cd {} && echo there", root.display()));
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "there", cx);
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.workspaces[0].path = None));
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    cx.simulate_input("notes:3:2");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let at = cx.read_entity(&view, Workbench::cursor_in_file);
+    assert_eq!(at, Some((root.join("notes"), 3, 2)));
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Wait for what a key asked of the file system, which is done aside.
 fn explorer(view: &Entity<Workbench>, cx: &VisualTestContext) -> (Option<String>, Option<String>) {
     cx.run_until_parked();
@@ -2329,7 +2497,7 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
         (Some("old\n"), None)
     );
     cx.read_entity(&view, |workbench, _| {
-        assert!(workbench.file.is_none() && workbench.diff.files.is_empty());
+        assert!(workbench.files.is_empty() && workbench.diff.files.is_empty());
     });
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -177,6 +177,28 @@ impl Workbench {
         .detach();
     }
 
+    /// A file that is pressed once is looked at, one that is pressed twice stays open.
+    fn press_row(
+        &mut self,
+        index: usize,
+        times: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = self.explorer.rows().into_iter().nth(index);
+        match file.filter(|row| !row.directory) {
+            Some(row) => {
+                let path = self.explorer.root.join(row.path);
+                if times > 1 {
+                    self.keep_file(&path, cx);
+                } else if path.is_file() {
+                    self.preview_file(&path, window, cx);
+                }
+            }
+            None => self.choose_row(index, window, cx),
+        }
+    }
+
     /// Fold or unfold a directory, or open a file.
     pub(super) fn choose_row(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(row) = self.explorer.rows().into_iter().nth(index) else {
@@ -265,9 +287,9 @@ impl Workbench {
                     }))
                     .on_click(cx.listener({
                         let path = path.clone();
-                        move |this, _, window, cx| {
+                        move |this, event: &ClickEvent, window, cx| {
                             this.select(path.clone(), cx);
-                            this.choose_row(index, window, cx);
+                            this.press_row(index, event.click_count(), window, cx);
                             // The keys act on what was pressed.
                             this.focus_explorer(window, cx);
                         }

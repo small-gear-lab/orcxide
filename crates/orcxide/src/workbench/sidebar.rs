@@ -12,11 +12,11 @@ use gpui_kit::*;
 use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, Step, environment};
 use orcxide_terminal::SpawnOptions;
 
+use super::Workbench;
 use super::details::{Sort, arrange, name_of};
 use super::dialog::button;
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
-use super::{Overlay, Workbench};
 use crate::backend::Change;
 use crate::launch::Launch;
 
@@ -906,15 +906,16 @@ impl Workbench {
             self.close_pane(pane, window, cx);
         }
         self.workspaces.remove(at);
-        // A file of it that was open is gone with it.
-        if self.file.as_ref().is_some_and(|f| f.path.starts_with(path)) {
-            self.file = None;
-            if self.overlay == Some(Overlay::File) {
-                self.overlay = None;
-            }
-        }
         if self.active > at {
             self.active -= 1;
+        }
+        // The files of it that were open are gone with it. Another file that had its tab there moves here.
+        self.drop_files(|file| file.path.starts_with(path), cx);
+        let here = self.workspace().path.clone();
+        for file in &mut self.files {
+            if file.workspace.as_deref() == Some(path) {
+                file.workspace.clone_from(&here);
+            }
         }
         self.focus_active(window, cx);
     }
