@@ -5109,3 +5109,63 @@ fn a_change_of_the_memory_is_listed_and_undone_once_agreed(cx: &mut TestAppConte
     assert!(said.contains("history of the changes"), "{said}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The login and the answers are invented, and `curl` is a script that gives them.
+#[gpui_kit::test]
+fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-rates-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("claude")).expect("directory");
+    std::fs::write(
+        root.join("claude/.credentials.json"),
+        r#"{"claudeAiOauth":{"accessToken":"stand-in"}}"#,
+    )
+    .expect("write");
+    let script = root.join("curl.sh");
+    std::fs::write(
+        &script,
+        "cat >/dev/null\nprintf '%s\\n200 ' '{\"five_hour\":{\"utilization\":42},\"seven_day\":{\"utilization\":7}}'\n",
+    )
+    .expect("write");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1200.), px(800.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.set_usage_source(super::UsageSource {
+                curl: vec!["sh".to_owned(), script.display().to_string()],
+                codex: Vec::new(),
+                claude_installed: true,
+                codex_installed: false,
+            });
+            workbench.poll_usage_limits(window, cx);
+        });
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.run_until_parked();
+        if cx.read_entity(&view, |workbench, _| workbench.used_of_claude()) == [42, 7] {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "no answer: {:?}",
+            cx.read_entity(&view, |workbench, _| workbench.claude_reading())
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-codex").is_none());
+    click_selector("usage-claude", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-card").is_some());
+    click_selector("usage-display", cx);
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.percentage(), crate::config::Percentage::Remaining);
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-card").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -1,0 +1,453 @@
+//! The usage limits of the accounts: when they are asked for, and what was answered.
+//!
+//! The times and the rules of the status bar are those of Orca (<https://github.com/stablyai/orca>), commit f1b336028,
+//! `src/main/rate-limits/service/service-poll-scheduler.ts`, `service-fetch-policy.ts` and, in
+//! `src/renderer/src/components/status-bar/`, `composition/status-bar-usage-sections.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+mod view;
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use gpui_kit::*;
+use orcxide_core::rate_limits::{
+    FRESH_FOR, Failure, POLL_EVERY, Reading, Status, claude, codex, wait_after,
+};
+use orcxide_core::{Limit, find_command};
+
+use super::Workbench;
+use crate::config::UsageConfig;
+
+/// Who the figures are about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Provider {
+    Claude,
+    Codex,
+}
+
+impl Provider {
+    pub(super) const ALL: [Self; 2] = [Self::Claude, Self::Codex];
+
+    pub(super) const fn id(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+        }
+    }
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Claude => "Claude",
+            Self::Codex => "Codex",
+        }
+    }
+}
+
+/// What the figures are asked with. A window without it asks nothing.
+#[derive(Debug, Clone)]
+pub struct Source {
+    pub curl: Vec<String>,
+    pub codex: Vec<String>,
+    /// The agents that are installed: only theirs are shown.
+    pub claude_installed: bool,
+    pub codex_installed: bool,
+}
+
+impl Source {
+    /// The programs of the system.
+    pub fn system(path: &OsString) -> Self {
+        Self {
+            curl: vec!["curl".to_owned()],
+            codex: vec!["codex".to_owned()],
+            claude_installed: find_command("claude", path).is_some(),
+            codex_installed: find_command("codex", path).is_some(),
+        }
+    }
+}
+
+/// An account: the usual one without a name.
+type Key = (Provider, Option<String>);
+
+#[derive(Debug, Default)]
+pub(super) struct Account {
+    pub(super) reading: Option<Reading>,
+    /// When it was last asked.
+    asked: Option<u64>,
+    failures: u32,
+    refusals: u32,
+    pub(super) asking: bool,
+}
+
+impl Account {
+    /// Whether it is to be asked by itself now.
+    fn due(&self, now: u64) -> bool {
+        if self.asking {
+            return false;
+        }
+        let Some(asked) = self.asked else {
+            return true;
+        };
+        let reading = self.reading.as_ref();
+        if reading.and_then(|r| r.retry_at).is_some_and(|at| at > now) {
+            return false;
+        }
+        let failed = reading.is_some_and(|r| r.status == Status::Error);
+        let wait = if failed {
+            wait_after(self.failures)
+        } else {
+            POLL_EVERY
+        };
+        now.saturating_sub(asked) >= wait
+    }
+
+    fn take(&mut self, fresh: Reading, now: u64) {
+        self.asking = false;
+        match fresh.status {
+            Status::Error => self.failures += 1,
+            Status::Ok | Status::Unavailable => self.failures = 0,
+        }
+        self.refusals = if fresh.failure == Some(Failure::RateLimited) {
+            self.refusals + 1
+        } else {
+            0
+        };
+        self.reading = Some(fresh.after(self.reading.as_ref(), now));
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Rates {
+    source: Option<Source>,
+    pub(super) shown: UsageConfig,
+    accounts: BTreeMap<Key, Account>,
+    /// The provider whose details are open.
+    pub(super) open: Option<Provider>,
+}
+
+impl Rates {
+    pub(super) fn account(&self, provider: Provider, name: Option<&str>) -> Option<&Account> {
+        self.accounts.get(&(provider, name.map(str::to_owned)))
+    }
+
+    /// Whether the provider has a place in the status bar. `added` says that there are accounts beside the usual one.
+    pub(super) fn visible(&self, provider: Provider, added: bool) -> bool {
+        let Some(source) = &self.source else {
+            return false;
+        };
+        let (on, installed) = match provider {
+            Provider::Claude => (self.shown.claude, source.claude_installed),
+            Provider::Codex => (self.shown.codex, source.codex_installed),
+        };
+        let reading = self
+            .account(provider, None)
+            .and_then(|a| a.reading.as_ref());
+        on && (added
+            || installed && reading.is_none_or(|r| r.status != Status::Unavailable || r.has_data()))
+    }
+
+    /// What the status line of an agent told: `key` is the agent, with the account after a colon.
+    pub(super) fn told(&mut self, key: &str, limits: &[Limit], now: u64) {
+        let (agent, name) = key
+            .split_once(':')
+            .map_or((key, None), |(agent, name)| (agent, Some(name.to_owned())));
+        if agent != Provider::Claude.id() || self.source.is_none() {
+            return;
+        }
+        let account = self.accounts.entry((Provider::Claude, name)).or_default();
+        let mut reading = account.reading.clone().unwrap_or_default();
+        reading.take_told(limits, now);
+        if reading.has_data() {
+            account.reading = Some(reading);
+        }
+    }
+}
+
+pub(super) fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// The windows that the status bar has a number for: none that a spent one will outlast.
+pub(super) fn in_status_bar(reading: &Reading, now: u64) -> Vec<(Span, Limit)> {
+    let has_plan = reading.session.is_some() || reading.weekly.is_some();
+    let spent = |limit: &Limit| {
+        limit.used_percent.round() >= 100.0 && limit.resets.is_none_or(|at| at > now)
+    };
+    // Whether `window` starts again while `blocking` still keeps everything waiting.
+    let lapses_by = |window: &Limit, blocking: &Limit| match (window.resets, blocking.resets) {
+        (Some(at), Some(until)) => at <= until,
+        _ => window.minutes <= blocking.minutes,
+    };
+    let overage = reading
+        .extra
+        .as_ref()
+        .is_some_and(|e| e.enabled && e.balance.is_none_or(|b| b > 0.0));
+    let blocking = [&reading.session, &reading.weekly, &reading.monthly]
+        .into_iter()
+        .flatten()
+        .filter(|limit| !overage && spent(limit))
+        .fold(None::<&Limit>, |last, limit| match last {
+            Some(last) if lapses_by(limit, last) => Some(last),
+            _ => Some(limit),
+        });
+    // A month is shown where there is nothing shorter, or where it is what blocks.
+    let monthly = reading
+        .monthly
+        .filter(|month| !has_plan || blocking == Some(month));
+    [
+        (Span::Session, reading.session),
+        (Span::Weekly, reading.weekly),
+        (Span::Fable, reading.fable),
+        (Span::Monthly, monthly),
+    ]
+    .into_iter()
+    .filter_map(|(kind, limit)| Some((kind, limit?)))
+    .filter(|(_, limit)| blocking.is_none_or(|b| limit == b || !lapses_by(limit, b)))
+    .collect()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Span {
+    Session,
+    Weekly,
+    Fable,
+    Monthly,
+}
+
+impl Workbench {
+    /// Where the figures come from; without it nothing is asked.
+    pub fn set_usage_source(&mut self, source: Source) {
+        self.rates.source = Some(source);
+    }
+
+    pub fn set_usage(&mut self, usage: UsageConfig) {
+        if usage.claude_checks != self.rates.shown.claude_checks {
+            // What was answered under the other choice says nothing now.
+            self.rates
+                .accounts
+                .retain(|key, _| key.0 != Provider::Claude);
+        }
+        self.rates.shown = usage;
+    }
+
+    /// The folder of each account of `provider`, the usual one first.
+    fn account_folders(&self, provider: Provider) -> Vec<(Option<String>, PathBuf)> {
+        let usual = self.session_roots.iter().map(|roots| {
+            let folder = match provider {
+                Provider::Claude => &roots.claude,
+                Provider::Codex => &roots.codex,
+            };
+            (None, folder.clone())
+        });
+        let added = self
+            .agents
+            .accounts
+            .iter()
+            .filter(|account| account.agent == provider.id())
+            .map(|account| (Some(account.name.clone()), account.directory.clone()));
+        usual.chain(added).collect()
+    }
+
+    pub(super) fn has_accounts(&self, provider: Provider) -> bool {
+        self.agents
+            .accounts
+            .iter()
+            .any(|account| account.agent == provider.id())
+    }
+
+    /// Ask what is due: of the usual accounts, and of the others while their details are open.
+    pub(super) fn poll_usage_limits(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.rates.source.is_none() {
+            return;
+        }
+        let now = now();
+        for provider in Provider::ALL {
+            let on = match provider {
+                Provider::Claude => self.rates.shown.claude,
+                Provider::Codex => self.rates.shown.codex,
+            };
+            if !on {
+                continue;
+            }
+            for (name, folder) in self.account_folders(provider) {
+                if name.is_some() && self.rates.open != Some(provider) {
+                    continue;
+                }
+                let key = (provider, name);
+                let account = self.rates.accounts.entry(key.clone()).or_default();
+                // Nothing is asked behind the back of a user who looks elsewhere, but the first time.
+                let watched = window.is_window_active() || account.asked.is_none();
+                if watched && account.due(now) {
+                    self.ask_usage(key, folder, window, cx);
+                }
+            }
+        }
+    }
+
+    /// Ask again for the figures of `provider`: of every account when the user wants it, else of the ones that are
+    /// not fresh.
+    pub(super) fn refresh_usage(
+        &mut self,
+        provider: Provider,
+        wanted: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let now = now();
+        for (name, folder) in self.account_folders(provider) {
+            let key = (provider, name);
+            let account = self.rates.accounts.entry(key.clone()).or_default();
+            let stale = account
+                .asked
+                .is_none_or(|at| now.saturating_sub(at) >= FRESH_FOR);
+            if !account.asking && (wanted || stale && account.due(now)) {
+                self.ask_usage(key, folder, window, cx);
+            }
+        }
+    }
+
+    fn ask_usage(&mut self, key: Key, folder: PathBuf, window: &Window, cx: &mut Context<Self>) {
+        let Some(source) = self.rates.source.clone() else {
+            return;
+        };
+        let checks = self.rates.shown.claude_checks;
+        let account = self.rates.accounts.entry(key.clone()).or_default();
+        // Only what the status line tells is shown without the checks.
+        if key.0 == Provider::Claude && !checks {
+            account.asked = Some(now());
+            if !account.reading.as_ref().is_some_and(Reading::has_data) {
+                account.reading = Some(Reading {
+                    status: Status::Unavailable,
+                    failure: Some(Failure::UsageUnavailable),
+                    updated: now(),
+                    ..Reading::default()
+                });
+            }
+            return;
+        }
+        account.asking = true;
+        account.asked = Some(now());
+        let refusals = account.refusals;
+        let provider = key.0;
+        let reading = cx.background_spawn(async move {
+            match provider {
+                Provider::Claude => {
+                    let curl: Vec<&str> = source.curl.iter().map(String::as_str).collect();
+                    let env = |name: &str| std::env::var(name).ok();
+                    claude::read(
+                        &claude::Ask {
+                            directory: &folder,
+                            curl: &curl,
+                            env: &env,
+                            refusals,
+                        },
+                        now(),
+                    )
+                }
+                Provider::Codex => {
+                    let codex: Vec<&str> = source.codex.iter().map(String::as_str).collect();
+                    codex::read(&codex, &folder, now())
+                }
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let fresh = reading.await;
+            let _ = this.update(cx, |this, cx| {
+                this.rates
+                    .accounts
+                    .entry(key)
+                    .or_default()
+                    .take(fresh, now());
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+impl Workbench {
+    /// The percentages of the usual account of Claude that were answered.
+    pub(super) fn used_of_claude(&self) -> Vec<u32> {
+        let account = self.rates.account(Provider::Claude, None);
+        let reading = account.and_then(|a| a.reading.as_ref());
+        reading.map_or_else(Vec::new, |r| {
+            r.windows()
+                .filter_map(|l| format!("{:.0}", l.used_percent).parse().ok())
+                .collect()
+        })
+    }
+
+    pub(super) fn claude_reading(&self) -> String {
+        format!("{:?}", self.rates.account(Provider::Claude, None))
+    }
+
+    pub(super) const fn percentage(&self) -> crate::config::Percentage {
+        self.rates.shown.percentage
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use orcxide_core::Limit;
+    use orcxide_core::rate_limits::{Failure, POLL_EVERY, Reading, Status};
+
+    use super::{Account, Span, in_status_bar};
+
+    fn limit(minutes: u64, used: f64, resets: u64) -> Limit {
+        Limit {
+            minutes,
+            used_percent: used,
+            resets: Some(resets),
+        }
+    }
+
+    #[test]
+    fn a_spent_window_hides_those_that_start_again_before_it() {
+        let reading = Reading {
+            session: Some(limit(300, 20.0, 100)),
+            weekly: Some(limit(10080, 100.0, 500)),
+            fable: Some(limit(10080, 1.0, 900)),
+            monthly: Some(limit(43200, 1.0, 9000)),
+            ..Reading::default()
+        };
+        let kinds: Vec<Span> = in_status_bar(&reading, 0).iter().map(|w| w.0).collect();
+        assert_eq!(kinds, [Span::Weekly, Span::Fable]);
+        let only_month = Reading {
+            monthly: reading.monthly,
+            ..Reading::default()
+        };
+        assert_eq!(in_status_bar(&only_month, 0)[0].0, Span::Monthly);
+    }
+
+    #[test]
+    fn asking_waits_longer_after_each_failure() {
+        let mut account = Account::default();
+        assert!(account.due(0));
+        account.asked = Some(1000);
+        account.take(Reading::default(), 1000);
+        assert!(!account.due(1000 + POLL_EVERY - 1));
+        assert!(account.due(1000 + POLL_EVERY));
+        let failed = Reading {
+            status: Status::Error,
+            ..Reading::default()
+        };
+        account.take(failed.clone(), 1000);
+        assert!(account.due(1030));
+        account.take(failed.clone(), 1000);
+        assert!(!account.due(1030));
+        let limited = Reading {
+            retry_at: Some(9000),
+            failure: Some(Failure::RateLimited),
+            ..failed
+        };
+        account.take(limited, 1000);
+        assert!(!account.due(8999));
+        assert!(account.due(9000));
+    }
+}

@@ -43,6 +43,7 @@ pub struct Config {
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
     pub bots: BotsConfig,
+    pub usage: UsageConfig,
     pub computer: ComputerConfig,
     pub browser: BrowserConfig,
     /// The colors of an enabled plugin, as `plugin/theme`.
@@ -60,6 +61,39 @@ impl Default for BotsConfig {
     fn default() -> Self {
         Self { enabled: true }
     }
+}
+
+/// The usage of the agents' accounts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UsageConfig {
+    /// Show Claude's usage limits in the status bar.
+    pub claude: bool,
+    /// Show Codex's usage limits in the status bar.
+    pub codex: bool,
+    /// Ask Anthropic, with the login of Claude Code, how much of its limits is used.
+    pub claude_checks: bool,
+    pub percentage: Percentage,
+}
+
+impl Default for UsageConfig {
+    fn default() -> Self {
+        Self {
+            claude: true,
+            codex: true,
+            claude_checks: true,
+            percentage: Percentage::Used,
+        }
+    }
+}
+
+/// Whether a usage is told by what is used of it or by what is left.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Percentage {
+    #[default]
+    Used,
+    Remaining,
 }
 
 /// The browser that `orcxide browser` drives.

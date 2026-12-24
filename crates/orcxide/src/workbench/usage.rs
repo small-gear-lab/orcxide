@@ -122,6 +122,7 @@ impl Workbench {
     pub(super) fn watch_usage(window: &Window, cx: &Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
             loop {
+                let _ = this.update_in(cx, |this, window, cx| this.poll_usage_limits(window, cx));
                 if Self::read_usage(&this, cx).await.is_err() {
                     break;
                 }

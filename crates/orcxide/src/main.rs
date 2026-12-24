@@ -41,7 +41,7 @@ use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::{Config, ThemeChoice};
-use crate::workbench::{SettingsFiles, Workbench, set_theme};
+use crate::workbench::{SettingsFiles, UsageSource, Workbench, set_theme};
 
 /// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
 fn codex_turn_ended(words: &[String]) -> ExitCode {
@@ -343,6 +343,9 @@ fn apply(
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
     workbench.set_bots_enabled(config.bots.enabled);
+    workbench.set_usage(config.usage);
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_hosts(config.ssh_hosts, config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
         user,

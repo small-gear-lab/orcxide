@@ -183,6 +183,14 @@ impl Workbench {
             })
     }
 
+    /// The status bar, and the card that opens from it over the window.
+    pub(super) fn foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let card = self.usage_card(cx).map(IntoElement::into_any_element);
+        std::iter::once(self.status_bar(cx).into_any_element())
+            .chain(card)
+            .collect()
+    }
+
     /// The line at the foot of the window.
     pub(super) fn status_bar(&self, cx: &Context<Self>) -> Div {
         div()
@@ -196,17 +204,27 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .border_t_1()
             .border_color(cx.theme().sidebar_border)
-            .child(
-                div()
-                    .id("status-usage")
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .cursor_pointer()
-                    .child(Icon::new(IconName::ChartColumn).size_3())
-                    .child(crate::i18n::tr("Usage"))
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(ShowActivity), cx)),
-            )
+            .child({
+                let chips = self.usage_chips(cx);
+                let left = div().flex().items_center().gap_2();
+                if chips.is_empty() {
+                    left.child(
+                        div()
+                            .id("status-usage")
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .cursor_pointer()
+                            .child(Icon::new(IconName::ChartColumn).size_3())
+                            .child(crate::i18n::tr("Usage"))
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(ShowActivity), cx);
+                            }),
+                    )
+                } else {
+                    left.children(chips)
+                }
+            })
             .child(
                 div()
                     .flex()

@@ -17,7 +17,7 @@ mod colors;
 mod terminal;
 
 use super::{Overlay, Workbench};
-use crate::config::{Config, CursorStyle, ShortcutPriority, ThemeChoice};
+use crate::config::{Config, CursorStyle, Percentage, ShortcutPriority, ThemeChoice};
 
 /// How a setting is shown and changed.
 enum Control {
@@ -127,6 +127,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.bots.enabled),
     },
     Setting {
+        key: "usage.claude_checks",
+        section: Section::General,
+        title: "Check Claude usage",
+        said: "Use your Claude Code login to check usage, credits and inactive accounts. Turn off for terminal readings only.",
+        control: Control::Switch(|c| c.usage.claude_checks),
+    },
+    Setting {
         key: "computer.enabled",
         section: Section::General,
         title: "Computer use",
@@ -150,6 +157,33 @@ const SETTINGS: &[Setting] = &[
             ThemeChoice::Dark => "dark",
             ThemeChoice::Light => "light",
         }),
+    },
+    Setting {
+        key: "usage.percentage",
+        section: Section::Appearance,
+        title: "Usage percentages",
+        said: "Show usage as a percentage used or remaining.",
+        control: Control::Named(&[("used", "Used"), ("remaining", "Remaining")], |c| match c
+            .usage
+            .percentage
+        {
+            Percentage::Used => "used",
+            Percentage::Remaining => "remaining",
+        }),
+    },
+    Setting {
+        key: "usage.claude",
+        section: Section::Appearance,
+        title: "Claude usage",
+        said: "Show Claude's usage limits in the status bar.",
+        control: Control::Switch(|c| c.usage.claude),
+    },
+    Setting {
+        key: "usage.codex",
+        section: Section::Appearance,
+        title: "Codex usage",
+        said: "Show Codex's usage limits in the status bar.",
+        control: Control::Switch(|c| c.usage.codex),
     },
     Setting {
         key: "font.size",
@@ -531,6 +565,25 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The other of "used" and "left", as chosen in the card of the usage; kept in the file.
+    pub(super) fn flip_percentage(&mut self, cx: &mut Context<Self>) {
+        const KEY: &str = "usage.percentage";
+        let (next, name) = match self.rates.shown.percentage {
+            Percentage::Used => (Percentage::Remaining, "remaining"),
+            Percentage::Remaining => (Percentage::Used, "used"),
+        };
+        if let Some(files) = &self.settings.files {
+            if managed(&files.managed, KEY) {
+                return;
+            }
+            if let Err(error) = write(&files.user, KEY, Some(name.into())) {
+                self.sidebar.report(error);
+            }
+        }
+        self.rates.shown.percentage = next;
+        cx.notify();
+    }
+
     pub(super) fn put_setting(
         &mut self,
         key: &str,
@@ -557,6 +610,7 @@ impl Workbench {
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
                 self.set_bots_enabled(config.bots.enabled);
+                self.set_usage(config.usage);
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;

@@ -3,6 +3,7 @@
 #[cfg(test)]
 use crate::config::ShortcutPriority;
 use crate::i18n::{tr, trf};
+pub use rates::Source as UsageSource;
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{Keys, bind_fixed_keys, bind_keys_with, check_keys};
 use std::cell::Cell;
@@ -69,6 +70,7 @@ mod panel;
 mod past;
 mod presence;
 mod question;
+mod rates;
 mod removal;
 mod review;
 mod search;
@@ -216,6 +218,9 @@ pub struct Workbench {
     bots: bots::Roster,
     palette: Option<palette::Palette>,
     usage: usage::Usage,
+    /// The limits of the accounts, and the card that shows them.
+    rates: rates::Rates,
+    usage_focus: FocusHandle,
     form: Option<details::Form>,
     /// What is asked before something is thrown away.
     confirmation: Option<confirm::Confirmation>,
@@ -352,6 +357,8 @@ impl Workbench {
             bots: bots::Roster::default(),
             palette: None,
             usage: usage::Usage::default(),
+            rates: rates::Rates::default(),
+            usage_focus: cx.focus_handle(),
             form: None,
             confirmation: None,
             discards: orcxide_core::Changes::Keep,
@@ -1358,7 +1365,7 @@ impl Render for Workbench {
                 }))
             }))
             .child(self.body(shown, cx))
-            .child(self.status_bar(cx))
+            .children(self.foot(cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
             .children(self.switcher(cx))

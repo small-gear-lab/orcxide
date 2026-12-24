@@ -984,3 +984,16 @@ reads the dates.
 Missing: Orca's fallback to `/usage` in a terminal of Claude Code, the usage of Codex over HTTP when its app server
 fails, the reset grants of Claude and spending a reset of Codex, and the providers other than Claude and Codex
 (Gemini, Antigravity, OpenCode Go, Kimi, MiniMax, Grok, Cursor, Copilot, ZCode, Muse, DeepSeek, Mistral Vibe).
+
+## The usage limits in the status bar (#372)
+
+As in Orca, Claude and Codex each have a place at the left of the status bar (a bar, a figure for each window with the
+time until it starts again) and a card over it with every window, the credits, the failure if there is one, a refresh
+and the choice between used and left. The usual account is read every fifteen minutes while the window is looked at;
+accounts that were added are read when the card opens. A failure is retried after half a minute, then longer, and
+keeps the last figures for a while. Settings: `usage.claude`, `usage.codex`, `usage.percentage` and
+`usage.claude_checks`, Orca's "Check Claude usage". The added accounts are listed in the card instead of Orca's
+switcher of accounts, as orcxide has no selected account.
+
+Missing: Orca's compact form of the status bar and its own format of the text, the icons of the providers (their names
+are written), the list of all providers in one card, and the offer to set one up when there is none.

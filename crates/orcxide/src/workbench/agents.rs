@@ -404,6 +404,7 @@ impl Workbench {
                 {
                     let found = claude_limits(&told);
                     if !found.is_empty() {
+                        self.rates.told(agent, &found, super::rates::now());
                         self.limits.insert(agent.clone(), found);
                     }
                 }
