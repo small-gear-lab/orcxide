@@ -5962,3 +5962,78 @@ fn a_markdown_preview_has_a_table_of_contents_that_goes_to_a_heading(cx: &mut Te
     assert!(cx.debug_bounds("contents-title-1").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-mdedit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("guide.md");
+    std::fs::write(&file, "Words here.\n\n- [ ] a task\n\nLast.\n").expect("write");
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some(root.clone()),
+        };
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let preview = cx.debug_bounds("markdown-preview").expect("shown");
+    // In the first row of the text.
+    let at = preview.origin + gpui_kit::point(gpui_kit::px(20.0), gpui_kit::px(8.0));
+    cx.simulate_event(gpui_kit::MouseDownEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: at,
+        modifiers: gpui_kit::Modifiers::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_event(gpui_kit::MouseUpEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: at,
+        modifiers: gpui_kit::Modifiers::default(),
+        click_count: 2,
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("block-field").is_some());
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Other words.");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("block-field").is_none());
+    // Nothing is on disk before it is saved.
+    let on_disk = || std::fs::read_to_string(&file).expect("read");
+    assert_eq!(on_disk(), "Words here.\n\n- [ ] a task\n\nLast.\n");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(on_disk(), "Other words.\n\n- [ ] a task\n\nLast.\n");
+
+    let marker = "Other words.\n\n- ".len();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.toggle_shown_task(marker..marker + 3, true, window, cx);
+        });
+    });
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(on_disk(), "Other words.\n\n- [x] a task\n\nLast.\n");
+    let _ = std::fs::remove_dir_all(&root);
+}

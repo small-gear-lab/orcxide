@@ -10,6 +10,7 @@
 //! The Markdown preview of a file: its text as it is rendered, and the table of contents beside it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::text::TextViewState;
@@ -18,6 +19,7 @@ use markdown::mdast::Node;
 use markdown::{Constructs, ParseOptions};
 
 use super::super::Workbench;
+use super::edit::Editing;
 use crate::i18n::tr;
 use crate::layout::Id;
 
@@ -85,8 +87,7 @@ fn collect(
     }
 }
 
-/// The headings of a document, the front matter not among them.
-pub(super) fn headings(text: &str) -> Vec<Heading> {
+fn parse(text: &str) -> Option<Node> {
     let options = ParseOptions {
         constructs: Constructs {
             frontmatter: true,
@@ -94,9 +95,24 @@ pub(super) fn headings(text: &str) -> Vec<Heading> {
         },
         ..ParseOptions::gfm()
     };
+    markdown::to_mdast(text, &options).ok()
+}
+
+/// Where the blocks of a document are in its source, in bytes.
+pub(super) fn blocks(text: &str) -> Vec<Range<usize>> {
+    let tree = parse(text);
+    let nodes = tree.iter().filter_map(Node::children).flatten();
+    nodes
+        .filter_map(|node| node.position())
+        .map(|position| position.start.offset..position.end.offset)
+        .collect()
+}
+
+/// The headings of a document, the front matter not among them.
+pub(super) fn headings(text: &str) -> Vec<Heading> {
     let mut found = Vec::new();
-    if let Ok(tree) = markdown::to_mdast(text, &options) {
-        let mut counts = BTreeMap::new();
+    let mut counts = BTreeMap::new();
+    if let Some(tree) = parse(text) {
         for (block, node) in tree.children().into_iter().flatten().enumerate() {
             collect(node, block, &mut counts, &mut found);
         }
@@ -146,17 +162,20 @@ pub(super) struct Reading {
     pub(super) headings: Vec<Heading>,
     pub(super) contents_shown: bool,
     collapsed: BTreeSet<String>,
+    pub(super) editing: Option<Editing>,
 }
 
 impl Reading {
     pub(super) fn new(text: String, cx: &mut Context<Workbench>) -> Self {
-        let state = cx.new(|cx| TextViewState::markdown(&text, cx));
+        // Hit testing tells which block was pressed.
+        let state = cx.new(|cx| TextViewState::markdown(&text, cx).hit_testable(true));
         Self {
             state,
             headings: headings(&text),
             text,
             contents_shown: false,
             collapsed: BTreeSet::new(),
+            editing: None,
         }
     }
 

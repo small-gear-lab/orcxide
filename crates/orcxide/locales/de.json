@@ -1302,5 +1302,6 @@
   " (removed)": " (entfernt)",
   "Review notes that will be deleted: {}": "Review-Notizen, die gelöscht werden: {}",
   "Table of Contents": "Inhaltsverzeichnis",
-  "No headings": "Keine Überschriften"
+  "No headings": "Keine Überschriften",
+  "The source of this part — Esc closes": "Quelltext dieses Abschnitts — Esc schließt"
 }

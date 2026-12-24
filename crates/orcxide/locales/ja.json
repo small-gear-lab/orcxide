@@ -1301,5 +1301,6 @@
   " (removed)": "（削除された行）",
   "Review notes that will be deleted: {}": "削除されるレビューメモ: {}",
   "Table of Contents": "目次",
-  "No headings": "見出しがありません"
+  "No headings": "見出しがありません",
+  "The source of this part — Esc closes": "この部分のソース — Esc で閉じる"
 }

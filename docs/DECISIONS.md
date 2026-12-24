@@ -1189,3 +1189,15 @@ for each block, and a heading is gone to by its block. The preview keeps a state
 
 Missing: the panel cannot be made wider (Orca's is dragged between 200 and 600 pixels), headings of raw HTML are not
 listed, and a notebook has no table of contents.
+
+## Markdown: editing in the preview (#400)
+
+Orca edits Markdown in a rich text editor (ProseMirror) that writes the whole document out again as Markdown. GPUI has
+no such editor, and one that writes the document again can change parts that nobody touched. So the preview edits the
+source: a double click opens a multi-line field with the text of that block (a paragraph, a list, a table, a heading),
+and what is typed replaces exactly that range in the file's editor, so that the preview follows, the tab is marked as
+unsaved and Ctrl+S saves as in the source view. When the file no longer says there what the field started with, nothing
+is written over. Check boxes of task lists are ticked in the preview, as in Orca.
+
+Missing, against Orca's rich editor: typing into the rendered text, its toolbar and slash menu, editing of table cells
+in place, and review notes on a Markdown preview.

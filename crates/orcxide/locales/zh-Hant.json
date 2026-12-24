@@ -1302,5 +1302,6 @@
   " (removed)": "（已刪除）",
   "Review notes that will be deleted: {}": "將刪除的審查備註：{}",
   "Table of Contents": "目錄",
-  "No headings": "沒有標題"
+  "No headings": "沒有標題",
+  "The source of this part — Esc closes": "此部分的原始碼 — 按 Esc 關閉"
 }

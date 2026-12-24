@@ -1302,5 +1302,6 @@
   " (removed)": " (удалена)",
   "Review notes that will be deleted: {}": "Будут удалены заметки ревью: {}",
   "Table of Contents": "Оглавление",
-  "No headings": "Нет заголовков"
+  "No headings": "Нет заголовков",
+  "The source of this part — Esc closes": "Исходный текст этой части — Esc закрывает"
 }

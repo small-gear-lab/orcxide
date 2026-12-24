@@ -2,6 +2,7 @@
 //! are open is in `file_tabs`.
 
 mod aids;
+mod edit;
 mod language;
 mod preview;
 mod reading;
@@ -304,6 +305,20 @@ impl Workbench {
         };
         let at = editor.read(cx).cursor_position();
         Some((file.path.clone(), at.line + 1, at.character + 1))
+    }
+
+    /// Press a check box of the preview of the file that is shown.
+    #[cfg(test)]
+    pub(super) fn toggle_shown_task(
+        &mut self,
+        marker: std::ops::Range<usize>,
+        checked: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(id) = self.file().map(|file| file.id) {
+            self.toggle_task(id, marker, checked, window, cx);
+        }
     }
 
     /// The first block of the Markdown preview that is in view.
@@ -749,23 +764,59 @@ impl Workbench {
         }
     }
 
-    /// The Markdown preview, with its table of contents when that is shown.
+    /// The Markdown preview, with its table of contents when that is shown, and the block that is being edited.
     fn markdown_body(file: &FileView, reading: &Reading, cx: &Context<Self>) -> AnyElement {
+        let id = file.id;
         let directory = file.path.parent().map_or_default(Path::to_path_buf);
+        let this = cx.weak_entity();
         let shown = TextView::new(&reading.state)
             .scrollable(true)
-            .image_source(move |uri| preview::picture(&directory, uri));
+            .image_source(move |uri| preview::picture(&directory, uri))
+            .on_task_toggle(move |event, window, cx| {
+                let (marker, checked) = (event.marker_range(), event.checked());
+                let _ = this.update(cx, |this, cx| {
+                    this.toggle_task(id, marker, checked, window, cx);
+                });
+            });
+        let preview = div()
+            .debug_selector(|| "markdown-preview".to_owned())
+            .flex_1()
+            .min_h_0()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    if event.click_count == 2 {
+                        this.edit_block(id, event.position, window, cx);
+                    }
+                }),
+            )
+            .child(shown);
         div()
-            .id(("file-body", file.id))
+            .id(("file-body", id))
             .size_full()
             .flex()
             .gap_2()
             .children(
                 reading
                     .contents_shown
-                    .then(|| Self::contents(file.id, reading, cx)),
+                    .then(|| Self::contents(id, reading, cx)),
             )
-            .child(div().flex_1().min_w_0().h_full().child(shown))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(preview)
+                    .children(
+                        reading
+                            .editing
+                            .as_ref()
+                            .map(|editing| Self::edit_field(id, editing, cx)),
+                    ),
+            )
             .into_any_element()
     }
 

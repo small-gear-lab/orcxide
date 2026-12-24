@@ -428,6 +428,8 @@ preview; Blame shows who wrote each line.
 
 "Table of Contents" over a Markdown preview lists its headings (levels 1 to 5) beside it: a click scrolls to one, ▾
 folds what is under it, and H1 to H5 fold down to a level.
+A double click on a part of the preview edits its source in a field under it, and a check box of a task list is
+ticked there; Ctrl+S saves, as in the source.
 
 Each file has a tab beside those of the terminals, with • while it has changes that are not saved. A click in the tree
 opens a preview, whose tab (in italics) the next preview takes over; typing into it or a double click keeps it. Closing

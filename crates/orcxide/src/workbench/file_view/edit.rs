@@ -1,0 +1,215 @@
+//! Editing a Markdown file in its preview: the source of one block at a time, in a field under the preview, and the
+//! check boxes of its task lists. What is typed goes into the editor of the file, which saves it.
+
+use std::ops::Range;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{EditorState, InputEvent, Textarea, TextareaState};
+use gpui_kit::*;
+
+use super::super::Workbench;
+use super::{Content, reading};
+use crate::i18n::tr;
+use crate::layout::Id;
+
+/// The block whose source is being edited.
+pub(super) struct Editing {
+    /// Where it is in the source, in bytes, and what it says there.
+    range: Range<usize>,
+    said: String,
+    input: Entity<TextareaState>,
+    _events: Subscription,
+}
+
+/// The block that `offset` is in, or else the one before it. The empty start of a document without blocks.
+fn block_at(blocks: &[Range<usize>], offset: usize) -> Range<usize> {
+    blocks
+        .iter()
+        .take_while(|block| block.start <= offset)
+        .last()
+        .or_else(|| blocks.first())
+        .cloned()
+        .unwrap_or(0..0)
+}
+
+impl Workbench {
+    fn editor_of(&self, id: Id) -> Option<Entity<EditorState>> {
+        match &self.files.iter().find(|file| file.id == id)?.content {
+            Content::Text { editor, .. } => Some(editor.clone()),
+            _ => None,
+        }
+    }
+
+    /// Put `new` where the source of the file of `id` says `old` at `range`. False when it says something else there.
+    fn replace_source(
+        &mut self,
+        id: Id,
+        range: Range<usize>,
+        old: &str,
+        new: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(editor) = self.editor_of(id) else {
+            return false;
+        };
+        if editor.read(cx).value().get(range.clone()) != Some(old) {
+            return false;
+        }
+        editor.update(cx, |editor, cx| {
+            editor.set_selected_range(range, cx);
+            editor.replace(new.to_owned(), window, cx);
+        });
+        let text = editor.read(cx).value().to_string();
+        let file = self.files.iter_mut().find(|file| file.id == id);
+        if let Some(reading) = file.and_then(|file| file.reading.as_mut()) {
+            reading.set_text(text, cx);
+        }
+        cx.notify();
+        true
+    }
+
+    /// Edit the block of the preview that is under `point`.
+    pub(super) fn edit_block(
+        &mut self,
+        id: Id,
+        point: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(editor) = self.editor_of(id) else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        let file = self.files.iter().find(|file| file.id == id);
+        let Some(reading) = file.and_then(|file| file.reading.as_ref()) else {
+            return;
+        };
+        // The preview may still show what was there before.
+        let offset = match reading.state.read(cx).source_offset_for_point(point) {
+            Some(hit) if reading.text == text => hit.offset(),
+            None if text.is_empty() => 0,
+            _ => return,
+        };
+        let range = block_at(&reading::blocks(&text), offset);
+        let Some(said) = text.get(range.clone()).map(str::to_owned) else {
+            return;
+        };
+        let input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(2, 12)
+                .default_value(said.clone())
+        });
+        let events = cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.apply_edit(id, window, cx);
+            }
+        });
+        // The cursor where the block was pressed.
+        let cursor = offset.saturating_sub(range.start).min(said.len());
+        input.update(cx, |input, cx| {
+            input.set_selected_range(cursor..cursor, cx);
+            input.focus(window, cx);
+        });
+        let file = self.files.iter_mut().find(|file| file.id == id);
+        if let Some(reading) = file.and_then(|file| file.reading.as_mut()) {
+            reading.editing = Some(Editing {
+                range,
+                said,
+                input,
+                _events: events,
+            });
+        }
+        cx.notify();
+    }
+
+    /// Put what the field of the block has into the file.
+    fn apply_edit(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let file = self.files.iter().find(|file| file.id == id);
+        let Some(editing) = file.and_then(|file| file.reading.as_ref()?.editing.as_ref()) else {
+            return;
+        };
+        let new = editing.input.read(cx).value().to_string();
+        let (range, said) = (editing.range.clone(), editing.said.clone());
+        if new == said {
+            return;
+        }
+        let replaced = self.replace_source(id, range.clone(), &said, &new, window, cx);
+        let file = self.files.iter_mut().find(|file| file.id == id);
+        if let Some(reading) = file.and_then(|file| file.reading.as_mut()) {
+            match &mut reading.editing {
+                Some(editing) if replaced => {
+                    editing.range = range.start..range.start + new.len();
+                    editing.said = new;
+                }
+                // The file is not as it was: nothing of it is written over.
+                _ => reading.editing = None,
+            }
+        }
+    }
+
+    pub(super) fn close_block(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let file = self.files.iter_mut().find(|file| file.id == id);
+        if let Some(reading) = file.and_then(|file| file.reading.as_mut()) {
+            reading.editing = None;
+        }
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    /// A check box of a task list was pressed.
+    pub(super) fn toggle_task(
+        &mut self,
+        id: Id,
+        marker: Range<usize>,
+        checked: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = self.files.iter().find(|file| file.id == id);
+        let old = file
+            .and_then(|file| file.reading.as_ref()?.text.get(marker.clone()))
+            .map(str::to_owned);
+        if let Some(old) = old {
+            let new = if checked { "[x]" } else { "[ ]" };
+            self.replace_source(id, marker, &old, new, window, cx);
+        }
+    }
+
+    /// The field of the block that is being edited.
+    pub(super) fn edit_field(id: Id, editing: &Editing, cx: &Context<Self>) -> Div {
+        div()
+            .debug_selector(|| "block-field".to_owned())
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap_1()
+            // Before the field takes the key for itself.
+            .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.close_block(id, window, cx);
+                }
+            }))
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("The source of this part — Esc closes")),
+            )
+            .child(Textarea::new(&editing.input))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::block_at;
+
+    #[test]
+    fn a_place_is_in_its_block_or_after_the_one_before() {
+        let blocks = [2..5, 7..9];
+        for (offset, block) in [(0, 2..5), (3, 2..5), (6, 2..5), (7, 7..9), (20, 7..9)] {
+            assert_eq!(block_at(&blocks, offset), block, "{offset}");
+        }
+        assert_eq!(block_at(&[], 3), 0..0);
+    }
+}

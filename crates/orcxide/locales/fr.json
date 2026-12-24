@@ -1302,5 +1302,6 @@
   " (removed)": " (supprimée)",
   "Review notes that will be deleted: {}": "Notes de revue qui seront supprimées : {}",
   "Table of Contents": "Table des matières",
-  "No headings": "Aucun titre"
+  "No headings": "Aucun titre",
+  "The source of this part — Esc closes": "Source de cette partie — Échap ferme"
 }
