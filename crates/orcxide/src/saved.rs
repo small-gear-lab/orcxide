@@ -61,10 +61,44 @@ pub struct SavedWorkspace {
     pub stirred: Option<u64>,
     pub tabs: Vec<SavedTab>,
     pub current: usize,
+    /// The tab groups; none while all tabs stand in one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<SavedGroups>,
+}
+
+/// Tab groups that stand side by side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedGroups {
+    /// A tree whose panes are the groups.
+    pub layout: Node,
+    pub groups: Vec<SavedGroup>,
+    pub focused: Id,
+}
+
+/// One group. Its terminal tabs are named by their places in the list of tabs; other tabs are not remembered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedGroup {
+    pub id: Id,
+    pub tabs: Vec<usize>,
+    pub shown: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Saved {
     pub workspaces: Vec<SavedWorkspace>,
     pub active: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Saved;
+
+    #[test]
+    fn a_layout_from_before_the_tab_groups_is_read() {
+        let before = r#"{"workspaces":[{"path":null,"tabs":[{"layout":{"Pane":3},"active":3,"zoomed":false}],
+            "current":0}],"active":0}"#;
+        let saved: Saved = serde_json::from_str(before).expect("read");
+        assert_eq!(saved.workspaces[0].tabs.len(), 1);
+        assert_eq!(saved.workspaces[0].groups, None);
+    }
 }

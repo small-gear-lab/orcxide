@@ -789,6 +789,15 @@ impl Workbench {
                 stirred: workspace.stirred,
                 asleep: workspace.asleep.clone(),
                 current: workspace.current,
+                groups: workspace.groups.saved(|item| {
+                    // Only what comes back has a place: the terminals whose panes are sessions of the daemon.
+                    let kept = |tab: &&Tab| {
+                        let mut panes = tab.layout.panes().into_iter();
+                        panes.any(|pane| session(pane).is_some())
+                    };
+                    let mut tabs = workspace.tabs.iter().filter(kept);
+                    tabs.position(|tab| item == Item::Terminal(tab.id))
+                }),
                 tabs: workspace
                     .tabs
                     .iter()

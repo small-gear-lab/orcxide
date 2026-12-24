@@ -1,6 +1,8 @@
 //! Tab groups side by side.
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use orcxide_core::Places;
+use orcxide_protocol::RuntimeDirectory;
 
 use super::{asked, click_selector, workbench};
 use crate::groups::{Item, Side};
@@ -180,4 +182,36 @@ fn a_tab_is_dragged_into_a_new_group_and_back(cx: &mut TestAppContext) {
     // The middle of a group takes the tab in, and the group it left is gone.
     drag_browser_to("group-body-0", (0.5, 0.5), cx);
     assert_eq!(strips(&view, cx), [">0 web*"]);
+}
+
+#[gpui_kit::test]
+fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &mut TestAppContext) {
+    let path = std::env::temp_dir().join(format!("orcxide-groups-ui-{}", std::process::id()));
+    let directory = RuntimeDirectory::new(path);
+    let served = directory.clone();
+    let places = Places {
+        registry: directory.path().join("registry.json"),
+        worktrees: directory.path().join("workspaces"),
+    };
+    let daemon = std::thread::spawn(move || orcxide_daemon::serve(&served, places));
+    {
+        let (view, cx) = super::connected(&directory, first);
+        cx.simulate_keystrokes("ctrl-t ctrl-t");
+        move_front(&view, Side::Down, cx);
+        cx.simulate_keystrokes("ctrl-t");
+        assert_eq!(strips(&view, cx), ["0 1*", ">2 3*"]);
+        click_selector("tab-group-0", cx);
+        assert_eq!(strips(&view, cx), [">0 1*", "2 3*"]);
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    let (view, cx) = super::connected(&directory, second);
+    assert_eq!(strips(&view, cx), [">0 1*", "2 3*"]);
+    assert_eq!(super::shape(&view, cx), (vec![1, 1, 1, 1], 1));
+
+    let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+    let stop = orcxide_protocol::Frame::message(&orcxide_protocol::ClientMessage::Stop);
+    orcxide_protocol::write_frame(&mut stream, &stop).expect("stop");
+    assert!(daemon.join().expect("join").expect("serve"));
+    let _ = std::fs::remove_dir_all(directory.path());
 }

@@ -16,10 +16,11 @@ use orcxide_terminal::SpawnOptions;
 
 use super::{Tab, Workbench};
 use crate::backend::Missing;
+use crate::groups::{Groups, Item};
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::layout::Id;
-use crate::saved::{OnHost, Saved, SavedTab};
+use crate::saved::{OnHost, Saved, SavedGroups, SavedTab};
 use crate::status::{Status, keep_session};
 
 /// What came back of a remembered tab.
@@ -93,15 +94,21 @@ impl Workbench {
             self.workspaces[at].asleep.clone_from(&workspace.asleep);
             self.workspaces[at].used = workspace.used;
             self.workspaces[at].stirred = workspace.stirred;
+            let mut back = Vec::new();
             for (index, tab) in workspace.tabs.iter().enumerate() {
                 let path = workspace.path.as_deref();
                 let Some(tab) = self.restore_tab(tab, path, window, cx) else {
+                    back.push(None);
                     continue;
                 };
                 if index <= workspace.current {
                     self.workspaces[at].current = self.workspaces[at].tabs.len();
                 }
+                back.push(Some(tab.id));
                 self.workspaces[at].tabs.push(tab);
+            }
+            if let Some(saved) = &workspace.groups {
+                self.restore_groups(at, saved, &back);
             }
             if number == saved.active && !self.workspaces[at].tabs.is_empty() {
                 self.active = at;
@@ -115,6 +122,20 @@ impl Workbench {
         }
         if self.tab().is_some() {
             self.focus_active(window, cx);
+        }
+    }
+
+    /// Stand the tabs of a workspace in their groups again; `back` has the tab for each remembered place.
+    fn restore_groups(&mut self, at: usize, saved: &SavedGroups, back: &[Option<Id>]) {
+        let workspace = &mut self.workspaces[at];
+        let item = |place: usize| back.get(place).copied().flatten().map(Item::Terminal);
+        workspace.groups = Groups::restored(saved, item);
+        // The tab in front is that of the focused group.
+        let shown = workspace.groups.focused().and_then(|group| group.shown);
+        if let Some(Item::Terminal(id)) = shown
+            && let Some(current) = workspace.tabs.iter().position(|tab| tab.id == id)
+        {
+            workspace.current = current;
         }
     }
 

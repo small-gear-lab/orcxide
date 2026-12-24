@@ -1789,5 +1789,8 @@ closes the tabs of its group.
   stops there, and the terminals stay.
 - A tab of terminals can still be split into panes: that is another thing than a group, as in Orca.
 - Pages such as the board, the tasks or the settings still take the place of all groups.
+- The groups, their sizes, their terminal tabs and the one each showed are written with the layout (an optional field,
+  so the layout of before loads as one group). As the tabs of files, the diffs and the browser are not brought back
+  (see "Bringing tabs back after a restart"), a group that held only those is gone after a restart.
 - Not built from Orca: pinned tabs, moving a group or a tab to another window, empty groups with their page of things
   to start. Orca has no keys for the groups, and neither has orcxide.

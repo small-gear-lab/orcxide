@@ -14,6 +14,7 @@ use std::cell::Cell;
 use gpui_kit::ScrollHandle;
 
 use crate::layout::{Direction, Id, Node};
+use crate::saved::{SavedGroup, SavedGroups};
 
 /// What a tab shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,7 +160,72 @@ impl Default for Groups {
     }
 }
 
+/// The highest number of the groups and splits of a tree.
+fn highest(node: &Node) -> Id {
+    match node {
+        Node::Pane(id) => *id,
+        Node::Split { id, children, .. } => children.iter().map(highest).fold(*id, Id::max),
+    }
+}
+
 impl Groups {
+    /// What is remembered of the groups, the tabs named as `place` says; nothing while there is one group.
+    pub fn saved(&self, place: impl Fn(Item) -> Option<usize>) -> Option<SavedGroups> {
+        let groups = self.list.iter().map(|group| SavedGroup {
+            id: group.id,
+            tabs: group.items.iter().filter_map(|&item| place(item)).collect(),
+            shown: group.shown.and_then(&place),
+        });
+        self.is_split().then(|| SavedGroups {
+            layout: self.layout.clone(),
+            groups: groups.collect(),
+            focused: self.focused,
+        })
+    }
+
+    /// The groups that were remembered, with the tabs that `item` finds again. A group without any is gone. What
+    /// does not hold together gives one group.
+    pub fn restored(saved: &SavedGroups, item: impl Fn(usize) -> Option<Item>) -> Self {
+        let mut panes = saved.layout.panes();
+        let ordered = panes.clone();
+        panes.sort_unstable();
+        panes.dedup();
+        if panes.len() != ordered.len() {
+            return Self::default();
+        }
+        let mut taken = Vec::new();
+        let list = ordered.iter().map(|&id| {
+            let mut group = Group::empty(id);
+            if let Some(was) = saved.groups.iter().find(|group| group.id == id) {
+                for found in was.tabs.iter().filter_map(|&place| item(place)) {
+                    // A tab stands in one group only.
+                    if !taken.contains(&found) {
+                        taken.push(found);
+                        group.items.push(found);
+                    }
+                }
+                let shown = was.shown.and_then(&item);
+                group.shown = shown
+                    .filter(|shown| group.items.contains(shown))
+                    .or_else(|| group.items.first().copied());
+            }
+            group
+        });
+        let list: Vec<Group> = list.collect();
+        let mut groups = Self {
+            focused: if ordered.contains(&saved.focused) {
+                saved.focused
+            } else {
+                ordered[0]
+            },
+            last: highest(&saved.layout),
+            layout: saved.layout.clone(),
+            list,
+        };
+        groups.collapse();
+        groups
+    }
+
     pub const fn layout(&self) -> &Node {
         &self.layout
     }
@@ -411,6 +477,31 @@ mod tests {
         groups.place(t(2), other, 0);
         assert_eq!(strips(&groups), [vec![t(3)], vec![t(2), t(1)]]);
         assert_eq!(shown(&groups), [Some(t(3)), Some(t(2))]);
+    }
+
+    #[test]
+    fn groups_are_remembered_and_one_without_terminals_is_gone() {
+        let mut groups = with(&[1, 2, 3]);
+        groups.show(Item::Browser, false);
+        assert!(groups.saved(|_| Some(0)).is_none());
+        groups.split(t(3), 0, Side::Right);
+        groups.split(Item::Browser, 0, Side::Down);
+        let place = |item| match item {
+            Item::Terminal(id) => usize::try_from(id - 1).ok(),
+            _ => None,
+        };
+        let saved = groups.saved(place).expect("split");
+        let back = Groups::restored(&saved, |place| Some(t(place as u64 + 11)));
+        assert_eq!(strips(&back), [vec![t(11), t(12)], vec![t(13)]]);
+        assert_eq!(shown(&back), [Some(t(12)), Some(t(13))]);
+        // The group of the browser had the focus.
+        assert_eq!(back.focused().and_then(|g| g.shown), Some(t(12)));
+        // A tree that names a group twice is not one.
+        let mut broken = saved;
+        broken
+            .layout
+            .split(broken.focused, super::Direction::Right, broken.focused, 99);
+        assert!(!Groups::restored(&broken, |_| Some(t(1))).is_split());
     }
 
     #[test]
