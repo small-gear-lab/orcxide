@@ -9,7 +9,7 @@ use orcxide_core::{Worktree, find_command, list_with};
 
 use super::Workbench;
 use super::sidebar::small;
-use super::ssh_hosts::HostForm;
+use super::ssh_hosts::{HostForm, HostView, Tab};
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::remotes::{Over, Reach, Remote, clean};
@@ -31,6 +31,8 @@ pub(super) struct Hosts {
     /// What they told of their worktrees.
     pub(super) listed: Listed,
     pub(super) form: Option<HostForm>,
+    /// The workspace on a host whose files or changes are read.
+    pub(super) view: Option<HostView>,
 }
 
 /// The `ssh` of `arguments`, kept up in one terminal.
@@ -201,6 +203,22 @@ impl Workbench {
         let label = clean(worktree.branch.as_deref().unwrap_or(&path));
         let (remote, path) = (remote.clone(), worktree.path.clone());
         let at = number * 1000 + place;
+        let view = |id: &'static str, icon, tab: Tab| {
+            let (remote, path) = (remote.clone(), path.clone());
+            let name = match tab {
+                Tab::Files => "host-worktree-files",
+                Tab::Changes => "host-worktree-changes",
+            };
+            small((id, at), icon)
+                .debug_selector(move || format!("{name}-{number}-{place}"))
+                .text_color(cx.theme().muted_foreground)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.open_host_view(remote.clone(), path.clone(), tab, window, cx);
+                }))
+        };
+        let files = view("host-worktree-files", IconName::Folder, Tab::Files);
+        let changes = view("host-worktree-changes", IconName::GitBranch, Tab::Changes);
         let removal = (place > 0).then(|| {
             let (remote, path) = (remote.clone(), path.clone());
             small(("host-worktree-remove", at), IconName::X)
@@ -224,6 +242,8 @@ impl Workbench {
             .cursor_pointer()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(div().flex_1().truncate().child(label))
+            .child(files)
+            .child(changes)
             .children(removal)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_on_host(&remote, &path, window, cx);

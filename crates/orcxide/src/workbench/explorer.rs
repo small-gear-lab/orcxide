@@ -37,10 +37,10 @@ pub(super) struct Explorer {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Row {
-    depth: usize,
-    name: String,
-    path: String,
-    directory: bool,
+    pub(super) depth: usize,
+    pub(super) name: String,
+    pub(super) path: String,
+    pub(super) directory: bool,
 }
 
 #[derive(Default)]
@@ -50,7 +50,7 @@ struct Level<'a> {
 }
 
 /// What is visible: in each directory its directories first, then its files.
-fn rows(paths: &[String], open: &BTreeSet<String>) -> Vec<Row> {
+pub(super) fn rows(paths: &[String], open: &BTreeSet<String>) -> Vec<Row> {
     let mut top = Level::default();
     for path in paths {
         let mut level = &mut top;

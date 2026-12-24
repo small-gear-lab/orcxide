@@ -558,5 +558,6 @@
   "Adding...": "追加中…",
   "Creating...": "作成中…",
   "Start from": "開始点",
-  "The default branch when empty": "空なら既定のブランチ"
+  "The default branch when empty": "空なら既定のブランチ",
+  "This file cannot be shown": "このファイルは表示できません"
 }

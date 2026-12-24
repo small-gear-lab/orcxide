@@ -3,6 +3,8 @@
 mod discard;
 mod view;
 
+pub(super) use view::mode as view_mode;
+
 use crate::i18n::{tr, trf};
 use std::fmt::Write as _;
 use std::path::PathBuf;

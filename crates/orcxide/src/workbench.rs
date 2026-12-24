@@ -192,6 +192,8 @@ enum Overlay {
     Automations,
     Browser,
     Panel,
+    /// The files and changes of a workspace on an SSH host.
+    Host,
 }
 
 pub struct Workbench {
@@ -753,6 +755,9 @@ impl Workbench {
     ) {
         self.hosts.targets = targets;
         self.remotes = remotes;
+        // What is read of a project that left the list goes with it.
+        let listed = self.remotes.clone();
+        self.close_host_view(|remote, _| !listed.contains(remote));
     }
 
     pub const fn set_autosave(&mut self, autosave: bool) {
@@ -1139,6 +1144,7 @@ impl Workbench {
             Some(Overlay::Automations) => self.automations_view(cx),
             Some(Overlay::Browser) => self.browser_view(cx),
             Some(Overlay::Panel) => self.panel_view(cx),
+            Some(Overlay::Host) => self.host_view(cx),
             Some(Overlay::File) if self.file().is_some() => self.file_view(cx),
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),

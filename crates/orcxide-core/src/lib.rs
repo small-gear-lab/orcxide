@@ -40,12 +40,12 @@ pub use composer::{
 pub use config::{DefaultTab, RepositoryConfig};
 pub use details::{Details, Status};
 pub use diff::{
-    ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff,
-    file_patches, patch_files, patch_lines,
+    ChangedFile, DiffLine, LineKind, Scope, changed_files, changed_files_with, comparison_base,
+    file_diff, file_patches, file_patches_with, patch_files, patch_lines,
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files};
-pub use git::{Error, Git, Local};
+pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use models::{Model, model_arguments, models, names_a_model};

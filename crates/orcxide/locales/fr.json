@@ -559,5 +559,6 @@
   "Adding...": "Ajout...",
   "Creating...": "Création…",
   "Start from": "Partir de",
-  "The default branch when empty": "La branche par défaut si vide"
+  "The default branch when empty": "La branche par défaut si vide",
+  "This file cannot be shown": "Ce fichier ne peut pas être affiché"
 }

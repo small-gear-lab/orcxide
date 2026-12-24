@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext};
 use orcxide_terminal::SpawnOptions;
 
 use super::super::settings::SettingsFiles;
@@ -453,4 +453,93 @@ fn what_cannot_be_looked_at_on_the_host_is_not_removed(cx: &mut TestAppContext) 
     cx.simulate_keystrokes("tab enter");
     cx.run_until_parked();
     assert!(made.join("read.me").exists());
+}
+
+fn holds(view: &Entity<Workbench>, cx: &VisualTestContext) -> (Vec<String>, String) {
+    wait_until(view, cx, Workbench::host_view_is_read);
+    view.read_with(cx, Workbench::host_view_holds)
+        .expect("a view")
+}
+
+fn press(cx: &mut VisualTestContext, selector: &'static str) {
+    cx.run_until_parked();
+    let at = cx.debug_bounds(selector).expect(selector).center();
+    cx.simulate_click(at, Modifiers::default());
+}
+
+#[gpui_kit::test]
+fn the_files_and_changes_of_a_workspace_on_a_host_are_read(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-read");
+    let made = fixture.repository.with_file_name("tool-work");
+    git(
+        &fixture.repository,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "work",
+            made.to_str().expect("UTF-8"),
+        ],
+    );
+    fs::write(made.join("done.txt"), "done\n").expect("write");
+    git(&made, &["add", "done.txt"]);
+    git(&made, &["commit", "-qm", "done"]);
+    fs::write(made.join("read.me"), "two\n").expect("write");
+    fs::write(made.join("it's $(new)"), "new\n").expect("write");
+    fs::write(made.join("blob"), "a\0b").expect("write");
+    // A link is not followed: it could name any file of the host.
+    std::os::unix::fs::symlink(&fixture.user, made.join("link")).expect("link");
+    let (view, cx) = listing(&fixture, cx);
+    cx.run_until_parked();
+
+    press(cx, "host-worktree-files-0-1");
+    let (names, content) = holds(&view, cx);
+    assert_eq!(
+        names,
+        ["blob", "done.txt", "it's $(new)", "link", "read.me"]
+    );
+    assert_eq!(content, "");
+    // In the order of the tree: by name.
+    for (row, wanted) in [
+        ("host-file-2", "new"),
+        ("host-file-4", "two"),
+        ("host-file-0", "unshown"),
+        ("host-file-3", "unshown"),
+    ] {
+        press(cx, row);
+        assert_eq!(holds(&view, cx).1, wanted, "{row}");
+    }
+
+    press(cx, "host-changes");
+    let (names, content) = holds(&view, cx);
+    assert_eq!(names, ["? blob", "? it's $(new)", "? link", "M read.me"]);
+    assert_eq!(content, "diff of 1");
+    press(cx, "host-file-3");
+    assert_eq!(holds(&view, cx).1, "diff of 1");
+
+    press(cx, "host-branch");
+    let (names, _) = holds(&view, cx);
+    assert!(names.contains(&"A done.txt".to_owned()), "{names:?}");
+
+    // What the host says when it cannot be reached is shown, not an empty list as if nothing was changed.
+    fs::write(
+        fixture.root.join("bin/ssh"),
+        "#!/bin/sh\necho 'no route' >&2\nexit 255\n",
+    )
+    .expect("write");
+    press(cx, "host-reload");
+    let (names, content) = holds(&view, cx);
+    assert_eq!(names, Vec::<String>::new());
+    assert!(
+        content.starts_with("failed: ") && content.contains("no route"),
+        "{content}"
+    );
+
+    // It goes with the project.
+    open(&view, cx, |this, _, cx| {
+        this.set_hosts(Vec::new(), Vec::new());
+        cx.notify();
+    });
+    assert!(view.read_with(cx, |this, cx| this.host_view_holds(cx).is_none()));
 }

@@ -1,10 +1,9 @@
 //! What was changed in a workspace.
 
 use std::fmt::Write as _;
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::git::{self, Error};
+use crate::git::{Error, Git, Local};
 
 /// The tree without files, to compare with where there is no commit yet.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -12,8 +11,6 @@ const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const LINES: usize = 5000;
 /// How many lines of patches are read for all files at once.
 const ALL_LINES: usize = 40_000;
-/// The largest new file that is shown, in bytes.
-const NEW_FILE: u64 = 1024 * 1024;
 
 /// What the files are compared with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -52,30 +49,32 @@ pub struct DiffLine {
     pub text: String,
 }
 
-fn top(directory: &Path) -> Result<PathBuf, Error> {
-    let top = git::run(directory, &["rev-parse", "--show-toplevel"])?;
+fn top(git: &dyn Git, directory: &Path) -> Result<PathBuf, Error> {
+    let top = git.run(directory, &["rev-parse", "--show-toplevel"])?;
     Ok(PathBuf::from(top.trim_end_matches('\n')))
 }
 
 /// The branch of the remote's default, or else that of the main worktree. When that is the branch of `top` itself,
 /// a comparison with it shows nothing: then the usual names of a default branch are tried.
-fn base_branch(top: &Path) -> Result<String, Error> {
+fn base_branch(git: &dyn Git, top: &Path) -> Result<String, Error> {
     let remote = [
         "symbolic-ref",
         "--quiet",
         "--short",
         "refs/remotes/origin/HEAD",
     ];
-    if let Ok(found) = git::run(top, &remote) {
+    if let Ok(found) = git.run(top, &remote) {
         return Ok(found.trim().to_owned());
     }
-    let worktrees = git::run(top, &["worktree", "list", "--porcelain"])?;
+    let worktrees = git.run(top, &["worktree", "list", "--porcelain"])?;
     let main = worktrees
         .split("\n\n")
         .next()
         .and_then(|main| main.lines().find_map(|l| l.strip_prefix("branch ")))
         .unwrap_or("HEAD");
-    let current = git::run(top, &["symbolic-ref", "--quiet", "HEAD"]).unwrap_or_default();
+    let current = git
+        .run(top, &["symbolic-ref", "--quiet", "HEAD"])
+        .unwrap_or_default();
     if main == current.trim() {
         let usual = [
             "refs/remotes/origin/main",
@@ -84,7 +83,10 @@ fn base_branch(top: &Path) -> Result<String, Error> {
             "refs/heads/master",
         ];
         let exists = |name: &&str| {
-            *name != main && git::run(top, &["rev-parse", "--verify", "--quiet", name]).is_ok()
+            *name != main
+                && git
+                    .run(top, &["rev-parse", "--verify", "--quiet", name])
+                    .is_ok()
         };
         if let Some(name) = usual.into_iter().find(exists) {
             return Ok(name.to_owned());
@@ -99,25 +101,28 @@ fn base_branch(top: &Path) -> Result<String, Error> {
 ///
 /// When `git` fails, or `directory` is in no repository.
 pub fn comparison_base(directory: &Path) -> Result<String, Error> {
-    base_branch(&top(directory)?)
+    base_branch(&Local, &top(&Local, directory)?)
 }
 
-fn against(top: &Path, scope: Scope) -> Result<String, Error> {
-    if git::run(top, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_err() {
+fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<String, Error> {
+    if git
+        .run(top, &["rev-parse", "--verify", "--quiet", "HEAD"])
+        .is_err()
+    {
         return Ok(EMPTY_TREE.to_owned());
     }
     match scope {
         Scope::Uncommitted => Ok("HEAD".to_owned()),
         Scope::Branch => {
-            let base = base_branch(top)?;
-            let left = git::run(top, &["merge-base", &base, "HEAD"])?;
+            let base = base_branch(git, top)?;
+            let left = git.run(top, &["merge-base", &base, "HEAD"])?;
             Ok(left.trim().to_owned())
         }
     }
 }
 
 /// Run `git diff` without the programs a repository may set up to show differences.
-fn diff(top: &Path, arguments: &[&str]) -> Result<String, Error> {
+fn diff(git: &dyn Git, top: &Path, arguments: &[&str]) -> Result<String, Error> {
     let fixed = [
         "diff",
         "--no-color",
@@ -127,7 +132,7 @@ fn diff(top: &Path, arguments: &[&str]) -> Result<String, Error> {
         "--src-prefix=a/",
         "--dst-prefix=b/",
     ];
-    git::run_lossy(top, &[&fixed, arguments].concat())
+    git.run_lossy(top, &[&fixed, arguments].concat())
 }
 
 /// The files that differ, by path.
@@ -136,10 +141,23 @@ fn diff(top: &Path, arguments: &[&str]) -> Result<String, Error> {
 ///
 /// When `git` fails, as it does outside of a repository.
 pub fn changed_files(directory: &Path, scope: Scope) -> Result<Vec<ChangedFile>, Error> {
-    let top = top(directory)?;
-    let base = against(&top, scope)?;
-    let statuses = diff(&top, &["--name-status", "-z", &base, "--"])?;
-    let counts = diff(&top, &["--numstat", "-z", &base, "--"])?;
+    changed_files_with(&Local, directory, scope)
+}
+
+/// [`changed_files`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`changed_files`].
+pub fn changed_files_with(
+    git: &dyn Git,
+    directory: &Path,
+    scope: Scope,
+) -> Result<Vec<ChangedFile>, Error> {
+    let top = top(git, directory)?;
+    let base = against(git, &top, scope)?;
+    let statuses = diff(git, &top, &["--name-status", "-z", &base, "--"])?;
+    let counts = diff(git, &top, &["--numstat", "-z", &base, "--"])?;
     let lines_of = |path: &str| {
         counts.split('\0').find_map(|record| {
             let mut fields = record.splitn(3, '\t');
@@ -156,26 +174,21 @@ pub fn changed_files(directory: &Path, scope: Scope) -> Result<Vec<ChangedFile>,
             lines: lines_of(path),
         });
     }
-    let new = git::run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let new = git.run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
     for path in new.split('\0').filter(|p| !p.is_empty()) {
+        let text = if git.counts_new_files() {
+            git.text(&top.join(path))?
+        } else {
+            None
+        };
         files.push(ChangedFile {
             path: path.to_owned(),
             status: '?',
-            lines: text_of(&top.join(path)).map(|text| (text.lines().count(), 0)),
+            lines: text.map(|text| (text.lines().count(), 0)),
         });
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
-}
-
-/// The content of a file that is small enough and text.
-fn text_of(file: &Path) -> Option<String> {
-    let metadata = fs::symlink_metadata(file).ok()?;
-    if !metadata.is_file() || metadata.len() > NEW_FILE {
-        return None;
-    }
-    let text = String::from_utf8(fs::read(file).ok()?).ok()?;
-    (!text.contains('\0')).then_some(text)
 }
 
 /// The changed parts of one file; nothing for a file that is not text.
@@ -188,9 +201,10 @@ pub fn file_diff(
     scope: Scope,
     file: &ChangedFile,
 ) -> Result<Vec<DiffLine>, Error> {
-    let top = top(directory)?;
+    let git = &Local;
+    let top = top(git, directory)?;
     if file.status == '?' {
-        let text = text_of(&top.join(&file.path)).unwrap_or_default();
+        let text = git.text(&top.join(&file.path))?.unwrap_or_default();
         return Ok((1..)
             .zip(text.lines().take(LINES))
             .map(|(number, line)| DiffLine {
@@ -201,9 +215,13 @@ pub fn file_diff(
             })
             .collect());
     }
-    let base = against(&top, scope)?;
+    let base = against(git, &top, scope)?;
     let path = format!(":(literal){}", file.path);
-    Ok(parse(&diff(&top, &["--unified=3", &base, "--", &path])?))
+    Ok(parse(&diff(
+        git,
+        &top,
+        &["--unified=3", &base, "--", &path],
+    )?))
 }
 
 /// The patches of `files`, in their order.
@@ -218,8 +236,22 @@ pub fn file_patches(
     scope: Scope,
     files: &[ChangedFile],
 ) -> Result<Vec<String>, Error> {
-    let top = top(directory)?;
-    let base = against(&top, scope)?;
+    file_patches_with(&Local, directory, scope, files)
+}
+
+/// [`file_patches`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`file_patches`].
+pub fn file_patches_with(
+    git: &dyn Git,
+    directory: &Path,
+    scope: Scope,
+    files: &[ChangedFile],
+) -> Result<Vec<String>, Error> {
+    let top = top(git, directory)?;
+    let base = against(git, &top, scope)?;
     let mut patches = Vec::new();
     let mut lines = 0;
     for file in files {
@@ -227,10 +259,10 @@ pub fn file_patches(
             break;
         }
         let patch = if file.status == '?' {
-            new_patch(&top, &file.path)
+            new_patch(git, &top, &file.path)?
         } else {
             let path = format!(":(literal){}", file.path);
-            let around = |context| diff(&top, &[context, &base, "--", &path]);
+            let around = |context| diff(git, &top, &[context, &base, "--", &path]);
             let whole = around("--unified=100000")?;
             if whole.lines().count() <= LINES {
                 whole
@@ -272,19 +304,19 @@ fn in_patch(path: &str) -> String {
 }
 
 /// The patch of a file that git does not know yet, as git would write it.
-fn new_patch(top: &Path, path: &str) -> String {
+fn new_patch(git: &dyn Git, top: &Path, path: &str) -> Result<String, Error> {
     let (old, new) = (
         in_patch(&format!("a/{path}")),
         in_patch(&format!("b/{path}")),
     );
     let mut out = format!("diff --git {old} {new}\nnew file mode 100644\n");
-    let Some(text) = text_of(&top.join(path)) else {
+    let Some(text) = git.text(&top.join(path))? else {
         let _ = writeln!(out, "Binary files /dev/null and {new} differ");
-        return out;
+        return Ok(out);
     };
     let count = text.split_inclusive('\n').take(LINES).count();
     if count == 0 {
-        return out;
+        return Ok(out);
     }
     // Git ends a name that has spaces with a tab.
     let end = if new.contains(' ') { "\t" } else { "" };
@@ -299,7 +331,7 @@ fn new_patch(top: &Path, path: &str) -> String {
     if !out.ends_with('\n') {
         out.push_str("\n\\ No newline at end of file\n");
     }
-    out
+    Ok(out)
 }
 
 /// The lines of the parts of a patch.
@@ -417,6 +449,8 @@ fn name_in(part: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git;
+    use std::fs;
 
     #[test]
     fn a_patch_is_split_into_its_files() {
@@ -446,10 +480,10 @@ mod tests {
         run(&["init", "-q", "-b", "main"]);
         run(&["commit", "-qm", "one", "--allow-empty"]);
         run(&["switch", "-qc", "topic"]);
-        assert_eq!(base_branch(&root).expect("base"), "refs/heads/main");
+        assert_eq!(base_branch(&Local, &root).expect("base"), "refs/heads/main");
         run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
         assert_eq!(
-            base_branch(&root).expect("base"),
+            base_branch(&Local, &root).expect("base"),
             "refs/remotes/origin/main"
         );
         fs::remove_dir_all(&root).expect("remove");

@@ -5,7 +5,7 @@ use crate::ssh_target::SshTarget;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use orcxide_core::{Error, Git};
+use orcxide_core::{Error, Git, LARGEST_SHOWN, as_text};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +95,24 @@ impl Git for Over {
             |line, argument| format!("{line} {}", quoted(argument)),
         );
         self.reach.run(&self.ssh, &command).map_err(Error::Git)
+    }
+
+    fn text(&self, file: &Path) -> Result<Option<String>, Error> {
+        let Some(file) = file.to_str() else {
+            return Ok(None);
+        };
+        // The mark tells an empty file from one that is not to be read.
+        let script = format!(
+            "if [ -f \"$1\" ] && [ ! -L \"$1\" ] && [ \"$(wc -c < \"$1\")\" -le {LARGEST_SHOWN} ]; \
+             then printf x && cat -- \"$1\"; fi"
+        );
+        let command = format!("sh -c {} sh {}", quoted(&script), quoted(file));
+        let said = self.reach.run(&self.ssh, &command).map_err(Error::Git)?;
+        Ok(as_text(said).and_then(|said| said.strip_prefix('x').map(str::to_owned)))
+    }
+
+    fn counts_new_files(&self) -> bool {
+        false
     }
 }
 

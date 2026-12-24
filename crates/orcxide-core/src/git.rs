@@ -1,6 +1,7 @@
 //! Running `git`.
 
 use std::fmt;
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -41,6 +42,9 @@ const REDIRECTIONS: [&str; 5] = [
     "GIT_OBJECT_DIRECTORY",
 ];
 
+/// The largest file that is shown, in bytes.
+pub const LARGEST_SHOWN: u64 = 1024 * 1024;
+
 /// A `git` to ask: the one of this machine, or that of another one.
 pub trait Git {
     /// What `git` printed on standard output, when it succeeded.
@@ -49,6 +53,18 @@ pub trait Git {
     ///
     /// When it cannot be run, or refuses.
     fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error>;
+
+    /// The content of a file there that is text and small enough to be shown; none for another, or for a link.
+    ///
+    /// # Errors
+    ///
+    /// When the machine cannot be asked.
+    fn text(&self, file: &Path) -> Result<Option<String>, Error>;
+
+    /// Whether the lines of files that git does not know yet are counted, which reads each of them.
+    fn counts_new_files(&self) -> bool {
+        true
+    }
 
     /// The same as text.
     ///
@@ -77,6 +93,23 @@ impl Git for Local {
     fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
         output_of(directory, arguments)
     }
+
+    fn text(&self, file: &Path) -> Result<Option<String>, Error> {
+        let shown = fs::symlink_metadata(file)
+            .is_ok_and(|found| found.is_file() && found.len() <= LARGEST_SHOWN);
+        if !shown {
+            return Ok(None);
+        }
+        Ok(fs::read(file).ok().and_then(as_text))
+    }
+}
+
+/// The content as text, when it is that.
+#[must_use]
+pub fn as_text(content: Vec<u8>) -> Option<String> {
+    String::from_utf8(content)
+        .ok()
+        .filter(|text| !text.contains('\0'))
 }
 
 /// Run `git` in a directory and return what it printed.

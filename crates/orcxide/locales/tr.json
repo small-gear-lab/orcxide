@@ -559,5 +559,6 @@
   "Adding...": "Ekleniyor...",
   "Creating...": "Oluşturuluyor…",
   "Start from": "Başlangıç noktası",
-  "The default branch when empty": "Boşsa varsayılan dal"
+  "The default branch when empty": "Boşsa varsayılan dal",
+  "This file cannot be shown": "Bu dosya gösterilemiyor"
 }

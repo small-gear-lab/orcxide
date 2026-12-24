@@ -65,7 +65,7 @@ pub(super) fn read(
     })
 }
 
-const fn mode(side_by_side: bool) -> DiffMode {
+pub(in crate::workbench) const fn mode(side_by_side: bool) -> DiffMode {
     if side_by_side {
         DiffMode::Split
     } else {

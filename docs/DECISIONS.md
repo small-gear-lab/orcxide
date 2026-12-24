@@ -623,3 +623,11 @@ worktrees; the mount of D15 is not needed for them. As Orca does for SSH, a work
 only Cancel is offered. It is asked again at the removal, and if something else is there by then the question is put
 again. A branch is deleted with `-d` only. Not of Orca: setup and archive scripts, symlinks and copied files on a
 host, sparse checkouts, a list of branches to start from.
+
+## Files and changes of a workspace on an SSH host (#319)
+
+Each worktree row of a host opens a view in the middle of the window with its files (as a tree) and its changes
+(uncommitted or of the branch), read with the host's `git` and `cat` over `ssh`. It only reads: files are not edited,
+and nothing is staged or committed from it. A link, a file that is not text and one over 1 MiB are not shown. The lines
+of files git does not know yet are not counted in the list, as each would be another call to the host. Each file that
+is opened is one or more `ssh` calls; D15's mount stays what lets local tools work on the files.

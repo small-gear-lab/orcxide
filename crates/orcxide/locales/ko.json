@@ -559,5 +559,6 @@
   "Adding...": "추가 중...",
   "Creating...": "생성 중…",
   "Start from": "시작 지점",
-  "The default branch when empty": "비워 두면 기본 브랜치"
+  "The default branch when empty": "비워 두면 기본 브랜치",
+  "This file cannot be shown": "이 파일은 표시할 수 없습니다"
 }

@@ -559,5 +559,6 @@
   "Adding...": "Agregando...",
   "Creating...": "Creando…",
   "Start from": "Empezar desde",
-  "The default branch when empty": "La rama predeterminada si está vacío"
+  "The default branch when empty": "La rama predeterminada si está vacío",
+  "This file cannot be shown": "Este archivo no se puede mostrar"
 }

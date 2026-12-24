@@ -559,5 +559,6 @@
   "Adding...": "Добавление…",
   "Creating...": "Создание…",
   "Start from": "Начать с",
-  "The default branch when empty": "Ветка по умолчанию, если пусто"
+  "The default branch when empty": "Ветка по умолчанию, если пусто",
+  "This file cannot be shown": "Этот файл нельзя показать"
 }

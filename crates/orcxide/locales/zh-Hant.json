@@ -559,5 +559,6 @@
   "Adding...": "新增...",
   "Creating...": "正在建立…",
   "Start from": "起始點",
-  "The default branch when empty": "留空則使用預設分支"
+  "The default branch when empty": "留空則使用預設分支",
+  "This file cannot be shown": "無法顯示此檔案"
 }

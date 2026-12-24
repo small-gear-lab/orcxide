@@ -861,7 +861,10 @@ fn dim_text(text: String, cx: &App) -> Div {
     div().text_color(cx.theme().muted_foreground).child(text)
 }
 
+mod viewer;
 mod worktrees;
+
+pub(super) use viewer::{HostView, Tab};
 
 #[cfg(test)]
 mod tests;
