@@ -149,6 +149,21 @@ mod tests {
         }
     }
 
+    /// Of two entries with one key the later one wins without a word.
+    #[test]
+    fn no_text_is_translated_twice() {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/locales");
+        for file in std::fs::read_dir(directory).expect("locales").flatten() {
+            let text = std::fs::read_to_string(file.path()).expect("read");
+            let mut keys = std::collections::HashSet::new();
+            for line in text.lines() {
+                if let Some((key, _)) = line.trim().split_once("\": ") {
+                    assert!(keys.insert(key), "{:?} has {key}\" twice", file.path());
+                }
+            }
+        }
+    }
+
     #[test]
     fn what_is_passed_to_tr_has_a_translation() {
         let mut directories = vec![std::path::PathBuf::from(concat!(
