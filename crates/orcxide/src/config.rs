@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub font: FontConfig,
+    pub terminal: TerminalConfig,
     pub cleanup: CleanupConfig,
     pub agents: AgentsConfig,
     pub notifications: NotificationsConfig,
@@ -292,6 +293,49 @@ impl CleanupConfig {
     }
 }
 
+/// The cursor and the history of the terminal. The names and the defaults are those of Orca.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TerminalConfig {
+    pub cursor_style: CursorStyle,
+    pub cursor_blink: bool,
+    /// From 0, unseen, to 1.
+    pub cursor_opacity: f32,
+    /// Between [`SCROLLBACK_ROWS`]; a number outside of it counts as the nearer end.
+    pub scrollback_rows: u32,
+}
+
+/// The fewest and the most rows of history.
+pub const SCROLLBACK_ROWS: (u32, u32) = (1_000, 50_000);
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CursorStyle {
+    Bar,
+    #[default]
+    Block,
+    Underline,
+}
+
+impl Default for TerminalConfig {
+    fn default() -> Self {
+        Self {
+            cursor_style: CursorStyle::Block,
+            cursor_blink: true,
+            cursor_opacity: 1.0,
+            scrollback_rows: 5_000,
+        }
+    }
+}
+
+impl TerminalConfig {
+    #[must_use]
+    pub fn rows(&self) -> u32 {
+        self.scrollback_rows
+            .clamp(SCROLLBACK_ROWS.0, SCROLLBACK_ROWS.1)
+    }
+}
+
 /// The font of the terminal.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -407,6 +451,9 @@ impl Config {
         }
         if !(0.8..=3.0).contains(&config.font.line_height) {
             return Err(tr("font.line_height must be between 0.8 and 3").to_owned());
+        }
+        if !(0.0..=1.0).contains(&config.terminal.cursor_opacity) {
+            return Err(tr("terminal.cursor_opacity must be between 0 and 1").to_owned());
         }
         let repositories = config.cleanup.repositories.values();
         if config.cleanup.idle_days == 0 || repositories.filter_map(|r| r.idle_days).any(|d| d == 0)
@@ -525,6 +572,20 @@ mod tests {
         };
         assert_eq!(config.network.missing(set).len(), 0);
         assert_eq!(Config::default().network.missing(|_| None).len(), 0);
+    }
+
+    #[test]
+    fn the_terminal_has_the_defaults_of_orca() {
+        let config = Config::parse("").expect("valid");
+        assert_eq!(config.terminal.cursor_style, CursorStyle::Block);
+        assert!(config.terminal.cursor_blink);
+        assert_eq!(config.terminal.rows(), 5_000);
+        assert!((config.font.size - 14.0).abs() < f32::EPSILON);
+        let config = Config::parse("[terminal]\nscrollback_rows = 10\ncursor_style = \"bar\"")
+            .expect("valid");
+        assert_eq!(config.terminal.rows(), 1_000);
+        assert_eq!(config.terminal.cursor_style, CursorStyle::Bar);
+        assert!(Config::parse("[terminal]\ncursor_opacity = 2").is_err());
     }
 
     #[test]

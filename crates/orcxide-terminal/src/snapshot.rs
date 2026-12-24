@@ -20,6 +20,15 @@ pub enum Match {
     Other,
 }
 
+/// The shape of the cursor.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Cursor {
+    #[default]
+    Block,
+    Bar,
+    Underline,
+}
+
 /// A cell of the screen that has something to draw.
 #[derive(Debug, Clone, PartialEq, Eq)]
 // Each is an independent attribute of the character.
@@ -47,6 +56,8 @@ pub struct Snapshot {
     pub cells: Vec<Cell>,
     /// Row and column, unless the cursor is hidden or scrolled out of sight.
     pub cursor: Option<(u16, u16)>,
+    pub shape: Cursor,
+    pub blinks: bool,
     /// How many lines there are above the screen.
     pub history: usize,
     /// How many lines the view is above the newest one.
@@ -133,6 +144,13 @@ impl Snapshot {
         Self {
             cells,
             cursor,
+            shape: match term.cursor_style().shape {
+                CursorShape::Beam => Cursor::Bar,
+                CursorShape::Underline => Cursor::Underline,
+                // A program cannot ask for the others.
+                _ => Cursor::Block,
+            },
+            blinks: term.cursor_style().blinking,
             history: term.grid().history_size(),
             offset: content.display_offset,
         }

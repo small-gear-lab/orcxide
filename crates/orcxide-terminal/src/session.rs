@@ -14,7 +14,7 @@ use alacritty_terminal::event::{Event as TermEvent, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::selection::Selection;
 use alacritty_terminal::term::{Config, TermMode};
-use alacritty_terminal::vte::ansi::Processor;
+use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use regex::Regex;
 
@@ -26,7 +26,7 @@ use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
 use crate::search::{self, BadPattern, Found, Query, Towards};
 use crate::selection::{Position, SelectionKind};
-use crate::snapshot::Snapshot;
+use crate::snapshot::{Cursor, Snapshot};
 
 /// How long the output of a process that ended is waited for, when something else still holds its PTY open.
 const DRAIN: Duration = Duration::from_millis(500);
@@ -75,6 +75,16 @@ pub struct SpawnOptions {
     pub environment: Vec<(String, String)>,
 }
 
+/// What can be chosen about a terminal while it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Options {
+    /// How many lines of history are kept.
+    pub scrollback: usize,
+    /// The cursor until a program asks for another one.
+    pub cursor: Cursor,
+    pub blink: bool,
+}
+
 /// What happened in a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
@@ -97,11 +107,18 @@ struct Listener {
     input: Option<mpsc::Sender<Vec<u8>>>,
     /// Old output is being shown again: what it asked for once is not done again.
     replaying: Arc<AtomicBool>,
+    /// The options are being changed, which makes the emulator say its title again.
+    configuring: Arc<AtomicBool>,
 }
 
 impl EventListener for Listener {
     fn send_event(&self, event: TermEvent) {
         let event = match event {
+            TermEvent::Title(_) | TermEvent::ResetTitle
+                if self.configuring.load(Ordering::Relaxed) =>
+            {
+                return;
+            }
             TermEvent::Title(title) => Event::Title(title),
             TermEvent::ResetTitle => Event::Title(String::new()),
             TermEvent::ClipboardStore(_, text) if !self.replaying.load(Ordering::Relaxed) => {
@@ -317,6 +334,8 @@ pub struct Session {
     emulator: Arc<Mutex<Emulator>>,
     link: Link,
     size: Size,
+    /// Set while the options change, for the listener.
+    configuring: Arc<AtomicBool>,
     /// The process was told `size`.
     told: bool,
     /// The first process of the terminal, when it is known.
@@ -360,7 +379,9 @@ impl Session {
             events: events.clone(),
             input: Some(input.clone()),
             replaying: Arc::default(),
+            configuring: Arc::default(),
         };
+        let configuring = listener.configuring.clone();
         let emulator = Arc::new(Mutex::new(Emulator::new(Term::new(
             Config::default(),
             &size,
@@ -391,6 +412,7 @@ impl Session {
                 killer,
             },
             size,
+            configuring,
             told: true,
             process: Arc::new(process.map_or_default(OnceLock::from)),
         };
@@ -410,7 +432,9 @@ impl Session {
             events: events.clone(),
             input: None,
             replaying: replaying.clone(),
+            configuring: Arc::default(),
         };
+        let configuring = listener.configuring.clone();
         let emulator = Arc::new(Mutex::new(Emulator::new(Term::new(
             Config::default(),
             &size,
@@ -427,6 +451,7 @@ impl Session {
             emulator,
             link: Link::Remote(remote),
             size,
+            configuring,
             told: false,
             process,
         };
@@ -527,6 +552,27 @@ impl Session {
             Link::Local { master, .. } => drop(master.resize(size.pty())),
             Link::Remote(remote) => remote.resize(size),
         }
+    }
+
+    /// How much history is kept and what the cursor looks like until a program says otherwise.
+    // The flag and the emulator change together.
+    #[allow(clippy::significant_drop_tightening)]
+    pub fn configure(&self, options: Options) {
+        let mut guard = locked(&self.emulator);
+        self.configuring.store(true, Ordering::Relaxed);
+        guard.term.set_options(Config {
+            scrolling_history: options.scrollback,
+            default_cursor_style: CursorStyle {
+                shape: match options.cursor {
+                    Cursor::Block => CursorShape::Block,
+                    Cursor::Bar => CursorShape::Beam,
+                    Cursor::Underline => CursorShape::Underline,
+                },
+                blinking: options.blink,
+            },
+            ..Config::default()
+        });
+        self.configuring.store(false, Ordering::Relaxed);
     }
 
     /// Move the view into the history: positive is towards older lines.

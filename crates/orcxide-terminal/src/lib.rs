@@ -22,5 +22,5 @@ pub use restore::Restoring;
 pub use running::Running;
 pub use search::{BadPattern, Found, MOST, Query, Towards};
 pub use selection::{Position, SelectionKind};
-pub use session::{Event, Feeder, Remote, Session, Size, SpawnOptions};
-pub use snapshot::{Cell, Match, Snapshot};
+pub use session::{Event, Feeder, Options, Remote, Session, Size, SpawnOptions};
+pub use snapshot::{Cell, Cursor, Match, Snapshot};

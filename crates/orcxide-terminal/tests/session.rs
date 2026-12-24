@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use orcxide_terminal::{
-    BadPattern, Event, Position, Query, SelectionKind, Session, Size, Snapshot, SpawnOptions,
-    Towards,
+    BadPattern, Cursor, Event, Options, Position, Query, SelectionKind, Session, Size, Snapshot,
+    SpawnOptions, Towards,
 };
 
 const SIZE: Size = Size {
@@ -247,4 +247,53 @@ fn a_search_counts_what_matches_in_the_screen_and_the_history() {
     assert!(session.search(Towards::Newer));
     assert_eq!(session.found().current, Some(0));
     assert_eq!(session.selected_text().as_deref(), Some("Item"));
+}
+
+#[test]
+fn the_history_and_the_cursor_are_as_chosen_until_a_program_asks_otherwise() {
+    let options = SpawnOptions {
+        command: Some((
+            "sh".to_owned(),
+            vec![
+                "-c".to_owned(),
+                "printf '\\033]0;named\\007'; read go; i=0; while [ $i -lt 100 ]; do echo $i; i=$((i+1)); done; \
+                 read go; printf '\\033[4 q'; echo asked; sleep 30"
+                    .to_owned(),
+            ],
+        )),
+        ..SpawnOptions::default()
+    };
+    let (session, events) = Session::spawn(options, SIZE).expect("spawn");
+    let wait = |until: &dyn Fn(&Snapshot) -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !until(&session.snapshot()) {
+            assert!(Instant::now() < deadline, "{:?}", session.snapshot());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let titles = || {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|event| matches!(event, Event::Title(_)))
+            .count()
+    };
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while titles() == 0 {
+        assert!(Instant::now() < deadline, "no title");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    session.configure(Options {
+        scrollback: 30,
+        cursor: Cursor::Bar,
+        blink: true,
+    });
+    // The title is not told again: it would be taken for news.
+    assert_eq!(titles(), 0);
+    session.input(&b"\n"[..]);
+    wait(&|screen| (0..10).any(|row| screen.row_text(row) == "99"));
+    let screen = session.snapshot();
+    assert_eq!(screen.history, 30);
+    assert_eq!((screen.shape, screen.blinks), (Cursor::Bar, true));
+    session.input(&b"\n"[..]);
+    // A steady underline, which the program asks for.
+    wait(&|screen| (screen.shape, screen.blinks) == (Cursor::Underline, false));
 }

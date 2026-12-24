@@ -1,5 +1,6 @@
 //! The terminal pane: draws the screen of a session, and passes keys and the input method to it.
 
+mod cursor;
 mod drop;
 mod find;
 mod links;
@@ -12,7 +13,7 @@ use std::io;
 use std::ops::Range;
 use std::path::PathBuf;
 
-use crate::config::FontConfig;
+use crate::config::{FontConfig, TerminalConfig};
 use crate::layout::Direction;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -108,6 +109,8 @@ pub struct TerminalView {
     /// What the program calls itself; empty when it does not.
     title: String,
     font: FontConfig,
+    settings: TerminalConfig,
+    blink: cursor::Blink,
     /// What the input method is composing.
     preedit: String,
     /// The search field, while it is open.
@@ -191,6 +194,8 @@ impl TerminalView {
             focus,
             title: String::new(),
             font,
+            settings: TerminalConfig::default(),
+            blink: cursor::Blink::default(),
             preedit: String::new(),
             find: None,
             selecting: false,
@@ -208,6 +213,21 @@ impl TerminalView {
     /// A whole number of pixels, so that the backgrounds of the rows meet.
     fn line_height(&self) -> Pixels {
         px((self.font.size * self.font.line_height).round())
+    }
+
+    /// Take what the settings say, now and for the frames that follow.
+    pub fn configure(
+        &mut self,
+        font: FontConfig,
+        settings: TerminalConfig,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(session) = &self.session {
+            session.configure(cursor::options(&settings));
+        }
+        (self.font, self.settings) = (font, settings);
+        self.blink = cursor::Blink::default();
+        cx.notify();
     }
 
     pub fn title(&self) -> &str {
@@ -377,6 +397,7 @@ impl TerminalView {
         if pressed.platform || self.session.is_none() {
             return;
         }
+        self.show_cursor(cx);
         // The keys of a composition belong to the input method. One that still arrives here must not be typed: it would
         // replace the composition.
         if !self.preedit.is_empty() {
@@ -584,26 +605,21 @@ fn paint_separator(separator: Separator, cell: Bounds<Pixels>, color: Hsla, wind
     }
 }
 
-fn paint_screen(
+/// The colors behind the characters. The cell that a block cursor covers gets none.
+fn paint_backgrounds(
     snapshot: &Snapshot,
-    preedit: &str,
+    covered: Option<(u16, u16)>,
     origin: Point<Pixels>,
     cell: gpui_kit::Size<Pixels>,
-    style: &CellFont,
     window: &mut Window,
-    cx: &mut App,
+    cx: &App,
 ) {
     // Every background before any character: the icons of a Nerd Font are wider than their cell, and the
     // background of the next cell would cut them off.
     for c in &snapshot.cells {
         let at = cell_origin(origin, cell, (c.row, c.column));
         let width = if c.wide { cell.width * 2.0 } else { cell.width };
-        let under_cursor = snapshot.cursor == Some((c.row, c.column));
-        let background = if under_cursor {
-            scheme(cx).foreground()
-        } else {
-            c.background
-        };
+        let under_cursor = covered == Some((c.row, c.column));
         if let Some(found) = c.found.filter(|_| !under_cursor) {
             let color = match found {
                 Match::Current => find::CURRENT,
@@ -626,16 +642,57 @@ fn paint_screen(
                 Bounds::new(at, size(width, cell.height)),
                 rgb(selection(scheme(cx))),
             ));
-        } else if background != scheme(cx).background() {
+        } else if c.background != scheme(cx).background() {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
-                rgb(background.to_u32()),
+                rgb(c.background.to_u32()),
             ));
         }
     }
+}
+
+/// What one frame shows.
+struct Frame {
+    snapshot: Snapshot,
+    /// What the input method is composing.
+    preedit: String,
+    /// Absent in the dark half of a blink.
+    caret: Option<cursor::Caret>,
+}
+
+fn paint_screen(
+    frame: &Frame,
+    origin: Point<Pixels>,
+    cell: gpui_kit::Size<Pixels>,
+    style: &CellFont,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Frame {
+        snapshot,
+        preedit,
+        caret,
+    } = frame;
+    let caret = *caret;
+    // A filled block takes the place of the background, and the character on it is drawn in the color of that.
+    let covered = caret.filter(|caret| caret.covers()).and(snapshot.cursor);
+    paint_backgrounds(snapshot, covered, origin, cell, window, cx);
+    if let (Some(caret), Some(cursor), true) = (caret, snapshot.cursor, preedit.is_empty()) {
+        let wide = snapshot
+            .cells
+            .iter()
+            .any(|c| (c.row, c.column) == cursor && c.wide);
+        let width = if wide { cell.width * 2.0 } else { cell.width };
+        let at = cell_origin(origin, cell, cursor);
+        caret.paint(
+            Bounds::new(at, size(width, cell.height)),
+            scheme(cx).foreground().to_u32(),
+            window,
+        );
+    }
     for c in &snapshot.cells {
         let at = cell_origin(origin, cell, (c.row, c.column));
-        let foreground = if snapshot.cursor == Some((c.row, c.column)) {
+        let foreground = if covered == Some((c.row, c.column)) {
             c.background
         } else if c.found.is_some() {
             // The backgrounds of the matches are dark in both schemes.
@@ -686,12 +743,6 @@ fn paint_screen(
             rgb(scheme(cx).background().to_u32()),
         ));
         paint_text(&line, at, cell.height, window, cx);
-    } else if !snapshot.cells.iter().any(|c| (c.row, c.column) == cursor) {
-        // A cursor on a blank cell: nothing above has drawn it.
-        window.paint_quad(fill(
-            Bounds::new(at, cell),
-            rgb(scheme(cx).foreground().to_u32()),
-        ));
     }
 }
 
@@ -716,9 +767,54 @@ fn underline(
     }
 }
 
+impl TerminalView {
+    /// The cells, the cursor and the scrollbar, drawn as large as the room there is.
+    fn screen(
+        focus: FocusHandle,
+        style: CellFont,
+        line_height: Pixels,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let view = cx.entity();
+        canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, hitbox, window, cx| {
+                let font_id = window.text_system().resolve_font(&style.font);
+                let width = window
+                    .text_system()
+                    .em_advance(font_id, style.size)
+                    .unwrap_or_else(|_| style.size * 0.6);
+                let cell = size(width, line_height);
+                window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
+                let scheme = scheme(cx);
+                let focused = focus.is_focused(window);
+                let (frame, link, bar) = view.update(cx, |this, cx| {
+                    let frame = this.prepare(bounds, cell, scheme).map(|snapshot| Frame {
+                        caret: this.caret(&snapshot, focused, cx),
+                        preedit: this.preedit.clone(),
+                        snapshot,
+                    });
+                    let link = this.link.as_ref().map(|link| link.cells.clone());
+                    (frame, link, this.thumb())
+                });
+                if let Some(frame) = frame {
+                    paint_screen(&frame, bounds.origin, cell, &style, window, cx);
+                }
+                if let Some(cells) = link {
+                    window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
+                    underline(&cells, bounds.origin, cell, window, cx);
+                }
+                if let Some(thumb) = bar {
+                    scrollbar::paint(thumb, scheme.foreground().to_u32(), window);
+                }
+            },
+        )
+        .size_full()
+    }
+}
+
 impl Render for TerminalView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let view = cx.entity();
         let focus = self.focus.clone();
         let family = self
             .font
@@ -733,35 +829,7 @@ impl Render for TerminalView {
         };
         let line_height = self.line_height();
 
-        let screen = canvas(
-            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
-            move |bounds, hitbox, window, cx| {
-                let font_id = window.text_system().resolve_font(&style.font);
-                let width = window
-                    .text_system()
-                    .em_advance(font_id, style.size)
-                    .unwrap_or_else(|_| style.size * 0.6);
-                let cell = size(width, line_height);
-                window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
-                let scheme = scheme(cx);
-                let (snapshot, preedit, link, bar) = view.update(cx, |this, _| {
-                    let snapshot = this.prepare(bounds, cell, scheme);
-                    let link = this.link.as_ref().map(|link| link.cells.clone());
-                    (snapshot, this.preedit.clone(), link, this.thumb())
-                });
-                if let Some(snapshot) = snapshot {
-                    paint_screen(&snapshot, &preedit, bounds.origin, cell, &style, window, cx);
-                }
-                if let Some(cells) = link {
-                    window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
-                    underline(&cells, bounds.origin, cell, window, cx);
-                }
-                if let Some(thumb) = bar {
-                    scrollbar::paint(thumb, scheme.foreground().to_u32(), window);
-                }
-            },
-        )
-        .size_full();
+        let screen = Self::screen(focus, style, line_height, cx);
 
         let menu_of = cx.entity();
         let terminal = div()

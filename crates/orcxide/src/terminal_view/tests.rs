@@ -9,10 +9,10 @@ use gpui_kit::{
     Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
     VisualTestContext, point, px,
 };
-use orcxide_terminal::{Session, SpawnOptions};
+use orcxide_terminal::{Cursor, Session, SpawnOptions};
 
 use super::{FIRST_SIZE, TerminalView, bind_keys};
-use crate::config::FontConfig;
+use crate::config::{CursorStyle, FontConfig, TerminalConfig};
 use gpui_kit::EntityInputHandler as _;
 
 /// A pane that runs a shell script, with the terminal left as a program finds it.
@@ -417,4 +417,38 @@ fn the_search_counts_its_matches_and_takes_case_and_expressions(cx: &mut TestApp
     cx.simulate_keystrokes("ctrl-shift-f");
     cx.simulate_input("zzz");
     assert_eq!(status(cx).as_deref(), Some("No results"));
+}
+
+#[gpui_kit::test]
+fn what_the_settings_say_reaches_an_open_pane(cx: &mut TestAppContext) {
+    let (view, cx) = pane(
+        "i=0; while [ $i -lt 1500 ]; do echo $i; i=$((i+1)); done; echo ready; sleep 30",
+        cx,
+    );
+    let settings = TerminalConfig {
+        cursor_style: CursorStyle::Underline,
+        cursor_blink: false,
+        scrollback_rows: 1_000,
+        ..TerminalConfig::default()
+    };
+    let screen = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |view, _| {
+            view.session.as_ref().map(Session::snapshot)
+        })
+        .expect("a session")
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.configure(FontConfig::default(), settings, cx);
+        });
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !(0..200).any(|row| screen(cx).row_text(row) == "ready") {
+        cx.run_until_parked();
+        assert!(Instant::now() < deadline, "{:?}", screen(cx));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let screen = screen(cx);
+    assert_eq!(screen.history, 1_000);
+    assert_eq!((screen.shape, screen.blinks), (Cursor::Underline, false));
 }

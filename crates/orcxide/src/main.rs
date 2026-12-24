@@ -328,6 +328,7 @@ fn apply(
     window: &Window,
     cx: &mut Context<Workbench>,
 ) {
+    workbench.set_terminal(config.font, config.terminal, cx);
     workbench.set_cleanup(config.cleanup, log, window, cx);
     workbench.set_agents(config.agents);
     workbench.set_notifications(config.notifications);

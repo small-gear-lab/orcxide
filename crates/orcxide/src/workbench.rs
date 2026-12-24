@@ -21,8 +21,8 @@ use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
-use crate::config::FontConfig;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
+use crate::config::{FontConfig, TerminalConfig};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
@@ -294,7 +294,29 @@ pub struct Workbench {
     shell: Option<(String, Vec<String>)>,
     last_id: Id,
     font: FontConfig,
+    terminal: TerminalConfig,
     backend: Backend,
+}
+
+/// Where the hooks of the agents are written, where they report, the program they call, and where their
+/// conversations are. None of these for tests, which must neither change nor read what is of whoever runs them.
+fn agent_places() -> (
+    Option<crate::agent_hooks::Places>,
+    Option<PathBuf>,
+    String,
+    Option<Roots>,
+) {
+    (
+        crate::agent_hooks::Places::of_user().filter(|_| !cfg!(test)),
+        runtime_directory()
+            .filter(|_| !cfg!(test))
+            .map(|runtime| runtime.path().join("status")),
+        std::env::current_exe()
+            .ok()
+            .filter(|_| !cfg!(test))
+            .map_or_else(|| "true".to_owned(), |p| p.to_string_lossy().into_owned()),
+        Roots::of_user().filter(|_| !cfg!(test)),
+    )
 }
 
 impl Workbench {
@@ -307,6 +329,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Self {
         let saved = backend.load_layout();
+        let (hook_places, status_directory, hook_program, session_roots) = agent_places();
         let mut this = Self {
             workspaces: vec![Workspace {
                 path: None,
@@ -330,17 +353,10 @@ impl Workbench {
             agents: AgentsConfig::default(),
             agent_path: None,
             requests: None,
-            // Tests must not change the settings of the agents of whoever runs them.
-            hook_places: crate::agent_hooks::Places::of_user().filter(|_| !cfg!(test)),
-            status_directory: runtime_directory()
-                .filter(|_| !cfg!(test))
-                .map(|runtime| runtime.path().join("status")),
-            hook_program: std::env::current_exe()
-                .ok()
-                .filter(|_| !cfg!(test))
-                .map_or_else(|| "true".to_owned(), |p| p.to_string_lossy().into_owned()),
-            // Tests must not read the conversations of whoever runs them.
-            session_roots: Roots::of_user().filter(|_| !cfg!(test)),
+            hook_places,
+            status_directory,
+            hook_program,
+            session_roots,
             hibernate_after: None,
             limits: BTreeMap::new(),
             external_editor: Vec::new(),
@@ -396,6 +412,7 @@ impl Workbench {
             shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
             last_id: 0,
             font,
+            terminal: TerminalConfig::default(),
             backend,
         };
         if let Some(saved) = saved {
@@ -426,6 +443,24 @@ impl Workbench {
         self.last_id
     }
 
+    /// Give the panes, those that are open and those to come, the font and the settings of the terminal.
+    pub fn set_terminal(
+        &mut self,
+        font: FontConfig,
+        terminal: TerminalConfig,
+        cx: &mut Context<Self>,
+    ) {
+        if self.font == font && self.terminal == terminal {
+            return;
+        }
+        for pane in self.panes.values() {
+            let (font, terminal) = (font.clone(), terminal.clone());
+            pane.view
+                .update(cx, |view, cx| view.configure(font, terminal, cx));
+        }
+        (self.font, self.terminal) = (font, terminal);
+    }
+
     fn add_pane(
         &mut self,
         opened: io::Result<Opened>,
@@ -435,7 +470,12 @@ impl Workbench {
     ) -> Id {
         let id = self.next_id();
         let font = self.font.clone();
-        let view = cx.new(|cx| TerminalView::new(opened, font, window, cx));
+        let terminal = self.terminal.clone();
+        let view = cx.new(|cx| {
+            let mut view = TerminalView::new(opened, font.clone(), window, cx);
+            view.configure(font, terminal, cx);
+            view
+        });
         let events = cx.subscribe_in(&view, window, move |this, _, event, window, cx| {
             this.pane_event(id, event.clone(), window, cx);
         });

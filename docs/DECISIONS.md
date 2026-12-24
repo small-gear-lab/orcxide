@@ -696,3 +696,11 @@ each line as it was written, without the blanks at its end, so that `^` and `$` 
 `alacritty_terminal`, which was used before, runs over the cells and knows no such ends. Expressions are those of Rust,
 which differ from JavaScript's in places (no look-around or back-references). The count is taken again 200 ms after the
 output changes.
+
+## Cursor, history and text size of the terminal (#337)
+
+The settings have the names, the defaults and the ranges of Orca's: a block cursor that blinks, fully opaque, and
+5 000 rows of history, from 1 000 to 50 000. They are under `[terminal]` in the file, and apply to open panes at once.
+`font.size`, which was there before, is the text size of the terminal; the window offers 10 to 24, and the file keeps
+taking 4 to 200. The daemon keeps the output of a session up to a fixed number of bytes, so after orcxide was closed
+and opened again the history can be shorter than the setting.

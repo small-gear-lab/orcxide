@@ -11,8 +11,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
 
+mod terminal;
+
 use super::{Overlay, Workbench};
-use crate::config::{Config, ThemeChoice};
+use crate::config::{Config, CursorStyle, ThemeChoice};
 
 /// How a setting is shown and changed.
 enum Control {
@@ -20,6 +22,15 @@ enum Control {
     Switch(fn(&Config) -> bool),
     /// One of a few values, and which of them is chosen.
     Choice(&'static [&'static str], fn(&Config) -> &'static str),
+    /// As a choice, where the window calls the values otherwise than the file does.
+    Named(
+        &'static [(&'static str, &'static str)],
+        fn(&Config) -> &'static str,
+    ),
+    /// A number that is typed.
+    Number(terminal::Number),
+    /// The length of the history.
+    Rows,
 }
 
 struct Setting {
@@ -36,15 +47,17 @@ pub(super) enum Section {
     #[default]
     General,
     Appearance,
+    Terminal,
     Notifications,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::General,
         Self::Appearance,
+        Self::Terminal,
         Self::Notifications,
         Self::Values,
     ];
@@ -53,6 +66,7 @@ impl Section {
         match self {
             Self::General => "General",
             Self::Appearance => "Appearance",
+            Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
             Self::Values => "All values",
         }
@@ -62,6 +76,7 @@ impl Section {
         match self {
             Self::General => IconName::House,
             Self::Appearance => IconName::Palette,
+            Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
             Self::Values => IconName::List,
         }
@@ -130,6 +145,52 @@ const SETTINGS: &[Setting] = &[
         }),
     },
     Setting {
+        key: "font.size",
+        section: Section::Terminal,
+        title: "Font size",
+        said: "Default terminal font size for new panes and live updates.",
+        control: Control::Number(terminal::Number::FONT_SIZE),
+    },
+    Setting {
+        key: "terminal.cursor_style",
+        section: Section::Terminal,
+        title: "Cursor shape",
+        said: "Default cursor appearance for orcxide terminal panes.",
+        control: Control::Named(
+            &[
+                ("bar", "Bar"),
+                ("block", "Block"),
+                ("underline", "Underline"),
+            ],
+            |c| match c.terminal.cursor_style {
+                CursorStyle::Bar => "bar",
+                CursorStyle::Block => "block",
+                CursorStyle::Underline => "underline",
+            },
+        ),
+    },
+    Setting {
+        key: "terminal.cursor_blink",
+        section: Section::Terminal,
+        title: "Blinking cursor",
+        said: "Make the selected cursor shape blink.",
+        control: Control::Switch(|c| c.terminal.cursor_blink),
+    },
+    Setting {
+        key: "terminal.cursor_opacity",
+        section: Section::Terminal,
+        title: "Cursor opacity",
+        said: "Opacity of the terminal cursor.",
+        control: Control::Number(terminal::Number::OPACITY),
+    },
+    Setting {
+        key: terminal::ROWS,
+        section: Section::Terminal,
+        title: "Scrollback rows",
+        said: "Retained desktop terminal rows for new and open panes.",
+        control: Control::Rows,
+    },
+    Setting {
         key: "notifications.enabled",
         section: Section::Notifications,
         title: "Desktop notifications",
@@ -146,14 +207,20 @@ const SETTINGS: &[Setting] = &[
 ];
 
 impl Setting {
-    /// The value a press on the row gives: the other one, or the one after.
-    fn next(&self, config: &Config) -> toml_edit::Value {
+    /// The value a press on the row gives: the other one, or the one after. None for a value that is typed.
+    fn next(&self, config: &Config) -> Option<toml_edit::Value> {
+        let after = |values: &[&str], chosen: &str| {
+            let at = values.iter().position(|v| *v == chosen);
+            values[at.map_or(0, |at| (at + 1) % values.len())].into()
+        };
         match self.control {
-            Control::Switch(on) => (!on(config)).into(),
-            Control::Choice(values, chosen) => {
-                let at = values.iter().position(|v| *v == chosen(config));
-                values[at.map_or(0, |at| (at + 1) % values.len())].into()
+            Control::Switch(on) => Some((!on(config)).into()),
+            Control::Choice(values, chosen) => Some(after(values, chosen(config))),
+            Control::Named(values, chosen) => {
+                let values: Vec<&str> = values.iter().map(|&(value, _)| value).collect();
+                Some(after(&values, chosen(config)))
             }
+            Control::Number(_) | Control::Rows => None,
         }
     }
 
@@ -173,6 +240,8 @@ const VALUES: &[&str] = &[
     "browser.profile",
     "font.size",
     "font.line_height",
+    "terminal.cursor_opacity",
+    "terminal.scrollback_rows",
     "external_editor",
     "formatters",
     "keybindings",
@@ -226,6 +295,10 @@ pub(super) struct Settings {
     search: Option<(Entity<InputState>, Subscription)>,
     /// A field for each of [`VALUES`], while the settings are shown.
     values: Vec<(&'static str, Entity<InputState>, Subscription)>,
+    /// The fields of the numbers of the terminal.
+    numbers: Vec<terminal::Field>,
+    /// Another length of the history than the usual ones is being typed.
+    custom_rows: bool,
     said: Option<SharedString>,
     section: Section,
 }
@@ -321,6 +394,8 @@ impl Workbench {
         self.cleanup = None;
         self.settings.said = None;
         self.settings.values.clear();
+        self.settings.numbers.clear();
+        self.settings.custom_rows = false;
         if self.overlay == Some(Overlay::Settings) {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
@@ -330,6 +405,7 @@ impl Workbench {
             });
             self.settings.search = Some((input, typed));
             self.settings.values = self.value_fields(window, cx);
+            self.settings.numbers = self.number_fields(window, cx);
         } else {
             self.settings.search = None;
         }
@@ -405,8 +481,9 @@ impl Workbench {
         };
         match Config::load_from(Some(&files.user), &files.managed) {
             Ok(config) => {
-                let new = wanted.map_or_else(|| setting.next(&config), Into::into);
-                self.put_setting(key, Some(new), window, cx);
+                if let Some(new) = wanted.map(Into::into).or_else(|| setting.next(&config)) {
+                    self.put_setting(key, Some(new), window, cx);
+                }
             }
             Err(error) => {
                 self.settings.said = Some(error.into());
@@ -447,6 +524,7 @@ impl Workbench {
             .and_then(|()| Config::load_from(Some(&files.user), &files.managed));
         match changed {
             Ok(config) => {
+                self.set_terminal(config.font.clone(), config.terminal.clone(), cx);
                 set_language(config.language);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
@@ -463,6 +541,7 @@ impl Workbench {
                     let value = shown(&config, key);
                     input.update(cx, |input, cx| input.set_value(value, window, cx));
                 }
+                self.refresh_numbers(&config, window, cx);
                 self.settings.said = None;
             }
             Err(error) => self.settings.said = Some(error.into()),
@@ -573,6 +652,7 @@ impl Workbench {
     }
 
     fn setting_row(
+        &self,
         setting: &'static Setting,
         config: &Config,
         fixed: bool,
@@ -582,37 +662,18 @@ impl Workbench {
         let control = match setting.control {
             Control::Switch(on) => switch(on(config), cx),
             Control::Choice(values, chosen) => {
-                let chosen = chosen(config);
-                let segments = values.iter().map(|&value| {
-                    div()
-                        .id(value)
-                        .px_2()
-                        .py_0p5()
-                        .rounded_md()
-                        .when(value == chosen, |segment| {
-                            segment
-                                .bg(cx.theme().secondary)
-                                .font_weight(FontWeight::MEDIUM)
-                        })
-                        .when(!fixed, |segment| {
-                            segment.cursor_pointer().on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.change_setting(key, Some(value), window, cx);
-                                },
-                            ))
-                        })
-                        .child(value)
-                });
-                div()
-                    .flex()
-                    .gap_0p5()
-                    .p_0p5()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .children(segments)
+                let values: Vec<_> = values.iter().map(|&value| (value, value)).collect();
+                segments(key, &values, chosen(config), fixed, cx)
             }
+            Control::Named(values, chosen) => {
+                let values: Vec<_> = values
+                    .iter()
+                    .map(|&(value, said)| (value, tr(said)))
+                    .collect();
+                segments(key, &values, chosen(config), fixed, cx)
+            }
+            Control::Number(number) => self.number_control(key, number, config, fixed, cx),
+            Control::Rows => self.rows_control(config, fixed, cx),
         };
         let muted = cx.theme().muted_foreground;
         div()
@@ -670,7 +731,7 @@ impl Workbench {
                 .filter(|s| s.section == section && s.matches(&sought))
                 .map(|setting| {
                     let fixed = managed(&files.managed, setting.key);
-                    Self::setting_row(setting, &config, fixed, cx).into_any_element()
+                    self.setting_row(setting, &config, fixed, cx).into_any_element()
                 })
                 .chain(values.into_iter().map(IntoElement::into_any_element))
                 .enumerate()
@@ -739,6 +800,45 @@ impl Workbench {
             )
             .into_any_element()
     }
+}
+
+/// One of a few values side by side, the chosen one marked.
+fn segments(
+    key: &'static str,
+    values: &[(&'static str, &'static str)],
+    chosen: &str,
+    fixed: bool,
+    cx: &Context<Workbench>,
+) -> Div {
+    let segments = values.iter().map(|&(value, said)| {
+        div()
+            .id(value)
+            .px_2()
+            .py_0p5()
+            .rounded_md()
+            .when(value == chosen, |segment| {
+                segment
+                    .bg(cx.theme().secondary)
+                    .font_weight(FontWeight::MEDIUM)
+            })
+            .when(!fixed, |segment| {
+                segment
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.change_setting(key, Some(value), window, cx);
+                    }))
+            })
+            .child(said)
+    });
+    div()
+        .flex()
+        .gap_0p5()
+        .p_0p5()
+        .rounded_lg()
+        .border_1()
+        .border_color(cx.theme().border)
+        .children(segments)
 }
 
 /// The picture of a switch; the row it is in takes the press.
