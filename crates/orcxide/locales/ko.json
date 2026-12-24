@@ -833,5 +833,12 @@
   "Auto": "자동",
   "Never ask": "묻지 않기",
   "Table": "테이블",
-  "Notebook": "노트북"
+  "Notebook": "노트북",
+  "Zoom in": "확대",
+  "Zoom out": "축소",
+  "Fit to view": "화면에 맞추기",
+  "Fit to width": "너비에 맞춤",
+  "Actual size": "실제 크기",
+  "Failed to load file preview": "파일 미리보기를 로드하지 못했습니다.",
+  "PDF preview": "PDF 미리보기"
 }

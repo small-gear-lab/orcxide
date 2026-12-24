@@ -832,5 +832,12 @@
   "Auto": "自動",
   "Never ask": "確認しない",
   "Table": "テーブル",
-  "Notebook": "ノート"
+  "Notebook": "ノート",
+  "Zoom in": "ズームイン",
+  "Zoom out": "ズームアウト",
+  "Fit to view": "画面に合わせる",
+  "Fit to width": "幅に合わせる",
+  "Actual size": "実際のサイズ",
+  "Failed to load file preview": "ファイルプレビューのロードに失敗しました",
+  "PDF preview": "PDF プレビュー"
 }

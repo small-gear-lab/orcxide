@@ -833,5 +833,12 @@
   "Auto": "Automatisch",
   "Never ask": "Nie nachfragen",
   "Table": "Tabelle",
-  "Notebook": "Notebook"
+  "Notebook": "Notebook",
+  "Zoom in": "Vergrößern",
+  "Zoom out": "Verkleinern",
+  "Fit to view": "An Ansicht anpassen",
+  "Fit to width": "An Breite anpassen",
+  "Actual size": "Originalgröße",
+  "Failed to load file preview": "Dateivorschau konnte nicht geladen werden",
+  "PDF preview": "PDF-Vorschau"
 }

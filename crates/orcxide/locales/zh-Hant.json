@@ -833,5 +833,12 @@
   "Auto": "自動",
   "Never ask": "從不詢問",
   "Table": "表格",
-  "Notebook": "筆記本"
+  "Notebook": "筆記本",
+  "Zoom in": "放大",
+  "Zoom out": "縮小",
+  "Fit to view": "符合視窗大小",
+  "Fit to width": "適合寬度",
+  "Actual size": "實際大小",
+  "Failed to load file preview": "無法載入檔案預覽",
+  "PDF preview": "PDF 預覽"
 }

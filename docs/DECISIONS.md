@@ -811,3 +811,13 @@ pictures that a Markdown file names are looked for beside it.
 
 Missing: Orca's rich editor (the rendered view here is only read), the setting for the view that Markdown opens in,
 search within the preview, and diagrams without mermaid-cli.
+
+## Pictures and PDFs are zoomed (#352)
+
+A picture is fitted to its tab and shown with its name, width, height and size, and buttons to make it smaller or
+larger, to fit it and to give it its own size; control and the wheel zoom too. The pages of a PDF are fitted to the
+width. The `image` crate, already part of GPUI (MIT or Apache-2.0), is named as a dependency to read the size of a
+picture before it is drawn. The pages of a PDF are made at 144 dots per inch so that they stay sharp a step larger.
+
+Missing: dragging a picture to move it, Copy Image, search and forms in a PDF, and pages after the twentieth. An SVG
+made much larger than itself is not redrawn, so its edges soften.

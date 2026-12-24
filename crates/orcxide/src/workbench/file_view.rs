@@ -5,6 +5,7 @@ mod aids;
 mod language;
 mod preview;
 mod table;
+mod viewer;
 
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
@@ -47,9 +48,13 @@ enum Content {
         /// Its lines end with a carriage return too.
         crlf: bool,
     },
-    Image,
-    /// Pictures that another program made of the file.
-    Pages(Vec<PathBuf>),
+    Image {
+        /// Its width and height, when they could be read.
+        size: Option<(f32, f32)>,
+        bytes: u64,
+    },
+    /// Pictures that another program made of the file, with their sizes.
+    Pages(Vec<(PathBuf, (f32, f32))>),
     /// Why it cannot be shown.
     Other(SharedString),
 }
@@ -71,6 +76,7 @@ pub(super) struct FileView {
     pub(super) path: PathBuf,
     content: Content,
     look: Look,
+    zoom: viewer::Zoom,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
     vim: vim::Vim,
@@ -81,6 +87,11 @@ pub(super) struct FileView {
     /// The text as it was a moment ago, and the one that autosave tried last.
     seen: String,
     tried: String,
+}
+
+fn name(path: &Path) -> String {
+    path.file_name()
+        .map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
 /// A file of the workspace by its path inside it; any other by its whole path.
@@ -99,8 +110,16 @@ fn kind(path: &Path) -> String {
 fn is_image(kind: &str) -> bool {
     matches!(
         kind,
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg"
+        "png" | "jpg" | "jpeg" | "jfif" | "gif" | "webp" | "bmp" | "ico" | "svg"
     )
+}
+
+/// What is shown of a picture.
+fn picture(path: &Path) -> Content {
+    Content::Image {
+        size: viewer::dimensions(path),
+        bytes: fs::metadata(path).map_or(0, |file| file.len()),
+    }
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
@@ -162,6 +181,22 @@ fn notebook(json: &str) -> String {
         }
     }
     shown.join("\n\n")
+}
+
+/// The pictures of the pages with their sizes. A page of a PDF is made finer than it is shown.
+fn sized(what: What, pages: Vec<PathBuf>) -> Vec<(PathBuf, (f32, f32))> {
+    let part = if what == What::Pdf {
+        96.0 / pages::FINENESS
+    } else {
+        1.0
+    };
+    pages
+        .into_iter()
+        .filter_map(|page| {
+            let (width, height) = viewer::dimensions(&page)?;
+            Some((page, (width * part, height * part)))
+        })
+        .collect()
 }
 
 fn blame(path: &Path) -> String {
@@ -283,7 +318,9 @@ impl Workbench {
         let kind = kind(&path);
         // An SVG is text that is also a picture.
         let content = if is_image(&kind) && kind != "svg" {
-            Content::Image
+            // It may have been drawn before, as it was then.
+            ImageSource::from(path.clone()).remove_asset(cx);
+            picture(&path)
         } else if let Some(what) = What::of(&kind).filter(|&what| what != What::Diagram) {
             Self::render_pages(what, path.clone(), window, cx);
             Content::Other(tr("Making the pages…").into())
@@ -303,7 +340,7 @@ impl Workbench {
                     });
                     Content::Text { editor, disk, crlf }
                 }
-                Err(_) if kind == "svg" => Content::Image,
+                Err(_) if kind == "svg" => picture(&path),
                 Err(why) => Content::Other(why.into()),
             }
         };
@@ -323,6 +360,7 @@ impl Workbench {
             path,
             content,
             look,
+            zoom: viewer::Zoom::default(),
             blame: SharedString::default(),
             said: None,
             vim: vim::Vim::default(),
@@ -370,7 +408,7 @@ impl Workbench {
                         file.diagram = Some(made);
                     } else {
                         file.content = match made {
-                            Ok(pages) => Content::Pages(pages),
+                            Ok(pages) => Content::Pages(sized(what, pages)),
                             Err(why) => Content::Other(why.into()),
                         };
                     }
@@ -492,7 +530,7 @@ impl Workbench {
             }
             // Why it could not be shown may no longer hold.
             Content::Other(_) => What::of(&kind(&file.path)).is_none(),
-            Content::Image | Content::Pages(_) => false,
+            Content::Image { .. } | Content::Pages(_) => false,
         };
         if stale {
             self.reload_file(id, window, cx);
@@ -650,19 +688,14 @@ impl Workbench {
                 .overflow_scroll()
         };
         match (&file.content, file.look) {
-            (Content::Image, _) => scrolled()
-                .child(img(file.path.clone()).max_w_full())
-                .into_any_element(),
+            (Content::Image { size, bytes }, _) => Self::image_view(file, *size, *bytes, cx),
             (Content::Pages(pages), _) => {
                 let more = (pages.len() == pages::MOST)
-                    .then(|| tr("Only the first pages are shown; ↗ opens all of it"));
-                scrolled()
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .children(pages.iter().map(|page| img(page.clone()).flex_none()))
-                    .children(more)
-                    .into_any_element()
+                    .then(|| tr("Only the first pages are shown; ↗ opens all of it").into());
+                let pdf =
+                    (What::of(&kind(&file.path)) == Some(What::Pdf)).then(|| tr("PDF preview"));
+                let about = (name(&file.path), more);
+                Self::pages_view(file.id, &file.zoom, pages, pdf, about, cx)
             }
             (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
             (Content::Text { editor, .. }, Look::Source) => div()
@@ -679,7 +712,7 @@ impl Workbench {
                 .child(Self::minimap(editor, cx))
                 .into_any_element(),
             (Content::Text { editor, .. }, Look::Preview) => {
-                Self::preview_body(file, editor.read(cx).value().to_string())
+                Self::preview_body(file, editor.read(cx).value().to_string(), cx)
             }
             (Content::Text { .. }, Look::Blame) => scrolled()
                 .whitespace_nowrap()
@@ -689,7 +722,7 @@ impl Workbench {
     }
 
     /// The text of `file` as what it is of.
-    fn preview_body(file: &FileView, text: String) -> AnyElement {
+    fn preview_body(file: &FileView, text: String, cx: &Context<Self>) -> AnyElement {
         let scrolled = div()
             .id(("file-body", file.id))
             .size_full()
@@ -703,10 +736,15 @@ impl Workbench {
                     .into_any_element();
             }
             Some(Preview::Svg) => {
+                let size = viewer::svg_size(&text);
+                let bytes = u64::try_from(text.len()).unwrap_or(u64::MAX);
                 let picture = Image::from_bytes(ImageFormat::Svg, text.into_bytes());
-                return scrolled
-                    .child(img(Arc::new(picture)).max_w_full())
-                    .into_any_element();
+                let source = ImageSource::from(Arc::new(picture));
+                let Some(size) = size else {
+                    return scrolled.child(img(source).max_w_full()).into_any_element();
+                };
+                let about = (name(&file.path), bytes);
+                return Self::picture_view(file.id, &file.zoom, source, size, true, about, cx);
             }
             Some(Preview::Mermaid) => return Self::diagram(file),
             Some(Preview::Html) => TextView::html(id, text),
@@ -715,6 +753,32 @@ impl Workbench {
         };
         let shown = shown.image_source(move |uri| preview::picture(&directory, uri));
         scrolled.child(shown).into_any_element()
+    }
+
+    /// A file that is a picture and no text.
+    fn image_view(
+        file: &FileView,
+        size: Option<(f32, f32)>,
+        bytes: u64,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let source = ImageSource::from(file.path.clone());
+        if let Some(size) = size {
+            let about = (name(&file.path), bytes);
+            return Self::picture_view(file.id, &file.zoom, source, size, false, about, cx);
+        }
+        let shown = div()
+            .id(("file-body", file.id))
+            .size_full()
+            .overflow_scroll();
+        // An SVG that is too large to be a text has no size here.
+        if kind(&file.path) == "svg" {
+            return shown.child(img(source).max_w_full()).into_any_element();
+        }
+        shown
+            .child(tr("Failed to load file preview"))
+            .child(name(&file.path))
+            .into_any_element()
     }
 
     /// All of the text in small; a press goes to that place.

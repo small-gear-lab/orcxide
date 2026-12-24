@@ -833,5 +833,12 @@
   "Auto": "Авто",
   "Never ask": "Не спрашивать",
   "Table": "Таблица",
-  "Notebook": "Блокнот"
+  "Notebook": "Блокнот",
+  "Zoom in": "Увеличить",
+  "Zoom out": "Уменьшить",
+  "Fit to view": "Вписать в окно",
+  "Fit to width": "По ширине",
+  "Actual size": "Реальный размер",
+  "Failed to load file preview": "Не удалось загрузить предпросмотр файла",
+  "PDF preview": "Предпросмотр PDF"
 }

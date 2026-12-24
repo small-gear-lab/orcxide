@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How many pages of a long document are made.
 pub const MOST: usize = 20;
+/// The dots per inch of the picture of a page of a PDF, finer than a screen so that it can be made larger.
+pub const FINENESS: f32 = 144.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum What {
@@ -54,7 +56,8 @@ impl What {
         let mut arguments;
         match self {
             Self::Pdf => {
-                arguments = words(&["-png", "-r", "96", "-l", &MOST.to_string()]);
+                let fineness = FINENESS.to_string();
+                arguments = words(&["-png", "-r", &fineness, "-l", &MOST.to_string()]);
                 arguments.extend([file.into(), into.join("page").into()]);
             }
             Self::Video => {

@@ -833,5 +833,12 @@
   "Auto": "Otomatik",
   "Never ask": "Asla sorma",
   "Table": "Tablo",
-  "Notebook": "Notebook"
+  "Notebook": "Notebook",
+  "Zoom in": "Yakınlaştır",
+  "Zoom out": "Uzaklaştır",
+  "Fit to view": "Görünüme sığdır",
+  "Fit to width": "Genişliğe sığdır",
+  "Actual size": "Gerçek boyut",
+  "Failed to load file preview": "Dosya önizlemesi yüklenemedi",
+  "PDF preview": "PDF önizlemesi"
 }

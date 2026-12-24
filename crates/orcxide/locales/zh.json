@@ -833,5 +833,12 @@
   "Auto": "自动",
   "Never ask": "从不询问",
   "Table": "表格",
-  "Notebook": "笔记本"
+  "Notebook": "笔记本",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "Fit to view": "适应视图",
+  "Fit to width": "适合宽度",
+  "Actual size": "实际大小",
+  "Failed to load file preview": "无法加载文件预览",
+  "PDF preview": "PDF预览"
 }
