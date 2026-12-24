@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "Sabitlenmiş sekmeler için tekrar sorma",
   "Pin Tab": "Sekmeyi Sabitle",
   "This tab is pinned. Are you sure you want to close it?": "Bu sekme sabitlenmiş. Kapatmak istediğinizden emin misiniz?",
-  "Unpin Tab": "Sekme Sabitlemesini Kaldır"
+  "Unpin Tab": "Sekme Sabitlemesini Kaldır",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "Terminallerde SIXEL, iTerm2 (IIP) ve Kitty grafiklerini gösterin.",
+  "Inline images": "Satır İçi Görüntüler"
 }

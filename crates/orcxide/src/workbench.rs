@@ -20,7 +20,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_terminal::SpawnOptions;
+use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions};
 
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
@@ -677,12 +677,22 @@ impl Workbench {
         }
         let beside = beside.and_then(|pane| pane.session);
         let status_file = self.report_from(&mut options);
+        self.refuse_pictures(&mut options);
         let (opened, session) = self.backend.spawn(options, beside);
         let pane = self.add_pane(opened, session, window, cx);
         if let Some(added) = self.panes.get_mut(&pane) {
             added.status_file = status_file;
         }
         pane
+    }
+
+    /// Without inline images, a process takes no picture sequences, wherever it runs.
+    fn refuse_pictures(&self, options: &mut SpawnOptions) {
+        if !self.terminal.inline_images {
+            options
+                .environment
+                .push((IMAGES_VARIABLE.to_owned(), "0".to_owned()));
+        }
     }
 
     fn workspace(&self) -> &Workspace {

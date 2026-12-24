@@ -596,6 +596,8 @@ pub struct TerminalConfig {
     pub focus_follows_mouse: bool,
     /// The program of a new terminal; the login shell of the user when empty.
     pub shell: String,
+    /// Sixel, iTerm2 and kitty pictures in the output are shown.
+    pub inline_images: bool,
 }
 
 /// The fewest and the most rows of history.
@@ -637,6 +639,7 @@ impl Default for TerminalConfig {
             hide_mouse_while_typing: false,
             focus_follows_mouse: false,
             shell: String::new(),
+            inline_images: true,
         }
     }
 }

@@ -6,6 +6,7 @@ mod find;
 mod links;
 mod menu;
 pub use menu::{Asked, Extra, Facts, Known};
+mod pictures;
 mod pointer;
 mod scrollbar;
 mod zoom;
@@ -23,7 +24,7 @@ use gpui_kit::*;
 use orcxide_terminal::Match;
 use orcxide_terminal::{
     Event, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
-    Size as CellSize, Snapshot, Wipe, encode_key,
+    Size as CellSize, Snapshot, Stroke, Wipe, encode_stroke,
 };
 
 pub use drop::DraggedFile;
@@ -147,6 +148,9 @@ pub struct TerminalView {
     /// What the holder of the pane knows that decides which entries the menu has.
     pub menu_known: Option<menu::Known>,
     /// The link under the mouse, which is underlined.
+    images: pictures::Images,
+    /// The keys that were sent and are still down.
+    held: Vec<String>,
     link: Option<links::Found>,
     /// A press opened a link, so its release is not for the program.
     opening: bool,
@@ -168,6 +172,7 @@ impl TerminalView {
     ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        pictures::drop_with(cx);
         let focus_events = [
             cx.on_focus(&focus, window, |this, _, cx| {
                 this.report_focus(true);
@@ -234,6 +239,8 @@ impl TerminalView {
             hovered: None,
             menu_extra: None,
             menu_known: None,
+            images: pictures::Images::default(),
+            held: Vec::new(),
             link: None,
             opening: false,
             _focus_events: focus_events,
@@ -492,15 +499,45 @@ impl TerminalView {
                 return;
             }
         }
-        let modifiers = KeyModifiers {
-            shift: pressed.shift,
-            alt: pressed.alt,
-            control: pressed.control,
+        let stroke = if event.is_held {
+            Stroke::Repeat
+        } else {
+            Stroke::Press
         };
-        if let Some(bytes) = encode_key(key, modifiers, session.application_cursor()) {
+        let key = event.keystroke.key.clone();
+        if let Some(bytes) = encode_stroke(&key, held_with(pressed), session.keyboard(), stroke) {
             session.input(bytes);
+            if stroke == Stroke::Press {
+                self.held.push(key);
+            }
             // Otherwise the text of the key would arrive a second time through the input handler.
             cx.stop_propagation();
+        }
+    }
+
+    /// A program that asked for it is told when a key that it was sent is let go.
+    fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, _: &mut Context<Self>) {
+        let key = &event.keystroke.key;
+        let Some(index) = self.held.iter().position(|held| held == key) else {
+            return;
+        };
+        self.held.swap_remove(index);
+        let Some(session) = &self.session else { return };
+        let modifiers = held_with(event.keystroke.modifiers);
+        if let Some(bytes) = encode_stroke(key, modifiers, session.keyboard(), Stroke::Release) {
+            session.input(bytes);
+        }
+    }
+
+    /// Send a key that the window takes before [`Self::key_down`] sees it.
+    fn send_stroke(&self, key: &str, shift: bool) {
+        let Some(session) = &self.session else { return };
+        let modifiers = KeyModifiers {
+            shift,
+            ..KeyModifiers::default()
+        };
+        if let Some(bytes) = encode_stroke(key, modifiers, session.keyboard(), Stroke::Press) {
+            session.input(bytes);
         }
     }
 
@@ -537,6 +574,14 @@ impl TerminalView {
             cursor: snapshot.cursor,
         });
         Some(snapshot)
+    }
+}
+
+const fn held_with(pressed: gpui_kit::Modifiers) -> KeyModifiers {
+    KeyModifiers {
+        shift: pressed.shift,
+        alt: pressed.alt,
+        control: pressed.control,
     }
 }
 
@@ -705,6 +750,7 @@ struct Frame {
     /// Absent in the dark half of a blink.
     caret: Option<cursor::Caret>,
     palette: Palette,
+    pictures: Vec<pictures::Shown>,
 }
 
 fn paint_screen(
@@ -720,11 +766,13 @@ fn paint_screen(
         preedit,
         caret,
         palette,
+        pictures,
     } = frame;
     let caret = *caret;
     // A filled block takes the place of the background, and the character on it is drawn in the color of that.
     let covered = caret.filter(|caret| caret.covers()).and(snapshot.cursor);
     paint_backgrounds(frame, covered, origin, cell, window);
+    pictures::paint(pictures, origin, cell, window);
     if let (Some(caret), Some(cursor), true) = (caret, snapshot.cursor, preedit.is_empty()) {
         let wide = snapshot
             .cells
@@ -844,6 +892,9 @@ impl TerminalView {
                         palette,
                         caret: this.caret(&snapshot, focused, cx),
                         preedit: this.preedit.clone(),
+                        pictures: this.session.as_ref().map_or_else(Vec::new, |session| {
+                            this.images.shown(&snapshot, session, window, cx)
+                        }),
                         snapshot,
                     });
                     let link = this.link.as_ref().map(|link| link.cells.clone());
@@ -902,6 +953,7 @@ impl Render for TerminalView {
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
+            .on_key_up(cx.listener(Self::key_up))
             .on_scroll(cx.listener(Self::scroll))
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
@@ -945,8 +997,8 @@ impl Render for TerminalView {
             }))
             .on_action(cx.listener(|this, _: &SelectAll, _, cx| this.select_all(cx)))
             .on_action(cx.listener(|this, _: &ClearScreen, _, cx| this.wipe(Wipe::Clear, cx)))
-            .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
-            .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
+            .on_action(cx.listener(|this, _: &SendTab, _, _| this.send_stroke("tab", false)))
+            .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send_stroke("tab", true)))
             .children(self.error.clone())
             .child(screen)
             // A program that asks for the mouse keeps the right button, unless Shift is held.

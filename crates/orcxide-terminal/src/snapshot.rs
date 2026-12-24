@@ -10,6 +10,7 @@ use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::CursorShape;
 
+use crate::graphics::SCHEME;
 use crate::palette::{self, Palette, Rgb};
 
 /// How a cell takes part in what is searched for.
@@ -50,10 +51,24 @@ pub struct Cell {
     pub found: Option<Match>,
 }
 
+/// The part of one row of a picture that is on the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Slice {
+    pub id: u32,
+    /// Where it is on the screen.
+    pub row: u16,
+    pub column: u16,
+    pub width: u16,
+    /// Which row of the picture it is, and the column of the screen where the picture starts.
+    pub line: u16,
+    pub start: u16,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
     /// The second column of a wide character has no cell of its own.
     pub cells: Vec<Cell>,
+    pub pictures: Vec<Slice>,
     /// Row and column, unless the cursor is hidden or scrolled out of sight.
     pub cursor: Option<(u16, u16)>,
     pub shape: Cursor,
@@ -62,6 +77,37 @@ pub struct Snapshot {
     pub history: usize,
     /// How many lines the view is above the newest one.
     pub offset: usize,
+}
+
+/// Note that the cell at `at` shows a picture, when its link says so.
+fn add_slice(slices: &mut Vec<Slice>, (row, column): (u16, u16), uri: &str) {
+    let Some(said) = uri.strip_prefix(SCHEME) else {
+        return;
+    };
+    let mut parts = said.split('/');
+    let mut next = || parts.next().and_then(|part| part.parse::<u32>().ok());
+    let (Some(id), Some(line), Some(start)) = (next(), next(), next()) else {
+        return;
+    };
+    let (Ok(line), Ok(start)) = (u16::try_from(line), u16::try_from(start)) else {
+        return;
+    };
+    match slices.last_mut() {
+        Some(last)
+            if (last.id, last.row, last.line, last.column + last.width)
+                == (id, row, line, column) =>
+        {
+            last.width += 1;
+        }
+        _ => slices.push(Slice {
+            id,
+            row,
+            column,
+            width: 1,
+            line,
+            start,
+        }),
+    }
 }
 
 impl Snapshot {
@@ -84,8 +130,16 @@ impl Snapshot {
             .then(|| position(content.cursor.point.line.0, content.cursor.point.column.0))
             .flatten();
 
+        let mut pictures = Vec::new();
         let cells = content
             .display_iter
+            .inspect(|c| {
+                if let Some(at) = position(c.point.line.0, c.point.column.0)
+                    && let Some(link) = c.hyperlink()
+                {
+                    add_slice(&mut pictures, at, link.uri());
+                }
+            })
             .filter(|c| {
                 !c.flags
                     .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
@@ -142,6 +196,7 @@ impl Snapshot {
             .collect();
 
         Self {
+            pictures,
             cells,
             cursor,
             shape: match term.cursor_style().shape {

@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "고정된 탭에 대해 다시 묻지 않기",
   "Pin Tab": "탭 고정",
   "This tab is pinned. Are you sure you want to close it?": "이 탭은 고정되어 있습니다. 정말 닫으시겠습니까?",
-  "Unpin Tab": "탭 고정 해제"
+  "Unpin Tab": "탭 고정 해제",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "터미널에 SIXEL, iTerm2(IIP) 및 Kitty 그래픽을 표시합니다.",
+  "Inline images": "인라인 이미지"
 }

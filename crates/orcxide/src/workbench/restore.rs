@@ -256,6 +256,7 @@ impl Workbench {
             (shell, None)
         };
         let reports_in = self.report_from(&mut options);
+        self.refuse_pictures(&mut options);
         // Which conversation it goes on with is known before the agent says so.
         if let Some(file) = &status_file
             && let Some((agent, id)) = resumed.as_ref().and_then(|r| r.goes_on.as_ref())

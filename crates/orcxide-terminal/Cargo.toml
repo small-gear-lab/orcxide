@@ -15,7 +15,10 @@ publish.workspace = true
 alacritty_terminal = "0.26.0"
 # The error type of portable-pty.
 anyhow = "1"
+base64 = "0.22"
 async-channel = "2"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png"] }
 portable-pty = "0.9"
 regex = "1"
 

@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "Ne plus demander pour les onglets épinglés",
   "Pin Tab": "Épingler l'onglet",
   "This tab is pinned. Are you sure you want to close it?": "Cet onglet est épinglé. Voulez-vous vraiment le fermer ?",
-  "Unpin Tab": "Détacher l'onglet"
+  "Unpin Tab": "Détacher l'onglet",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "Affichez les graphismes SIXEL, iTerm2 (IIP) et Kitty dans les terminaux.",
+  "Inline images": "Images en ligne"
 }

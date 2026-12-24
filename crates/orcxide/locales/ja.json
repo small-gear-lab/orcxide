@@ -2092,5 +2092,7 @@
   "Don't ask again for pinned tabs": "ピン留めしたタブについて今後確認しない",
   "Pin Tab": "タブを固定する",
   "This tab is pinned. Are you sure you want to close it?": "このタブはピン留めされています。本当に閉じますか？",
-  "Unpin Tab": "タブの固定を解除する"
+  "Unpin Tab": "タブの固定を解除する",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "ターミナルに SIXEL、iTerm2（IIP）、Kitty の画像を表示します。",
+  "Inline images": "インライン画像"
 }

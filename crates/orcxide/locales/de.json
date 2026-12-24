@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "Bei angehefteten Tabs nicht erneut fragen",
   "Pin Tab": "Tab anheften",
   "This tab is pinned. Are you sure you want to close it?": "Dieser Tab ist angeheftet. Wirklich schließen?",
-  "Unpin Tab": "Tab lösen"
+  "Unpin Tab": "Tab lösen",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "SIXEL-, iTerm2-(IIP)- und Kitty-Grafiken in Terminals anzeigen.",
+  "Inline images": "Eingebettete Bilder"
 }

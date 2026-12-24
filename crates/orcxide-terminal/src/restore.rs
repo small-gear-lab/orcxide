@@ -1,5 +1,7 @@
 //! The sequences that put an emulator into the modes of another one.
 
+use std::fmt::Write as _;
+
 use alacritty_terminal::term::TermMode;
 
 /// To be fed before and after what is left of the output.
@@ -35,8 +37,39 @@ pub fn sequences(mode: TermMode) -> Restoring {
     if !mode.contains(TermMode::SHOW_CURSOR) {
         after.push_str("\x1b[?25l");
     }
+    // What the program asked of the keys, as the keyboard protocol of kitty numbers it.
+    let asked = [
+        TermMode::DISAMBIGUATE_ESC_CODES,
+        TermMode::REPORT_EVENT_TYPES,
+        TermMode::REPORT_ALTERNATE_KEYS,
+        TermMode::REPORT_ALL_KEYS_AS_ESC,
+        TermMode::REPORT_ASSOCIATED_TEXT,
+    ];
+    let flags: u8 = asked
+        .iter()
+        .enumerate()
+        .filter(|&(_, &flag)| mode.contains(flag))
+        .map(|(bit, _)| 1 << bit)
+        .sum();
+    if flags > 0 {
+        let _ = write!(after, "\x1b[>{flags}u");
+    }
     Restoring {
         before,
         after: after.into_bytes(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_asked_of_the_keys_is_asked_again() {
+        let asked = TermMode::SHOW_CURSOR
+            | TermMode::DISAMBIGUATE_ESC_CODES
+            | TermMode::REPORT_ALL_KEYS_AS_ESC;
+        assert_eq!(sequences(asked).after, b"\x1b[>9u");
+        assert_eq!(sequences(TermMode::SHOW_CURSOR).after, b"");
     }
 }

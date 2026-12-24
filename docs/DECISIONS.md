@@ -1853,3 +1853,22 @@ place of the one about what runs in the terminal. A program that ends by itself 
 
 With tab groups, the pinned tabs come first in the strip of each group, and closing a split that holds one asks too.
 The pins of terminals and files are part of the remembered window.
+
+The pins of terminals are part of the remembered window. Tabs of files were not part of it; the pinned ones now are.
+
+## The keyboard protocol of kitty, and pictures in a terminal (#479)
+
+Orca has both from xterm.js. Here the emulator, `alacritty_terminal`, keeps the modes of the keyboard protocol and
+answers the question about them, and orcxide encodes the keys. As in Orca there is no setting for it: a program has to
+ask.
+
+The emulator has no pictures, so the output is looked through before it gets it: Sixel, the `File=` sequence of iTerm2
+and the graphics protocol of kitty are taken out, decoded, and written back as blank cells with a link that names the
+picture and the row of it. So a picture scrolls, is cleared and is written over like text, in the history too, and the
+daemon, which replays the output as it was, needs nothing of its own. While pictures are on, the first question about
+the device is answered as a terminal with Sixel. The setting "Inline images" (`terminal.inline_images`, on, as in Orca)
+reaches a process that is run elsewhere through a variable it is started with.
+
+Not taken yet: files that a sequence of kitty names instead of sending (Orca reads those in temporary directories),
+the variables Orca sets so that agents find the protocol, the animations, placeholders and stacking order of kitty's
+protocol, and keys of modifiers alone. A picture that is animated shows its first frame.

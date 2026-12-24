@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "固定标签页不再询问",
   "Pin Tab": "固定标签",
   "This tab is pinned. Are you sure you want to close it?": "此标签页已固定，确定要关闭它吗？",
-  "Unpin Tab": "取消固定标签"
+  "Unpin Tab": "取消固定标签",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "在终端中显示 SIXEL、iTerm2（IIP）和 Kitty 图形。",
+  "Inline images": "内嵌图像"
 }

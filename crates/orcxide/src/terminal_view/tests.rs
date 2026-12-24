@@ -475,3 +475,27 @@ fn a_zoom_changes_the_cells_of_one_pane_until_it_is_reset(cx: &mut TestAppContex
     zoom(None, cx);
     assert_eq!(rows(cx), usual);
 }
+
+#[gpui_kit::test]
+fn keys_are_sent_as_a_program_that_asks_for_the_keyboard_of_kitty_wants_them(
+    cx: &mut TestAppContext,
+) {
+    // Shift+Enter and Shift+Tab, seven bytes and six.
+    let script = format!("printf '\\033[>1u'; {}", dump(13));
+    let (view, cx) = pane(&script, cx);
+    wait_for(&view, "ready", cx);
+    cx.simulate_keystrokes("shift-enter shift-tab");
+    wait_for(&view, "1b 5b 31 33 3b 32 75 1b 5b 39 3b 32 75", cx);
+}
+
+#[gpui_kit::test]
+fn a_picture_in_the_output_is_drawn(cx: &mut TestAppContext) {
+    let script = "printf '\\033Pq#1;2;100;0;0#1!16~\\033\\\\\\r\\nend'; sleep 30";
+    let (view, cx) = pane(script, cx);
+    wait_for(&view, "end", cx);
+    cx.run_until_parked();
+    let slices = cx.read_entity(&view, |view, _| {
+        view.session.as_ref().map(|s| s.snapshot().pictures.len())
+    });
+    assert_eq!(slices, Some(1));
+}

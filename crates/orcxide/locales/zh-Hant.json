@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "固定分頁不再詢問",
   "Pin Tab": "固定分頁",
   "This tab is pinned. Are you sure you want to close it?": "此分頁已固定。確定要關閉它嗎？",
-  "Unpin Tab": "取消固定分頁"
+  "Unpin Tab": "取消固定分頁",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "在終端機中顯示 SIXEL、iTerm2（IIP）與 Kitty 圖形。",
+  "Inline images": "內嵌影像"
 }

@@ -20,10 +20,13 @@ use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor, StdSync
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use regex::Regex;
 
+use crate::graphics::Placed;
 use crate::keys::{Modifiers, encode_key};
+use crate::kitty_keys::Keyboard;
 use crate::links::{ScreenLink, Target};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Palette;
+use crate::pictures::Pictures;
 use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
 use crate::scrollback;
@@ -69,6 +72,9 @@ impl Dimensions for Size {
     }
 }
 
+/// A process started with this variable at `0` shows no pictures.
+pub const IMAGES_VARIABLE: &str = "ORCXIDE_INLINE_IMAGES";
+
 /// What to run.
 #[derive(Debug, Clone, Default)]
 pub struct SpawnOptions {
@@ -89,6 +95,8 @@ pub struct Options {
     pub blink: bool,
     /// The characters that end a word which is selected.
     pub word_separators: String,
+    /// Pictures in the output are shown.
+    pub images: bool,
 }
 
 /// What happened in a session.
@@ -151,17 +159,27 @@ impl EventListener for Listener {
 struct Emulator {
     term: Term<Listener>,
     parser: Processor,
+    pictures: Pictures<Listener>,
     /// What is searched for, whose matches the snapshots mark.
     highlight: Option<Regex>,
 }
 
 impl Emulator {
-    fn new(term: Term<Listener>) -> Self {
+    fn new(size: Size, listener: Listener, pictures: bool) -> Self {
         Self {
-            term,
+            term: Term::new(settings(), &size, listener.clone()),
             parser: Processor::new(),
+            pictures: Pictures::new(size, listener, pictures),
             highlight: None,
         }
+    }
+}
+
+/// What every emulator is set up with. Programs may ask for the keyboard protocol of kitty.
+fn settings() -> Config {
+    Config {
+        kitty_keyboard: true,
+        ..Config::default()
     }
 }
 
@@ -198,8 +216,13 @@ fn read_output(
         };
         let deadline = {
             let mut guard = locked(emulator);
-            let Emulator { term, parser, .. } = &mut *guard;
-            parser.advance(term, &buffer[..read]);
+            let Emulator {
+                term,
+                parser,
+                pictures,
+                ..
+            } = &mut *guard;
+            pictures.advance(term, parser, &buffer[..read]);
             // Under the lock, so that whoever holds it sees a screen and output that agree.
             tap(&buffer[..read]);
             parser.sync_timeout().sync_timeout()
@@ -305,15 +328,22 @@ impl Feeder {
     pub fn output(&self, bytes: &[u8]) {
         {
             let mut guard = locked(&self.emulator);
-            let Emulator { term, parser, .. } = &mut *guard;
-            parser.advance(term, bytes);
+            let Emulator {
+                term,
+                parser,
+                pictures,
+                ..
+            } = &mut *guard;
+            pictures.advance(term, parser, bytes);
         }
         changed(&self.events);
     }
 
     /// The size the output that follows was written for.
     pub fn resize(&self, size: Size) {
-        locked(&self.emulator).term.resize(size);
+        let mut guard = locked(&self.emulator);
+        guard.pictures.size = size;
+        guard.term.resize(size);
     }
 
     /// The output from here on is new.
@@ -395,6 +425,10 @@ impl Session {
         let pair = native_pty_system().openpty(size.pty()).map_err(failed)?;
         let output = pair.master.try_clone_reader().map_err(failed)?;
         let writer = pair.master.take_writer().map_err(failed)?;
+        let pictures = !options
+            .environment
+            .iter()
+            .any(|(name, value)| name == IMAGES_VARIABLE && value == "0");
         let mut child = pair.slave.spawn_command(command(options)).map_err(failed)?;
         // Only the process holds its side now, so that the end of the process closes the PTY.
         drop(pair.slave);
@@ -408,11 +442,7 @@ impl Session {
             configuring: Arc::default(),
         };
         let configuring = listener.configuring.clone();
-        let emulator = Arc::new(Mutex::new(Emulator::new(Term::new(
-            Config::default(),
-            &size,
-            listener,
-        ))));
+        let emulator = Arc::new(Mutex::new(Emulator::new(size, listener, pictures)));
         let killer = child.clone_killer();
         let process = child.process_id();
         if !before.is_empty() {
@@ -468,11 +498,7 @@ impl Session {
             configuring: Arc::default(),
         };
         let configuring = listener.configuring.clone();
-        let emulator = Arc::new(Mutex::new(Emulator::new(Term::new(
-            Config::default(),
-            &size,
-            listener,
-        ))));
+        let emulator = Arc::new(Mutex::new(Emulator::new(size, listener, true)));
         let process = Arc::<OnceLock<u32>>::default();
         let feeder = Feeder {
             emulator: emulator.clone(),
@@ -592,7 +618,10 @@ impl Session {
         }
         self.size = size;
         self.told = true;
-        self.with_term(|term| term.resize(size));
+        let mut guard = locked(&self.emulator);
+        guard.pictures.size = size;
+        guard.term.resize(size);
+        drop(guard);
         match &self.link {
             // Fails only when the process is gone.
             Link::Local { master, .. } => drop(master.resize(size.pty())),
@@ -606,6 +635,7 @@ impl Session {
     pub fn configure(&self, options: &Options) {
         let mut guard = locked(&self.emulator);
         self.configuring.store(true, Ordering::Relaxed);
+        guard.pictures.on = options.images;
         guard.term.set_options(Config {
             scrolling_history: options.scrollback,
             // A tab and the end of a line end a word whatever is chosen.
@@ -618,7 +648,7 @@ impl Session {
                 },
                 blinking: options.blink,
             },
-            ..Config::default()
+            ..settings()
         });
         self.configuring.store(false, Ordering::Relaxed);
     }
@@ -727,6 +757,20 @@ impl Session {
     #[must_use]
     pub fn application_cursor(&self) -> bool {
         self.mode().contains(TermMode::APP_CURSOR)
+    }
+
+    /// What the program asked of the keys.
+    #[must_use]
+    pub fn keyboard(&self) -> Keyboard {
+        let mode = self.mode();
+        Keyboard {
+            application_cursor: mode.contains(TermMode::APP_CURSOR),
+            disambiguate: mode.contains(TermMode::DISAMBIGUATE_ESC_CODES),
+            event_types: mode.contains(TermMode::REPORT_EVENT_TYPES),
+            alternate_keys: mode.contains(TermMode::REPORT_ALTERNATE_KEYS),
+            all_as_escapes: mode.contains(TermMode::REPORT_ALL_KEYS_AS_ESC),
+            associated_text: mode.contains(TermMode::REPORT_ASSOCIATED_TEXT),
+        }
     }
 
     /// Start selecting at a cell of the screen, replacing what was selected.
@@ -919,6 +963,12 @@ impl Session {
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
         self.snapshot_in(&Palette::default())
+    }
+
+    /// A picture that a slice of a snapshot shows.
+    #[must_use]
+    pub fn picture(&self, id: u32) -> Option<Placed> {
+        locked(&self.emulator).pictures.gallery.get(id).cloned()
     }
 
     /// The screen in the colors of `palette`.

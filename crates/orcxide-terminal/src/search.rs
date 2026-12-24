@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::ops::{Range, RangeInclusive};
 
+use crate::graphics::SCHEME;
 use alacritty_terminal::Term;
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
@@ -196,7 +197,9 @@ pub fn select_next<T: EventListener>(term: &mut Term<T>, regex: &Regex, towards:
 /// What is at a cell, and the cells that show it, by line of the grid and column.
 pub fn links_at<T>(term: &Term<T>, point: Point) -> Vec<(Vec<Point>, Target)> {
     let grid = term.grid();
-    if let Some(link) = grid[point].hyperlink() {
+    // The cells of a picture have a link of their own, which leads nowhere.
+    let marked = grid[point].hyperlink();
+    if let Some(link) = marked.filter(|marked| !marked.uri().starts_with(SCHEME)) {
         let cells = hyperlink_cells(term, point, link.uri());
         let address = Target::Address(link.uri().to_owned());
         return crate::links::file_address(link.uri())

@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "No volver a preguntar por pestañas fijadas",
   "Pin Tab": "Fijar pestaña",
   "This tab is pinned. Are you sure you want to close it?": "Esta pestaña está fijada. ¿Seguro que quieres cerrarla?",
-  "Unpin Tab": "Desanclar pestaña"
+  "Unpin Tab": "Desanclar pestaña",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "Muestra gráficos SIXEL, iTerm2 (IIP) y Kitty en los terminales.",
+  "Inline images": "Imágenes en línea"
 }

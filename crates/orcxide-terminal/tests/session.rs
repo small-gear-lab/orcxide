@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use orcxide_terminal::{
-    BadPattern, Cursor, Event, Options, Position, Query, SelectionKind, Session, Size, Snapshot,
-    SpawnOptions, Towards, Wipe,
+    BadPattern, Cursor, Event, IMAGES_VARIABLE, Options, Position, Query, SelectionKind, Session,
+    Size, Snapshot, SpawnOptions, Towards, Wipe,
 };
 
 const SIZE: Size = Size {
@@ -285,6 +285,7 @@ fn the_history_and_the_cursor_are_as_chosen_until_a_program_asks_otherwise() {
         scrollback: 30,
         cursor: Cursor::Bar,
         word_separators: " ".to_owned(),
+        images: true,
         blink: true,
     });
     // The title is not told again: it would be taken for news.
@@ -345,4 +346,49 @@ fn a_reset_ends_the_modes_a_program_left_on() {
     assert!(!session.alternate_screen() && !session.takes_paste());
     assert!(!session.application_cursor());
     assert!(session.snapshot().cursor.is_some());
+}
+
+#[test]
+fn a_picture_takes_the_cells_it_covers_and_scrolls_with_the_text() {
+    // Two rows of kitty's protocol, sixteen pixels wide, then Sixel, between text.
+    let session = finished(
+        "printf 'top\\r\\n\\033_Ga=T,f=24,s=8,v=32,c=2,r=2;'; head -c 768 /dev/zero | base64 -w0; printf '\\033\\\\ after\\r\\n\\033Pq#1;2;100;0;0#1!16~\\033\\\\\\r\\nend'",
+    );
+    let screen = session.snapshot();
+    let slices: Vec<_> = screen
+        .pictures
+        .iter()
+        .map(|s| (s.row, s.column, s.width, s.line))
+        .collect();
+    assert_eq!(slices, [(1, 0, 2, 0), (2, 0, 2, 1), (3, 0, 2, 0)]);
+    assert_eq!(screen.row_text(2), "   after");
+    assert_eq!(screen.row_text(4), "end");
+    let first = session.picture(screen.pictures[0].id).expect("kept");
+    assert_eq!((first.picture.width, first.picture.height), (8, 32));
+    assert_eq!(session.link_at(at(1, 0, false)), None);
+}
+
+#[test]
+fn a_program_that_asks_gets_the_keyboard_of_kitty_and_the_answer_about_sixel() {
+    let session = finished(
+        "stty raw -echo; printf '\\033[>1u\\033[c'; answer=$(dd bs=1 count=11 2>/dev/null | tr -d '\\033'); printf '%s' \"$answer\"",
+    );
+    assert_eq!(session.snapshot().row_text(0), "[?62;4;22c");
+    assert!(session.keyboard().disambiguate);
+}
+
+#[test]
+fn no_picture_is_taken_by_a_process_that_was_started_without_them() {
+    let options = SpawnOptions {
+        command: Some((
+            "/bin/sh".to_owned(),
+            vec!["-c".to_owned(), "printf '\\033Pq~\\033\\\\text'".to_owned()],
+        )),
+        environment: vec![(IMAGES_VARIABLE.to_owned(), "0".to_owned())],
+        ..SpawnOptions::default()
+    };
+    let (session, events) = Session::spawn(options, SIZE).expect("spawn");
+    while events.recv_blocking().expect("events") != Event::Exited {}
+    assert_eq!(session.snapshot().pictures.len(), 0);
+    assert_eq!(session.snapshot().row_text(0), "text");
 }

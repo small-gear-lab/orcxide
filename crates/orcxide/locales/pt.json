@@ -2093,5 +2093,7 @@
   "Don't ask again for pinned tabs": "Não perguntar novamente para abas fixadas",
   "Pin Tab": "Fixar Aba",
   "This tab is pinned. Are you sure you want to close it?": "Esta aba está fixada. Tem certeza de que quer fechá-la?",
-  "Unpin Tab": "Desafixar Aba"
+  "Unpin Tab": "Desafixar Aba",
+  "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "Exiba gráficos SIXEL, iTerm2 (IIP) e Kitty nos terminais.",
+  "Inline images": "Imagens Inline"
 }

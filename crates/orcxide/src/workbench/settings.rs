@@ -507,6 +507,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.terminal.hide_mouse_while_typing),
     },
     Setting {
+        key: "terminal.inline_images",
+        section: Section::Terminal,
+        title: "Inline images",
+        said: "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.",
+        control: Control::Switch(|c| c.terminal.inline_images),
+    },
+    Setting {
         key: "terminal.word_separators",
         section: Section::Terminal,
         title: "Word separators",
