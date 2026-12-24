@@ -1523,3 +1523,11 @@ be read, so nothing was made up.
   are staged, unstaged or discarded: what the filter hides is left alone. Discarding names them and asks first.
 - The list and the tree are switched for the window that is open; unlike Orca the choice is not kept.
 - The sections of Orca (staged, changes, untracked) are not made: the list stays one, with a button on each row.
+
+## What the explorer hides and opens (#440)
+
+- Dotfiles and ignored files are shown at first, the ignored ones faded. What is chosen to be hidden holds for every
+  workspace while the program runs; it is not kept. Ctrl+Shift+. in the explorer shows and hides the dotfiles.
+- The name filter lists the matching files flat, those whose name matches first.
+- The ignored files under `.git`, `node_modules`, `target` and `.venv` are still not listed at all.
+- "Open with Default App" and "Open Containing Folder" hand the path to the desktop.

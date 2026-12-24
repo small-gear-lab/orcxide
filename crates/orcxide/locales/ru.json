@@ -1808,5 +1808,14 @@
   "View as list": "Показать списком",
   "Discard changes to {} files?": "Отменить изменения в файлах: {}?",
   "Open File": "Открыть файл",
-  "Discard Changes": "Отменить изменения"
+  "Discard Changes": "Отменить изменения",
+  "Collapse All": "Свернуть всё",
+  "More Explorer Actions": "Другие действия проводника",
+  "Show Dotfiles": "Показывать скрытые файлы",
+  "Show Git Ignored Files": "Показывать файлы, игнорируемые Git",
+  "Open in Terminal": "Открыть в терминале",
+  "Find in Folder": "Найти в папке",
+  "Open Containing Folder": "Открыть содержащую папку",
+  "Filter files by name": "Фильтр файлов по имени",
+  "Open with Default App": "Открыть в приложении по умолчанию"
 }

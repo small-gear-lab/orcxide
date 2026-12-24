@@ -1808,5 +1808,14 @@
   "View as list": "Afficher en liste",
   "Discard changes to {} files?": "Abandonner les modifications de {} fichiers ?",
   "Open File": "Ouvrir le fichier",
-  "Discard Changes": "Abandonner les modifications"
+  "Discard Changes": "Abandonner les modifications",
+  "Collapse All": "Tout réduire",
+  "More Explorer Actions": "Plus d'actions de l'explorateur",
+  "Show Dotfiles": "Afficher les dotfiles",
+  "Show Git Ignored Files": "Afficher les fichiers ignorés par Git",
+  "Open in Terminal": "Ouvrir dans le terminal",
+  "Find in Folder": "Rechercher dans le dossier",
+  "Open Containing Folder": "Ouvrir le dossier contenant",
+  "Filter files by name": "Filtrer les fichiers par nom",
+  "Open with Default App": "Ouvrir avec l’application par défaut"
 }

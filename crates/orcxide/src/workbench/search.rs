@@ -156,6 +156,27 @@ impl Workbench {
         }
     }
 
+    /// The search, narrowed to what `include` names.
+    pub(super) fn find_in_folder(
+        &mut self,
+        include: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay != Some(Overlay::Search) {
+            self.toggle_search(window, cx);
+        }
+        let Some(shown) = &mut self.search else {
+            return;
+        };
+        shown.details = true;
+        shown
+            .include
+            .update(cx, |input, cx| input.set_value(include, window, cx));
+        self.focus_search(window, cx);
+        self.run_search(window, cx);
+    }
+
     fn search_when_quiet(&mut self, window: &Window, cx: &Context<Self>) {
         let Some(shown) = &mut self.search else {
             return;

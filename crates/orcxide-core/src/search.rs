@@ -77,7 +77,13 @@ fn split(patterns: &str) -> Vec<String> {
 
 /// The patterns that one with `{a,b}` stands for, which git does not read.
 fn spread(pattern: &str) -> Vec<String> {
-    let Some(open) = pattern.find('{') else {
+    let mut escaped = false;
+    let opening = pattern.char_indices().find(|&(_, c)| {
+        let found = c == '{' && !escaped;
+        escaped = c == '\\' && !escaped;
+        found
+    });
+    let Some((open, _)) = opening else {
         return vec![pattern.to_owned()];
     };
     let mut depth = 0_u32;

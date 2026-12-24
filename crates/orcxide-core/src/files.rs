@@ -14,6 +14,14 @@ const BULK: [&str; 4] = [".git", "node_modules", "target", ".venv"];
 /// Paths relative to `root`: what git tracks or would track first, then what it ignores. Without git, what is there.
 #[must_use]
 pub fn files(root: &Path) -> Vec<String> {
+    let (mut found, ignored) = files_apart(root);
+    found.extend(ignored);
+    found
+}
+
+/// As [`files`], with what git ignores told apart from the rest.
+#[must_use]
+pub fn files_apart(root: &Path) -> (Vec<String>, Vec<String>) {
     let mut found = Vec::new();
     let tracked = git::run(
         root,
@@ -27,7 +35,7 @@ pub fn files(root: &Path) -> Vec<String> {
     );
     let Ok(tracked) = tracked else {
         walk(root, root, &mut found);
-        return found;
+        return (found, Vec::new());
     };
     found.extend(names(&tracked));
     // git lists what is not tracked yet before what is.
@@ -46,11 +54,13 @@ pub fn files(root: &Path) -> Vec<String> {
         ".",
     ];
     arguments.extend(exclude.iter().map(String::as_str));
-    if let Ok(ignored) = git::run(root, &arguments) {
-        found.extend(names(&ignored));
+    let mut ignored = Vec::new();
+    if let Ok(listed) = git::run(root, &arguments) {
+        ignored.extend(names(&listed));
     }
     found.truncate(LIMIT);
-    found
+    ignored.truncate(LIMIT - found.len());
+    (found, ignored)
 }
 
 /// The directories with nothing in them, which a list of files leaves out. Paths relative to `root`.

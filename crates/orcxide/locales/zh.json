@@ -1808,5 +1808,14 @@
   "View as list": "列表视图",
   "Discard changes to {} files?": "放弃 {} 个文件的更改？",
   "Open File": "打开文件",
-  "Discard Changes": "放弃更改"
+  "Discard Changes": "放弃更改",
+  "Collapse All": "全部折叠",
+  "More Explorer Actions": "更多文件管理器操作",
+  "Show Dotfiles": "显示点文件",
+  "Show Git Ignored Files": "显示 Git 忽略的文件",
+  "Open in Terminal": "在终端中打开",
+  "Find in Folder": "在文件夹中查找",
+  "Open Containing Folder": "打开所在文件夹",
+  "Filter files by name": "按文件名筛选",
+  "Open with Default App": "用默认应用打开"
 }

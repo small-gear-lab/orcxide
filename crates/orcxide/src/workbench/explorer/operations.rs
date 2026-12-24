@@ -16,7 +16,9 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::operations;
+use orcxide_terminal::SpawnOptions;
 
+use super::view::folder_glob;
 use super::{Row, Workbench};
 use crate::i18n::{tr, trf};
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
@@ -56,6 +58,7 @@ mod keys {
             DeleteChosen,
             CopyPath,
             CopyRelativePath,
+            ToggleDotfiles,
             ShowMenu,
             Leave
         ]
@@ -65,7 +68,7 @@ mod keys {
 pub(in crate::workbench) use keys::{CopyPath, CopyRelativePath, DeleteChosen};
 use keys::{
     Down, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, Open, RenameChosen, ShowMenu,
-    Unfold, Up,
+    ToggleDotfiles, Unfold, Up,
 };
 
 /// The keys of a list and a menu. Those that can be changed are with the other shortcuts.
@@ -82,6 +85,8 @@ pub(in crate::workbench) fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-f10", ShowMenu, list),
         KeyBinding::new("menu", ShowMenu, list),
         KeyBinding::new("escape", Leave, list),
+        KeyBinding::new("ctrl-shift-.", ToggleDotfiles, list),
+        KeyBinding::new("ctrl->", ToggleDotfiles, list),
         KeyBinding::new("up", MenuUp, menu),
         KeyBinding::new("down", MenuDown, menu),
         KeyBinding::new("enter", MenuChoose, menu),
@@ -97,6 +102,10 @@ enum Item {
     CopyPath,
     CopyRelativePath,
     Duplicate,
+    OpenInTerminal,
+    FindInFolder,
+    OpenWithDefault,
+    OpenContainingFolder,
     Rename,
     Delete,
 }
@@ -109,6 +118,10 @@ impl Item {
             Self::CopyPath => tr("Copy Path"),
             Self::CopyRelativePath => tr("Copy Relative Path"),
             Self::Duplicate => tr("Duplicate"),
+            Self::OpenInTerminal => tr("Open in Terminal"),
+            Self::FindInFolder => tr("Find in Folder"),
+            Self::OpenWithDefault => tr("Open with Default App"),
+            Self::OpenContainingFolder => tr("Open Containing Folder"),
             Self::Rename => tr("Rename"),
             Self::Delete => tr("Delete"),
         }
@@ -259,9 +272,12 @@ impl Workbench {
             return vec![Item::CopyPath, Item::CopyRelativePath];
         }
         items.extend([Item::CopyPath, Item::CopyRelativePath]);
-        if !row.directory {
+        if row.directory {
+            items.extend([Item::OpenInTerminal, Item::FindInFolder]);
+        } else {
             items.push(Item::Duplicate);
         }
+        items.extend([Item::OpenWithDefault, Item::OpenContainingFolder]);
         items.extend([Item::Rename, Item::Delete]);
         items
     }
@@ -333,8 +349,34 @@ impl Workbench {
             (Item::Duplicate, Some(path)) => self.duplicate(path, window, cx),
             (Item::Rename, Some(path)) => self.name_again(&path, window, cx),
             (Item::Delete, Some(path)) => self.ask_delete(path, window, cx),
+            (Item::OpenInTerminal, Some(path)) => self.terminal_in(&path, window, cx),
+            (Item::FindInFolder, Some(path)) => {
+                self.find_in_folder(folder_glob(&path), window, cx);
+            }
+            (Item::OpenWithDefault, Some(path)) => {
+                cx.open_with_system(&self.explorer.root.join(path));
+            }
+            (Item::OpenContainingFolder, Some(path)) => {
+                cx.open_with_system(&self.explorer.root.join(parent(&path)));
+            }
             (_, None) => {}
         }
+    }
+
+    /// A new terminal tab that starts in the directory.
+    pub(in crate::workbench) fn terminal_in(
+        &mut self,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let options = SpawnOptions {
+            working_directory: Some(self.explorer.root.join(path)),
+            ..self.new_shell()
+        };
+        self.overlay = None;
+        // Beside no pane: the daemon would start it where that one is.
+        self.open_tab(options, None, window, cx);
     }
 
     fn copy_path(&self, path: &str, relative: bool, cx: &Context<Self>) {
@@ -704,6 +746,7 @@ impl Workbench {
                     this.copy_path(&path, true, cx);
                 }
             }))
+            .on_action(cx.listener(|this, _: &ToggleDotfiles, _, cx| this.toggle_dotfiles(cx)))
             .on_action(cx.listener(|this, _: &ShowMenu, window, cx| {
                 this.menu_of_chosen(window, cx);
             }))

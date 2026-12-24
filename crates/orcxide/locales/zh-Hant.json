@@ -1808,5 +1808,14 @@
   "View as list": "清單檢視",
   "Discard changes to {} files?": "要捨棄 {} 個檔案的變更嗎？",
   "Open File": "開啟檔案",
-  "Discard Changes": "捨棄變更"
+  "Discard Changes": "捨棄變更",
+  "Collapse All": "全部收合",
+  "More Explorer Actions": "更多檔案管理員操作",
+  "Show Dotfiles": "顯示點檔案",
+  "Show Git Ignored Files": "顯示 Git 忽略的檔案",
+  "Open in Terminal": "在終端機中開啟",
+  "Find in Folder": "在資料夾中查詢",
+  "Open Containing Folder": "開啟所在資料夾",
+  "Filter files by name": "按檔名篩選",
+  "Open with Default App": "以預設應用程式開啟"
 }

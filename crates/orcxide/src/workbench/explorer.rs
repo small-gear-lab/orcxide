@@ -2,15 +2,16 @@
 
 mod follow;
 pub(super) mod operations;
+mod view;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Scope, changed_files, empty_directories, files};
+use orcxide_core::{Scope, changed_files, empty_directories, files_apart};
 
 use super::Workbench;
 use crate::terminal_view::DraggedFile;
@@ -36,6 +37,13 @@ pub(super) struct Explorer {
     problem: Option<SharedString>,
     /// Reading the tree again while it is shown.
     _following: Option<Task<()>>,
+    /// The files that git ignores.
+    ignored: HashSet<String>,
+    /// Those and the directories that hold nothing else: they are shown faded.
+    faded: HashSet<String>,
+    view: view::View,
+    /// The field that narrows the files by name, while it is shown.
+    filter: Option<view::Filter>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,11 +61,11 @@ struct Level<'a> {
 }
 
 /// What is visible: in each directory its directories first, then its files.
-pub(super) fn rows(paths: &[String], open: &BTreeSet<String>) -> Vec<Row> {
+pub(super) fn rows<P: AsRef<str>>(paths: &[P], open: &BTreeSet<String>) -> Vec<Row> {
     let mut top = Level::default();
     for path in paths {
         let mut level = &mut top;
-        let mut parts = path.split('/').peekable();
+        let mut parts = path.as_ref().split('/').peekable();
         while let Some(part) = parts.next() {
             if parts.peek().is_some() {
                 level = level.directories.entry(part).or_default();
@@ -100,7 +108,15 @@ fn add(level: &Level, above: &str, depth: usize, open: &BTreeSet<String>, rows: 
 
 impl Explorer {
     fn rows(&self) -> Vec<Row> {
-        rows(&self.paths, &self.open)
+        let seen: Vec<&String> = self
+            .paths
+            .iter()
+            .filter(|path| self.view.shows(path, &self.ignored))
+            .collect();
+        match &self.filter {
+            Some(filter) if !filter.query.trim().is_empty() => view::matches(&seen, &filter.query),
+            _ => rows(&seen, &self.open),
+        }
     }
 
     /// The letter of a file, or a dot for a directory with a change somewhere in it.
@@ -147,6 +163,8 @@ impl Workbench {
         if self.explorer.root != root {
             self.explorer = Explorer {
                 root,
+                // What is chosen to be seen holds for every workspace.
+                view: self.explorer.view,
                 _following: Some(Self::keep_listing(window, cx)),
                 ..Explorer::default()
             };
@@ -162,7 +180,11 @@ impl Workbench {
             async move {
                 // Outside of git there is no status to tell.
                 let changed = changed_files(&root, Scope::Uncommitted).unwrap_or_default();
-                let mut paths = files(&root);
+                let (mut paths, ignored) = files_apart(&root);
+                let ignored: HashSet<String> = ignored.into_iter().collect();
+                let faded = view::faded(&paths, &ignored);
+                paths.extend(ignored.iter().cloned());
+                paths.sort_unstable();
                 // What was removed is still listed, to be seen as removed.
                 paths.extend(
                     changed
@@ -176,14 +198,20 @@ impl Workbench {
                         .map(|directory| directory + "/"),
                 );
                 let status = changed.into_iter().map(|f| (f.path, f.status)).collect();
-                (paths, status)
+                (paths, status, ignored, faded)
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (paths, status) = reading.await;
+            let (paths, status, ignored, faded) = reading.await;
             let _ = this.update(cx, |this, cx| {
                 let explorer = &this.explorer;
-                if explorer.root == root && (explorer.paths != paths || explorer.status != status) {
+                if explorer.root == root
+                    && (explorer.paths != paths
+                        || explorer.status != status
+                        || explorer.ignored != ignored)
+                {
+                    this.explorer.ignored = ignored;
+                    this.explorer.faded = faded;
                     this.explorer.paths = paths;
                     this.explorer.status = status;
                     cx.notify();
@@ -279,6 +307,7 @@ impl Workbench {
                     .then(|| Self::outside_button(index, self.explorer.root.join(&row.path), cx));
                 let dragged = DraggedFile(self.explorer.root.join(&row.path));
                 let directory = row.directory;
+                let faded = self.explorer.faded.contains(&row.path);
                 div()
                     .id(("entry", index))
                     .debug_selector(move || format!("entry-{index}"))
@@ -290,6 +319,7 @@ impl Workbench {
                     .pl(px(8.) + px(16.) * row.depth)
                     .pr_3()
                     .cursor_pointer()
+                    .when(faded, |row| row.opacity(0.5))
                     .when(chosen, |row| row.bg(cx.theme().sidebar_accent))
                     .hover(|row| row.bg(cx.theme().sidebar_accent))
                     .child(div().w_3().flex_none().text_color(muted).children(fold))
@@ -380,6 +410,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .child(self.explorer_heading(cx))
+            .children(self.filter_field(cx))
             .children(self.explorer.problem.clone().map(|problem| {
                 div()
                     .flex_none()
@@ -391,7 +422,7 @@ impl Workbench {
             .children(self.explorer_menu(cx))
     }
 
-    /// The name of the directory whose files are listed, and reading them again.
+    /// The name of the directory whose files are listed, and what is done with the list of them.
     fn explorer_heading(&self, cx: &Context<Self>) -> Div {
         let name = self.explorer.root.file_name().unwrap_or_default();
         div()
@@ -408,6 +439,9 @@ impl Workbench {
                     .font_weight(FontWeight::MEDIUM)
                     .child(name.to_string_lossy().into_owned()),
             )
+            .gap_2()
+            .child(Self::filter_button(cx))
+            .child(Self::collapse_button(cx))
             .child(
                 div()
                     .id("refresh-files")
@@ -418,6 +452,7 @@ impl Workbench {
                         this.read_tree(window, cx).detach();
                     })),
             )
+            .child(Self::more_button(cx))
     }
 }
 

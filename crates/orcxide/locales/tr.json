@@ -1808,5 +1808,14 @@
   "View as list": "Liste görünümü",
   "Discard changes to {} files?": "{} dosyadaki değişiklikler atılsın mı?",
   "Open File": "Dosyayı Aç",
-  "Discard Changes": "Değişiklikleri At"
+  "Discard Changes": "Değişiklikleri At",
+  "Collapse All": "Tümünü Daralt",
+  "More Explorer Actions": "Diğer Gezgin İşlemleri",
+  "Show Dotfiles": "Nokta Dosyalarını Göster",
+  "Show Git Ignored Files": "Git Tarafından Yok Sayılan Dosyaları Göster",
+  "Open in Terminal": "Terminal'de Aç",
+  "Find in Folder": "Klasörde Bul",
+  "Open Containing Folder": "İçeren Klasörü Aç",
+  "Filter files by name": "Dosyaları ada göre filtrele",
+  "Open with Default App": "Varsayılan uygulamayla aç"
 }

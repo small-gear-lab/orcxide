@@ -1808,5 +1808,14 @@
   "View as list": "Als Liste anzeigen",
   "Discard changes to {} files?": "Änderungen an {} Dateien verwerfen?",
   "Open File": "Datei öffnen",
-  "Discard Changes": "Änderungen verwerfen"
+  "Discard Changes": "Änderungen verwerfen",
+  "Collapse All": "Alle einklappen",
+  "More Explorer Actions": "Weitere Explorer-Aktionen",
+  "Show Dotfiles": "Dateien mit Punktpräfix anzeigen",
+  "Show Git Ignored Files": "Von Git ignorierte Dateien anzeigen",
+  "Open in Terminal": "Im Terminal öffnen",
+  "Find in Folder": "Im Ordner suchen",
+  "Open Containing Folder": "Übergeordneten Ordner öffnen",
+  "Filter files by name": "Dateien nach Namen filtern",
+  "Open with Default App": "Mit Standard-App öffnen"
 }

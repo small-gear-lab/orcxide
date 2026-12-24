@@ -1808,5 +1808,14 @@
   "View as list": "목록으로 보기",
   "Discard changes to {} files?": "파일 {}개의 변경 사항을 버릴까요?",
   "Open File": "파일 열기",
-  "Discard Changes": "변경 사항 버리기"
+  "Discard Changes": "변경 사항 버리기",
+  "Collapse All": "모두 축소",
+  "More Explorer Actions": "추가 탐색기 작업",
+  "Show Dotfiles": "도트 파일 표시",
+  "Show Git Ignored Files": "Git이 무시한 파일 표시",
+  "Open in Terminal": "터미널에서 열기",
+  "Find in Folder": "폴더에서 찾기",
+  "Open Containing Folder": "상위 폴더 열기",
+  "Filter files by name": "파일 이름으로 필터링",
+  "Open with Default App": "기본 앱으로 열기"
 }

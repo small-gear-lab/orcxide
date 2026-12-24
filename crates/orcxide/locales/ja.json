@@ -1807,5 +1807,14 @@
   "View as list": "リスト表示",
   "Discard changes to {} files?": "{} 個のファイルの変更を破棄しますか?",
   "Open File": "ファイルを開く",
-  "Discard Changes": "変更を破棄"
+  "Discard Changes": "変更を破棄",
+  "Collapse All": "すべて折りたたむ",
+  "More Explorer Actions": "エクスプローラーのその他の操作",
+  "Show Dotfiles": "ドットファイルを表示",
+  "Show Git Ignored Files": "Git で無視されたファイルを表示",
+  "Open in Terminal": "ターミナルで開く",
+  "Find in Folder": "フォルダー内で検索",
+  "Open Containing Folder": "格納フォルダーを開く",
+  "Filter files by name": "ファイル名でフィルター",
+  "Open with Default App": "既定のアプリで開く"
 }

@@ -7104,3 +7104,77 @@ fn several_changes_are_chosen_and_only_those_that_are_seen_are_acted_on(cx: &mut
     assert_eq!(open, Some(root.join("b")));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_explorer_hides_narrows_and_folds_what_it_lists(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-hide-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("out")).expect("directory");
+    std::fs::create_dir_all(root.join("src")).expect("directory");
+    for (name, text) in [
+        (".gitignore", "out/\n"),
+        ("out/log", ""),
+        ("src/main.rs", "needle\n"),
+        ("other", "needle\n"),
+    ] {
+        std::fs::write(root.join(name), text).expect("write");
+    }
+    git(&root, &["init", "-q", "-b", "main"]);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.toggle_side(super::side::Side::Files, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let listed =
+        |cx: &VisualTestContext| cx.read_entity(&view, |workbench, _| workbench.listed_rows());
+    assert_eq!(listed(cx), ["out", "src", ".gitignore", "other"]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_row(1, window, cx);
+        });
+    });
+    assert_eq!(
+        listed(cx),
+        ["out", "src", "src/main.rs", ".gitignore", "other"]
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.terminal_in("src", window, cx));
+    });
+    let started = cx.read_entity(&view, |workbench, cx| {
+        let terminal = workbench.active_view().expect("terminal");
+        terminal.read(cx).working_directory()
+    });
+    assert_eq!(
+        started,
+        root.canonicalize().ok().map(|root| root.join("src"))
+    );
+    press("collapse-all", cx);
+    assert_eq!(listed(cx).len(), 4);
+    press("filter-files", cx);
+    cx.simulate_input("main");
+    cx.run_until_parked();
+    assert_eq!(listed(cx), ["src/main.rs"]);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(listed(cx).len(), 4);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.find_in_folder("./src/**".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // The words are typed in the search, which has the keys.
+    cx.simulate_input("needle");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let found = cx.read_entity(&view, |workbench, _| {
+        let hits = &workbench.search.as_ref().expect("search").hits;
+        hits.iter().map(|h| h.path.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(found, ["src/main.rs"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
