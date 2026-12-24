@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use orcxide_core::{Hooks, Project};
 use orcxide_protocol::{
-    ClientMessage, ConnectError, Frame, RuntimeDirectory, ServerMessage, SessionId, TerminalSize,
-    connect, read_frame, write_frame,
+    ClientMessage, ConnectError, Frame, RuntimeDirectory, ServerMessage, SessionId, SessionInfo,
+    TerminalSize, connect, read_frame, write_frame,
 };
 use orcxide_terminal::{Feeder, Remote, Session, Size, SpawnOptions};
 
@@ -34,7 +34,7 @@ enum Pending {
     Projects(mpsc::Sender<Vec<Project>>),
     Change(mpsc::Sender<Result<PathBuf, String>>),
     Hooks(mpsc::Sender<Result<Hooks, String>>),
-    Sessions(mpsc::Sender<Vec<SessionId>>),
+    Sessions(mpsc::Sender<Vec<SessionInfo>>),
 }
 
 #[derive(Default)]
@@ -189,6 +189,12 @@ impl Client {
 
     /// The sessions that run. The daemon answers in order, so what was sent before has arrived too.
     pub fn sessions(&self) -> io::Result<Vec<SessionId>> {
+        let terminals = self.terminals()?;
+        Ok(terminals.into_iter().map(|t| t.session).collect())
+    }
+
+    /// The sessions that run, with where each is and what it is called.
+    pub fn terminals(&self) -> io::Result<Vec<SessionInfo>> {
         self.ask(ANSWER, Pending::Sessions, |request| ClientMessage::List {
             request,
         })
@@ -357,7 +363,7 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
         }
         ServerMessage::Sessions { request, sessions } => {
             if let Some(Pending::Sessions(answer)) = waiting.requests.remove(&request) {
-                let _ = answer.send(sessions.iter().map(|s| s.session).collect());
+                let _ = answer.send(sessions);
             }
         }
         ServerMessage::Hello { .. } => {}

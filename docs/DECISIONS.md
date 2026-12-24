@@ -912,3 +912,17 @@ changed without asking; the answer says what it was.
 
 Missing: `repo set|hide|unhide`, the `project` commands, `worktree ps|activate`, and the flags of `worktree create` and
 `set` for agents, linked issues and reviews, parents, unread marks and hooks.
+
+## The terminal commands of Orca (#366)
+
+A handle is `term_` and the number the daemon gave the terminal; a terminal is told its own in
+`ORCXIDE_TERMINAL_HANDLE`. The daemon says of each terminal where its program is now and what it calls itself.
+`terminal read` gives the retained lines from the daemon's screen, not the stream of output that Orca keeps, so there is
+no cursor to page with yet. `wait --for tui-idle` works for the agents that `orcxide agent start` started, which have
+hooks that say what they do.
+
+Missing: `switch`, `rename`, `split`, `set-pane-title` (the window is not told yet), `read --cursor`, `create --title`
+and `--focus`, `close --tab`.
+
+Unlike Orca, `terminal close` is refused without `--force`, and the refusal says which terminals would be closed and
+what they show: their processes are stopped and their output is gone.

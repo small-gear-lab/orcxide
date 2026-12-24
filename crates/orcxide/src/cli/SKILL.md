@@ -56,4 +56,7 @@ answer: ask the user.
 id=$(orcxide terminal create --cwd DIRECTORY -- cargo test)
 orcxide terminal wait "$id" --for "test result" --timeout 600
 orcxide terminal close "$id"
+orcxide terminal list --json                          # handles as term_1
+orcxide terminal send --terminal term_1 --text "npm test" --enter
+orcxide terminal read --terminal term_1 --limit 200
 ```

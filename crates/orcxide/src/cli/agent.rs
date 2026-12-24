@@ -118,6 +118,11 @@ pub(super) fn is_done(context: &Context, id: u64) -> bool {
     alive && context.record(id).is_some_and(|r| state(&r) == "done")
 }
 
+/// The state of the agent of a terminal that was started from here.
+pub(super) fn state_of(context: &Context, id: u64) -> Option<String> {
+    context.record(id).map(|record| state(&record))
+}
+
 /// Give a prompt to an agent that runs.
 pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), String> {
     let words = ["send", &id.to_string(), prompt, "--enter"].map(str::to_owned);

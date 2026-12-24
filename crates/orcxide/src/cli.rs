@@ -78,7 +78,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide ports                    what listens and runs in each worktree
   orcxide search TEXT              lines of the files here that hold TEXT
 
-  orcxide terminal list                        the terminals of the daemon
+  orcxide terminal list|show|read|send|wait|create|close
+                                               as Orca has them; `orcxide help terminal`
   orcxide terminal create [--cwd DIR] [-- PROGRAM ARGS...]
   orcxide terminal read ID                     what its screen shows
   orcxide terminal send ID TEXT [--enter]

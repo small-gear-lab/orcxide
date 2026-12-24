@@ -28,8 +28,11 @@ fn screen(session: &Session) -> String {
     rows.join("\n").trim_end().to_owned()
 }
 
+/// The number of a terminal, or its handle as `terminal list` shows it.
 fn number(word: &str) -> Result<u64, String> {
-    word.parse()
+    word.strip_prefix("term_")
+        .unwrap_or(word)
+        .parse()
         .map_err(|_| format!("{word:?} is not the number of a terminal"))
 }
 

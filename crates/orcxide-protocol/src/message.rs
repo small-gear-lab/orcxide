@@ -20,6 +20,12 @@ pub struct TerminalSize {
 pub struct SessionInfo {
     pub session: SessionId,
     pub size: TerminalSize,
+    /// Where the program is now; a daemon from before this leaves this and the title out.
+    #[serde(default)]
+    pub working_directory: Option<PathBuf>,
+    /// What the program calls the terminal.
+    #[serde(default)]
+    pub title: Option<String>,
 }
 
 /// `request` is a number of the client's choice, repeated in the answer.

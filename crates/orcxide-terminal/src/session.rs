@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 use alacritty_terminal::Term;
 use alacritty_terminal::event::{Event as TermEvent, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::Line;
 use alacritty_terminal::selection::Selection;
+use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
@@ -790,6 +792,30 @@ impl Session {
     #[must_use]
     pub const fn size(&self) -> Size {
         self.size
+    }
+
+    /// The text of the lines it retains: the scrollback and then the screen.
+    #[must_use]
+    pub fn lines(&self) -> Vec<String> {
+        self.with_term(|term| {
+            let grid = term.grid();
+            let history = i32::try_from(grid.history_size()).unwrap_or(i32::MAX);
+            let screen = i32::try_from(grid.screen_lines()).unwrap_or(i32::MAX);
+            (-history..screen)
+                .map(|line| {
+                    let text: String = grid[Line(line)]
+                        .into_iter()
+                        .filter(|cell| {
+                            !cell.flags.intersects(
+                                Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER,
+                            )
+                        })
+                        .map(|cell| cell.c)
+                        .collect();
+                    text.trim_end().to_owned()
+                })
+                .collect()
+        })
     }
 
     #[must_use]

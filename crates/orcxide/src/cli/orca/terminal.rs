@@ -1,0 +1,550 @@
+//! `orcxide terminal ...`, over the daemon that keeps the terminals.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/specs/core.ts`,
+//! `src/cli/specs/terminal-send.ts`, `src/cli/specs/terminal-close.ts` and `src/cli/terminals/terminal-format.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use orcxide_protocol::SessionInfo;
+use orcxide_terminal::{Session, SpawnOptions};
+use serde_json::{Value, json};
+
+use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
+use crate::backend::{Backend, Client};
+use crate::cli::{agent, repositories, terminal::SIZE};
+
+pub const SPECS: &[Spec] = &[
+    Spec {
+        path: "terminal list",
+        summary: "List live orcxide-managed terminals",
+        usage: "terminal list [--worktree <selector>] [--limit <n>] [--json]",
+        flags: "worktree limit",
+        run: list,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal show",
+        summary: "Show terminal metadata and preview",
+        usage: "terminal show [--terminal <handle>] [--json]",
+        flags: "terminal",
+        run: show,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal read",
+        summary: "Read bounded terminal output",
+        usage: "terminal read [--terminal <handle>] [--limit <n>] [--screen] [--json]",
+        flags: "terminal limit screen",
+        switches: "screen",
+        notes: &[
+            "Omit --terminal to target the latest terminal of the current worktree.",
+            "By default this returns the lines the terminal retains, the scrollback and the screen. Use --screen to read what the terminal shows now.",
+            "Use --limit to request more retained lines; the default is 120.",
+        ],
+        examples: &[
+            "orcxide terminal read --json",
+            "orcxide terminal read --terminal term_1 --screen --json",
+        ],
+        run: read,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal send",
+        summary: "Send input to a live terminal",
+        usage: "terminal send [--terminal <handle>] [--text <text>] [--enter] [--interrupt] [--json]",
+        flags: "terminal text enter interrupt",
+        switches: "enter interrupt",
+        notes: &[
+            "For shells, dev servers, REPLs and your own pane. To message another agent, use orcxide orchestration; never type into its input.",
+            "Without --enter, --text is written to the terminal verbatim, so control bytes pass through.",
+        ],
+        examples: &["orcxide terminal send --terminal term_1 --text \"npm test\" --enter --json"],
+        run: send,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal wait",
+        summary: "Wait for a terminal condition",
+        usage: "terminal wait [--terminal <handle>] --for exit|tui-idle [--timeout-ms <ms>] [--json]",
+        flags: "terminal for timeout-ms",
+        notes: &[
+            "exit waits until the process of the terminal itself ends. A command typed into a shell can finish while the shell stays open, so read the terminal to see that. tui-idle waits until an agent that orcxide started stops working.",
+            "Always pass --timeout-ms. A timeout means the condition has not been met yet, not that the terminal failed.",
+        ],
+        examples: &["orcxide terminal wait --terminal term_1 --for exit --timeout-ms 60000 --json"],
+        run: wait,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal create",
+        summary: "Create a terminal session in the current worktree",
+        usage: "terminal create [--worktree <selector>] [--command <text>] [--json]",
+        flags: "worktree command",
+        notes: &[
+            "The terminal runs in the daemon; no window shows it until one is asked to.",
+            "With --json, pass result.terminal.handle to --terminal.",
+            "This creates a terminal and runs --command in it. To start an agent, use `orcxide agent start`.",
+        ],
+        examples: &[
+            "orcxide terminal create --json",
+            "orcxide terminal create --worktree active --command \"pnpm dev\" --json",
+        ],
+        run: create,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal close",
+        summary: "Close one terminal, or every terminal in a workspace",
+        usage: "terminal close ([--terminal <handle>] | --worktree <selector> --all) --force [--json]",
+        flags: "terminal worktree all force",
+        switches: "all force",
+        notes: &[
+            "What runs in a closed terminal is stopped and its output is lost, so it is refused without --force.",
+            "With --worktree <selector> --all, stops every terminal process of that workspace.",
+        ],
+        examples: &[
+            "orcxide terminal close --terminal term_1 --force",
+            "orcxide terminal close --worktree active --all --force --json",
+        ],
+        run: close,
+        ..SPEC
+    },
+];
+
+fn client() -> Result<Client, Failure> {
+    Backend::daemon().map_err(Failure::runtime)
+}
+
+fn handle(id: u64) -> String {
+    format!("term_{id}")
+}
+
+/// The number in a handle, or a number alone.
+pub fn number(handle: &str) -> Option<u64> {
+    handle.strip_prefix("term_").unwrap_or(handle).parse().ok()
+}
+
+fn terminals(client: &Client) -> Result<Vec<SessionInfo>, Failure> {
+    client.terminals().map_err(Failure::runtime)
+}
+
+fn inside(terminal: &SessionInfo, worktree: &Path) -> bool {
+    terminal
+        .working_directory
+        .as_ref()
+        .is_some_and(|directory| directory.starts_with(worktree))
+}
+
+/// The terminal that `--terminal` names; without it the one the command is given in, or else the latest one
+/// of the worktree here.
+fn target(client: &Client, call: &Call) -> Result<SessionInfo, Failure> {
+    let all = terminals(client)?;
+    let named = call
+        .optional("terminal")
+        .map(str::to_owned)
+        .or_else(|| std::env::var("ORCXIDE_TERMINAL_HANDLE").ok());
+    let found = if let Some(named) = &named {
+        number(named).and_then(|id| all.into_iter().find(|t| t.session == id))
+    } else {
+        let here = repositories()
+            .ok()
+            .and_then(|all| worktree::path_of(&all, call.here, "current").ok())
+            .unwrap_or_else(|| call.here.to_owned());
+        all.into_iter().rfind(|t| inside(t, &here))
+    };
+    found.ok_or_else(|| {
+        let message = named.map_or_else(
+            || "No terminal is running here.".to_owned(),
+            |handle| format!("No terminal has the handle {handle}."),
+        );
+        Failure::new("terminal_not_found", message)
+            .next("Run `orcxide terminal list` to see the handles.")
+    })
+}
+
+fn attach(client: &Client, id: u64) -> Result<(Session, impl Fn() -> bool), Failure> {
+    let (session, events) = client.attach(id, SIZE).map_err(Failure::runtime)?;
+    let ended = move || {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .any(|event| matches!(event, orcxide_terminal::Event::Exited))
+    };
+    Ok((session, ended))
+}
+
+/// The lines of a terminal, without the empty ones at the end.
+fn lines(client: &Client, id: u64, screen: bool) -> Result<Vec<String>, Failure> {
+    let (session, _ended) = attach(client, id)?;
+    let mut lines = if screen {
+        let snapshot = session.snapshot();
+        (0..session.size().rows)
+            .map(|row| snapshot.row_text(row))
+            .collect()
+    } else {
+        session.lines()
+    };
+    while lines.last().is_some_and(|line| line.trim().is_empty()) {
+        lines.pop();
+    }
+    Ok(lines)
+}
+
+fn record(client: &Client, terminal: &SessionInfo) -> Value {
+    let preview = lines(client, terminal.session, true)
+        .ok()
+        .and_then(|lines| lines.into_iter().rfind(|line| !line.trim().is_empty()))
+        .unwrap_or_default();
+    json!({
+        "handle": handle(terminal.session),
+        "title": terminal.title,
+        "connected": true,
+        "writable": true,
+        "executionHostId": "local",
+        "worktreePath": terminal.working_directory,
+        "preview": preview,
+    })
+}
+
+fn text_of<'a>(record: &'a Value, name: &str, absent: &'a str) -> &'a str {
+    record[name].as_str().unwrap_or(absent)
+}
+
+fn worktree_path(call: &Call) -> Result<Option<PathBuf>, Failure> {
+    let Some(selector) = call.optional("worktree") else {
+        return Ok(None);
+    };
+    let all = repositories().map_err(Failure::runtime)?;
+    worktree::path_of(&all, call.here, selector).map(Some)
+}
+
+fn list(call: &Call) -> Result<Reply, Failure> {
+    let within = worktree_path(call)?;
+    let limit = call.positive("limit")?;
+    let client = client()?;
+    let mut all = terminals(&client)?;
+    if let Some(within) = &within {
+        all.retain(|terminal| inside(terminal, within));
+    }
+    let total = all.len();
+    all.truncate(limit.map_or(total, |limit| usize::try_from(limit).unwrap_or(total)));
+    let truncated = all.len() < total;
+    let records: Vec<Value> = all.iter().map(|t| record(&client, t)).collect();
+    let mut text = records
+        .iter()
+        .map(|r| {
+            let preview = text_of(r, "preview", "");
+            let preview = if preview.is_empty() {
+                "<empty>"
+            } else {
+                preview
+            };
+            format!(
+                "{}  {}  connected  host=local  {}\npreview: {preview}",
+                text_of(r, "handle", ""),
+                text_of(r, "title", "(untitled)"),
+                text_of(r, "worktreePath", "unknown"),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    if records.is_empty() {
+        "No terminals listed.".clone_into(&mut text);
+    } else if truncated {
+        text = format!("{text}\ntruncated: showing {} of {total}", records.len());
+    }
+    Ok(Reply {
+        result: json!({"terminals": records, "totalCount": total, "truncated": truncated}),
+        text,
+    })
+}
+
+fn show(call: &Call) -> Result<Reply, Failure> {
+    let client = client()?;
+    let record = record(&client, &target(&client, call)?);
+    let preview = text_of(&record, "preview", "");
+    let text = format!(
+        "handle: {}\ntitle: {}\nworktree: {}\nconnected: true\nwritable: true\npreview: {}",
+        text_of(&record, "handle", ""),
+        text_of(&record, "title", "(untitled)"),
+        text_of(&record, "worktreePath", "unknown"),
+        if preview.is_empty() {
+            "<empty>"
+        } else {
+            preview
+        },
+    );
+    Ok(Reply {
+        result: json!({ "terminal": record }),
+        text,
+    })
+}
+
+fn read(call: &Call) -> Result<Reply, Failure> {
+    let limit = call.positive("limit")?.unwrap_or(120);
+    let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+    let client = client()?;
+    let id = target(&client, call)?.session;
+    let screen = call.has("screen");
+    let mut tail = lines(&client, id, screen)?;
+    let limited = tail.len() > limit;
+    tail.drain(..tail.len().saturating_sub(limit));
+    let source = if screen { "screen" } else { "stream" };
+    let mut text = format!("handle: {}\nstatus: running\nsource: {source}", handle(id));
+    if limited {
+        text.push_str("\nwarning: output limited");
+    }
+    text.push_str("\n\n");
+    text.push_str(&tail.join("\n"));
+    Ok(Reply {
+        result: json!({"terminal": {"handle": handle(id), "status": "running", "source": source,
+            "tail": tail, "truncated": false, "limited": limited, "returnedLineCount": tail.len(),
+            "nextCursor": null}}),
+        text,
+    })
+}
+
+fn send(call: &Call) -> Result<Reply, Failure> {
+    let message = call.allowing_empty("text").unwrap_or_default();
+    let (enter, interrupt) = (call.has("enter"), call.has("interrupt"));
+    if message.is_empty() && !enter && !interrupt {
+        return Err(Failure::argument("Pass --text, --enter or --interrupt."));
+    }
+    let client = client()?;
+    let id = target(&client, call)?.session;
+    let (session, _ended) = attach(&client, id)?;
+    let mut written = message.len();
+    if enter && !interrupt {
+        // As one paste, so that a program that takes it so does not run it line by line.
+        session.paste(message);
+        session.input(&b"\r"[..]);
+        written += 1;
+    } else {
+        session.input(message.as_bytes().to_vec());
+        if interrupt {
+            session.input(&b"\x03"[..]);
+            written += 1;
+        }
+    }
+    // Answered after the input has arrived, so that it is not lost when this process ends.
+    client.sessions().map_err(Failure::runtime)?;
+    let unit = if written == 1 { "byte" } else { "bytes" };
+    Ok(Reply {
+        result: json!({"send": {"handle": handle(id), "accepted": true, "bytesWritten": written}}),
+        text: format!("Sent {written} {unit} to {}.", handle(id)),
+    })
+}
+
+fn wait(call: &Call) -> Result<Reply, Failure> {
+    let condition = call.required("for")?;
+    if !["exit", "tui-idle"].contains(&condition) {
+        return Err(Failure::argument("--for must be exit or tui-idle"));
+    }
+    let limit = call
+        .positive("timeout-ms")?
+        .map(|ms| Instant::now() + Duration::from_millis(ms));
+    let client = client()?;
+    let id = target(&client, call)?.session;
+    let agents = (condition == "tui-idle")
+        .then(|| agent::Context::of_user().map_err(Failure::runtime))
+        .transpose()?;
+    loop {
+        let running = client.sessions().map_err(Failure::runtime)?.contains(&id);
+        let status = if running { "running" } else { "exited" };
+        let satisfied = match &agents {
+            None => !running,
+            Some(agents) => match agent::state_of(agents, id) {
+                Some(state) => matches!(state.as_str(), "done" | "failed" | "waiting"),
+                None => {
+                    return Err(Failure::new(
+                        "agent_state_unknown",
+                        "orcxide did not start an agent in this terminal, so it cannot tell when it is idle.",
+                    ));
+                }
+            },
+        };
+        if satisfied {
+            return Ok(Reply {
+                result: json!({"wait": {"handle": handle(id), "condition": condition,
+                    "satisfied": true, "status": status}}),
+                text: format!(
+                    "handle: {}\ncondition: {condition}\nsatisfied: true\nstatus: {status}",
+                    handle(id)
+                ),
+            });
+        }
+        if !running {
+            return Err(Failure::new("terminal_exited", "Its terminal is closed."));
+        }
+        if limit.is_some_and(|limit| Instant::now() > limit) {
+            return Err(Failure::new("timeout", "timeout"));
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn create(call: &Call) -> Result<Reply, Failure> {
+    let directory = worktree_path(call)?.unwrap_or_else(|| call.here.to_owned());
+    let client = client()?;
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: None,
+        working_directory: Some(directory.clone()),
+    };
+    let ((session, _events), id) = client
+        .spawn(options, None, SIZE)
+        .map_err(Failure::runtime)?;
+    if let Some(command) = call.optional("command") {
+        session.paste(command);
+        session.input(&b"\r"[..]);
+    }
+    client.sessions().map_err(Failure::runtime)?;
+    Ok(Reply {
+        result: json!({"terminal": {"handle": handle(id), "worktreePath": directory}}),
+        text: format!("Created terminal {}.", handle(id)),
+    })
+}
+
+fn close(call: &Call) -> Result<Reply, Failure> {
+    let within = worktree_path(call)?;
+    if within.is_some() != call.has("all") {
+        return Err(Failure::argument("--worktree and --all go together."));
+    }
+    if within.is_some() && call.has("terminal") {
+        return Err(Failure::argument(
+            "Pass --terminal, or --worktree with --all, not both.",
+        ));
+    }
+    let client = client()?;
+    let closing = if let Some(within) = &within {
+        let mut all = terminals(&client)?;
+        all.retain(|terminal| inside(terminal, within));
+        all
+    } else {
+        vec![target(&client, call)?]
+    };
+    stop(&client, call, &closing)
+}
+
+/// Close the terminals, saying what that stops by what they show last.
+fn stop(client: &Client, call: &Call, closing: &[SessionInfo]) -> Result<Reply, Failure> {
+    let records: Vec<Value> = closing.iter().map(|t| record(client, t)).collect();
+    if !records.is_empty() {
+        let lost: Vec<String> = records
+            .iter()
+            .map(|r| {
+                format!(
+                    "what runs in {} ({}) and its output; it last showed: {}",
+                    text_of(r, "handle", ""),
+                    text_of(r, "title", "untitled"),
+                    text_of(r, "preview", "<empty>")
+                )
+            })
+            .collect();
+        confirmed(call, &lost.join("; "))?;
+    }
+    let mut closed = Vec::new();
+    for (terminal, record) in closing.iter().zip(records) {
+        let (mut session, _events) = client
+            .attach(terminal.session, SIZE)
+            .map_err(Failure::runtime)?;
+        session.close();
+        closed.push(record);
+    }
+    client.sessions().map_err(Failure::runtime)?;
+    let mut text = closed
+        .iter()
+        .map(|r| {
+            format!(
+                "Closed terminal {}; it last showed: {}",
+                text_of(r, "handle", ""),
+                text_of(r, "preview", "<empty>")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if closed.is_empty() {
+        "No terminals to close.".clone_into(&mut text);
+    }
+    Ok(Reply {
+        result: json!({"close": {"closed": closed}}),
+        text,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use orcxide_core::Places;
+    use orcxide_protocol::{ConnectError, Frame, RuntimeDirectory};
+
+    use super::*;
+
+    #[test]
+    fn a_terminal_of_the_daemon_is_told_with_its_lines_and_place() {
+        let path = std::env::temp_dir().join(format!("orcxide-terms-{}", std::process::id()));
+        std::fs::create_dir_all(&path).expect("directory");
+        let path = path.canonicalize().expect("path");
+        let directory = RuntimeDirectory::new(path.join("run"));
+        let places = Places {
+            registry: path.join("registry.json"),
+            worktrees: path.join("worktrees"),
+        };
+        let served = directory.clone();
+        let daemon = thread::spawn(move || orcxide_daemon::serve(&served, places));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let client = loop {
+            match Client::connect(&directory) {
+                Ok(client) => break client,
+                Err(ConnectError::Absent(_)) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let script =
+            "seq 1 60; printf '\\033]0;counter\\007'; echo $ORCXIDE_TERMINAL_HANDLE; read x";
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), vec!["-c".to_owned(), script.to_owned()])),
+            working_directory: Some(path.clone()),
+        };
+        let (_terminal, id) = client.spawn(options, None, SIZE).expect("spawn");
+        let found = loop {
+            let found = terminals(&client).expect("list").remove(0);
+            if found.title.as_deref() == Some("counter")
+                && lines(&client, id, true).expect("lines").last() == Some(&handle(id))
+            {
+                break found;
+            }
+            assert!(Instant::now() < deadline, "the program said nothing");
+            thread::sleep(Duration::from_millis(20));
+        };
+        assert!(inside(&found, &path));
+        assert_eq!(record(&client, &found)["preview"], handle(id));
+        // The first lines have left the screen but are retained.
+        assert_eq!(lines(&client, id, false).expect("lines")[0], "1");
+        assert_ne!(lines(&client, id, true).expect("lines")[0], "1");
+        assert_eq!(number(&handle(id)), Some(id));
+
+        let closing = [found];
+        let call = super::super::test_call("terminal close", &path, &[]);
+        let refused = stop(&client, &call, &closing)
+            .map(drop)
+            .expect_err("refused");
+        assert!(refused.message.contains("(counter)"), "{}", refused.message);
+        assert!(client.sessions().expect("list").contains(&id));
+        let call = super::super::test_call("terminal close", &path, &["--force"]);
+        stop(&client, &call, &closing).map(drop).expect("closed");
+        while client.sessions().expect("list").contains(&id) {
+            assert!(Instant::now() < deadline, "not closed");
+            thread::sleep(Duration::from_millis(20));
+        }
+
+        let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+        let stop = Frame::message(&orcxide_protocol::ClientMessage::Stop);
+        orcxide_protocol::write_frame(&mut stream, &stop).expect("stop");
+        daemon.join().expect("thread").expect("serve");
+        let _ = std::fs::remove_dir_all(&path);
+    }
+}

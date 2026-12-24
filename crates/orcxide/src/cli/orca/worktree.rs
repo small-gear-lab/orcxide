@@ -225,6 +225,15 @@ fn select(repositories: &Repositories, here: &Path, selector: &str) -> Result<Fo
     Ok(first)
 }
 
+/// The directory of the worktree that `selector` names.
+pub fn path_of(
+    repositories: &Repositories,
+    here: &Path,
+    selector: &str,
+) -> Result<PathBuf, Failure> {
+    select(repositories, here, selector).map(|found| found.worktree.path)
+}
+
 fn shown(found: &Found) -> Reply {
     let record = found.record();
     let text = record

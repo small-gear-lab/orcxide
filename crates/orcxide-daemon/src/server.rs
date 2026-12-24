@@ -21,6 +21,8 @@ use crate::log::{ClientId, Log, Outbox, locked};
 
 struct Entry {
     session: Session,
+    /// What the program calls the terminal.
+    title: Option<String>,
     log: Arc<Mutex<Log>>,
 }
 
@@ -131,6 +133,8 @@ impl State {
                     .map(|(id, entry)| SessionInfo {
                         session: *id,
                         size: terminal_size(entry.session.size()),
+                        working_directory: entry.session.working_directory(),
+                        title: entry.title.clone(),
                     })
                     .collect();
                 answer(outbox, &ServerMessage::Sessions { request, sessions });
@@ -242,6 +246,10 @@ impl State {
         let log = Arc::new(Mutex::new(Log::default()));
         locked(&log).resized(terminal_size(size));
         let tap = log.clone();
+        let mut options = options;
+        options
+            .environment
+            .push(("ORCXIDE_TERMINAL_HANDLE".to_owned(), format!("term_{id}")));
         let spawned = Session::spawn_with_output(options, size, move |bytes| {
             locked(&tap).output(id, bytes);
         });
@@ -250,6 +258,7 @@ impl State {
                 let process = session.process();
                 let entry = Entry {
                     session,
+                    title: None,
                     log: log.clone(),
                 };
                 locked(&self.sessions).insert(id, entry);
@@ -274,6 +283,11 @@ impl State {
                 let ended = self.ended.clone();
                 thread::spawn(move || {
                     while let Ok(event) = events.recv_blocking() {
+                        if let Event::Title(title) = &event
+                            && let Some(entry) = locked(&sessions).get_mut(&id)
+                        {
+                            entry.title = Some(title.clone()).filter(|t| !t.is_empty());
+                        }
                         if event == Event::Exited {
                             // Gone before it is told, so that who asks for the list after that does not find it.
                             locked(&ended).insert(id);

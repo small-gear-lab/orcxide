@@ -14,6 +14,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 mod repo;
+mod terminal;
 mod worktree;
 
 /// One command: what Orca calls it, what it takes, and what does it.
@@ -50,7 +51,7 @@ pub const SPEC: Spec = Spec {
     run: |_| Err(Failure::new("runtime_error", "not a command")),
 };
 
-const GROUPS: &[&[Spec]] = &[repo::SPECS, worktree::SPECS];
+const GROUPS: &[&[Spec]] = &[repo::SPECS, terminal::SPECS, worktree::SPECS];
 
 /// A command as it was given.
 pub struct Call<'a> {
@@ -222,6 +223,7 @@ fn former(spec: &Spec, rest: &[&str]) -> bool {
     !flags.contains_key("help")
         && (positionals.len() > spec.positional.len()
             || rest.contains(&"--")
+            || (spec.path == "terminal create" && flags.contains_key("cwd"))
             || (spec.path == "worktree set" && !flags.contains_key("worktree")))
 }
 
@@ -328,16 +330,21 @@ fn command_help(spec: &Spec) -> String {
 
 fn flag_help(command: &str, flag: &str) -> String {
     let text = match flag {
+        "all" => "--all                  Apply to every terminal of the workspace",
         "base-branch" => "--base-branch <ref>    Base branch/ref to create the worktree from",
         "branch" => "--branch <name>        Git branch name for the new worktree",
+        "command" => "--command <text>       Command to run in the terminal on startup",
         "comment" => "--comment <text>       Comment stored in Orca metadata",
         "delete-branch" => "--delete-branch        Attempt safe deletion of the local branch",
         "display-name" => "--display-name <name>  Override the Orca display name",
         "force" if command != "worktree rm" => {
             "--force                Confirm that what is named is lost"
         }
+        "enter" => "--enter                Append Enter after sending text",
+        "for" => "--for exit|tui-idle    Wait condition to satisfy",
         "force" => "--force                Force worktree removal when supported",
         "help" => "--help                 Show this help message",
+        "interrupt" => "--interrupt            Send as an interrupt-style input when supported",
         "json" => "--json                 Emit machine-readable JSON",
         "kind" => "--kind <kind>          Project kind: git or folder",
         "limit" => "--limit <n>            Maximum number of rows to return",
@@ -349,6 +356,12 @@ fn flag_help(command: &str, flag: &str) -> String {
             "--repo <selector>      Repo selector such as id:<id>, name:<name>, or path:<path>"
         }
         "run-hooks" => "--run-hooks            Run repository hooks for this command",
+        "screen" => {
+            "--screen               Read the rendered screen instead of the accumulated output"
+        }
+        "terminal" => "--terminal <handle>  Runtime-issued terminal handle",
+        "text" => "--text <text>          Text payload to send or type",
+        "timeout-ms" => "--timeout-ms <ms>     Maximum wait time before timing out",
         "workspace-status" => {
             "--workspace-status <id> Board status id (todo, in-progress, in-review, completed)"
         }
