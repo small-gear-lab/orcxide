@@ -132,8 +132,6 @@ pub fn render(
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
-
     use super::*;
 
     #[test]
@@ -148,12 +146,10 @@ mod tests {
         fs::create_dir_all(&base).expect("directory");
         // Stands in for pdftoppm: the last argument is the start of the names.
         let stand_in = base.join("pdftoppm");
-        fs::write(
+        crate::stand_in::write(
             &stand_in,
             "#!/bin/sh\nfor a; do last=$a; done\ntouch \"$last-02.png\" \"$last-01.png\"\n",
-        )
-        .expect("write");
-        fs::set_permissions(&stand_in, fs::Permissions::from_mode(0o755)).expect("mode");
+        );
         let pages = render(
             What::Pdf,
             stand_in.as_os_str(),
