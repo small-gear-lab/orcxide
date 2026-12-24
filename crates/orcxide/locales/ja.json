@@ -311,5 +311,9 @@
   "Cloning…": "クローン中…",
   "Open a folder": "フォルダを開く",
   "Clone from a URL": "URL からクローン",
-  "Create a repository": "リポジトリを作成"
+  "Create a repository": "リポジトリを作成",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "これらの workspace をディスクから削除します。マージ済みのブランチも削除されます。",
+  "Kept: it has uncommitted or untracked changes now": "残します: 未コミットまたは未追跡の変更ができています",
+  "Remove {} workspaces?": "{} 件の workspace を削除しますか?",
+  "ignored files": "無視されたファイル"
 }

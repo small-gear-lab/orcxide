@@ -47,7 +47,7 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let found = looking.await;
             let _ = this.update(cx, |this, cx| {
-                this.say_loss(ticket, &path, found.ok(), cx);
+                this.say_loss(ticket, &path, found.as_ref().ok(), cx);
             });
         })
         .detach();
@@ -66,9 +66,9 @@ impl Workbench {
     }
 
     /// Put what git found in the question, when it is still the one that asked for it.
-    fn say_loss(&mut self, ticket: u64, path: &Path, found: Option<Loss>, cx: &mut Context<Self>) {
+    fn say_loss(&mut self, ticket: u64, path: &Path, found: Option<&Loss>, cx: &mut Context<Self>) {
         // Only changes that the question names are thrown away.
-        let discards = match &found {
+        let discards = match found {
             Some(loss) if !loss.changed.is_empty() || !loss.untracked.is_empty() => {
                 Changes::Discard
             }
@@ -80,32 +80,7 @@ impl Workbench {
                 tr("Deletes this workspace from disk. Merged branches are deleted too.").to_owned(),
             ),
         ];
-        match found {
-            None => lines.push(Line::Warning(tr("Changes could not be checked").to_owned())),
-            Some(loss) if loss == Loss::default() => lines.push(Line::Text(
-                tr("No uncommitted, untracked or ignored files").to_owned(),
-            )),
-            Some(loss) => {
-                lines.extend(listed(
-                    "Uncommitted changes that will be lost: {}",
-                    &loss.changed,
-                ));
-                lines.extend(listed(
-                    "Untracked files that will be lost: {}",
-                    &loss.untracked,
-                ));
-                lines.extend(listed(
-                    "Ignored files that will be deleted: {}",
-                    &loss.ignored,
-                ));
-                if loss.commits > 0 {
-                    lines.push(Line::Warning(trf(
-                        "Commits on no branch that will be lost: {}",
-                        &[&loss.commits.to_string()],
-                    )));
-                }
-            }
-        }
+        lines.extend(found_lines(found));
         lines.extend(self.going_with(path, cx));
         if let Some(confirmation) = self.confirmation.as_mut().filter(|c| c.ticket == ticket) {
             confirmation.lines = lines;
@@ -116,7 +91,7 @@ impl Workbench {
     }
 
     /// What the window itself holds of a workspace: its terminals, its agents and a file that is not saved.
-    fn going_with(&self, path: &Path, cx: &App) -> Vec<Line> {
+    pub(super) fn going_with(&self, path: &Path, cx: &App) -> Vec<Line> {
         let mut terminals = Vec::new();
         for workspace in &self.workspaces {
             if workspace.path.as_deref() != Some(path) {
@@ -148,6 +123,34 @@ impl Workbench {
         }
         lines
     }
+}
+
+/// The lines for what git found would be lost with a workspace; absent when it could not say.
+pub(super) fn found_lines(found: Option<&Loss>) -> Vec<Line> {
+    let Some(loss) = found else {
+        return vec![Line::Warning(tr("Changes could not be checked").to_owned())];
+    };
+    if *loss == Loss::default() {
+        return vec![Line::Text(
+            tr("No uncommitted, untracked or ignored files").to_owned(),
+        )];
+    }
+    let mut lines = listed("Uncommitted changes that will be lost: {}", &loss.changed);
+    lines.extend(listed(
+        "Untracked files that will be lost: {}",
+        &loss.untracked,
+    ));
+    lines.extend(listed(
+        "Ignored files that will be deleted: {}",
+        &loss.ignored,
+    ));
+    if loss.commits > 0 {
+        lines.push(Line::Warning(trf(
+            "Commits on no branch that will be lost: {}",
+            &[&loss.commits.to_string()],
+        )));
+    }
+    lines
 }
 
 /// The last part of a path, or all of it when it has none.

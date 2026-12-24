@@ -312,5 +312,9 @@
   "Cloning…": "Clonando…",
   "Open a folder": "Abrir uma pasta",
   "Clone from a URL": "Clonar de uma URL",
-  "Create a repository": "Criar um repositório"
+  "Create a repository": "Criar um repositório",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "Exclui estes espaços de trabalho do disco. Branches mescladas também são excluídas.",
+  "Kept: it has uncommitted or untracked changes now": "Mantido: agora tem alterações sem commit ou não rastreadas",
+  "Remove {} workspaces?": "Remover {} espaços de trabalho?",
+  "ignored files": "arquivos ignorados"
 }

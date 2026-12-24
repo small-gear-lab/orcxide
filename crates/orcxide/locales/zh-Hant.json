@@ -312,5 +312,9 @@
   "Cloning…": "正在複製…",
   "Open a folder": "開啟資料夾",
   "Clone from a URL": "從 URL 複製",
-  "Create a repository": "建立儲存庫"
+  "Create a repository": "建立儲存庫",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "從磁碟刪除這些工作區。已合併的分支也會刪除。",
+  "Kept: it has uncommitted or untracked changes now": "保留：現在有未提交或未追蹤的變更",
+  "Remove {} workspaces?": "刪除 {} 個工作區？",
+  "ignored files": "忽略的檔案"
 }

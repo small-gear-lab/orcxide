@@ -312,5 +312,9 @@
   "Cloning…": "Клонирование…",
   "Open a folder": "Открыть папку",
   "Clone from a URL": "Клонировать по URL",
-  "Create a repository": "Создать репозиторий"
+  "Create a repository": "Создать репозиторий",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "Удаляет эти рабочие пространства с диска. Слитые ветки тоже удаляются.",
+  "Kept: it has uncommitted or untracked changes now": "Оставлено: в нём теперь есть незафиксированные или неотслеживаемые изменения",
+  "Remove {} workspaces?": "Удалить рабочие пространства ({})?",
+  "ignored files": "игнорируемые файлы"
 }

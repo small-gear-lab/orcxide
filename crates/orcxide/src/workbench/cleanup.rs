@@ -9,10 +9,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Changes, Removal, State, base_ref, state};
+use orcxide_core::{Changes, Loss, Removal, State, base_ref, loss, state};
 
 use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
 use super::details::name_of;
+use super::removal::found_lines;
 use crate::backend::Change;
 use crate::config::CleanupConfig;
 
@@ -22,6 +24,8 @@ struct Candidate {
     title: String,
     /// Absent when git could not say.
     state: Option<State>,
+    /// What removing it would throw away; absent when git could not say.
+    loss: Option<Loss>,
     pinned: bool,
 }
 
@@ -32,6 +36,9 @@ const FIRST: Duration = Duration::from_secs(60);
 /// How many past removals the list shows.
 const SHOWN: usize = 10;
 
+/// The repository, path and name of a workspace chosen for removal.
+type Chosen = (PathBuf, PathBuf, String);
+
 #[derive(Default)]
 pub(super) struct Cleanup {
     candidates: Vec<Candidate>,
@@ -39,6 +46,8 @@ pub(super) struct Cleanup {
     reading: bool,
     /// What the rules removed before, the latest last.
     log: Vec<String>,
+    /// What the question that is open would remove, by repository and path.
+    asked: Vec<(PathBuf, PathBuf)>,
 }
 
 fn age(seconds: u64) -> String {
@@ -49,7 +58,12 @@ fn age(seconds: u64) -> String {
     }
 }
 
-fn summary(state: Option<State>) -> String {
+/// Whether it holds changes that are not committed, also in files git does not follow.
+const fn holds_changes(loss: &Loss) -> bool {
+    !loss.changed.is_empty() || !loss.untracked.is_empty()
+}
+
+fn summary(state: Option<State>, loss: Option<&Loss>) -> String {
     let Some(state) = state else {
         return tr("unknown").to_owned();
     };
@@ -59,6 +73,9 @@ fn summary(state: Option<State>) -> String {
     }
     if state.ahead > 0 {
         parts.push(trf("{} commits not merged", &[&state.ahead.to_string()]));
+    }
+    if loss.is_some_and(|loss| !loss.ignored.is_empty()) {
+        parts.push(tr("ignored files").to_owned());
     }
     parts.join(" · ")
 }
@@ -143,6 +160,7 @@ impl Workbench {
                         project.repository.name
                     ),
                     state: None,
+                    loss: None,
                     pinned: project
                         .details
                         .get(&worktree.path)
@@ -153,11 +171,21 @@ impl Workbench {
         let reading = cx.background_spawn(async move {
             listed
                 .into_iter()
-                .map(|candidate| Candidate {
-                    state: base_ref(&candidate.repository)
+                .map(|candidate| {
+                    let found = base_ref(&candidate.repository)
                         .and_then(|base| state(&candidate.path, &base))
-                        .ok(),
-                    ..candidate
+                        .ok();
+                    let loss = loss(&candidate.path).ok();
+                    // `loss` also sees untracked files that the settings of git hide from `state`.
+                    let hidden = loss.as_ref().is_some_and(holds_changes);
+                    Candidate {
+                        state: found.map(|state| State {
+                            changed: state.changed || hidden,
+                            ..state
+                        }),
+                        loss,
+                        ..candidate
+                    }
                 })
                 .collect::<Vec<_>>()
         });
@@ -171,20 +199,32 @@ impl Workbench {
         .detach();
     }
 
-    /// Whether the rules would remove it: nothing is in it that would be lost, nobody is using it, and it was left
-    /// alone long enough. With `only_enabled`, also whether they are on.
-    fn matches(&self, candidate: &Candidate, only_enabled: bool) -> bool {
-        let (enabled, days) = self.rules.of(&candidate.repository);
-        let open = self
-            .workspaces
+    /// Whether a terminal, an agent, a program or an unsaved file of the editor is in it.
+    fn in_use(&self, path: &PathBuf, cx: &App) -> bool {
+        self.workspaces
             .iter()
-            .any(|w| w.path.as_ref() == Some(&candidate.path) && !w.tabs.is_empty());
+            .any(|w| w.path.as_ref() == Some(path) && !(w.tabs.is_empty() && w.asleep.is_empty()))
+            || self.usage.is_running(path)
+            || self
+                .unsaved_file(cx)
+                .is_some_and(|file| file.starts_with(path))
+    }
+
+    /// Whether the rules would remove it: nothing is in it that would be lost, nobody is using it, and it was left
+    /// alone long enough. Ignored files count as lost unless the settings say otherwise. With `only_enabled`, also
+    /// whether the rules are on.
+    fn matches(&self, candidate: &Candidate, only_enabled: bool, cx: &App) -> bool {
+        let (enabled, days) = self.rules.of(&candidate.repository);
+        let ignored = self.rules.deletes_ignored(&candidate.repository);
         (enabled || !only_enabled)
             && !candidate.pinned
-            && !open
-            && !self.usage.is_running(&candidate.path)
+            && !self.in_use(&candidate.path, cx)
             && candidate.state.is_some_and(|state| {
                 !state.changed && state.ahead == 0 && state.idle_seconds >= u64::from(days) * 86_400
+            })
+            // `commits` also counts when there is no branch to compare with, as for a detached `HEAD`.
+            && candidate.loss.as_ref().is_some_and(|loss| {
+                !holds_changes(loss) && loss.commits == 0 && (ignored || loss.ignored.is_empty())
             })
     }
 
@@ -201,7 +241,7 @@ impl Workbench {
         self.read_candidates(window, cx, |this, candidates, window, cx| {
             let queue = candidates
                 .iter()
-                .filter(|candidate| this.matches(candidate, true))
+                .filter(|candidate| this.matches(candidate, true, cx))
                 .map(|c| (c.repository.clone(), c.path.clone()))
                 .collect();
             this.remove_queued(queue, true, window, cx);
@@ -216,7 +256,7 @@ impl Workbench {
         let matching = cleanup
             .candidates
             .iter()
-            .filter(|candidate| self.matches(candidate, false))
+            .filter(|candidate| self.matches(candidate, false, cx))
             .map(|c| c.path.clone())
             .collect();
         if let Some(cleanup) = &mut self.cleanup {
@@ -257,17 +297,93 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Remove the chosen ones, one after another. Nothing is forced, so git refuses what would be lost.
-    pub(super) fn remove_chosen(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(cleanup) = &mut self.cleanup else {
+    /// Ask before the chosen ones are removed, and say for each what goes with it.
+    pub(super) fn ask_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(cleanup) = &self.cleanup else {
             return;
         };
-        let queue: Vec<(PathBuf, PathBuf)> = cleanup
+        let chosen: Vec<Chosen> = cleanup
             .candidates
             .iter()
             .filter(|c| cleanup.chosen.contains(&c.path))
-            .map(|c| (c.repository.clone(), c.path.clone()))
+            .map(|c| (c.repository.clone(), c.path.clone(), c.title.clone()))
             .collect();
+        let title = match chosen.as_slice() {
+            [] => return,
+            [(_, _, name)] => trf("Remove {}?", &[name]),
+            many => trf("Remove {} workspaces?", &[&many.len().to_string()]),
+        };
+        let ticket = self.next_id();
+        let lines = vec![Line::Text(tr("Checking for changes…").to_owned())];
+        let remove = Choice::new("remove", "Remove", true, |this, window, cx| {
+            this.remove_asked(window, cx);
+        });
+        let mut confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        confirmation.waiting = true;
+        if let Some(cleanup) = &mut self.cleanup {
+            cleanup.asked.clear();
+        }
+        self.ask_confirmation(confirmation, window, cx);
+        let looking = cx.background_spawn(async move {
+            chosen
+                .into_iter()
+                .map(|chosen| {
+                    let found = loss(&chosen.1).ok();
+                    (chosen, found)
+                })
+                .collect::<Vec<_>>()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = looking.await;
+            let _ = this.update(cx, |this, cx| this.say_losses(ticket, found, cx));
+        })
+        .detach();
+    }
+
+    /// Put what git found in the question, when it is still the one that asked for it.
+    fn say_losses(
+        &mut self,
+        ticket: u64,
+        found: Vec<(Chosen, Option<Loss>)>,
+        cx: &mut Context<Self>,
+    ) {
+        let deletes = if found.len() == 1 {
+            tr("Deletes this workspace from disk. Merged branches are deleted too.")
+        } else {
+            tr("Deletes these workspaces from disk. Merged branches are deleted too.")
+        };
+        let mut lines = vec![Line::Text(deletes.to_owned())];
+        let mut asked = Vec::new();
+        for ((repository, path, name), found) in found {
+            lines.push(Line::Heading(name));
+            lines.push(Line::Text(path.display().to_string()));
+            // Changed since the list was read: the list removes nothing with changes, so this one stays.
+            if found.as_ref().is_some_and(holds_changes) {
+                lines.push(Line::Warning(
+                    tr("Kept: it has uncommitted or untracked changes now").to_owned(),
+                ));
+                continue;
+            }
+            lines.extend(found_lines(found.as_ref()));
+            lines.extend(self.going_with(&path, cx));
+            asked.push((repository, path));
+        }
+        if let Some(confirmation) = self.confirmation.as_mut().filter(|c| c.ticket == ticket) {
+            confirmation.lines = lines;
+            confirmation.waiting = false;
+            if let Some(cleanup) = &mut self.cleanup {
+                cleanup.asked = asked;
+            }
+            cx.notify();
+        }
+    }
+
+    /// Remove what was agreed to, one after another. Nothing is forced, so git refuses changes made since.
+    fn remove_asked(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(cleanup) = &mut self.cleanup else {
+            return;
+        };
+        let queue = std::mem::take(&mut cleanup.asked);
         cleanup.chosen.clear();
         self.remove_queued(queue, false, window, cx);
     }
@@ -282,6 +398,11 @@ impl Workbench {
         let Some((repository, path)) = queue.pop() else {
             return;
         };
+        // The ones before may have taken long, and someone may have started to use it since.
+        if by_rules && self.in_use(&path, cx) {
+            self.remove_queued(queue, by_rules, window, cx);
+            return;
+        }
         let how = Removal {
             force: false,
             delete_branch: true,
@@ -325,7 +446,7 @@ impl Workbench {
                 .gap_3()
                 .child(mark)
                 .child(c.title.clone())
-                .child(div().opacity(0.7).child(summary(c.state)))
+                .child(div().opacity(0.7).child(summary(c.state, c.loss.as_ref())))
                 .child(div().opacity(0.7).child(size))
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_candidate(&path, cx)))
         });
@@ -360,9 +481,7 @@ impl Workbench {
                             "Remove {} chosen",
                             &[&cleanup.chosen.len().to_string()],
                         ))
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.remove_chosen(window, cx)),
-                        ),
+                        .on_click(cx.listener(|this, _, window, cx| this.ask_chosen(window, cx))),
                 )
                 .children(
                     cleanup
@@ -376,7 +495,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use orcxide_core::State;
+    use orcxide_core::{Loss, State};
 
     use super::summary;
 
@@ -388,9 +507,17 @@ mod tests {
             idle_seconds: 200_000,
         };
         assert_eq!(
-            summary(Some(state)),
+            summary(Some(state), None),
             "2 d idle · uncommitted changes · 2 commits not merged"
         );
-        assert_eq!(summary(None), "unknown");
+        let loss = Loss {
+            ignored: vec!["target/".to_owned()],
+            ..Loss::default()
+        };
+        assert_eq!(
+            summary(Some(state), Some(&loss)),
+            "2 d idle · uncommitted changes · 2 commits not merged · ignored files"
+        );
+        assert_eq!(summary(None, None), "unknown");
     }
 }
