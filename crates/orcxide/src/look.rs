@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
 use gpui_kit::{App, Font, FontFallbacks, Hsla, Styled as _, rgb};
 
@@ -141,8 +142,14 @@ pub fn install(cx: &mut App, chosen: Option<&PluginTheme>) -> Result<(), String>
             Some(theme) if theme.mode == mode => recolored(said, theme),
             _ => said,
         };
-        let config: ThemeConfig =
+        let mut config: ThemeConfig =
             serde_json::from_value(said).map_err(|error| error.to_string())?;
+        // Without one of its own, a mode keeps the colors of code of the other: light ones in the dark.
+        let code = match mode {
+            Mode::Light => HighlightTheme::default_light(),
+            Mode::Dark => HighlightTheme::default_dark(),
+        };
+        config.highlight = Some(code.style.clone());
         Theme::global_mut(cx).apply_config(&Rc::new(config));
     }
     Ok(())
@@ -216,6 +223,7 @@ mod tests {
                 let theme = Theme::global(cx);
                 assert_eq!(theme.font_family.as_ref(), "Geist");
                 seen.push((theme.background, theme.sidebar));
+                assert_eq!(theme.highlight_theme.appearance, mode);
             }
             assert_ne!(seen[0], seen[1]);
         });
