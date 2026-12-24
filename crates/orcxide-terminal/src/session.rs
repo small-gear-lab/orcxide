@@ -95,6 +95,8 @@ pub enum Event {
     Title(String),
     /// The program asks to put text on the clipboard (OSC 52). Reading the clipboard is not allowed.
     Copy(String),
+    /// The program rang the bell.
+    Bell,
     /// The process ended, and all it wrote is on the screen.
     Exited,
     /// Whoever ran the process for us is gone; the process may live on.
@@ -123,6 +125,7 @@ impl EventListener for Listener {
             }
             TermEvent::Title(title) => Event::Title(title),
             TermEvent::ResetTitle => Event::Title(String::new()),
+            TermEvent::Bell if !self.replaying.load(Ordering::Relaxed) => Event::Bell,
             TermEvent::ClipboardStore(_, text) if !self.replaying.load(Ordering::Relaxed) => {
                 Event::Copy(text)
             }

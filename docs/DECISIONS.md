@@ -1531,3 +1531,17 @@ be read, so nothing was made up.
 - The name filter lists the matching files flat, those whose name matches first.
 - The ignored files under `.git`, `node_modules`, `target` and `.venv` are still not listed at all.
 - "Open with Default App" and "Open Containing Folder" hand the path to the desktop.
+
+## Notifications as Orca says them (#445)
+
+- The title names the project, the workspace, the agent and what happened; the text is the beginning of its reply, its
+  question or the tool it asks for. The hook of the agent keeps that beside its status, so nothing but the hook has to
+  read what the agent says. Claude Code and Codex give the reply to their hooks; for Claude Code the conversation is
+  read when they do not. An agent that tells neither is told as "agent finished.".
+- The sounds of Orca come inside the program and are written into the runtime directory, for `pw-play` to play them.
+  They are MP3, which `pw-play` reads with libsndfile 1.1 or newer. A file named in `notifications.sound` before
+  there was a choice is still played.
+- The unread badge is the `LauncherEntry` signal of Unity, for `orcxide.desktop`. Docks of GNOME and Plasma show it
+  once a desktop file of that name is installed. It is off by default, as in Orca.
+- Orca can also mute single hosts and hidden workspaces. Neither is taken over yet: orcxide has no notifications of
+  other hosts.

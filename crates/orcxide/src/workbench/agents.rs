@@ -15,10 +15,12 @@ use orcxide_core::{
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
 use super::hosts::{hooks, on_host};
+use super::presence::speaking;
 use super::side::Side;
 use super::{Workbench, bots, presence};
 use crate::config::AgentsConfig;
 use crate::launch::{Launch, for_bot, launches_of, select_account, terminal_command};
+use crate::said::Said;
 use crate::saved::Asleep;
 use crate::status::{FILE_VARIABLE, Status, limits_file, session_file};
 
@@ -409,6 +411,7 @@ impl Workbench {
         let mut rested = Vec::new();
         let looking = window.is_window_active();
         let active = self.active;
+        let quiet_when_seen = self.notifications.suppress_when_focused;
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
             for (index, tab) in workspace.tabs.iter_mut().enumerate() {
                 if let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file)
@@ -421,18 +424,7 @@ impl Workbench {
                     }
                 }
                 let seen = looking && at == active && index == workspace.current;
-                // The most demanding of its panes speaks for the tab, with the name of the agent typed there.
-                let (mut found, mut typed) = (None, None);
-                for id in tab.layout.panes() {
-                    let Some(pane) = self.panes.get_mut(&id) else {
-                        continue;
-                    };
-                    presence::look(pane, tab, cx);
-                    presence::settle(pane, tab.agent.as_deref(), seen);
-                    if pane.status > found {
-                        (found, typed) = (pane.status, pane.recognised);
-                    }
-                }
+                let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, cx);
                 let resting = tab
                     .status_file
                     .as_deref()
@@ -452,15 +444,16 @@ impl Workbench {
                     rested.extend(workspace.path.clone());
                 }
                 if let Some(status) = found
-                    && !seen
+                    && !(seen && quiet_when_seen)
                 {
-                    tab.unread = status != Status::Working && status != Status::Running;
+                    tab.unread = !seen && !matches!(status, Status::Working | Status::Running);
                     let agent = tab
                         .name
                         .clone()
                         .or_else(|| typed.map(|id| presence::name_of(id).to_owned()))
                         .unwrap_or_else(|| tr("An agent").to_owned());
-                    calls.push((tab.id, agent, workspace.path.clone(), status));
+                    let said = spoke.as_deref().and_then(Said::read);
+                    calls.push((tab.id, agent, workspace.path.clone(), status, said));
                 }
             }
         }
@@ -470,13 +463,15 @@ impl Workbench {
         if !looking && !calls.is_empty() {
             self.mark_tray();
         }
-        for (tab, agent, path, status) in calls {
-            self.call_for(tab, &agent, path.as_deref(), status, window, cx);
+        for (tab, agent, path, status, said) in calls {
+            let came = (status, said.as_ref());
+            self.call_for(tab, &agent, path.as_deref(), came, window, cx);
         }
         self.hibernate(window, cx);
         self.read_question(window, cx);
         self.read_chat(window, cx);
         self.keep_awake();
+        self.count_unread();
         if changed {
             cx.notify();
         }

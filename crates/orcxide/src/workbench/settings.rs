@@ -14,10 +14,11 @@ use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
 
 mod colors;
+mod notifications;
 mod terminal;
 
 use super::{Overlay, Workbench};
-use crate::config::{Config, CursorStyle, Percentage, ShortcutPriority, ThemeChoice};
+use crate::config::{Config, CursorStyle, Percentage, ShortcutPriority, ThemeChoice, UnreadBadge};
 
 /// How a setting is shown and changed.
 enum Control {
@@ -34,6 +35,12 @@ enum Control {
     Number(terminal::Number),
     /// The length of the history.
     Rows,
+    /// The sound of the notifications, from a menu.
+    Sound,
+    /// The volume of that sound.
+    Volume,
+    /// A button that sends a test notification.
+    Test,
 }
 
 struct Setting {
@@ -306,6 +313,67 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.notifications.enabled),
     },
     Setting {
+        key: "notifications.kinds.agent_task_complete",
+        section: Section::Notifications,
+        title: "Agent task complete",
+        said: "A coding agent finishes and becomes idle.",
+        control: Control::Switch(|c| c.notifications.kinds.agent_task_complete),
+    },
+    Setting {
+        key: "notifications.kinds.agent_needs_input",
+        section: Section::Notifications,
+        title: "Agent needs input",
+        said: "A coding agent asks for permission or has a question.",
+        control: Control::Switch(|c| c.notifications.kinds.agent_needs_input),
+    },
+    Setting {
+        key: "notifications.kinds.terminal_bell",
+        section: Section::Notifications,
+        title: "Terminal bell",
+        said: "A background terminal emits a bell character.",
+        control: Control::Switch(|c| c.notifications.kinds.terminal_bell),
+    },
+    Setting {
+        key: "notifications.suppress_when_focused",
+        section: Section::Notifications,
+        title: "Mute while focused",
+        said: "Skip notifications when the triggering worktree is already visible.",
+        control: Control::Switch(|c| c.notifications.suppress_when_focused),
+    },
+    Setting {
+        key: "notifications.unread_badge",
+        section: Section::Notifications,
+        title: "Unread badge",
+        said: "Count workspaces with unread activity. Off by default.",
+        control: Control::Named(&[("off", "Off"), ("count", "Count")], |c| {
+            match c.notifications.unread_badge {
+                UnreadBadge::Off => "off",
+                UnreadBadge::Count => "count",
+            }
+        }),
+    },
+    Setting {
+        key: "notifications.sound_id",
+        section: Section::Notifications,
+        title: "Notification Sound",
+        said: "Sound to play with a notification.",
+        control: Control::Sound,
+    },
+    Setting {
+        key: "notifications.sound_volume",
+        section: Section::Notifications,
+        title: "Volume",
+        said: "Of the built-in sounds and of your own file.",
+        control: Control::Volume,
+    },
+    Setting {
+        key: "notifications.test",
+        section: Section::Notifications,
+        title: "Send test notification",
+        said: "See and hear what a notification is like.",
+        control: Control::Test,
+    },
+    Setting {
         key: "notifications.keep_awake",
         section: Section::Notifications,
         title: "Keep awake",
@@ -328,8 +396,20 @@ impl Setting {
                 let values: Vec<&str> = values.iter().map(|&(value, _)| value).collect();
                 Some(after(&values, chosen(config)))
             }
-            Control::Number(_) | Control::Rows => None,
+            Control::Number(_)
+            | Control::Rows
+            | Control::Sound
+            | Control::Volume
+            | Control::Test => None,
         }
+    }
+
+    /// Whether a press anywhere on its row changes it.
+    const fn pressed_by_its_row(&self) -> bool {
+        !matches!(
+            self.control,
+            Control::Sound | Control::Volume | Control::Test
+        )
     }
 
     fn matches(&self, sought: &str) -> bool {
@@ -861,6 +941,9 @@ impl Workbench {
             }
             Control::Number(number) => self.number_control(key, number, config, fixed, cx),
             Control::Rows => self.rows_control(config, fixed, cx),
+            Control::Sound => Self::sound_control(config, fixed, cx),
+            Control::Volume => Self::volume_control(config, fixed, cx),
+            Control::Test => Self::test_control(cx),
         };
         let muted = cx.theme().muted_foreground;
         div()
@@ -889,7 +972,7 @@ impl Workbench {
                     })),
             )
             .child(control)
-            .when(!fixed, |row| {
+            .when(!fixed && setting.pressed_by_its_row(), |row| {
                 row.cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.change_setting(key, None, window, cx);
@@ -1164,17 +1247,21 @@ mod tests {
 
     #[test]
     fn every_setting_of_the_file_is_in_the_window() {
-        let all = toml::Value::try_from(Config::default()).unwrap();
-        for (name, value) in all.as_table().unwrap() {
-            let known = |key: &str| SETTINGS.iter().any(|s| s.key == key) || VALUES.contains(&key);
-            match value.as_table().filter(|_| !known(name)) {
+        // A table is there by its own name, or each of what is in it is.
+        fn check(name: &str, value: &toml::Value) {
+            let known = SETTINGS.iter().any(|s| s.key == name) || VALUES.contains(&name);
+            match value.as_table().filter(|_| !known) {
                 Some(table) => {
-                    for inner in table.keys() {
-                        assert!(known(&format!("{name}.{inner}")), "{name}.{inner}");
+                    for (inner, value) in table {
+                        check(&format!("{name}.{inner}"), value);
                     }
                 }
-                None => assert!(known(name), "{name}"),
+                None => assert!(known, "{name}"),
             }
+        }
+        let all = toml::Value::try_from(Config::default()).unwrap();
+        for (name, value) in all.as_table().unwrap() {
+            check(name, value);
         }
     }
 

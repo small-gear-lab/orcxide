@@ -177,6 +177,8 @@ struct Tab {
     status: Option<Status>,
     /// Its agent wanted the user, who has not looked since.
     unread: bool,
+    /// When it last called for the user, so that a bell right after says no more.
+    called: Option<Instant>,
     /// The agent of the catalog that runs in it.
     agent: Option<String>,
     /// Since when its agent is done and nobody looked.
@@ -768,6 +770,7 @@ impl Workbench {
             status_file: saved.status_file.clone(),
             status: saved.status_file.as_deref().and_then(Status::read),
             unread: false,
+            called: None,
             agent,
             idle_since: None,
             layout,
@@ -843,6 +846,7 @@ impl Workbench {
             status_file: None,
             status: None,
             unread: false,
+            called: None,
             agent: None,
             idle_since: None,
             name: None,
@@ -1154,6 +1158,7 @@ impl Workbench {
     ) {
         match event {
             PaneEvent::Exited => self.close_pane(id, window, cx),
+            PaneEvent::Bell => self.rung(id, window, cx),
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
             PaneEvent::OpenFile { path, line, column } => {
                 self.view_file_at(&path, line, column, window, cx);

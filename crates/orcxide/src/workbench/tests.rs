@@ -1358,6 +1358,62 @@ fn shell_in_the_root() -> SpawnOptions {
 }
 
 #[gpui_kit::test]
+fn a_bell_nobody_looks_at_is_told_when_wanted(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-bell-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    // Stands in for `notify-send`.
+    let notify = root.join("notify");
+    let said = root.join("said");
+    let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
+    std::fs::write(&notify, script).expect("write");
+    std::fs::set_permissions(&notify, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    let options = shell_in_the_root();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            let mut wanted = crate::config::NotificationsConfig::default();
+            wanted.kinds.terminal_bell = true;
+            // As when the window is looked at while the bell rings.
+            wanted.suppress_when_focused = false;
+            workbench.set_notifications(wanted);
+            workbench.programs.notify = notify.clone();
+        });
+    });
+    cx.simulate_input("printf '\\a'; echo rang");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "rang", cx);
+    let started = Instant::now();
+    let told = loop {
+        cx.run_until_parked();
+        let told = std::fs::read_to_string(&said).unwrap_or_default();
+        if !told.is_empty() {
+            break told;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "no bell");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(told.starts_with("Bell in "), "{told}");
+    assert_eq!(told.lines().count(), 1, "{told}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
@@ -1379,7 +1435,12 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     // Stands in for `notify-send`.
     let notify = root.join("notify");
     let said = root.join("said");
-    let script = format!("#!/bin/sh\necho \"$4\" >> '{}'\n", said.display());
+    let script = format!(
+        "#!/bin/sh
+echo \"$4|$5\" >> '{}'
+",
+        said.display()
+    );
     crate::stand_in::write(&notify, &script);
     let options = shell_in_the_root();
     let (view, cx) = cx.add_window_view(|window, cx| {
@@ -1428,7 +1489,9 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     });
     assert_eq!(agent, (Some(crate::status::Status::Failed), true));
     let started = Instant::now();
-    while std::fs::read_to_string(&said).unwrap_or_default() != "Claude failed\n" {
+    while std::fs::read_to_string(&said).unwrap_or_default()
+        != "workspace - Claude failed|Claude failed.\n"
+    {
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "no notification"

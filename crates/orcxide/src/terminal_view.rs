@@ -72,6 +72,8 @@ pub fn scheme(cx: &App) -> Scheme {
 pub enum PaneEvent {
     /// The program ended.
     Exited,
+    /// The program rang the bell.
+    Bell,
     /// The program told its state through the terminal.
     Told(String),
     TitleChanged,
@@ -178,6 +180,7 @@ impl TerminalView {
                             Event::Copy(text) => {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                             }
+                            Event::Bell => cx.emit(PaneEvent::Bell),
                             Event::Exited => cx.emit(PaneEvent::Exited),
                             Event::Lost => {
                                 this.error =

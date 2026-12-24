@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::{App, Context, Window};
 use orcxide_core::{AGENTS, agent_of};
@@ -13,6 +13,27 @@ use crate::layout::Id;
 use crate::saved::SavedTab;
 use crate::status::{AGENT_VARIABLE, FILE_VARIABLE, Status, refused};
 use crate::title_status::{Titled, titled};
+
+/// The most demanding pane of a tab speaks for it: its status, the agent typed there and where it reports.
+pub(super) fn speaking(
+    panes: &mut HashMap<Id, Pane>,
+    tab: &mut Tab,
+    seen: bool,
+    cx: &App,
+) -> (Option<Status>, Option<&'static str>, Option<PathBuf>) {
+    let mut found = (None, None, None);
+    for id in tab.layout.panes() {
+        let Some(pane) = panes.get_mut(&id) else {
+            continue;
+        };
+        look(pane, tab, cx);
+        settle(pane, tab.agent.as_deref(), seen);
+        if pane.status > found.0 {
+            found = (pane.status, pane.recognised, pane.status_file.clone());
+        }
+    }
+    found
+}
 
 /// The name of an agent of the catalog.
 pub(super) fn name_of(id: &str) -> &'static str {
@@ -34,7 +55,7 @@ fn launched(tab: &Tab, file: &Path) -> bool {
 }
 
 /// See which agent was typed into the shell of a pane, or has left it.
-pub(super) fn look(pane: &mut Pane, tab: &mut Tab, cx: &App) {
+fn look(pane: &mut Pane, tab: &mut Tab, cx: &App) {
     let Some(file) = &pane.status_file else {
         return;
     };
@@ -65,7 +86,7 @@ pub(super) fn look(pane: &mut Pane, tab: &mut Tab, cx: &App) {
 }
 
 /// Read what the agent of a pane says, `seen` when the user looks at its tab.
-pub(super) fn settle(pane: &mut Pane, launched: Option<&str>, seen: bool) {
+fn settle(pane: &mut Pane, launched: Option<&str>, seen: bool) {
     let Some(file) = &pane.status_file else {
         return;
     };

@@ -1,17 +1,33 @@
+// The titles of the notifications, the terminal bell, its cooldown and the test notification follow Orca
+// (https://github.com/stablyai/orca), commit f1b336028:
+//   src/main/ipc/notifications/notification-options.ts
+//   src/shared/notifications/notification-burst-cooldown.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! Telling the user that an agent wants them, and keeping the machine awake while agents work.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
+use crate::launcher_badge::LauncherBadge;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{Context, Window};
 use orcxide_core::BotSettings;
 
+use super::listing::name_of;
 use super::{Id, Workbench};
-use crate::config::NotificationsConfig;
+use crate::config::{NotificationsConfig, UnreadBadge};
+use crate::said::{Said, cut};
+use crate::sounds;
 use crate::status::Status;
+
+/// A bell this soon after a call of the same tab says nothing more.
+const COOLDOWN: Duration = Duration::from_secs(5);
+/// The longest names in a title.
+const TITLE: usize = 80;
 
 /// The programs that are run for this; others stand in for them in tests.
 pub(super) struct Programs {
@@ -19,6 +35,8 @@ pub(super) struct Programs {
     /// Holds off sleep for as long as its standard input is open.
     pub(super) inhibit: Vec<String>,
     pub(super) play: PathBuf,
+    /// The number on the icon of a dock.
+    pub(super) badge: LauncherBadge,
 }
 
 impl Default for Programs {
@@ -26,6 +44,7 @@ impl Default for Programs {
         // Tests must not show anything on the desktop of whoever runs them.
         let real = |name: &str| if cfg!(test) { "true" } else { name }.to_owned();
         Self {
+            badge: LauncherBadge::default(),
             notify: real("notify-send").into(),
             inhibit: [
                 "systemd-inhibit",
@@ -62,11 +81,18 @@ fn run(mut command: Command) {
     }
 }
 
-/// Show a notification, and wait for what is done with it: whether it was clicked.
-fn notify(program: &Path, title: &str, body: &str) -> io::Result<bool> {
+/// Show a notification, and wait for what is done with it: whether it was clicked. A `quiet` one has no sound of
+/// the desktop.
+fn notify(program: &Path, title: &str, body: &str, quiet: bool) -> io::Result<bool> {
+    let hint: &[&str] = if quiet {
+        &["--hint=boolean:suppress-sound:true"]
+    } else {
+        &[]
+    };
     let ask = |actions: &[&str]| {
         Command::new(program)
             .arg("--app-name=orcxide")
+            .args(hint)
             .args(actions)
             .arg("--")
             .args([title, body])
@@ -96,13 +122,13 @@ const fn says(bot: &BotSettings, status: Status) -> bool {
         }
 }
 
-/// What to say about a new status, if it wants the user.
-const fn wants_the_user(status: Status) -> Option<&'static str> {
+/// What to say about a new status, if it wants the user and its kind is wanted.
+const fn wants_the_user(status: Status, of: &NotificationsConfig) -> Option<&'static str> {
     match status {
-        Status::Waiting => Some("asks for input"),
-        Status::Done => Some("is done"),
-        Status::Failed => Some("failed"),
-        Status::Running | Status::Working => None,
+        Status::Waiting if of.kinds.agent_needs_input => Some("needs input"),
+        Status::Done if of.kinds.agent_task_complete => Some("finished"),
+        Status::Failed if of.kinds.agent_task_complete => Some("failed"),
+        _ => None,
     }
 }
 
@@ -111,52 +137,181 @@ impl Workbench {
         self.notifications = notifications;
     }
 
-    /// An agent came to `status` in the tab `tab`, which the user does not look at.
-    pub(super) fn call_for(
-        &self,
-        tab: Id,
-        agent: &str,
-        workspace: Option<&Path>,
-        status: Status,
-        window: &Window,
-        cx: &Context<Self>,
-    ) {
-        let Some(said) = wants_the_user(status).map(tr) else {
-            return;
+    /// The project and the name of the workspace at `path`, as the list shows them.
+    fn labels_of(&self, path: &Path) -> (Option<String>, String) {
+        let file_name = |path: &Path| {
+            path.file_name()
+                .map_or_default(|name| name.to_string_lossy().into_owned())
         };
-        let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
-        let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
-        let muted = workspace.is_some_and(|path| {
+        self.sidebar
+            .projects
+            .iter()
+            .find_map(|project| {
+                let found = project.worktrees.iter().find(|w| w.path == path)?;
+                let repository = file_name(&project.repository.path);
+                Some((Some(repository), name_of(project, found)))
+            })
+            .unwrap_or_else(|| (None, file_name(path)))
+    }
+
+    /// Whether nothing is to be said of the workspace at `path`.
+    fn muted(&self, path: Option<&Path>) -> bool {
+        path.is_some_and(|path| {
             self.sidebar
                 .projects
                 .iter()
                 .any(|project| project.details.get(path).is_some_and(|d| d.muted))
-        });
-        if muted || unwanted || !self.notifications.enabled {
+        })
+    }
+
+    /// An agent came to `status` in the tab `tab`; `said` is what it said last.
+    pub(super) fn call_for(
+        &mut self,
+        tab: Id,
+        agent: &str,
+        workspace: Option<&Path>,
+        (status, said): (Status, Option<&Said>),
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let Some(state) = wants_the_user(status, &self.notifications).map(tr) else {
+            return;
+        };
+        let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
+        let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
+        if self.muted(workspace) || unwanted || !self.notifications.enabled {
             return;
         }
-        let place = workspace
-            .and_then(Path::file_name)
-            .map_or_default(|name| name.to_string_lossy().into_owned());
+        let place = workspace.map_or_else(
+            || tr("workspace").to_owned(),
+            |path| match self.labels_of(path) {
+                (Some(repository), name) => format!("{repository} / {name}"),
+                (None, name) => name,
+            },
+        );
+        let title = format!("{} - {agent} {state}", cut(&place, TITLE));
+        // What it said of an earlier turn is not why it failed.
+        let body = said
+            .filter(|_| status != Status::Failed)
+            .and_then(Said::body)
+            .unwrap_or_else(|| format!("{agent} {state}."));
+        self.note_call(tab);
+        self.show_notification(Some(tab), title, body, window, cx);
+    }
+
+    fn note_call(&mut self, id: Id) {
+        let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
+        if let Some(tab) = tabs.into_iter().find(|tab| tab.id == id) {
+            tab.called = Some(Instant::now());
+        }
+    }
+
+    /// The program in the pane `pane` rang the bell of its terminal.
+    pub(super) fn rung(&mut self, pane: Id, window: &Window, cx: &mut Context<Self>) {
+        let (active, looking) = (self.active, window.is_window_active());
+        let found = self.workspaces.iter().enumerate().find_map(|(at, w)| {
+            let index = w
+                .tabs
+                .iter()
+                .position(|t| t.layout.panes().contains(&pane))?;
+            Some((at, index))
+        });
+        let Some((at, index)) = found else {
+            return;
+        };
+        let seen = looking && at == active && index == self.workspaces[at].current;
+        let workspace = self.workspaces[at].path.clone();
+        let tab = &mut self.workspaces[at].tabs[index];
+        let lately = tab.called.is_some_and(|at| at.elapsed() < COOLDOWN);
+        if !seen {
+            tab.unread = true;
+            cx.notify();
+        }
+        let (id, named) = (
+            tab.id,
+            tab.custom_title.clone().or_else(|| tab.name.clone()),
+        );
+        let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
+        let shown = seen && self.notifications.suppress_when_focused;
+        if off || lately || shown || self.muted(workspace.as_deref()) {
+            return;
+        }
+        let terminal = named.unwrap_or_else(|| {
+            self.panes
+                .get(&pane)
+                .map_or_default(|pane| pane.view.read(cx).title().to_owned())
+        });
+        let (repository, name) = workspace
+            .as_deref()
+            .map_or((None, String::new()), |path| self.labels_of(path));
+        let terminal = cut(&terminal, TITLE);
+        let title = [&name, &terminal]
+            .into_iter()
+            .find(|label| !label.is_empty())
+            .map_or_else(|| tr("workspace").to_owned(), |label| cut(label, TITLE));
+        let title = trf("Bell in {}", &[&title]);
+        let attention = tr("Attention requested").to_owned();
+        let named_by = if terminal.is_empty() || terminal == name {
+            attention
+        } else {
+            terminal
+        };
+        let body = match repository {
+            Some(repository) => format!("{repository} · {named_by}"),
+            None => named_by,
+        };
+        self.note_call(id);
+        self.show_notification(Some(id), title, body, window, cx);
+    }
+
+    pub(super) fn send_test_notification(&self, window: &Window, cx: &Context<Self>) {
+        let title = tr("orcxide notifications are on").to_owned();
+        let body = tr("This is a test notification from orcxide.").to_owned();
+        self.show_notification(None, title, body, window, cx);
+    }
+
+    /// Show it, with its sound; a click on it leads to the tab `tab`.
+    fn show_notification(
+        &self,
+        tab: Option<Id>,
+        title: String,
+        body: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let program = self.programs.notify.clone();
-        let title = format!("{agent} {said}");
+        let quiet = sounds::chosen(&self.notifications) != "system";
         let (clicked, click) = async_channel::bounded(1);
         // A thread of its own: it waits for as long as the notification is there.
-        thread::spawn(move || match notify(&program, &title, &place) {
+        thread::spawn(move || match notify(&program, &title, &body, quiet) {
             Ok(true) => drop(clicked.send_blocking(())),
             Ok(false) => {}
             Err(error) => eprintln!("orcxide: {}: {error}", program.display()),
         });
-        cx.spawn_in(window, async move |this, cx| {
-            if click.recv().await.is_ok() {
-                let _ = this.update_in(cx, |this, window, cx| this.show_agent(tab, window, cx));
+        if let Some(tab) = tab {
+            cx.spawn_in(window, async move |this, cx| {
+                if click.recv().await.is_ok() {
+                    let _ = this.update_in(cx, |this, window, cx| this.show_agent(tab, window, cx));
+                }
+            })
+            .detach();
+        }
+        self.play_sound();
+    }
+
+    fn play_sound(&self) {
+        let Some(runtime) = orcxide_protocol::runtime_directory() else {
+            return;
+        };
+        match sounds::file(&self.notifications, &runtime.path().join("sounds")) {
+            Ok(Some(sound)) => {
+                let volume = f32::from(self.notifications.sound_volume.min(100)) / 100.0;
+                let mut play = Command::new(&self.programs.play);
+                play.arg(format!("--volume={volume}")).arg(sound);
+                run(play);
             }
-        })
-        .detach();
-        if let Some(sound) = &self.notifications.sound {
-            let mut play = Command::new(&self.programs.play);
-            play.arg(sound);
-            run(play);
+            Ok(None) => {}
+            Err(error) => eprintln!("orcxide: the sound of notifications: {error}"),
         }
     }
 
@@ -173,6 +328,19 @@ impl Workbench {
         self.palette = None;
         self.show_workspace(path, window, cx);
         self.show_tab(index, window, cx);
+    }
+
+    /// Tell the launcher how many workspaces have unread activity, when that is wanted.
+    pub(super) fn count_unread(&mut self) {
+        let count = if self.notifications.unread_badge == UnreadBadge::Count {
+            self.workspaces
+                .iter()
+                .filter(|w| w.tabs.iter().any(|tab| tab.unread))
+                .count()
+        } else {
+            0
+        };
+        self.programs.badge.show(count, None);
     }
 
     /// Hold the machine awake exactly while an agent works.
@@ -203,7 +371,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{BotSettings, Status, notify, says};
+    use super::{BotSettings, NotificationsConfig, Status, notify, says, wants_the_user};
     use orcxide_core::BotNotifications;
     #[test]
     fn a_click_is_told_and_a_program_without_actions_still_notifies() {
@@ -212,19 +380,40 @@ mod tests {
         let file = root.join("notify");
         let stand_in = |script: &str| crate::stand_in::write(&file, script);
         stand_in("#!/bin/sh\necho default\n");
-        assert!(notify(&file, "a", "b").expect("run"));
+        assert!(notify(&file, "a", "b", false).expect("run"));
         // Closed without a click.
         stand_in("#!/bin/sh\n");
-        assert!(!notify(&file, "a", "b").expect("run"));
+        assert!(!notify(&file, "a", "b", false).expect("run"));
         let said = root.join("said");
         stand_in(&format!(
             "#!/bin/sh\ncase \"$2\" in --action*) exit 1;; esac\necho \"$*\" > {}\n",
             said.display()
         ));
-        assert!(!notify(&file, "a", "b").expect("run"));
+        assert!(!notify(&file, "a", "b", false).expect("run"));
         let said = std::fs::read_to_string(said).expect("said");
         assert_eq!(said, "--app-name=orcxide -- a b\n");
+        let said = root.join("quiet");
+        stand_in(&format!("#!/bin/sh\necho \"$*\" > {}\n", said.display()));
+        assert!(!notify(&file, "a", "b", true).expect("run"));
+        let said = std::fs::read_to_string(said).expect("said");
+        assert!(
+            said.contains("--hint=boolean:suppress-sound:true"),
+            "{said}"
+        );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn each_kind_has_its_switch() {
+        let mut of = NotificationsConfig::default();
+        assert_eq!(wants_the_user(Status::Done, &of), Some("finished"));
+        assert_eq!(wants_the_user(Status::Failed, &of), Some("failed"));
+        assert_eq!(wants_the_user(Status::Working, &of), None);
+        of.kinds.agent_task_complete = false;
+        assert_eq!(wants_the_user(Status::Done, &of), None);
+        assert_eq!(wants_the_user(Status::Waiting, &of), Some("needs input"));
+        of.kinds.agent_needs_input = false;
+        assert_eq!(wants_the_user(Status::Waiting, &of), None);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use crate::i18n::trf;
 use std::fs;
-use std::io::{self, Read as _, Seek as _, SeekFrom};
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
@@ -68,6 +68,9 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     if agent == "claude" {
         words = report_question(file, input, words)?;
     }
+    if let Some(state) = words.first() {
+        crate::said::keep(file, state, input)?;
+    }
     report(file, &words)
 }
 
@@ -117,18 +120,12 @@ pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
 /// Whether the user refused what Claude Code asked for. No hook tells that: the conversation says that the request
 /// was interrupted, and nothing was answered since.
 pub fn refused(file: &Path) -> bool {
-    let end = || -> io::Result<Vec<u8>> {
+    let end = || -> io::Result<String> {
         let path = fs::read_to_string(file.with_extension("transcript"))?;
-        let mut transcript = fs::File::open(path.trim())?;
-        let length = transcript.metadata()?.len();
-        transcript.seek(SeekFrom::Start(length.saturating_sub(64 * 1024)))?;
-        let mut bytes = Vec::new();
-        transcript.read_to_end(&mut bytes)?;
-        Ok(bytes)
+        crate::said::transcript_end(Path::new(path.trim()))
     };
-    end().is_ok_and(|bytes| {
-        String::from_utf8_lossy(&bytes)
-            .lines()
+    end().is_ok_and(|text| {
+        text.lines()
             .rev()
             .find_map(|line| {
                 if line.contains("[Request interrupted by user") {

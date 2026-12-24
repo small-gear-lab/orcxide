@@ -17,6 +17,7 @@ mod github;
 mod hook_events;
 mod i18n;
 mod launch;
+mod launcher_badge;
 mod layout;
 mod look;
 mod mcp;
@@ -26,7 +27,9 @@ mod pictures;
 mod plugins;
 mod remotes;
 mod requests;
+mod said;
 mod saved;
+mod sounds;
 mod ssh_target;
 #[cfg(test)]
 mod stand_in;
@@ -61,6 +64,7 @@ fn codex_turn_ended(words: &[String]) -> ExitCode {
     if let Some(file) = std::env::var_os(status::FILE_VARIABLE) {
         // Which session this is, for the chat view.
         let _ = status::report_thread(file.as_ref(), payload);
+        let _ = said::keep(file.as_ref(), "done", payload);
         let _ = status::report(file.as_ref(), &["done".to_owned()]);
     }
     let theirs: Vec<String> = serde_json::from_str(theirs).unwrap_or_default();
@@ -235,6 +239,9 @@ fn hook(words: Vec<String>) -> ExitCode {
             {
                 status::report_session(file.as_ref(), &input)?;
                 words = status::report_question(file.as_ref(), &input, words)?;
+                if let Some(state) = words.first() {
+                    said::keep(file.as_ref(), state, &input)?;
+                }
             }
         }
         status::report(file.as_ref(), &words)

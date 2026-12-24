@@ -215,13 +215,53 @@ impl Default for UpdatesConfig {
     }
 }
 
+/// The kinds of notifications that are wanted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct NotificationKinds {
+    /// Of an agent that finished its turn, or failed.
+    pub agent_task_complete: bool,
+    /// Of an agent that asks for permission or has a question.
+    pub agent_needs_input: bool,
+    /// Of a terminal that nobody looks at and that rings its bell.
+    pub terminal_bell: bool,
+}
+
+impl Default for NotificationKinds {
+    fn default() -> Self {
+        Self {
+            agent_task_complete: true,
+            agent_needs_input: true,
+            terminal_bell: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UnreadBadge {
+    Off,
+    /// The number of workspaces with unread activity.
+    Count,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NotificationsConfig {
     /// Say on the desktop that an agent asks or is done.
     pub enabled: bool,
-    /// A sound file to play with it.
+    /// Which events are told.
+    pub kinds: NotificationKinds,
+    /// Say nothing of what is already shown.
+    pub suppress_when_focused: bool,
+    /// Which sound goes with it: one of [`crate::sounds::CHOICES`].
+    pub sound_id: String,
+    /// A sound file of one's own, for `custom`.
     pub sound: Option<PathBuf>,
+    /// Of the sounds that orcxide plays, in percent.
+    pub sound_volume: u8,
+    /// Whether the launcher shows how many workspaces have unread activity.
+    pub unread_badge: UnreadBadge,
     /// Do not sleep while an agent works.
     pub keep_awake: bool,
 }
@@ -230,7 +270,12 @@ impl Default for NotificationsConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            kinds: NotificationKinds::default(),
+            suppress_when_focused: true,
+            sound_id: "system".to_owned(),
             sound: None,
+            sound_volume: 100,
+            unread_badge: UnreadBadge::Off,
             keep_awake: true,
         }
     }

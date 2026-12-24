@@ -340,7 +340,7 @@ impl Tray {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::io::{BufRead as _, BufReader};
     use std::process::{Child, Command, Stdio};
     use std::sync::mpsc;
@@ -349,10 +349,10 @@ mod tests {
     use super::*;
 
     /// A bus of its own, so that nothing reaches the desktop of whoever runs the test.
-    struct Bus(Child, String);
+    pub struct Bus(Child, pub String);
 
     impl Bus {
-        fn start() -> Option<Self> {
+        pub fn start() -> Option<Self> {
             let mut child = Command::new("dbus-daemon")
                 .args(["--session", "--nofork", "--print-address"])
                 .stdout(Stdio::piped())
