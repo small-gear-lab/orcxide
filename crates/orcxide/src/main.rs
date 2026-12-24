@@ -344,6 +344,7 @@ fn apply(
     workbench.set_drafts(config.drafts);
     workbench.set_bots_enabled(config.bots.enabled);
     workbench.set_usage(config.usage);
+    workbench.set_usage_history(config.usage_history);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_hosts(config.ssh_hosts, config.remotes);

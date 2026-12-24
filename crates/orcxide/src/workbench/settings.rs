@@ -53,17 +53,20 @@ pub(super) enum Section {
     Terminal,
     Notifications,
     Shortcuts,
+    /// "Stats & Usage".
+    Usage,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
         Self::Notifications,
         Self::Shortcuts,
+        Self::Usage,
         Self::Values,
     ];
 
@@ -74,6 +77,7 @@ impl Section {
             Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
             Self::Shortcuts => "Shortcuts",
+            Self::Usage => "Stats & Usage",
             Self::Values => "All values",
         }
     }
@@ -85,6 +89,7 @@ impl Section {
             Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
             Self::Shortcuts => IconName::Keyboard,
+            Self::Usage => IconName::ChartColumn,
             Self::Values => IconName::List,
         }
     }
@@ -184,6 +189,20 @@ const SETTINGS: &[Setting] = &[
         title: "Codex usage",
         said: "Show Codex's usage limits in the status bar.",
         control: Control::Switch(|c| c.usage.codex),
+    },
+    Setting {
+        key: "usage_history.claude",
+        section: Section::Usage,
+        title: "Enable Claude usage analytics",
+        said: "Reads local Claude usage logs to show token, model, and session stats.",
+        control: Control::Switch(|c| c.usage_history.claude),
+    },
+    Setting {
+        key: "usage_history.codex",
+        section: Section::Usage,
+        title: "Enable Codex usage analytics",
+        said: "Reads local Codex usage logs to show token, model, and session stats.",
+        control: Control::Switch(|c| c.usage_history.codex),
     },
     Setting {
         key: "font.size",
@@ -464,6 +483,9 @@ impl Workbench {
             self.settings.search = Some((input, typed));
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
+            if self.settings.section == Section::Usage {
+                self.refresh_stats(cx);
+            }
         } else {
             self.settings.search = None;
         }
@@ -611,6 +633,7 @@ impl Workbench {
                 self.set_notifications(config.notifications.clone());
                 self.set_bots_enabled(config.bots.enabled);
                 self.set_usage(config.usage);
+                self.set_usage_history(config.usage_history);
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;
@@ -708,6 +731,9 @@ impl Workbench {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings.section = section;
                     this.settings.shortcuts.stop();
+                    if section == Section::Usage {
+                        this.refresh_stats(cx);
+                    }
                     this.focus_settings(window, cx);
                     cx.notify();
                 }))
@@ -824,6 +850,9 @@ impl Workbench {
                 let priority = self.priority_row(files, &config, &sought, cx);
                 return self.shortcut_list(files, &config, &sought, priority, cx);
             }
+            if section == Section::Usage && sought.is_empty() {
+                return Some(self.stats_view(cx));
+            }
             let values = if section == Section::Values {
                 self.value_rows(files, &sought, cx)
             } else {
@@ -911,7 +940,7 @@ impl Workbench {
 }
 
 /// One of a few values side by side, the chosen one marked, each with what a press on it does.
-fn segments_of<T: Copy + PartialEq + 'static>(
+pub(super) fn segments_of<T: Copy + PartialEq + 'static>(
     values: &[(T, impl Into<SharedString> + Clone)],
     chosen: T,
     cx: &Context<Workbench>,

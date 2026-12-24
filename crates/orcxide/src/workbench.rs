@@ -81,6 +81,7 @@ mod sidebar;
 mod sidebar_menu;
 mod skills;
 mod ssh_hosts;
+mod stats;
 mod switching;
 mod tabs;
 mod tasks;
@@ -220,6 +221,7 @@ pub struct Workbench {
     usage: usage::Usage,
     /// The limits of the accounts, and the card that shows them.
     rates: rates::Rates,
+    stats: stats::Stats,
     usage_focus: FocusHandle,
     form: Option<details::Form>,
     /// What is asked before something is thrown away.
@@ -358,6 +360,7 @@ impl Workbench {
             palette: None,
             usage: usage::Usage::default(),
             rates: rates::Rates::default(),
+            stats: stats::Stats::default(),
             usage_focus: cx.focus_handle(),
             form: None,
             confirmation: None,

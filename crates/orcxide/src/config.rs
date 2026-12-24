@@ -44,6 +44,7 @@ pub struct Config {
     pub drafts: DraftsConfig,
     pub bots: BotsConfig,
     pub usage: UsageConfig,
+    pub usage_history: UsageHistoryConfig,
     pub computer: ComputerConfig,
     pub browser: BrowserConfig,
     /// The colors of an enabled plugin, as `plugin/theme`.
@@ -85,6 +86,14 @@ impl Default for UsageConfig {
             percentage: Percentage::Used,
         }
     }
+}
+
+/// Whose transcripts are read for "Stats & Usage"; nobody's until it is turned on there, as in Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UsageHistoryConfig {
+    pub claude: bool,
+    pub codex: bool,
 }
 
 /// Whether a usage is told by what is used of it or by what is left.

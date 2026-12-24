@@ -5169,3 +5169,64 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("usage-card").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The transcript is made up here.
+#[gpui_kit::test]
+fn stats_and_usage_reads_transcripts_once_it_is_turned_on(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-stats-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("claude/projects/p")).expect("directory");
+    let transcript = format!(
+        r#"{{"type":"assistant","sessionId":"s","timestamp":"{}","message":{{"id":"m","model":"claude-sonnet-4-6","usage":{{"input_tokens":5,"output_tokens":7}}}}}}"#,
+        jiff::Timestamp::now()
+    );
+    std::fs::write(root.join("claude/projects/p/s.jsonl"), transcript).expect("write");
+    let config = root.join("config.toml");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1200.), px(1600.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            let files = super::SettingsFiles {
+                user: config.clone(),
+                managed: root.join("managed.toml"),
+            };
+            workbench.set_settings_files(Some(files));
+            workbench.toggle_settings(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    click_selector("section-Stats & Usage", cx);
+    cx.run_until_parked();
+    click_selector("overview-claude", cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let turns = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.counted_turns(orcxide_core::usage_history::Source::Claude)
+        })
+    };
+    // The scope is at first that of the worktrees, of which there are none here.
+    while turns(cx).is_none() {
+        cx.run_until_parked();
+        assert!(Instant::now() < deadline, "not read");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(turns(cx), Some(0));
+    // All that is on this computer, not only of the worktrees.
+    click_selector("section-Stats & Usage", cx);
+    cx.run_until_parked();
+    let tabs = cx.debug_bounds("stats-tabs").expect("tabs");
+    let claude = gpui_kit::point(tabs.center().x, tabs.center().y);
+    cx.simulate_click(claude, gpui_kit::Modifiers::none());
+    cx.run_until_parked();
+    let scope = cx.debug_bounds("stats-scope").expect("scope");
+    let all = gpui_kit::point(scope.right() - px(20.), scope.center().y);
+    cx.simulate_click(all, gpui_kit::Modifiers::none());
+    while turns(cx) != Some(1) {
+        cx.run_until_parked();
+        assert!(Instant::now() < deadline, "not read again");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let written = std::fs::read_to_string(&config).expect("config");
+    assert!(written.contains("[usage_history]"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}

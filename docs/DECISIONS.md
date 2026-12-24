@@ -1008,3 +1008,13 @@ is read again only when it changed while orcxide runs.
 
 Missing: compressed rollouts (`.jsonl.zst`), the history of forked and resumed Codex sessions beyond the repeated
 records, and the history of OpenCode, Muse and Grok.
+
+## "Stats & Usage" is a section of the settings (#372)
+
+As in Orca: an overview and a page for Claude and for Codex, each off until it is turned on (`usage_history.claude`,
+`usage_history.codex`), with the scope (orcxide's worktrees or everything on this computer) and the range, the
+figures, the last ten days, the models, the projects and the latest twelve sessions. The transcripts are read when the
+page is opened or asked to refresh. The scope and the range are not kept between starts.
+
+Missing: Orca's counts of agents started, time worked and pull requests made; the pages of OpenCode, Muse and Grok;
+the picture to share; the tooltips and the hiding of series in the chart; choosing another host.

@@ -235,7 +235,7 @@ impl Workbench {
     }
 
     /// The folder of each account of `provider`, the usual one first.
-    fn account_folders(&self, provider: Provider) -> Vec<(Option<String>, PathBuf)> {
+    pub(super) fn account_folders(&self, provider: Provider) -> Vec<(Option<String>, PathBuf)> {
         let usual = self.session_roots.iter().map(|roots| {
             let folder = match provider {
                 Provider::Claude => &roots.claude,
