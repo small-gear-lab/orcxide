@@ -63,7 +63,15 @@ fn read(status: &str) -> Source {
 pub fn source(directory: &Path) -> Result<Source, Error> {
     let status = git::run_lossy(
         directory,
-        &["status", "--porcelain=v2", "--branch", "-z", "--no-renames"],
+        // It is asked again and again: the index is not to be locked against whoever else works here.
+        &[
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "-z",
+            "--no-renames",
+        ],
     )?;
     let mut source = read(&status);
     let branches = git::run(directory, &["branch", "--format=%(refname:short)"])?;

@@ -124,6 +124,7 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<String, Error> {
 /// Run `git diff` without the programs a repository may set up to show differences.
 fn diff(git: &dyn Git, top: &Path, arguments: &[&str]) -> Result<String, Error> {
     let fixed = [
+        "--no-optional-locks",
         "diff",
         "--no-color",
         "--no-ext-diff",

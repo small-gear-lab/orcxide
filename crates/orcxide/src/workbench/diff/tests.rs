@@ -6,6 +6,7 @@ use std::process::Command;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use orcxide_terminal::SpawnOptions;
 
+use super::refresh::EVERY;
 use crate::backend::Backend;
 use crate::config::FontConfig;
 use crate::workbench::{Workbench, bind_keys};
@@ -110,5 +111,28 @@ fn a_message_of_several_lines_is_committed_with_ctrl_and_return(cx: &mut TestApp
         "Subject\n\n# Body, not a comment"
     );
     assert_eq!(cx.read(|cx| view.read(cx).message(cx)), "");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn what_changes_outside_the_window_shows_up(cx: &mut TestAppContext) {
+    let root = scratch("refresh");
+    repository(&root);
+    let (view, cx) = window(&root, cx);
+    let files = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read(|cx| view.read(cx).diff.files.len())
+    };
+    cx.update(|window, _| window.activate_window());
+    assert_eq!(files(cx), 0);
+    std::fs::write(root.join("a"), "two\n").expect("write");
+    assert_eq!(files(cx), 0);
+    cx.executor().advance_clock(EVERY);
+    assert_eq!(files(cx), 1);
+    // Not while the view is put away.
+    cx.simulate_keystrokes("ctrl-shift-g");
+    std::fs::write(root.join("b"), "new\n").expect("write");
+    cx.executor().advance_clock(EVERY * 3);
+    assert_eq!(files(cx), 1);
     let _ = std::fs::remove_dir_all(&root);
 }

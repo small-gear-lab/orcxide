@@ -831,3 +831,14 @@ changed on disk.
 
 Missing: Orca's regular expressions and search within a selection, search inside the rendered views, and the texts of
 the search fields in German and Turkish, which gpui-component does not have.
+
+## Keeping the source control view true (#356)
+
+Orca reads git status when the file watcher or an agent reports a change, at the earliest 3 s after the last read,
+when the window comes back, and every 60 s as a safety net. orcxide has no watcher: it reads again every 3 s while the
+view is shown in the focused window, and when the window comes back. A watcher would need a watch for every directory
+of a checkout, `node_modules` and `target` included.
+
+- A read that takes long makes the next one wait ten times as long, at most 5 minutes.
+- `git status` and `git diff` run with `--no-optional-locks`, so that reading never takes the lock of the index away
+  from whoever else works in the repository.

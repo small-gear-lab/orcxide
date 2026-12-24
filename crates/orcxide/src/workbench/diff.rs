@@ -1,6 +1,7 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
 mod discard;
+mod refresh;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -41,6 +42,12 @@ pub(super) struct Review {
     left_out: usize,
     view: Option<Entity<DiffState>>,
     pub(super) problem: Option<SharedString>,
+    /// Why the changes could not be read the last time.
+    pub(super) unreadable: Option<SharedString>,
+    /// How many reads were started: only the last one is shown.
+    reads: std::cell::Cell<u64>,
+    /// Reads again while the view is shown.
+    watching: Option<Task<()>>,
     pub(super) source: Source,
     /// The field of the commit message, and of the name of a new branch.
     fields: Option<Fields>,
@@ -75,7 +82,7 @@ struct Fields {
     /// Of several lines, as tall as what is in it, up to twelve.
     message: Entity<TextareaState>,
     branch: Entity<InputState>,
-    _events: [Subscription; 2],
+    _events: [Subscription; 3],
 }
 
 pub(super) struct Writing {
@@ -171,15 +178,25 @@ impl Workbench {
             self.diff.fields = Some(Fields {
                 message,
                 branch,
-                _events: [events, committing],
+                _events: [events, committing, Self::read_on_return(window, cx)],
             });
         }
         self.read_changes(window, cx);
+        if self.diff.watching.is_none() {
+            self.diff.watching = Some(Self::keep_reading(window, cx));
+        }
         true
     }
 
     /// Ask git again for the files and for the diffs that are shown.
     pub(super) fn read_changes(&self, window: &Window, cx: &Context<Self>) {
+        self.reading(window, cx).detach();
+    }
+
+    /// [`Self::read_changes`], to be waited for.
+    fn reading(&self, window: &Window, cx: &Context<Self>) -> Task<()> {
+        let number = self.diff.reads.get() + 1;
+        self.diff.reads.set(number);
         let (directory, scope) = (self.diff.directory.clone(), self.diff.scope);
         let (chosen, all) = (self.diff.chosen.clone(), self.diff.all);
         let requested = chosen.clone();
@@ -208,6 +225,7 @@ impl Workbench {
                     || this.diff.scope != scope
                     || this.diff.all != all
                     || this.diff.chosen != requested
+                    || this.diff.reads.get() != number
                 {
                     return;
                 }
@@ -216,14 +234,14 @@ impl Workbench {
                         this.diff.source = source;
                         this.diff.files = files;
                         this.diff.chosen = chosen;
+                        this.diff.unreadable = None;
                         this.show_diffs(read, cx);
                     }
-                    Err(error) => this.diff.problem = Some(error.to_string().into()),
+                    Err(error) => this.diff.unreadable = Some(error.to_string().into()),
                 }
                 cx.notify();
             });
         })
-        .detach();
     }
 
     /// Do something with git, say what went wrong, and read again.
@@ -577,9 +595,12 @@ impl Workbench {
                     ),
             )
             .children(self.diff.problem.clone())
+            .children(self.diff.unreadable.clone())
             .children(
-                (self.diff.files.is_empty() && self.diff.problem.is_none())
-                    .then_some(tr("No changes")),
+                (self.diff.files.is_empty()
+                    && self.diff.problem.is_none()
+                    && self.diff.unreadable.is_none())
+                .then_some(tr("No changes")),
             )
             .children((!self.diff.files.is_empty()).then(|| self.changes_heading(cx)))
             .children(files)
