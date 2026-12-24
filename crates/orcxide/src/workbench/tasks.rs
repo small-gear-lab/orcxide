@@ -37,19 +37,30 @@ pub(super) struct Tasks {
     pub(super) moving: Option<(usize, Vec<String>)>,
 }
 
-fn environment(name: &str) -> Option<String> {
-    // In tests no tracker of whoever runs them is asked.
-    if cfg!(test) {
-        return None;
-    }
-    std::env::var(name).ok().filter(|value| !value.is_empty())
-}
-
 impl Workbench {
+    /// Where the trackers are and what they are asked with: the environment, but in a test only what it says, so
+    /// that no tracker of whoever runs it is asked.
+    pub(super) fn tracker_variables(
+        &self,
+    ) -> impl Fn(&str) -> Option<String> + Send + 'static + use<> {
+        let said = self.review.variables.clone();
+        move |name| {
+            let value = if cfg!(test) || !said.is_empty() {
+                said.iter()
+                    .find(|(known, _)| known == name)
+                    .map(|(_, value)| value.clone())
+            } else {
+                std::env::var(name).ok()
+            };
+            value.filter(|value| !value.is_empty())
+        }
+    }
+
     pub(super) fn toggle_tasks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Tasks);
         self.review.open = None;
         self.review.form = None;
+        self.review.ticket = None;
         self.cleanup = None;
         self.focus_active(window, cx);
         if self.overlay != Some(Overlay::Tasks) {
@@ -60,6 +71,8 @@ impl Workbench {
                 said: Some(tr("Choose a workspace of a repository first").into()),
                 ..Tasks::default()
             };
+            // The issues of the trackers are of no repository.
+            self.ask_trackers(window, cx);
             return;
         };
         // Another repository is read from its first page.
@@ -73,7 +86,7 @@ impl Workbench {
             said: Some(tr("Asking…").into()),
             ..Tasks::default()
         };
-        Self::ask_trackers(window, cx);
+        self.ask_trackers(window, cx);
         self.list_tasks(window, cx);
     }
 
@@ -258,8 +271,9 @@ impl Workbench {
         })
     }
 
-    fn ask_trackers(window: &Window, cx: &Context<Self>) {
-        let asking = cx.background_spawn(async { trackers::list(&environment) });
+    pub(super) fn ask_trackers(&self, window: &Window, cx: &Context<Self>) {
+        let env = self.tracker_variables();
+        let asking = cx.background_spawn(async move { trackers::list(&env) });
         cx.spawn_in(window, async move |this, cx| {
             let (tickets, errors) = asking.await;
             let _ = this.update(cx, |this, cx| {
@@ -276,9 +290,9 @@ impl Workbench {
         let Some(ticket) = self.tasks.tickets.get(index).cloned() else {
             return;
         };
-        let asking = cx.background_spawn(async move {
-            trackers::states(ticket.tracker, &ticket.key, &environment)
-        });
+        let env = self.tracker_variables();
+        let asking =
+            cx.background_spawn(async move { trackers::states(ticket.tracker, &ticket.key, &env) });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update(cx, |this, cx| {
@@ -297,14 +311,15 @@ impl Workbench {
         let Some(ticket) = self.tasks.tickets.get(index).cloned() else {
             return;
         };
+        let env = self.tracker_variables();
         let moving = cx.background_spawn(async move {
             let wanted = trackers::Change::State(&state);
-            trackers::change(ticket.tracker, &ticket.key, wanted, &environment)
+            trackers::change(ticket.tracker, &ticket.key, wanted, &env)
         });
         cx.spawn_in(window, async move |this, cx| {
             let done = moving.await;
             let _ = this.update_in(cx, |this, window, cx| match done {
-                Ok(()) => Self::ask_trackers(window, cx),
+                Ok(()) => this.ask_trackers(window, cx),
                 Err(error) => {
                     this.tasks.tickets_said = Some(error.into());
                     cx.notify();
@@ -315,12 +330,15 @@ impl Workbench {
     }
 
     /// Make a worktree for an issue of a tracker in the repository that is shown.
-    fn work_on_ticket(&mut self, index: usize, window: &Window, cx: &mut Context<Self>) {
-        let Some(ticket) = self.tasks.tickets.get(index).cloned() else {
-            return;
-        };
+    pub(super) fn work_on_ticket(
+        &mut self,
+        ticket: Ticket,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(repository) = self.sidebar.repository_of(self.tasks.repository.as_ref()) else {
-            self.tasks.said = Some(tr("Add this repository to orcxide first").into());
+            // Said where the list and the page of the issue are both shown.
+            self.review.said = Some(tr("Choose a workspace of a repository first").into());
             cx.notify();
             return;
         };
@@ -365,6 +383,7 @@ impl Workbench {
             div().id(id).px_2().cursor_pointer().child(label)
         };
         let url = ticket.url.clone();
+        let (tracker, key, wanted) = (ticket.tracker, ticket.key.clone(), ticket.clone());
         let row = div()
             .flex()
             .gap_3()
@@ -379,13 +398,22 @@ impl Workbench {
             )
             .child(ticket.state.clone())
             .child(
+                button(("ticket-show", index), tr("Show").into()).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.open_ticket(tracker, key.clone(), window, cx);
+                    },
+                )),
+            )
+            .child(
                 button(("ticket-open", index), tr("Open").into())
                     .on_click(move |_, _, cx| cx.open_url(&url)),
             )
             .child(
-                button(("ticket-work", index), tr("Workspace").into()).on_click(
-                    cx.listener(move |this, _, window, cx| this.work_on_ticket(index, window, cx)),
-                ),
+                button(("ticket-work", index), tr("Workspace").into()).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.work_on_ticket(wanted.clone(), window, cx);
+                    },
+                )),
             )
             .child(button(("ticket-move", index), tr("Move").into()).on_click(
                 cx.listener(move |this, _, window, cx| this.offer_states(index, window, cx)),
@@ -544,6 +572,9 @@ impl Workbench {
         }
         if let Some(form) = &self.review.form {
             return self.form_view(form, cx);
+        }
+        if let Some(shown) = &self.review.ticket {
+            return self.ticket_view(shown, cx);
         }
         let rows = self
             .tasks

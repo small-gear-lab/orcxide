@@ -1319,3 +1319,15 @@ and their names told. Unlike Orca, a paste with headers is refused, since orcxid
 cannot be carried refuses the whole paste rather than being left out without a word. A name that the paste chose and
 that is taken is refused; nothing is replaced. JSON with comments is not read.
 
+
+## The page of an issue of Linear or Jira (#408)
+
+"Show" on a row of Linear or Jira opens the issue in place of the list, with Orca's words: title, status, priority,
+assignee, labels, description and comments, and "Copy URL", "Copy identifier", "Open on Linear" or "Jira" and
+"Start workspace". As in Orca a change is sent when it is chosen, without a question; the title, and in Jira the
+labels, are sent with Enter. Linear's texts are shown as Markdown, without fetching pictures; what is read of a Jira
+document is its words, line by line, and a comment is sent to Jira as paragraphs. The list of the two trackers is also
+shown when no workspace of a repository is chosen. These are tested against stand-ins only.
+
+Missing: Orca's editing of the description, estimate, due date, project, sub-issues, relations, attachments, activity
+and "Copy prompt".

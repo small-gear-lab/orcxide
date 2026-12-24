@@ -17,6 +17,7 @@ use super::Workbench;
 use super::dialog::button;
 use super::diff::{colour, shown};
 use super::page::nothing;
+use super::ticket::Shown;
 use super::write::{Field, Form};
 use crate::github::Gh;
 use crate::github::item::{Detail, Entry, EntryKind, Target, read};
@@ -51,6 +52,10 @@ pub(super) struct Open {
 pub(super) struct Review {
     pub(super) open: Option<Open>,
     pub(super) form: Option<Form>,
+    /// The issue of Linear or Jira that is shown.
+    pub(super) ticket: Option<Shown>,
+    /// What says where the trackers are, in place of the environment: tests set it.
+    pub(super) variables: Vec<(String, String)>,
     /// The fields that are written in, by what for. They keep their text until it is sent.
     pub(super) lines: HashMap<Field, Entity<InputState>>,
     pub(super) texts: HashMap<Field, Entity<TextareaState>>,
@@ -65,7 +70,7 @@ pub(super) struct Review {
 
 /// Text that someone else wrote, as Markdown. No picture in it is fetched, which would tell its host who reads it,
 /// and only addresses of the web are opened.
-fn untrusted(id: impl Into<ElementId>, text: &str) -> TextView {
+pub(super) fn untrusted(id: impl Into<ElementId>, text: &str) -> TextView {
     TextView::markdown(id, text.to_owned())
         .image_source(|_| ImageSource::from(|_: &mut Window, _: &mut App| None))
         .on_link_click(|url, _, _, cx| {
@@ -96,7 +101,7 @@ fn review_name(state: &str) -> &'static str {
 }
 
 /// The day of a time as GitHub writes it.
-fn day(when: &str) -> &str {
+pub(super) fn day(when: &str) -> &str {
     when.split('T').next().unwrap_or_default()
 }
 

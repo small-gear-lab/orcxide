@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, body, confirmed, environment, safe};
 use crate::github::forges::Env;
+use crate::github::tickets::{document, plain_text};
 use crate::github::trackers::{Service, Tracker, ask, configured};
 
 macro_rules! jira {
@@ -249,41 +250,8 @@ fn or<'a>(value: &'a Value, absent: &'a str) -> &'a str {
     value.as_str().unwrap_or(absent)
 }
 
-/// The text of a document in Atlassian's format: its words, a line for each block.
-fn plain_text(node: &Value, out: &mut String) {
-    if let Some(text) = node["text"].as_str() {
-        out.push_str(text);
-    } else if node["type"] == "hardBreak" {
-        out.push('\n');
-    }
-    for child in node["content"].as_array().into_iter().flatten() {
-        plain_text(child, out);
-    }
-    if ["paragraph", "heading", "codeBlock"].contains(&node["type"].as_str().unwrap_or_default()) {
-        out.push('\n');
-    }
-}
-
 fn text_of(node: &Value) -> String {
-    let mut out = String::new();
-    plain_text(node, &mut out);
-    safe(out.trim_end())
-}
-
-/// A document of Atlassian's format that holds `text`, a paragraph for each of its lines.
-fn document(text: &str) -> Value {
-    let paragraphs: Vec<Value> = text
-        .trim_end()
-        .lines()
-        .map(|line| {
-            if line.is_empty() {
-                json!({"type": "paragraph"})
-            } else {
-                json!({"type": "paragraph", "content": [{"type": "text", "text": line}]})
-            }
-        })
-        .collect();
-    json!({"type": "doc", "version": 1, "content": paragraphs})
+    safe(&plain_text(node))
 }
 
 const fn reply(result: Value, text: String) -> Reply {

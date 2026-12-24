@@ -18,6 +18,7 @@ use crate::backend::{Backend, Client};
 use crate::config::{FontConfig, ShortcutPriority};
 use crate::github::item::Target;
 use crate::github::query::{Filter, State};
+use crate::github::trackers::Tracker;
 
 fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
     // The PTY is read on a real thread.
@@ -6403,4 +6404,43 @@ fn a_pasted_tool_tells_which_values_were_not_kept(cx: &mut TestAppContext) {
     let said = view.update(cx, |workbench, _| workbench.tool_said());
     assert!(said.expect("told").contains("TOKEN"));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn an_issue_of_a_tracker_is_shown_and_commented(cx: &mut TestAppContext) {
+    const ISSUE: &str = r#"{"data":{"viewer":{"assignedIssues":{"nodes":[]}},"issue":{"id":"u-1",
+        "identifier":"EN-1","title":"Add it","url":"https://linear.app/x/issue/EN-1","priority":0,
+        "state":{"name":"Todo"}}}}"#;
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let (url, served) = crate::github::trackers::tests::answering(&[
+        ISSUE,
+        r#"{"data":{"issue":{"id":"u-1"}}}"#,
+        r#"{"data":{"commentCreate":{"success":true}}}"#,
+        ISSUE,
+        ISSUE,
+    ]);
+    view.update_in(cx, |this, window, cx| {
+        this.review.variables = vec![
+            ("ORCXIDE_LINEAR_API_KEY".to_owned(), "k".to_owned()),
+            ("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone()),
+        ];
+        this.open_ticket(Tracker::Linear, "EN-1".to_owned(), window, cx);
+    });
+    cx.run_until_parked();
+    let title = Field::TicketTitle("EN-1".to_owned());
+    let written = cx.read_entity(&view, |this, cx| {
+        this.review.lines[&title].read(cx).value().to_string()
+    });
+    assert_eq!(written, "Add it");
+    let comment = Field::TicketComment("EN-1".to_owned());
+    // Nothing is sent without a text.
+    view.update_in(cx, |this, window, cx| this.send_ticket_comment(window, cx));
+    type_into(&view, comment.clone(), "Looks good", cx);
+    view.update_in(cx, |this, window, cx| this.send_ticket_comment(window, cx));
+    cx.run_until_parked();
+    assert_eq!(typed(&view, &comment, cx), "");
+    let asked = served.join().expect("served");
+    assert!(asked[2].contains(r#""body":"Looks good""#), "{}", asked[2]);
 }

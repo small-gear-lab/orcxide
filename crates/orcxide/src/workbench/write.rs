@@ -33,6 +33,10 @@ pub(super) enum Field {
     Title(String, Option<String>),
     Body(String, Option<String>),
     Base(String, Option<String>),
+    /// Of the page of an issue of Linear or Jira, by its key.
+    TicketTitle(String),
+    TicketLabels(String),
+    TicketComment(String),
 }
 
 /// A new issue or pull request that is being written.
@@ -388,7 +392,11 @@ impl Workbench {
                 Field::Comment(_) | Field::Reply(..) | Field::Body(..) => {
                     write.text() == Some(sent.as_str())
                 }
-                Field::Title(..) | Field::Base(..) => true,
+                Field::Title(..)
+                | Field::Base(..)
+                | Field::TicketTitle(_)
+                | Field::TicketLabels(_)
+                | Field::TicketComment(_) => true,
             };
             if !goes {
                 continue;

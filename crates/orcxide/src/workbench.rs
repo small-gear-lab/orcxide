@@ -102,6 +102,7 @@ mod tabs;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod ticket;
 mod unsaved;
 mod usage;
 mod view;

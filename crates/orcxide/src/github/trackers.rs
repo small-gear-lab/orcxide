@@ -162,7 +162,7 @@ pub fn graphql(service: &Service, query: &str, variables: &Value) -> Result<Valu
 }
 
 /// A key is put into the address that is asked.
-fn checked(key: &str) -> Result<&str, String> {
+pub(super) fn checked(key: &str) -> Result<&str, String> {
     let fits = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
     fits.then_some(key)
         .ok_or_else(|| trf("{}: not the key of an issue", &[key]))
