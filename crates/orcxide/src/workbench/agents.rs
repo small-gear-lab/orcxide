@@ -430,6 +430,7 @@ impl Workbench {
                     this.open_asked(window, cx);
                     this.follow_disk(window, cx);
                     this.save_when_quiet(cx);
+                    this.keep_for_restart(cx);
                     this.check_file(cx);
                     this.follow_items(window, cx);
                     this.follow_groups(window, cx);

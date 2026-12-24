@@ -70,6 +70,12 @@ pub(super) struct Review {
     pub(super) writing: Option<Writing>,
 }
 
+impl Review {
+    pub(super) const fn is_read(&self) -> bool {
+        self.fields.is_some()
+    }
+}
+
 /// A change that is asked of git.
 #[derive(Debug, Clone)]
 pub(super) enum Act {

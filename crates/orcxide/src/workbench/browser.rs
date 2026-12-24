@@ -23,6 +23,7 @@ use crate::config::Config;
 use crate::design::Picked;
 use crate::i18n::{tr, trf};
 use crate::pages;
+use crate::saved::SavedBrowser;
 
 /// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
@@ -110,6 +111,8 @@ pub(super) struct Browser {
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,
+    /// The pages of before the restart, until the browser has them again.
+    pub(super) kept: Option<SavedBrowser>,
     /// The tabs of the browser, in the order they are shown in, and the one that is shown.
     tabs: Vec<BrowserTab>,
     pub(super) shown: String,
@@ -194,6 +197,8 @@ struct Fields {
 /// What is asked of the page.
 #[derive(Debug, PartialEq)]
 enum Ask {
+    /// Open the pages of before the restart, when the browser does not have pages of its own.
+    Restore(SavedBrowser),
     Open(String),
     Reload,
     Back,
@@ -249,6 +254,31 @@ fn in_order(known: &[BrowserTab], mut listed: Vec<BrowserTab>) -> Vec<BrowserTab
     listed
 }
 
+impl Browser {
+    pub(super) const fn is_made(&self) -> bool {
+        self.fields.is_some()
+    }
+
+    /// The pages to open again after a restart: those of before while they are not back.
+    pub(super) fn pages_to_keep(&self, longest: usize) -> Option<SavedBrowser> {
+        if self.kept.is_some() || self.tabs.is_empty() {
+            return self.kept.clone();
+        }
+        let address = |tab: &BrowserTab| {
+            if tab.url.len() > longest {
+                "about:blank".to_owned()
+            } else {
+                tab.url.clone()
+            }
+        };
+        let shown = self.tabs.iter().position(|tab| tab.id == self.shown);
+        Some(SavedBrowser {
+            pages: self.tabs.iter().map(address).collect(),
+            shown: shown.unwrap_or_default(),
+        })
+    }
+}
+
 /// What a tab is called, from what its page says of itself, which may be anything.
 fn tab_title(tab: &BrowserTab) -> String {
     let said = if tab.title.is_empty() {
@@ -279,6 +309,38 @@ fn make_ready(page: &mut Session, size: (u32, u32)) -> Result<(), String> {
         .map(drop)
 }
 
+/// Open the pages of before in a browser that has none but empty ones: one that still runs keeps its own. Gives the
+/// tabs in their order.
+fn reopen(
+    page: &mut Session,
+    kept: &SavedBrowser,
+    size: (u32, u32),
+    profile: &std::path::Path,
+    listening: &Listening,
+) -> Result<Vec<String>, String> {
+    if page.pages()?.iter().any(|tab| tab.url != "about:blank") {
+        return Ok(Vec::new());
+    }
+    let mut tabs = Vec::new();
+    for (at, url) in kept.pages.iter().enumerate() {
+        if at > 0 {
+            page.open_page()?;
+            make_ready(page, size)?;
+            listening.to(page, profile);
+        }
+        tabs.push(page.shown());
+        // A page that cannot be reached now keeps its tab, which says so.
+        if url != "about:blank" {
+            let _ = page.navigate(url);
+        }
+    }
+    if let Some(shown) = tabs.get(kept.shown) {
+        page.show(shown)?;
+        make_ready(page, size)?;
+    }
+    Ok(tabs)
+}
+
 /// Do one thing that is asked. Whether what it set off is still to be waited for.
 fn carry_out(
     page: &mut Session,
@@ -291,6 +353,8 @@ fn carry_out(
 ) -> Result<bool, String> {
     let moved = matches!(ask, Ask::Scroll { .. } | Ask::Key(_) | Ask::Insert(_));
     match ask {
+        // Done before the others, when it is asked.
+        Ask::Restore(_) => {}
         // A load that is given up, as when a page is not left after all, is no error, as in Orca.
         Ask::Open(url) => match page.navigate(&url) {
             Err(problem) if problem.ends_with("net::ERR_ABORTED") => {}
@@ -355,7 +419,7 @@ fn ask(
     listening: &Listening,
     copied: &mut Option<String>,
 ) -> Result<Shown, String> {
-    let starts = |ask: &Ask| matches!(ask, Ask::Open(_) | Ask::NewTab);
+    let starts = |ask: &Ask| matches!(ask, Ask::Restore(_) | Ask::Open(_) | Ask::NewTab);
     let mut page: Session = if asked.iter().any(starts) {
         session(profile, program)?
     } else {
@@ -371,6 +435,10 @@ fn ask(
     }
     make_ready(&mut page, size)?;
     listening.to(&mut page, profile);
+    let order = match asked.first() {
+        Some(Ask::Restore(kept)) => reopen(&mut page, kept, size, profile, listening)?,
+        _ => Vec::new(),
+    };
     let before = page.pages()?;
     let mut picked = None;
     let mut moved = false;
@@ -414,6 +482,11 @@ fn ask(
         page.wait_for_the_page()?;
         tabs = page.pages()?;
     }
+    // The browser lists its tabs in no order that means anything.
+    tabs.sort_by_key(|tab| {
+        let at = order.iter().position(|id| *id == tab.id);
+        at.unwrap_or(order.len())
+    });
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
     std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
@@ -431,46 +504,56 @@ impl Workbench {
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Browser);
         self.cleanup = None;
-        self.focus_active(window, cx);
-        if self.overlay != Some(Overlay::Browser) {
-            return;
+        let opened = self.overlay == Some(Overlay::Browser) && self.browser.fields.is_none();
+        if opened {
+            self.make_browser(window, cx);
         }
-        if self.browser.fields.is_none() {
-            let mut field =
-                |placeholder: &'static str,
-                 then: fn(&mut Self, String, &mut Window, &mut Context<Self>)| {
-                    let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-                    let events =
-                        cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
-                            if matches!(event, InputEvent::PressEnter { .. }) {
-                                let text = input.read(cx).value().to_string();
-                                then(this, text, window, cx);
-                            }
-                        });
-                    (input, events)
-                };
-            let (address, opened) = field(tr("Address"), |this, url, window, cx| {
-                this.browse(Ask::Open(address(&url)), window, cx);
-            });
-            let (typed, entered) = field(
-                tr("Type into the page, then Enter"),
-                |this, text, window, cx| {
-                    this.browse(Ask::Enter(text), window, cx);
-                },
-            );
-            let (answer, answered) = field(tr("Answer"), |this, _, window, cx| {
-                this.answer_dialog(true, window, cx);
-            });
-            address.update(cx, |input, cx| input.focus(window, cx));
-            self.listen_for_dialogs(window, cx);
-            self.browser.fields = Some(Fields {
-                address,
-                typed,
-                answer,
-                dialog: cx.focus_handle(),
-                page: cx.focus_handle(),
-                _events: [opened, entered, answered],
-            });
+        self.focus_active(window, cx);
+        if opened && let Some(fields) = &self.browser.fields {
+            fields
+                .address
+                .update(cx, |input, cx| input.focus(window, cx));
+        }
+    }
+
+    /// Make what the view of the browser is made of, and open the pages of before the restart.
+    pub(super) fn make_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut field =
+            |placeholder: &'static str,
+             then: fn(&mut Self, String, &mut Window, &mut Context<Self>)| {
+                let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+                let events =
+                    cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                        if matches!(event, InputEvent::PressEnter { .. }) {
+                            let text = input.read(cx).value().to_string();
+                            then(this, text, window, cx);
+                        }
+                    });
+                (input, events)
+            };
+        let (address, opened) = field(tr("Address"), |this, url, window, cx| {
+            this.browse(Ask::Open(address(&url)), window, cx);
+        });
+        let (typed, entered) = field(
+            tr("Type into the page, then Enter"),
+            |this, text, window, cx| {
+                this.browse(Ask::Enter(text), window, cx);
+            },
+        );
+        let (answer, answered) = field(tr("Answer"), |this, _, window, cx| {
+            this.answer_dialog(true, window, cx);
+        });
+        self.listen_for_dialogs(window, cx);
+        self.browser.fields = Some(Fields {
+            address,
+            typed,
+            answer,
+            dialog: cx.focus_handle(),
+            page: cx.focus_handle(),
+            _events: [opened, entered, answered],
+        });
+        if let Some(kept) = self.browser.kept.clone() {
+            self.browse(Ask::Restore(kept), window, cx);
         }
     }
 
@@ -675,6 +758,7 @@ impl Workbench {
                 }
                 match done {
                     Ok(shown) => {
+                        this.browser.kept = None;
                         this.browser.picture = Some((shown.picture, shown.size));
                         this.browser.tabs = in_order(&this.browser.tabs, shown.tabs);
                         let other = this.browser.shown != shown.current;

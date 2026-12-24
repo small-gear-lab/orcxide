@@ -1680,7 +1680,8 @@ bound or is of a newer version is not written over: the whole directory is renam
 - `orcxide daemon stop` and `restart` keep what there is, as a restart of the machine does.
 - A terminal of an SSH host is opened on the host again, or left out when the host is no longer listed: it must not
   turn into a terminal of this machine.
-- File tabs and browser pages are of the window, and are not brought back, as before.
+- File, diff and browser tabs are brought back too; see "Bringing back the tabs that are not terminals", which
+  replaces the earlier decision to leave them out.
 - What a terminal showed is written out every five seconds when it changed, the newest 5 000 lines in at most 512 KiB,
   as Orca bounds it: the lines with their colors, written anew from the daemon's screen rather than the output as it
   came, so that nothing in it moves the cursor, asks the terminal anything or leaves it in a mode. The new program
@@ -1789,8 +1790,25 @@ closes the tabs of its group.
   stops there, and the terminals stay.
 - A tab of terminals can still be split into panes: that is another thing than a group, as in Orca.
 - Pages such as the board, the tasks or the settings still take the place of all groups.
-- The groups, their sizes, their terminal tabs and the one each showed are written with the layout (an optional field,
-  so the layout of before loads as one group). As the tabs of files, the diffs and the browser are not brought back
-  (see "Bringing tabs back after a restart"), a group that held only those is gone after a restart.
+- The groups, their sizes, their tabs and the one each showed are written with the layout. The new fields are
+  optional, so the layout of before loads as one group.
 - Not built from Orca: pinned tabs, moving a group or a tab to another window, empty groups with their page of things
   to start. Orca has no keys for the groups, and neither has orcxide.
+
+## Bringing back the tabs that are not terminals (#483)
+
+This replaces the decision under "Bringing tabs back after a restart" that left the tabs of files and the pages of the
+browser out.
+
+- The tabs of files (with the preview tab), of the diffs and of the browser come back in their places. Orca brings back
+  files and browser tabs, and treats diffs as passing; here the diffs tab comes back too, as it is one tab that reads
+  the changes anew. The chosen file and scope of the diffs are not kept.
+- What is typed and not saved is kept and comes back unsaved, with what was on disk when it was typed over, as in
+  Orca: a file that was written or removed since is said to be, and saving does not write over it. A draft is written
+  within a second of the typing, to `drafts/` beside `projects.json`, for the user alone, one file for each file that
+  is edited. It is removed when the file is saved or reloaded, or its tab closed as the user agreed. It is not part of
+  the layout, which the daemon bounds and may set aside: a draft opens its tab also when no layout names it. Closing
+  the window still asks about unsaved changes, as before. With two windows that edit one file, the draft is that of
+  the one that wrote last.
+- The addresses of the browser's pages are kept, not their history, scrolling or what was typed into them. A browser
+  that still runs keeps its own pages; a new one opens the remembered addresses once its tab is on the screen.

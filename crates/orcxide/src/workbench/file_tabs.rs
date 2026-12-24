@@ -144,6 +144,8 @@ impl Workbench {
                 self.overlay = None;
             }
         }
+        // What was given up has no draft to come back with.
+        self.keep_drafts(cx);
         // Before anything else is chosen: the neighbor in the group takes the place of a tab that went.
         self.sync_groups();
         cx.notify();

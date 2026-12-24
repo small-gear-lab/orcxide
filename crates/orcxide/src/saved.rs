@@ -61,9 +61,40 @@ pub struct SavedWorkspace {
     pub stirred: Option<u64>,
     pub tabs: Vec<SavedTab>,
     pub current: usize,
-    /// The tab groups; none while all tabs stand in one.
+    /// The files that have tabs, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<SavedFile>,
+    /// The tab groups; none while all tabs stand in one and all are terminals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub groups: Option<SavedGroups>,
+}
+
+/// The tab of a file. What was typed there and not saved is kept apart, as a draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedFile {
+    pub path: PathBuf,
+    /// It gives its tab to the next file that is only looked at.
+    #[serde(default)]
+    pub preview: bool,
+}
+
+/// A tab of a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedItem {
+    /// By its place in the list of terminal tabs.
+    Terminal(usize),
+    /// By its place in the list of files.
+    File(usize),
+    Diff,
+    Browser,
+}
+
+/// The pages of the browser of the window.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedBrowser {
+    pub pages: Vec<String>,
+    /// The place of the page that was shown.
+    pub shown: usize,
 }
 
 /// Tab groups that stand side by side.
@@ -75,18 +106,28 @@ pub struct SavedGroups {
     pub focused: Id,
 }
 
-/// One group. Its terminal tabs are named by their places in the list of tabs; other tabs are not remembered.
+/// One group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedGroup {
     pub id: Id,
+    /// The terminal tabs, by their places in the list of tabs, and the one shown: what was written before the other
+    /// tabs were remembered has only these.
     pub tabs: Vec<usize>,
     pub shown: Option<usize>,
+    /// All tabs in the order of the strip, and the one shown.
+    #[serde(default)]
+    pub items: Vec<SavedItem>,
+    #[serde(default)]
+    pub front: Option<SavedItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Saved {
     pub workspaces: Vec<SavedWorkspace>,
     pub active: usize,
+    /// Kept while a workspace has a tab of the browser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<SavedBrowser>,
 }
 
 #[cfg(test)]
@@ -100,5 +141,7 @@ mod tests {
         let saved: Saved = serde_json::from_str(before).expect("read");
         assert_eq!(saved.workspaces[0].tabs.len(), 1);
         assert_eq!(saved.workspaces[0].groups, None);
+        assert_eq!(saved.workspaces[0].files, []);
+        assert_eq!(saved.browser, None);
     }
 }

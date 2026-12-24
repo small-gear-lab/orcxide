@@ -1,11 +1,14 @@
 //! Tab groups side by side.
 
+use std::path::{Path, PathBuf};
+
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use orcxide_core::Places;
 use orcxide_protocol::RuntimeDirectory;
 
-use super::{asked, click_selector, workbench};
+use super::{asked, click_selector, wait_until_busy, workbench};
 use crate::groups::{Item, Side};
+use crate::saved::SavedBrowser;
 use crate::workbench::Workbench;
 
 /// The strip of each group, a terminal by its place among the tabs and a file by its name, with `*` on what the
@@ -185,6 +188,163 @@ fn a_tab_is_dragged_into_a_new_group_and_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn closing_a_split_with_a_running_program_asks_first(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    move_front(&view, Side::Right, cx);
+    cx.simulate_input("sleep 30");
+    cx.simulate_keystrokes("enter");
+    wait_until_busy(&view, cx);
+    assert_eq!(strips(&view, cx), ["0*", ">1*"]);
+    let close = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let group = workbench.workspace().groups.focused_id();
+                workbench.close_group(group, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    close(cx);
+    assert_eq!(
+        asked(&view, cx).expect("asked"),
+        "Stop the running command?\nRunning programs that will be stopped: 1\nsleep"
+    );
+    cx.simulate_keystrokes("escape");
+    assert_eq!(strips(&view, cx), ["0*", ">1*"]);
+    close(cx);
+    cx.simulate_keystrokes("tab enter");
+    assert_eq!(strips(&view, cx), [">0*"]);
+}
+
+/// A new directory for the files and drafts of a test.
+fn scratch(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    root
+}
+
+/// What is typed into the file of the tab, whether it is unsaved, and what happened to it on disk.
+fn typed(
+    view: &Entity<Workbench>,
+    file: &Path,
+    cx: &mut VisualTestContext,
+) -> (String, bool, String) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let id = workbench.files.iter().find(|open| open.path == file);
+            let id = id.expect("a tab").id;
+            workbench.show_file_tab(id, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(view, |workbench, cx| {
+        let (text, outside, _) = workbench.shown_text(cx);
+        let unsaved = workbench.unsaved_files(cx).contains(&file.to_path_buf());
+        (text, unsaved, format!("{outside:?}"))
+    })
+}
+
+fn tick(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    cx.update(|_, cx| view.update(cx, Workbench::keep_for_restart));
+}
+
+fn drafts(directory: &Path) -> usize {
+    std::fs::read_dir(directory).map_or(0, Iterator::count)
+}
+
+/// A window of its own, without a daemon and so without a layout, that keeps its drafts in `directory`.
+fn with_drafts<'a>(
+    directory: &Path,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        crate::workbench::bind_keys(cx);
+    });
+    let directory = directory.to_owned();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::with(
+            orcxide_terminal::SpawnOptions::default(),
+            crate::backend::Backend::Local(None),
+            crate::config::FontConfig::default(),
+            window,
+            cx,
+            |workbench, _, _| workbench.set_drafts_directory(directory),
+        )
+    });
+    cx.run_until_parked();
+    (view, cx)
+}
+
+#[gpui_kit::test]
+fn what_was_not_saved_comes_back_also_without_a_layout(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+    third: &mut TestAppContext,
+) {
+    let root = scratch("drafts");
+    let kept = root.join("drafts");
+    let (same, written, gone) = (
+        root.join("a-same"),
+        root.join("a-written"),
+        root.join("a-gone"),
+    );
+    for file in [&same, &written, &gone] {
+        std::fs::write(file, "text").expect("written");
+    }
+    {
+        let (view, cx) = with_drafts(&kept, first);
+        for file in [&same, &written, &gone] {
+            super::edit(&view, file, cx);
+        }
+        tick(&view, cx);
+        assert_eq!(drafts(&kept), 3);
+        // Gone without being asked, as a window that is killed.
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    std::fs::write(&written, "by another").expect("written");
+    std::fs::remove_file(&gone).expect("removed");
+    {
+        let (view, cx) = with_drafts(&kept, second);
+        let back = |text: &str, outside: &str| (text.to_owned(), true, outside.to_owned());
+        assert_eq!(typed(&view, &same, cx), back("new text", "Same"));
+        assert_eq!(typed(&view, &written, cx), back("new text", "Changed"));
+        assert_eq!(typed(&view, &gone, cx), back("new text", "Deleted"));
+        // Saving does not write over what another wrote.
+        typed(&view, &written, cx);
+        cx.simulate_keystrokes("ctrl-s");
+        assert_eq!(
+            std::fs::read_to_string(&written).expect("read"),
+            "by another"
+        );
+        // What is saved or given up has no draft any more.
+        typed(&view, &same, cx);
+        cx.simulate_keystrokes("ctrl-s");
+        tick(&view, cx);
+        assert_eq!(drafts(&kept), 2);
+        cx.simulate_keystrokes("ctrl-w");
+        typed(&view, &written, cx);
+        cx.simulate_keystrokes("ctrl-w tab enter");
+        cx.run_until_parked();
+        assert_eq!(drafts(&kept), 1);
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    let (view, cx) = with_drafts(&kept, third);
+    let names = cx.read_entity(&view, |workbench, _| {
+        let files = workbench.files.iter();
+        files.map(|file| file.path.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(names, [gone]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &mut TestAppContext) {
     let path = std::env::temp_dir().join(format!("orcxide-groups-ui-{}", std::process::id()));
     let directory = RuntimeDirectory::new(path);
@@ -194,24 +354,61 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
         worktrees: directory.path().join("workspaces"),
     };
     let daemon = std::thread::spawn(move || orcxide_daemon::serve(&served, places));
+    let root = scratch("reopened");
+    let (clean, edited) = (root.join("a-clean"), root.join("a-edited"));
+    for file in [&clean, &edited] {
+        std::fs::write(file, "text").expect("written");
+    }
+    let kept = root.join("drafts");
+    let pages = SavedBrowser {
+        pages: vec!["https://example.com/".to_owned(), "about:blank".to_owned()],
+        shown: 1,
+    };
+    let strips_then = ["0 1 clean*", ">2 3 web diff edited*"];
     {
-        let (view, cx) = super::connected(&directory, first);
+        let drafts = kept.clone();
+        let (view, cx) = super::connected_with(&directory, first, |workbench| {
+            workbench.set_drafts_directory(drafts);
+        });
         cx.simulate_keystrokes("ctrl-t ctrl-t");
         move_front(&view, Side::Down, cx);
         cx.simulate_keystrokes("ctrl-t");
         assert_eq!(strips(&view, cx), ["0 1*", ">2 3*"]);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                // The pages of the browser as they were before; the browser itself is not started by a test.
+                workbench.toggle_browser(window, cx);
+                workbench.browser.kept = Some(pages.clone());
+                workbench.go_to_item(Item::Diff, window, cx);
+            });
+        });
+        super::edit(&view, &edited, cx);
         click_selector("tab-group-0", cx);
-        assert_eq!(strips(&view, cx), [">0 1*", "2 3*"]);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.view_file(&clean, window, cx));
+        });
+        assert_eq!(strips(&view, cx), [">0 1 clean*", "2 3 web diff edited*"]);
+        click_selector("tab-group-1", cx);
+        assert_eq!(strips(&view, cx), strips_then);
+        tick(&view, cx);
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
     }
-    let (view, cx) = super::connected(&directory, second);
-    assert_eq!(strips(&view, cx), [">0 1*", "2 3*"]);
-    assert_eq!(super::shape(&view, cx), (vec![1, 1, 1, 1], 1));
+    let (view, cx) = super::connected_with(&directory, second, |workbench| {
+        workbench.set_drafts_directory(kept);
+    });
+    assert_eq!(strips(&view, cx), strips_then);
+    cx.read_entity(&view, |workbench, cx| {
+        assert_eq!(workbench.unsaved_files(cx), std::slice::from_ref(&edited));
+        assert_eq!(workbench.shown_text(cx).0, "new text");
+        assert_eq!(workbench.browser.kept, Some(pages.clone()));
+    });
+    assert_eq!(std::fs::read_to_string(&edited).expect("read"), "text");
 
     let mut stream = orcxide_protocol::connect(&directory).expect("connect");
     let stop = orcxide_protocol::Frame::message(&orcxide_protocol::ClientMessage::Stop);
     orcxide_protocol::write_frame(&mut stream, &stop).expect("stop");
     assert!(daemon.join().expect("join").expect("serve"));
     let _ = std::fs::remove_dir_all(directory.path());
+    let _ = std::fs::remove_dir_all(&root);
 }

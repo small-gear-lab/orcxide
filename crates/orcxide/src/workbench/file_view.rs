@@ -2,6 +2,7 @@
 //! are open is in `file_tabs`.
 
 mod aids;
+mod drafts;
 mod edit;
 mod external;
 mod find;
@@ -10,6 +11,8 @@ mod preview;
 mod reading;
 mod table;
 mod viewer;
+
+pub(super) use drafts::Drafts;
 
 use super::add_to_chat::reference;
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
@@ -350,6 +353,26 @@ impl Workbench {
     }
 
     /// Read the file for a tab of the workspace that is shown.
+    /// The editor of the file at `path`, holding `text`.
+    fn new_editor(
+        &self,
+        path: &Path,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<EditorState> {
+        let name = path.file_name().map_or_default(|n| n.to_string_lossy());
+        let grammar = language::grammar(language::detect(&name, text), &name);
+        cx.new(|cx| {
+            EditorState::new(window, cx)
+                .language(grammar)
+                .line_number(true)
+                .searchable(true)
+                .soft_wrap(!self.kept.view.no_wrap)
+                .default_value(text.to_owned())
+        })
+    }
+
     pub(super) fn load(
         &mut self,
         path: PathBuf,
@@ -372,16 +395,7 @@ impl Workbench {
                 Ok(text) => {
                     let crlf = text.contains("\r\n");
                     let disk = text.replace("\r\n", "\n");
-                    let name = path.file_name().map_or_default(|n| n.to_string_lossy());
-                    let grammar = language::grammar(language::detect(&name, &disk), &name);
-                    let editor = cx.new(|cx| {
-                        EditorState::new(window, cx)
-                            .language(grammar)
-                            .line_number(true)
-                            .searchable(true)
-                            .soft_wrap(!self.kept.view.no_wrap)
-                            .default_value(disk.clone())
-                    });
+                    let editor = self.new_editor(&path, &disk, window, cx);
                     Content::Text { editor, disk, crlf }
                 }
                 Err(_) if kind == "svg" => picture(&path),

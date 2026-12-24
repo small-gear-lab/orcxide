@@ -16,11 +16,10 @@ use orcxide_terminal::SpawnOptions;
 
 use super::{Tab, Workbench};
 use crate::backend::Missing;
-use crate::groups::{Groups, Item};
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::layout::Id;
-use crate::saved::{OnHost, Saved, SavedGroups, SavedTab};
+use crate::saved::{OnHost, Saved, SavedTab};
 use crate::status::{Status, keep_session};
 
 /// What came back of a remembered tab.
@@ -107,35 +106,32 @@ impl Workbench {
                 back.push(Some(tab.id));
                 self.workspaces[at].tabs.push(tab);
             }
+            let files: Vec<Id> = workspace
+                .files
+                .iter()
+                .map(|file| self.reopen_file(at, &file.path, file.preview, window, cx))
+                .collect();
             if let Some(saved) = &workspace.groups {
-                self.restore_groups(at, saved, &back);
+                self.restore_groups(at, saved, &back, &files);
             }
-            if number == saved.active && !self.workspaces[at].tabs.is_empty() {
+            self.workspaces[at].unseen = true;
+            if number == saved.active && (!self.workspaces[at].tabs.is_empty() || !files.is_empty())
+            {
                 self.active = at;
             }
         }
         // The one that was shown may be gone: show another that lives.
+        self.browser.kept.clone_from(&saved.browser);
         if self.workspace().tabs.is_empty()
+            && self.files_here().next().is_none()
             && let Some(index) = self.workspaces.iter().position(|w| !w.tabs.is_empty())
         {
             self.active = index;
         }
-        if self.tab().is_some() {
+        if self.tab().is_some() || self.files_here().next().is_some() {
+            self.workspace_mut().unseen = false;
+            self.bring_focused_forward();
             self.focus_active(window, cx);
-        }
-    }
-
-    /// Stand the tabs of a workspace in their groups again; `back` has the tab for each remembered place.
-    fn restore_groups(&mut self, at: usize, saved: &SavedGroups, back: &[Option<Id>]) {
-        let workspace = &mut self.workspaces[at];
-        let item = |place: usize| back.get(place).copied().flatten().map(Item::Terminal);
-        workspace.groups = Groups::restored(saved, item);
-        // The tab in front is that of the focused group.
-        let shown = workspace.groups.focused().and_then(|group| group.shown);
-        if let Some(Item::Terminal(id)) = shown
-            && let Some(current) = workspace.tabs.iter().position(|tab| tab.id == id)
-        {
-            workspace.current = current;
         }
     }
 

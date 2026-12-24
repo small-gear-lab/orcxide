@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Workbench;
 use super::card::Cards;
+use super::file_view::Drafts;
 use super::listing::{Arrangement, Facts, Group, arrange};
 use crate::status::Status;
 
@@ -59,6 +60,8 @@ pub(super) struct Kept {
     pub(super) view: View,
     /// Where it is written; nowhere without this.
     file: Option<PathBuf>,
+    /// What is typed in files and not saved.
+    pub(super) drafts: Drafts,
 }
 
 /// One of the two edges that are dragged.
@@ -106,10 +109,8 @@ impl Workbench {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        self.kept = Kept {
-            view,
-            file: Some(file),
-        };
+        self.kept.view = view;
+        self.kept.file = Some(file);
         cx.notify();
     }
 

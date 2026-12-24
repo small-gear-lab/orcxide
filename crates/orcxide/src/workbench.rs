@@ -100,6 +100,7 @@ mod question;
 mod quick;
 mod rates;
 mod removal;
+mod reopen;
 mod restore;
 mod review;
 mod search;
@@ -246,6 +247,8 @@ struct Workspace {
     current: usize,
     /// Which tabs stand in which group.
     groups: Groups,
+    /// It was brought back and has not been shown since.
+    unseen: bool,
 }
 
 impl Workspace {
@@ -258,6 +261,7 @@ impl Workspace {
             tabs: Vec::new(),
             current: 0,
             groups: Groups::default(),
+            unseen: false,
         }
     }
 }
@@ -554,7 +558,10 @@ impl Workbench {
         if let Some(saved) = saved {
             self.restore(saved, window, cx);
         }
-        if self.workspace().tabs.is_empty() || options.command.is_some() {
+        self.recover_drafts(window, cx);
+        // A workspace that came back with tabs of files only stays as it was.
+        let nothing = self.workspace().tabs.is_empty() && self.files_here().next().is_none();
+        if nothing || options.command.is_some() {
             // The first tab has the shell of the others: in tests, not that of whoever runs them.
             let command = options.command.or_else(|| self.shell.clone());
             self.open_tab(SpawnOptions { command, ..options }, None, window, cx);
@@ -706,7 +713,9 @@ impl Workbench {
             self.workspace_mut().stirred = stirred;
         } else {
             // Back to what the focused group showed.
-            if self.workspace().groups.is_split() {
+            if std::mem::take(&mut self.workspace_mut().unseen)
+                || self.workspace().groups.is_split()
+            {
                 self.bring_focused_forward();
             }
             self.focus_active(window, cx);
@@ -789,15 +798,10 @@ impl Workbench {
                 stirred: workspace.stirred,
                 asleep: workspace.asleep.clone(),
                 current: workspace.current,
-                groups: workspace.groups.saved(|item| {
-                    // Only what comes back has a place: the terminals whose panes are sessions of the daemon.
-                    let kept = |tab: &&Tab| {
-                        let mut panes = tab.layout.panes().into_iter();
-                        panes.any(|pane| session(pane).is_some())
-                    };
-                    let mut tabs = workspace.tabs.iter().filter(kept);
-                    tabs.position(|tab| item == Item::Terminal(tab.id))
-                }),
+                files: self.saved_files(workspace.path.as_deref()),
+                groups: workspace
+                    .groups
+                    .saved(|item| self.saved_item(workspace, item)),
                 tabs: workspace
                     .tabs
                     .iter()
@@ -833,6 +837,7 @@ impl Workbench {
         self.backend.save_layout(&Saved {
             workspaces,
             active: self.active,
+            browser: self.saved_browser(),
         });
     }
 
@@ -966,6 +971,7 @@ impl Workbench {
 
     fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_groups();
+        self.ready_unread(window, cx);
         // What is asked keeps the keys until it is answered.
         if self.focus_confirmation(window, cx)
             || self.focus_review(window, cx)

@@ -14,7 +14,7 @@ use std::cell::Cell;
 use gpui_kit::ScrollHandle;
 
 use crate::layout::{Direction, Id, Node};
-use crate::saved::{SavedGroup, SavedGroups};
+use crate::saved::{SavedGroup, SavedGroups, SavedItem};
 
 /// What a tab shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,14 +169,23 @@ fn highest(node: &Node) -> Id {
 }
 
 impl Groups {
-    /// What is remembered of the groups, the tabs named as `place` says; nothing while there is one group.
-    pub fn saved(&self, place: impl Fn(Item) -> Option<usize>) -> Option<SavedGroups> {
+    /// What is remembered of the groups, the tabs named as `place` says; nothing while there is one group of
+    /// terminals.
+    pub fn saved(&self, place: impl Fn(Item) -> Option<SavedItem>) -> Option<SavedGroups> {
+        let terminal = |item| match place(item) {
+            Some(SavedItem::Terminal(at)) => Some(at),
+            _ => None,
+        };
         let groups = self.list.iter().map(|group| SavedGroup {
             id: group.id,
-            tabs: group.items.iter().filter_map(|&item| place(item)).collect(),
-            shown: group.shown.and_then(&place),
+            tabs: group.items.iter().filter_map(|&i| terminal(i)).collect(),
+            shown: group.shown.and_then(terminal),
+            items: group.items.iter().filter_map(|&i| place(i)).collect(),
+            front: group.shown.and_then(&place),
         });
-        self.is_split().then(|| SavedGroups {
+        let mut items = self.list.iter().flat_map(|group| &group.items);
+        let others = items.any(|item| !matches!(item, Item::Terminal(_)));
+        (self.is_split() || others).then(|| SavedGroups {
             layout: self.layout.clone(),
             groups: groups.collect(),
             focused: self.focused,
@@ -185,7 +194,7 @@ impl Groups {
 
     /// The groups that were remembered, with the tabs that `item` finds again. A group without any is gone. What
     /// does not hold together gives one group.
-    pub fn restored(saved: &SavedGroups, item: impl Fn(usize) -> Option<Item>) -> Self {
+    pub fn restored(saved: &SavedGroups, item: impl Fn(SavedItem) -> Option<Item>) -> Self {
         let mut panes = saved.layout.panes();
         let ordered = panes.clone();
         panes.sort_unstable();
@@ -197,14 +206,21 @@ impl Groups {
         let list = ordered.iter().map(|&id| {
             let mut group = Group::empty(id);
             if let Some(was) = saved.groups.iter().find(|group| group.id == id) {
-                for found in was.tabs.iter().filter_map(|&place| item(place)) {
+                let terminals = was.tabs.iter().map(|&at| SavedItem::Terminal(at));
+                let items = if was.items.is_empty() {
+                    terminals.collect()
+                } else {
+                    was.items.clone()
+                };
+                for found in items.into_iter().filter_map(&item) {
                     // A tab stands in one group only.
                     if !taken.contains(&found) {
                         taken.push(found);
                         group.items.push(found);
                     }
                 }
-                let shown = was.shown.and_then(&item);
+                let front = was.front.or_else(|| was.shown.map(SavedItem::Terminal));
+                let shown = front.and_then(&item);
                 group.shown = shown
                     .filter(|shown| group.items.contains(shown))
                     .or_else(|| group.items.first().copied());
@@ -411,6 +427,7 @@ impl Groups {
 #[cfg(test)]
 mod tests {
     use super::{Group, Groups, Item, Side, Zone, drop_zone};
+    use crate::saved::SavedItem;
 
     const fn t(id: u64) -> Item {
         Item::Terminal(id)
@@ -482,20 +499,40 @@ mod tests {
     #[test]
     fn groups_are_remembered_and_one_without_terminals_is_gone() {
         let mut groups = with(&[1, 2, 3]);
+        assert!(groups.saved(|_| Some(SavedItem::Terminal(0))).is_none());
         groups.show(Item::Browser, false);
-        assert!(groups.saved(|_| Some(0)).is_none());
         groups.split(t(3), 0, Side::Right);
         groups.split(Item::Browser, 0, Side::Down);
         let place = |item| match item {
-            Item::Terminal(id) => usize::try_from(id - 1).ok(),
+            Item::Terminal(id) => Some(SavedItem::Terminal(usize::try_from(id - 1).ok()?)),
+            Item::Browser => Some(SavedItem::Browser),
             _ => None,
         };
         let saved = groups.saved(place).expect("split");
-        let back = Groups::restored(&saved, |place| Some(t(place as u64 + 11)));
-        assert_eq!(strips(&back), [vec![t(11), t(12)], vec![t(13)]]);
-        assert_eq!(shown(&back), [Some(t(12)), Some(t(13))]);
-        // The group of the browser had the focus.
-        assert_eq!(back.focused().and_then(|g| g.shown), Some(t(12)));
+        let back = |item| match item {
+            SavedItem::Terminal(at) => Some(t(at as u64 + 11)),
+            SavedItem::Browser => Some(Item::Browser),
+            _ => None,
+        };
+        let all = Groups::restored(&saved, back);
+        assert_eq!(
+            strips(&all),
+            [vec![t(11), t(12)], vec![Item::Browser], vec![t(13)]]
+        );
+        assert_eq!(shown(&all), [Some(t(12)), Some(Item::Browser), Some(t(13))]);
+        assert_eq!(all.focused().and_then(|g| g.shown), Some(Item::Browser));
+        // What is not found again is left out, and a group goes with its last tab.
+        let terminals = |item| back(item).filter(|&item| item != Item::Browser);
+        let without = Groups::restored(&saved, terminals);
+        assert_eq!(strips(&without), [vec![t(11), t(12)], vec![t(13)]]);
+        assert_eq!(without.focused().and_then(|g| g.shown), Some(t(12)));
+        // What was written before the other tabs were remembered names terminals only.
+        let mut old = saved.clone();
+        for group in &mut old.groups {
+            group.items.clear();
+            group.front = None;
+        }
+        assert_eq!(strips(&Groups::restored(&old, back)), strips(&without));
         // A tree that names a group twice is not one.
         let mut broken = saved;
         broken

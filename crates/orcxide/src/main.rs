@@ -193,6 +193,13 @@ fn through_the_proxy(config: &Config) -> Option<ExitCode> {
     Some(ExitCode::FAILURE)
 }
 
+/// Where what is typed and not saved is kept. It is set before the window is brought back, which opens the drafts.
+fn keep_drafts(workbench: &mut Workbench) {
+    if let Some(places) = Places::of_user() {
+        workbench.set_drafts_directory(places.registry.with_file_name("drafts"));
+    }
+}
+
 /// What a window does when it opens: show the guide the first time, and listen to the command line.
 fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbench>) {
     if let Some(places) = Places::of_user() {
@@ -362,6 +369,7 @@ fn main() -> ExitCode {
                     let mut workbench =
                         Workbench::with(options, backend, font, window, cx, |new, window, cx| {
                             apply(new, config, log, window, cx);
+                            keep_drafts(new);
                         });
                     greet(&mut workbench, window, cx);
                     workbench

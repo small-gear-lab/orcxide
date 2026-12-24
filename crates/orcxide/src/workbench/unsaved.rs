@@ -68,6 +68,8 @@ impl Workbench {
 
     /// Ask about the next file, or close the window when none is left.
     fn ask_or_end(&mut self, panes: Vec<Id>, window: &mut Window, cx: &mut Context<Self>) {
+        // What was saved has no draft to come back with.
+        self.keep_drafts(cx);
         if self.unsaved_files(cx).is_empty() {
             for pane in panes {
                 self.close_pane(pane, window, cx);

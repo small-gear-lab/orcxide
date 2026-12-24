@@ -1,0 +1,199 @@
+// What was typed and not saved is kept and put back as unsaved after a restart, with what was on disk then, as
+// Orca (https://github.com/stablyai/orca) does at commit f1b33602821c:
+//   src/renderer/src/lib/workspace/persistence/workspace-session.ts
+//   src/renderer/src/store/slices/editor/hydration/hydrated-editor-session-state.ts
+//   src/renderer/src/components/editor/external-changes/editor-restored-tab-conflict-scan.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The drafts: a file of each tab that has unsaved changes, in a directory of the user alone.
+//!
+//! They are not part of the layout that the daemon keeps, which is bounded in size and may be lost or set aside: a
+//! draft is opened again whether or not the layout names it.
+
+use std::collections::{HashMap, HashSet};
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
+
+use gpui_kit::*;
+use serde::{Deserialize, Serialize};
+
+use super::{Content, Look, Preview, Reading, Workbench};
+use crate::i18n::trf;
+
+#[derive(Serialize, Deserialize)]
+struct Draft {
+    workspace: Option<PathBuf>,
+    path: PathBuf,
+    text: String,
+    /// What was on disk when this was typed over it: what tells that the file was written since.
+    base: String,
+    crlf: bool,
+}
+
+struct Held {
+    file: PathBuf,
+    text: String,
+}
+
+#[derive(Default)]
+pub(in crate::workbench) struct Drafts {
+    /// Nothing is kept without this.
+    directory: Option<PathBuf>,
+    /// The drafts that are of tabs of this window, by the path of their file. No others are ever removed.
+    held: HashMap<PathBuf, Held>,
+}
+
+/// Write it beside its place and rename it there, for the user alone.
+fn write(file: &Path, draft: &Draft) -> io::Result<()> {
+    if let Some(directory) = file.parent() {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(directory)?;
+    }
+    let beside = file.with_extension("new");
+    let mut written = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&beside)?;
+    written.write_all(&serde_json::to_vec(draft)?)?;
+    written.sync_all()?;
+    fs::rename(beside, file)
+}
+
+/// The drafts of a directory. What cannot be read is left there.
+fn read(directory: &Path) -> Vec<(PathBuf, Draft)> {
+    let mut files: Vec<PathBuf> = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|file| file.extension().is_some_and(|e| e == "json"))
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .filter_map(|file| {
+            let draft = serde_json::from_slice(&fs::read(&file).ok()?).ok()?;
+            Some((file, draft))
+        })
+        .collect()
+}
+
+impl Workbench {
+    /// Keep what is typed and not saved in this directory, and open what is there when the window starts.
+    pub fn set_drafts_directory(&mut self, directory: PathBuf) {
+        self.kept.drafts.directory = Some(directory);
+    }
+
+    /// Write the drafts that changed, and remove those of tabs that have none any more: saved, reloaded, or closed
+    /// as the user agreed.
+    pub(in crate::workbench) fn keep_drafts(&mut self, cx: &mut Context<Self>) {
+        let Some(directory) = self.kept.drafts.directory.clone() else {
+            return;
+        };
+        let mut unsaved = HashSet::new();
+        for file in &mut self.files {
+            let Content::Text { editor, disk, crlf } = &file.content else {
+                continue;
+            };
+            let text = editor.read(cx).value().to_string();
+            if text == *disk {
+                continue;
+            }
+            unsaved.insert(file.path.clone());
+            let held = self.kept.drafts.held.get(&file.path);
+            if held.is_some_and(|held| held.text == text && held.file.exists()) {
+                continue;
+            }
+            let to = held.map_or_else(
+                || {
+                    let mut hasher = DefaultHasher::new();
+                    file.path.hash(&mut hasher);
+                    directory.join(format!("{:016x}.json", hasher.finish()))
+                },
+                |held| held.file.clone(),
+            );
+            let draft = Draft {
+                workspace: file.workspace.clone(),
+                path: file.path.clone(),
+                text,
+                base: disk.clone(),
+                crlf: *crlf,
+            };
+            match write(&to, &draft) {
+                Ok(()) => {
+                    let text = draft.text;
+                    self.kept
+                        .drafts
+                        .held
+                        .insert(draft.path, Held { file: to, text });
+                }
+                Err(error) => {
+                    file.said = Some(trf("Not saved: {}", &[&error.to_string()]).into());
+                    cx.notify();
+                }
+            }
+        }
+        self.kept.drafts.held.retain(|path, held| {
+            unsaved.contains(path) || fs::remove_file(&held.file).is_err() && held.file.exists()
+        });
+    }
+
+    /// Put what was typed and not saved back in tabs, unsaved as it was.
+    pub(in crate::workbench) fn recover_drafts(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(directory) = self.kept.drafts.directory.clone() else {
+            return;
+        };
+        for (file, draft) in read(&directory) {
+            if self.kept.drafts.held.contains_key(&draft.path) {
+                continue;
+            }
+            let open = self.files.iter().find(|open| open.path == draft.path);
+            let id = open.map(|open| open.id);
+            let id = id.unwrap_or_else(|| {
+                let at = self.workspace_of(draft.workspace.clone());
+                self.reopen_file(at, &draft.path, false, window, cx)
+            });
+            self.put_back(id, &draft, window, cx);
+            let text = draft.text;
+            self.kept
+                .drafts
+                .held
+                .insert(draft.path, Held { file, text });
+            // Written or removed meanwhile: that is said, and what is on disk stays.
+            self.follow_file(id, true, window, cx);
+        }
+    }
+
+    fn put_back(
+        &mut self,
+        id: crate::layout::Id,
+        draft: &Draft,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editor = self.new_editor(&draft.path, &draft.text, window, cx);
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
+            return;
+        };
+        // The file may be gone or no text any more: the tab holds the text all the same.
+        file.content = Content::Text {
+            editor,
+            disk: draft.base.clone(),
+            crlf: draft.crlf,
+        };
+        file.preview = false;
+        file.look = Look::Source;
+        file.reading = (Preview::of(&draft.path) == Some(Preview::Markdown))
+            .then(|| Reading::new(draft.text.clone(), cx));
+    }
+}
