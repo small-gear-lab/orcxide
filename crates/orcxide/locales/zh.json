@@ -263,5 +263,8 @@
   "Running programs that will be stopped: {}": "将停止的正在运行的程序：{}",
   "What runs in a terminal cannot be told.": "无法得知终端中正在运行什么。",
   "Stop the running agents?": "要停止正在运行的智能体吗？",
-  "Stop the running command?": "要停止正在运行的命令吗？"
+  "Stop the running command?": "要停止正在运行的命令吗？",
+  "“{}” has unsaved changes. Do you want to save before closing?": "“{}”有未保存的更改，你想在关闭前保存吗？",
+  "Don't Save": "不保存",
+  "Unsaved Changes": "未保存的更改"
 }

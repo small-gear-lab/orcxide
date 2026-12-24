@@ -61,6 +61,7 @@ mod skills;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod unsaved;
 mod usage;
 
 const CONTEXT: &str = "Workbench";
@@ -341,6 +342,12 @@ impl Workbench {
             this.open_tab(options, None, window, cx);
         }
         this.refresh(window, cx);
+        let asked = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            asked
+                .update(cx, |this, cx| this.may_close_window(window, cx))
+                .unwrap_or(true)
+        });
         Self::watch_usage(window, cx);
         Self::watch_agents(window, cx);
         this
@@ -835,7 +842,13 @@ impl Workbench {
         }
         if self.tab().is_none() {
             self.remember();
-            window.remove_window();
+            if self.unsaved_file(cx).is_none() {
+                window.remove_window();
+            } else {
+                // The program of the last terminal ended by itself: the window stays for the file.
+                self.show_editor(window, cx);
+                self.ask_unsaved(Vec::new(), window, cx);
+            }
         } else {
             self.focus_active(window, cx);
         }
@@ -1102,7 +1115,13 @@ impl Render for Workbench {
                 this.open_externally(None, cx);
             }))
             .flex_col()
-            .children(frame::title_bar(window.window_decorations()))
+            .children(frame::title_bar(window.window_decorations()).map(|bar| {
+                bar.on_close_window(cx.listener(|this, _, window, cx| {
+                    if this.may_close_window(window, cx) {
+                        window.remove_window();
+                    }
+                }))
+            }))
             .child(self.body(shown, cx))
             .child(self.status_bar(cx))
             .children(self.dialog(cx))

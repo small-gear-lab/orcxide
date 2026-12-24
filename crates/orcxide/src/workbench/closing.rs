@@ -74,6 +74,17 @@ impl Workbench {
     }
 
     fn close_panes(&mut self, panes: &[Id], window: &mut Window, cx: &mut Context<Self>) {
+        // With the last terminals the window would go, and what is not saved with it.
+        let last = self
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .flat_map(|tab| tab.layout.panes())
+            .all(|pane| panes.contains(&pane));
+        if last && self.unsaved_file(cx).is_some() {
+            self.ask_unsaved(panes.to_vec(), window, cx);
+            return;
+        }
         for &pane in panes {
             self.close_pane(pane, window, cx);
         }

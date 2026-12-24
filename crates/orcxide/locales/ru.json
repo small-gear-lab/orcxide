@@ -263,5 +263,8 @@
   "Running programs that will be stopped: {}": "Выполняющиеся программы, которые будут остановлены: {}",
   "What runs in a terminal cannot be told.": "Невозможно определить, что выполняется в терминале.",
   "Stop the running agents?": "Остановить работающих агентов?",
-  "Stop the running command?": "Остановить выполняемую команду?"
+  "Stop the running command?": "Остановить выполняемую команду?",
+  "“{}” has unsaved changes. Do you want to save before closing?": "В «{}» есть несохранённые изменения. Сохранить их перед закрытием?",
+  "Don't Save": "Не сохранять",
+  "Unsaved Changes": "Несохранённые изменения"
 }

@@ -1835,3 +1835,74 @@ fn a_terminal_with_a_running_program_is_closed_only_once_agreed(cx: &mut TestApp
     cx.simulate_keystrokes("ctrl-shift-w tab enter");
     assert_eq!(shape(&view, cx), (vec![1], 0));
 }
+
+/// Open `file` in the window and type into it, so that it is not saved.
+fn edit(view: &Entity<Workbench>, file: &Path, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(file, window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_input("new ");
+}
+
+#[gpui_kit::test]
+fn the_window_stays_over_unsaved_changes_until_told_what_to_do(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    let file = std::env::temp_dir().join(format!("orcxide-unsaved-{}", std::process::id()));
+    std::fs::write(&file, "text").expect("write");
+    let read = || std::fs::read_to_string(&file).expect("read");
+    let question = "Unsaved Changes\n";
+
+    let (view, cx) = workbench(first);
+    edit(&view, &file, cx);
+    assert!(!cx.simulate_close());
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with(question), "{said:?}");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(asked(&view, cx), None);
+    // Return stays too.
+    assert!(!cx.simulate_close());
+    cx.simulate_keystrokes("enter");
+    assert_eq!(read(), "text");
+
+    // So does closing the last terminal.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.show_tab(0, window, cx));
+    });
+    cx.simulate_keystrokes("ctrl-shift-w");
+    assert!(asked(&view, cx).expect("asked").starts_with(question));
+    cx.simulate_keystrokes("escape");
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+
+    // A terminal whose program ends is gone, but the window stays for the file.
+    cx.simulate_input("exit");
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while asked(&view, cx).is_none() {
+        assert!(Instant::now() < deadline, "not asked");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    cx.simulate_keystrokes("escape");
+    assert_eq!(shape(&view, cx), (vec![], 0));
+
+    // Save: the file is written, and the window goes.
+    assert!(!cx.simulate_close());
+    cx.simulate_keystrokes("tab tab enter");
+    cx.run_until_parked();
+    assert_eq!(read(), "new text");
+    assert_eq!(cx.cx.windows().len(), 0);
+
+    // Do not save: the window goes, and the file stays as it was.
+    let (view, cx) = workbench(second);
+    edit(&view, &file, cx);
+    let written = read();
+    assert!(!cx.simulate_close());
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(read(), written);
+    assert_eq!(cx.cx.windows().len(), 0);
+    let _ = std::fs::remove_file(&file);
+}

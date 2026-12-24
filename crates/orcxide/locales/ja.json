@@ -262,5 +262,8 @@
   "Running programs that will be stopped: {}": "停止される実行中のプログラム: {}",
   "What runs in a terminal cannot be told.": "ターミナルで何が実行中か確認できません。",
   "Stop the running agents?": "実行中のエージェントを停止しますか?",
-  "Stop the running command?": "実行中のコマンドを停止しますか?"
+  "Stop the running command?": "実行中のコマンドを停止しますか?",
+  "“{}” has unsaved changes. Do you want to save before closing?": "「{}」には未保存の変更があります。閉じる前に保存しますか?",
+  "Don't Save": "保存しない",
+  "Unsaved Changes": "未保存の変更"
 }

@@ -263,5 +263,8 @@
   "Running programs that will be stopped: {}": "Programas em execução que serão parados: {}",
   "What runs in a terminal cannot be told.": "Não é possível saber o que está em execução em um terminal.",
   "Stop the running agents?": "Parar os agentes em execução?",
-  "Stop the running command?": "Parar o comando em execução?"
+  "Stop the running command?": "Parar o comando em execução?",
+  "“{}” has unsaved changes. Do you want to save before closing?": "\"{}\" tem alterações não salvas. Você quer salvar antes de fechar?",
+  "Don't Save": "Não Salvar",
+  "Unsaved Changes": "Alterações Não Salvas"
 }

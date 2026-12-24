@@ -310,3 +310,13 @@ foreground process. Jobs in the background are not counted, so that helpers a sh
 keys) do not make every terminal ask. For this the daemon now says which process it started (`process` in `Spawned`
 and `Attached`). The field is optional, so the protocol version stays: with a daemon from before, what runs cannot be
 told, and every close asks. Orca's "Don't ask again" is not built.
+
+## The window and unsaved changes (#265)
+
+When the compositor or the title bar asks the window to close while the editor holds changes that are not saved, the
+window stays and asks: Cancel, Don't Save or Save, as Orca does. Closing the last terminals asks the same first; after
+"a running command" is agreed to, this is asked too. When the program of the last terminal ends by itself there is
+nothing to keep, so the window stays with the file and asks. Save writes the file as autosave does, without the
+formatter, and when that fails (the file changed on disk) the window stays and says why.
+
+The window does not ask about running programs when it closes: the daemon keeps them.

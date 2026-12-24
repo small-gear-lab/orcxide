@@ -263,5 +263,8 @@
   "Running programs that will be stopped: {}": "Durdurulacak çalışan programlar: {}",
   "What runs in a terminal cannot be told.": "Bir terminalde neyin çalıştığı anlaşılamıyor.",
   "Stop the running agents?": "Çalışan ajanlar durdurulsun mu?",
-  "Stop the running command?": "Çalışan komut durdurulsun mu?"
+  "Stop the running command?": "Çalışan komut durdurulsun mu?",
+  "“{}” has unsaved changes. Do you want to save before closing?": "\"{}\" dosyasında kaydedilmemiş değişiklikler var. Kapatmadan önce kaydetmek ister misiniz?",
+  "Don't Save": "Kaydetme",
+  "Unsaved Changes": "Kaydedilmemiş Değişiklikler"
 }

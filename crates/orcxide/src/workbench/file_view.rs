@@ -416,7 +416,7 @@ impl Workbench {
     }
 
     /// Write the text to the file, and say whether that was done.
-    fn write_file(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(super) fn write_file(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(file) = &mut self.file else {
             return false;
         };

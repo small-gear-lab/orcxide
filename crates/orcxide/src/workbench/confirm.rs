@@ -203,6 +203,12 @@ impl Workbench {
                 .when(destructive, |button| {
                     button.bg(theme.danger).text_color(theme.danger_foreground)
                 })
+                // What was asked for, and keeps everything.
+                .when(at > 0 && !destructive, |button| {
+                    button
+                        .bg(theme.primary)
+                        .text_color(theme.primary_foreground)
+                })
                 .when(confirmation.chosen == at, |button| {
                     button.border_color(theme.foreground)
                 })
