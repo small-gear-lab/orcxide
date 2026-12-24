@@ -897,7 +897,8 @@ for older history, and the menu of a commit.
 
 A command that Orca has takes Orca's name, flags, help and output, with `--json` in Orca's envelope (`id`, `ok`,
 `result`, `_meta`). These live in `crates/orcxide/src/cli/orca/`. The forms that orcxide had before, with words where
-Orca wants flags (`worktree remove DIRECTORY`), still work and answer as before; `worktree list --json` now answers in
+Orca wants flags (`worktree remove DIRECTORY`), still work and answer as before, except that they ask as the newer
+forms do before something is lost (#383); `worktree list --json` now answers in
 the envelope. Only what a command does is in its help: a flag of Orca that is not built yet is refused as unknown.
 
 orcxide knows a repository by its directory, so the id that Orca's selectors take is a hash of it. The base ref set with

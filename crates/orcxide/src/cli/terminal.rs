@@ -82,15 +82,14 @@ pub fn run(
                 .map_err(|error| error.to_string())
         }
         ["wait", id, ref options @ ..] => wait(client, number(id)?, options, out),
-        ["close", id] => {
-            let (mut session, _events) = client
-                .attach(number(id)?, SIZE)
-                .map_err(|error| error.to_string())?;
-            session.close();
-            client
-                .sessions()
-                .map(drop)
-                .map_err(|error| error.to_string())
+        ["close", id, ref options @ ..] => {
+            let force = match options {
+                [] => false,
+                ["--force"] => true,
+                _ => return Err(usage()),
+            };
+            let said = super::orca::older::close_terminal(client, here, force, number(id)?)?;
+            writeln!(out, "{said}").map_err(|error| error.to_string())
         }
         _ => Err(usage()),
     }
@@ -234,7 +233,12 @@ mod tests {
         assert_eq!(ask(&["wait", over]), Ok(String::new()));
         assert!(ask(&["wait", over, "--for", "text"]).is_err());
         assert!(ask(&["wait", "999"]).is_err());
-        ask(&["close", id]).expect("close");
+        let refused = ask(&["close", id]).expect_err("kept");
+        assert!(refused.contains("would be lost"), "{refused}");
+        assert!(refused.contains("heard hello"), "{refused}");
+        assert_eq!(ask(&["list"]).expect("list").trim(), id);
+        let closed = ask(&["close", id, "--force"]).expect("close");
+        assert!(closed.contains("heard hello"), "{closed}");
         assert_eq!(ask(&["list"]).expect("list"), "");
         assert!(ask(&["read", id]).is_err());
 

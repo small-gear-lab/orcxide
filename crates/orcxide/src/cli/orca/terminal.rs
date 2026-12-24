@@ -427,6 +427,14 @@ fn close(call: &Call) -> Result<Reply, Failure> {
     stop(&client, call, &closing)
 }
 
+/// Close the terminal of the session `id`, as `terminal close` does.
+pub fn close_session(client: &Client, call: &Call, id: u64) -> Result<Reply, Failure> {
+    let (_attached, _events) = client.attach(id, SIZE).map_err(Failure::runtime)?;
+    let mut all = terminals(client)?;
+    all.retain(|terminal| terminal.session == id);
+    stop(client, call, &all)
+}
+
 /// Close the terminals, saying what that stops by what they show last.
 fn stop(client: &Client, call: &Call, closing: &[SessionInfo]) -> Result<Reply, Failure> {
     let records: Vec<Value> = closing.iter().map(|t| record(client, t)).collect();

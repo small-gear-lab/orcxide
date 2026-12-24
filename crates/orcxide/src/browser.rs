@@ -527,7 +527,7 @@ impl Session {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::net::TcpListener;
 
     use super::*;
@@ -543,7 +543,10 @@ mod tests {
 
     /// Stands in for the browser: each request is answered with the next of `results`. Gives the profile that
     /// names it, and the requests once all are answered.
-    fn stand_in(name: &str, results: Vec<Value>) -> (PathBuf, std::thread::JoinHandle<Vec<Value>>) {
+    pub fn stand_in(
+        name: &str,
+        results: Vec<Value>,
+    ) -> (PathBuf, std::thread::JoinHandle<Vec<Value>>) {
         let profile =
             std::env::temp_dir().join(format!("orcxide-cdp-{name}-{}", std::process::id()));
         fs::create_dir_all(&profile).expect("directory");

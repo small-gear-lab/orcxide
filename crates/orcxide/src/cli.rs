@@ -73,10 +73,12 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide worktree list|show|current|create|set|rm
                                    the worktrees, as Orca has them; `orcxide help worktree`
   orcxide worktree create REPOSITORY NAME [--from REF]
-  orcxide worktree remove DIRECTORY [--force] [--delete-branch]
+  orcxide worktree remove DIRECTORY --force [--delete-branch]
+                                   refused without --force, which says what would be lost
   orcxide worktree suspend|resume DIRECTORY
                                    run that script of orca.yaml
-  orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done]
+  orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done] [--force]
+                                   a comment or name that there is already is replaced only with --force
 
   orcxide ports                    what listens and runs in each worktree
   orcxide search TEXT              lines of the files here that hold TEXT
@@ -87,7 +89,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide terminal read ID                     what its screen shows
   orcxide terminal send ID TEXT [--enter]
   orcxide terminal wait ID [--for TEXT] [--timeout SECONDS]
-  orcxide terminal close ID
+  orcxide terminal close ID --force           what runs in it is stopped
 
   orcxide agent list                           the agents and commands that can be started
   orcxide agent start NAME [--cwd DIR] [-- ARGS...]
@@ -152,7 +154,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]
                                    the desktop, on Wayland, once [computer] enabled = true
   orcxide browser goto|snapshot|click|fill|wait|tab ...   as Orca has them; `orcxide help browser`
-  orcxide browser open URL|snapshot|click N|fill N TEXT|screenshot FILE|stop
+  orcxide browser open URL|snapshot|click N|fill N TEXT|screenshot FILE|stop [--force]
+                                   what was typed on a page, and the tabs, are lost only with --force
                                    a Chromium with its own profile; N is a number of the snapshot
   orcxide plugin list|show NAME|enable NAME|disable NAME
                                    commands, panels and themes of plugins, once enabled
@@ -461,12 +464,17 @@ pub fn worktree(
                 .find(|p| p.worktrees.iter().any(|w| w.path == path))
                 .map(|p| p.repository.path)
                 .ok_or("this is no worktree of a listed repository")?;
+            let lost = orca::older::remove_worktree(here, how.force, &path)?;
             let change = Change::Remove {
                 repository,
                 path,
                 how,
             };
-            repositories.change(change).map(drop)
+            repositories.change(change)?;
+            if !lost.is_empty() {
+                writeln!(out, "lost: {}", lost.join(", ")).map_err(|error| error.to_string())?;
+            }
+            Ok(())
         }
         [step @ ("suspend" | "resume"), directory] => {
             let step = if step == "suspend" {
@@ -476,7 +484,7 @@ pub fn worktree(
             };
             environment_step(repositories, &absolute(here, directory)?, step)
         }
-        ["set", ref options @ ..] => set(repositories, here, options),
+        ["set", ref options @ ..] => set(repositories, here, options, out),
         _ => Err(usage()),
     }
 }
@@ -507,13 +515,28 @@ fn environment_step(
 }
 
 /// Write what is said about the workspace that holds `directory`. An empty text takes back what was said before.
-fn set(repositories: &Repositories, directory: &Path, options: &[&str]) -> Result<(), String> {
-    if options.is_empty() || !options.len().is_multiple_of(2) {
+fn set(
+    repositories: &Repositories,
+    here: &Path,
+    options: &[&str],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let (mut force, mut given, mut rest) = (false, Vec::new(), options);
+    loop {
+        match rest {
+            [] => break,
+            ["--force", more @ ..] => (force, rest) = (true, more),
+            [option, value, more @ ..] => {
+                given.push((*option, *value));
+                rest = more;
+            }
+            _ => return Err(usage()),
+        }
+    }
+    if given.is_empty() {
         return Err(usage());
     }
-    let directory = directory
-        .canonicalize()
-        .map_err(|error| error.to_string())?;
+    let directory = here.canonicalize().map_err(|error| error.to_string())?;
     let (path, mut details) = repositories
         .list()
         .into_iter()
@@ -528,18 +551,22 @@ fn set(repositories: &Repositories, directory: &Path, options: &[&str]) -> Resul
         .filter(|(path, _)| directory.starts_with(path))
         .max_by_key(|(path, _)| path.as_os_str().len())
         .ok_or("this directory is in no workspace of orcxide")?;
-    for [option, value] in options.as_chunks::<2>().0 {
+    let before = details.clone();
+    for (option, value) in given {
         let text = (!value.trim().is_empty()).then(|| value.trim().to_owned());
-        match *option {
+        match option {
             "--comment" => details.comment = text,
             "--name" => details.name = text,
             "--status" => details.status = status(value).ok_or_else(usage)?,
             _ => return Err(usage()),
         }
     }
-    repositories
-        .change(Change::Details { path, details })
-        .map(drop)
+    let replaced = orca::older::set_details(here, force, &before, &details)?;
+    repositories.change(Change::Details { path, details })?;
+    if !replaced.is_empty() {
+        writeln!(out, "replaced: {}", replaced.join(", ")).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -617,7 +644,46 @@ mod tests {
         assert!(run(&inside, &words(&["set", "--comment"])).is_err());
         run(&root, &words(&["create", "repo", "Next thing"])).expect_err("no commit yet");
         run(&inside, &words(&["list"])).expect("list");
-        assert!(String::from_utf8(out).expect("text").contains("repo"));
+
+        // What is there is written over or removed only with --force.
+        let refused = run(&inside, &words(&["set", "--comment", "done"])).expect_err("kept");
+        assert!(refused.contains("the comment \"tests pass\""), "{refused}");
+        let refused = run(&inside, &words(&["set", "--name", ""])).expect_err("kept");
+        assert!(refused.contains("the display name \"login\""), "{refused}");
+        run(&inside, &set).expect("the same again");
+        run(&inside, &words(&["set", "--comment", "done", "--force"])).expect("forced");
+        let details = projects.list().remove(0).details;
+        let said = details.values().next().expect("details");
+        assert_eq!(said.comment.as_deref(), Some("done"));
+
+        let git = |words: &[&str]| {
+            let done = Command::new("git")
+                .arg("-C")
+                .arg(&repository)
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(["-c", "commit.gpgsign=false"])
+                .args(words)
+                .status();
+            assert!(done.is_ok_and(|status| status.success()), "{words:?}");
+        };
+        git(&["commit", "-q", "--allow-empty", "-m", "start"]);
+        let other = root.join("other");
+        let target = other.to_str().expect("text");
+        git(&["worktree", "add", "-q", target]);
+        std::fs::write(other.join("draft"), "unsaved").expect("write");
+        let remove = words(&["remove", target]);
+        let refused = run(&root, &remove).expect_err("kept");
+        assert!(refused.contains("untracked: draft"), "{refused}");
+        assert!(other.join("draft").is_file());
+        run(&root, &words(&["remove", target, "--force"])).expect("removed");
+        assert!(!other.exists());
+
+        let out = String::from_utf8(out).expect("text");
+        assert!(
+            out.contains("repo") && out.contains("replaced: the comment"),
+            "{out}"
+        );
+        assert!(out.contains("lost: untracked: draft"), "{out}");
         let _ = std::fs::remove_dir_all(&root);
     }
 

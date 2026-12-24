@@ -15,7 +15,11 @@ description: >
 ```sh
 orcxide worktree set --comment "Writing the tests" --status in-progress
 orcxide worktree set --status in-review
+orcxide worktree set --comment "Tests pass" --force    # replaces the comment that is there
 ```
+
+A comment or a name that there is already is replaced only with `--force`, and the refusal says what it was. Replace
+your own; one that the user wrote is theirs to give up.
 
 ## Worktrees
 
@@ -55,7 +59,7 @@ answer: ask the user.
 ```sh
 id=$(orcxide terminal create --cwd DIRECTORY -- cargo test)
 orcxide terminal wait "$id" --for "test result" --timeout 600
-orcxide terminal close "$id"
+orcxide terminal close "$id" --force   # stops what runs in it, so ask the user when it is not yours
 orcxide terminal list --json                          # handles as term_1
 orcxide terminal send --terminal term_1 --text "npm test" --enter
 orcxide terminal read --terminal term_1 --limit 200

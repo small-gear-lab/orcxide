@@ -373,14 +373,7 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
         details.comment = text(comment);
     }
     details.status = status.unwrap_or(details.status);
-    let replaced: Vec<String> = [
-        ("display name", &found.details.name, &details.name),
-        ("comment", &found.details.comment, &details.comment),
-    ]
-    .into_iter()
-    .filter(|(_, before, after)| before != after)
-    .filter_map(|(what, before, _)| Some(format!("the {what} \"{}\"", before.as_ref()?)))
-    .collect();
+    let replaced = replaced(&found.details, &details);
     if !replaced.is_empty() {
         confirmed(call, &replaced.join(", "))?;
     }
@@ -399,6 +392,27 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
         let _ = write!(reply.text, "\nreplaced: {}", replaced.join(", "));
     }
     Ok(reply)
+}
+
+/// What `after` takes away of what is said in `before`.
+pub fn replaced(before: &Details, after: &Details) -> Vec<String> {
+    [
+        ("display name", &before.name, &after.name),
+        ("comment", &before.comment, &after.comment),
+    ]
+    .into_iter()
+    .filter(|(_, before, after)| before != after)
+    .filter_map(|(what, before, _)| Some(format!("the {what} \"{}\"", before.as_ref()?)))
+    .collect()
+}
+
+/// Refuse to remove the worktree at `path` unless `--force` is given. Gives the files that go with it.
+pub fn keep_worktree(call: &Call, path: &Path) -> Result<Vec<String>, Failure> {
+    let lost = lost(path);
+    let mut all = vec![format!("the worktree {}", path.display())];
+    all.extend(lost.iter().cloned());
+    confirmed(call, &all.join(", "))?;
+    Ok(lost)
 }
 
 /// Removal needs an explicit workspace, as `git worktree remove` needs a path.
@@ -451,10 +465,7 @@ fn remove_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure>
         ..Removal::default()
     };
     let path = found.worktree.path.clone();
-    let lost = lost(&path);
-    let mut all = vec![format!("the worktree {}", path.display())];
-    all.extend(lost.iter().cloned());
-    confirmed(call, &all.join(", "))?;
+    let lost = keep_worktree(call, &path)?;
     let change = Change::Remove {
         repository: found.repository.clone(),
         path,

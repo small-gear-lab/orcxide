@@ -433,6 +433,35 @@ fn check(call: &Call, checked: bool) -> Result<Reply, Failure> {
     Ok(reply(json!({ "checked": now }), format!("{said} {target}")))
 }
 
+/// Refuse to type `new` over what the field numbered `number` holds, unless `--force` is given.
+pub fn keep_numbered(
+    call: &Call,
+    session: &mut Session,
+    number: u32,
+    new: &str,
+) -> Result<(), Failure> {
+    let target = format!("@e{number}");
+    let held = on(session, &target, HELD)?;
+    keep_field(call, &target, &held, new)
+}
+
+/// Refuse to close the browser, unless `--force` is given: every tab goes with it.
+pub fn keep_browser(call: &Call, session: &mut Session) -> Result<(), Failure> {
+    let lost: Vec<String> = session
+        .pages()
+        .map_err(failed)?
+        .iter()
+        .map(|tab| format!("\"{}\" at {}", tab.title, tab.url))
+        .collect();
+    confirmed(
+        call,
+        &format!(
+            "every tab, with its history and what was typed in it: {}",
+            lost.join(", ")
+        ),
+    )
+}
+
 /// What a field holds, and whether it is a password.
 const HELD: &str = "return ['value' in e ? String(e.value) : '', e.type === 'password'];";
 
@@ -473,7 +502,7 @@ fn keep_typed(call: &Call, typed: &Value) -> Result<(), Failure> {
     confirmed(call, &lost)
 }
 
-fn leaving(call: &Call, session: &mut Session) -> Result<(), Failure> {
+pub fn leaving(call: &Call, session: &mut Session) -> Result<(), Failure> {
     keep_typed(call, &session.evaluate(TYPED).map_err(failed)?)
 }
 

@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 mod browser;
 mod jira;
 mod linear;
+pub mod older;
 mod repo;
 mod terminal;
 mod worktree;
@@ -132,6 +133,14 @@ impl Failure {
             message: message.into(),
             next: Vec::new(),
         }
+    }
+
+    /// As a person is told it.
+    fn told(self) -> String {
+        self.next.iter().fold(self.message, |mut said, step| {
+            let _ = write!(said, "\nNext step: {step}");
+            said
+        })
     }
 
     pub fn argument(message: impl Into<String>) -> Self {
@@ -319,10 +328,7 @@ fn answer(done: Result<Reply, Failure>, json: bool, out: &mut impl Write) -> Res
             writeln!(out, "{envelope:#}").map_err(written)?;
             Err(String::new())
         }
-        Err(failure) => Err(failure.next.iter().fold(failure.message, |mut said, step| {
-            let _ = write!(said, "\nNext step: {step}");
-            said
-        })),
+        Err(failure) => Err(failure.told()),
     }
 }
 

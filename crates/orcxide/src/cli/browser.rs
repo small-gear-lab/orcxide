@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::json;
 
-use super::usage;
+use super::{orca, usage};
 use crate::browser::{SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
@@ -16,22 +16,32 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
     let profile = profile_directory(config.profile.as_deref())?;
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let said = |error: std::io::Error| error.to_string();
-    if let ["open", url] = words[..] {
+    // The last word, where it confirms that something is lost.
+    let (force, words) = match words[..] {
+        ["open" | "stop", .., "--force"] | ["fill", _, _, "--force"] => {
+            (true, &words[..words.len() - 1])
+        }
+        _ => (false, &words[..]),
+    };
+    if let ["open", url] = words {
         // A file of the directory the command is given in may be named without a scheme.
         let file = here.join(url);
         let url = if file.is_file() {
             format!("file://{}", file.display())
         } else {
-            url.to_owned()
+            (*url).to_owned()
         };
-        return session(&profile, config.program.as_deref())?.navigate(&url);
+        let mut session = session(&profile, config.program.as_deref())?;
+        orca::older::leave_page(here, force, &mut session)?;
+        return session.navigate(&url);
     }
     let mut session = Session::connect(&profile)?;
     if words == ["stop"] {
+        orca::older::stop_browser(here, force, &mut session)?;
         return session.call("Browser.close", &json!({})).map(drop);
     }
     session.attach()?;
-    match words[..] {
+    match *words {
         ["snapshot"] => {
             let listed = session.evaluate(SNAPSHOT)?;
             writeln!(out, "{}", listed.as_str().unwrap_or_default()).map_err(said)
@@ -41,6 +51,10 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
             session.wait_for_the_page()
         }
         ["fill", reference, text] => {
+            // One that is no number is refused by what follows.
+            if let Ok(number) = reference.trim_matches(['[', ']']).parse() {
+                orca::older::fill(here, force, &mut session, number, text)?;
+            }
             session.on_element(reference, "e.focus(); if (e.select) e.select()")?;
             session.call("Input.insertText", &json!({ "text": text }))?;
             session.on_element(
