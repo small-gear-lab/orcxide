@@ -840,5 +840,6 @@
   "Actual size": "实际大小",
   "Failed to load file preview": "无法加载文件预览",
   "PDF preview": "PDF预览",
-  "Message": "信息"
+  "Message": "信息",
+  "Fetch": "获取"
 }

@@ -217,6 +217,15 @@ pub fn push(directory: &Path) -> Result<(), Error> {
     }
 }
 
+/// Ask the remote what it has, and forget the branches it no longer has. Nothing of the checkout changes.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn fetch(directory: &Path) -> Result<(), Error> {
+    git::run(directory, &["fetch", "-q", "--prune"]).map(drop)
+}
+
 /// Take what is new on the upstream, when that needs no merge.
 ///
 /// # Errors
@@ -301,6 +310,43 @@ mod tests {
         assert_eq!(found.branches, ["main", "next"]);
         assert_eq!(found.apart, None);
         assert!(switch(&work, "--force", false).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn fetching_learns_what_the_remote_has_and_changes_no_file() {
+        let root = std::env::temp_dir().join(format!("orcxide-fetch-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (other, work) = (root.join("other"), root.join("work"));
+        fs::create_dir_all(&other).expect("directory");
+        let identity = |directory: &Path| {
+            for [name, value] in [
+                ["user.name", "t"],
+                ["user.email", "t@example.com"],
+                ["core.hooksPath", "none"],
+                ["commit.gpgsign", "false"],
+            ] {
+                git::run(directory, &["config", name, value]).expect("config");
+            }
+        };
+        git::run(&other, &["init", "-q", "-b", "main"]).expect("git");
+        identity(&other);
+        fs::write(other.join("a"), "1\n").expect("write");
+        stage_all(&other).expect("stage");
+        commit(&other, "one", false).expect("commit");
+        git::run(&other, &["branch", "gone"]).expect("branch");
+        git::run(&root, &["clone", "-q", "other", "work"]).expect("clone");
+
+        fs::write(other.join("a"), "2\n").expect("write");
+        stage_all(&other).expect("stage");
+        commit(&other, "two", false).expect("commit");
+        git::run(&other, &["branch", "-D", "gone"]).expect("branch");
+        assert_eq!(source(&work).expect("source").apart, Some((0, 0)));
+        fetch(&work).expect("fetch");
+        assert_eq!(source(&work).expect("source").apart, Some((0, 1)));
+        assert_eq!(fs::read_to_string(work.join("a")).expect("read"), "1\n");
+        let known = git::run(&work, &["branch", "-r"]).expect("branches");
+        assert!(!known.contains("gone"), "{known}");
         let _ = fs::remove_dir_all(&root);
     }
 

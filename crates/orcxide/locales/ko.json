@@ -840,5 +840,6 @@
   "Actual size": "실제 크기",
   "Failed to load file preview": "파일 미리보기를 로드하지 못했습니다.",
   "PDF preview": "PDF 미리보기",
-  "Message": "메시지"
+  "Message": "메시지",
+  "Fetch": "가져오기"
 }

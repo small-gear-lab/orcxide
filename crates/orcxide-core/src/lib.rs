@@ -74,8 +74,8 @@ pub use sessions::{
 };
 pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 pub use source::{
-    Source, branch_change, commit, pull, push, source, stage, stage_all, staged_change, switch,
-    unstage,
+    Source, branch_change, commit, fetch, pull, push, source, stage, stage_all, staged_change,
+    switch, unstage,
 };
 pub use ssh::ssh_hosts;
 pub use state::{State, state};

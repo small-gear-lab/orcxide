@@ -839,5 +839,6 @@
   "Actual size": "実際のサイズ",
   "Failed to load file preview": "ファイルプレビューのロードに失敗しました",
   "PDF preview": "PDF プレビュー",
-  "Message": "メッセージ"
+  "Message": "メッセージ",
+  "Fetch": "フェッチ"
 }

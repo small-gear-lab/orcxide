@@ -840,5 +840,6 @@
   "Actual size": "Originalgröße",
   "Failed to load file preview": "Dateivorschau konnte nicht geladen werden",
   "PDF preview": "PDF-Vorschau",
-  "Message": "Nachricht"
+  "Message": "Nachricht",
+  "Fetch": "Fetchen"
 }

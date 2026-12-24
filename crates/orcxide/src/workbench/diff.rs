@@ -20,8 +20,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, pull, push, source,
-    stage, stage_all, switch, unstage,
+    ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, fetch, pull, push,
+    source, stage, stage_all, switch, unstage,
 };
 
 use super::draft::Draft;
@@ -73,6 +73,7 @@ pub(super) enum Act {
     Unstage(String),
     StageAll,
     Commit { amend: bool },
+    Fetch,
     Push,
     Pull,
     Switch { branch: String, new: bool },
@@ -259,6 +260,7 @@ impl Workbench {
                 Act::Unstage(path) => unstage(&directory, &path),
                 Act::StageAll => stage_all(&directory),
                 Act::Commit { amend } => commit(&directory, &message, amend),
+                Act::Fetch => fetch(&directory),
                 Act::Push => push(&directory),
                 Act::Pull => pull(&directory),
                 Act::Switch { branch, new } => switch(&directory, &branch, new),
@@ -410,6 +412,7 @@ impl Workbench {
             ))
             .child(Self::draft_button(Draft::Commit, tr("Draft message"), cx))
             .child(Self::draft_button(Draft::PullRequest, tr("Draft PR"), cx))
+            .child(Self::act_button("fetch", tr("Fetch"), Act::Fetch, cx))
             .child(Self::act_button("pull", tr("Pull"), Act::Pull, cx))
             .child(Self::act_button("push", tr("Push"), Act::Push, cx));
         let conflicts = (!source.conflicts.is_empty())

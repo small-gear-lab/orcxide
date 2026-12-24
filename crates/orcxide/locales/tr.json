@@ -840,5 +840,6 @@
   "Actual size": "Gerçek boyut",
   "Failed to load file preview": "Dosya önizlemesi yüklenemedi",
   "PDF preview": "PDF önizlemesi",
-  "Message": "Mesaj"
+  "Message": "Mesaj",
+  "Fetch": "Getir"
 }

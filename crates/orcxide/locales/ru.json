@@ -840,5 +840,6 @@
   "Actual size": "Реальный размер",
   "Failed to load file preview": "Не удалось загрузить предпросмотр файла",
   "PDF preview": "Предпросмотр PDF",
-  "Message": "Сообщение"
+  "Message": "Сообщение",
+  "Fetch": "Получить изменения"
 }

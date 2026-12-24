@@ -840,5 +840,6 @@
   "Actual size": "Tamaño real",
   "Failed to load file preview": "No se pudo cargar la vista previa del archivo",
   "PDF preview": "Vista previa de PDF",
-  "Message": "Mensaje"
+  "Message": "Mensaje",
+  "Fetch": "Obtener"
 }
