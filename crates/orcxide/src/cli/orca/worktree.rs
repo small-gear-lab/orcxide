@@ -234,6 +234,11 @@ pub fn path_of(
     select(repositories, here, selector).map(|found| found.worktree.path)
 }
 
+/// The directory of the worktree that `selector` names, among those of the user.
+pub fn path_of_user(here: &Path, selector: &str) -> Result<PathBuf, Failure> {
+    path_of(&repositories().map_err(Failure::runtime)?, here, selector)
+}
+
 fn shown(found: &Found) -> Reply {
     let record = found.record();
     let text = record

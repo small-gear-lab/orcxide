@@ -45,11 +45,10 @@ Do not answer a permission question of another agent for the user. `waiting` mea
 ```sh
 orcxide orchestration run-create --objective "Parser"
 orcxide orchestration task-create --spec "Write src/parse.rs and its tests" --json    # its id is task_…
-orcxide terminal create --command claude --json                                        # the worker's terminal, term_N
-orcxide orchestration dispatch --task task_ID --to term_N --inject
+orcxide orchestration worker-start --task task_ID --agent claude          # or codex; --worktree new-child --name N
 orcxide orchestration check --wait                                                     # reports and questions
 orcxide orchestration reply --id msg_ID --body "Use the existing error type"
-orcxide orchestration task-list
+orcxide orchestration worker-list
 ```
 
 `orcxide help orchestration` lists every command. When you are a worker, your task says how to report and to ask.

@@ -126,6 +126,15 @@ pub(super) fn state_of(context: &Context, id: u64) -> Option<String> {
     context.record(id).map(|record| state(&record))
 }
 
+/// Whether the program of the agent has ended, whatever it ended with.
+pub(super) fn has_exited(context: &Context, id: u64) -> bool {
+    let file = context
+        .record(id)
+        .and_then(|r| r["status"].as_str().map(PathBuf::from));
+    file.and_then(|file| fs::read_to_string(file).ok())
+        .is_some_and(|text| text.starts_with("exited"))
+}
+
 /// The name and folder of the agent of a terminal that was started from here.
 pub(super) fn described(context: &Context, id: u64) -> Option<(String, String)> {
     let record = context.record(id)?;

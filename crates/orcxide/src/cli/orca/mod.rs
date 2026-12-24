@@ -17,6 +17,8 @@ mod browser;
 mod jira;
 mod linear;
 pub mod older;
+
+pub use worktree::path_of_user as worktree_path;
 mod repo;
 mod terminal;
 mod worktree;

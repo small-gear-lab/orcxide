@@ -49,6 +49,11 @@ pub fn close_terminal(
         .map_err(super::Failure::told)
 }
 
+/// The lines that a terminal retains.
+pub fn terminal_lines(client: &Client, id: u64) -> Result<Vec<String>, String> {
+    terminal::lines(client, id, false).map_err(super::Failure::told)
+}
+
 /// For `browser fill N TEXT`.
 pub fn fill(
     here: &Path,

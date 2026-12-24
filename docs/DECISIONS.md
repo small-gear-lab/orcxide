@@ -1716,4 +1716,20 @@ Where orcxide differs:
 - `--retry-request` answers what the request answered before; receipts are kept until `reset --all`.
 - Not there: mail to bots and items (`--chat`, `--item`, `--for`, `--file`), other servers (`--on`), `--interrupt`,
   `--delivery`, `--dispatch-capability`, legacy Runs (`--takeover-legacy`), `run-show --removed`, the concise and
-  `--full` pair of outputs, and the automatic `escalation` of a worker that stopped (with the supervised workers, #468).
+  `--full` pair of outputs.
+
+## Supervised workers (#468)
+
+`worker-start` to `worker-list` are Orca's. A worker is an agent in a terminal of the daemon, opened as `agent start`
+opens one, with the preamble and task as its first prompt. Where orcxide differs:
+
+- `worker-stop`, and `worker-release` of a terminal that is still there, are refused without `--force` and say what
+  would be lost; Orca does both at once. A finished worker is still released by itself two minutes after its report,
+  when its agent is idle, unless it is kept open: that is what was asked of it by not passing `--keep-open`, and the
+  last 2000 lines of its terminal are kept for `worker-read`. Only a terminal that `worker-start` opened is ever closed.
+- The daemon looks every 2 seconds for workers whose program has ended or whose terminal is gone, and mails their
+  coordinator an `escalation` with `stopReason` `exited` or `lost`.
+- There are no chat workers: `worker-read` reads terminals, not transcripts.
+- `--timeout-ms` is accepted and does nothing: a start does not wait to see the agent take its task.
+- Not there: `--on`, `--setup`, `--item`, `--for`, `worker-read --cursor`, `worker-list --include-remote`, `approve`
+  and `deny` (#470). `--model` is for Claude Code and Codex only.

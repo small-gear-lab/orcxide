@@ -1,0 +1,763 @@
+//! `worker-start` to `worker-list`: agents that orcxide starts for a task, and ends.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
+//! `src/cli/specs/orchestration-worker-specs.ts`, `src/cli/orchestration/workers/`,
+//! `db/worker-terminal/worker-terminal-auto-release.ts` and `db/worker-dispatch/`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use orcxide_core::AGENTS;
+use serde_json::{Value, json};
+
+use super::preamble::preamble;
+use super::state::{Dispatch, Message, State, Worker};
+use super::world::{Launching, World};
+use super::{Call, Failure, Reply, confirmed, dispatch, runs, tasks};
+
+/// What the worker is called in its own brief: every terminal of orcxide has its handle there.
+const OWN_HANDLE: &str = "\"$ORCXIDE_TERMINAL_HANDLE\"";
+/// How much of the output of a released worker is kept.
+const KEPT_LINES: u64 = 2000;
+
+const TERMINAL_STATES: [&str; 6] = [
+    "active",
+    "reclaimable",
+    "retained",
+    "release_pending",
+    "release_unknown",
+    "released",
+];
+
+pub fn seconds() -> i64 {
+    jiff::Timestamp::now().as_second()
+}
+
+fn no_dispatch(id: &str) -> Failure {
+    Failure::new(
+        "dispatch_not_found",
+        format!("Dispatch {id} was not found."),
+    )
+}
+
+fn found<'a>(state: &'a State, id: &str) -> Result<&'a Dispatch, Failure> {
+    state.dispatch(id).ok_or_else(|| no_dispatch(id))
+}
+
+fn terminal_of(handle: &str) -> Option<u64> {
+    handle.strip_prefix("term_").and_then(|n| n.parse().ok())
+}
+
+/// The terminal that the worker's start opened and that is still there.
+fn own_terminal(world: &World, dispatch: &Dispatch) -> Option<u64> {
+    let worker = dispatch.worker.as_ref()?;
+    if !worker.own_terminal || worker.released || dispatch.daemon != world.terminals.daemon() {
+        return None;
+    }
+    terminal_of(&dispatch.assignee_handle).filter(|&id| world.terminals.alive(id))
+}
+
+/// How the terminal of a worker is accounted for.
+fn terminal_state(dispatch: &Dispatch) -> &'static str {
+    match &dispatch.worker {
+        None => "retained",
+        Some(worker) if worker.released => "released",
+        Some(_) if dispatch.is_active() => "active",
+        Some(worker) if worker.keep_open || !worker.own_terminal => "retained",
+        Some(_) => "reclaimable",
+    }
+}
+
+fn shown(dispatch: &Dispatch) -> Value {
+    let worker = dispatch.worker.as_ref();
+    json!({
+        "dispatchId": dispatch.id,
+        "taskId": dispatch.task_id,
+        "runId": dispatch.run_id,
+        "status": dispatch.status,
+        "state": worker.map_or("unsupervised", |w| w.state.as_str()),
+        "terminal": dispatch.assignee_handle,
+        "terminalState": terminal_state(dispatch),
+        "agent": worker.map(|w| &w.agent),
+        "worktree": worker.map(|w| &w.directory),
+        "keepOpen": worker.is_some_and(|w| w.keep_open),
+        "autoReleaseAt": worker
+            .and_then(|w| w.release_at)
+            .and_then(|at| jiff::Timestamp::from_second(at).ok())
+            .map(|at| at.to_string()),
+        "lastFailure": dispatch.last_failure,
+    })
+}
+
+fn line(dispatch: &Dispatch) -> String {
+    let worker = dispatch.worker.as_ref();
+    format!(
+        "{}  {}  [{}]  {}  terminal {}",
+        dispatch.id,
+        dispatch.task_id,
+        worker.map_or("unsupervised", |w| w.state.as_str()),
+        dispatch.assignee_handle,
+        terminal_state(dispatch)
+    )
+}
+
+fn worker_reply(dispatch: &Dispatch) -> Reply {
+    Reply {
+        result: json!({"worker": shown(dispatch)}),
+        text: line(dispatch),
+    }
+}
+
+/// The folder where the worker is to work.
+fn placed(call: &Call) -> Result<PathBuf, Failure> {
+    let wanted = call.optional("worktree").unwrap_or("current");
+    let creating = ["new-child", "new-top-level"].contains(&wanted);
+    let only_new = ["name", "repo", "base-branch", "display-name", "comment"];
+    if !creating && let Some(flag) = only_new.into_iter().find(|flag| call.has(flag)) {
+        return Err(Failure::argument(format!(
+            "--{flag} is only for --worktree new-child or new-top-level."
+        )));
+    }
+    match wanted {
+        "current" => Ok(call.here.to_path_buf()),
+        _ if creating => created(call),
+        selector => super::super::orca::worktree_path(call.here, selector),
+    }
+}
+
+/// Make a worktree for the worker, as `worktree create` does.
+fn created(call: &Call) -> Result<PathBuf, Failure> {
+    let name = call
+        .optional("name")
+        .map_or_else(|| format!("worker-{}", seconds()), str::to_owned);
+    let mut words = vec!["worktree", "create", "--name", &name, "--json"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for flag in ["repo", "base-branch", "comment"] {
+        if let Some(value) = call.optional(flag) {
+            words.push(format!("--{flag}={value}"));
+        }
+    }
+    let mut out = Vec::new();
+    let done = crate::cli::run(&words, call.here, &mut out);
+    let answer: Value = serde_json::from_slice(&out).unwrap_or_default();
+    if let Err(error) = done {
+        return Err(refused(&answer, error));
+    }
+    answer["result"]["worktree"]["path"]
+        .as_str()
+        .map(PathBuf::from)
+        .ok_or_else(|| Failure::runtime("The new worktree has no path."))
+}
+
+/// Why `worktree create` refused, out of what it told as JSON.
+fn refused(answer: &Value, error: String) -> Failure {
+    let told = &answer["error"];
+    let message = told["message"].as_str().map_or(error, str::to_owned);
+    let code = if told["code"] == "invalid_argument" {
+        "invalid_argument"
+    } else {
+        "runtime_error"
+    };
+    let steps = told["data"]["nextSteps"].as_array();
+    steps
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .fold(Failure::new(code, message), Failure::next)
+}
+
+/// What `worker-start` was asked, once it is checked.
+struct Start {
+    agent: Option<String>,
+    terminal: Option<String>,
+    arguments: Vec<String>,
+}
+
+fn checked(call: &Call) -> Result<Start, Failure> {
+    let task_flags = ["task", "spec", "spec-file"];
+    if task_flags.into_iter().filter(|flag| call.has(flag)).count() != 1 {
+        return Err(Failure::argument(
+            "Pass exactly one of --task, --spec or --spec-file.",
+        ));
+    }
+    let agent = call.optional("agent").map(str::to_owned);
+    let terminal = call.optional("terminal").map(str::to_owned);
+    if agent.is_some() == terminal.is_some() && !call.has("retry-of") {
+        return Err(Failure::argument(
+            "Pass --agent <agent> or --terminal <handle>.",
+        ));
+    }
+    if call.has("effort") && !call.has("model") {
+        return Err(Failure::argument("--effort requires --model."));
+    }
+    if terminal.is_some() && call.has("model") {
+        return Err(Failure::argument(
+            "--model cannot be combined with --terminal.",
+        ));
+    }
+    if call.has("retry-of") && !call.has("task") {
+        return Err(Failure::argument(
+            "--retry-of needs --task naming the failed Task.",
+        ));
+    }
+    let mut arguments = Vec::new();
+    if let Some(model) = call.optional("model") {
+        arguments.extend(model_arguments(
+            agent.as_deref().unwrap_or_default(),
+            model,
+            call.optional("effort"),
+        )?);
+    }
+    Ok(Start {
+        agent,
+        terminal,
+        arguments,
+    })
+}
+
+/// How the model and effort are given to the agent on its command line.
+fn model_arguments(agent: &str, model: &str, effort: Option<&str>) -> Result<Vec<String>, Failure> {
+    let mut arguments = vec!["--model".to_owned(), model.to_owned()];
+    match (agent, effort) {
+        ("claude", Some(effort)) => arguments.extend(["--effort".to_owned(), effort.to_owned()]),
+        ("codex", Some(effort)) => arguments.extend([
+            "-c".to_owned(),
+            format!("model_reasoning_effort=\"{effort}\""),
+        ]),
+        ("claude" | "codex", None) => {}
+        _ => {
+            return Err(Failure::argument(
+                "--model is supported for claude and codex; other agents launch with the model of their own config.",
+            ));
+        }
+    }
+    Ok(arguments)
+}
+
+/// The Run of the coordinator; with `--spec` and none bound, a new one.
+fn run_for(world: &World, state: &mut State, call: &Call, from: &str) -> Result<String, Failure> {
+    match runs::chosen(world, state, call) {
+        Err(failure) if failure.code == "run_required" && !call.has("task") => {
+            let title = call
+                .optional("task-title")
+                .or_else(|| call.optional("spec"))
+                .unwrap_or("Worker");
+            let objective: String = title.chars().take(80).collect();
+            let daemon = world.terminals.daemon();
+            Ok(runs::create_run(state, &objective, from, &daemon).id)
+        }
+        chosen => chosen,
+    }
+}
+
+/// Open the retried task again, and say what the start takes over from the attempt before.
+fn retried(state: &mut State, call: &Call, task: &str) -> Result<Option<Worker>, Failure> {
+    let Some(before) = call.optional("retry-of") else {
+        return Ok(None);
+    };
+    let before = found(state, before)?;
+    if before.task_id != task || before.is_active() || before.status == "completed" {
+        return Err(Failure::argument(format!(
+            "--retry-of needs the failed Dispatch of Task {task}."
+        )));
+    }
+    let worker = before.worker.clone();
+    if before.status == "circuit_broken" {
+        return Err(Failure::new(
+            "task_not_startable",
+            format!("Task {task} has failed too often; make a new Task."),
+        ));
+    }
+    state.set_task(task, "ready", None);
+    Ok(worker)
+}
+
+/// What `--agent` calls the agent that is shown as `name`.
+fn agent_id(name: &str) -> String {
+    let known = AGENTS.iter().find(|agent| agent.name == name);
+    known.map_or(name, |agent| agent.id).to_owned()
+}
+
+/// Take the task for a worker whose terminal is yet to come.
+fn claim(
+    world: &World,
+    call: &Call,
+    start: &Start,
+    directory: &std::path::Path,
+) -> Result<(Dispatch, String), Failure> {
+    let from = world.caller(call, "from")?;
+    let daemon = world.terminals.daemon();
+    world.change(|state| {
+        let (task, before) = if let Some(id) = call.optional("task") {
+            let before = retried(state, call, id)?;
+            (
+                state.task(id).ok_or_else(|| tasks::no_task(id))?.clone(),
+                before,
+            )
+        } else {
+            let run = run_for(world, state, call, &from)?;
+            (tasks::create_task(state, call, &run)?, None)
+        };
+        // The agent and folder of a terminal that is taken over.
+        let there = start
+            .terminal
+            .as_deref()
+            .and_then(terminal_of)
+            .and_then(|id| world.terminals.agent(id));
+        let agent = start
+            .agent
+            .clone()
+            .or_else(|| there.as_ref().map(|(name, _)| agent_id(name)))
+            .or_else(|| before.as_ref().map(|w| w.agent.clone()))
+            .unwrap_or_default();
+        let to = start
+            .terminal
+            .clone()
+            .unwrap_or_else(|| "starting".to_owned());
+        let made = dispatch::create_dispatch(state, &task.id, &to, Some(&from), &daemon)?;
+        let elsewhere = there
+            .map(|(_, folder)| folder)
+            .or_else(|| before.map(|w| w.directory))
+            .filter(|_| !call.has("worktree"));
+        let worker = Worker {
+            state: "starting".to_owned(),
+            agent,
+            directory: elsewhere.unwrap_or_else(|| directory.to_string_lossy().into_owned()),
+            own_terminal: start.terminal.is_none(),
+            keep_open: call.has("keep-open"),
+            ..Worker::default()
+        };
+        let bot = world.environment.bot.clone();
+        for found in state.dispatches.iter_mut().filter(|d| d.id == made.id) {
+            found.worker = Some(worker.clone());
+            found.creator = Some(from.clone());
+            found.bot.clone_from(&bot);
+        }
+        // Reusing a settled worker's terminal cancels its release.
+        if start.terminal.is_some() {
+            for old in state
+                .dispatches
+                .iter_mut()
+                .filter(|d| d.assignee_handle == to && d.id != made.id)
+            {
+                if let Some(worker) = &mut old.worker {
+                    worker.release_at = None;
+                    worker.own_terminal = false;
+                }
+            }
+        }
+        let dispatch = found(state, &made.id)?.clone();
+        Ok((dispatch, task.spec))
+    })
+}
+
+pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let request = call.optional("retry-request");
+    if let Some(request) = request
+        && let Some((_, result, text)) = world.read()?.receipts.get(request)
+    {
+        return Ok(Reply {
+            result: result.clone(),
+            text: text.clone(),
+        });
+    }
+    let start = checked(call)?;
+    let directory = if start.terminal.is_some() && !call.has("worktree") {
+        call.here.to_path_buf()
+    } else {
+        placed(call)?
+    };
+    let (claimed, spec) = claim(world, call, &start, &directory)?;
+    let worker = claimed.worker.clone().unwrap_or_default();
+    let started = match &start.terminal {
+        Some(handle) => terminal_of(handle)
+            .ok_or_else(|| format!("{handle} is not the handle of a terminal"))
+            .and_then(|id| {
+                let brief = preamble(&claimed.task_id, &claimed.id, handle, &spec);
+                world.terminals.enter(id, &brief).map(|()| id)
+            }),
+        None => world.terminals.start(&Launching {
+            agent: worker.agent.clone(),
+            directory: PathBuf::from(&worker.directory),
+            arguments: start.arguments.clone(),
+            prompt: preamble(&claimed.task_id, &claimed.id, OWN_HANDLE, &spec),
+        }),
+    };
+    let dispatch = world.change(|state| {
+        if let Err(error) = &started {
+            state.fail_dispatch(&claimed.id, error);
+        }
+        for found in state.dispatches.iter_mut().filter(|d| d.id == claimed.id) {
+            if let Ok(id) = started {
+                found.assignee_handle = format!("term_{id}");
+            }
+            if let Some(worker) = &mut found.worker {
+                let now = if started.is_ok() { "ready" } else { "failed" };
+                // A worker can have reported before this is written.
+                if worker.state == "starting" {
+                    now.clone_into(&mut worker.state);
+                }
+            }
+        }
+        Ok(found(state, &claimed.id)?.clone())
+    })?;
+    if let Err(error) = started {
+        return Err(Failure::new("worker_start_failed", error).next(format!(
+            "Retry with --task {} --retry-of {}.",
+            dispatch.task_id, dispatch.id
+        )));
+    }
+    let reply = Reply {
+        result: json!({"runId": dispatch.run_id, "taskId": dispatch.task_id, "dispatchId": dispatch.id,
+            "worker": shown(&dispatch)}),
+        text: format!(
+            "Started {} for {} in {} [ready]",
+            dispatch.id, dispatch.task_id, dispatch.assignee_handle
+        ),
+    };
+    if let Some(request) = request {
+        world.change(|state| {
+            let receipt = (
+                "worker-start".to_owned(),
+                reply.result.clone(),
+                reply.text.clone(),
+            );
+            state.receipts.insert(request.to_owned(), receipt);
+            Ok(())
+        })?;
+    }
+    Ok(reply)
+}
+
+pub fn show(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let state = world.read()?;
+    let dispatch = found(&state, call.required("dispatch")?)?;
+    let mut reply = worker_reply(dispatch);
+    let agent = terminal_of(&dispatch.assignee_handle)
+        .filter(|_| dispatch.daemon == world.terminals.daemon())
+        .and_then(|id| world.terminals.state(id));
+    reply.result["observation"] = json!({
+        "agentState": agent,
+        "agentWait": (agent.as_deref() == Some("waiting")).then_some("hook"),
+    });
+    if let Some(agent) = agent {
+        reply.text = format!("{}  agent {agent}", reply.text);
+    }
+    Ok(reply)
+}
+
+pub fn read(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let source = call.optional("source").unwrap_or("auto");
+    if !["auto", "terminal"].contains(&source) {
+        return Err(Failure::argument(
+            "--source auto or terminal: orcxide does not read the transcripts of workers yet.",
+        ));
+    }
+    let limit = call.positive("limit")?.unwrap_or(120);
+    let state = world.read()?;
+    let dispatch = found(&state, call.required("dispatch")?)?;
+    let kept = dispatch.worker.as_ref().and_then(|w| w.output.as_deref());
+    let output = if let Some(kept) = kept {
+        let lines: Vec<&str> = kept.lines().collect();
+        let skip = lines
+            .len()
+            .saturating_sub(usize::try_from(limit).unwrap_or(usize::MAX));
+        lines[skip..].join("\n")
+    } else {
+        terminal_of(&dispatch.assignee_handle)
+            .filter(|_| dispatch.daemon == world.terminals.daemon())
+            .ok_or_else(|| Failure::new("source_unavailable", "Its output is no longer available."))
+            .and_then(|id| world.terminals.read(id, limit).map_err(Failure::runtime))?
+    };
+    Ok(Reply {
+        result: json!({"dispatchId": dispatch.id, "source": "terminal", "output": output}),
+        text: output,
+    })
+}
+
+/// The Dispatch and those that its terminal started, and theirs.
+fn with_helpers(state: &State, id: &str) -> Vec<Dispatch> {
+    let mut found: Vec<Dispatch> = state.dispatch(id).cloned().into_iter().collect();
+    let mut seen: BTreeSet<String> = found.iter().map(|d| d.id.clone()).collect();
+    let mut at = 0;
+    while at < found.len() {
+        let (handle, daemon) = (found[at].assignee_handle.clone(), found[at].daemon.clone());
+        let helpers = state.dispatches.iter().filter(|d| {
+            d.is_active() && d.daemon == daemon && d.creator.as_deref() == Some(handle.as_str())
+        });
+        for helper in helpers {
+            if seen.insert(helper.id.clone()) {
+                found.push(helper.clone());
+            }
+        }
+        at += 1;
+    }
+    found
+}
+
+/// Fence a Dispatch: its worker can no longer report, and the task can be handed out again.
+fn fence(state: &mut State, id: &str, how: &str, released: bool) {
+    state.fail_dispatch(id, how);
+    for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
+        if let Some(worker) = &mut found.worker {
+            how.clone_into(&mut worker.state);
+            worker.released |= released;
+            worker.release_at = None;
+        }
+    }
+}
+
+pub fn stop(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let id = call.required("dispatch")?;
+    let state = world.read()?;
+    let target = found(&state, id)?;
+    if !target.is_active() {
+        return Ok(worker_reply(target));
+    }
+    let all = with_helpers(&state, id);
+    let running: Vec<(String, u64)> = all
+        .iter()
+        .filter(|d| d.id == id || !d.worker.as_ref().is_some_and(|w| w.keep_open))
+        .filter_map(|d| Some((d.id.clone(), own_terminal(world, d)?)))
+        .collect();
+    if !running.is_empty() {
+        let lost: Vec<String> = running
+            .iter()
+            .map(|(dispatch, id)| format!("term_{id} (the worker of {dispatch})"))
+            .collect();
+        confirmed(
+            call,
+            &format!(
+                "what runs in {}: the conversation on screen and any work it has not reported. Files stay.",
+                lost.join(", ")
+            ),
+        )?;
+    }
+    let mut outputs = Vec::new();
+    let mut closed = Vec::new();
+    for (dispatch, terminal) in &running {
+        outputs.push((
+            dispatch.clone(),
+            world.terminals.read(*terminal, KEPT_LINES).ok(),
+        ));
+        match world.terminals.close(*terminal) {
+            Ok(()) => closed.push(dispatch.clone()),
+            Err(error) => return Err(Failure::new("stop_unknown", error)),
+        }
+    }
+    let dispatch = world.change(|state| {
+        for helper in &all {
+            fence(state, &helper.id, "stopped", closed.contains(&helper.id));
+        }
+        keep_output(state, outputs);
+        Ok(found(state, id)?.clone())
+    })?;
+    let mut reply = worker_reply(&dispatch);
+    let helpers: Vec<&str> = all.iter().skip(1).map(|d| d.id.as_str()).collect();
+    reply.result["helpers"] = json!(helpers);
+    reply.result["processAction"] = json!(if closed.is_empty() {
+        "none"
+    } else {
+        "closed_agent_terminal"
+    });
+    Ok(reply)
+}
+
+fn keep_output(state: &mut State, outputs: Vec<(String, Option<String>)>) {
+    for (id, output) in outputs {
+        for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
+            if let Some(worker) = &mut found.worker {
+                worker.output.clone_from(&output);
+            }
+        }
+    }
+}
+
+pub fn abandon(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let id = call.required("dispatch")?;
+    world.mutate(call, "worker-abandon", |state| {
+        if found(state, id)?.is_active() {
+            fence(state, id, "abandoned", false);
+        }
+        Ok(worker_reply(found(state, id)?))
+    })
+}
+
+/// Close the terminal of a settled worker, keeping what it showed.
+fn release_now(world: &World, id: &str, terminal: u64) -> Result<(), Failure> {
+    let output = world.terminals.read(terminal, KEPT_LINES).ok();
+    world
+        .terminals
+        .close(terminal)
+        .map_err(|error| Failure::new("release_unknown", error))?;
+    world.change(|state| {
+        for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
+            if let Some(worker) = &mut found.worker {
+                worker.released = true;
+                worker.keep_open = false;
+                worker.release_at = None;
+                worker.output.clone_from(&output);
+            }
+        }
+        Ok(())
+    })
+}
+
+pub fn release(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let id = call.required("dispatch")?;
+    let state = world.read()?;
+    let target = found(&state, id)?;
+    if target.is_active() {
+        return Err(Failure::new(
+            "dispatch_active",
+            format!("Dispatch {id} is not settled."),
+        )
+        .next(format!("Wait for its worker_done, or run `orcxide orchestration worker-stop --dispatch {id}`.")));
+    }
+    let already = target.worker.as_ref().is_some_and(|w| w.released);
+    let outcome = if already {
+        "already_released"
+    } else if let Some(terminal) = own_terminal(world, target) {
+        confirmed(
+            call,
+            &format!(
+                "what runs in term_{terminal}: its conversation on screen. The last {KEPT_LINES} lines stay for worker-read."
+            ),
+        )?;
+        release_now(world, id, terminal)?;
+        "released"
+    } else {
+        "retained"
+    };
+    let state = world.read()?;
+    let mut reply = worker_reply(found(&state, id)?);
+    reply.result["release"] = json!(outcome);
+    reply.text = format!("{id}: {outcome}");
+    Ok(reply)
+}
+
+pub fn keep_open(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let id = call.required("dispatch")?;
+    world.mutate(call, "worker-keep-open", |state| {
+        found(state, id)?;
+        for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
+            if let Some(worker) = &mut found.worker {
+                worker.keep_open = true;
+                worker.release_at = None;
+            }
+        }
+        Ok(worker_reply(found(state, id)?))
+    })
+}
+
+pub fn list(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let wanted = call.optional("terminal-state");
+    if wanted.is_some_and(|wanted| !TERMINAL_STATES.contains(&wanted)) {
+        return Err(Failure::argument(format!(
+            "Invalid --terminal-state. Valid values: {}.",
+            TERMINAL_STATES.join(", ")
+        )));
+    }
+    let limit = call.positive("limit")?.map_or(100, |n| n.min(100));
+    let limit = usize::try_from(limit).unwrap_or(100);
+    let state = world.read()?;
+    let run = runs::chosen(world, &state, call).ok();
+    if run.is_none() && call.has("run") {
+        return Err(runs::no_run(call.optional("run").unwrap_or_default()));
+    }
+    let mut rows = state.dispatches.iter().rev().peekable();
+    if let Some(cursor) = call.optional("cursor") {
+        while rows.next_if(|d| d.id != cursor).is_some() {}
+        rows.next()
+            .ok_or_else(|| Failure::argument("Invalid --cursor"))?;
+    }
+    let mut rows = rows
+        .filter(|d| run.as_deref().is_none_or(|run| run == d.run_id))
+        .filter(|d| wanted.is_none_or(|wanted| wanted == terminal_state(d)))
+        .peekable();
+    let page: Vec<&Dispatch> = rows.by_ref().take(limit).collect();
+    let next = rows.peek().and_then(|_| page.last()).map(|d| d.id.clone());
+    let mut text = if page.is_empty() {
+        "No workers.".to_owned()
+    } else {
+        page.iter().map(|d| line(d)).collect::<Vec<_>>().join("\n")
+    };
+    if let Some(next) = &next {
+        text = format!("{text}\nMore: --cursor {next}");
+    }
+    Ok(Reply {
+        result: json!({"workers": page.iter().map(|d| shown(d)).collect::<Vec<_>>(), "nextCursor": next,
+            "scope": {"run": run}}),
+        text,
+    })
+}
+
+/// A worker whose process is gone without a report: the coordinator is told.
+fn lost(state: &mut State, id: &str, reason: &str) {
+    let Some(dispatch) = state.dispatch(id).filter(|d| d.is_active()).cloned() else {
+        return;
+    };
+    fence(state, id, "failed", false);
+    state.post(Message {
+        run_id: Some(dispatch.run_id.clone()),
+        from_handle: dispatch.address(),
+        to_handle: format!("run:{}", dispatch.run_id),
+        subject: "Worker stopped without worker_done".to_owned(),
+        body: format!(
+            "The worker of task {} stopped without reporting ({reason}).",
+            dispatch.task_id
+        ),
+        kind: "escalation".to_owned(),
+        priority: "high".to_owned(),
+        payload: Some(
+            json!({"taskId": dispatch.task_id, "dispatchId": dispatch.id, "stopReason": reason})
+                .to_string(),
+        ),
+        ..Message::default()
+    });
+}
+
+/// What the daemon does now and then: report the workers that stopped, and release those that are done.
+pub fn tend(world: &World) -> Result<(), Failure> {
+    let daemon = world.terminals.daemon();
+    let state = world.read()?;
+    let mut gone = Vec::new();
+    let mut due = Vec::new();
+    for dispatch in &state.dispatches {
+        let Some(worker) = &dispatch.worker else {
+            continue;
+        };
+        let Some(id) = terminal_of(&dispatch.assignee_handle) else {
+            continue;
+        };
+        if dispatch.is_active() && worker.state == "ready" {
+            if dispatch.daemon != daemon || !world.terminals.alive(id) {
+                gone.push((dispatch.id.clone(), "lost"));
+            } else if world.terminals.exited(id) {
+                gone.push((dispatch.id.clone(), "exited"));
+            }
+        } else if !dispatch.is_active()
+            && !worker.keep_open
+            && worker.release_at.is_some_and(|at| at <= seconds())
+            && world.terminals.state(id).as_deref() == Some("done")
+            && let Some(terminal) = own_terminal(world, dispatch)
+        {
+            due.push((dispatch.id.clone(), terminal));
+        }
+    }
+    if !gone.is_empty() {
+        world.change(|state| {
+            for (id, reason) in &gone {
+                lost(state, id, reason);
+            }
+            Ok(())
+        })?;
+    }
+    for (id, terminal) in due {
+        release_now(world, &id, terminal)?;
+    }
+    Ok(())
+}

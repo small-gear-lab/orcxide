@@ -17,6 +17,7 @@ mod preamble;
 mod runs;
 mod state;
 mod tasks;
+mod workers;
 mod world;
 
 #[cfg(test)]
@@ -32,12 +33,13 @@ macro_rules! real {
 /// How often the daemon looks for a recipient that has become idle.
 const WAKE_EVERY: Duration = Duration::from_secs(2);
 
-/// What a thread of the daemon does: tell idle agents of their mail.
+/// What a thread of the daemon does: tell idle agents of their mail, report the workers that stopped and release
+/// those that are done.
 pub fn wake_idle() {
     loop {
         thread::sleep(WAKE_EVERY);
         if let Ok(world) = World::of_user()
-            && let Err(failure) = world.wake()
+            && let Err(failure) = workers::tend(&world).and_then(|()| world.wake())
         {
             eprintln!("orcxide: orchestration: {}", failure.message);
         }
@@ -77,6 +79,13 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
 pub fn flag_help(flag: &str) -> Option<&'static str> {
     Some(match flag {
         "all" => "--all                  Everything (reset), or recent messages (check)",
+        "agent" => "--agent <agent>        Agent of the worker, as claude or codex",
+        "keep-open" => "--keep-open            Keep the worker open after it finishes",
+        "model" => "--model <id>           Model of the worker",
+        "effort" => "--effort <level>       Reasoning effort; needs --model",
+        "worktree" => "--worktree <where>     current, a selector, new-child or new-top-level",
+        "retry-of" => "--retry-of <id>        The failed Dispatch that is tried again",
+        "dispatch" => "--dispatch <id>        The Dispatch",
         "body" => "--body <text>          Message body",
         "body-file" => "--body-file <path|->   Read the body from a file or stdin",
         "brief" => "--brief                Cap each spec at 160 characters",
@@ -282,6 +291,87 @@ pub const SPECS: &[Spec] = &[
         usage: "orchestration gate-list [--task <task_id>] [--status <status>] [--run <run_id>] [--from <handle>] [--json]",
         flags: "task status run from",
         run: real!(tasks::gate_list),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-start",
+        summary: "Start one supervised worker",
+        usage: "orchestration worker-start (--task <task_id> | --spec <text> | --spec-file <path|->) (--agent <agent> | --terminal <handle>) [--keep-open] [--worktree <current|selector|new-child|new-top-level>] [--task-title <text>] [--deps <json_array>] [--parent <task_id>] [--model <id>] [--effort <level>] [--name <name>] [--repo <selector>] [--base-branch <ref>] [--display-name <text>] [--comment <text>] [--retry-of <dispatch_id>] [--timeout-ms <n>] [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "task spec spec-file keep-open task-title display-name deps parent worktree name repo base-branch comment agent model effort terminal retry-of timeout-ms run from retry-request",
+        switches: "keep-open",
+        notes: &[
+            "With --spec and no bound Run, a coordinator gets a new Run bound to it, named after the Task title.",
+            "--model is supported for claude and codex; --effort requires --model; neither combines with --terminal.",
+            "Finished workers close on their own unless started with --keep-open.",
+        ],
+        run: real!(workers::start),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-show",
+        summary: "Inspect one supervised worker Dispatch",
+        usage: "orchestration worker-show --dispatch <dispatch_id> [--json]",
+        flags: "dispatch",
+        run: real!(workers::show),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-read",
+        summary: "Read bounded output from one supervised worker",
+        usage: "orchestration worker-read --dispatch <dispatch_id> [--source <auto|terminal>] [--limit <n>] [--json]",
+        flags: "dispatch source limit",
+        notes: &["Output stays readable after the terminal is released."],
+        run: real!(workers::read),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-stop",
+        summary: "Fence one Dispatch and stop its supervised agent terminal and its helpers",
+        usage: "orchestration worker-stop --dispatch <dispatch_id> [--force] [--retry-request <id>] [--json]",
+        flags: "dispatch force retry-request",
+        switches: "force",
+        notes: &[
+            "What runs in its terminal is stopped, so it is refused without --force, which says what would be lost.",
+            "A worker attached with --terminal is fenced and its terminal stays open.",
+        ],
+        run: real!(workers::stop),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-abandon",
+        summary: "Fence a worker without claiming its process stopped",
+        usage: "orchestration worker-abandon --dispatch <dispatch_id> [--retry-request <id>] [--json]",
+        flags: "dispatch retry-request",
+        run: real!(workers::abandon),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-release",
+        summary: "Release the terminal of one settled supervised worker",
+        usage: "orchestration worker-release --dispatch <dispatch_id> [--force] [--retry-request <id>] [--json]",
+        flags: "dispatch force retry-request",
+        switches: "force",
+        notes: &[
+            "The terminal and its conversation are closed, so it is refused without --force. Its last lines stay for worker-read.",
+        ],
+        run: real!(workers::release),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-keep-open",
+        aliases: &["orchestration worker-retain"],
+        summary: "Keep a worker open after it finishes",
+        usage: "orchestration worker-keep-open --dispatch <dispatch_id> [--retry-request <id>] [--json]",
+        flags: "dispatch retry-request",
+        run: real!(workers::keep_open),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration worker-list",
+        summary: "List supervised worker terminal resource accounting",
+        usage: "orchestration worker-list [--run <run_id>] [--terminal-state <active|reclaimable|retained|release_pending|release_unknown|released>] [--cursor <cursor>] [--limit <1-100>] [--json]",
+        flags: "run terminal-state cursor limit",
+        run: real!(workers::list),
         ..SPEC
     },
     Spec {

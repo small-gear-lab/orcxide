@@ -7,15 +7,22 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::world::{Environment, Terminals, World};
+use super::world::{Environment, Launching, Terminals, World};
 use super::*;
 use crate::cli::orca::test_call;
+
+/// The terminal, the added arguments and the prompt of a start.
+type Started = (u64, Vec<String>, String);
 
 /// Terminals that keep what is typed into them.
 #[derive(Clone, Default)]
 pub struct Stand {
     pub typed: Arc<Mutex<BTreeMap<u64, Vec<String>>>>,
     pub states: Arc<Mutex<BTreeMap<u64, String>>>,
+    /// The workers that were started: their terminal and what they were started with.
+    pub started: Arc<Mutex<Vec<Started>>>,
+    pub closed: Arc<Mutex<Vec<u64>>>,
+    pub ended: Arc<Mutex<Vec<u64>>>,
 }
 
 impl Terminals for Stand {
@@ -30,6 +37,34 @@ impl Terminals for Stand {
     fn agent(&self, id: u64) -> Option<(String, String)> {
         self.state(id)
             .map(|_| ("Claude".to_owned(), "/work".to_owned()))
+    }
+
+    fn start(&self, launching: &Launching) -> Result<u64, String> {
+        if launching.agent == "nobody" {
+            return Err("\"nobody\" is not installed".to_owned());
+        }
+        let mut started = self.started.lock().expect("started");
+        let id = 10 + u64::try_from(started.len()).expect("few");
+        started.push((id, launching.arguments.clone(), launching.prompt.clone()));
+        drop(started);
+        Ok(id)
+    }
+
+    fn alive(&self, id: u64) -> bool {
+        !self.closed.lock().expect("closed").contains(&id)
+    }
+
+    fn exited(&self, id: u64) -> bool {
+        self.ended.lock().expect("ended").contains(&id)
+    }
+
+    fn read(&self, id: u64, _limit: u64) -> Result<String, String> {
+        Ok(format!("output of {id}"))
+    }
+
+    fn close(&self, id: u64) -> Result<(), String> {
+        self.closed.lock().expect("closed").push(id);
+        Ok(())
     }
 
     fn enter(&self, id: u64, text: &str) -> Result<(), String> {
@@ -115,6 +150,14 @@ impl Orchestration {
             "reply" => mail::reply(&world, &call),
             "inbox" => mail::inbox(&world, &call),
             "ask" => mail::ask(&world, &call),
+            "worker-start" => workers::start(&world, &call),
+            "worker-show" => workers::show(&world, &call),
+            "worker-read" => workers::read(&world, &call),
+            "worker-stop" => workers::stop(&world, &call),
+            "worker-abandon" => workers::abandon(&world, &call),
+            "worker-release" => workers::release(&world, &call),
+            "worker-keep-open" => workers::keep_open(&world, &call),
+            "worker-list" => workers::list(&world, &call),
             _ => panic!("no test of {command}"),
         };
         done.map(|reply| reply.result)
@@ -373,4 +416,180 @@ fn group_addresses_reach_the_live_dispatches_of_the_run() {
     );
     assert_eq!(o.ok(3, "check", &["--peek"])["count"], 2);
     assert_eq!(o.ok(2, "check", &["--all"])["count"], 1);
+}
+
+/// Report the worker of `dispatch` as done, from its terminal.
+fn report(o: &Orchestration, term: u64, task: &str, dispatch: &str) {
+    let words = [
+        "--type",
+        "worker_done",
+        "--subject",
+        "done",
+        "--body",
+        "did it",
+        "--task-id",
+        task,
+        "--dispatch-id",
+        dispatch,
+        "--outcome",
+        "succeeded",
+    ];
+    o.ok(term, "send", &words);
+}
+
+#[test]
+fn a_worker_is_started_reports_and_is_released_keeping_its_output() {
+    let o = Orchestration::new("worker");
+    let started = o.ok(
+        1,
+        "worker-start",
+        &[
+            "--spec", "parse", "--agent", "claude", "--model", "opus", "--effort", "high",
+        ],
+    );
+    let (task, ctx) = (text(&started["taskId"]), text(&started["dispatchId"]));
+    assert_eq!(started["worker"]["terminal"], "term_10");
+    assert_eq!(o.ok(1, "run-current", &[])["run"]["objective"], "parse");
+    let (_, arguments, prompt) = o.stand.started.lock().expect("started")[0].clone();
+    assert_eq!(arguments, ["--model", "opus", "--effort", "high"]);
+    assert!(prompt.contains("--from \"$ORCXIDE_TERMINAL_HANDLE\"") && prompt.ends_with("parse"));
+    let gate = o.run(1, "gate-create", &["--task", &task, "--question", "?"]);
+    assert_eq!(gate.expect_err("active").code, "task_not_startable");
+    let early = o.run(1, "worker-release", &["--dispatch", &ctx, "--force"]);
+    assert_eq!(early.expect_err("active").code, "dispatch_active");
+
+    report(&o, 10, &task, &ctx);
+    let shown = o.ok(1, "worker-show", &["--dispatch", &ctx]);
+    assert_eq!(shown["worker"]["state"], "succeeded");
+    assert!(shown["worker"]["autoReleaseAt"].is_string());
+    assert_eq!(
+        o.ok(1, "worker-list", &["--terminal-state", "reclaimable"])["workers"][0]["dispatchId"],
+        ctx.as_str()
+    );
+    let refused = o
+        .run(1, "worker-release", &["--dispatch", &ctx])
+        .expect_err("asks");
+    assert!(refused.message.contains("term_10"), "{}", refused.message);
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
+    let released = o.ok(1, "worker-release", &["--dispatch", &ctx, "--force"]);
+    assert_eq!(released["release"], "released");
+    assert_eq!(
+        o.ok(1, "worker-release", &["--dispatch", &ctx])["release"],
+        "already_released"
+    );
+    assert_eq!(
+        o.ok(1, "worker-read", &["--dispatch", &ctx])["output"],
+        "output of 10"
+    );
+    assert!(
+        o.run(
+            1,
+            "worker-read",
+            &["--dispatch", &ctx, "--source", "transcript"]
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn stopping_a_worker_asks_and_takes_its_helpers_with_it() {
+    let o = Orchestration::new("stop");
+    let first = o.ok(1, "worker-start", &["--spec", "lead", "--agent", "claude"]);
+    let ctx = text(&first["dispatchId"]);
+    let helper = o.ok(10, "worker-start", &["--spec", "help", "--agent", "codex"]);
+    let refused = o
+        .run(1, "worker-stop", &["--dispatch", &ctx])
+        .expect_err("asks");
+    assert_eq!(refused.code, "confirmation_required");
+    assert!(refused.message.contains("term_10") && refused.message.contains("term_11"));
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
+    let stopped = o.ok(1, "worker-stop", &["--dispatch", &ctx, "--force"]);
+    assert_eq!(stopped["worker"]["state"], "stopped");
+    assert_eq!(stopped["helpers"][0], helper["dispatchId"]);
+    assert_eq!(*o.stand.closed.lock().expect("closed"), [10, 11]);
+    // The task can be handed out again.
+    let task = text(&first["taskId"]);
+    let again = o.ok(1, "worker-start", &["--task", &task, "--agent", "claude"]);
+    let again = text(&again["dispatchId"]);
+    let abandoned = o.ok(1, "worker-abandon", &["--dispatch", &again]);
+    assert_eq!(abandoned["worker"]["state"], "abandoned");
+    let retry = o.ok(1, "worker-start", &["--task", &task, "--retry-of", &again]);
+    assert_eq!(retry["worker"]["agent"], "claude");
+}
+
+#[test]
+fn a_worker_that_stops_is_told_of_and_a_finished_one_goes_by_itself() {
+    let o = Orchestration::new("tend");
+    let failed = o.run(1, "worker-start", &["--spec", "x", "--agent", "nobody"]);
+    assert_eq!(failed.expect_err("no agent").code, "worker_start_failed");
+    let gone = o.ok(1, "worker-start", &["--spec", "a", "--agent", "claude"]);
+    let done = o.ok(1, "worker-start", &["--spec", "b", "--agent", "claude"]);
+    let kept = o.ok(
+        1,
+        "worker-start",
+        &["--spec", "c", "--agent", "claude", "--keep-open"],
+    );
+    for (term, worker) in [(11, &done), (12, &kept)] {
+        report(
+            &o,
+            term,
+            &text(&worker["taskId"]),
+            &text(&worker["dispatchId"]),
+        );
+        o.stand
+            .states
+            .lock()
+            .expect("states")
+            .insert(term, "done".to_owned());
+    }
+    o.stand.ended.lock().expect("ended").push(10);
+    o.ok(1, "check", &[]);
+    workers::tend(&o.world(1)).expect("tend");
+    let mail = o.ok(1, "check", &[]);
+    assert_eq!(mail["messages"][0]["type"], "escalation");
+    assert_eq!(mail["messages"][0]["payload"]["stopReason"], "exited");
+    assert_eq!(
+        mail["messages"][0]["payload"]["dispatchId"],
+        gone["dispatchId"]
+    );
+    // Not yet: the release waits.
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
+    let world = o.world(1);
+    world
+        .change(|state| {
+            for worker in state
+                .dispatches
+                .iter_mut()
+                .filter_map(|d| d.worker.as_mut())
+            {
+                worker.release_at = worker.release_at.map(|_| 0);
+            }
+            Ok(())
+        })
+        .expect("change");
+    workers::tend(&world).expect("tend");
+    assert_eq!(*o.stand.closed.lock().expect("closed"), [11]);
+}
+
+#[test]
+fn a_terminal_that_is_there_is_given_the_task_and_stays() {
+    let o = Orchestration::new("attached");
+    o.stand
+        .states
+        .lock()
+        .expect("states")
+        .insert(5, "done".to_owned());
+    let words = ["--spec", "x", "--terminal", "term_5"];
+    let worker = o.ok(1, "worker-start", &words);
+    let ctx = text(&worker["dispatchId"]);
+    assert_eq!(worker["worker"]["terminal"], "term_5");
+    assert!(o.stand.started.lock().expect("started").is_empty());
+    // It is not closed, neither by stop nor by release.
+    let stopped = o.ok(1, "worker-stop", &["--dispatch", &ctx]);
+    assert_eq!(stopped["processAction"], "none");
+    assert_eq!(
+        o.ok(1, "worker-release", &["--dispatch", &ctx])["release"],
+        "retained"
+    );
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
 }

@@ -251,7 +251,8 @@ is up to you.
 
 `orcxide orchestration` has Orca's commands: an agent that coordinates creates a Run and its tasks, dispatches them to
 agents in terminals once the tasks they depend on are completed, and gets their reports and questions as mail, which
-it is told of when it is idle. Decision gates block a task until they are resolved. `orcxide help orchestration` lists
+it is told of when it is idle. `worker-start` opens an agent for a task, also in a new worktree; its terminal is closed
+two minutes after it reports unless it is kept open. Decision gates block a task until they are resolved. `orcxide help orchestration` lists
 the commands.
 
 ## GitHub

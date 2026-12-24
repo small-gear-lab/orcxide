@@ -175,7 +175,7 @@ fn attach(client: &Client, id: u64) -> Result<(Session, impl Fn() -> bool), Fail
 }
 
 /// The lines of a terminal, without the empty ones at the end.
-fn lines(client: &Client, id: u64, screen: bool) -> Result<Vec<String>, Failure> {
+pub fn lines(client: &Client, id: u64, screen: bool) -> Result<Vec<String>, Failure> {
     let (session, _ended) = attach(client, id)?;
     let mut lines = if screen {
         let snapshot = session.snapshot();

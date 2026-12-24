@@ -209,6 +209,18 @@ pub fn gate_create(world: &World, call: &Call) -> Result<Reply, Failure> {
     let options = strings(call, "options")?;
     world.mutate(call, "gate-create", |state| {
         let run = state.task(id).ok_or_else(|| no_task(id))?.run_id.clone();
+        if let Some(active) = state
+            .latest_dispatch(id)
+            .filter(|d| d.is_active() && d.worker.is_some())
+        {
+            return Err(Failure::new(
+                "task_not_startable",
+                format!(
+                    "Task {id} cannot open a gate while supervised Dispatch {} is active; stop or settle its worker first.",
+                    active.id
+                ),
+            ));
+        }
         let gate = Gate {
             id: generated_id("gate"),
             run_id: run,

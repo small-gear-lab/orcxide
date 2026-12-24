@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::super::agent::Context;
 use super::super::automation::store;
+use super::super::orca::older;
 use super::state::{Dispatch, Message, Seen, State};
 use super::{Call, Failure, Reply};
 use crate::automations::Store;
@@ -25,8 +26,27 @@ pub trait Terminals {
     fn state(&self, id: u64) -> Option<String>;
     /// The name and folder of the agent of such a terminal.
     fn agent(&self, id: u64) -> Option<(String, String)>;
+    /// Open a terminal with an agent that is given a prompt.
+    fn start(&self, launching: &Launching) -> Result<u64, String>;
+    /// Whether the terminal is there.
+    fn alive(&self, id: u64) -> bool;
+    /// Whether the program of its agent has ended.
+    fn exited(&self, id: u64) -> bool;
+    /// The last lines of a terminal.
+    fn read(&self, id: u64, limit: u64) -> Result<String, String>;
+    /// Close a terminal, which stops what runs in it.
+    fn close(&self, id: u64) -> Result<(), String>;
     /// Put a text into the input of a terminal and enter it.
     fn enter(&self, id: u64, text: &str) -> Result<(), String>;
+}
+
+/// The agent that `worker-start` opens.
+pub struct Launching {
+    pub agent: String,
+    pub directory: PathBuf,
+    /// What is added to its command line.
+    pub arguments: Vec<String>,
+    pub prompt: String,
 }
 
 struct Daemon;
@@ -47,6 +67,50 @@ impl Terminals for Daemon {
 
     fn agent(&self, id: u64) -> Option<(String, String)> {
         super::super::agent::described(&Context::of_user().ok()?, id)
+    }
+
+    fn start(&self, launching: &Launching) -> Result<u64, String> {
+        let mut words = vec![launching.agent.as_str()];
+        if !launching.arguments.is_empty() {
+            words.push("--");
+            words.extend(launching.arguments.iter().map(String::as_str));
+        }
+        let mut out = Vec::new();
+        let prompt = launching.prompt.clone();
+        super::super::agent::start_in(
+            &Context::of_user()?,
+            &launching.directory,
+            &words,
+            |launch| {
+                launch.prompt = Some(prompt);
+                Ok(())
+            },
+            &mut out,
+        )?;
+        String::from_utf8_lossy(&out)
+            .trim()
+            .parse()
+            .map_err(|_| "the terminal has no number".to_owned())
+    }
+
+    fn alive(&self, id: u64) -> bool {
+        Backend::daemon().is_ok_and(|client| client.sessions().is_ok_and(|all| all.contains(&id)))
+    }
+
+    fn exited(&self, id: u64) -> bool {
+        Context::of_user().is_ok_and(|context| super::super::agent::has_exited(&context, id))
+    }
+
+    fn read(&self, id: u64, limit: u64) -> Result<String, String> {
+        let lines = older::terminal_lines(&Backend::daemon()?, id)?;
+        let skip = lines
+            .len()
+            .saturating_sub(usize::try_from(limit).unwrap_or(usize::MAX));
+        Ok(lines[skip..].join("\n"))
+    }
+
+    fn close(&self, id: u64) -> Result<(), String> {
+        older::close_terminal(&Backend::daemon()?, std::path::Path::new("/"), true, id).map(drop)
     }
 
     fn enter(&self, id: u64, text: &str) -> Result<(), String> {

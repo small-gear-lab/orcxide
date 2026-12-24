@@ -15,6 +15,9 @@ use serde_json::Value;
 /// How often a task may fail before it is given up (Orca's circuit breaker).
 pub const CIRCUIT_BREAK_FAILURES: u32 = 3;
 
+/// How long a finished worker stays before it is released by itself, in seconds.
+pub const RELEASE_AFTER: i64 = 120;
+
 pub const TASK_STATUSES: [&str; 6] = [
     "pending",
     "ready",
@@ -83,6 +86,28 @@ pub struct Dispatch {
     pub noted_at: Option<String>,
     /// The folder of the bot that handed it out.
     pub bot: Option<String>,
+    /// The terminal that started it, when `worker-start` did.
+    pub creator: Option<String>,
+    /// What `worker-start` keeps of its worker; a Dispatch without is unsupervised.
+    pub worker: Option<Worker>,
+}
+
+/// The agent that `worker-start` gave a Dispatch.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Worker {
+    /// `starting`, `ready`, `succeeded`, `failed`, `stopped` or `abandoned`.
+    pub state: String,
+    pub agent: String,
+    pub directory: String,
+    /// Its terminal was opened for it, and is closed with it.
+    pub own_terminal: bool,
+    pub keep_open: bool,
+    pub released: bool,
+    /// When it is released by itself, in seconds since 1970.
+    pub release_at: Option<i64>,
+    /// What its terminal showed when it was closed.
+    pub output: Option<String>,
 }
 
 impl Dispatch {
@@ -263,6 +288,16 @@ impl State {
             }
             status.clone_into(&mut dispatch.status);
             dispatch.completed_at = Some(now());
+            if let Some(worker) = &mut dispatch.worker {
+                let ended = if status == "completed" {
+                    "succeeded"
+                } else {
+                    "failed"
+                };
+                ended.clone_into(&mut worker.state);
+                worker.release_at = (worker.own_terminal && !worker.keep_open)
+                    .then(|| jiff::Timestamp::now().as_second() + RELEASE_AFTER);
+            }
             if status == "failed" {
                 dispatch.failure_count += 1;
                 dispatch.last_failure = failure.map(str::to_owned);
