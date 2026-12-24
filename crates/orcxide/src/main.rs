@@ -4,6 +4,7 @@
 mod agent_hooks;
 mod automations;
 mod backend;
+mod bot_template;
 mod bot_tools;
 mod browser;
 mod cli;

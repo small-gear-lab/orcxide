@@ -13,7 +13,14 @@ use super::agent::{self, Context};
 use super::usage;
 use crate::launch::{bots_of_user, for_bot};
 
-fn create(bots: &Bots, here: &Path, name: &str, options: &[&str]) -> Result<Bot, String> {
+fn create(
+    bots: &Bots,
+    automations: Option<&crate::automations::Store>,
+    here: &Path,
+    name: &str,
+    options: &[&str],
+) -> Result<Bot, String> {
+    let mut template = None;
     let mut chosen = BotSettings {
         agent: "claude".to_owned(),
         model: None,
@@ -29,6 +36,11 @@ fn create(bots: &Bots, here: &Path, name: &str, options: &[&str]) -> Result<Bot,
             ["--agent", agent] => agent.clone_into(&mut chosen.agent),
             ["--model", model] => chosen.model = Some(model.to_owned()),
             ["--cwd", directory] => chosen.directory = Some(super::absolute(here, directory)?),
+            ["--template", id] => {
+                let found = orcxide_core::Template::with_id(id);
+                let unknown = || format!("there is no template {id}: see `orcxide bot templates`");
+                template = Some(found.ok_or_else(unknown)?);
+            }
             _ => return Err(usage()),
         }
     }
@@ -36,6 +48,9 @@ fn create(bots: &Bots, here: &Path, name: &str, options: &[&str]) -> Result<Bot,
     let plain = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
     if name.is_empty() || name.starts_with('-') || !name.chars().all(plain) {
         return Err(format!("{name:?}: a name of letters, digits, - and _"));
+    }
+    if let Some(template) = template {
+        return crate::bot_template::make(bots, automations, name, chosen, "", template);
     }
     bots.create(name, chosen).map_err(|error| said(&error))
 }
@@ -120,8 +135,17 @@ fn act(
             let caller = caller.bot.map(|bot| bot.folder);
             tools::run(bots, caller.as_deref(), rest, as_json, out)
         }
+        ["templates"] => orcxide_core::TEMPLATES
+            .iter()
+            .try_for_each(|t| writeln!(out, "{}\t{}\t{}", t.id, t.name, t.line))
+            .map_err(failed),
         ["create", name, ref options @ ..] => {
-            let bot = create(bots, here, name, options)?;
+            let automations = if options.contains(&"--template") {
+                Some(super::automation::store()?)
+            } else {
+                None
+            };
+            let bot = create(bots, automations.as_ref(), here, name, options)?;
             writeln!(out, "{}", bot.home.display()).map_err(failed)
         }
         ["list"] => {

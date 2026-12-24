@@ -643,6 +643,23 @@ impl Bots {
         settings: BotSettings,
         purpose: &str,
     ) -> Result<Bot, BotError> {
+        self.create_with(name, settings, |name| match purpose.trim() {
+            "" => starter_soul(name),
+            purpose => purpose_soul(name, purpose),
+        })
+    }
+
+    /// Make a bot whose `SOUL.md` is what `soul` writes for the name it gets.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::create`].
+    pub fn create_with(
+        &self,
+        name: &str,
+        settings: BotSettings,
+        soul: impl FnOnce(&str) -> String,
+    ) -> Result<Bot, BotError> {
         let name = free_name(name, &self.names(None))?;
         fs::DirBuilder::new()
             .recursive(true)
@@ -678,10 +695,7 @@ impl Bots {
             muted: settings.muted,
             notifications: switched(settings.notifications),
         };
-        let soul = match purpose.trim() {
-            "" => starter_soul(&name),
-            purpose => purpose_soul(&name, purpose),
-        };
+        let soul = soul(&name);
         let filled =
             Self::fill(&home, &name, &soul).and_then(|()| Self::write_record(&home, &record));
         if let Err(error) = filled {

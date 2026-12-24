@@ -133,7 +133,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide tracker states linear|jira KEY
   orcxide tracker move|comment|title linear|jira KEY TEXT
   orcxide app install|uninstall    put orcxide in ~/.local/bin and the application menu, or take it away
-  orcxide bot create NAME [--agent NAME] [--model ID] [--cwd DIR]
+  orcxide bot create NAME [--agent NAME] [--model ID] [--cwd DIR] [--template ID]
+  orcxide bot templates
   orcxide bot list|show NAME|remove NAME
   orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
   orcxide bot tools [--bot NAME]|add --source URL_OR_COMMAND [--name NAME]|rm --name NAME    MCP servers of one bot

@@ -7,6 +7,7 @@ mod bot_history;
 mod bot_items;
 mod bot_memory;
 mod bot_skills;
+mod bot_templates;
 mod bots;
 mod composer;
 mod config;
@@ -54,6 +55,7 @@ pub use bot_memory::{
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_memory,
 };
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
+pub use bot_templates::{TEMPLATES, Template};
 pub use bots::BOT_PURPOSE_MAX_LENGTH;
 pub use bots::{
     BOT_NAME_MAX_LENGTH, Bot, BotError, BotNotifications, BotSettings, Bots, UNNAMED_BOT_NAME,

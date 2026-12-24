@@ -84,7 +84,7 @@ mod tests {
         let here = root.join("here");
         std::fs::create_dir_all(&here).expect("directory");
         for name in ["one", "two"] {
-            super::super::create(&bots, &here, name, &[]).expect("made");
+            super::super::create(&bots, None, &here, name, &[]).expect("made");
         }
         let ask = |words: &[&str]| {
             let mut out = Vec::new();

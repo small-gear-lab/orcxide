@@ -23,7 +23,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotSettings, Bots, Permissions,
-    bot_kickoff,
+    Template, bot_kickoff,
 };
 
 use super::Workbench;
@@ -56,6 +56,8 @@ pub(super) struct Roster {
     pub(super) pages: HashMap<String, BotPage>,
     /// What the dialog of a new bot says the bot is for.
     pub(super) purpose: Option<Entity<TextareaState>>,
+    /// The template the bot that is asked for is made from.
+    pub(super) template: Option<&'static Template>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
     /// The items of all bots, the last changed first.
@@ -76,6 +78,7 @@ impl Default for Roster {
             purposes: HashMap::new(),
             pages: HashMap::new(),
             purpose: None,
+            template: None,
             permissions: None,
             items: Vec::new(),
         }
@@ -227,20 +230,41 @@ impl Workbench {
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
             };
-            store.create_for(name, settings, &purpose)
+            if let Some(template) = self.bots.template {
+                // What still shows the template's line is kept in English, as the bot's own words are.
+                let purpose = if purpose == tr(template.line) {
+                    ""
+                } else {
+                    &purpose
+                };
+                let automations = self.bots.automations.as_ref();
+                return crate::bot_template::make(
+                    store,
+                    automations,
+                    name,
+                    settings,
+                    purpose,
+                    template,
+                );
+            }
+            store
+                .create_for(name, settings, &purpose)
+                .map_err(|error| said(&error))
         });
         match made {
             Some(Ok(bot)) => {
+                let mut kickoff = bot_kickoff();
+                kickoff.extend(self.bots.template.map(Template::kickoff));
                 self.close_field(window, cx);
                 self.fold_bots(false);
                 self.read_bots();
                 self.enter_workspace(Some(bot.home.clone()));
-                self.start_bot_chat(&bot, Some(&bot_kickoff()), window, cx);
+                self.start_bot_chat(&bot, Some(&kickoff), window, cx);
                 self.refresh_side(window, cx);
             }
             Some(Err(error)) => {
                 if let Some(field) = &mut self.sidebar.field {
-                    field.error = Some(said(&error).into());
+                    field.error = Some(error.into());
                 }
             }
             None => {
@@ -260,11 +284,42 @@ impl Workbench {
             .map(|launch| launch.name.clone());
         self.sidebar.model = None;
         self.bots.permissions = None;
+        self.bots.template = None;
         self.bots.purpose = Some(cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 6)
                 .placeholder(tr("Who it is and what it does"))
         }));
+    }
+
+    /// Fill the dialog with what `template` proposes: a name no bot has, and what the bot is for.
+    pub(super) fn choose_template(
+        &mut self,
+        template: Option<&'static Template>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.bots.template = template;
+        let name = template.map_or_default(|template| {
+            let shown = tr(template.name);
+            let taken = |name: &str| {
+                let name = name.to_lowercase();
+                self.bots.list.iter().any(|b| b.name.to_lowercase() == name)
+            };
+            std::iter::once(shown.to_owned())
+                .chain((2..=self.bots.list.len() + 1).map(|n| format!("{shown} {n}")))
+                .find(|name| !taken(name))
+                .unwrap_or_else(|| shown.to_owned())
+        });
+        let purpose = template.map_or("", |template| tr(template.line));
+        if let Some(field) = &self.sidebar.field {
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value(name, window, cx));
+        }
+        if let Some(input) = self.bots.purpose.clone() {
+            input.update(cx, |input, cx| input.set_value(purpose, window, cx));
+        }
+        cx.notify();
     }
 
     /// What a right click on the row of a bot offers.

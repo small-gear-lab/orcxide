@@ -1070,3 +1070,14 @@ lists them with their files for the other agents. Removing a tool, a skill or a 
 Missing: values of variables and headers, signing in to a tool (OAuth), pasted JSON and `mcp add` lines, editing a tool,
 checking whether it starts, the list of the tools a bot inherits, agents other than Claude Code and Codex getting
 tools, and `--add-dir` being the only live loading of linked skills (Codex reads them from the preamble's list).
+
+## Bots: templates (#331)
+
+Orca's 24 templates and their skills are generated into `bot_templates/catalog.rs`. The New bot dialog and
+`orcxide bot create NAME --template ID` make a bot with Orca's `SOUL.md` shape, the skills in `skills/`, the schedules
+as automations of its home that are turned off, and `import/shared-setup.json`, which the first words to it point at.
+A bot whose furnishing fails is removed again. Names and one-line descriptions are translated; what goes into the bot
+stays English, as in Orca. Unlike Orca, the schedules are named after the bot, as automation names are unique here.
+
+Missing: the template pages (search, categories, what a template comes with, choosing skills), mascots and generated
+faces, proposals a bot offers with a card, importing a bot from another app's folder, and sharing.

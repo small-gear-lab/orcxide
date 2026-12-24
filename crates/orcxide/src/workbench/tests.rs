@@ -5365,3 +5365,34 @@ fn a_tool_and_a_skill_are_given_to_one_bot_and_removing_them_asks(cx: &mut TestA
     assert!(!skill.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_bot_is_made_from_a_template_in_the_dialog(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-template", cx);
+    std::fs::create_dir_all(root.join("automations")).expect("directory");
+    let store = crate::automations::Store::new(root.join("automations"));
+    view.update(cx, |workbench, _| workbench.set_automations(store));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_new_bot(window, cx);
+            let template = orcxide_core::Template::with_id("dependency-updates");
+            workbench.choose_template(template, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-template").is_some());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_bot("Dependency updates", window, cx);
+        });
+    });
+    let said = told(&root, "shared-setup.json", cx);
+    assert!(said.contains("Dependency updates template"), "{said}");
+    let home = root.join("bots/dependency-updates");
+    assert!(home.join("skills/dependency-upgrade/SKILL.md").is_file());
+    let soul = std::fs::read_to_string(home.join("SOUL.md")).expect("soul");
+    assert!(soul.contains("Checks for outdated"), "{soul}");
+    let store = crate::automations::Store::new(root.join("automations"));
+    assert!(store.automations().expect("read")[0].paused);
+    let _ = std::fs::remove_dir_all(&root);
+}
