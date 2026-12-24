@@ -832,6 +832,12 @@ fn the_rules_remove_only_what_loses_nothing(
             .expect("create")
     };
     let (old, ahead, pinned) = (add("old"), add("ahead"), add("pinned"));
+    let (ignoring, hidden) = (add("ignoring"), add("hidden"));
+    std::fs::write(repository.join(".git/info/exclude"), "*.log\n").expect("write");
+    std::fs::write(ignoring.join("run.log"), "log").expect("write");
+    // Untracked files are lost also when the settings of git hide them.
+    git(&repository, &["config", "status.showUntrackedFiles", "no"]);
+    std::fs::write(hidden.join("notes"), "notes").expect("write");
     git(&ahead, &["commit", "-q", "--allow-empty", "-m", "more"]);
     projects
         .change(crate::backend::Change::Details {
@@ -843,15 +849,18 @@ fn the_rules_remove_only_what_loses_nothing(
         })
         .expect("pin");
     let log = root.join("cleanup.log");
-    let rules = |enabled| crate::config::CleanupConfig {
+    let rules = |enabled, delete_ignored| crate::config::CleanupConfig {
         enabled,
         idle_days: 0,
+        delete_ignored,
         ..crate::config::CleanupConfig::default()
     };
-    for enabled in [false, true] {
+    // Off, on, and on with ignored files allowed to go.
+    for (enabled, delete_ignored) in [(false, false), (true, false), (true, true)] {
         cx.update(|window, cx| {
             view.update(cx, |workbench, cx| {
-                workbench.set_cleanup(rules(enabled), Some(log.clone()), window, cx);
+                let rules = rules(enabled, delete_ignored);
+                workbench.set_cleanup(rules, Some(log.clone()), window, cx);
                 workbench.refresh(window, cx);
             });
         });
@@ -861,10 +870,12 @@ fn the_rules_remove_only_what_loses_nothing(
         });
         cx.run_until_parked();
         assert_eq!(old.exists(), !enabled);
+        assert_eq!(ignoring.join("run.log").exists(), !delete_ignored);
     }
     assert!(ahead.exists() && pinned.exists() && dirty.exists());
+    assert!(hidden.join("notes").exists());
     let written = std::fs::read_to_string(&log).expect("log");
-    assert_eq!(written.lines().count(), 1, "{written}");
+    assert_eq!(written.lines().count(), 2, "{written}");
 }
 
 #[gpui_kit::test]
@@ -914,16 +925,55 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
         view.update(cx, |workbench, cx| workbench.toggle_cleanup(window, cx));
     });
     cx.run_until_parked();
-    cx.update(|window, cx| {
+    cx.update(|_, cx| {
         view.update(cx, |workbench, cx| {
             for path in [&clean, &other, &dirty] {
                 workbench.choose_candidate(path, cx);
             }
-            workbench.remove_chosen(window, cx);
         });
     });
+    // Made after the list was read, so it is what the question finds that counts.
+    std::fs::write(repository.join(".git/info/exclude"), "*.log\n").expect("write");
+    std::fs::write(clean.join("run.log"), "log").expect("write");
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| view.update(cx, |workbench, cx| workbench.ask_chosen(window, cx)));
+        cx.run_until_parked();
+        asked(&view, cx).expect("asked")
+    };
+
+    let said = ask(cx);
+    for wanted in [
+        "Remove 2 workspaces?\n".to_owned(),
+        format!(
+            "clean — repo\n{}\nIgnored files that will be deleted: 1\nrun.log",
+            clean.display()
+        ),
+        format!(
+            "other — repo\n{}\nNo uncommitted, untracked or ignored files",
+            other.display()
+        ),
+    ] {
+        assert!(said.contains(&wanted), "no {wanted:?} in {said:?}");
+    }
+    assert!(!said.contains("dirty"), "{said}");
+    // Cancel is what Return presses, and it keeps everything, also what was chosen.
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!clean.exists() && !other.exists());
+    assert_eq!(asked(&view, cx), None);
+    assert!(clean.exists() && other.exists());
+
+    // What got changes since the list was read is kept, and said to be.
+    std::fs::write(other.join("late"), "late").expect("write");
+    let said = ask(cx);
+    let kept = format!(
+        "{}\nKept: it has uncommitted or untracked changes now",
+        other.display()
+    );
+    assert!(said.contains(&kept), "no {kept:?} in {said:?}");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!clean.exists());
+    assert!(other.join("late").exists());
     assert!(dirty.join("draft").exists());
 
     the_rules_remove_only_what_loses_nothing(&view, cx, &root, &dirty);

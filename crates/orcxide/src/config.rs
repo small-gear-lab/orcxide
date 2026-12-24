@@ -206,6 +206,8 @@ pub struct CustomAgent {
 pub struct CleanupConfig {
     pub enabled: bool,
     pub idle_days: u32,
+    /// Also remove a worktree that holds files git ignores, which are deleted with it.
+    pub delete_ignored: bool,
     /// What differs for one repository, by the path of its primary checkout.
     pub repositories: BTreeMap<PathBuf, RepositoryCleanup>,
 }
@@ -215,6 +217,7 @@ pub struct CleanupConfig {
 pub struct RepositoryCleanup {
     pub enabled: Option<bool>,
     pub idle_days: Option<u32>,
+    pub delete_ignored: Option<bool>,
 }
 
 impl Default for CleanupConfig {
@@ -222,6 +225,7 @@ impl Default for CleanupConfig {
         Self {
             enabled: false,
             idle_days: 30,
+            delete_ignored: false,
             repositories: BTreeMap::new(),
         }
     }
@@ -240,6 +244,15 @@ impl CleanupConfig {
             own.enabled.unwrap_or(self.enabled),
             own.idle_days.unwrap_or(self.idle_days),
         )
+    }
+
+    /// Whether the rules may remove a worktree of a repository that holds ignored files.
+    #[must_use]
+    pub fn deletes_ignored(&self, repository: &Path) -> bool {
+        self.repositories
+            .get(repository)
+            .and_then(|own| own.delete_ignored)
+            .unwrap_or(self.delete_ignored)
     }
 }
 
@@ -486,6 +499,11 @@ mod tests {
         .expect("valid");
         assert_eq!(config.cleanup.of(Path::new("/r")), (true, 10));
         assert_eq!(config.cleanup.of(Path::new("/s")), (false, 10));
+        assert!(!config.cleanup.deletes_ignored(Path::new("/r")));
+        let config =
+            Config::parse("[cleanup.repositories.\"/r\"]\ndelete_ignored = true").expect("parse");
+        assert!(config.cleanup.deletes_ignored(Path::new("/r")));
+        assert!(!config.cleanup.deletes_ignored(Path::new("/s")));
         assert!(Config::parse("[cleanup]\nidle_days = 0").is_err());
     }
 

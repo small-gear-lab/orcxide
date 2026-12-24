@@ -312,5 +312,9 @@
   "Cloning…": "클론하는 중…",
   "Open a folder": "폴더 열기",
   "Clone from a URL": "URL에서 클론",
-  "Create a repository": "저장소 만들기"
+  "Create a repository": "저장소 만들기",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "이 작업 공간들을 디스크에서 삭제합니다. 병합된 브랜치도 삭제됩니다.",
+  "Kept: it has uncommitted or untracked changes now": "유지됨: 지금은 커밋되지 않았거나 추적되지 않는 변경이 있습니다",
+  "Remove {} workspaces?": "작업 공간 {}개를 삭제할까요?",
+  "ignored files": "무시된 파일"
 }

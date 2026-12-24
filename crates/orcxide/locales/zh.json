@@ -312,5 +312,9 @@
   "Cloning…": "正在克隆…",
   "Open a folder": "打开文件夹",
   "Clone from a URL": "从 URL 克隆",
-  "Create a repository": "创建仓库"
+  "Create a repository": "创建仓库",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "从磁盘删除这些工作区。已合并的分支也会删除。",
+  "Kept: it has uncommitted or untracked changes now": "保留：现在有未提交或未跟踪的更改",
+  "Remove {} workspaces?": "删除 {} 个工作区？",
+  "ignored files": "忽略的文件"
 }

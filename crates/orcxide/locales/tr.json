@@ -312,5 +312,9 @@
   "Cloning…": "Klonlanıyor…",
   "Open a folder": "Klasör aç",
   "Clone from a URL": "URL’den klonla",
-  "Create a repository": "Depo oluştur"
+  "Create a repository": "Depo oluştur",
+  "Deletes these workspaces from disk. Merged branches are deleted too.": "Bu çalışma alanlarını diskten siler. Birleştirilmiş dallar da silinir.",
+  "Kept: it has uncommitted or untracked changes now": "Korunuyor: artık commit edilmemiş veya izlenmeyen değişiklikler içeriyor",
+  "Remove {} workspaces?": "{} çalışma alanı kaldırılsın mı?",
+  "ignored files": "yok sayılan dosyalar"
 }

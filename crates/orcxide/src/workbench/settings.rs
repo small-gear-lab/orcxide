@@ -166,6 +166,7 @@ const VALUES: &[&str] = &[
     "agents.mcp_servers",
     "cleanup.enabled",
     "cleanup.idle_days",
+    "cleanup.delete_ignored",
     "cleanup.repositories",
     "notifications.sound",
     "drafts.command",

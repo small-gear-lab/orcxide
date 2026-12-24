@@ -67,6 +67,8 @@ impl Choice {
 #[derive(Debug, Clone)]
 pub(super) enum Line {
     Text(String),
+    /// Names what the lines after it are about.
+    Heading(String),
     /// Of what is lost.
     Warning(String),
     /// One of a list under the line before.
@@ -195,6 +197,10 @@ impl Workbench {
         let theme = cx.theme();
         let lines = confirmation.lines.iter().map(|line| match line {
             Line::Text(text) => div().child(text.clone()),
+            Line::Heading(text) => div()
+                .pt_2()
+                .font_weight(FontWeight::BOLD)
+                .child(text.clone()),
             Line::Warning(text) => div().text_color(theme.danger).child(text.clone()),
             Line::Item(text) => div()
                 .pl_3()
@@ -276,7 +282,9 @@ impl Workbench {
     pub(super) fn asked(&self) -> Option<String> {
         let confirmation = self.confirmation.as_ref()?;
         let lines = confirmation.lines.iter().map(|line| match line {
-            Line::Text(text) | Line::Warning(text) | Line::Item(text) => text.as_str(),
+            Line::Text(text) | Line::Heading(text) | Line::Warning(text) | Line::Item(text) => {
+                text.as_str()
+            }
         });
         let said: Vec<&str> = std::iter::once(confirmation.title.as_str())
             .chain(lines)

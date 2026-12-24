@@ -296,8 +296,20 @@ files that were named, so `git worktree remove` is given `--force` then. It is `
 `Removal::force`, so that a failing archive script still stops the removal. A daemon from before this ignores the
 field and refuses, after which "Remove anyway" asks again.
 
-Orca's "Don't ask again" is not built. The list of worktrees to clean up does not ask: it removes only what is chosen
-there and has no uncommitted changes, but the ignored files of those are deleted without being named.
+Orca's "Don't ask again" is not built.
+
+## The cleanup list and its rules (#270)
+
+Removing the chosen workspaces from the cleanup list asks first, with the same dialog, and names for each what a removal
+from the sidebar names. The list still removes nothing with uncommitted or untracked changes: one that has got some since
+the list was read is said to be kept, and `git worktree remove` is never given `--force` from here.
+
+The rules run unasked, so they leave every workspace from which something would be lost: uncommitted or untracked files
+(also those that `status.showUntrackedFiles=no` hides from git's own check), commits on no branch, open or sleeping
+terminals and agents, running programs, an unsaved file of the editor. Ignored files count as lost too, since they can
+be the only copy of an `.env` or of local data. Turning the rules on does not choose to lose them;
+`cleanup.delete_ignored`, off by default and also per repository, does. Without it, a repository where builds leave
+ignored directories has little for the rules to remove; the list still removes those after naming them.
 
 ## Asking before a running terminal is closed (#264)
 
