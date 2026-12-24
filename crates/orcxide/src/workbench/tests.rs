@@ -240,6 +240,9 @@ fn a_restarted_daemon_brings_back_the_tabs_in_their_directories(
     let daemon = serve(&directory, &root);
     let (view, cx) = connected(&directory, second);
     assert_eq!(shape(&view, cx), (vec![2, 1], 0));
+    // What was on the screen is there again, above the new shell.
+    cx.simulate_keystrokes("ctrl-[");
+    wait_for(&view, "moved2", cx);
     cx.simulate_input("pwd");
     cx.simulate_keystrokes("enter");
     wait_for(&view, "/inside", cx);

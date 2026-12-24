@@ -26,6 +26,7 @@ use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Palette;
 use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
+use crate::scrollback;
 use crate::search::{self, BadPattern, Found, Query, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::{Cursor, Snapshot};
@@ -370,6 +371,21 @@ impl Session {
         size: Size,
         tap: impl FnMut(&[u8]) + Send + 'static,
     ) -> io::Result<(Self, async_channel::Receiver<Event>)> {
+        Self::spawn_after(options, size, &[], tap)
+    }
+
+    /// The same, with `before` on the screen, as output that the process wrote first. It must ask nothing of the
+    /// terminal.
+    ///
+    /// # Errors
+    ///
+    /// When the PTY cannot be opened or the program cannot be started.
+    pub fn spawn_after(
+        options: SpawnOptions,
+        size: Size,
+        before: &[u8],
+        mut tap: impl FnMut(&[u8]) + Send + 'static,
+    ) -> io::Result<(Self, async_channel::Receiver<Event>)> {
         let failed = |error: anyhow::Error| io::Error::other(format!("{error:#}"));
         let pair = native_pty_system().openpty(size.pty()).map_err(failed)?;
         let output = pair.master.try_clone_reader().map_err(failed)?;
@@ -394,7 +410,14 @@ impl Session {
         ))));
         let killer = child.clone_killer();
         let process = child.process_id();
-
+        if !before.is_empty() {
+            {
+                let Emulator { term, parser, .. } = &mut *locked(&emulator);
+                parser.advance(term, before);
+            }
+            // Nothing else writes yet.
+            tap(before);
+        }
         thread::spawn(move || write_input(writer, &typed));
         let (drained, all_read) = mpsc::channel::<()>();
         let shared = emulator.clone();
@@ -801,6 +824,13 @@ impl Session {
     #[must_use]
     pub const fn size(&self) -> Size {
         self.size
+    }
+
+    /// The lines it retains, written out with their colors for another emulator; nothing while a full-screen program
+    /// is shown.
+    #[must_use]
+    pub fn scrollback(&self, rows: usize, bytes: usize) -> Option<Vec<u8>> {
+        self.with_term(|term| scrollback::written(term, rows, bytes))
     }
 
     /// The text of the lines it retains: the scrollback and then the screen.

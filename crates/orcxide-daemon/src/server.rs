@@ -15,10 +15,10 @@ use orcxide_core::{Places, Projects};
 use orcxide_protocol::{
     ClientMessage, Frame, RuntimeDirectory, ServerMessage, SessionId, SessionInfo, TerminalSize,
 };
-use orcxide_terminal::{Event, Session, Size, SpawnOptions};
+use orcxide_terminal::{Event, SCROLLBACK_BYTES, SCROLLBACK_ROWS, Session, Size, SpawnOptions};
 
 use crate::client;
-use crate::keeper::{Keeper, KeptSession, TICK};
+use crate::keeper::{Keeper, KeptSession, SCREENS_EVERY, TICK};
 use crate::log::{ClientId, Log, Outbox, locked};
 
 /// Who asks for a session, and which lost one it stands for.
@@ -34,6 +34,8 @@ struct Entry {
     /// What the program calls the terminal.
     title: Option<String>,
     log: Arc<Mutex<Log>>,
+    /// How much output was written out to disk.
+    kept: usize,
 }
 
 pub struct State {
@@ -282,7 +284,8 @@ impl State {
         options
             .environment
             .push(("ORCXIDE_TERMINAL_HANDLE".to_owned(), format!("term_{id}")));
-        let spawned = Session::spawn_with_output(options, size, move |bytes| {
+        let screen = restores.map_or_else(Vec::new, |lost| locked(&self.keeper).screen(lost));
+        let spawned = Session::spawn_after(options, size, &screen, move |bytes| {
             locked(&tap).output(id, bytes);
         });
         match spawned {
@@ -292,10 +295,11 @@ impl State {
                     session,
                     title: None,
                     log: log.clone(),
+                    kept: 0,
                 };
                 locked(&self.sessions).insert(id, entry);
                 if let Some(lost) = restores {
-                    locked(&self.keeper).brought_back(lost);
+                    locked(&self.keeper).brought_back(lost, id, &screen);
                 }
                 {
                     // What the process wrote already is sent first, and nothing comes between it and the rest.
@@ -390,6 +394,24 @@ impl State {
         log.subscribe(client, outbox.clone());
     }
 
+    /// Write out the screens that changed.
+    fn keep_screens(&self) {
+        let mut screens = Vec::new();
+        for (id, entry) in locked(&self.sessions).iter_mut() {
+            let written = locked(&entry.log).written();
+            if written != entry.kept
+                && let Some(screen) = entry.session.scrollback(SCROLLBACK_ROWS, SCROLLBACK_BYTES)
+            {
+                entry.kept = written;
+                screens.push((*id, screen));
+            }
+        }
+        // Not under the lock of the sessions, which every key that is typed waits for.
+        for (id, screen) in screens {
+            locked(&self.keeper).keep_screen(id, &screen);
+        }
+    }
+
     /// Remember what there is to bring back.
     fn keep(&self) {
         // Held over all of it, so that a layout told meanwhile is not mixed with sessions from before it.
@@ -408,6 +430,7 @@ impl State {
 
     fn stop(&self) {
         // While the sessions still run.
+        self.keep_screens();
         self.keep();
         locked(&self.keeper).finish();
         self.stopping.store(true, Ordering::SeqCst);
@@ -461,8 +484,14 @@ pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
     });
     let kept = state.clone();
     thread::spawn(move || {
-        while !kept.stopping.load(Ordering::SeqCst) {
+        for tick in 1_u32.. {
             thread::sleep(TICK);
+            if kept.stopping.load(Ordering::SeqCst) {
+                break;
+            }
+            if tick.is_multiple_of(SCREENS_EVERY) {
+                kept.keep_screens();
+            }
             kept.keep();
         }
     });

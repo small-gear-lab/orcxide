@@ -1681,3 +1681,8 @@ bound or is of a newer version is not written over: the whole directory is renam
 - A terminal of an SSH host is opened on the host again, or left out when the host is no longer listed: it must not
   turn into a terminal of this machine.
 - File tabs and browser pages are of the window, and are not brought back, as before.
+- What a terminal showed is written out every five seconds when it changed, the newest 5 000 lines in at most 512 KiB,
+  as Orca bounds it: the lines with their colors, written anew from the daemon's screen rather than the output as it
+  came, so that nothing in it moves the cursor, asks the terminal anything or leaves it in a mode. The new program
+  starts below it. While a full-screen program is shown the lines before it cannot be read, and what was last written
+  out stays. What a program printed in the seconds before the machine stopped can be missing.

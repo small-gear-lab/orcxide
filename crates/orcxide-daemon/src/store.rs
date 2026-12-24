@@ -110,6 +110,26 @@ impl Store {
         serde_json::to_vec(&written).map_err(io::Error::other)
     }
 
+    /// At most `limit` bytes of a file of the directory.
+    pub fn read(&self, name: &str, limit: u64) -> io::Result<Vec<u8>> {
+        read_bounded(&self.directory.join(name), limit)
+    }
+
+    /// The names of the files of the directory.
+    pub fn names(&self) -> Vec<String> {
+        fs::read_dir(&self.directory)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect()
+    }
+
+    pub fn remove(&self, name: &str) {
+        // Looked at again when the daemon starts next.
+        let _ = fs::remove_file(self.directory.join(name));
+    }
+
     pub fn write_state(&self, bytes: &[u8]) -> io::Result<()> {
         if bytes.len() as u64 > MAX_STATE {
             return Err(io::ErrorKind::FileTooLarge.into());

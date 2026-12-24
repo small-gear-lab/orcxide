@@ -30,6 +30,11 @@ pub struct Log {
 }
 
 impl Log {
+    /// How many bytes were written since the beginning.
+    pub fn written(&self) -> usize {
+        self.dropped + self.bytes.len()
+    }
+
     pub fn output(&mut self, session: SessionId, output: &[u8]) {
         self.bytes.extend(output);
         if self.bytes.len() > CAPACITY {
