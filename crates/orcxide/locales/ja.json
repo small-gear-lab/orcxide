@@ -916,5 +916,7 @@
   "Delete chat": "チャットを削除",
   "Delete this chat?": "このチャットを削除しますか？",
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{} のチャット一覧から外れ、そこには戻せません。エージェントの記録はこのコンピューターに残ります。",
-  "Unread": "未読"
+  "Unread": "未読",
+  "Search bots": "ボットを検索",
+  "No matches": "一致なし"
 }

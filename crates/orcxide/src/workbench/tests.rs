@@ -4970,3 +4970,58 @@ fn a_chat_of_a_bot_is_named_and_taken_off_the_list_once_agreed(cx: &mut TestAppC
     assert_eq!(shape(&view, cx).0, [1]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_bots_are_searched_and_their_section_is_dragged_taller(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-search", cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            let store = workbench.bots.store.clone().expect("store");
+            let settings = store.create("Rex", claude_bot()).expect("made");
+            store.create("Scout", claude_bot()).expect("made");
+            std::fs::write(
+                settings.home.join("SOUL.md"),
+                "# Rex\n\nWatches releases.\n",
+            )
+            .expect("soul");
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    press("search-bots", cx);
+    cx.simulate_input("releas");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-0").is_some() && cx.debug_bounds("bot-1").is_none());
+    cx.simulate_input("zz");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bots-no-match").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-1").is_some());
+
+    let seam = cx.debug_bounds("bots-resize").expect("shown").center();
+    let held = gpui_kit::MouseButton::Left;
+    let to = seam + gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(60.));
+    cx.simulate_mouse_down(seam, held, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_move(to, held, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_move(to, held, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_up(to, held, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    let store = cx.read_entity(&view, |workbench, _| workbench.bots.store.clone());
+    let height = store.expect("store").section_height();
+    assert!(height.is_some_and(|height| height >= 88), "{height:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn claude_bot() -> orcxide_core::BotSettings {
+    orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+    }
+}

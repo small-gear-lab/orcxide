@@ -917,5 +917,7 @@
   "Delete chat": "Sohbeti sil",
   "Delete this chat?": "Bu sohbet silinsin mi?",
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{} sohbetlerinden çıkarılır ve oraya geri getirilemez. Ajanın kaydı bu bilgisayarda kalır.",
-  "Unread": "Okunmadı"
+  "Unread": "Okunmadı",
+  "Search bots": "Bots’ta ara",
+  "No matches": "Eşleşme yok"
 }

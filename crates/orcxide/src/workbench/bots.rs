@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::input::{InputState, TextareaState};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
@@ -46,6 +46,12 @@ pub(super) struct Roster {
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
     folded: bool,
+    /// The tallest the section was dragged to, in pixels.
+    pub(super) height: Option<u16>,
+    /// The field that searches the bots, while it is open.
+    pub(super) search: Option<Entity<InputState>>,
+    /// What the first paragraph of each soul says, by folder, to search it.
+    pub(super) purposes: HashMap<String, String>,
     /// The pages of the bots that were shown, by folder: what is typed there stays.
     pub(super) pages: HashMap<String, BotPage>,
     /// What the dialog of a new bot says the bot is for.
@@ -63,6 +69,9 @@ impl Default for Roster {
             list: Vec::new(),
             enabled: true,
             folded: false,
+            height: None,
+            search: None,
+            purposes: HashMap::new(),
             pages: HashMap::new(),
             purpose: None,
             permissions: None,
@@ -101,6 +110,7 @@ impl Workbench {
     pub(super) fn read_bots(&mut self) {
         self.bots.list = self.bots.shown().map_or_default(Bots::list);
         self.bots.folded = self.bots.shown().is_some_and(Bots::folded);
+        self.bots.height = self.bots.shown().and_then(Bots::section_height);
     }
 
     /// Fold or open the section, for the next start too.
@@ -471,7 +481,14 @@ impl Workbench {
     pub(super) fn bots_section(&self, cx: &Context<Self>) -> Option<Div> {
         self.bots.shown()?;
         let muted = cx.theme().muted_foreground;
-        let folded = self.bots.folded;
+        // A search shows its results although the section is folded.
+        let folded = self.bots.folded && self.bots.search.is_none();
+        let search = (!self.bots.list.is_empty()).then(|| {
+            small("search-bots", IconName::Search)
+                .debug_selector(|| "search-bots".to_owned())
+                .tooltip(|window, cx| Tooltip::new(tr("Search bots")).build(window, cx))
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_bot_search(window, cx)))
+        });
         let heading = div()
             .flex()
             .flex_none()
@@ -504,20 +521,24 @@ impl Workbench {
                         cx.notify();
                     })),
             )
+            .children(search)
             .child(
                 small("new-bot", IconName::Plus)
                     .debug_selector(|| "new-bot".to_owned())
                     .on_click(cx.listener(|this, _, window, cx| this.ask_new_bot(window, cx))),
             );
-        let section = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            // The projects keep most of the height.
-            .max_h(relative(0.4))
+        // Until it is dragged, the projects keep most of the height.
+        let section = div().flex().flex_col().flex_none();
+        let section = match self.bots.height {
+            Some(height) => section.max_h(px(f32::from(height))),
+            None => section.max_h(relative(0.4)),
+        };
+        let section = section
+            .relative()
             .pb_2()
             .border_b_1()
             .border_color(cx.theme().border)
+            .on_drag_move(cx.listener(Self::drag_bots_height))
             .child(heading);
         if folded {
             return Some(section);
@@ -525,23 +546,37 @@ impl Workbench {
         if self.bots.list.is_empty() {
             return Some(section.child(Self::first_bot_card(cx)));
         }
-        let rows = self
+        let query = self.bot_query(cx);
+        let rows: Vec<AnyElement> = self
             .bots
             .list
             .iter()
             .enumerate()
-            .map(|(number, bot)| self.bot_row(number, bot, cx));
+            .filter(|(_, bot)| self.bot_matches(bot, &query))
+            .map(|(number, bot)| self.bot_row(number, bot, cx))
+            .collect();
+        let none = rows.is_empty().then(|| {
+            div()
+                .debug_selector(|| "bots-no-match".to_owned())
+                .px_4()
+                .text_color(muted)
+                .child(tr("No matches"))
+        });
         Some(
-            section.child(
-                div()
-                    .id("bots-list")
-                    .flex()
-                    .flex_col()
-                    .min_h_0()
-                    .gap_1()
-                    .overflow_y_scroll()
-                    .children(rows),
-            ),
+            section
+                .children(self.bot_search_field(cx))
+                .children(none)
+                .child(
+                    div()
+                        .id("bots-list")
+                        .flex()
+                        .flex_col()
+                        .min_h_0()
+                        .gap_1()
+                        .overflow_y_scroll()
+                        .children(rows),
+                )
+                .child(Self::bots_resize_handle(cx)),
         )
     }
 

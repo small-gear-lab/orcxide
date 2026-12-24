@@ -917,5 +917,7 @@
   "Delete chat": "채팅 삭제",
   "Delete this chat?": "이 채팅을 삭제할까요?",
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{}의 채팅에서 빠지며 다시 되돌릴 수 없습니다. 에이전트의 기록은 이 컴퓨터에 남습니다.",
-  "Unread": "읽지 않음"
+  "Unread": "읽지 않음",
+  "Search bots": "봇 검색",
+  "No matches": "일치하는 항목 없음"
 }

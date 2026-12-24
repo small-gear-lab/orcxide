@@ -917,5 +917,7 @@
   "Delete chat": "刪除聊天",
   "Delete this chat?": "要刪除此聊天嗎？",
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "它將從 {} 的聊天中移除，且無法在那裡復原。代理的紀錄仍保留在本機。",
-  "Unread": "未讀"
+  "Unread": "未讀",
+  "Search bots": "搜尋 bots",
+  "No matches": "沒有符合項目"
 }

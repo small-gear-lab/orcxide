@@ -509,6 +509,37 @@ impl Bots {
         kept.map_err(failed(&file))
     }
 
+    fn height_mark(&self) -> PathBuf {
+        self.root.with_extension("height")
+    }
+
+    /// The tallest the section of the bots was dragged to, in pixels.
+    #[must_use]
+    pub fn section_height(&self) -> Option<u16> {
+        let kept = fs::read_to_string(self.height_mark()).ok()?;
+        kept.trim().parse().ok()
+    }
+
+    /// Keep that height, for the next start too; none goes back to the usual one.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub fn set_section_height(&self, height: Option<u16>) -> Result<(), BotError> {
+        let file = self.height_mark();
+        let kept = height.map_or_else(
+            || match fs::remove_file(&file) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            },
+            |height| {
+                let parent = file.parent().unwrap_or(&self.root);
+                fs::create_dir_all(parent).and_then(|()| fs::write(&file, height.to_string()))
+            },
+        );
+        kept.map_err(failed(&file))
+    }
+
     /// The bot whose home folder is `folder`.
     ///
     /// # Errors
@@ -1036,6 +1067,18 @@ mod tests {
         assert!(!first.exists() && second.exists());
         assert_eq!(bots.remove_picture("scout").expect("removed").picture, None);
         assert!(!second.exists() && source.exists());
+        drop(fs::remove_dir_all(root));
+    }
+
+    #[test]
+    fn the_height_of_the_section_is_kept() {
+        let (bots, root) = bots("height");
+        assert_eq!(bots.section_height(), None);
+        bots.set_section_height(Some(240)).expect("kept");
+        assert_eq!(bots.section_height(), Some(240));
+        bots.set_section_height(None).expect("dropped");
+        bots.set_section_height(None).expect("dropped again");
+        assert_eq!(bots.section_height(), None);
         drop(fs::remove_dir_all(root));
     }
 }

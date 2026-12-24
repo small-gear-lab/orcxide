@@ -917,5 +917,7 @@
   "Delete chat": "Удалить чат",
   "Delete this chat?": "Удалить этот чат?",
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Он убирается из чатов {} и не может быть туда возвращён. Записи агента остаются на этом компьютере.",
-  "Unread": "Непрочитанные"
+  "Unread": "Непрочитанные",
+  "Search bots": "Поиск ботов",
+  "No matches": "Ничего не найдено"
 }
