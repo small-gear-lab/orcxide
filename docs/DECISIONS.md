@@ -586,3 +586,21 @@ A file that is dragged from the explorer onto the chat is attached to the messag
 is. The explorer shows the workspace of the chat, so Orca's refusal of files of another workspace has nothing to do
 here. Showing or hiding the right sidebar therefore no longer closes the chat.
 
+## The patched Wayland platform layer (#284)
+
+`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with one change in
+`src/linux/wayland/client.rs`, and `[patch.crates-io]` puts it in place of the release.
+
+A seat can have the keyboard capability and no current keyboard: in wlroots, when a virtual keyboard (that of `wtype`,
+for one) typed last and is gone. A client then gets no `wl_keyboard.keymap`, but still `enter` and `modifiers` when
+its window is focused. The release unwraps the keymap on `modifiers`, so a window that was opened then crashed. The
+change ignores `modifiers` until there is a keymap; the compositor sends both once a keyboard is used.
+
+- There was no release to move to: 0.3.0 was the newest on 2026-12-24, and `main` of the repository of GPUI still
+  unwrapped there.
+- The alternative was to leave the crash, since orcxide cannot catch it from outside of the crate.
+- The crate keeps its license (Apache-2.0, `LICENSE-APACHE` in its directory), and the changed file says that it was
+  changed.
+- **To do:** drop the copy when a release of `gpui-kit` brings a platform layer without the unwrap. An update of
+  `gpui-kit` that asks for another version of the crate leaves the patch unused, which Cargo warns about: check then.
+

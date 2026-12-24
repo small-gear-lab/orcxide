@@ -15,3 +15,6 @@ Font License 1.1: see licenses/geist-OFL.txt.
 
 crates/orcxide/protocols/ holds parts of protocol definitions of cosmic-protocols, under the permission notice kept in
 each file.
+
+vendor/gpui_platform_linux is gpui_platform_linux 0.3.0 (https://github.com/zed-industries/gpui), by the Zed
+authors, under the Apache License 2.0: see the LICENSE-APACHE in it. It is modified: see docs/DECISIONS.md.

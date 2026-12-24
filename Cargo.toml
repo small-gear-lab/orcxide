@@ -7,6 +7,8 @@ members = [
     "crates/orcxide-protocol",
     "crates/orcxide-terminal",
 ]
+# A crate of another project, patched: it is not checked as the code of this one.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,3 +31,7 @@ cargo = { level = "warn", priority = -1 }
 multiple_crate_versions = "allow"
 # `use gpui_kit::*` is how GPUI code is written.
 wildcard_imports = "allow"
+
+# A fix that is not in a release yet: see "The patched Wayland platform layer" in docs/DECISIONS.md.
+[patch.crates-io]
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
