@@ -165,6 +165,16 @@ fn command(words: &[String]) -> ExitCode {
     }
 }
 
+/// What is not understood is said, with the help, and no window is opened for it.
+fn unknown(words: &[String]) -> Option<ExitCode> {
+    let here = std::env::current_dir().unwrap_or_default();
+    let search = std::env::var_os("PATH").unwrap_or_default();
+    cli::refusal(words, &here, &search).map(|said| {
+        eprintln!("{said}\n\n{}", cli::HELP);
+        ExitCode::FAILURE
+    })
+}
+
 /// Falling back to the usual profile would mix what was to be kept apart.
 fn refused_profile() -> Option<ExitCode> {
     orcxide_protocol::profile().is_none().then(|| {
@@ -303,14 +313,16 @@ fn main() -> ExitCode {
         return refused;
     }
     let mut arguments = std::env::args().skip(1).peekable();
+    if let Some(refused) = unknown(&std::env::args().skip(1).collect::<Vec<_>>()) {
+        return refused;
+    }
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
         return daemon::command(arguments.next().as_deref());
     }
-    if arguments
-        .peek()
-        .is_some_and(|first| cli::COMMANDS.contains(&first.as_str()) || first == "--help")
-    {
+    if arguments.peek().is_some_and(|first| {
+        cli::COMMANDS.contains(&first.as_str()) || first == "--help" || first == "-h"
+    }) {
         return command(&arguments.collect::<Vec<_>>());
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.

@@ -22,10 +22,13 @@ mod tracker;
 pub use automation::schedule;
 pub use orchestration::{hold_approval, wake_idle, workers_of};
 
+use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{NewWorktree, Places, Projects, Query, Removal, Status, running, search};
+use orcxide_core::{
+    NewWorktree, Places, Projects, Query, Removal, Status, find_command, running, search,
+};
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::json;
 
@@ -64,6 +67,7 @@ pub const COMMANDS: [&str; 26] = [
 pub const HELP: &str = "orcxide — work with agents in git worktrees
 
   orcxide [PROGRAM ARGS...]        open the window, with PROGRAM in its first terminal
+  orcxide -- PROGRAM ARGS...       the same, for a PROGRAM that has the name of a command
   orcxide help                     this text
 
   orcxide repo list|show|add|set-base-ref|search-refs
@@ -163,6 +167,27 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
 
 `list` (also of skills and bots), `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
 ";
+
+/// Why `words` are neither a command of orcxide nor a program to open the window with; nothing when they are one.
+/// A program is one that can be run, found in `search` or, when it is named by a path, from `here`.
+pub fn refusal(words: &[String], here: &Path, search: &OsStr) -> Option<String> {
+    let first = words.first()?;
+    let known = ["daemon", "hook", "--", "--help", "-h"];
+    if known.contains(&first.as_str()) || COMMANDS.contains(&first.as_str()) {
+        return None;
+    }
+    if first.starts_with('-') {
+        return Some(format!("Unknown flag: {first}"));
+    }
+    let search = if first.contains('/') {
+        here.as_os_str()
+    } else {
+        search
+    };
+    find_command(first, search)
+        .is_none()
+        .then(|| format!("Unknown command: {first}"))
+}
 
 /// Run a command, and write what it answers to `out`.
 pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), String> {
@@ -577,6 +602,35 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+
+    #[test]
+    fn what_is_not_understood_opens_no_window() {
+        let search = std::env::var_os("PATH").unwrap_or_default();
+        let said = |line: &str| {
+            let words: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+            refusal(&words, Path::new("/"), &search)
+        };
+        let unknown = Some("Unknown command: automations".to_owned());
+        assert_eq!(said("automations --help"), unknown);
+        assert_eq!(said("automations"), unknown);
+        assert_eq!(said("--bogus sh"), Some("Unknown flag: --bogus".to_owned()));
+        assert_eq!(said("-v"), Some("Unknown flag: -v".to_owned()));
+        assert!(said("./no-such-program").is_some());
+        for known in [
+            "",
+            "automation --help",
+            "--help",
+            "-h",
+            "daemon stop",
+            "hook done",
+            "-- anything",
+            "sh -c true",
+            "/bin/sh",
+            "bin/sh",
+        ] {
+            assert_eq!(said(known), None, "{known}");
+        }
+    }
 
     #[test]
     fn the_repositories_are_read_from_the_database_of_the_profile_of_orca() {

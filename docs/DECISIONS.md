@@ -1922,3 +1922,10 @@ everywhere else.
 Not built from Orca: merging and the other actions on the pull request from here (the page of the pull request has
 them), re-running checks, sending comments to an agent, reactions, editing the title, linking another pull request,
 pushing before creating, and GitLab and the other hosts.
+
+## Words that are not understood
+
+A first word that is no command of orcxide, and no program that can be run, is an error with the help, as in Orca's
+CLI, and so is a flag that orcxide does not have. Without this a mistyped command opened a window. `orcxide PROGRAM`
+still opens one with PROGRAM in its first terminal; `orcxide -- PROGRAM` does when the program has the name of a
+command.
