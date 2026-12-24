@@ -1,0 +1,77 @@
+//! The pull request that is written in the panel.
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::*;
+
+use crate::i18n::{tr, trf};
+use crate::workbench::Workbench;
+use crate::workbench::dialog::button;
+use crate::workbench::write::Form;
+
+impl Workbench {
+    pub(super) fn checks_form(&self, form: &Form, cx: &Context<Self>) -> Div {
+        let Some(pull) = &form.pull else {
+            return div();
+        };
+        let unpushed = match pull.unpushed {
+            None => Some(tr("This branch is not pushed: push it first").to_owned()),
+            Some(0) => None,
+            Some(count) => Some(trf("Commits not yet pushed: {}", &[&count.to_string()])),
+        };
+        let draft = if pull.draft {
+            tr("Draft: on")
+        } else {
+            tr("Draft: off")
+        };
+        let toggle = button("checks-draft", draft, pull.draft, cx)
+            .debug_selector(|| "checks-draft".to_owned())
+            .on_click(cx.listener(|this, _, _, cx| {
+                let form = this.checks.form.as_mut();
+                if let Some(pull) = form.and_then(|form| form.pull.as_mut()) {
+                    pull.draft = !pull.draft;
+                    cx.notify();
+                }
+            }));
+        let cancel = button("checks-cancel", tr("Cancel"), false, cx).on_click(cx.listener(
+            |this, _, _, cx| {
+                this.checks.form = None;
+                this.review.said = None;
+                cx.notify();
+            },
+        ));
+        let create = button("checks-create", tr("Create"), true, cx)
+            .debug_selector(|| "checks-create".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                if let Some(form) = this.checks.form.clone() {
+                    this.ask_create_of(form, window, cx);
+                }
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr("New pull request")),
+            )
+            .child(trf("From {} into:", &[&pull.head]))
+            .children(self.review.lines.get(&form.base_field()).map(Input::new))
+            .children(unpushed.map(|said| div().text_color(cx.theme().danger).child(said)))
+            .child(tr("Title"))
+            .children(self.review.lines.get(&form.title_field()).map(Input::new))
+            .child(tr("Description"))
+            .children(self.review.texts.get(&form.body_field()).map(Textarea::new))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .child(toggle)
+                    .child(cancel)
+                    .child(create),
+            )
+    }
+}

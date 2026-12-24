@@ -154,7 +154,7 @@ fn names(value: &Value, key: &str) -> Vec<String> {
 }
 
 /// The detail in what `gh pr view` or `gh issue view` answered.
-fn viewed(view: &Value) -> Detail {
+pub(super) fn viewed(view: &Value) -> Detail {
     let comments = list(&view["comments"]).map(|said| Entry {
         author: line(&said["author"]["login"]),
         when: line(&said["createdAt"]),

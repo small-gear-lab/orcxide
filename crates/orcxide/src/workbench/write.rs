@@ -76,7 +76,7 @@ impl Form {
         Field::Body(repository, head)
     }
 
-    fn base_field(&self) -> Field {
+    pub(super) fn base_field(&self) -> Field {
         let (repository, head) = self.key();
         Field::Base(repository, head)
     }
@@ -137,14 +137,14 @@ fn template(top: &Path) -> Option<String> {
 }
 
 /// What the form of a new issue or pull request starts with.
-struct Prepared {
+pub(super) struct Prepared {
     form: Form,
     base: String,
     title: String,
     body: String,
 }
 
-fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
+pub(super) fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
     let view = gh.json(&["repo", "view", "--json", "url,defaultBranchRef"])?;
     let url = view["url"].as_str().unwrap_or_default();
     // Read and checked as the address of an item of it is.
@@ -246,6 +246,12 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
         ),
         Write::NewIssue { .. } => (tr("Create this issue?"), "Create", false),
         Write::NewPull { .. } => (tr("Create this pull request?"), "Create", false),
+        Write::ResolveThread { resolve: true, .. } => {
+            (tr("Resolve this conversation?"), "Resolve", false)
+        }
+        Write::ResolveThread { resolve: false, .. } => {
+            (tr("Reopen this conversation?"), "Unresolve", false)
+        }
     };
     let mut lines = Vec::new();
     match write {
@@ -274,6 +280,7 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
         | Write::Reply { target, .. }
         | Write::Close { target, .. }
         | Write::Reopen { target }
+        | Write::ResolveThread { target, .. }
         | Write::Ready { target, .. }
         | Write::Review { target, .. }
         | Write::Merge { target, .. } => {
@@ -325,14 +332,14 @@ impl Workbench {
             .clone()
     }
 
-    fn written(&self, key: &Field, cx: &App) -> String {
+    pub(super) fn written(&self, key: &Field, cx: &App) -> String {
         let line = self.review.lines.get(key).map(|i| i.read(cx).value());
         let text = self.review.texts.get(key).map(|i| i.read(cx).value());
         line.or(text).unwrap_or_default().to_string()
     }
 
     /// Say something about writing, where the list and the items are.
-    fn tell(&mut self, said: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub(super) fn tell(&mut self, said: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.review.said = Some(said.into());
         cx.notify();
     }
@@ -416,6 +423,9 @@ impl Workbench {
             }
         }
         self.tell(tr("Done"), cx);
+        if self.checks_sent(write, window, cx) {
+            return;
+        }
         let shown = self.overlay == Some(Overlay::Tasks);
         match write {
             Write::NewIssue { .. } | Write::NewPull { .. } => {
@@ -695,6 +705,21 @@ impl Workbench {
     }
 
     fn show_form(&mut self, prepared: Prepared, window: &mut Window, cx: &mut Context<Self>) {
+        let form = self.fill_form(prepared, window, cx);
+        let title_input = self.line_field(form.title_field(), window, cx);
+        self.review.said = None;
+        self.review.form = Some(form);
+        title_input.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    /// Make the fields of a new issue or pull request, and give back what they are of.
+    pub(super) fn fill_form(
+        &mut self,
+        prepared: Prepared,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Form {
         let Prepared {
             form,
             base,
@@ -716,16 +741,22 @@ impl Workbench {
                 input.update(cx, |input, cx| input.set_value(base, window, cx));
             }
         }
-        self.review.said = None;
-        self.review.form = Some(form);
-        title_input.update(cx, |input, cx| input.focus(window, cx));
-        cx.notify();
+        form
     }
 
     pub(super) fn ask_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(form) = self.review.form.clone() else {
-            return;
-        };
+        if let Some(form) = self.review.form.clone() {
+            self.ask_create_of(form, window, cx);
+        }
+    }
+
+    /// Ask about making what `form` describes.
+    pub(super) fn ask_create_of(
+        &mut self,
+        form: Form,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let title = self.written(&form.title_field(), cx).trim().to_owned();
         let body = self.written(&form.body_field(), cx);
         if title.is_empty() {

@@ -1,0 +1,423 @@
+// The list of checks, the details of one, the conversations and the state without a pull request follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/right-sidebar/checks-panel/presentation/
+//   src/renderer/src/components/right-sidebar/checks-panel/comments/
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! What the Checks panel shows.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::Textarea;
+use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::*;
+
+use crate::github::branch::{Check, Details, Pull, State, Thread};
+use crate::i18n::{tr, trf};
+use crate::workbench::Workbench;
+use crate::workbench::dialog::button;
+use crate::workbench::page::nothing;
+use crate::workbench::review::untrusted;
+use crate::workbench::write::Field;
+
+/// How many checks `gh` gives at once.
+const CHECKS: usize = 100;
+
+fn mark(state: State, cx: &Context<Workbench>) -> Icon {
+    let theme = cx.theme();
+    let (icon, colour) = match state {
+        State::Passed => (IconName::CircleCheck, theme.success),
+        State::Failed => (IconName::CircleX, theme.danger),
+        State::Running => (IconName::LoaderCircle, theme.warning),
+        State::Cancelled | State::Neutral => (IconName::CircleDashed, theme.muted_foreground),
+    };
+    Icon::new(icon).size_3p5().flex_none().text_color(colour)
+}
+
+/// How many checks passed, failed and so on.
+fn summary(checks: &[Check]) -> String {
+    let counted = [
+        (State::Passed, "{} passing"),
+        (State::Failed, "{} failing"),
+        (State::Cancelled, "{} cancelled"),
+        (State::Running, "{} pending"),
+        (State::Neutral, "{} unresolved"),
+    ];
+    let said = counted.into_iter().filter_map(|(state, words)| {
+        let count = checks.iter().filter(|check| check.state == state).count();
+        (count > 0).then(|| trf(words, &[&count.to_string()]))
+    });
+    said.collect::<Vec<_>>().join(" · ")
+}
+
+fn state_of(pull: &Pull) -> &'static str {
+    match pull.state.as_str() {
+        "OPEN" if pull.draft => tr("draft"),
+        "OPEN" => tr("open"),
+        "MERGED" => tr("merged"),
+        "CLOSED" => tr("closed"),
+        _ => "",
+    }
+}
+
+fn heading(said: &'static str) -> Div {
+    div()
+        .pt_2()
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(tr(said))
+}
+
+/// What there is of one check.
+fn details(read: &Details, cx: &Context<Workbench>) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let listed = |title: &'static str, all: &[String]| {
+        (!all.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .child(div().text_color(muted).child(tr(title)))
+                .children(all.iter().cloned())
+        })
+    };
+    let nothing_more = read.title.is_empty()
+        && read.summary.is_empty()
+        && read.annotations.is_empty()
+        && read.failed_steps.is_empty()
+        && read.log.is_none();
+    let empty = nothing_more.then(|| {
+        let said = if read.status == "action_required" {
+            tr("Needs a manual action on GitHub (e.g. approving the run) to unblock merging.")
+        } else {
+            tr("No inline details are available for this check.")
+        };
+        div().text_color(muted).child(said)
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(trf("Status: {}", &[&read.status]))
+        .children((!read.title.is_empty()).then(|| read.title.clone()))
+        .children((!read.summary.is_empty()).then(|| untrusted("check-summary", &read.summary)))
+        .children(listed("Failed steps", &read.failed_steps))
+        .children(listed("Annotations", &read.annotations))
+        .children(read.log.as_ref().map(|log| {
+            div()
+                .id("check-log")
+                .debug_selector(|| "check-log".to_owned())
+                .max_h_64()
+                .overflow_y_scroll()
+                .p_1()
+                .border_1()
+                .border_color(cx.theme().border)
+                .rounded_md()
+                .text_xs()
+                .font_family(cx.theme().mono_font_family.clone())
+                .child(log.clone())
+        }))
+        .children(empty)
+}
+
+impl Workbench {
+    pub(in crate::workbench) fn checks_panel(
+        &self,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let body = match &self.checks.pull {
+            None => div().child(nothing(tr("Checking pull request status"), cx)),
+            Some(Err(problem)) => div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(tr("Could not check pull request status"))
+                .child(div().text_color(cx.theme().danger).child(problem.clone()))
+                .child(
+                    div()
+                        .flex()
+                        .child(Self::checks_refresh("checks-retry", tr("Retry"), cx)),
+                ),
+            Some(Ok(None)) => self.no_pull(cx),
+            Some(Ok(Some(pull))) => self.pull_shown(pull, cx),
+        };
+        div()
+            .id("checks")
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .overflow_y_scroll()
+            .children(self.review.said.clone())
+            .child(body)
+    }
+
+    fn checks_refresh(id: &'static str, label: &'static str, cx: &Context<Self>) -> Stateful<Div> {
+        button(id, label, false, cx)
+            .debug_selector(move || id.to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.read_checks(window, cx)))
+    }
+
+    fn no_pull(&self, cx: &Context<Self>) -> Div {
+        if let Some(form) = &self.checks.form {
+            return self.checks_form(form, cx);
+        }
+        let create = button("checks-new", tr("Create pull request"), true, cx)
+            .debug_selector(|| "checks-new".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.start_pull(window, cx)));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr("No pull request found")),
+            )
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Create a pull request to start checks and review.")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(create)
+                    .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
+            )
+    }
+
+    fn pull_shown(&self, pull: &Pull, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let url = pull.url.clone();
+        let open = button("checks-open", tr("Open on GitHub"), false, cx)
+            .on_click(move |_, _, cx| cx.open_url(&url));
+        let header = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .debug_selector(|| "checks-title".to_owned())
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("#{} {}", pull.target.number, pull.title)),
+            )
+            .child(div().text_color(muted).child(state_of(pull)))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(open)
+                    .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
+            );
+        let checks = pull.checks.iter().enumerate();
+        let checks = checks.map(|(index, check)| self.pull_check_row(index, check, cx));
+        let threads = pull.threads.iter().enumerate();
+        let threads = threads.map(|(index, thread)| self.thread_shown(pull, index, thread, cx));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(header)
+            .children(
+                pull.problems
+                    .iter()
+                    .map(|said| div().text_color(cx.theme().danger).child(said.clone())),
+            )
+            .child(heading("Checks"))
+            .child(div().text_color(muted).child(summary(&pull.checks)))
+            .children(
+                pull.checks
+                    .is_empty()
+                    .then(|| nothing(tr("No checks configured"), cx)),
+            )
+            .children(checks)
+            .children(
+                (pull.checks.len() >= CHECKS).then(|| nothing(tr("Showing first 100 checks"), cx)),
+            )
+            .child(heading("Comments"))
+            .children(threads)
+            .children(pull.comments.iter().enumerate().map(|(index, said)| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_color(muted).child(said.author.clone()))
+                    .child(untrusted(("checks-comment", index), &said.body))
+            }))
+            .child(self.comment_field(pull, cx))
+    }
+
+    fn pull_check_row(&self, index: usize, check: &Check, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let opened = check.job.and_then(|job| self.checks.opened.get(&job));
+        let (job, state, url) = (check.job, check.state, check.url.clone());
+        let row = div()
+            .id(("check", index))
+            .debug_selector(move || format!("check-{index}"))
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded_md()
+            .cursor_pointer()
+            .hover(|row| row.bg(cx.theme().sidebar_accent))
+            .child(mark(check.state, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(check.name.clone()),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| match job {
+                Some(job) => this.toggle_check(job, state, window, cx),
+                // There is nothing to read here but what its own page says.
+                None => cx.open_url(&url),
+            }));
+        let read = opened.map(|opened| match &opened.read {
+            None => div().text_color(muted).child(tr("Loading check details…")),
+            Some(Ok(read)) => details(read, cx),
+            Some(Err(problem)) => {
+                let retry = check.job.map(|job| {
+                    button(("check-retry", index), tr("Retry"), false, cx).on_click(cx.listener(
+                        move |this, _, window, cx| this.read_check(job, state, window, cx),
+                    ))
+                });
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_color(cx.theme().danger).child(problem.clone()))
+                    .child(div().flex().children(retry))
+            }
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(row)
+            .children(read.map(Styled::pl_5))
+    }
+
+    fn thread_shown(&self, pull: &Pull, index: usize, thread: &Thread, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let folded = thread.resolved && !self.checks.unfolded.contains(&thread.id);
+        let mut place = format!("{}:{}", thread.path, thread.line);
+        for (there, said) in [(thread.resolved, "Resolved"), (thread.outdated, "Outdated")] {
+            if there {
+                place = format!("{place} · {}", tr(said));
+            }
+        }
+        let id = thread.id.clone();
+        let head = div()
+            .id(("thread", index))
+            .debug_selector(move || format!("thread-{index}"))
+            .cursor_pointer()
+            .font_weight(FontWeight::MEDIUM)
+            .child(place)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.checks.unfolded.remove(&id) {
+                    this.checks.unfolded.insert(id.clone());
+                }
+                cx.notify();
+            }));
+        let block = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_2()
+            .border_1()
+            .border_color(cx.theme().border)
+            .rounded_md()
+            .child(head);
+        if folded {
+            return block;
+        }
+        let said = thread.comments.iter().enumerate();
+        let said = said.map(|(one, (author, body))| {
+            let id = SharedString::from(format!("thread-{index}-{one}"));
+            div()
+                .flex()
+                .flex_col()
+                .child(div().text_color(muted).child(author.clone()))
+                .child(untrusted(id, body))
+        });
+        block
+            .children(said)
+            .child(self.thread_actions(pull, index, thread, cx))
+    }
+
+    fn thread_actions(
+        &self,
+        pull: &Pull,
+        index: usize,
+        thread: &Thread,
+        cx: &Context<Self>,
+    ) -> Div {
+        let (id, root, resolve) = (thread.id.clone(), thread.root, !thread.resolved);
+        let label = if resolve {
+            tr("Resolve")
+        } else {
+            tr("Unresolve")
+        };
+        let resolving = button(("resolve", index), label, false, cx)
+            .debug_selector(move || format!("resolve-{index}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.ask_resolve(id.clone(), resolve, window, cx);
+            }));
+        let replying = self.checks.replying.as_ref() == Some(&thread.id);
+        let key = Field::Reply(pull.target.clone(), root);
+        let field = replying.then(|| self.review.texts.get(&key)).flatten();
+        let id = thread.id.clone();
+        let reply = if replying {
+            button(("send-reply", index), tr("Send comment"), true, cx).on_click(cx.listener(
+                move |this, _, window, cx| {
+                    this.ask_said(Some(root), window, cx);
+                },
+            ))
+        } else {
+            button(("reply", index), tr("Reply"), false, cx).on_click(
+                cx.listener(move |this, _, window, cx| this.answer(id.clone(), root, window, cx)),
+            )
+        };
+        let reply = reply.debug_selector(move || format!("reply-{index}"));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(field.map(Textarea::new))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .child(resolving)
+                    .child(reply),
+            )
+    }
+
+    /// The field of a comment on the pull request as a whole, once it is asked for.
+    fn comment_field(&self, pull: &Pull, cx: &Context<Self>) -> Div {
+        let target = pull.target.clone();
+        let field = self.review.texts.get(&Field::Comment(target.clone()));
+        let add = if field.is_some() {
+            button("checks-comment-send", tr("Send comment"), true, cx)
+                .on_click(cx.listener(|this, _, window, cx| this.ask_said(None, window, cx)))
+        } else {
+            button("checks-comment-add", tr("Add comment"), false, cx).on_click(cx.listener(
+                move |this, _, window, cx| {
+                    let field = this.text_field(Field::Comment(target.clone()), window, cx);
+                    field.update(cx, |input, cx| input.focus(window, cx));
+                    cx.notify();
+                },
+            ))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(field.map(Textarea::new))
+            .child(div().flex().justify_end().child(add))
+    }
+}

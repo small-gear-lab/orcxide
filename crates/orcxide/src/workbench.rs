@@ -64,6 +64,7 @@ mod bots;
 mod browser;
 mod card;
 mod chat;
+mod checks;
 mod cleanup;
 mod closing;
 mod commands;
@@ -377,6 +378,7 @@ pub struct Workbench {
     /// The `gh` that is run for the window.
     gh_program: Vec<String>,
     automations: automations::Automations,
+    checks: checks::Checks,
     browser: browser::Browser,
     panel: Option<panel::Panel>,
     autosave: bool,
@@ -519,6 +521,7 @@ impl Workbench {
             review: review::Review::default(),
             gh_program: crate::github::Gh::program(),
             automations: automations::Automations::default(),
+            checks: checks::Checks::default(),
             browser: browser::Browser::default(),
             panel: None,
             autosave: false,

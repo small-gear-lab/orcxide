@@ -333,6 +333,10 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // Sent to an agent or a program.
         "Explain the changes introduced by commit ",
+        // Said by `gh` and in a log, and the line that stands in a cut log, as in Orca.
+        "no pull requests found",
+        "exit code",
+        "… earlier errors …",
         "Read {} and answer in the group chat",
         "answer in the group chat",
         "query {{",

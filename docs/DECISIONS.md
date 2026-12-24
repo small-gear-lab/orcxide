@@ -1905,3 +1905,20 @@ files the user alone can read. Removing an automation removes them.
 
 Not built from Orca: the agent's own answer in place of the screen, the spend and the workspace of a run, running a
 past run again, and the list of the runs of all automations.
+
+## The Checks panel (#495)
+
+The right sidebar has Orca's "Checks" panel: the pull request of the branch of the workspace, its checks, the
+conversations on it, and, when there is none, a form that makes one. It asks `gh`, and everything that writes (the new
+pull request, a comment, an answer, resolving a conversation and opening it again) is shown and asked about first, as
+everywhere else.
+
+- `gh` is asked when the panel is opened, on "Refresh", after something was written from it, and every 30 seconds
+  while it is shown in the active window.
+- A failed check of GitHub Actions shows its failed steps and the end of the log of its job, cut as Orca cuts it. A
+  status that is only a link opens in the browser.
+- Of the conversations, the first 100 threads with their first 100 comments are read.
+
+Not built from Orca: merging and the other actions on the pull request from here (the page of the pull request has
+them), re-running checks, sending comments to an agent, reactions, editing the title, linking another pull request,
+pushing before creating, and GitLab and the other hosts.

@@ -35,6 +35,12 @@ pub enum Write {
         thread: u64,
         body: String,
     },
+    /// Resolve the conversation of a thread of comments on a line, or open it again.
+    ResolveThread {
+        target: Target,
+        thread: String,
+        resolve: bool,
+    },
     /// The reason is of issues only.
     Close {
         target: Target,
@@ -90,6 +96,51 @@ fn creation(kind: &str, repository: &str, title: &str, rest: &[String]) -> Vec<S
     words
 }
 
+/// The words that answer a thread of comments on a line.
+fn replying(target: &Target, thread: u64) -> Vec<String> {
+    let path = target.api(&format!(
+        "pulls/{}/comments/{thread}/replies",
+        target.number
+    ));
+    [
+        "api",
+        "--hostname",
+        &target.host,
+        "--method",
+        "POST",
+        &path,
+        "--input",
+        "-",
+    ]
+    .map(str::to_owned)
+    .into()
+}
+
+/// The words that resolve a conversation, or open it again.
+fn resolving(target: &Target, thread: &str, resolve: bool) -> Vec<String> {
+    let mutation = if resolve {
+        "resolveReviewThread"
+    } else {
+        "unresolveReviewThread"
+    };
+    let query = format!(
+        "query=mutation($threadId: ID!) {{ {mutation}(input: {{ threadId: $threadId }}) \
+         {{ thread {{ isResolved }} }} }}"
+    );
+    [
+        "api",
+        "--hostname",
+        &target.host,
+        "graphql",
+        "-f",
+        &query,
+        "-f",
+        &format!("threadId={thread}"),
+    ]
+    .map(str::to_owned)
+    .into()
+}
+
 impl Write {
     /// What `gh` is told. Texts that may be long go on its standard input, see [`Self::input`].
     pub fn arguments(&self) -> Vec<String> {
@@ -106,24 +157,12 @@ impl Write {
         };
         match self {
             Self::Comment { target, .. } => on(target, &["comment"], &["--body-file", "-"]),
-            Self::Reply { target, thread, .. } => {
-                let path = target.api(&format!(
-                    "pulls/{}/comments/{thread}/replies",
-                    target.number
-                ));
-                [
-                    "api",
-                    "--hostname",
-                    &target.host,
-                    "--method",
-                    "POST",
-                    &path,
-                    "--input",
-                    "-",
-                ]
-                .map(str::to_owned)
-                .into()
-            }
+            Self::Reply { target, thread, .. } => replying(target, *thread),
+            Self::ResolveThread {
+                target,
+                thread,
+                resolve,
+            } => resolving(target, thread, *resolve),
             Self::Close { target, reason } => {
                 let reason: &[&str] = match reason {
                     Some(Reason::Completed) => &["--reason", "completed"],
@@ -200,9 +239,11 @@ impl Write {
             | Self::NewPull { body, .. } => Some(body.clone()),
             Self::Review { body, .. } => (!body.is_empty()).then(|| body.clone()),
             Self::Reply { body, .. } => Some(json!({ "body": body }).to_string()),
-            Self::Close { .. } | Self::Reopen { .. } | Self::Ready { .. } | Self::Merge { .. } => {
-                None
-            }
+            Self::Close { .. }
+            | Self::Reopen { .. }
+            | Self::Ready { .. }
+            | Self::Merge { .. }
+            | Self::ResolveThread { .. } => None,
         }
     }
 

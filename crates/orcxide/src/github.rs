@@ -3,6 +3,8 @@
 //! Only the address of what happened is handed on. Titles and texts are written by whoever can open an issue, and
 //! are not put into a prompt.
 
+pub mod branch;
+pub mod check_log;
 pub mod forges;
 pub mod item;
 pub mod items;

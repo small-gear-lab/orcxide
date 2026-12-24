@@ -13,6 +13,8 @@ use crate::i18n::tr;
 pub(super) enum Side {
     Files,
     Changes,
+    /// The pull request of the branch.
+    Checks,
     Sessions,
     /// The page of the bot whose home is shown, and its chats.
     BotHome,
@@ -52,6 +54,7 @@ impl Workbench {
         let found = match self.shown_side() {
             Some(Side::Files) => self.open_files(window, cx),
             Some(Side::Changes) => self.open_changes(window, cx),
+            Some(Side::Checks) => self.open_checks(window, cx),
             Some(Side::Sessions) => {
                 self.open_past(window, cx);
                 true
@@ -90,6 +93,7 @@ impl Workbench {
         let content = match side {
             Side::Files => self.explorer_view(cx).into_any_element(),
             Side::Changes => self.changes_panel(cx).into_any_element(),
+            Side::Checks => self.checks_panel(cx).into_any_element(),
             Side::Sessions => self.past_panel(cx).into_any_element(),
             Side::BotHome => self.bot_home_panel(cx).into_any_element(),
             Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
@@ -134,6 +138,12 @@ impl Workbench {
                         .child(tab("side-files", IconName::Files, Side::Files))
                         .children(pages.into_iter().flatten())
                         .child(tab("side-changes", IconName::GitBranch, Side::Changes))
+                        .child(named(
+                            "side-checks",
+                            IconName::ListChecks,
+                            Side::Checks,
+                            "Checks",
+                        ))
                         .child(
                             tab("side-sessions", IconName::RotateCcwClock, Side::Sessions)
                                 .debug_selector(|| "side-sessions".to_owned())
