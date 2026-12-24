@@ -134,6 +134,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide remote mount|unmount HOST      work on their files here, with sshfs
   orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]
                                    the desktop, on Wayland, once [computer] enabled = true
+  orcxide browser goto|snapshot|click|fill|wait|tab ...   as Orca has them; `orcxide help browser`
   orcxide browser open URL|snapshot|click N|fill N TEXT|screenshot FILE|stop
                                    a Chromium with its own profile; N is a number of the snapshot
   orcxide plugin list|show NAME|enable NAME|disable NAME

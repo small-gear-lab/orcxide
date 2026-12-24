@@ -59,4 +59,5 @@ orcxide terminal close "$id"
 orcxide terminal list --json                          # handles as term_1
 orcxide terminal send --terminal term_1 --text "npm test" --enter
 orcxide terminal read --terminal term_1 --limit 200
+orcxide browser goto --url http://localhost:3000      # then snapshot, and click --element @e3
 ```

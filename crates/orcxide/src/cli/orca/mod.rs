@@ -13,6 +13,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+mod browser;
 mod repo;
 mod terminal;
 mod worktree;
@@ -51,7 +52,12 @@ pub const SPEC: Spec = Spec {
     run: |_| Err(Failure::new("runtime_error", "not a command")),
 };
 
-const GROUPS: &[&[Spec]] = &[repo::SPECS, terminal::SPECS, worktree::SPECS];
+const GROUPS: &[&[Spec]] = &[
+    browser::SPECS,
+    repo::SPECS,
+    terminal::SPECS,
+    worktree::SPECS,
+];
 
 /// A command as it was given.
 pub struct Call<'a> {
@@ -362,6 +368,25 @@ fn flag_help(command: &str, flag: &str) -> String {
         "terminal" => "--terminal <handle>  Runtime-issued terminal handle",
         "text" => "--text <text>          Text payload to send or type",
         "timeout-ms" => "--timeout-ms <ms>     Maximum wait time before timing out",
+        "amount" => "--amount <pixels>      Scroll distance in pixels",
+        "direction" => "--direction <up|down>  Scroll direction",
+        "element" => "--element <ref|selector> Element ref from snapshot, or a selector",
+        "expression" => "--expression <js>      JavaScript to evaluate",
+        "files" => "--files <path,...>     Files to upload",
+        "fn" => "--fn <js>              JavaScript condition to wait for",
+        "format" => "--format <png|jpeg>    Image format",
+        "from" => "--from <ref|selector>  Element to drag from",
+        "index" => "--index <n>            Tab index from tab list",
+        "input" => "--input <text>         Text to type",
+        "key" => "--key <name>           Key name",
+        "load" => "--load <state>         Load state to wait for",
+        "page" => "--page <id>            Browser tab page id",
+        "selector" => "--selector <css|xpath> Element selector",
+        "state" => "--state <hidden|visible> Selector state",
+        "timeout" => "--timeout <ms>         Maximum wait time",
+        "to" => "--to <ref|selector>    Element to drag to",
+        "url" => "--url <url>            Address",
+        "value" => "--value <text>         Value",
         "workspace-status" => {
             "--workspace-status <id> Board status id (todo, in-progress, in-review, completed)"
         }

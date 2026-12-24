@@ -926,3 +926,18 @@ and `--focus`, `close --tab`.
 
 Unlike Orca, `terminal close` is refused without `--force`, and the refusal says which terminals would be closed and
 what they show: their processes are stopped and their output is gone.
+
+## The browser commands of Orca (#366)
+
+`orcxide browser` has Orca's commands for the page: navigating, the snapshot and the actions on its elements, waiting,
+pictures, PDF and tabs. They drive the Chromium of orcxide, over the DevTools port that it opens on the loopback address
+as before: there is one browser, not one for each worktree, so `--worktree` is not taken. The refs of the snapshot are
+its numbers: `[3]` is `@e3`. Pictures go into the runtime directory, which only the user can read.
+
+Missing: Orca's `open-url`, `browser exec`, cookies, storage, profiles, network, console and viewport commands, the
+mouse commands, `tab annotations`, `snapshot`'s filters and `wait`'s globs for `--url`.
+
+Unlike Orca, what would be deleted or written over asks for `--force` and is named in the refusal: `tab close`, `fill`
+and `clear` on a field that holds something (a password is not shown), and `goto`, `back` and `reload` on a page where
+something was typed. `check`, `select` and `upload` change a choice and do not ask; what `eval`, `click` and `keypress`
+do on a page is the page's own, and is not looked into.
