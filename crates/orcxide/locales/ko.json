@@ -294,5 +294,14 @@
   "Existing branch": "기존 브랜치",
   "There is no branch {}": "{} 브랜치가 없습니다",
   "The branch {} exists already": "{} 브랜치가 이미 있습니다",
-  "The prompt was not sent: {} did not get ready for it": "프롬프트를 보내지 않았습니다: {}이(가) 받을 준비가 되지 않았습니다"
+  "The prompt was not sent: {} did not get ready for it": "프롬프트를 보내지 않았습니다: {}이(가) 받을 준비가 되지 않았습니다",
+  "Folder to put it in": "넣을 폴더",
+  "Folder name (default: from the URL)": "폴더 이름 (기본값: URL에서)",
+  "URL of the repository": "저장소 URL",
+  "Name of the repository": "저장소 이름",
+  "Clone": "클론",
+  "Cloning…": "클론하는 중…",
+  "Open a folder": "폴더 열기",
+  "Clone from a URL": "URL에서 클론",
+  "Create a repository": "저장소 만들기"
 }

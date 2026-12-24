@@ -52,10 +52,10 @@ pub fn run_lossy(directory: &Path, arguments: &[&str]) -> Result<String, Error> 
     Ok(String::from_utf8_lossy(&output_of(directory, arguments)?).into_owned())
 }
 
-fn output_of(directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
+/// `git`, to be run in a directory.
+pub fn command(directory: &Path) -> Command {
     let mut command = Command::new("git");
     command
-        .args(arguments)
         .current_dir(directory)
         .stdin(Stdio::null())
         // Nobody is there to answer a question.
@@ -63,7 +63,11 @@ fn output_of(directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
     for variable in REDIRECTIONS {
         command.env_remove(variable);
     }
-    let output = command.output()?;
+    command
+}
+
+fn output_of(directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
+    let output = command(directory).args(arguments).output()?;
     if output.status.success() {
         return Ok(output.stdout);
     }

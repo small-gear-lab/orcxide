@@ -294,5 +294,14 @@
   "Existing branch": "Rama existente",
   "There is no branch {}": "No existe la rama {}",
   "The branch {} exists already": "La rama {} ya existe",
-  "The prompt was not sent: {} did not get ready for it": "No se envió el mensaje: {} no estuvo listo para recibirlo"
+  "The prompt was not sent: {} did not get ready for it": "No se envió el mensaje: {} no estuvo listo para recibirlo",
+  "Folder to put it in": "Carpeta donde ponerlo",
+  "Folder name (default: from the URL)": "Nombre de la carpeta (predeterminado: según la URL)",
+  "URL of the repository": "URL del repositorio",
+  "Name of the repository": "Nombre del repositorio",
+  "Clone": "Clonar",
+  "Cloning…": "Clonando…",
+  "Open a folder": "Abrir una carpeta",
+  "Clone from a URL": "Clonar desde una URL",
+  "Create a repository": "Crear un repositorio"
 }

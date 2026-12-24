@@ -368,3 +368,13 @@ It is pasted once the program in front has asked for marked pastes and its scree
 never into the shell that is left when the agent ends; after half a minute the window says that it was not sent. Orca
 reads signs of each agent's input box for this, which is not built. A prompt that starts with `-` is pasted to the
 agents that would read it as an option. Ctrl+Enter in the prompt creates the workspace; Enter starts a new line.
+
+## Cloning a URL and creating a repository (#281)
+
+The dialog that adds a project also clones a URL or creates a repository, in `~/orcxide/projects` unless another folder
+is chosen. As in Orca, a clone is made beside its place and moved there when complete, a folder that holds anything is
+never written into, and a new repository gets an empty first commit, without which no worktree can be made. A URL that
+starts with `-` is refused, and `git clone` is given `--`. Nobody can answer a question of the clone: `git` does not ask,
+and `ssh` is run with `BatchMode=yes` unless the user says how it is run (`GIT_SSH_COMMAND`, `GIT_SSH`,
+`core.sshCommand`). Closing the dialog stops the clone, with what it started. The window does both itself and then asks
+for the repository to be added, so the protocol of the daemon stays as it is. Progress of a clone is not shown.

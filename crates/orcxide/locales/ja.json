@@ -293,5 +293,14 @@
   "Existing branch": "既存のブランチ",
   "There is no branch {}": "ブランチ {} はありません",
   "The branch {} exists already": "ブランチ {} はすでにあります",
-  "The prompt was not sent: {} did not get ready for it": "指示は送っていません: {} が受け付ける状態になりませんでした"
+  "The prompt was not sent: {} did not get ready for it": "指示は送っていません: {} が受け付ける状態になりませんでした",
+  "Folder to put it in": "置き場所のフォルダ",
+  "Folder name (default: from the URL)": "フォルダ名（既定: URL から）",
+  "URL of the repository": "リポジトリの URL",
+  "Name of the repository": "リポジトリの名前",
+  "Clone": "クローン",
+  "Cloning…": "クローン中…",
+  "Open a folder": "フォルダを開く",
+  "Clone from a URL": "URL からクローン",
+  "Create a repository": "リポジトリを作成"
 }

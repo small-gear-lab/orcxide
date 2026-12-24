@@ -294,5 +294,14 @@
   "Existing branch": "Vorhandener Branch",
   "There is no branch {}": "Es gibt keinen Branch {}",
   "The branch {} exists already": "Der Branch {} existiert bereits",
-  "The prompt was not sent: {} did not get ready for it": "Die Eingabe wurde nicht gesendet: {} war nicht dafür bereit"
+  "The prompt was not sent: {} did not get ready for it": "Die Eingabe wurde nicht gesendet: {} war nicht dafür bereit",
+  "Folder to put it in": "Ordner, in den es soll",
+  "Folder name (default: from the URL)": "Ordnername (Standard: aus der URL)",
+  "URL of the repository": "URL des Repositorys",
+  "Name of the repository": "Name des Repositorys",
+  "Clone": "Klonen",
+  "Cloning…": "Wird geklont…",
+  "Open a folder": "Ordner öffnen",
+  "Clone from a URL": "Von einer URL klonen",
+  "Create a repository": "Repository erstellen"
 }

@@ -14,6 +14,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::details::{Sort, arrange, name_of};
 use super::dialog::button;
+use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::{Overlay, Workbench};
 use crate::backend::Change;
@@ -34,6 +35,8 @@ pub(super) struct Field {
     pub(super) completions: Vec<String>,
     /// The one of them the arrow keys are on.
     pub(super) chosen: Option<usize>,
+    /// What else is asked for a new project.
+    pub(super) project: Option<NewProject>,
     /// What else is asked for a new workspace.
     pub(super) work: Option<Work>,
     /// Why what was asked for could not be done.
@@ -244,6 +247,7 @@ impl Workbench {
             completions: Vec::new(),
             chosen: None,
             work: None,
+            project: None,
             error: None,
             waiting: false,
             _events: events,
@@ -256,11 +260,38 @@ impl Workbench {
         let Some(field) = &mut self.sidebar.field else {
             return;
         };
-        if !matches!(field.question, Question::Repository) {
+        // A URL or a name is no path: its field has nothing to go on to.
+        let by_name = field
+            .project
+            .as_ref()
+            .is_some_and(|project| project.kind != Kind::Folder);
+        if !matches!(field.question, Question::Repository) || by_name {
             return;
         }
+        if let Some(input) = self.path_input() {
+            self.complete_in(&input, cx);
+        }
+    }
+
+    /// The field of the dialog that takes a path, or a branch.
+    fn path_input(&self) -> Option<Entity<InputState>> {
+        let field = self.sidebar.field.as_ref()?;
+        if let Some(work) = &field.work {
+            return Some(work.branch.clone());
+        }
+        match &field.project {
+            Some(project) if project.kind != Kind::Folder => Some(project.parent.clone()),
+            _ => Some(field.input.clone()),
+        }
+    }
+
+    /// Offer the directories that what is typed in `input` can go on to.
+    pub(super) fn complete_in(&mut self, input: &Entity<InputState>, cx: &mut Context<Self>) {
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
         let home = std::env::var_os("HOME").map(PathBuf::from);
-        field.completions = completions(field.input.read(cx).value().as_ref(), home.as_deref());
+        field.completions = completions(input.read(cx).value().as_ref(), home.as_deref());
         field.chosen = None;
         cx.notify();
     }
@@ -278,10 +309,10 @@ impl Workbench {
         let Some(path) = field.completions.get(index).cloned() else {
             return;
         };
-        // For a new workspace it is the branch that is offered.
-        let branch = field.work.as_ref().map(|work| work.branch.clone());
-        let of_branch = branch.is_some();
-        let input = branch.unwrap_or_else(|| field.input.clone());
+        let of_branch = field.work.is_some();
+        let Some(input) = self.path_input() else {
+            return;
+        };
         input.update(cx, |input, cx| {
             input.set_value(path, window, cx);
             input.focus(window, cx);
@@ -289,7 +320,7 @@ impl Workbench {
         if of_branch {
             self.offer_branches(cx);
         } else {
-            self.complete_path(cx);
+            self.complete_in(&input, cx);
         }
     }
 
@@ -324,7 +355,7 @@ impl Workbench {
             let _ = this.update_in(cx, |this, window, cx| match picked {
                 Ok(Ok(Some(paths))) => {
                     if let Some(path) = paths.into_iter().next() {
-                        this.add_repository(path, window, cx);
+                        this.folder_picked(path, window, cx);
                     }
                 }
                 // Closed without a choice: the field stays, to type into.
@@ -345,7 +376,12 @@ impl Workbench {
     }
 
     /// Add a folder that was chosen apart from the field, which shows it in case it cannot be added.
-    fn add_repository(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn add_repository(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(field) = &self.sidebar.field
             && matches!(field.question, Question::Repository)
         {
@@ -361,7 +397,7 @@ impl Workbench {
     }
 
     /// Make what a dialog asks for. The dialog stays, with what was typed, until that is done.
-    fn submit(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn submit(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
         // The dialog that asks for it, when that is still open.
         let asking = self.sidebar.field.as_mut().and_then(|field| {
             matches!(
@@ -424,6 +460,7 @@ impl Workbench {
             window,
             cx,
         );
+        self.ask_project(window, cx);
     }
 
     pub(super) fn ask_worktree(
@@ -474,6 +511,15 @@ impl Workbench {
         let change = match &field.question {
             Question::Filter => return,
             Question::Repository if answer.is_empty() => return,
+            Question::Repository
+                if field
+                    .project
+                    .as_ref()
+                    .is_some_and(|project| project.kind != Kind::Folder) =>
+            {
+                self.make_project(answer.to_owned(), window, cx);
+                return;
+            }
             Question::Repository => Change::Add(expanded(answer)),
             Question::Worktree(repository) => {
                 let repository = repository.clone();
@@ -1357,7 +1403,7 @@ pub(super) fn wanted(answer: &str) -> NewWorktree {
 }
 
 /// `~` as the shell reads it.
-fn expanded(path: &str) -> PathBuf {
+pub(super) fn expanded(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
         _ => PathBuf::from(path),

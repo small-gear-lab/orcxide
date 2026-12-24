@@ -294,5 +294,14 @@
   "Existing branch": "现有分支",
   "There is no branch {}": "没有分支 {}",
   "The branch {} exists already": "分支 {} 已存在",
-  "The prompt was not sent: {} did not get ready for it": "提示未发送：{} 未能准备好接收"
+  "The prompt was not sent: {} did not get ready for it": "提示未发送：{} 未能准备好接收",
+  "Folder to put it in": "放置它的文件夹",
+  "Folder name (default: from the URL)": "文件夹名称（默认：取自 URL）",
+  "URL of the repository": "仓库的 URL",
+  "Name of the repository": "仓库名称",
+  "Clone": "克隆",
+  "Cloning…": "正在克隆…",
+  "Open a folder": "打开文件夹",
+  "Clone from a URL": "从 URL 克隆",
+  "Create a repository": "创建仓库"
 }

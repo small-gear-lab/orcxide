@@ -294,5 +294,14 @@
   "Existing branch": "現有分支",
   "There is no branch {}": "沒有分支 {}",
   "The branch {} exists already": "分支 {} 已存在",
-  "The prompt was not sent: {} did not get ready for it": "提示未傳送：{} 未能準備好接收"
+  "The prompt was not sent: {} did not get ready for it": "提示未傳送：{} 未能準備好接收",
+  "Folder to put it in": "放置它的資料夾",
+  "Folder name (default: from the URL)": "資料夾名稱（預設：取自 URL）",
+  "URL of the repository": "儲存庫的 URL",
+  "Name of the repository": "儲存庫名稱",
+  "Clone": "複製",
+  "Cloning…": "正在複製…",
+  "Open a folder": "開啟資料夾",
+  "Clone from a URL": "從 URL 複製",
+  "Create a repository": "建立儲存庫"
 }

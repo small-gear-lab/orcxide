@@ -125,7 +125,10 @@ impl Workbench {
         let field = self.sidebar.field.as_ref()?;
         let (title, confirm, project) = match &field.question {
             Question::Filter => return None,
-            Question::Repository => (tr("Add a project"), tr("Add"), None),
+            Question::Repository => {
+                let (confirm, _) = Self::project_words(field);
+                (tr("Add a project"), confirm, None)
+            }
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
@@ -134,7 +137,7 @@ impl Workbench {
         };
         let agents = project.is_some().then(|| self.agent_choice(cx));
         let confirm = if field.waiting {
-            tr("Working…")
+            Self::project_words(field).1
         } else {
             confirm
         };
@@ -172,7 +175,9 @@ impl Workbench {
                         .text_color(cx.theme().muted_foreground)
                         .child(project.display().to_string())
                 }))
+                .children(field.project.as_ref().map(|p| Self::project_kinds(p, cx)))
                 .child(Input::new(&field.input))
+                .children(field.project.as_ref().and_then(Self::project_fields))
                 .children(
                     field
                         .work

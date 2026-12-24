@@ -14,6 +14,7 @@ mod projects;
 mod prompt;
 mod rank;
 mod registry;
+mod repository;
 mod search;
 mod sessions;
 mod skills;
@@ -36,6 +37,7 @@ pub use projects::{Places, Project, Projects};
 pub use prompt::{add_prompt, clean_prompt, prompt_is_argument};
 pub use rank::rank;
 pub use registry::{Registry, Repository};
+pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use search::{Hit, search};
 pub use sessions::{
     Message, Roots, Session, add_resume_arguments, conversation, resume_arguments, session_cache,

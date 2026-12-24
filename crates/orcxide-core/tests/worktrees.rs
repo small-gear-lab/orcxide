@@ -6,8 +6,9 @@ use std::process::Command;
 
 use orcxide_core::{
     Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, branches,
-    create, list, loss, remove,
+    clone_repository, create, create_repository, list, loss, remove,
 };
+use std::sync::atomic::AtomicBool;
 
 struct Scratch(PathBuf);
 
@@ -490,4 +491,52 @@ fn a_branch_or_a_start_that_would_be_an_option_is_refused() {
         );
     }
     assert_eq!(list(&repository).expect("list").len(), 1);
+}
+
+#[test]
+fn a_repository_is_cloned_and_a_failed_clone_leaves_nothing() {
+    let scratch = Scratch::new("clone");
+    let url = scratch.repository().display().to_string();
+    let parent = scratch.0.join("projects");
+    let go = AtomicBool::new(false);
+    let cloned = clone_repository(&url, &parent, None, &go).expect("cloned");
+    assert_eq!(cloned, parent.join("repo"));
+    assert!(cloned.join("first").exists());
+
+    // What is there is not written into.
+    let taken = clone_repository(&url, &parent, None, &go).expect_err("taken");
+    assert!(taken.to_string().contains("not an empty directory"));
+    let beside = clone_repository(&url, &parent, Some("again"), &go).expect("cloned");
+    assert!(beside.join("first").exists());
+
+    let missing = format!("{url}-missing");
+    let failed = clone_repository(&missing, &parent, None, &go).expect_err("no such");
+    assert!(failed.to_string().contains("fatal:"), "{failed}");
+    let stopped = AtomicBool::new(true);
+    assert!(clone_repository(&url, &parent, Some("stopped"), &stopped).is_err());
+    let mut left: Vec<_> = fs::read_dir(&parent)
+        .expect("read")
+        .map(|entry| entry.expect("entry").file_name())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["again", "repo"]);
+}
+
+#[test]
+fn a_url_or_a_name_that_would_be_an_option_or_lead_elsewhere_is_refused() {
+    let scratch = Scratch::new("refused");
+    let parent = scratch.0.join("projects");
+    let url = scratch.repository().display().to_string();
+    let go = AtomicBool::new(false);
+    for bad in ["--upload-pack=touch x", "-u", "", "a\nb"] {
+        assert!(clone_repository(bad, &parent, None, &go).is_err(), "{bad}");
+    }
+    for name in ["..", "a/b"] {
+        assert!(clone_repository(&url, &parent, Some(name), &go).is_err());
+        assert!(create_repository(&parent, name).is_err());
+    }
+    assert!(create_repository(Path::new("relative"), "x").is_err());
+    assert!(!parent.exists() || fs::read_dir(&parent).expect("read").next().is_none());
+    assert!(create_repository(&scratch.0, "repo").is_err());
+    assert!(scratch.repository().join("first").exists());
 }

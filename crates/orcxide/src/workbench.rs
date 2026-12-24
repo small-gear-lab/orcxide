@@ -48,6 +48,7 @@ mod file_view;
 mod frame;
 mod guide;
 mod hosts;
+mod new_project;
 mod new_workspace;
 mod page;
 mod palette;

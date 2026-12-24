@@ -9,6 +9,7 @@ use orcxide_core::{Places, Projects, Removal};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
+use super::new_project::Kind;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
 use crate::config::FontConfig;
@@ -546,6 +547,79 @@ fn a_workspace_is_made_of_an_existing_branch_with_a_first_prompt(cx: &mut TestAp
     assert_eq!(offered(cx), None);
     let made = root.join("workspaces/repo/feature-login");
     assert_eq!(active_path(&view, cx), Some(made));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_project_is_cloned_from_the_dialog_which_keeps_a_bad_url(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-cloned-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("source")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let source = root.join("source");
+    git(&source, &["init", "-q", "-b", "main"]);
+    git(&source, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+
+    let parent = root.join("projects").display().to_string();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_repository(window, cx);
+            workbench.choose_project_kind(Kind::Clone, window, cx);
+            let field = workbench.sidebar.field.as_ref().expect("asked");
+            let place = field.project.as_ref().expect("a project").parent.clone();
+            place.update(cx, |input, cx| input.set_value(parent, window, cx));
+        });
+    });
+    let shown = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, cx| {
+            workbench.sidebar.field.as_ref().map(|field| {
+                assert!(!field.waiting);
+                let typed = field.input.read(cx).value().to_string();
+                (typed, field.error.as_ref().map(ToString::to_string))
+            })
+        })
+    };
+    let wrong = format!("{}-missing", source.display());
+    cx.simulate_input(&wrong);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let (typed, error) = shown(cx).expect("still open");
+    assert_eq!(typed, wrong);
+    assert!(error.expect("an error").contains("fatal:"));
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let field = workbench.sidebar.field.as_ref().expect("asked");
+            let url = source.display().to_string();
+            field
+                .input
+                .update(cx, |input, cx| input.set_value(url, window, cx));
+        });
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(shown(cx), None);
+    assert_eq!(active_path(&view, cx), Some(root.join("projects/source")));
     let _ = std::fs::remove_dir_all(&root);
 }
 

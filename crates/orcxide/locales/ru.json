@@ -294,5 +294,14 @@
   "Existing branch": "Существующая ветка",
   "There is no branch {}": "Ветки {} нет",
   "The branch {} exists already": "Ветка {} уже существует",
-  "The prompt was not sent: {} did not get ready for it": "Запрос не отправлен: {} не был готов его принять"
+  "The prompt was not sent: {} did not get ready for it": "Запрос не отправлен: {} не был готов его принять",
+  "Folder to put it in": "Папка, куда поместить",
+  "Folder name (default: from the URL)": "Имя папки (по умолчанию — из URL)",
+  "URL of the repository": "URL репозитория",
+  "Name of the repository": "Имя репозитория",
+  "Clone": "Клонировать",
+  "Cloning…": "Клонирование…",
+  "Open a folder": "Открыть папку",
+  "Clone from a URL": "Клонировать по URL",
+  "Create a repository": "Создать репозиторий"
 }

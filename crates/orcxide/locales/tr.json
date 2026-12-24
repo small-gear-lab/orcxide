@@ -294,5 +294,14 @@
   "Existing branch": "Mevcut dal",
   "There is no branch {}": "{} diye bir dal yok",
   "The branch {} exists already": "{} dalı zaten var",
-  "The prompt was not sent: {} did not get ready for it": "İstem gönderilmedi: {} almaya hazır olmadı"
+  "The prompt was not sent: {} did not get ready for it": "İstem gönderilmedi: {} almaya hazır olmadı",
+  "Folder to put it in": "Konulacağı klasör",
+  "Folder name (default: from the URL)": "Klasör adı (varsayılan: URL’den)",
+  "URL of the repository": "Deponun URL’si",
+  "Name of the repository": "Deponun adı",
+  "Clone": "Klonla",
+  "Cloning…": "Klonlanıyor…",
+  "Open a folder": "Klasör aç",
+  "Clone from a URL": "URL’den klonla",
+  "Create a repository": "Depo oluştur"
 }
