@@ -53,7 +53,7 @@ fn create(
         return Err(format!("{name:?}: a name of letters, digits, - and _"));
     }
     if let Some(template) = template {
-        return crate::bot_template::make(bots, automations, name, chosen, "", template);
+        return crate::bot_template::make(bots, automations, name, chosen, "", template, &[]);
     }
     bots.create(name, chosen).map_err(|error| said(&error))
 }

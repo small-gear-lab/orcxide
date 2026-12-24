@@ -10,7 +10,8 @@ use orcxide_core::{Bot, BotSettings, Bots, Template};
 use crate::automations::{Automation, Store};
 use crate::i18n::{tr, trf};
 
-/// Make a bot named `name` from `template`, for `purpose`. A half-made one does not stay.
+/// Make a bot named `name` from `template`, for `purpose`, without the skills of `skills_off`. A half-made one does
+/// not stay.
 pub fn make(
     bots: &Bots,
     automations: Option<&Store>,
@@ -18,11 +19,12 @@ pub fn make(
     settings: BotSettings,
     purpose: &str,
     template: &Template,
+    skills_off: &[&str],
 ) -> Result<Bot, String> {
     let bot = bots
         .create_with(name, settings, |name| template.soul(name, purpose))
         .map_err(|error| error.to_string())?;
-    let furnished = furnish(&bot, automations, template);
+    let furnished = furnish(&bot, automations, template, skills_off);
     if let Err(error) = furnished {
         // It was made just now and holds nothing of the user's.
         drop(bots.remove(&bot.folder));
@@ -32,11 +34,16 @@ pub fn make(
     Ok(bot)
 }
 
-fn furnish(bot: &Bot, automations: Option<&Store>, template: &Template) -> Result<(), String> {
+fn furnish(
+    bot: &Bot,
+    automations: Option<&Store>,
+    template: &Template,
+    skills_off: &[&str],
+) -> Result<(), String> {
     let named = |what: &str| format!("{}: {what}", bot.name);
     let off: Vec<String> = template.schedules.iter().map(|s| named(s.what)).collect();
     template
-        .furnish(&bot.home, &off)
+        .furnish(&bot.home, &off, skills_off)
         .map_err(|error| error.to_string())?;
     if template.schedules.is_empty() {
         return Ok(());
@@ -99,7 +106,17 @@ mod tests {
             Schedule::parse(schedule.cron).expect(schedule.cron);
         }
         let template = Template::with_id("dependency-updates").expect("there");
-        let make = |name| make(&bots, Some(&store), name, settings.clone(), "", template);
+        let make = |name| {
+            make(
+                &bots,
+                Some(&store),
+                name,
+                settings.clone(),
+                "",
+                template,
+                &[],
+            )
+        };
         let bot = make("Deps").expect("made");
         assert!(
             bot.home

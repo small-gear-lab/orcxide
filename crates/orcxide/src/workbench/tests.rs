@@ -5554,6 +5554,54 @@ fn a_bot_is_made_from_a_template_in_the_dialog(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn the_templates_are_searched_and_one_makes_a_bot_without_the_skill_left_out(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, root) = with_bots("bot-templates", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.browse_templates(window, cx));
+    });
+    cx.run_until_parked();
+    // The first of the first kind is shown.
+    assert!(cx.debug_bounds("page-pr-review").is_some());
+    cx.simulate_input("zzzz");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("templates-none").is_some());
+    // Escape empties the search, and only then closes the list.
+    cx.simulate_keystrokes("escape");
+    assert!(cx.debug_bounds("templates-none").is_none());
+    cx.simulate_input("outdated");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("page-dependency-updates").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("parts-skills").is_some());
+    assert!(cx.debug_bounds("parts-schedules").is_some());
+    // The dialog of the new bot goes back to the list.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("parts-skills").is_none());
+    assert!(cx.debug_bounds("page-dependency-updates").is_some());
+    std::fs::create_dir_all(root.join("automations")).expect("directory");
+    let store = crate::automations::Store::new(root.join("automations"));
+    view.update(cx, |workbench, _| workbench.set_automations(store));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.keep_skill("dependency-upgrade", cx);
+            workbench.create_bot("Deps", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let home = root.join("bots/deps");
+    assert!(home.join("SOUL.md").is_file());
+    assert!(!home.join("skills/dependency-upgrade").exists());
+    assert!(cx.debug_bounds("close-templates").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Drag from the middle of the element of `selector` by `across` pixels.
 fn drag_across(selector: &'static str, across: f32, cx: &mut VisualTestContext) {
     let from = cx.debug_bounds(selector).expect("shown").center();

@@ -24,6 +24,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "A pull request is waiting on my owner’s review. Review it with the pr-review-checklist skill and post the findings here, with file and line. Don’t comment on GitHub unless my owner said I can.",
         }],
         skills: &["pr-review-checklist"],
+        example: [
+            "#4121: the retry counter is never reset, so a second outage stops retries.",
+            "No test covers the new timeout path.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -44,6 +48,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "A Linear issue was assigned to my owner. If it is a bug, reproduce it with the bug-reproduction skill in a new workspace and report the steps and the cause here. Don’t start a fix until my owner agrees.",
         }],
         skills: &["bug-reproduction"],
+        example: [
+            "Reproduced ORC-640 on Windows: paste drops the last line when it has no newline.",
+            "Cause: the paste end marker goes out before the final chunk. Start a fix?",
+        ],
         needs_setup: None,
     },
     Template {
@@ -57,12 +65,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Mondays at 9 AM",
         connectors: &["github"],
         schedules: &[TemplateSchedule {
+            when: "Mondays at 9 AM",
             what: "New advisories and major versions",
             cron: "0 9 * * 1",
             prompt: "Check the repos my owner picked for new security advisories and new major versions since last week. List them here, most urgent first, grouped the way the dependency-upgrade skill says.",
         }],
         events: &[],
         skills: &["dependency-upgrade"],
+        example: [
+            "1 advisory: http-client 6.19 has a high-severity fix in 6.21.",
+            "4 minor upgrades can go in one pull request.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -76,12 +89,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, weekdays at 9 AM",
         connectors: &[],
         schedules: &[TemplateSchedule {
+            when: "Weekdays at 9 AM",
             what: "Finished work waiting for review",
             cron: "0 9 * * 1-5",
             prompt: "List my owner’s workspaces whose agent finished with changes that have no pull request and no review yet, with the size of each diff and when it finished. Judge folder workspaces by activity only.",
         }],
         events: &[],
         skills: &[],
+        example: [
+            "mobile-pairing finished yesterday with a 340-line diff, no pull request.",
+            "2 more finished this week.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -95,12 +113,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Fridays at 4 PM",
         connectors: &["github"],
         schedules: &[TemplateSchedule {
+            when: "Fridays at 4 PM",
             what: "Workspaces ready to remove",
             cron: "0 16 * * 5",
             prompt: "List my owner’s workspaces that look done or abandoned, using the workspace-hygiene skill, with anything uncommitted or unpushed. Remove nothing until my owner picks.",
         }],
         events: &[],
         skills: &["workspace-hygiene"],
+        example: [
+            "6 workspaces are done: their pull requests merged this week.",
+            "2 folders haven’t changed since Oct 20.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -114,6 +137,7 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Mondays at 9 AM and when a pull request merges",
         connectors: &["github"],
         schedules: &[TemplateSchedule {
+            when: "Mondays at 9 AM",
             what: "The week’s merged changes",
             cron: "0 9 * * 1",
             prompt: "Review last week’s merged pull requests in the repos my owner picked with the security-checklist skill. List anything that needs a second look, with file and line, or say nothing was found.",
@@ -125,6 +149,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "A pull request merged. Check it with the security-checklist skill and post anything that needs a second look here, with file and line. Stay quiet if nothing does.",
         }],
         skills: &["security-checklist"],
+        example: [
+            "#4133 logs the full request headers, including the auth token.",
+            "Nothing else this week.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -138,12 +166,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, weekday mornings",
         connectors: &["github"],
         schedules: &[TemplateSchedule {
+            when: "Weekdays at 9 AM",
             what: "Readiness list",
             cron: "0 9 * * 1-5",
             prompt: "Update the release readiness list with the release-readiness skill: failing checks, pull requests waiting for review, open blockers. Lead with blocked or ready.",
         }],
         events: &[],
         skills: &["release-readiness"],
+        example: [
+            "1.5 is blocked by one failing check: typecheck on #4121.",
+            "Two pull requests still need a review: #4108, #4130.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -159,6 +192,10 @@ pub const TEMPLATES: &[Template] = &[
         schedules: &[],
         events: &[],
         skills: &["release-notes-style"],
+        example: [
+            "Draft for 1.5: 4 new, 9 fixed, 2 changed.",
+            "Biggest change: bots can share skills.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -172,6 +209,7 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Mondays at 9 AM and when a check fails",
         connectors: &["github"],
         schedules: &[TemplateSchedule {
+            when: "Mondays at 9 AM",
             what: "Flaky checks",
             cron: "0 9 * * 1",
             prompt: "Read the last week of check runs in the repos my owner picked and update the list of flaky checks with the ci-failure-triage skill, worst first.",
@@ -183,6 +221,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "A check failed. If it isn’t on a branch my owner cares about, stop without posting. Otherwise sort it with the ci-failure-triage skill and post whether it is real, flaky or infrastructure, with the cause.",
         }],
         skills: &["ci-failure-triage"],
+        example: [
+            "#4130 typecheck: a renamed export, two call sites missed. Fix is one commit.",
+            "Flakiest this week: terminal-resize test, 4 of 30 runs.",
+        ],
         needs_setup: Some(
             "GitHub can’t filter failures by branch yet, so the bot looks at every failure in the repo and skips the ones that don’t matter. Each one costs a turn.",
         ),
@@ -205,6 +247,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "The deploy tool called. Read what it sent, find the pull requests this deploy shipped, and post a short summary here. Lead with a failure if it failed.",
         }],
         skills: &[],
+        example: [
+            "Production deploy 14:02: 5 pull requests, including the relay retry fix.",
+            "Staging deploy failed at migrate: column already exists.",
+        ],
         needs_setup: Some(
             "No deploy-tool connector: you add the automation’s address to your deploy tool by hand.",
         ),
@@ -220,12 +266,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, every 2 hours on weekdays",
         connectors: &["slack", "linear"],
         schedules: &[TemplateSchedule {
+            when: "Weekdays, every 2 hours from 9 AM to 5 PM",
             what: "Unanswered questions",
             cron: "0 9-17/2 * * 1-5",
             prompt: "List new questions nobody has answered in the Slack channels my owner picked, oldest first, with links. Note which already have an issue.",
         }],
         events: &[],
         skills: &["issue-triage"],
+        example: [
+            "3 new questions in #help since 11 AM. Oldest: SSH remote keeps disconnecting, 2 hours.",
+            "“Can I export a bot?” already has SUP-212.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -239,12 +290,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Mondays at 9 AM",
         connectors: &["slack", "linear"],
         schedules: &[TemplateSchedule {
+            when: "Mondays at 9 AM",
             what: "Themes of the week",
             cron: "0 9 * * 1",
             prompt: "Group last week’s feedback in the channels my owner picked into themes with the feedback-themes skill, biggest first.",
         }],
         events: &[],
         skills: &["feedback-themes"],
+        example: [
+            "Top theme: pasting in the Windows terminal, 7 people, linked ORC-640.",
+            "New this week: 3 people asked to export a bot.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -265,6 +321,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "Someone posted in the bugs channel. If it reports a bug, draft an issue with the issue-triage skill: title, steps, expected and actual result, and any likely duplicate. Post the draft here; file it only after my owner approves.",
         }],
         skills: &["issue-triage"],
+        example: [
+            "Drafted: “Terminal freezes after sleep on macOS 27”, steps from the thread.",
+            "Possible duplicate of ORC-702.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -285,6 +345,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "An issue was opened. Triage it with the issue-triage skill and post the proposed labels, likely duplicate and missing details here. Change nothing on GitHub unless my owner said I can.",
         }],
         skills: &["issue-triage"],
+        example: [
+            "#2210: bug, windows, duplicate of #2188.",
+            "#2214 has no version or steps. Ask for them?",
+        ],
         needs_setup: None,
     },
     Template {
@@ -298,12 +362,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Fridays at 3 PM",
         connectors: &["github", "linear"],
         schedules: &[TemplateSchedule {
+            when: "Fridays at 3 PM",
             what: "The brief",
             cron: "0 15 * * 5",
             prompt: "Write this week’s brief on the projects my owner picked with the status-brief skill: changed, blocked, needs a decision.",
         }],
         events: &[],
         skills: &["status-brief"],
+        example: [
+            "Mobile v2: 6 issues closed, 2 waiting on design.",
+            "Needs a decision: ORC-902, push permission copy.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -317,12 +386,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Wednesdays at 10 AM",
         connectors: &["github"],
         schedules: &[TemplateSchedule {
+            when: "Wednesdays at 10 AM",
             what: "Docs to update",
             cron: "0 10 * * 3",
             prompt: "Read last week’s merged pull requests in the repos my owner picked and list docs pages that now say something wrong, with the page, the line and what changed.",
         }],
         events: &[],
         skills: &[],
+        example: [
+            "docs/remote.md still says SSH needs a restart; #4108 removed that.",
+            "1 more page mentions the old setting name.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -338,6 +412,10 @@ pub const TEMPLATES: &[Template] = &[
         schedules: &[],
         events: &[],
         skills: &["spec-format"],
+        example: [
+            "Draft: “Bot sharing v2”. 3 decisions, 2 open questions.",
+            "Saved to your Drive as a doc.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -351,12 +429,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, on the 1st of each month",
         connectors: &["linear"],
         schedules: &[TemplateSchedule {
+            when: "1st of each month at 9 AM",
             what: "Cleanup list",
             cron: "0 9 1 * *",
             prompt: "List the team’s Linear issues untouched for 60 days, likely duplicates (using the issue-triage skill) and issues with no owner. Change nothing until my owner says so.",
         }],
         events: &[],
         skills: &["issue-triage"],
+        example: [
+            "14 issues untouched since August.",
+            "ORC-511 and ORC-688 look like the same bug.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -377,6 +460,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "Someone posted in the incident channel. Add what matters to the timeline with the incident-timeline skill, and read the thread it starts too. Post only when the timeline changes.",
         }],
         skills: &["incident-timeline"],
+        example: [
+            "14:02 alert fired; 14:09 rollback started; 14:21 errors back to normal.",
+            "Write-up draft ready.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -390,12 +477,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, Fridays at 4 PM",
         connectors: &["slack", "linear"],
         schedules: &[TemplateSchedule {
+            when: "Fridays at 4 PM",
             what: "Handoff",
             cron: "0 16 * * 5",
             prompt: "Write the on-call handoff for the past week: alerts by count, incidents with a one-line summary each, and open follow-ups with owners.",
         }],
         events: &[],
         skills: &["incident-timeline"],
+        example: [
+            "12 alerts, 2 incidents. Disk alert on cell-3 fired 5 times.",
+            "3 follow-ups still open.",
+        ],
         needs_setup: Some(
             "No paging-tool connector: it reads alerts only where they’re posted in Slack.",
         ),
@@ -411,12 +503,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, daily at 4 PM",
         connectors: &["slack", "linear"],
         schedules: &[TemplateSchedule {
+            when: "Daily at 4 PM",
             what: "What you still owe",
             cron: "0 16 * * *",
             prompt: "Find questions to my owner with no reply, and things my owner said they’d do, in Slack threads and Linear comments. Oldest first, with links.",
         }],
         events: &[],
         skills: &[],
+        example: [
+            "You told a teammate “I’ll check tomorrow” in #design, 2 days ago.",
+            "ORC-881 has a question for you from yesterday.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -430,12 +527,17 @@ pub const TEMPLATES: &[Template] = &[
         reports: "Here, weekdays at 9 AM",
         connectors: &["github", "linear"],
         schedules: &[TemplateSchedule {
+            when: "Weekdays at 9 AM",
             what: "Standup notes",
             cron: "0 9 * * 1-5",
             prompt: "Write my owner’s standup notes with the status-brief skill: what they and their agents did yesterday (workspaces, merged pull requests, moved issues) and what is next.",
         }],
         events: &[],
         skills: &["status-brief"],
+        example: [
+            "Yesterday: merged #4121, relay retry. Agents finished 2 workspaces.",
+            "Today: ORC-702, review #4130.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -450,11 +552,13 @@ pub const TEMPLATES: &[Template] = &[
         connectors: &["google"],
         schedules: &[
             TemplateSchedule {
+                when: "Weekdays at 9 AM",
                 what: "Emails that need you",
                 cron: "0 9 * * 1-5",
                 prompt: "List emails since yesterday afternoon that need a reply from my owner, newest first, one line each. Skip newsletters and notifications. Never send email.",
             },
             TemplateSchedule {
+                when: "Weekdays at 2 PM",
                 what: "Emails that need you",
                 cron: "0 14 * * 1-5",
                 prompt: "List emails since this morning that need a reply from my owner, newest first, one line each. Skip newsletters and notifications. Never send email.",
@@ -462,6 +566,10 @@ pub const TEMPLATES: &[Template] = &[
         ],
         events: &[],
         skills: &[],
+        example: [
+            "2 need a reply: the security review date, and an invoice question.",
+            "14 newsletters skipped.",
+        ],
         needs_setup: None,
     },
     Template {
@@ -482,6 +590,10 @@ pub const TEMPLATES: &[Template] = &[
             prompt: "A meeting starts in 15 minutes. Write a short prep note: who is in it, and the issues, pull requests and docs it is about, with links.",
         }],
         skills: &[],
+        example: [
+            "Mobile sync at 11: ORC-902 needs a decision; #4130 is waiting on you.",
+            "Doc: “Push permission copy”.",
+        ],
         needs_setup: None,
     },
 ];
@@ -876,5 +988,61 @@ Never remove a workspace with uncommitted or unpushed work unless your owner nam
 
 A list: workspace, why it looks done or abandoned, and anything from the checks above. Remove only the ones your owner picks, with `orcxide worktree remove`.
 ",
+    ),
+];
+
+/// What each skill teaches, as the template pages list it.
+pub const SKILL_LINES: &[(&str, &str)] = &[
+    (
+        "pr-review-checklist",
+        "Read a diff for behaviour changes, missing tests and risky edits; cite each finding.",
+    ),
+    (
+        "bug-reproduction",
+        "Write down the exact steps that show the bug before looking for its cause.",
+    ),
+    (
+        "ci-failure-triage",
+        "Tell a flaky check from a real failure or broken infrastructure, and find the commit that started it.",
+    ),
+    (
+        "release-readiness",
+        "What blocks a release and how to list it: checks, reviews, open blockers.",
+    ),
+    (
+        "release-notes-style",
+        "Notes for users: new, fixed, changed; leave out refactors and code names.",
+    ),
+    (
+        "dependency-upgrade",
+        "Upgrade one group at a time, read the changelog, run the tests, one pull request each.",
+    ),
+    (
+        "security-checklist",
+        "Secrets, injection, auth checks and unsafe defaults to look for in a change.",
+    ),
+    (
+        "issue-triage",
+        "Label, find duplicates, ask for missing repro details in one comment.",
+    ),
+    (
+        "feedback-themes",
+        "Group feedback into themes with counts and short quotes; link existing issues.",
+    ),
+    (
+        "status-brief",
+        "Changed, blocked, needs a decision: a brief in under ten lines.",
+    ),
+    (
+        "spec-format",
+        "A one-page spec: problem, decision, scope, open questions.",
+    ),
+    (
+        "incident-timeline",
+        "Keep a timestamped timeline, then draft a blameless write-up.",
+    ),
+    (
+        "workspace-hygiene",
+        "When a workspace is done or abandoned, and what to check before removing it.",
     ),
 ];

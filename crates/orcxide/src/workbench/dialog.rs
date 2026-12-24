@@ -11,9 +11,6 @@ use super::bot_folders::FolderAsk;
 use super::sidebar::{Field, Question};
 use super::{Overlay, Workbench};
 use crate::i18n::tr;
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use orcxide_core::TEMPLATES;
 use orcxide_core::{Permissions, models, names_a_model};
 
 /// A button of a dialog; the one that does what was asked for is filled.
@@ -120,6 +117,9 @@ impl Workbench {
         }
         if let Some((title, content)) = self.question(cx) {
             return Some(modal(title, content, cx));
+        }
+        if let Some(templates) = self.templates_view(cx) {
+            return Some(templates);
         }
         if let Some((title, content)) = self.mcp_form_view(cx) {
             return Some(modal(title, content, cx));
@@ -343,40 +343,33 @@ impl Workbench {
             .children(self.model_choice(cx))
     }
 
-    /// The template a new bot starts from, or none.
+    /// The template a new bot starts from, and the way to the list of them.
     fn template_choice(&self, cx: &Context<Self>) -> Div {
-        let workbench = cx.weak_entity();
         let chosen = self.bots.template;
-        let shown = chosen.map_or_else(|| tr("Blank bot"), |template| tr(template.name));
-        let choose = gpui_kit::component::button::Button::new("bot-template")
+        let shown = chosen.map_or_else(|| tr("Browse templates"), |template| tr(template.name));
+        let link = button("bot-template", shown, false, cx)
             .debug_selector(|| "bot-template".to_owned())
-            .label(shown)
-            .xsmall()
-            .dropdown_menu(move |menu, _, _| {
-                let all = std::iter::once(None).chain(TEMPLATES.iter().map(Some));
-                let menu = menu.scrollable(true).max_h(px(320.));
-                all.fold(menu, |menu, template| {
-                    let workbench = workbench.clone();
-                    let label = template.map_or_else(
-                        || tr("Blank bot").to_owned(),
-                        |template| format!("{} — {}", tr(template.name), tr(template.line)),
-                    );
-                    let checked = chosen.map(|t| t.id) == template.map(|t| t.id);
-                    let item = PopupMenuItem::new(label).checked(checked);
-                    menu.item(item.on_click(move |_, window, cx| {
-                        let _ = workbench.update(cx, |this, cx| {
-                            this.choose_template(template, window, cx);
-                        });
-                    }))
-                })
-            });
+            .on_click(cx.listener(|this, _, window, cx| {
+                if this.bots.browser.is_some() {
+                    this.close_field(window, cx);
+                } else {
+                    this.browse_templates(window, cx);
+                }
+            }));
         div()
             .flex()
-            .items_center()
-            .justify_between()
-            .gap_2()
-            .child(tr("Start from a template"))
-            .child(choose)
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(tr("Start from a template"))
+                    .child(link),
+            )
+            .children(self.template_parts(cx))
     }
 
     /// What a new bot may do, and what it is for.

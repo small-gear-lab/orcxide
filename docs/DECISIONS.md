@@ -1418,3 +1418,15 @@ API through `gh api graphql`, so it needs nothing but the `project` scope of the
 - The view that was shown last is kept in one file beside the registry of projects, and opened again.
 - Not built from Orca: pinned and recent projects, resizing and hiding columns, issue types and parent issues, and
   adding items to a project.
+
+
+## Bots: the pages of the templates (#331)
+
+As in Orca, the + of the section offers Browse templates: a search over names, lines, kinds, apps, skills and
+schedules, one kind or all, and the page of the picked template with its two example lines, what it does first and what
+it comes with. The dialog of a new bot links there instead of having a menu of templates, and shows what the chosen
+template comes with as one chip for each kind of part, where a skill can be left out. The words of the templates are
+translated with Orca's translations; what goes into the bot stays English.
+
+Missing: the pictures of the templates (mascots), Orca's link "From a link" (a copy is a file here, taken from the
+dialog of a new bot), and the templates in the jump palette.

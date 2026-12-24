@@ -133,6 +133,12 @@ pub fn tr(text: &'static str) -> &'static str {
     found.map_or(text, String::as_str)
 }
 
+/// [`tr`] of a text that is not written in the code, as the words of a bot template are.
+pub fn translated(text: &str) -> &str {
+    let found = chosen().table().and_then(|table| table.get(text));
+    found.map_or(text, String::as_str)
+}
+
 /// [`tr`] of `template`, with each `{}` replaced by the next of `parts`.
 pub fn trf(template: &'static str, parts: &[&str]) -> String {
     let mut pieces = tr(template).split("{}");

@@ -77,7 +77,10 @@ pub use bot_memory::{
     replace_memory,
 };
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
-pub use bot_templates::{TEMPLATES, Template};
+pub use bot_templates::{
+    TEMPLATE_CATEGORIES, TEMPLATES, Template, TemplateMatch, TemplateSchedule, connector_name,
+    skill_line,
+};
 pub use bot_text_scan::{BotTextFlag, is_hidden_character, scan_bot_text};
 pub use bot_tidy::{
     TIDY_CHATS, TIDY_FIRST_LOOKBACK, TIDY_UP_AT, Tidies, Tidy, TidyChat, TidyEvery, TidySummary,

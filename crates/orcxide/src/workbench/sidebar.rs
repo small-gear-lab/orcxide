@@ -487,7 +487,9 @@ impl Workbench {
 
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
-        self.focus_active(window, cx);
+        if !self.focus_templates(window, cx) {
+            self.focus_active(window, cx);
+        }
     }
 
     /// Answer what is asked with what is typed, as the return key does.

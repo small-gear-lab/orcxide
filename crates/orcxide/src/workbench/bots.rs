@@ -59,6 +59,10 @@ pub(super) struct Roster {
     pub(super) purpose: Option<Entity<TextareaState>>,
     /// The template the bot that is asked for is made from.
     pub(super) template: Option<&'static Template>,
+    /// The skills of the template that are left out.
+    pub(super) skills_off: Vec<&'static str>,
+    /// The list of templates, while it is open.
+    pub(super) browser: Option<super::bot_templates::Browser>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
     /// The items of all bots, the last changed first.
@@ -96,6 +100,8 @@ impl Default for Roster {
             pages: HashMap::new(),
             purpose: None,
             template: None,
+            skills_off: Vec::new(),
+            browser: None,
             permissions: None,
             items: Vec::new(),
             layout: orcxide_core::FolderLayout::default(),
@@ -270,6 +276,7 @@ impl Workbench {
                     settings,
                     purpose,
                     template,
+                    &self.bots.skills_off,
                 );
             }
             store
@@ -280,6 +287,7 @@ impl Workbench {
             Some(Ok(bot)) => {
                 let mut kickoff = bot_kickoff();
                 kickoff.extend(self.bots.template.map(Template::kickoff));
+                self.bots.browser = None;
                 self.close_field(window, cx);
                 self.fold_bots(false);
                 self.read_bots();
@@ -310,6 +318,7 @@ impl Workbench {
         self.sidebar.model = None;
         self.bots.permissions = None;
         self.bots.template = None;
+        self.bots.skills_off.clear();
         self.bots.purpose = Some(cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 6)
@@ -325,6 +334,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.bots.template = template;
+        self.bots.skills_off.clear();
         let name = template.map_or_default(|template| {
             let shown = tr(template.name);
             let taken = |name: &str| {

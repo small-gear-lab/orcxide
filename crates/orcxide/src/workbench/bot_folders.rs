@@ -453,7 +453,12 @@ impl Workbench {
                 let folder = entry(&workbench, "New folder", |this, window, cx| {
                     this.ask_bot_folder(FolderAsk::New(Vec::new()), window, cx);
                 });
-                menu.item(bot).item(chat.disabled(!group)).item(folder)
+                let templates = entry(&workbench, "Browse templates", Self::browse_templates);
+                menu.item(bot)
+                    .item(chat.disabled(!group))
+                    .item(folder)
+                    .separator()
+                    .item(templates)
             })
     }
 
