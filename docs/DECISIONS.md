@@ -1778,6 +1778,10 @@ another strip; "Close split pane" in the menu of a strip closes the tabs of its 
   act on. The other groups keep showing what they showed. Pressing anywhere in a group focuses it.
 - New tabs, opened files and the preview tab belong to the focused group. The keys that go from tab to tab, "Close
   Others" and "Close All" stay within the group, as in Orca.
+- The diffs of the changes and the browser are tabs too, one of each in a workspace, so they stand beside terminals
+  and files. They are opened as before and closed with their tab or Ctrl+W; the tab of the diffs is named after the
+  file it shows. There is one browser in the window, whose own pages are chosen inside its tab, and one view of the
+  changes; Orca has a tab for each page and each diff. The chat view stays a view of its terminal tab.
 - A group goes with its last tab, and the one before it gets the focus.
 - Closing a group first asks about what runs in its terminals, then about each file that is not saved. Cancelling
   stops there, and the terminals stay.

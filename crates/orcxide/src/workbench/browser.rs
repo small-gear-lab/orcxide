@@ -725,7 +725,15 @@ impl Workbench {
         self.browser.place = place;
     }
 
-    pub(super) fn browser_view(&self, cx: &Context<Self>) -> AnyElement {
+    /// What the tab of the browser is called: the page that is shown.
+    pub(super) fn browser_title(&self) -> SharedString {
+        let mut tabs = self.browser.tabs.iter();
+        let shown = tabs.find(|tab| tab.id == self.browser.shown);
+        shown.map_or_else(|| tr("Browser").into(), |tab| tab_title(tab).into())
+    }
+
+    /// The browser; the keys of the view go to it in the focused group.
+    pub(super) fn browser_view(&self, focused: bool, cx: &Context<Self>) -> AnyElement {
         let Some(fields) = &self.browser.fields else {
             return div().into_any_element();
         };
@@ -737,7 +745,7 @@ impl Workbench {
         };
         div()
             .id("browser")
-            .track_focus(&self.overlay_focus)
+            .when(focused, |view| view.track_focus(&self.overlay_focus))
             .size_full()
             .flex()
             .flex_col()

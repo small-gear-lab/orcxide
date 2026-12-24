@@ -91,7 +91,10 @@ impl Workbench {
     /// Keep the order in which the tabs were shown.
     pub(super) fn note_shown_tab(&self) {
         // A view over the tabs does not show one.
-        if !matches!(self.overlay, None | Some(Overlay::File)) {
+        if !matches!(
+            self.overlay,
+            None | Some(Overlay::File | Overlay::Diff | Overlay::Browser)
+        ) {
             return;
         }
         let Some(shown) = self.front_tab() else {
@@ -116,6 +119,18 @@ impl Workbench {
                 if self.files_here().any(|file| file.id == id) {
                     self.follow_file(id, true, window, cx);
                     self.show_file_tab(id, window, cx);
+                }
+            }
+            Item::Diff => {
+                if self.open_changes(window, cx) {
+                    self.overlay = Some(Overlay::Diff);
+                    self.cleanup = None;
+                    self.focus_active(window, cx);
+                }
+            }
+            Item::Browser => {
+                if self.overlay != Some(Overlay::Browser) {
+                    self.toggle_browser(window, cx);
                 }
             }
         }
@@ -143,15 +158,14 @@ impl Workbench {
         }
     }
 
-    /// Among the files while one is in front, and among the terminals otherwise.
+    /// Among the tabs of the type of the one in front.
     fn step_same_type(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(self.front_tab(), Some(Item::File(_))) {
-            let mut files = self.strip_items();
-            files.retain(|item| matches!(item, Item::File(_)));
-            self.step_among(&files, step, window, cx);
-        } else {
-            self.step_terminal(step, window, cx);
-        }
+        let Some(front) = self.front_tab() else {
+            return;
+        };
+        let mut items = self.strip_items();
+        items.retain(|&item| item.same_type(front));
+        self.step_among(&items, step, window, cx);
     }
 
     fn step_terminal(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
@@ -299,6 +313,8 @@ impl Workbench {
                     let file = self.files_here().find(|file| file.id == id)?;
                     file.path.file_name()?.to_string_lossy().into_owned()
                 }
+                Item::Diff => self.diff_title().to_string(),
+                Item::Browser => self.browser_title().to_string(),
             };
             Some(
                 div()

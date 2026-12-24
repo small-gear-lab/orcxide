@@ -21,6 +21,27 @@ pub enum Item {
     Terminal(Id),
     /// The tab of a file, by its number.
     File(Id),
+    /// The diffs of the changes of the workspace.
+    Diff,
+    /// The browser of the window.
+    Browser,
+}
+
+impl Item {
+    /// Whether it is opened and closed as a tab of its own, rather than made from a terminal or a file.
+    pub const fn is_view(self) -> bool {
+        matches!(self, Self::Diff | Self::Browser)
+    }
+
+    /// Whether both are of one type, as the keys for the next tab of the same type see it: what is edited is one.
+    pub const fn same_type(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::Terminal(_), Self::Terminal(_))
+                | (Self::File(_) | Self::Diff, Self::File(_) | Self::Diff)
+                | (Self::Browser, Self::Browser)
+        )
+    }
 }
 
 /// Where a new group goes, seen from the one it is made beside.

@@ -12,13 +12,16 @@
 //! keep showing what they did. [`Workbench::sync_groups`] brings the two in line after a change.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::frame::pill;
+use super::tabs::Dragged;
 use super::{Overlay, Workbench};
 use crate::groups::{Group, Item, Side};
 use crate::i18n::tr;
@@ -30,7 +33,13 @@ impl Workbench {
         self.cleanup.is_some()
             || !matches!(
                 self.overlay,
-                None | Some(Overlay::File | Overlay::Chat | Overlay::Guide)
+                None | Some(
+                    Overlay::File
+                        | Overlay::Diff
+                        | Overlay::Browser
+                        | Overlay::Chat
+                        | Overlay::Guide
+                )
             )
     }
 
@@ -57,6 +66,8 @@ impl Workbench {
         let file = || self.shown_here().map(Item::File);
         match self.overlay {
             Some(Overlay::File) => self.file().map(|file| Item::File(file.id)),
+            Some(Overlay::Diff) => Some(Item::Diff),
+            Some(Overlay::Browser) => Some(Item::Browser),
             None | Some(Overlay::Chat | Overlay::Guide) => terminal().or_else(file),
             Some(_) => None,
         }
@@ -76,7 +87,7 @@ impl Workbench {
         let here = self.items_here();
         let groups = &mut self.workspaces[self.active].groups;
         // The tab in front of the focused group went: its neighbor in the strip takes its place.
-        if let Some(next) = groups.retain(|item| here.contains(&item)) {
+        if let Some(next) = groups.retain(|item| item.is_view() || here.contains(&item)) {
             self.bring_forward(next);
         }
         for item in here {
@@ -110,9 +121,44 @@ impl Workbench {
                 self.shown_file = Some(id);
                 Some(Overlay::File)
             }
+            Item::Diff => Some(Overlay::Diff),
+            Item::Browser => Some(Overlay::Browser),
         };
         if !paged {
             self.overlay = front;
+        }
+    }
+
+    /// Close the tab of the diffs or of the browser. What it showed stays, to be opened again.
+    pub(super) fn close_view(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_groups();
+        let groups = &mut self.workspace_mut().groups;
+        let next = groups.retain(|other| other != item);
+        if let Some(next) = next {
+            self.bring_forward(next);
+        }
+        // With no other tab to go to, the terminals or nothing.
+        if self.front_item() == Some(item) {
+            self.overlay = None;
+        }
+        self.focus_active(window, cx);
+    }
+
+    /// Whether a group shows the tab, or it is the one in front.
+    pub(super) fn view_shown(&self, item: Item) -> bool {
+        self.front_item() == Some(item)
+            || self.split_shown()
+                && self
+                    .workspace()
+                    .groups
+                    .iter()
+                    .any(|group| group.shown == Some(item))
+    }
+
+    /// Read what the diffs and the browser need when a group shows them, as after going to another workspace.
+    pub(super) fn ready_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.view_shown(Item::Diff) {
+            self.open_changes(window, cx);
         }
     }
 
@@ -124,6 +170,7 @@ impl Workbench {
         }
         groups.focus(id);
         self.bring_focused_forward();
+        self.ready_views(window, cx);
         self.focus_active(window, cx);
     }
 
@@ -194,7 +241,7 @@ impl Workbench {
         let Some(group) = workspace.groups.get(id) else {
             return;
         };
-        let (mut panes, mut files) = (Vec::new(), Vec::new());
+        let (mut panes, mut files, mut views) = (Vec::new(), Vec::new(), Vec::new());
         for &item in &group.items {
             match item {
                 Item::Terminal(id) => {
@@ -202,12 +249,16 @@ impl Workbench {
                     panes.extend(tab.into_iter().flat_map(|tab| tab.layout.panes()));
                 }
                 Item::File(id) => files.push(id),
+                Item::Diff | Item::Browser => views.push(item),
             }
         }
         // First what runs, then what is not saved: the terminals stay while the user may still cancel.
         self.request_stop(&panes.clone(), window, cx, move |this, window, cx| {
-            let panes = panes.clone();
+            let (panes, views) = (panes.clone(), views.clone());
             let terminals = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                for &view in &views {
+                    this.close_view(view, window, cx);
+                }
                 if !panes.is_empty() {
                     this.close_panes(&panes, window, cx);
                 }
@@ -337,8 +388,71 @@ impl Workbench {
                     .child(self.terminals(tab, cx))
                     .into_any_element()
             }
+            Some(Item::Diff) => self.diff_view(focused, cx).into_any_element(),
+            Some(Item::Browser) => self.browser_view(focused, cx),
             None => div().into_any_element(),
         }
+    }
+
+    /// The tab of the diffs or of the browser, at the place `place` of a group.
+    pub(super) fn view_pill(
+        &self,
+        item: Item,
+        (group, place): (&Group, usize),
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let shown = group.shown == Some(item);
+        let group = group.id;
+        let (name, icon, title) = if item == Item::Diff {
+            ("diff-tab", IconName::GitBranch, self.diff_title())
+        } else {
+            ("browser-tab", IconName::Globe, self.browser_title())
+        };
+        let dragged = Dragged {
+            item,
+            title: title.clone(),
+        };
+        let workbench = cx.weak_entity();
+        pill()
+            .id(name)
+            .debug_selector(move || name.to_owned())
+            .max_w_64()
+            .overflow_hidden()
+            .cursor_pointer()
+            .map(|pill| self.pill_look(pill, shown, group, cx))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.go_to_item(item, window, cx);
+            }))
+            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
+                this.move_item(dragged.item, group, place, window, cx);
+            }))
+            .child(Icon::new(icon).size_3p5().flex_none())
+            .child(div().overflow_hidden().child(title))
+            .child(
+                div()
+                    .id("close-view")
+                    .debug_selector(move || format!("close-{name}"))
+                    .flex_none()
+                    .cursor_pointer()
+                    .child(Icon::new(IconName::X).size_3())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.close_view(item, window, cx);
+                    })),
+            )
+            .context_menu(move |menu, window, cx| {
+                let close = workbench.clone();
+                let menu = menu
+                    .item(
+                        PopupMenuItem::new(tr("Close")).on_click(move |_, window, cx| {
+                            let _ = close.update(cx, |this, cx| this.close_view(item, window, cx));
+                        }),
+                    )
+                    .separator();
+                Self::split_entries(&workbench, item, menu, window, cx)
+            })
     }
 
     /// The button of the strip of a group for what is done with the group.

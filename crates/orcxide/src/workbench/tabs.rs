@@ -148,7 +148,7 @@ impl Workbench {
             .iter()
             .filter_map(|&item| match item {
                 Item::Terminal(tab) => Some(tab),
-                Item::File(_) => None,
+                Item::File(_) | Item::Diff | Item::Browser => None,
             })
             .collect()
     }

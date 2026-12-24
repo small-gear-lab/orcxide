@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::*;
 
+use crate::groups::Item;
+use crate::workbench::Workbench;
 use crate::workbench::side::Side;
-use crate::workbench::{Overlay, Workbench};
 
 /// The least time from the end of one read to the start of the next.
 pub(in crate::workbench) const EVERY: Duration = Duration::from_secs(3);
@@ -26,7 +27,7 @@ pub(in crate::workbench) fn after(took: Duration) -> Duration {
 impl Workbench {
     fn changes_are_looked_at(&self, window: &Window) -> bool {
         window.is_window_active()
-            && (self.side == Some(Side::Changes) || self.overlay == Some(Overlay::Diff))
+            && (self.side == Some(Side::Changes) || self.view_shown(Item::Diff))
     }
 
     /// Ends when the window is gone, or when the view is of another directory and the task is dropped.

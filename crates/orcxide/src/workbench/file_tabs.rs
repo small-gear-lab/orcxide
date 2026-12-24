@@ -272,7 +272,7 @@ impl Workbench {
             .iter()
             .filter_map(|&item| match item {
                 Item::File(file) => Some(file),
-                Item::Terminal(_) => None,
+                Item::Terminal(_) | Item::Diff | Item::Browser => None,
             })
             .collect()
     }

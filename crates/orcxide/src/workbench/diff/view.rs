@@ -146,7 +146,21 @@ impl Workbench {
         }
     }
 
-    pub(in crate::workbench) fn diff_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    /// What the tab of the diffs is called: the file that is shown, or all of them.
+    pub(in crate::workbench) fn diff_title(&self) -> SharedString {
+        let chosen = self.diff.chosen.as_ref().filter(|_| !self.diff.all);
+        chosen.map_or_else(
+            || tr("Changes").into(),
+            |path| path.rsplit('/').next().unwrap_or(path).to_owned().into(),
+        )
+    }
+
+    /// The diffs; their keys work in the focused group.
+    pub(in crate::workbench) fn diff_view(
+        &self,
+        focused: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let this = cx.weak_entity();
         let font = self.font.family.clone();
         let diff = self.diff.view.as_ref().map(|view| {
@@ -176,11 +190,13 @@ impl Workbench {
         });
         div()
             .id("diff")
-            .key_context(super::CONTEXT)
             .on_action(cx.listener(|this, _: &NextChange, _, cx| this.step_change(true, cx)))
             .on_action(cx.listener(|this, _: &PreviousChange, _, cx| this.step_change(false, cx)))
             .on_action(cx.listener(Self::toggle_word_wrap))
-            .track_focus(&self.overlay_focus)
+            .when(focused, |view| {
+                view.key_context(super::CONTEXT)
+                    .track_focus(&self.overlay_focus)
+            })
             .size_full()
             .flex()
             .flex_col()

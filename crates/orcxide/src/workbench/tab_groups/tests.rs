@@ -28,6 +28,8 @@ fn strips(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
                             let name = path.file_name().expect("a name").to_string_lossy();
                             name.split('-').next_back().unwrap_or_default().to_owned()
                         }
+                        Item::Diff => "diff".to_owned(),
+                        Item::Browser => "web".to_owned(),
                     };
                     if group.shown == Some(item) {
                         name.push('*');
@@ -115,4 +117,34 @@ fn closing_a_split_asks_about_unsaved_changes_and_keeps_them(cx: &mut TestAppCon
     assert_eq!(strips(&view, cx), [">0 1*"]);
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "text");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_browser_and_the_diffs_are_tabs_of_a_group(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-b");
+    assert_eq!(strips(&view, cx), [">0 web*"]);
+    move_front(&view, Side::Right, cx);
+    assert_eq!(strips(&view, cx), ["0*", ">web*"]);
+    // The key for a split of the terminal does nothing to the other group.
+    cx.simulate_keystrokes("ctrl-shift-d");
+    assert_eq!(super::shape(&view, cx), (vec![1], 0));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.go_to_item(Item::Diff, window, cx);
+        });
+    });
+    assert_eq!(strips(&view, cx), ["0*", ">web diff*"]);
+    // Pressing in the terminal leaves the other group as it is.
+    click_selector("tab-group-0", cx);
+    assert_eq!(strips(&view, cx), [">0*", "web diff*"]);
+    // The key of the browser leads to its tab.
+    cx.simulate_keystrokes("ctrl-shift-b");
+    assert_eq!(strips(&view, cx), ["0*", ">web* diff"]);
+    // Ctrl+W closes the tab in front, and no terminal.
+    cx.simulate_keystrokes("ctrl-w");
+    assert_eq!(strips(&view, cx), ["0*", ">diff*"]);
+    cx.simulate_keystrokes("ctrl-w");
+    assert_eq!(strips(&view, cx), [">0*"]);
+    assert_eq!(super::shape(&view, cx), (vec![1], 0));
 }

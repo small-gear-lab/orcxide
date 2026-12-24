@@ -709,6 +709,7 @@ impl Workbench {
             self.focus_active(window, cx);
         }
         self.refresh_side(window, cx);
+        self.ready_views(window, cx);
     }
 
     /// Make a workspace the one that is shown, whatever it holds.
@@ -1025,7 +1026,11 @@ impl Workbench {
 
     /// Whether a file is in front while a terminal stands in another group: its keys are not for that one.
     fn terminal_elsewhere(&self) -> bool {
-        self.overlay == Some(Overlay::File) && self.workspace().groups.is_split()
+        let other = matches!(
+            self.overlay,
+            Some(Overlay::File | Overlay::Diff | Overlay::Browser)
+        );
+        other && self.workspace().groups.is_split()
     }
 
     fn split(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
@@ -1291,13 +1296,13 @@ impl Workbench {
             Some(Overlay::Board) => self.board(cx).into_any_element(),
             Some(Overlay::Activity) => self.activity(cx).into_any_element(),
             Some(Overlay::Chat) => self.chat_view(cx),
-            Some(Overlay::Diff) => self.diff_view(cx).into_any_element(),
+            Some(Overlay::Diff) => self.diff_view(true, cx).into_any_element(),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
             Some(Overlay::Settings) => self.settings_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::Automations) => self.automations_view(cx),
-            Some(Overlay::Browser) => self.browser_view(cx),
+            Some(Overlay::Browser) => self.browser_view(true, cx),
             Some(Overlay::Panel) => self.panel_view(cx),
             Some(Overlay::Host) => self.host_view(cx),
             Some(Overlay::Group) => self.group_view(cx),
@@ -1388,8 +1393,10 @@ impl Render for Workbench {
                 root.key_context(self.key_context())
             })
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
-                // Over a file, it is the tab of the file that is closed.
-                if this.overlay == Some(Overlay::File)
+                // Over a file, the diffs or the browser, it is that tab that is closed.
+                if let Some(view) = this.front_item().filter(|item| item.is_view()) {
+                    this.close_view(view, window, cx);
+                } else if this.overlay == Some(Overlay::File)
                     && let Some(id) = this.file().map(|file| file.id)
                 {
                     this.close_files(vec![id], window, cx);
