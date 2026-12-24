@@ -255,5 +255,12 @@
   "and {} more": "ほか {} 件",
   "{} (agent)": "{} (エージェント)",
   "Terminals and agents that will be closed: {}": "閉じられるターミナルとエージェント: {}",
-  "Unsaved changes of {} will be lost": "{} の未保存の変更は失われます"
+  "Unsaved changes of {} will be lost": "{} の未保存の変更は失われます",
+  "Stop and close": "停止して閉じる",
+  "Stop": "停止",
+  "Stop {}?": "{} を停止しますか?",
+  "Running programs that will be stopped: {}": "停止される実行中のプログラム: {}",
+  "What runs in a terminal cannot be told.": "ターミナルで何が実行中か確認できません。",
+  "Stop the running agents?": "実行中のエージェントを停止しますか?",
+  "Stop the running command?": "実行中のコマンドを停止しますか?"
 }

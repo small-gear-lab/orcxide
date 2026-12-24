@@ -298,3 +298,15 @@ field and refuses, after which "Remove anyway" asks again.
 
 Orca's "Don't ask again" is not built. The list of worktrees to clean up does not ask: it removes only what is chosen
 there and has no uncommitted changes, but the ignored files of those are deleted without being named.
+
+## Asking before a running terminal is closed (#264)
+
+The × of a tab or a pane and Ctrl+Shift+W ask first when something runs there, and name it; an agent is named by the
+name it was started with, whether it works or waits, as in Orca. A shell that only waits for a command closes at once.
+A program that ends by itself closes its pane as before.
+
+What runs is read from `/proc` by the window: the job in front of the terminal, as Orca's daemon judges by the
+foreground process. Jobs in the background are not counted, so that helpers a shell keeps there (prompts, agents for
+keys) do not make every terminal ask. For this the daemon now says which process it started (`process` in `Spawned`
+and `Attached`). The field is optional, so the protocol version stays: with a daemon from before, what runs cannot be
+told, and every close asks. Orca's "Don't ask again" is not built.

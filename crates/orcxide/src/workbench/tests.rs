@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 use orcxide_core::{Places, Projects, Removal};
 use orcxide_protocol::RuntimeDirectory;
-use orcxide_terminal::SpawnOptions;
+use orcxide_terminal::{Running, SpawnOptions};
 
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
@@ -162,6 +162,14 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     cx.simulate_input("echo again$((2+2))");
     cx.simulate_keystrokes("enter");
     wait_for(&view, "again4", cx);
+    // It is known what runs in a terminal of the daemon, also in one that was attached to.
+    cx.simulate_input("sleep 30");
+    cx.simulate_keystrokes("enter");
+    wait_until_busy(&view, cx);
+    cx.simulate_keystrokes("ctrl-shift-w");
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.ends_with("sleep"), "{said:?}");
+    cx.simulate_keystrokes("escape");
 
     let mut stream = orcxide_protocol::connect(&directory).expect("connect");
     orcxide_protocol::write_frame(
@@ -795,7 +803,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     let program = root.join("claude");
     std::fs::write(
         &program,
-        "#!/bin/sh\necho \"agent got: $1 $EXTRA\"\nexit 3\n",
+        "#!/bin/sh\necho \"agent got: $1 $EXTRA\"\nread answer\nexit 3\n",
     )
     .expect("write");
     // Stands in for `orcxide hook`.
@@ -845,6 +853,10 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     cx.simulate_input("claude");
     cx.simulate_keystrokes("enter");
     wait_for(&view, "agent got: --dangerously-skip-permissions more", cx);
+    // Closing its terminal asks, and names the agent.
+    cx.simulate_keystrokes("ctrl-shift-w");
+    assert_eq!(asked(&view, cx).as_deref(), Some("Stop Claude?"));
+    cx.simulate_keystrokes("escape enter");
     wait_for(&view, "[exited with 3]", cx);
     // The user has moved on to another tab.
     cx.simulate_keystrokes("ctrl-shift-t");
@@ -1774,4 +1786,52 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
     assert!(!made.exists());
     assert_ne!(active_path(&view, cx), Some(made.clone()));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Wait until the terminal of the active pane has something running in front.
+fn wait_until_busy(view: &Entity<Workbench>, cx: &VisualTestContext) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.executor().run_until_parked();
+        let running = cx.read_entity(view, |workbench, cx| {
+            workbench.active_view().expect("a pane").read(cx).running()
+        });
+        if running != Running::Nothing {
+            return;
+        }
+        assert!(Instant::now() < deadline, "nothing runs");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn asked(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<String> {
+    cx.read_entity(view, |workbench, _| workbench.asked())
+}
+
+#[gpui_kit::test]
+fn a_terminal_with_a_running_program_is_closed_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    // An idle shell goes at once, also a shell started in it.
+    cx.simulate_keystrokes("ctrl-shift-d ctrl-shift-w");
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    assert_eq!(asked(&view, cx), None);
+
+    cx.simulate_keystrokes("ctrl-shift-d");
+    cx.simulate_input("sleep 30");
+    cx.simulate_keystrokes("enter");
+    wait_until_busy(&view, cx);
+    cx.simulate_keystrokes("ctrl-shift-w");
+    let said = asked(&view, cx).expect("asked");
+    assert_eq!(
+        said,
+        "Stop the running command?\nRunning programs that will be stopped: 1\nsleep"
+    );
+    cx.simulate_keystrokes("escape");
+    assert_eq!(asked(&view, cx), None);
+    assert_eq!(shape(&view, cx), (vec![2], 0));
+    // Return keeps it too.
+    cx.simulate_keystrokes("ctrl-shift-w enter");
+    assert_eq!(shape(&view, cx), (vec![2], 0));
+    cx.simulate_keystrokes("ctrl-shift-w tab enter");
+    assert_eq!(shape(&view, cx), (vec![1], 0));
 }

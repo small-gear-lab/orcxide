@@ -37,6 +37,7 @@ mod board;
 mod browser;
 mod chat;
 mod cleanup;
+mod closing;
 mod confirm;
 mod details;
 mod dialog;
@@ -1034,7 +1035,7 @@ impl Render for Workbench {
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
                 if let Some(tab) = this.tab() {
-                    this.close_pane(tab.active, window, cx);
+                    this.request_close(vec![tab.active], window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &NextTab, window, cx| this.step_tab(1, window, cx)))

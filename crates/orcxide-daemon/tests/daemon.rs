@@ -116,7 +116,13 @@ impl Client {
             size: SIZE,
         });
         match self.message() {
-            ServerMessage::Spawned { session, .. } => session,
+            ServerMessage::Spawned {
+                session, process, ..
+            } => {
+                // A window needs it to tell what runs in the terminal.
+                assert!(process.is_some());
+                session
+            }
             other => panic!("not spawned: {other:?}"),
         }
     }

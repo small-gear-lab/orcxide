@@ -256,5 +256,12 @@
   "and {} more": "以及另外 {} 项",
   "{} (agent)": "{}（智能体）",
   "Terminals and agents that will be closed: {}": "将关闭的终端和智能体：{}",
-  "Unsaved changes of {} will be lost": "{} 的未保存更改将丢失"
+  "Unsaved changes of {} will be lost": "{} 的未保存更改将丢失",
+  "Stop and close": "停止并关闭",
+  "Stop": "停止",
+  "Stop {}?": "要停止 {} 吗？",
+  "Running programs that will be stopped: {}": "将停止的正在运行的程序：{}",
+  "What runs in a terminal cannot be told.": "无法得知终端中正在运行什么。",
+  "Stop the running agents?": "要停止正在运行的智能体吗？",
+  "Stop the running command?": "要停止正在运行的命令吗？"
 }

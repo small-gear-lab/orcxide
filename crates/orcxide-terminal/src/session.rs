@@ -5,7 +5,7 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -21,6 +21,7 @@ use crate::keys::{Modifiers, encode_key};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Scheme;
 use crate::restore::{self, Restoring};
+use crate::running::{self, Running};
 use crate::search::{self, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::Snapshot;
@@ -242,9 +243,16 @@ pub struct Feeder {
     emulator: Arc<Mutex<Emulator>>,
     events: async_channel::Sender<Event>,
     replaying: Arc<AtomicBool>,
+    process: Arc<OnceLock<u32>>,
 }
 
 impl Feeder {
+    /// The process that was started elsewhere on this machine.
+    pub fn started(&self, process: u32) {
+        // It is told once.
+        let _ = self.process.set(process);
+    }
+
     // The screen and the parser are one thing behind the lock.
     #[allow(clippy::significant_drop_tightening)]
     pub fn output(&self, bytes: &[u8]) {
@@ -281,7 +289,6 @@ enum Link {
         input: mpsc::Sender<Vec<u8>>,
         master: Box<dyn MasterPty + Send>,
         killer: Box<dyn ChildKiller + Send + Sync>,
-        process: Option<u32>,
     },
     Remote(Box<dyn Remote>),
 }
@@ -293,6 +300,8 @@ pub struct Session {
     size: Size,
     /// The process was told `size`.
     told: bool,
+    /// The first process of the terminal, when it is known.
+    process: Arc<OnceLock<u32>>,
 }
 
 impl Session {
@@ -360,10 +369,10 @@ impl Session {
                 input,
                 master: pair.master,
                 killer,
-                process,
             },
             size,
             told: true,
+            process: Arc::new(process.map_or_default(OnceLock::from)),
         };
         Ok((session, receiver))
     }
@@ -386,16 +395,19 @@ impl Session {
             term: Term::new(Config::default(), &size, listener),
             parser: Processor::new(),
         }));
+        let process = Arc::<OnceLock<u32>>::default();
         let feeder = Feeder {
             emulator: emulator.clone(),
             events,
             replaying,
+            process: process.clone(),
         };
         let session = Self {
             emulator,
             link: Link::Remote(remote),
             size,
             told: false,
+            process,
         };
         (session, feeder, receiver)
     }
@@ -419,14 +431,26 @@ impl Session {
         restore::sequences(self.mode())
     }
 
+    /// The number of the first process of the terminal, on this machine.
+    #[must_use]
+    pub fn process(&self) -> Option<u32> {
+        self.process.get().copied()
+    }
+
+    /// What closing the terminal would stop.
+    #[must_use]
+    pub fn running(&self) -> Running {
+        self.process().map_or(Running::Unknown, running::running)
+    }
+
     /// Where the program that was started is now, to start another one beside it.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn working_directory(&self) -> Option<PathBuf> {
-        let Link::Local { process, .. } = &self.link else {
+        let Link::Local { .. } = &self.link else {
             return None;
         };
-        std::fs::read_link(format!("/proc/{}/cwd", (*process)?)).ok()
+        std::fs::read_link(format!("/proc/{}/cwd", self.process()?)).ok()
     }
 
     /// Not known on this platform.

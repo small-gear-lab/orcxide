@@ -256,7 +256,7 @@ impl Workbench {
                 small(("close-pane", pane), IconName::X).on_click(cx.listener(
                     move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.close_pane(pane, window, cx);
+                        this.request_close(vec![pane], window, cx);
                     },
                 )),
             )
@@ -314,9 +314,7 @@ impl Workbench {
                             .child(Icon::new(IconName::X).size_3())
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
-                                for pane in &close {
-                                    this.close_pane(*pane, window, cx);
-                                }
+                                this.request_close(close.clone(), window, cx);
                             })),
                     )
             });

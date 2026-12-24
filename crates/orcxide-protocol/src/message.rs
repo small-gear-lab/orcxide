@@ -115,12 +115,17 @@ pub enum ServerMessage {
     Spawned {
         request: u64,
         session: SessionId,
+        /// The process that was started; a daemon from before this does not say.
+        #[serde(default)]
+        process: Option<u32>,
     },
     /// The output that follows, up to `Replayed`, rebuilds the screen.
     Attached {
         request: u64,
         session: SessionId,
         size: TerminalSize,
+        #[serde(default)]
+        process: Option<u32>,
     },
     Replayed {
         session: SessionId,

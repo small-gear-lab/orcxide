@@ -1,0 +1,117 @@
+// The wording of the question follows Orca (https://github.com/stablyai/orca), commit 825c89df6db8:
+//   src/renderer/src/components/terminal-pane/layout/close/CloseTerminalDialog.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Asking before a terminal is closed with something running in it.
+
+use std::fs;
+
+use gpui_kit::*;
+use orcxide_terminal::Running;
+
+use super::confirm::{Choice, Confirmation, Line, listed};
+use super::{Tab, Workbench};
+use crate::i18n::{tr, trf};
+use crate::layout::Id;
+use crate::status::FILE_VARIABLE;
+
+/// What closing one pane would stop.
+enum Busy {
+    Agent(String),
+    Program(String),
+    Unknown,
+}
+
+impl Workbench {
+    /// Close the panes, as the user asked for: at once when only idle shells are in them.
+    pub(super) fn request_close(
+        &mut self,
+        panes: Vec<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let busy: Vec<Busy> = panes
+            .iter()
+            .filter_map(|&pane| self.busy(pane, cx))
+            .collect();
+        if busy.is_empty() {
+            self.close_panes(&panes, window, cx);
+            return;
+        }
+        let agent = busy.iter().any(|b| matches!(b, Busy::Agent(_)));
+        let mut label = "Stop and close";
+        let mut lines = Vec::new();
+        let title = if let [Busy::Agent(name)] = busy.as_slice() {
+            label = "Stop";
+            trf("Stop {}?", &[name])
+        } else {
+            let names: Vec<String> = busy
+                .iter()
+                .filter_map(|busy| match busy {
+                    Busy::Agent(name) => Some(trf("{} (agent)", &[name])),
+                    Busy::Program(name) => Some(name.clone()),
+                    Busy::Unknown => None,
+                })
+                .collect();
+            lines = listed("Running programs that will be stopped: {}", &names);
+            if names.len() < busy.len() {
+                lines.push(Line::Warning(
+                    tr("What runs in a terminal cannot be told.").to_owned(),
+                ));
+            }
+            if agent {
+                tr("Stop the running agents?").to_owned()
+            } else {
+                tr("Stop the running command?").to_owned()
+            }
+        };
+        let stop = Choice::new("stop", label, true, move |this, window, cx| {
+            this.close_panes(&panes, window, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![stop], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn close_panes(&mut self, panes: &[Id], window: &mut Window, cx: &mut Context<Self>) {
+        for &pane in panes {
+            self.close_pane(pane, window, cx);
+        }
+    }
+
+    fn busy(&self, pane: Id, cx: &App) -> Option<Busy> {
+        let view = self.panes.get(&pane)?.view.read(cx);
+        let program = match view.running() {
+            Running::Nothing => return None,
+            Running::Unknown => None,
+            Running::Program(name) => Some(name),
+        };
+        let agent = self
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .find(|tab| tab.layout.panes().contains(&pane))
+            .and_then(|tab| agent_in(tab, view.process()?));
+        Some(match (agent, program) {
+            (Some(agent), _) => Busy::Agent(agent),
+            (None, Some(program)) => Busy::Program(program),
+            (None, None) => Busy::Unknown,
+        })
+    }
+}
+
+/// The name of the agent of a tab, when the terminal of `process` is the one it was started in and it has not ended.
+fn agent_in(tab: &Tab, process: u32) -> Option<String> {
+    let file = tab.status_file.as_deref()?;
+    if fs::read_to_string(file).is_ok_and(|told| told.starts_with("exited")) {
+        return None;
+    }
+    // Only the pane that was started for the agent has the variable that names its file.
+    let environment = fs::read(format!("/proc/{process}/environ")).ok()?;
+    let variable = format!("{FILE_VARIABLE}={}", file.display());
+    environment
+        .split(|&b| b == 0)
+        .any(|entry| entry == variable.as_bytes())
+        .then(|| tab.name.clone())
+        .flatten()
+}

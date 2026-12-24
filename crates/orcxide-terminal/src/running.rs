@@ -1,0 +1,138 @@
+//! What runs in a terminal besides an idle shell, as the process table of this machine says it.
+
+/// What closing a terminal would stop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Running {
+    /// Only a shell that waits for a command, or nothing at all.
+    Nothing,
+    /// A program, by its name.
+    Program(String),
+    /// It cannot be told, as when the process was not named.
+    Unknown,
+}
+
+/// Names of shells, as the process table has them.
+const SHELLS: [&str; 12] = [
+    "sh", "bash", "zsh", "fish", "dash", "ash", "ksh", "mksh", "tcsh", "csh", "nu", "elvish",
+];
+
+/// What runs in the terminal whose first process is `root`: the job in front, as the terminal driver tells it.
+/// Jobs in the background are not counted: a shell may keep helpers of its own there.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn running(root: u32) -> Running {
+    let Some(first) = Process::read(root) else {
+        return Running::Nothing;
+    };
+    let front = u32::try_from(first.front).unwrap_or(first.group);
+    let mut members: Vec<Process> = std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+        .filter_map(Process::read)
+        .filter(|p| p.group == front && p.id != root && !p.ended)
+        .collect();
+    members.sort_by_key(|p| p.id);
+    // In a script without job control, what it runs is in the group of the script itself.
+    if front == first.group && members.is_empty() {
+        members.push(first);
+    }
+    members
+        .iter()
+        .find(|p| !SHELLS.contains(&p.name.as_str()))
+        .or_else(|| members.iter().find(|p| !waits(p.id)))
+        .map_or(Running::Nothing, |p| Running::Program(p.name.clone()))
+}
+
+/// Not told on this platform.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn running(_root: u32) -> Running {
+    Running::Unknown
+}
+
+struct Process {
+    id: u32,
+    name: String,
+    ended: bool,
+    group: u32,
+    /// The group in front on its terminal.
+    front: i32,
+}
+
+impl Process {
+    #[cfg(target_os = "linux")]
+    fn read(id: u32) -> Option<Self> {
+        Self::parse(
+            id,
+            &std::fs::read_to_string(format!("/proc/{id}/stat")).ok()?,
+        )
+    }
+
+    /// Read `/proc/<id>/stat`: `id (name) state parent group session terminal front …`.
+    fn parse(id: u32, stat: &str) -> Option<Self> {
+        // The name may hold spaces and brackets itself.
+        let (head, rest) = stat.rsplit_once(')')?;
+        let (_, name) = head.split_once('(')?;
+        let mut fields = rest.split_whitespace();
+        let ended = matches!(fields.next()?, "Z" | "X");
+        let group = fields.nth(1)?.parse().ok()?;
+        let front = fields.nth(2)?.parse().ok()?;
+        Some(Self {
+            id,
+            name: name.to_owned(),
+            ended,
+            group,
+            front,
+        })
+    }
+}
+
+/// Whether a shell was started to take commands, rather than to run one or a script.
+fn waits(id: u32) -> bool {
+    let line = std::fs::read(format!("/proc/{id}/cmdline")).unwrap_or_default();
+    let words = line
+        .split(|&b| b == 0)
+        .filter(|word| !word.is_empty())
+        .map(String::from_utf8_lossy);
+    takes_commands(words.skip(1))
+}
+
+/// The same from the arguments of the shell.
+fn takes_commands(mut arguments: impl Iterator<Item = impl AsRef<str>>) -> bool {
+    while let Some(argument) = arguments.next() {
+        let argument = argument.as_ref();
+        if matches!(argument, "--rcfile" | "--init-file" | "-o" | "+o") {
+            arguments.next();
+        } else if argument.starts_with("--") || argument.starts_with('+') {
+        } else if !argument.starts_with('-') || argument.contains('c') {
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_of_the_process_table_is_read() {
+        let stat = "42 (a) b (c) S 1 43 44 34816 45 4194304 0";
+        let process = Process::parse(42, stat).expect("read");
+        assert_eq!(process.name, "a) b (c");
+        assert_eq!((process.group, process.front), (43, 45));
+        assert!(!process.ended);
+    }
+
+    #[test]
+    fn a_shell_waits_unless_it_was_given_something_to_run() {
+        for waiting in [&[][..], &["-l"], &["-i", "--noprofile"], &["--rcfile", "x"]] {
+            assert!(takes_commands(waiting.iter()), "{waiting:?}");
+        }
+        for busy in [&["-c", "sleep 1"][..], &["-lc", "x"], &["script.sh"]] {
+            assert!(!takes_commands(busy.iter()), "{busy:?}");
+        }
+    }
+}

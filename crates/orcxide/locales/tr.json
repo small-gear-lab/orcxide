@@ -256,5 +256,12 @@
   "and {} more": "ve {} tane daha",
   "{} (agent)": "{} (ajan)",
   "Terminals and agents that will be closed: {}": "Kapatılacak terminaller ve ajanlar: {}",
-  "Unsaved changes of {} will be lost": "{} dosyasındaki kaydedilmemiş değişiklikler kaybolacak"
+  "Unsaved changes of {} will be lost": "{} dosyasındaki kaydedilmemiş değişiklikler kaybolacak",
+  "Stop and close": "Durdur ve kapat",
+  "Stop": "Durdur",
+  "Stop {}?": "{} durdurulsun mu?",
+  "Running programs that will be stopped: {}": "Durdurulacak çalışan programlar: {}",
+  "What runs in a terminal cannot be told.": "Bir terminalde neyin çalıştığı anlaşılamıyor.",
+  "Stop the running agents?": "Çalışan ajanlar durdurulsun mu?",
+  "Stop the running command?": "Çalışan komut durdurulsun mu?"
 }

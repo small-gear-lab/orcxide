@@ -245,6 +245,7 @@ impl State {
         });
         match spawned {
             Ok((session, events)) => {
+                let process = session.process();
                 let entry = Entry {
                     session,
                     log: log.clone(),
@@ -259,6 +260,7 @@ impl State {
                         &ServerMessage::Spawned {
                             request,
                             session: id,
+                            process,
                         },
                     );
                     if !written.is_empty() {
@@ -313,6 +315,7 @@ impl State {
                 request,
                 session,
                 size: first.unwrap_or(size),
+                process: entry.session.process(),
             },
         );
         // What set up the modes may be in what was cut off.

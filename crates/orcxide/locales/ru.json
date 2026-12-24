@@ -256,5 +256,12 @@
   "and {} more": "и ещё {}",
   "{} (agent)": "{} (агент)",
   "Terminals and agents that will be closed: {}": "Терминалы и агенты, которые будут закрыты: {}",
-  "Unsaved changes of {} will be lost": "Несохранённые изменения в {} будут потеряны"
+  "Unsaved changes of {} will be lost": "Несохранённые изменения в {} будут потеряны",
+  "Stop and close": "Остановить и закрыть",
+  "Stop": "Остановить",
+  "Stop {}?": "Остановить {}?",
+  "Running programs that will be stopped: {}": "Выполняющиеся программы, которые будут остановлены: {}",
+  "What runs in a terminal cannot be told.": "Невозможно определить, что выполняется в терминале.",
+  "Stop the running agents?": "Остановить работающих агентов?",
+  "Stop the running command?": "Остановить выполняемую команду?"
 }

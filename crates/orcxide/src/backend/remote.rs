@@ -266,8 +266,15 @@ fn read(stream: UnixStream, waiting: &Mutex<Waiting>) {
 
 fn take(message: ServerMessage, waiting: &mut Waiting) {
     match message {
-        ServerMessage::Spawned { request, session } => {
+        ServerMessage::Spawned {
+            request,
+            session,
+            process,
+        } => {
             if let Some(Pending::Spawn(feeder, answer)) = waiting.requests.remove(&request) {
+                if let Some(process) = process {
+                    feeder.started(process);
+                }
                 waiting.sessions.insert(session, feeder);
                 let _ = answer.send(Ok(session));
             }
@@ -276,8 +283,12 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
             request,
             session,
             size,
+            process,
         } => {
             if let Some(Pending::Attach(feeder, answer)) = waiting.requests.remove(&request) {
+                if let Some(process) = process {
+                    feeder.started(process);
+                }
                 feeder.resize(Size {
                     columns: size.columns,
                     rows: size.rows,

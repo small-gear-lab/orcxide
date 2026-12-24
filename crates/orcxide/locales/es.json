@@ -256,5 +256,12 @@
   "and {} more": "y {} más",
   "{} (agent)": "{} (agente)",
   "Terminals and agents that will be closed: {}": "Terminales y agentes que se cerrarán: {}",
-  "Unsaved changes of {} will be lost": "Se perderán los cambios no guardados de {}"
+  "Unsaved changes of {} will be lost": "Se perderán los cambios no guardados de {}",
+  "Stop and close": "Detener y cerrar",
+  "Stop": "Detener",
+  "Stop {}?": "¿Detener {}?",
+  "Running programs that will be stopped: {}": "Programas en ejecución que se detendrán: {}",
+  "What runs in a terminal cannot be told.": "No se puede saber qué se ejecuta en un terminal.",
+  "Stop the running agents?": "¿Detener los agentes en ejecución?",
+  "Stop the running command?": "¿Detener el comando en ejecución?"
 }

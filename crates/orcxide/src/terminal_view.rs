@@ -11,7 +11,8 @@ use crate::config::FontConfig;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use orcxide_terminal::{
-    Event, Modifiers as KeyModifiers, Scheme, Session, Size as CellSize, Snapshot, encode_key,
+    Event, Modifiers as KeyModifiers, Running, Scheme, Session, Size as CellSize, Snapshot,
+    encode_key,
 };
 
 const CONTEXT: &str = "Terminal";
@@ -224,6 +225,19 @@ impl TerminalView {
 
     pub fn working_directory(&self) -> Option<std::path::PathBuf> {
         self.session.as_ref().and_then(Session::working_directory)
+    }
+
+    /// What closing the terminal would stop.
+    pub fn running(&self) -> Running {
+        // A terminal that could not be started runs nothing.
+        self.session
+            .as_ref()
+            .map_or(Running::Nothing, Session::running)
+    }
+
+    /// The number of the first process of the terminal.
+    pub fn process(&self) -> Option<u32> {
+        self.session.as_ref().and_then(Session::process)
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
