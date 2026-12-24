@@ -1,0 +1,522 @@
+// What a workspace card shows, the choices for it and their words, and the lanes of pull requests, follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/shared/worktree/row-display/card-properties.ts
+//   src/shared/workspace-view/workspace-view-options.ts
+//   src/shared/workspace-view/workspace-pr-groups.ts
+//   src/renderer/src/components/sidebar/workspace-card/metadata/WorktreeCardMetaBadges.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! A row of the list of workspaces, and the pull requests of their branches.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{LinkSource, Project, Status, Worktree};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::Workbench;
+use super::details::name_of;
+use super::listing::{Entry, GroupBy, Head, PrGroup};
+use super::sidebar::small;
+use crate::i18n::{tr, trf};
+
+/// How long the pull requests of a repository are taken to be as they were.
+const PULLS_EVERY: Duration = Duration::from_secs(120);
+
+/// How much of a workspace its card says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Layout {
+    #[default]
+    Detailed,
+    Compact,
+}
+
+impl Layout {
+    pub(super) const ALL: [Self; 2] = [Self::Detailed, Self::Compact];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Detailed => "Detailed",
+            Self::Compact => "Compact",
+        }
+    }
+}
+
+/// One of the things under "Show properties".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Property {
+    Issue,
+    Linear,
+    Jira,
+    Pull,
+    Notes,
+    Ports,
+    Agents,
+}
+
+impl Property {
+    pub(super) const ALL: [Self; 7] = [
+        Self::Issue,
+        Self::Linear,
+        Self::Jira,
+        Self::Pull,
+        Self::Notes,
+        Self::Ports,
+        Self::Agents,
+    ];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Issue => "GitHub ticket",
+            Self::Linear => "Linear issue",
+            Self::Jira => "Jira issue",
+            Self::Pull => "PR/MR link",
+            Self::Notes => "Notes",
+            Self::Ports => "Ports",
+            Self::Agents => "Agent activity",
+        }
+    }
+}
+
+/// How the cards are drawn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Cards {
+    pub(super) layout: Layout,
+    pub(super) shown: BTreeSet<Property>,
+}
+
+impl Default for Cards {
+    fn default() -> Self {
+        Self {
+            layout: Layout::Detailed,
+            shown: BTreeSet::from(Property::ALL),
+        }
+    }
+}
+
+impl Cards {
+    /// A layout comes with its properties: all of them, or none until asked for.
+    pub(super) fn set_layout(&mut self, layout: Layout) {
+        self.layout = layout;
+        self.shown = match layout {
+            Layout::Detailed => BTreeSet::from(Property::ALL),
+            Layout::Compact => BTreeSet::new(),
+        };
+    }
+
+    pub(super) fn shows(&self, property: Property) -> bool {
+        self.shown.contains(&property)
+    }
+
+    pub(super) fn toggle(&mut self, property: Property) {
+        if !self.shown.remove(&property) {
+            self.shown.insert(property);
+        }
+    }
+}
+
+/// A pull request of a branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Pull {
+    number: u64,
+    url: String,
+    group: PrGroup,
+    /// What it is, when it is not simply open.
+    state: Option<&'static str>,
+}
+
+/// The pull request of each branch in the answer of `gh pr list`, the newest first there. An open one counts before
+/// those that are over; one from a fork is not of the branch here, however that is called.
+fn pulls(answer: &Value) -> HashMap<String, Pull> {
+    let mut found: HashMap<String, Pull> = HashMap::new();
+    for item in answer.as_array().into_iter().flatten() {
+        let (Some(branch), Some(number), Some(url)) = (
+            item["headRefName"].as_str(),
+            item["number"].as_u64(),
+            item["url"].as_str(),
+        ) else {
+            continue;
+        };
+        if item["isCrossRepository"].as_bool() == Some(true) {
+            continue;
+        }
+        let (group, state) = match item["state"].as_str() {
+            Some("MERGED") => (PrGroup::Done, Some("Merged")),
+            Some("CLOSED") => (PrGroup::Closed, Some("Closed")),
+            _ if item["isDraft"].as_bool() == Some(true) => (PrGroup::InProgress, Some("Draft")),
+            _ => (PrGroup::InReview, None),
+        };
+        let open = |pull: &Pull| matches!(pull.group, PrGroup::InReview | PrGroup::InProgress);
+        let pull = Pull {
+            number,
+            url: url.to_owned(),
+            group,
+            state,
+        };
+        if found
+            .get(branch)
+            .is_none_or(|known| !open(known) && open(&pull))
+        {
+            found.insert(branch.to_owned(), pull);
+        }
+    }
+    found
+}
+
+/// What GitHub said of the repositories.
+#[derive(Default)]
+pub(super) struct Pulls {
+    of: HashMap<PathBuf, HashMap<String, Pull>>,
+    asked: HashMap<PathBuf, Instant>,
+}
+
+impl Pulls {
+    fn get(&self, repository: &Path, worktree: &Worktree) -> Option<&Pull> {
+        self.of.get(repository)?.get(worktree.branch.as_ref()?)
+    }
+}
+
+impl Workbench {
+    /// The lane of the pull request of the workspace of `path`.
+    pub(super) fn pr_group(&self, path: &Path) -> PrGroup {
+        let found = self.sidebar.projects.iter().find_map(|project| {
+            let worktree = project.worktrees.iter().find(|w| w.path == path)?;
+            self.pulls.get(&project.repository.path, worktree)
+        });
+        found.map_or(PrGroup::InProgress, |pull| pull.group)
+    }
+
+    /// Ask GitHub about the pull requests of the repositories, when the list shows them.
+    pub(super) fn look_up_pulls(&mut self, cx: &Context<Self>) {
+        let view = &self.kept.view;
+        let wanted = view.cards.shows(Property::Pull) || view.list.group_by == GroupBy::Pr;
+        if self.sidebar.hidden || !wanted {
+            return;
+        }
+        let due: Vec<PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .map(|project| project.repository.path.clone())
+            .filter(|repository| {
+                let asked = self.pulls.asked.get(repository);
+                asked.is_none_or(|at| at.elapsed() >= PULLS_EVERY)
+            })
+            // Without a remote there is nobody to ask.
+            .filter(|repository| {
+                std::fs::read_to_string(repository.join(".git/config"))
+                    .is_ok_and(|config| config.contains("[remote "))
+            })
+            .collect();
+        for repository in due {
+            self.pulls.asked.insert(repository.clone(), Instant::now());
+            let gh = self.gh_at(repository.clone());
+            let answer = cx.background_spawn(async move {
+                gh.json(&[
+                    "pr",
+                    "list",
+                    "--state",
+                    "all",
+                    "--limit",
+                    "100",
+                    "--json",
+                    "number,state,isDraft,headRefName,url,isCrossRepository",
+                ])
+            });
+            cx.spawn(async move |this, cx| {
+                // Without `gh`, or a repository that is not at GitHub, the cards say nothing of it.
+                let Ok(answer) = answer.await else {
+                    return;
+                };
+                let _ = this.update(cx, |this, cx| {
+                    this.pulls.of.insert(repository, pulls(&answer));
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+    }
+
+    /// The row of a workspace under `head`.
+    pub(super) fn workspace_row(
+        &self,
+        entry: Entry,
+        head: Head,
+        shown: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Entry {
+            project: number,
+            place,
+        } = entry;
+        let project = &self.sidebar.projects[number];
+        let worktree = &project.worktrees[place];
+        let details = project.details.get(&worktree.path);
+        let mut name = name_of(project, worktree);
+        if let Some(details) = details
+            && details.status != Status::default()
+        {
+            name = format!("{name} [{}]", details.status.label());
+        }
+        let pinned = details.is_some_and(|d| d.pinned);
+        let status = self.agent_status(&worktree.path);
+        let edited = worktree.path.clone();
+        let path = worktree.path.clone();
+        let repository = project.repository.path.clone();
+        let removed = worktree.path.clone();
+        let muted = cx.theme().muted_foreground;
+        let id = number * 1000 + place;
+        let row = div()
+            .id(("worktree", id))
+            .debug_selector(move || format!("workspace-{number}-{place}"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .flex_none()
+            .min_h(px(if self.kept.view.cards.layout == Layout::Compact {
+                28.
+            } else {
+                38.
+            }))
+            .mx_2()
+            .px_2()
+            .py_1()
+            .rounded_lg()
+            .cursor_pointer()
+            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_workspace(Some(path.clone()), window, cx);
+            }))
+            .children(status.map(|status| crate::look::status_icon(status, cx)))
+            .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .child(
+                        div()
+                            .when(self.is_unread(&worktree.path), |name| {
+                                name.font_weight(FontWeight::BOLD)
+                            })
+                            .child(name),
+                    )
+                    .children(self.card_lines(entry, project, head, cx)),
+            )
+            .children(
+                self.age_of(&worktree.path)
+                    .map(|age| div().text_xs().text_color(muted).child(age)),
+            )
+            .child(
+                small(("edit", id), IconName::Ellipsis)
+                    .text_color(muted)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.edit_details(edited.clone(), window, cx);
+                    })),
+            )
+            // The primary checkout cannot be removed.
+            .when(place > 0, |row| {
+                row.child(Self::remove_button(id, repository, removed, cx))
+            });
+        self.draggable_workspace(row, &worktree.path, cx)
+            .context_menu(Self::row_menu(worktree.path.clone(), cx))
+            .into_any_element()
+    }
+
+    /// The lines of a card under its name.
+    fn card_lines(
+        &self,
+        entry: Entry,
+        project: &Project,
+        head: Head,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let cards = &self.kept.view.cards;
+        let detailed = cards.layout == Layout::Detailed;
+        let worktree = &project.worktrees[entry.place];
+        let muted = cx.theme().muted_foreground;
+        let line = |text: String| {
+            div()
+                .text_xs()
+                .text_color(muted)
+                .child(text)
+                .into_any_element()
+        };
+        let mut lines = Vec::new();
+        // Under another heading than that of its repository, it says which that is.
+        let of = (!matches!(head, Head::Project(_))).then(|| project.repository.name.clone());
+        let branch = (detailed && !project.repository.folder && !worktree.bare).then(|| {
+            let branch = worktree.branch.clone();
+            branch.unwrap_or_else(|| tr("detached HEAD").to_owned())
+        });
+        let of: Vec<String> = of.into_iter().chain(branch).collect();
+        if !of.is_empty() {
+            lines.push(line(of.join(" · ")));
+        }
+        lines.extend(self.badges(entry, project, cx));
+        let details = project.details.get(&worktree.path);
+        if cards.shows(Property::Notes) {
+            lines.extend(details.and_then(|d| d.comment.clone()).map(line));
+        }
+        let ports = cards.shows(Property::Ports);
+        lines.extend(self.usage.line(&worktree.path, ports, detailed).map(line));
+        if cards.shows(Property::Agents) {
+            lines.extend(self.agent_lines(entry, &worktree.path, cx));
+        }
+        lines
+    }
+
+    /// The issue, the pull request and where the workspace was made, each a mark on one line.
+    fn badges(&self, entry: Entry, project: &Project, cx: &Context<Self>) -> Option<AnyElement> {
+        let cards = &self.kept.view.cards;
+        let worktree = &project.worktrees[entry.place];
+        let details = project.details.get(&worktree.path);
+        let id = entry.project * 1000 + entry.place;
+        let link = details.and_then(|d| d.link.as_ref()).filter(|link| {
+            cards.shows(match link.source {
+                LinkSource::Issue => Property::Issue,
+                LinkSource::Pull => Property::Pull,
+                LinkSource::Linear => Property::Linear,
+                LinkSource::Jira => Property::Jira,
+            })
+        });
+        // The primary checkout is on the branch that others start from, so no pull request is its own.
+        let pull = self
+            .pulls
+            .get(&project.repository.path, worktree)
+            .filter(|_| entry.place > 0 && cards.shows(Property::Pull));
+        let badge = |selector: String, text: String, url: String| {
+            let id = SharedString::from(selector.clone());
+            div()
+                .id(id)
+                .debug_selector(move || selector)
+                .cursor_pointer()
+                .child(text)
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    cx.open_url(&url);
+                })
+        };
+        let mut badges = Vec::new();
+        if let Some(pull) = pull {
+            let mut text = trf("PR #{}", &[&pull.number.to_string()]);
+            if let Some(state) = pull.state {
+                text = format!("{text} · {}", tr(state));
+            }
+            badges.push(badge(format!("pull-{id}"), text, pull.url.clone()).into_any_element());
+        }
+        // A pull request that GitHub tells of says more than the one that was noted when the workspace was made.
+        if let Some(link) = link.filter(|link| pull.is_none() || link.source != LinkSource::Pull) {
+            let text = link.key.clone();
+            badges.push(badge(format!("link-{id}"), text, link.url.clone()).into_any_element());
+        }
+        if details.is_some_and(|d| d.from_cli) {
+            badges.push(
+                Icon::new(IconName::SquareTerminal)
+                    .xsmall()
+                    .into_any_element(),
+            );
+        }
+        (!badges.is_empty()).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .children(badges)
+                .into_any_element()
+        })
+    }
+
+    /// A line for each tab of the workspace with an agent, which shows that tab.
+    fn agent_lines(&self, entry: Entry, path: &Path, cx: &Context<Self>) -> Vec<AnyElement> {
+        let workspace = self
+            .workspaces
+            .iter()
+            .find(|w| w.path.as_deref() == Some(path));
+        let tabs = workspace
+            .into_iter()
+            .flat_map(|w| w.tabs.iter().enumerate());
+        tabs.filter(|(_, tab)| tab.agent.is_some() || tab.status.is_some())
+            .map(|(index, tab)| {
+                let id = (entry.project * 1000 + entry.place) * 100 + index;
+                let path = path.to_owned();
+                div()
+                    .id(("card-agent", id))
+                    .debug_selector(move || format!("card-agent-{id}"))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .text_xs()
+                    .cursor_pointer()
+                    .children(
+                        tab.status
+                            .map(|status| crate::look::status_icon(status, cx)),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(self.tab_title(tab, index, cx)),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.show_workspace(Some(path.clone()), window, cx);
+                        this.show_tab(index, window, cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Cards, Layout, PrGroup, Property, pulls};
+
+    #[test]
+    fn a_branch_has_its_open_pull_request_or_else_the_newest() {
+        let item = |number: u64, branch: &str, state: &str, draft: bool, fork: bool| {
+            json!({"number": number, "headRefName": branch, "state": state, "isDraft": draft,
+                "isCrossRepository": fork, "url": "u"})
+        };
+        let found = pulls(&json!([
+            item(9, "a", "CLOSED", false, false),
+            item(8, "a", "OPEN", true, false),
+            item(7, "b", "MERGED", false, false),
+            item(6, "b", "CLOSED", false, false),
+            item(5, "c", "OPEN", false, true),
+        ]));
+        let of = |branch: &str| found.get(branch).map(|p| (p.number, p.group, p.state));
+        assert_eq!(of("a"), Some((8, PrGroup::InProgress, Some("Draft"))));
+        assert_eq!(of("b"), Some((7, PrGroup::Done, Some("Merged"))));
+        assert_eq!(of("c"), None);
+    }
+
+    #[test]
+    fn a_layout_comes_with_its_properties() {
+        let mut cards = Cards::default();
+        assert!(Property::ALL.into_iter().all(|p| cards.shows(p)));
+        cards.set_layout(Layout::Compact);
+        assert!(cards.shown.is_empty());
+        cards.toggle(Property::Ports);
+        assert!(cards.shows(Property::Ports));
+        cards.set_layout(Layout::Detailed);
+        assert_eq!(cards, Cards::default());
+    }
+}

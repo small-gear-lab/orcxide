@@ -22,17 +22,20 @@ use serde::{Deserialize, Serialize};
 pub(super) enum GroupBy {
     None,
     Status,
+    /// By the pull request of the branch.
+    Pr,
     #[default]
     Project,
 }
 
 impl GroupBy {
-    pub(super) const ALL: [Self; 3] = [Self::None, Self::Status, Self::Project];
+    pub(super) const ALL: [Self; 4] = [Self::None, Self::Status, Self::Pr, Self::Project];
 
     pub(super) const fn name(self) -> &'static str {
         match self {
             Self::None => "None",
             Self::Status => "Status",
+            Self::Pr => "PR",
             Self::Project => "Project",
         }
     }
@@ -164,6 +167,31 @@ impl Filters {
     }
 }
 
+/// Where the pull request of a workspace stands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum PrGroup {
+    Done,
+    InReview,
+    /// A draft, or none yet.
+    #[default]
+    InProgress,
+    Closed,
+}
+
+impl PrGroup {
+    /// In the order of the lanes.
+    pub(super) const ALL: [Self; 4] = [Self::Done, Self::InReview, Self::InProgress, Self::Closed];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Done => "Done",
+            Self::InReview => "In review",
+            Self::InProgress => "In progress",
+            Self::Closed => "Closed",
+        }
+    }
+}
+
 /// How the list is arranged.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -190,6 +218,7 @@ pub(super) struct Facts {
     pub(super) activity: u64,
     /// The lower the sooner it wants the user: it asks, it is done and unread, it works, the rest.
     pub(super) attention: u8,
+    pub(super) pr: PrGroup,
 }
 
 /// A worktree of the list: the repository it is of and its place in git's list.
@@ -205,6 +234,7 @@ pub(super) enum Head {
     Pinned,
     Project(usize),
     Status(Status),
+    Pr(PrGroup),
     /// Everything, without a heading.
     All,
 }
@@ -218,6 +248,7 @@ impl Head {
                 .get(at)
                 .map_or_default(|p| format!("repo:{}", p.repository.path.display())),
             Self::Status(status) => format!("status:{}", status.label()),
+            Self::Pr(group) => format!("pr:{}", group.name()),
             Self::All => "all".to_owned(),
         }
     }
@@ -397,6 +428,13 @@ pub(super) fn arrange(
         GroupBy::Status => groups.extend(Status::ALL.into_iter().filter_map(|status| {
             filled(Head::Status(status), of(&|e| details(e).status == status))
         })),
+        GroupBy::Pr => groups.extend(PrGroup::ALL.into_iter().filter_map(|group| {
+            let in_it = |e: Entry| {
+                let path = &projects[e.project].worktrees[e.place].path;
+                facts(path).pr == group
+            };
+            filled(Head::Pr(group), of(&in_it))
+        })),
         GroupBy::Project => groups.extend(
             project_order(projects, arrangement, facts)
                 .into_iter()
@@ -499,6 +537,11 @@ mod tests {
                 _ => 0,
             },
             attention: if path == "/web/fix-9" { 0 } else { 3 },
+            pr: if path == "/web/fix-9" {
+                PrGroup::Done
+            } else {
+                PrGroup::InProgress
+            },
         }
     }
 
@@ -576,6 +619,18 @@ mod tests {
                 "pinned: api/Zed",
                 "status:In progress: api/loose web/fix-10 web/main api/main",
                 "status:Done: web/fix-9",
+            ]
+        );
+    }
+
+    #[test]
+    fn pull_requests_make_lanes() {
+        assert_eq!(
+            with(|a| a.group_by = GroupBy::Pr),
+            [
+                "pinned: api/Zed",
+                "pr:Done: web/fix-9",
+                "pr:In progress: api/loose web/fix-10 web/main api/main",
             ]
         );
     }

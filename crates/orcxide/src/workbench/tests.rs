@@ -5525,3 +5525,59 @@ fn the_list_is_folded_grouped_and_dragged_into_an_order(cx: &mut TestAppContext)
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_card_says_the_pull_request_of_its_branch_and_lanes_follow_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1280.), px(800.)));
+    let answers = r#""pr list "*) printf '%s' '[{"number":12,"state":"OPEN","isDraft":false,"headRefName":"second","url":"https://github.com/o/n/pull/12","isCrossRepository":false}]';;"#;
+    let root = stand_in(&view, "cards", answers, cx);
+    let repository = root.join("demo");
+    std::fs::create_dir_all(&repository).expect("directory");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "start"],
+    );
+    git(
+        &repository,
+        &["remote", "add", "origin", "https://github.com/o/n"],
+    );
+    let second = root.join("second");
+    let second = second.to_str().expect("a path");
+    git(
+        &repository,
+        &["worktree", "add", "-q", "-b", "second", second],
+    );
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("worktrees"),
+    };
+    let projects = Arc::new(Projects::open(places).expect("registry"));
+    projects.add(&repository).expect("added");
+    view.update_in(cx, |this, window, cx| {
+        this.backend = Backend::Local(Some(projects));
+        this.refresh(window, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, cx| this.look_up_pulls(cx));
+    cx.run_until_parked();
+    assert!(calls(&root).contains("pr list --state all"));
+    assert!(cx.debug_bounds("pull-1").is_some());
+    // By pull request, the workspaces go to the lanes of theirs.
+    view.update(cx, |this, cx| {
+        let group_by = super::listing::GroupBy::Pr;
+        this.arrange_window(|view| view.list.group_by = group_by, cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("group-pr:In review").is_some());
+    assert!(cx.debug_bounds("group-pr:In progress").is_some());
+    // The compact layout shows no more than the name until properties are asked for.
+    view.update(cx, |this, cx| {
+        let layout = super::card::Layout::Compact;
+        this.arrange_window(|view| view.cards.set_layout(layout), cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pull-1").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -13,6 +13,7 @@ use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
 use super::Workbench;
+use super::card::Cards;
 use super::listing::{Arrangement, Facts, Group, arrange};
 use crate::status::Status;
 
@@ -33,6 +34,7 @@ pub(super) struct View {
     pub(super) side_width: u16,
     /// How the list of workspaces is grouped, sorted and filtered.
     pub(super) list: Arrangement,
+    pub(super) cards: Cards,
 }
 
 impl Default for View {
@@ -41,6 +43,7 @@ impl Default for View {
             sidebar_width: 280,
             side_width: 350,
             list: Arrangement::default(),
+            cards: Cards::default(),
         }
     }
 }
@@ -136,6 +139,7 @@ impl Workbench {
             shown: self.workspace().path.as_deref() == Some(path),
             activity: workspace.and_then(|w| w.stirred).unwrap_or(0),
             attention,
+            pr: self.pr_group(path),
         }
     }
 

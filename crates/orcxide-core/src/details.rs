@@ -26,6 +26,25 @@ impl Status {
     }
 }
 
+/// What a workspace was made for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LinkSource {
+    /// An issue of the forge of the repository.
+    Issue,
+    /// A pull or merge request.
+    Pull,
+    Linear,
+    Jira,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Link {
+    pub source: LinkSource,
+    /// `#12`, or as `ENG-12`.
+    pub key: String,
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Details {
@@ -39,4 +58,5 @@ pub struct Details {
     pub muted: bool,
     /// It was made from the command line.
     pub from_cli: bool,
+    pub link: Option<Link>,
 }

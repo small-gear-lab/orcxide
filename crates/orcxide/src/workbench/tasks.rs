@@ -12,12 +12,12 @@ use std::path::PathBuf;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::NewWorktree;
+use orcxide_core::{Details, Link, LinkSource, NewWorktree};
 
 use super::{Overlay, Workbench};
 use crate::backend::Change;
 use crate::github::items::{Act, Item, Kind, feedback, fetch_pull, list};
-use crate::github::trackers::{self, Ticket};
+use crate::github::trackers::{self, Ticket, Tracker};
 
 /// The list that is shown.
 #[derive(Default)]
@@ -331,12 +331,33 @@ impl Workbench {
                 ..NewWorktree::default()
             },
         };
+        let source = match ticket.tracker {
+            Tracker::Linear => LinkSource::Linear,
+            Tracker::Jira => LinkSource::Jira,
+        };
+        let link = Link {
+            source,
+            key: ticket.key,
+            url: ticket.url,
+        };
         self.change(change, window, cx, |this, result, window, cx| {
             if let Ok(path) = result {
                 this.overlay = None;
+                this.note_link(path.clone(), link, window, cx);
                 this.start_worktree(repository, path, None, window, cx);
             }
         });
+    }
+
+    /// Keep with a new workspace what it was made for, which its card says.
+    fn note_link(&mut self, path: PathBuf, link: Link, window: &Window, cx: &mut Context<Self>) {
+        let details = Details {
+            link: Some(link),
+            ..Details::default()
+        };
+        let change = Change::Details { path, details };
+        // What fails is told by the list; the workspace is there all the same.
+        self.change(change, window, cx, |_, _, _, _| {});
     }
 
     fn ticket_row(&self, index: usize, ticket: &Ticket, cx: &Context<Self>) -> Div {
@@ -411,6 +432,16 @@ impl Workbench {
         });
         cx.spawn_in(window, async move |this, cx| {
             let start = fetching.await;
+            let source = match item.kind {
+                Kind::Issue => Some(LinkSource::Issue),
+                Kind::Pull | Kind::MergeRequest | Kind::Review => Some(LinkSource::Pull),
+                Kind::Run => None,
+            };
+            let link = source.map(|source| Link {
+                source,
+                key: format!("#{}", item.number),
+                url: item.url.clone(),
+            });
             let _ = this.update_in(cx, |this, window, cx| match start {
                 Ok(start) => {
                     let wanted = NewWorktree {
@@ -425,6 +456,9 @@ impl Workbench {
                     this.change(change, window, cx, |this, result, window, cx| {
                         if let Ok(path) = result {
                             this.overlay = None;
+                            if let Some(link) = link {
+                                this.note_link(path.clone(), link, window, cx);
+                            }
                             this.start_worktree(repository, path, None, window, cx);
                         }
                     });

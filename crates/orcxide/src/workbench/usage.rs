@@ -45,26 +45,28 @@ impl Usage {
     }
 
     /// What the list shows under a workspace.
-    pub(super) fn line(&self, path: &PathBuf) -> Option<String> {
-        let mut parts = Vec::new();
+    pub(super) fn line(&self, path: &PathBuf, ports: bool, rest: bool) -> Option<String> {
+        let mut said = Vec::new();
         if let Some(running) = self.running.get(path) {
-            if !running.ports.is_empty() {
+            if ports && !running.ports.is_empty() {
                 let listed: Vec<String> = running.ports.iter().map(|p| format!(":{p}")).collect();
-                parts.push(listed.join(" "));
+                said.push(listed.join(" "));
             }
-            parts.push(trf(
-                "{} proc {} {}%",
-                &[
-                    &running.processes.to_string(),
-                    &bytes(running.memory),
-                    &self.busy.get(path).copied().unwrap_or_default().to_string(),
-                ],
-            ));
+            if rest {
+                said.push(trf(
+                    "{} proc {} {}%",
+                    &[
+                        &running.processes.to_string(),
+                        &bytes(running.memory),
+                        &self.busy.get(path).copied().unwrap_or_default().to_string(),
+                    ],
+                ));
+            }
         }
-        if let Some(size) = self.sizes.get(path) {
-            parts.push(bytes(*size));
+        if let Some(size) = self.sizes.get(path).filter(|_| rest) {
+            said.push(bytes(*size));
         }
-        (!parts.is_empty()).then(|| parts.join(" · "))
+        (!said.is_empty()).then(|| said.join(" · "))
     }
 
     fn take(&mut self, found: HashMap<PathBuf, Running>) {
@@ -107,7 +109,7 @@ fn bytes(count: u64) -> String {
 impl Workbench {
     #[cfg(test)]
     pub(super) fn usage_line(&self, path: &PathBuf) -> Option<String> {
-        self.usage.line(path)
+        self.usage.line(path, true, true)
     }
 
     fn listed_paths(&self) -> Vec<PathBuf> {
@@ -151,6 +153,7 @@ impl Workbench {
         let found = cx.background_spawn(async move { running(&watched) }).await;
         this.update(cx, |this, cx| {
             this.usage.take(found);
+            this.look_up_pulls(cx);
             cx.notify();
         })?;
         if sizes_due {

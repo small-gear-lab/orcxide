@@ -18,6 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
+use super::card::{Cards, Layout, Property};
 use super::listing::{Filter, GroupBy, ProjectOrder, SortBy, moved};
 use crate::i18n::{tr, trf};
 
@@ -95,6 +96,7 @@ impl Workbench {
         };
         let this = this.read(cx);
         let list = this.kept.view.list.clone();
+        let cards = this.kept.view.cards.clone();
         let repositories: Vec<(PathBuf, String)> = this
             .sidebar
             .projects
@@ -148,6 +150,7 @@ impl Workbench {
                 menu
             });
         }
+        menu = Self::card_menus(workbench, cards, menu, window, cx);
         menu = menu.separator().label(tr("Filters"));
         for filter in Filter::ALL {
             // The exemption only matters while the sleeping ones are hidden.
@@ -166,6 +169,36 @@ impl Workbench {
             ));
         }
         menu
+    }
+
+    /// What the cards say.
+    fn card_menus(
+        workbench: &WeakEntity<Self>,
+        cards: Cards,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let (of, layout) = (workbench.clone(), cards.layout);
+        let menu = menu.submenu(tr("Card layout"), window, cx, move |mut menu, _, _| {
+            for chosen in Layout::ALL {
+                let is = chosen == layout;
+                menu = menu.item(choice(&of, chosen.name(), is, move |this, cx| {
+                    this.arrange_window(|view| view.cards.set_layout(chosen), cx);
+                }));
+            }
+            menu
+        });
+        let of = workbench.clone();
+        menu.submenu(tr("Show properties"), window, cx, move |mut menu, _, _| {
+            for property in Property::ALL {
+                let shown = cards.shows(property);
+                menu = menu.item(choice(&of, property.name(), shown, move |this, cx| {
+                    this.arrange_window(|view| view.cards.toggle(property), cx);
+                }));
+            }
+            menu
+        })
     }
 
     /// The repositories to list, any number of them; all without a choice.

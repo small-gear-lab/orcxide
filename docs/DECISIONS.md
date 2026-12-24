@@ -1101,3 +1101,14 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
 - A workspace is sleeping while no terminal is open in it. "Hide automation-created" and the filters for hosts and
   other devices are not there: automations make no worktrees here, and the workspaces on SSH hosts are listed
   apart.
+
+## What a workspace card says (#390)
+
+- "Card layout" (detailed, compact) and "Show properties" are in "Workspace options", as in Orca. Compact comes with
+  nothing but the name until properties are asked for.
+- The issue or the pull request that a workspace was made for is kept with what the user says about it. The pull
+  request of a branch is asked of `gh`, at most every two minutes for a repository with a remote, and only while the
+  cards show it or the list is grouped by it; without `gh` the cards say nothing. The primary checkout has none.
+- "Automation" and "Host" are not under "Show properties": automations make no worktrees here, and the workspaces on
+  SSH hosts are listed apart. The notes are shown as their text, and the line of processes and size, which Orca has
+  elsewhere, stays on the detailed card.

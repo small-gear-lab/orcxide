@@ -71,7 +71,7 @@ pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve,
 };
-pub use details::{Details, Status};
+pub use details::{Details, Link, LinkSource, Status};
 pub use diff::{
     ChangedFile, DiffLine, LineKind, Scope, changed_files, changed_files_with, comparison_base,
     file_diff, file_patches, file_patches_with, patch_files, patch_lines, top_of,

@@ -49,6 +49,7 @@ mod bot_section;
 mod bot_settings;
 mod bots;
 mod browser;
+mod card;
 mod chat;
 mod cleanup;
 mod closing;
@@ -244,6 +245,7 @@ pub struct Workbench {
     rates: rates::Rates,
     stats: stats::Stats,
     usage_focus: FocusHandle,
+    pulls: card::Pulls,
     form: Option<details::Form>,
     /// What is asked before something is thrown away.
     confirmation: Option<confirm::Confirmation>,
@@ -378,6 +380,7 @@ impl Workbench {
             rates: rates::Rates::default(),
             stats: stats::Stats::default(),
             usage_focus: cx.focus_handle(),
+            pulls: card::Pulls::default(),
             form: None,
             confirmation: None,
             discards: orcxide_core::Changes::Keep,

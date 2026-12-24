@@ -11,15 +11,14 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Hooks, NewWorktree, Project, Removal, Status, Step, environment, model_arguments, names_a_model,
+    Hooks, NewWorktree, Project, Removal, Step, environment, model_arguments, names_a_model,
 };
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::admission::Review;
-use super::details::name_of;
 use super::dialog::button;
-use super::listing::{Entry, Head};
+use super::listing::Head;
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
@@ -967,7 +966,7 @@ impl Workbench {
             match group.head {
                 Head::Project(number) => rows.push(self.project_row(number, closed, cx)),
                 Head::All => {}
-                Head::Pinned | Head::Status(_) => {
+                Head::Pinned | Head::Status(_) | Head::Pr(_) => {
                     rows.push(Self::group_row(
                         group.head,
                         key,
@@ -999,6 +998,7 @@ impl Workbench {
     ) -> AnyElement {
         let label = match head {
             Head::Status(status) => tr(status.label()),
+            Head::Pr(group) => tr(group.name()),
             _ => tr("Pinned"),
         };
         let selector = key.clone();
@@ -1022,97 +1022,8 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn workspace_row(
-        &self,
-        entry: Entry,
-        head: Head,
-        shown: bool,
-        cx: &Context<Self>,
-    ) -> AnyElement {
-        let Entry {
-            project: number,
-            place,
-        } = entry;
-        let project = &self.sidebar.projects[number];
-        let worktree = &project.worktrees[place];
-        let details = project.details.get(&worktree.path);
-        let mut name = name_of(project, worktree);
-        if let Some(details) = details
-            && details.status != Status::default()
-        {
-            name = format!("{name} [{}]", details.status.label());
-        }
-        let pinned = details.is_some_and(|d| d.pinned);
-        let status = self.agent_status(&worktree.path);
-        let comment = details.and_then(|d| d.comment.clone());
-        // Under another heading than that of its repository, it says which that is.
-        let of = (!matches!(head, Head::Project(_))).then(|| project.repository.name.clone());
-        let edited = worktree.path.clone();
-        let path = worktree.path.clone();
-        let repository = project.repository.path.clone();
-        let removed = worktree.path.clone();
-        let muted = cx.theme().muted_foreground;
-        let id = number * 1000 + place;
-        let line = |text: String| div().text_xs().text_color(muted).child(text);
-        let row = div()
-            .id(("worktree", id))
-            .debug_selector(move || format!("workspace-{number}-{place}"))
-            .flex()
-            .items_center()
-            .gap_1()
-            .flex_none()
-            .min_h(px(38.))
-            .mx_2()
-            .px_2()
-            .py_1()
-            .rounded_lg()
-            .cursor_pointer()
-            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.show_workspace(Some(path.clone()), window, cx);
-            }))
-            .children(status.map(|status| crate::look::status_icon(status, cx)))
-            .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .child(
-                        div()
-                            .when(self.is_unread(&worktree.path), |name| {
-                                name.font_weight(FontWeight::BOLD)
-                            })
-                            .child(name),
-                    )
-                    .children(of.map(line))
-                    .children(comment.map(line))
-                    .children(self.usage.line(&worktree.path).map(line)),
-            )
-            .children(
-                self.age_of(&worktree.path)
-                    .map(|age| div().text_xs().text_color(muted).child(age)),
-            )
-            .child(
-                small(("edit", id), IconName::Ellipsis)
-                    .text_color(muted)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.edit_details(edited.clone(), window, cx);
-                    })),
-            )
-            // The primary checkout cannot be removed.
-            .when(place > 0, |row| {
-                row.child(Self::remove_button(id, repository, removed, cx))
-            });
-        self.draggable_workspace(row, &worktree.path, cx)
-            .context_menu(Self::row_menu(worktree.path.clone(), cx))
-            .into_any_element()
-    }
-
     /// The button of a row that removes its workspace.
-    fn remove_button(
+    pub(super) fn remove_button(
         id: usize,
         repository: PathBuf,
         path: PathBuf,
@@ -1133,7 +1044,7 @@ impl Workbench {
     }
 
     /// What a right click on the row of a workspace offers.
-    fn row_menu(
+    pub(super) fn row_menu(
         path: PathBuf,
         cx: &Context<Self>,
     ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
