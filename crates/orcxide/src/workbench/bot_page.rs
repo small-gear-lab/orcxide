@@ -23,13 +23,14 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Bot, ChatNotes, Session, is_bot_opening, memory_facts, models, read_memory, session_cache,
+    Bot, ChatNotes, MemoryChange, Session, is_bot_opening, memory_facts, models, session_cache,
     sessions_where, soul_description,
 };
 
 use super::Workbench;
 use super::bot_automations::{Form, Row, automations_of};
 use super::bot_memory::Edit;
+use super::bot_memory::Topic;
 use super::palette::SESSIONS;
 use super::past::{Found, matches, time_ago};
 use super::side::Side;
@@ -80,6 +81,10 @@ pub(super) struct BotPage {
     pub(super) form: Option<Form>,
     /// The command that calls the webhook that was just made.
     pub(super) webhook: Option<String>,
+    /// The changes to the memory, newest first, and which one is unfolded.
+    pub(super) history: Result<Vec<MemoryChange>, String>,
+    pub(super) opened: Option<u64>,
+    pub(super) topics: Vec<Topic>,
     /// What went wrong with the last change.
     pub(super) problem: Option<String>,
     _events: Subscription,
@@ -194,6 +199,9 @@ impl Workbench {
             automations: Ok(Vec::new()),
             form: None,
             webhook: None,
+            history: Ok(Vec::new()),
+            opened: None,
+            topics: Vec::new(),
             problem: None,
             _events: events,
         }
@@ -219,11 +227,11 @@ impl Workbench {
         };
         let agent = self.agent_line(&bot);
         let automations = automations_of(self.bots.automations.as_ref(), &bot.home);
+        self.read_memory_record(&bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
         };
         page.description = described(&bot.home);
-        page.memory = read_memory(&bot.home).map_err(|error| error.to_string());
         page.agent = agent;
         page.automations = automations;
         match ChatNotes::read(&bot.home) {

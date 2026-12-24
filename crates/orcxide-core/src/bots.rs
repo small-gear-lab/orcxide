@@ -15,6 +15,7 @@
 
 //! Bots: agents with a soul and a memory that stay on this machine, each in a home folder of its own.
 
+use crate::bot_history::MemoryHistory;
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read as _, Write as _};
@@ -538,6 +539,13 @@ impl Bots {
             },
         );
         kept.map_err(failed(&file))
+    }
+
+    /// The record of the changes to the memory of the bot in `folder`, beside the homes.
+    #[must_use]
+    pub fn memory_history(&self, folder: &str) -> MemoryHistory {
+        let records = self.root.with_extension("memory-history");
+        MemoryHistory::new(records.join(format!("{folder}.json")))
     }
 
     /// The bot whose home folder is `folder`.

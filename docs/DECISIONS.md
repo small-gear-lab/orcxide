@@ -801,6 +801,19 @@ says otherwise. The dialog and Bot settings also say what the bot may do without
 agent (the default), ask, auto or never ask. It is kept as `permissions` in `bot.toml` and takes the place of what the
 settings allow in every chat of the bot, its automations included.
 
+## Bots: the history of the memory (#328)
+
+Below the facts, the memory page lists the files of `memory/` with their line counts (the archive last) and every change
+to `MEMORY.md`, newest first under its day, as Orca's page does. A bot writes the file with its own tools, so a change is
+found by comparing it with what it said when last looked at: when the page is read, when a chat in the home comes to
+rest, and around a change of the page itself. Two writes between two looks are one row, and lines that only moved are
+none. A row says whether the page, an undo, or "a chat, or the file" made it; Orca names the chat and who spoke there.
+Undo takes the added lines out, asking first with them named, and puts the removed ones back below the line they
+followed; it refuses when an added line is no longer there. The record holds lines of the memory, so it is beside the
+homes, not in one, readable by the owner only, kept 90 days and at most 1000 rows, and removed with the bot. Orca redacts
+what looks like a secret in it; orcxide does not yet, so a forgotten line stays there until it ages out. Missing: the
+tidy-up.
+
 ## Bots: the settings of a bot (#323)
 
 As in Orca's panel, the settings of a bot are a view of their own in the right sidebar of its home, opened from the

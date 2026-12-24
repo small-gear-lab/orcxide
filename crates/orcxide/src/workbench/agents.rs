@@ -393,6 +393,8 @@ impl Workbench {
     pub(super) fn read_statuses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut changed = false;
         let mut calls = Vec::new();
+        // Where an agent came to rest.
+        let mut rested = Vec::new();
         let looking = window.is_window_active();
         let active = self.active;
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
@@ -432,6 +434,9 @@ impl Workbench {
                 }
                 tab.status = found;
                 changed = true;
+                if !matches!(found, Some(Status::Working | Status::Running)) {
+                    rested.extend(workspace.path.clone());
+                }
                 if let Some(status) = found
                     && !seen
                 {
@@ -444,6 +449,9 @@ impl Workbench {
                     calls.push((tab.id, agent, workspace.path.clone(), status));
                 }
             }
+        }
+        for home in rested {
+            self.note_memory_of(&home);
         }
         for (tab, agent, path, status) in calls {
             self.call_for(tab, &agent, path.as_deref(), status, window, cx);

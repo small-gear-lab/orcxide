@@ -80,7 +80,7 @@ impl Default for Roster {
 }
 
 impl Roster {
-    fn shown(&self) -> Option<&Bots> {
+    pub(super) fn shown(&self) -> Option<&Bots> {
         self.store.as_ref().filter(|_| self.enabled)
     }
 }
@@ -416,6 +416,14 @@ impl Workbench {
             "Its automations, which are removed: {}",
             &automations,
         ));
+        let history = self
+            .bots
+            .shown()
+            .map(|store| store.memory_history(&bot.folder));
+        if history.is_some_and(|h| h.changes().is_ok_and(|changes| !changes.is_empty())) {
+            let said = tr("The history of the changes to its memory is removed.");
+            lines.push(Line::Text(said.to_owned()));
+        }
         let title = trf("Delete {}?", &[&bot.name]);
         let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
             this.delete_bot(&bot, &automations, window, cx);
@@ -458,7 +466,15 @@ impl Workbench {
             cx.notify();
             return;
         }
-        let Some(removed) = self.bots.shown().map(|store| store.remove(&bot.folder)) else {
+        let Some(removed) = self.bots.shown().map(|store| {
+            let removed = store.remove(&bot.folder);
+            if removed.is_ok()
+                && let Err(error) = store.memory_history(&bot.folder).remove()
+            {
+                eprintln!("orcxide: the history of {}'s memory: {error}", bot.name);
+            }
+            removed
+        }) else {
             return;
         };
         match removed {

@@ -1,10 +1,15 @@
 // The memory of a bot in the right sidebar follows Orca (https://github.com/stablyai/orca), commit 5958ef38f8c1:
 //   src/renderer/src/components/settings/bots/BotMemoryList.tsx
 //   src/renderer/src/components/bots/settings-view/BotSettingsView.tsx
+//   src/renderer/src/components/settings/bots/BotMemoryHistory.tsx (at commit f1b33602821c, as are the two below)
+//   src/shared/bots/bot-memory-history-copy.ts
+//   src/renderer/src/components/bots/settings-view/BotMemoryTopicFiles.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The facts of `MEMORY.md` one by one: each is read, added, corrected and forgotten without the rest of the file
-//! changing.
+//! changing. Below them, the topic files and what changed in the file, to be undone.
+
+use std::path::Path;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
@@ -15,9 +20,9 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Bot, Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact,
-    memory_fact_has_words, memory_facts, memory_line_count, memory_source_link, read_memory,
-    replace_memory,
+    Bot, Fact, MEMORY_LINES, MemoryAuthor, MemoryChange, add_memory_fact, edit_memory_fact,
+    find_memory_fact, memory_fact_has_words, memory_facts, memory_line_count, memory_source_link,
+    read_memory, replace_memory, undo_memory_change,
 };
 
 use super::Workbench;
@@ -39,6 +44,66 @@ enum Change {
     /// A fact, and the words that take the place of its own.
     Reword(Fact, String),
     Forget(Fact),
+    /// Take back what a row of the history says.
+    Undo(MemoryChange),
+}
+
+/// A file of `memory/`.
+pub(super) struct Topic {
+    name: String,
+    /// Those with words in them.
+    lines: usize,
+}
+
+/// The topic files of the bot at `home` by name, the archive of what was left out of the memory last.
+fn topic_files(home: &Path) -> Vec<Topic> {
+    let Ok(entries) = std::fs::read_dir(home.join("memory")) else {
+        return Vec::new();
+    };
+    let mut topics: Vec<Topic> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let file = entry.path();
+            let markdown = file.extension().is_some_and(|e| e == "md") && file.is_file();
+            markdown.then(|| {
+                let text = std::fs::read_to_string(file).unwrap_or_default();
+                let lines = text.lines().filter(|line| !line.trim().is_empty()).count();
+                Topic { name, lines }
+            })
+        })
+        .collect();
+    topics.sort_by_key(|topic| (topic.name == "archive.md", topic.name.clone()));
+    topics
+}
+
+/// A line without its bullet.
+fn shown(line: &str) -> String {
+    let line = line.trim();
+    let rest = line.strip_prefix(['-', '*']).map(str::trim_start);
+    rest.unwrap_or(line).to_owned()
+}
+
+/// What changed, in a few words.
+fn summary(change: &MemoryChange) -> String {
+    let fact = |line: &str| {
+        let facts = memory_facts(line);
+        facts
+            .into_iter()
+            .next()
+            .map_or_else(|| shown(line), |f| f.text)
+    };
+    match (&change.added[..], &change.removed[..]) {
+        ([added], []) => trf("Added: {}", &[&fact(&added.line)]),
+        ([added], [_]) => trf("Edited: {}", &[&fact(&added.line)]),
+        ([], [removed]) => trf("Forgot: {}", &[&fact(&removed.line)]),
+        (added, []) => trf("Added {} lines", &[&added.len().to_string()]),
+        ([], removed) => trf("Forgot {} lines", &[&removed.len().to_string()]),
+        (added, removed) => trf(
+            "Changed {} lines",
+            &[&(added.len() + removed.len()).to_string()],
+        ),
+    }
 }
 
 /// The memory with `change` made, or why there is nothing to write.
@@ -60,6 +125,8 @@ fn changed(text: &str, change: &Change) -> Result<String, &'static str> {
         Change::Forget(fact) => find_memory_fact(text, fact)
             .and_then(|found| edit_memory_fact(text, &found, ""))
             .ok_or("That fact is no longer in memory."),
+        Change::Undo(change) => undo_memory_change(text, change)
+            .ok_or("Nothing left to undo: those lines changed since."),
     }
 }
 
@@ -76,8 +143,17 @@ impl Workbench {
                 .map_err(|error| error.to_string())
                 .and_then(|text| {
                     let next = changed(&text, change).map_err(|why| tr(why).to_owned())?;
+                    // What others wrote until now is theirs in the history.
+                    self.note_memory(bot, &text, MemoryAuthor::Elsewhere);
+                    let by = match change {
+                        Change::Undo(_) => MemoryAuthor::Undo,
+                        _ => MemoryAuthor::Owner,
+                    };
                     match replace_memory(&bot.home, &text, &next) {
-                        Ok(true) => Ok(()),
+                        Ok(true) => {
+                            self.note_memory(bot, &next, by);
+                            Ok(())
+                        }
                         Ok(false) => Err(tr("MEMORY.md changed meanwhile. Try again.").to_owned()),
                         Err(error) => Err(error.to_string()),
                     }
@@ -90,6 +166,64 @@ impl Workbench {
         self.read_bot_page(cx);
         cx.notify();
         ok
+    }
+
+    /// Keep in the history what the memory of `bot` says now.
+    fn note_memory(&self, bot: &Bot, text: &str, by: MemoryAuthor) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let at = Timestamp::now().as_second();
+        if let Err(error) = store.memory_history(&bot.folder).observe(text, by, at) {
+            eprintln!("orcxide: the history of {}'s memory: {error}", bot.name);
+        }
+    }
+
+    /// A chat in `home` came to rest: what it wrote to the memory goes to the history.
+    pub(super) fn note_memory_of(&self, home: &Path) {
+        if let Some(bot) = self.bots.list.iter().find(|bot| bot.home == home)
+            && let Ok(text) = read_memory(&bot.home)
+        {
+            self.note_memory(bot, &text, MemoryAuthor::Elsewhere);
+        }
+    }
+
+    /// Note the memory and read what the page lists of it.
+    pub(super) fn read_memory_record(&mut self, bot: &Bot) {
+        let text = read_memory(&bot.home);
+        if let Ok(text) = &text {
+            self.note_memory(bot, text, MemoryAuthor::Elsewhere);
+        }
+        let changes = self.bots.shown().map_or_else(
+            || Ok(Vec::new()),
+            |store| store.memory_history(&bot.folder).changes(),
+        );
+        let topics = topic_files(&bot.home);
+        if let Some(page) = self.bots.pages.get_mut(&bot.folder) {
+            page.memory = text.map_err(|error| error.to_string());
+            page.history = changes.map_err(|error| error.to_string());
+            page.topics = topics;
+        }
+    }
+
+    /// Undo a change; what it takes out of the file is asked about first.
+    fn undo_change(&mut self, change: MemoryChange, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        if change.added.is_empty() {
+            self.change_memory(&bot, &Change::Undo(change), cx);
+            return;
+        }
+        let lines = change.added.iter();
+        let lines = lines.map(|l| Line::Item(shown(&l.line))).collect();
+        let title = tr("Undo this change? These lines are taken out of the memory:").to_owned();
+        let undo = Choice::new("undo-change", "Undo", true, move |this, _, cx| {
+            this.change_memory(&bot, &Change::Undo(change.clone()), cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![undo], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
     }
 
     pub(super) fn add_fact(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -253,7 +387,9 @@ impl Workbench {
                     .min_h_0()
                     .overflow_y_scroll()
                     .children(orphan)
-                    .children(rows),
+                    .children(rows)
+                    .children(Self::topic_rows(bot, &page.topics, cx))
+                    .child(Self::history_rows(page, cx)),
             )
     }
 
@@ -294,6 +430,140 @@ impl Workbench {
                     .bg(cx.theme().border)
                     .child(div().h_full().w(relative(part)).rounded_full().bg(muted)),
             )
+    }
+
+    /// The files of `memory/`, which the bot reads when it needs them; each opens in the editor.
+    fn topic_rows(bot: &Bot, topics: &[Topic], cx: &Context<Self>) -> Option<Div> {
+        if topics.is_empty() {
+            return None;
+        }
+        let muted = cx.theme().muted_foreground;
+        let rows = topics.iter().enumerate().map(|(at, topic)| {
+            let file = bot.home.join("memory").join(&topic.name);
+            let lines = if topic.lines == 1 {
+                tr("1 line").to_owned()
+            } else {
+                trf("{} lines", &[&topic.lines.to_string()])
+            };
+            Self::row_frame(cx)
+                .id(("topic", at))
+                .debug_selector(move || format!("topic-{at}"))
+                .flex()
+                .justify_between()
+                .cursor_pointer()
+                .child(div().truncate().child(topic.name.clone()))
+                .child(div().text_xs().text_color(muted).child(lines))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.view_file(&file, window, cx);
+                }))
+        });
+        let title = div()
+            .pt_3()
+            .text_xs()
+            .text_color(muted)
+            .child(tr("Topic files"));
+        Some(div().child(title).children(rows))
+    }
+
+    /// Every change to the file, newest first, under the day it was made.
+    fn history_rows(page: &BotPage, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let small_text = |text: String| div().text_xs().text_color(muted).child(text);
+        let section = div().child(div().pt_3().child(small_text(tr("History").to_owned())));
+        let changes = match &page.history {
+            Ok(changes) => changes,
+            Err(error) => return section.child(small_text(error.clone())),
+        };
+        if changes.is_empty() {
+            return section.child(small_text(tr("No changes yet.").to_owned()));
+        }
+        let zone = TimeZone::system();
+        let now = zone.to_datetime(Timestamp::now());
+        let mut last = String::new();
+        let rows = changes.iter().enumerate().flat_map(|(at, change)| {
+            let made = Timestamp::from_second(change.at).map(|t| zone.to_datetime(t));
+            let (day, time) = made.map_or_default(|made| {
+                let day = if made.date() == now.date() {
+                    tr("Today").to_owned()
+                } else if now.date().yesterday().is_ok_and(|day| day == made.date()) {
+                    tr("Yesterday").to_owned()
+                } else {
+                    made.strftime("%F").to_string()
+                };
+                (day, made.strftime("%R").to_string())
+            });
+            let heading = (day != last).then(|| small_text(day.clone()).pt_1());
+            last = day;
+            let open = page.opened == Some(change.id);
+            let row = Self::change_row(at, change, &time, open, cx);
+            heading
+                .into_iter()
+                .map(IntoElement::into_any_element)
+                .chain([row])
+        });
+        section.children(rows.collect::<Vec<_>>())
+    }
+
+    fn change_row(
+        at: usize,
+        change: &MemoryChange,
+        time: &str,
+        open: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let by = match change.by {
+            MemoryAuthor::Owner => tr("You, in Settings"),
+            MemoryAuthor::Elsewhere => tr("A chat, or the file"),
+            MemoryAuthor::Undo => tr("Undo"),
+        };
+        let id = change.id;
+        let head = div()
+            .id(("change", at))
+            .debug_selector(move || format!("change-{at}"))
+            .cursor_pointer()
+            .child(div().truncate().child(summary(change)))
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(by)
+                    .child(time.to_owned()),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let folder = this.bot_here().map(|bot| bot.folder.clone());
+                if let Some(page) = folder.and_then(|f| this.bots.pages.get_mut(&f)) {
+                    page.opened = (page.opened != Some(id)).then_some(id);
+                    cx.notify();
+                }
+            }));
+        let lines = open.then(|| {
+            let removed = change
+                .removed
+                .iter()
+                .map(|l| format!("− {}", shown(&l.line)));
+            let added = change.added.iter().map(|l| format!("+ {}", shown(&l.line)));
+            let undone = change.clone();
+            div()
+                .text_xs()
+                .children(removed.map(|line| div().text_color(muted).child(line)))
+                .children(added.map(|line| div().child(line)))
+                .child(
+                    div().flex().justify_end().child(
+                        button("undo-change", tr("Undo"), false, cx)
+                            .debug_selector(|| "undo-change".to_owned())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.undo_change(undone.clone(), window, cx);
+                            })),
+                    ),
+                )
+        });
+        Self::row_frame(cx)
+            .child(head)
+            .children(lines)
+            .into_any_element()
     }
 
     fn row_frame(cx: &Context<Self>) -> Div {

@@ -5067,3 +5067,45 @@ fn an_automation_is_paused_changed_and_started_by_an_event(cx: &mut TestAppConte
     assert_eq!(changed[0].schedule, "0 9 * * *");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_change_of_the_memory_is_listed_and_undone_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-history", cx);
+    let home = root.join("bots/scout");
+    let memory = home.join("MEMORY.md");
+    std::fs::create_dir_all(home.join("memory")).expect("directory");
+    std::fs::write(home.join("memory/deploys.md"), "one\n\ntwo\n").expect("written");
+    press("bot-banner", cx);
+    press("bot-memory", cx);
+    assert!(cx.debug_bounds("topic-0").is_some());
+    assert!(cx.debug_bounds("change-0").is_none());
+    // The bot writes its memory itself.
+    let was = std::fs::read_to_string(&memory).expect("read");
+    std::fs::write(&memory, format!("{was}- Ships on Fridays\n")).expect("written");
+    cx.update(|_, cx| {
+        view.update(cx, Workbench::read_bot_page);
+    });
+    cx.run_until_parked();
+    press("change-0", cx);
+    press("undo-change", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("Ships on Fridays"), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(
+        std::fs::read_to_string(&memory)
+            .expect("read")
+            .contains("Fridays")
+    );
+    press("undo-change", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&memory).expect("read"), was);
+    // The undo is a change of its own.
+    assert!(cx.debug_bounds("change-1").is_some());
+
+    menu_of("bot-0", "up enter", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("history of the changes"), "{said}");
+    let _ = std::fs::remove_dir_all(&root);
+}
