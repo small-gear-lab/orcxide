@@ -114,7 +114,7 @@ fn front_matter(text: &str) -> (Option<String>, String) {
     (name, description)
 }
 
-fn read(directory: &Path, reader: Reader, of_project: bool, found: &mut Vec<Skill>) {
+pub fn read(directory: &Path, reader: Reader, of_project: bool, found: &mut Vec<Skill>) {
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };

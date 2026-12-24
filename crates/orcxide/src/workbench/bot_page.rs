@@ -29,6 +29,7 @@ use orcxide_core::{
 
 use super::Workbench;
 use super::bot_automations::{Form, Row, automations_of};
+use super::bot_extras::{self, Extras};
 use super::bot_memory::Edit;
 use super::bot_memory::Topic;
 use super::palette::SESSIONS;
@@ -91,6 +92,9 @@ pub(super) struct BotPage {
     pub(super) picked: Vec<(usize, String)>,
     /// The workers it started: the title of each, how far it is and its terminal.
     pub(super) workers: Vec<(String, &'static str, Option<u64>)>,
+    /// Its tools and skills, and the field of a new tool.
+    pub(super) extras: Extras,
+    pub(super) tool_input: Entity<InputState>,
     /// What went wrong with the last change.
     pub(super) problem: Option<String>,
     _events: Subscription,
@@ -196,6 +200,8 @@ impl Workbench {
             item_input,
             picked: Vec::new(),
             workers: Vec::new(),
+            extras: Extras::default(),
+            tool_input: bot_extras::tool_field(window, cx),
             description: None,
             agent: String::new(),
             chats: None,
@@ -242,6 +248,7 @@ impl Workbench {
         let workers = workers.map_or_default(|store| crate::cli::workers_of(store, &bot.folder));
         self.read_items();
         self.read_memory_record(&bot);
+        self.read_extras(&bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
         };

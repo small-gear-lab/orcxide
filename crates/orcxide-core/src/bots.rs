@@ -804,6 +804,16 @@ impl Bots {
         self.get(&bot.folder)
     }
 
+    /// Bring the skill links of the bot up to date; the folder with those of its linked projects, when it has any.
+    ///
+    /// # Errors
+    ///
+    /// When a link cannot be made.
+    pub fn sync_skills(&self, bot: &Bot) -> std::io::Result<Option<PathBuf>> {
+        let linked = self.root.with_extension("linked-skills").join(&bot.folder);
+        crate::bot_skills::sync(&bot.home, &linked)
+    }
+
     /// Write what a chat of the bot is told, as its files say now, to a file of its home; its path.
     ///
     /// # Errors
@@ -811,7 +821,12 @@ impl Bots {
     /// When the file cannot be written.
     pub fn write_preamble(&self, bot: &Bot) -> Result<PathBuf, BotError> {
         let read = |file: &str| fs::read_to_string(bot.home.join(file)).unwrap_or_default();
-        let text = bot_preamble(bot, &read("SOUL.md"), &read("MEMORY.md"));
+        let mut text = bot_preamble(bot, &read("SOUL.md"), &read("MEMORY.md"));
+        if let Some(section) = crate::bot_skills::linked_section(&bot.home) {
+            text.push('\n');
+            text.push_str(&section);
+            text.push('\n');
+        }
         let file = bot.home.join(PREAMBLE);
         OpenOptions::new()
             .write(true)

@@ -1052,3 +1052,21 @@ orchestration tasks the bot dispatched. Deleting a bot cancels its open items, a
 Missing: snooze, reassigning and items for other bots, attachments, `--expected-version`, the state of linked pull
 requests and workers (so `done` does not refuse while they run), stale items, the Items tab with its filters and
 history of closed ones (`bot item list --all` shows them), and notifications for what needs you.
+
+## Bots: tools, skills and linked projects (#332)
+
+A bot's own MCP servers are in `.orcxide/bot-tools.json` of its home and are handed to each of its chats on the command
+line, beside the servers of the settings (one of the same name takes its place), so nothing is written to the
+configuration of the agents. As with the settings' servers, only the names of variables are kept; Orca keeps the values
+and puts headers in a store behind a relay. A tool is added in the settings of the bot, or with
+`orcxide bot tools add --source`, from a URL or a start command; a URL gets another name when Codex starts a server of
+that name by a command, which would stop every conversation (the command line does not look at this).
+
+A bot's own skills are the folders of `skills/` of its home: `.claude/skills` and `.agents/skills` link to it, as in
+Orca. The projects it links are named in `.orcxide/skill-projects.json`; their skills (`.agents/skills`, else
+`.claude/skills`) are linked into a folder beside the homes that Claude Code gets with `--add-dir`, and the preamble
+lists them with their files for the other agents. Removing a tool, a skill or a link asks first.
+
+Missing: values of variables and headers, signing in to a tool (OAuth), pasted JSON and `mcp add` lines, editing a tool,
+checking whether it starts, the list of the tools a bot inherits, agents other than Claude Code and Codex getting
+tools, and `--add-dir` being the only live loading of linked skills (Codex reads them from the preamble's list).

@@ -139,6 +139,8 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
     launch
         .environment
         .push((BOT_VARIABLE.to_owned(), bot.folder.clone()));
+    give_skills(launch, bots, bot);
+    give_tools(launch, bot);
     let file = bots.write_preamble(bot)?;
     let (arguments, words) = bot_instructions(launch.id, &file);
     launch.arguments.extend(arguments);
@@ -147,6 +149,42 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
         launch.prompt = Some(bot_first_prompt(&words, launch.prompt.as_deref()));
     }
     Ok(())
+}
+
+/// Claude Code loads the skills of added folders: that of the linked projects, and the home of a bot whose chats
+/// work elsewhere. Other agents are told of them by the preamble.
+fn give_skills(launch: &mut Launch, bots: &Bots, bot: &Bot) {
+    let linked = bots.sync_skills(bot).unwrap_or_else(|error| {
+        eprintln!("orcxide: the skills of {}: {error}", bot.name);
+        None
+    });
+    if launch.id != Some("claude") {
+        return;
+    }
+    let home = bot
+        .settings
+        .directory
+        .is_some()
+        .then(|| bot.home.clone())
+        .filter(|home| !orcxide_core::own_skills(home).is_empty());
+    for folder in linked.into_iter().chain(home) {
+        launch
+            .arguments
+            .push(format!("--add-dir={}", folder.display()));
+    }
+}
+
+/// The tools of the bot's own, beside those every agent gets. One of the same name takes its place.
+fn give_tools(launch: &mut Launch, bot: &Bot) {
+    match crate::bot_tools::read(&bot.home) {
+        Ok(tools) => {
+            launch
+                .mcp_servers
+                .retain(|server| tools.iter().all(|tool| tool.name != server.name));
+            launch.mcp_servers.extend(tools);
+        }
+        Err(error) => eprintln!("orcxide: the tools of {}: {error}", bot.name),
+    }
 }
 
 /// Let the agent of `launch` do what `permissions` says, whatever the settings had let it do.

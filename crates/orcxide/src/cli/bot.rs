@@ -1,6 +1,7 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
 mod item;
+mod tools;
 
 use std::io::Write;
 use std::path::Path;
@@ -114,6 +115,11 @@ fn act(
             as_json,
             out,
         ),
+        ["tools", ref rest @ ..] => {
+            let caller = item::Caller::here(bots, here);
+            let caller = caller.bot.map(|bot| bot.folder);
+            tools::run(bots, caller.as_deref(), rest, as_json, out)
+        }
         ["create", name, ref options @ ..] => {
             let bot = create(bots, here, name, options)?;
             writeln!(out, "{}", bot.home.display()).map_err(failed)

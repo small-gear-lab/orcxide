@@ -521,6 +521,8 @@ impl Workbench {
             .child(card)
             .child(agent)
             .child(soul)
+            .child(Self::bot_tools_group(bot, page, cx))
+            .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)
             .child(delete)
     }

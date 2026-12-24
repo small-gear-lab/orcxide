@@ -1,0 +1,360 @@
+// The tools and skills of a bot in its settings follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/settings/bots/BotToolsSection.tsx
+//   src/renderer/src/components/settings/bots/BotSkillsSection.tsx
+//   src/renderer/src/components/bots/BotProjectPicker.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The tools (MCP servers) of one bot, its own skills and the projects whose skills it uses. Removing asks first.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _};
+use gpui_kit::*;
+use orcxide_core::{Bot, Skill};
+
+use super::Workbench;
+use super::bot_page::BotPage;
+use super::confirm::{Choice, Confirmation, Line};
+use crate::bot_tools;
+use crate::i18n::{tr, trf};
+use crate::mcp::McpServer;
+
+/// What the settings of a bot show of its tools and skills.
+pub(super) struct Extras {
+    /// Its own tools, or why they cannot be read.
+    pub(super) tools: Result<Vec<McpServer>, String>,
+    skills: Vec<Skill>,
+    /// The projects it links, each with the skills it has.
+    projects: Vec<(PathBuf, Vec<Skill>)>,
+    /// Whether the projects that can be linked are listed.
+    picking: bool,
+}
+
+impl Default for Extras {
+    fn default() -> Self {
+        Self {
+            tools: Ok(Vec::new()),
+            skills: Vec::new(),
+            projects: Vec::new(),
+            picking: false,
+        }
+    }
+}
+
+/// What is taken away, once agreed.
+#[derive(Clone)]
+enum Taken {
+    Tool(String),
+    Skill(Skill),
+    Project(PathBuf),
+}
+
+fn named(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The names of the servers Codex starts by a command. A URL of the same name would be merged into one of them,
+/// which stops every conversation from starting.
+fn codex_commands(config: &Path) -> Vec<String> {
+    let text = fs::read_to_string(config).unwrap_or_default();
+    let table = text.parse::<toml::Table>().unwrap_or_default();
+    let servers = table.get("mcp_servers").and_then(toml::Value::as_table);
+    let commands = servers.into_iter().flatten();
+    commands
+        .filter(|(_, server)| server.get("command").is_some())
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+fn heading(text: &'static str, cx: &App) -> Div {
+    div()
+        .text_xs()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(cx.theme().muted_foreground)
+        .child(tr(text))
+}
+
+fn small(text: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.into())
+}
+
+/// One thing the bot has, with a button that takes it away.
+fn row(
+    id: (&'static str, usize),
+    title: String,
+    detail: String,
+    taken: Taken,
+    cx: &Context<Workbench>,
+) -> Div {
+    let (kind, at) = id;
+    let remove = Button::new((kind, at))
+        .icon(IconName::Close)
+        .xsmall()
+        .debug_selector(move || format!("{kind}-{at}"))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.ask_taking(taken.clone(), window, cx);
+        }));
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().child(title))
+                .child(small(detail, cx).truncate()),
+        )
+        .child(remove)
+}
+
+impl Workbench {
+    pub(super) fn read_extras(&mut self, bot: &Bot) {
+        let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
+            return;
+        };
+        page.extras.tools = bot_tools::read(&bot.home);
+        page.extras.skills = orcxide_core::own_skills(&bot.home);
+        page.extras.projects = orcxide_core::linked_projects(&bot.home)
+            .into_iter()
+            .map(|path| {
+                let skills = orcxide_core::project_skills(&path);
+                (path, skills)
+            })
+            .collect();
+    }
+
+    /// The links and the preamble of the bot follow what was changed, for the chats that are open.
+    fn after_extras(&mut self, bot: &Bot, said: Result<(), String>, cx: &mut Context<Self>) {
+        let store = self.bots.store.as_ref();
+        let followed = said.and_then(|()| {
+            let Some(store) = store else {
+                return Ok(());
+            };
+            store.sync_skills(bot).map_err(|error| error.to_string())?;
+            store
+                .refresh_preamble(bot)
+                .map_err(|error| error.to_string())
+        });
+        self.read_extras(bot);
+        if let Some(page) = self.page_mut() {
+            page.problem = followed.err();
+        }
+        cx.notify();
+    }
+
+    pub(super) fn add_bot_tool(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((bot, page)) = self.page_here() else {
+            return;
+        };
+        let (bot, input) = (bot.clone(), page.tool_input.clone());
+        let source = input.read(cx).value().trim().to_string();
+        if source.is_empty() {
+            return;
+        }
+        let roots = self.session_roots.as_ref();
+        let taken = roots.map_or_default(|r| codex_commands(&r.codex.join("config.toml")));
+        let added = bot_tools::add(&bot.home, &source, None, &taken);
+        if added.is_ok() {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        self.after_extras(&bot, added.map(|_| ()), cx);
+    }
+
+    fn ask_taking(&mut self, taken: Taken, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let (title, lines) = match &taken {
+            Taken::Tool(name) => (
+                trf("Remove the tool {}?", &[name]),
+                vec![Line::Text(trf("{} no longer gets it.", &[&bot.name]))],
+            ),
+            Taken::Skill(skill) => (
+                trf("Delete the skill {}?", &[&skill.name]),
+                vec![Line::Warning(trf(
+                    "Its folder is deleted: {}",
+                    &[&skill.path.display().to_string()],
+                ))],
+            ),
+            Taken::Project(path) => (
+                trf("Unlink {}?", &[&named(path)]),
+                vec![Line::Text(trf(
+                    "{} no longer uses its skills. The project keeps them.",
+                    &[&bot.name],
+                ))],
+            ),
+        };
+        let remove = Choice::new("remove-extra", "Remove", true, move |this, _, cx| {
+            let said = match &taken {
+                Taken::Tool(name) => bot_tools::remove(&bot.home, name).map(|_| ()),
+                Taken::Skill(skill) => {
+                    orcxide_core::remove_skill(skill).map_err(|error| error.to_string())
+                }
+                Taken::Project(path) => orcxide_core::set_linked(&bot.home, path, false)
+                    .map_err(|error| error.to_string()),
+            };
+            this.after_extras(&bot, said, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn link_project(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let said = orcxide_core::set_linked(&bot.home, path, true);
+        if let Some(page) = self.page_mut() {
+            page.extras.picking = false;
+        }
+        self.after_extras(&bot, said.map_err(|error| error.to_string()), cx);
+    }
+
+    pub(super) fn bot_tools_group(bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+        let tools = match &page.extras.tools {
+            Ok(tools) => tools.as_slice(),
+            Err(_) => &[],
+        };
+        let rows = tools.iter().enumerate().map(|(at, tool)| {
+            let taken = Taken::Tool(tool.name.clone());
+            row(
+                ("remove-tool", at),
+                tool.name.clone(),
+                bot_tools::detail(tool),
+                taken,
+                cx,
+            )
+        });
+        let problem = page.extras.tools.as_ref().err().cloned();
+        let add = Button::new("add-tool")
+            .label(tr("Add"))
+            .xsmall()
+            .debug_selector(|| "add-tool".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.add_bot_tool(window, cx)));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(heading("Tools", cx))
+            .child(small(
+                trf(
+                    "Only {} gets it, in addition to your own tools.",
+                    &[&bot.name],
+                ),
+                cx,
+            ))
+            .children(problem.map(|said| small(said, cx).text_color(cx.theme().danger)))
+            .children(rows)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex_1().child(Input::new(&page.tool_input).small()))
+                    .child(add),
+            )
+    }
+
+    pub(super) fn bot_skills_group(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+        let own = page.extras.skills.iter().enumerate().map(|(at, skill)| {
+            let taken = Taken::Skill(skill.clone());
+            let title = skill.name.clone();
+            row(
+                ("remove-skill", at),
+                title,
+                skill.description.clone(),
+                taken,
+                cx,
+            )
+        });
+        let none = page
+            .extras
+            .skills
+            .is_empty()
+            .then(|| small(tr("No skills of its own yet."), cx));
+        let linked = page.extras.projects.iter().enumerate();
+        let linked = linked.map(|(at, (path, skills))| {
+            let detail = if skills.is_empty() {
+                tr("No skills").to_owned()
+            } else {
+                let names: Vec<&str> = skills.iter().map(|s| s.name.as_str()).collect();
+                names.join(", ")
+            };
+            let taken = Taken::Project(path.clone());
+            row(("unlink-project", at), named(path), detail, taken, cx)
+        });
+        let link = Button::new("link-project")
+            .label(tr("Link a project"))
+            .xsmall()
+            .debug_selector(|| "link-project".to_owned())
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(page) = this.page_mut() {
+                    page.extras.picking = !page.extras.picking;
+                    cx.notify();
+                }
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(heading("Skills", cx))
+            .child(small(trf("{}’s own skills", &[&bot.name]), cx))
+            .children(none)
+            .children(own)
+            .children(linked)
+            .child(div().flex().child(link))
+            .children(page.extras.picking.then(|| self.project_choices(page, cx)))
+    }
+
+    /// The projects that are not linked yet.
+    fn project_choices(&self, page: &BotPage, cx: &Context<Self>) -> Div {
+        let paths = self.sidebar.projects.iter();
+        let paths = paths.map(|project| project.repository.path.clone());
+        let free: Vec<PathBuf> = paths
+            .filter(|path| {
+                !page
+                    .extras
+                    .projects
+                    .iter()
+                    .any(|(linked, _)| linked == path)
+            })
+            .collect();
+        let none = free
+            .is_empty()
+            .then(|| small(tr("No projects to link."), cx));
+        let rows = free.into_iter().enumerate().map(|(at, path)| {
+            div()
+                .id(("project-choice", at))
+                .debug_selector(move || format!("project-choice-{at}"))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .hover(|row| row.bg(cx.theme().sidebar_accent))
+                .child(named(&path))
+                .on_click(cx.listener(move |this, _, _, cx| this.link_project(&path, cx)))
+        });
+        div().flex().flex_col().children(none).children(rows)
+    }
+}
+
+/// The field of a new tool.
+pub(super) fn tool_field(window: &mut Window, cx: &mut Context<Workbench>) -> Entity<InputState> {
+    let input = Workbench::enter_input(Workbench::add_bot_tool, window, cx);
+    input.update(cx, |input, cx| {
+        input.set_placeholder(tr("https://… or npx …"), window, cx);
+    });
+    input
+}

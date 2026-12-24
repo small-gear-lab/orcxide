@@ -5301,3 +5301,67 @@ fn what_needs_the_owner_shows_on_the_bot_and_the_answer_reaches_it(cx: &mut Test
     assert_eq!(first.status, ItemStatus::Canceled);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_tool_and_a_skill_are_given_to_one_bot_and_removing_them_asks(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-extras", cx);
+    let home = root.join("bots/scout");
+    let skill = home.join("skills/triage");
+    std::fs::create_dir_all(&skill).expect("directory");
+    let text = "---\nname: triage\ndescription: Sorts issues.\n---\n";
+    std::fs::write(skill.join("SKILL.md"), text).expect("skill");
+    press("bot-banner", cx);
+    press("bot-gear", cx);
+    cx.update(|window, cx| {
+        let input = view
+            .read(cx)
+            .page_here()
+            .expect("page")
+            .1
+            .tool_input
+            .clone();
+        input.update(cx, |input, cx| input.focus(window, cx));
+    });
+    cx.simulate_input("uvx mcp-server-fetch");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(
+        crate::bot_tools::read(&home).expect("tools")[0].name,
+        "fetch"
+    );
+
+    // The next chat of the bot gets both.
+    std::fs::write(root.join("told"), "").expect("emptied");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let bot = workbench.bot_here().expect("bot").clone();
+            workbench.start_bot_chat(&bot, None, window, cx);
+        });
+    });
+    let said = told(&root, "--mcp-config", cx);
+    assert!(said.contains("mcp-server-fetch"), "{said}");
+    assert!(home.join(".claude/skills/triage/SKILL.md").is_file());
+
+    press("remove-tool-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Remove the tool fetch?"), "{said}");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(crate::bot_tools::read(&home).expect("kept").len(), 1);
+    press("remove-tool-0", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(crate::bot_tools::read(&home).expect("removed"), []);
+
+    press("remove-skill-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("skills/triage"), "{said}");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(skill.is_dir());
+    press("remove-skill-0", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!skill.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
