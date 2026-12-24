@@ -573,5 +573,11 @@
   "Bot names cannot contain control characters": "Le nom d'un bot ne peut pas contenir de caractères de contrôle",
   "There is no bot {}": "Il n'y a pas de bot {}",
   "Choose an agent that is installed.": "Choisissez un agent installé.",
-  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Affiche les bots dans la barre latérale. Les désactiver les masque mais conserve leurs fichiers et leur mémoire"
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Affiche les bots dans la barre latérale. Les désactiver les masque mais conserve leurs fichiers et leur mémoire",
+  "Delete {}?": "Supprimer {} ?",
+  "Delete bot": "Supprimer le bot",
+  "Its folder stays at {}, with its soul and memory.": "Son dossier reste à {}, avec son âme et sa mémoire.",
+  "Bot settings…": "Paramètres du bot…",
+  "Bot settings": "Paramètres du bot",
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "Son dossier contient des modifications non enregistrées dans l’éditeur. Enregistrez-les ou fermez les fichiers concernés, puis réessayez de le supprimer."
 }

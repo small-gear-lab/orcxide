@@ -573,5 +573,11 @@
   "Bot names cannot contain control characters": "Bot adları denetim karakteri içeremez",
   "There is no bot {}": "{} adlı bot yok",
   "Choose an agent that is installed.": "Kurulu bir ajan seçin.",
-  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Botları kenar çubuğunda gösterir. Kapatmak onları gizler ama dosyaları ve bellekleri kalır"
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Botları kenar çubuğunda gösterir. Kapatmak onları gizler ama dosyaları ve bellekleri kalır",
+  "Delete {}?": "{} silinsin mi?",
+  "Delete bot": "Botu sil",
+  "Its folder stays at {}, with its soul and memory.": "Klasörü ruhu ve belleğiyle birlikte {} konumunda kalır.",
+  "Bot settings…": "Bot ayarları…",
+  "Bot settings": "Bot ayarları",
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "Klasöründe kaydedilmemiş düzenleyici değişiklikleri var. Bunları kaydedin veya kapatın, ardından silmeyi tekrar deneyin."
 }

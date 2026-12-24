@@ -85,6 +85,19 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
+    /// The agents and programs that closing the panes would stop, by name.
+    pub(super) fn running_in(&self, panes: &[Id], cx: &App) -> Vec<String> {
+        panes
+            .iter()
+            .filter_map(|&pane| self.busy(pane, cx))
+            .map(|busy| match busy {
+                Busy::Agent(name) => trf("{} (agent)", &[&name]),
+                Busy::Program(name) => name,
+                Busy::Unknown => tr("What runs in a terminal cannot be told.").to_owned(),
+            })
+            .collect()
+    }
+
     fn close_panes(&mut self, panes: &[Id], window: &mut Window, cx: &mut Context<Self>) {
         // With the last terminals the window would go, and what is not saved with it.
         let last = self

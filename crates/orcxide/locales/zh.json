@@ -573,5 +573,11 @@
   "Bot names cannot contain control characters": "机器人名称不能包含控制字符",
   "There is no bot {}": "没有机器人 {}",
   "Choose an agent that is installed.": "请选择已安装的智能体。",
-  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "在侧边栏中显示机器人。关闭后会隐藏它们，但保留其文件和记忆"
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "在侧边栏中显示机器人。关闭后会隐藏它们，但保留其文件和记忆",
+  "Delete {}?": "要删除 {} 吗？",
+  "Delete bot": "删除 bot",
+  "Its folder stays at {}, with its soul and memory.": "它的文件夹会保留在 {}，其中包含它的灵魂与记忆",
+  "Bot settings…": "Bot 设置…",
+  "Bot settings": "Bot 设置",
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "它的文件夹中有未保存的编辑器更改。请先保存或关闭这些更改，然后再删除"
 }

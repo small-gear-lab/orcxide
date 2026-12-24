@@ -4,6 +4,8 @@
 //   src/renderer/src/components/bots/SidebarBotsSectionContent.tsx
 //   src/renderer/src/components/bots/SidebarBotsEmptyState.tsx
 //   src/renderer/src/components/bots/NewBotDialog.tsx
+//   src/renderer/src/components/bots/BotRowContextMenu.tsx
+//   src/renderer/src/components/bots/use-delete-bot.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The bots beside the projects: each has a home, shown as a workspace whose terminals are its chats.
@@ -11,15 +13,18 @@
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, bot_kickoff};
+use orcxide_core::{BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, bot_kickoff, models};
 
 use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
 use super::sidebar::{Question, badge, small};
+use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
 use crate::launch::{Launch, bots_of_user};
 
@@ -187,6 +192,203 @@ impl Workbench {
         self.sidebar.model = None;
     }
 
+    /// What a right click on the row of a bot offers.
+    fn bot_menu(
+        workbench: &WeakEntity<Self>,
+        folder: &str,
+        menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        let Some(bot) = this.bots.list.iter().find(|bot| bot.folder == folder) else {
+            return menu;
+        };
+        let home = bot.home.clone();
+        let open = this
+            .workspaces
+            .iter()
+            .any(|w| w.path.as_ref() == Some(&home) && !w.tabs.is_empty());
+        let unread = this.is_unread(&home);
+        let of = |run: fn(&mut Self, &str, &mut Window, &mut Context<Self>)| {
+            let folder = folder.to_owned();
+            move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                run(this, &folder, window, cx);
+            }
+        };
+        let rename = entry(workbench, "Rename", of(Self::ask_bot_name));
+        let at = home.clone();
+        let read = entry(
+            workbench,
+            if unread { "Mark Read" } else { "Mark Unread" },
+            move |this, _, cx| this.mark_unread(&at, !unread, cx),
+        );
+        let settings = entry(workbench, "Bot settings…", of(Self::ask_bot_settings));
+        let copy = entry(workbench, "Copy Path", move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(home.display().to_string()));
+        });
+        let delete = entry(workbench, "Delete bot", of(Self::ask_bot_deletion));
+        menu.item(rename)
+            .item(read.disabled(!open))
+            .separator()
+            .item(settings)
+            .item(copy)
+            .separator()
+            .item(delete)
+    }
+
+    /// Ask with a dialog whose field holds the name of the bot; false when the bot is gone.
+    fn ask_of_bot(
+        &mut self,
+        question: Question,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Bot> {
+        let bot = self.bots.shown().and_then(|store| store.get(folder).ok())?;
+        self.ask(question, tr("Name"), window, cx);
+        if let Some(field) = &self.sidebar.field {
+            let name = bot.name.clone();
+            field
+                .input
+                .update(cx, |input, cx| input.set_value(name, window, cx));
+        }
+        Some(bot)
+    }
+
+    fn ask_bot_name(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let question = Question::RenameBot(folder.to_owned());
+        self.ask_of_bot(question, folder, window, cx);
+    }
+
+    fn ask_bot_settings(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let question = Question::BotSettings(folder.to_owned());
+        let Some(bot) = self.ask_of_bot(question, folder, window, cx) else {
+            return;
+        };
+        let launch = self.bot_launches().into_iter().find(|launch| {
+            launch.key.as_deref() == Some(bot.settings.agent.as_str())
+                || launch.name == bot.settings.agent
+        });
+        self.sidebar.model = launch.as_ref().and_then(|launch| {
+            let known = models(launch.id?);
+            let model = known
+                .iter()
+                .find(|model| Some(model.id) == bot.settings.model.as_deref());
+            model.map(|model| model.id)
+        });
+        self.sidebar.agent = launch.map(|launch| launch.name);
+    }
+
+    /// Take what the dialog of a bot says. What it could not offer is kept.
+    pub(super) fn change_bot(
+        &mut self,
+        folder: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((store, bot)) = self
+            .bots
+            .shown()
+            .and_then(|store| Some((store, store.get(folder).ok()?)))
+        else {
+            self.close_field(window, cx);
+            return;
+        };
+        let mut settings = bot.settings;
+        let choosing = matches!(
+            self.sidebar.field.as_ref().map(|field| &field.question),
+            Some(Question::BotSettings(_))
+        );
+        let chosen = self
+            .bot_launches()
+            .into_iter()
+            .find(|launch| Some(&launch.name) == self.sidebar.agent.as_ref());
+        if let Some(launch) = chosen.filter(|_| choosing) {
+            let agent = launch.key.clone().unwrap_or_default();
+            let same = agent == settings.agent || launch.name == settings.agent;
+            let offered = launch.id.map_or_default(models);
+            let own = settings
+                .model
+                .as_deref()
+                .is_some_and(|model| !offered.iter().any(|m| m.id == model));
+            // A model the dialog has no button for stays while the agent does.
+            if !same || self.sidebar.model.is_some() || !own {
+                settings.model = self.sidebar.model.map(str::to_owned);
+            }
+            settings.agent = agent;
+        }
+        match store.change(folder, name, settings) {
+            Ok(_) => {
+                self.close_field(window, cx);
+                self.read_bots();
+            }
+            Err(error) => {
+                if let Some(field) = &mut self.sidebar.field {
+                    field.error = Some(said(&error).into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ask before a bot is deleted: what goes, what stays and what would be stopped.
+    fn ask_bot_deletion(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bots.shown().and_then(|store| store.get(folder).ok()) else {
+            return;
+        };
+        // Closing its terminals would close its files too.
+        if self
+            .files
+            .iter()
+            .any(|file| file.path.starts_with(&bot.home) && file.unsaved(cx))
+        {
+            self.sidebar.report(
+                tr("Its folder has unsaved editor changes. Save or close them, then delete again.")
+                    .to_owned(),
+            );
+            cx.notify();
+            return;
+        }
+        let panes: Vec<_> = self
+            .workspaces
+            .iter()
+            .filter(|w| w.path.as_ref() == Some(&bot.home))
+            .flat_map(|w| &w.tabs)
+            .flat_map(|tab| tab.layout.panes())
+            .collect();
+        let mut lines = vec![Line::Text(trf(
+            "Its folder stays at {}, with its soul and memory.",
+            &[&bot.home.display().to_string()],
+        ))];
+        lines.extend(listed(
+            "Running programs that will be stopped: {}",
+            &self.running_in(&panes, cx),
+        ));
+        let title = trf("Delete {}?", &[&bot.name]);
+        let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
+            this.delete_bot(&bot, window, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn delete_bot(&mut self, bot: &Bot, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(removed) = self.bots.shown().map(|store| store.remove(&bot.folder)) else {
+            return;
+        };
+        match removed {
+            Ok(home) => self.drop_workspace(&home, window, cx),
+            Err(error) => self.sidebar.report(said(&error)),
+        }
+        self.read_bots();
+        cx.notify();
+    }
+
     /// The bots above the projects.
     pub(super) fn bots_section(&self, cx: &Context<Self>) -> Option<Div> {
         self.bots.shown()?;
@@ -270,6 +472,7 @@ impl Workbench {
         let shown = self.workspace().path.as_ref() == Some(&bot.home);
         let status = self.agent_status(&bot.home);
         let folder = bot.folder.clone();
+        let (menued, workbench) = (bot.folder.clone(), cx.weak_entity());
         div()
             .id(("bot", number))
             .debug_selector(move || format!("bot-{number}"))
@@ -300,6 +503,7 @@ impl Workbench {
                 self.age_of(&bot.home)
                     .map(|age| div().text_xs().text_color(muted).child(age)),
             )
+            .context_menu(move |menu, _, cx| Self::bot_menu(&workbench, &menued, menu, cx))
             .into_any_element()
     }
 

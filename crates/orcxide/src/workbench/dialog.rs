@@ -137,14 +137,17 @@ impl Workbench {
                 (tr("Add a project"), confirm, None)
             }
             Question::Bot => (tr("New bot"), tr("Create"), None),
+            Question::RenameBot(_) => (tr("Rename"), tr("Save"), None),
+            Question::BotSettings(_) => (tr("Bot settings"), tr("Save"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
                 repository.file_name().map(Path::new),
             ),
         };
-        let agents = (project.is_some() || matches!(field.question, Question::Bot))
-            .then(|| self.agent_choice(cx));
+        let agents = (project.is_some()
+            || matches!(field.question, Question::Bot | Question::BotSettings(_)))
+        .then(|| self.agent_choice(cx));
         let confirm = if field.waiting {
             Self::project_words(field).1
         } else {
@@ -252,7 +255,7 @@ impl Workbench {
         let bot = matches!(
             self.sidebar.field,
             Some(Field {
-                question: Question::Bot,
+                question: Question::Bot | Question::BotSettings(_),
                 ..
             })
         );

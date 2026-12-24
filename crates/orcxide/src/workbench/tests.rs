@@ -4175,3 +4175,88 @@ fn skipping_the_card_turns_bots_off_and_folding_hides_them(cx: &mut TestAppConte
     assert!(!root.join("bots").exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-change", cx);
+    press("first-bot", cx);
+    cx.simulate_input("Scout");
+    cx.simulate_keystrokes("enter");
+    told(&root, "you were just created", cx);
+    // Rename, Mark Unread, Bot settings, Copy Path, Delete bot.
+    menu_of("bot-0", "down enter", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Ranger");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(bot_names(&view, cx), ["Ranger"]);
+    let bot = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.bots.list[0].clone())
+    };
+    assert_eq!(bot(cx).folder, "scout");
+
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            let store = workbench.bots.store.clone().expect("store");
+            let mut settings = store.get("scout").expect("bot").settings;
+            settings.model = Some("a-model-of-its-own".to_owned());
+            store.change("scout", "", settings).expect("changed");
+        });
+    });
+    menu_of("bot-0", "down down down enter", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // Saving without a choice keeps what the dialog could not offer.
+    assert_eq!(
+        bot(cx).settings.model.as_deref(),
+        Some("a-model-of-its-own")
+    );
+    menu_of("bot-0", "down down down enter", cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.sidebar.agent = Some("Codex".to_owned());
+            workbench.sidebar.model = None;
+            cx.notify();
+        });
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let settings = bot(cx).settings;
+    assert_eq!((settings.agent.as_str(), settings.model), ("codex", None));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_bot_is_deleted_only_once_agreed_and_its_folder_stays(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-delete", cx);
+    press("first-bot", cx);
+    cx.simulate_input("Scout");
+    cx.simulate_keystrokes("enter");
+    told(&root, "you were just created", cx);
+    let home = root.join("bots/scout");
+    std::fs::write(home.join("MEMORY.md"), "- kept").expect("memory");
+    menu_of("bot-0", "up enter", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Delete Scout?"), "{said}");
+    assert!(
+        said.contains(&format!("Its folder stays at {}", home.display())),
+        "{said}"
+    );
+    // What runs in its chat is named.
+    assert!(said.contains("Claude"), "{said}");
+    // The key that is chosen at the start cancels.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(bot_names(&view, cx), ["Scout"]);
+    menu_of("bot-0", "up enter", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(bot_names(&view, cx), Vec::<String>::new());
+    assert_eq!(
+        std::fs::read_to_string(home.join("MEMORY.md")).expect("kept"),
+        "- kept"
+    );
+    assert_ne!(active_path(&view, cx), Some(home));
+    assert!(cx.debug_bounds("first-bot").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

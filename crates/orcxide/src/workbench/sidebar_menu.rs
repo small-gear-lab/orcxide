@@ -25,7 +25,7 @@ use crate::saved::Asleep;
 use crate::status::session_file;
 
 /// An entry that does something with the window.
-fn entry(
+pub(super) fn entry(
     workbench: &WeakEntity<Workbench>,
     label: &'static str,
     run: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
@@ -298,7 +298,7 @@ impl Workbench {
         self.change(change, window, cx, |_, _, _, _| {});
     }
 
-    fn mark_unread(&mut self, path: &Path, unread: bool, cx: &mut Context<Self>) {
+    pub(super) fn mark_unread(&mut self, path: &Path, unread: bool, cx: &mut Context<Self>) {
         for workspace in &mut self.workspaces {
             if workspace.path.as_deref() != Some(path) {
                 continue;

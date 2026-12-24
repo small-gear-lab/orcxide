@@ -31,6 +31,10 @@ pub(super) enum Question {
     Filter,
     Worktree(PathBuf),
     Bot,
+    /// The new name of the bot of this folder.
+    RenameBot(String),
+    /// The name, agent and model of the bot of this folder.
+    BotSettings(String),
 }
 
 pub(super) struct Field {
@@ -530,16 +534,25 @@ impl Workbench {
         if field.waiting {
             return;
         }
-        if matches!(field.question, Question::Bot) {
+        if matches!(
+            field.question,
+            Question::Bot | Question::RenameBot(_) | Question::BotSettings(_)
+        ) {
             // After what the field still tells of the key: a change of its text would take the error away.
-            let name = answer.to_owned();
-            cx.defer_in(window, move |this, window, cx| {
-                this.create_bot(&name, window, cx);
+            let (name, question) = (answer.to_owned(), field.question.clone());
+            cx.defer_in(window, move |this, window, cx| match question {
+                Question::RenameBot(folder) | Question::BotSettings(folder) => {
+                    this.change_bot(&folder, &name, window, cx);
+                }
+                _ => this.create_bot(&name, window, cx),
             });
             return;
         }
         let change = match &field.question {
-            Question::Filter | Question::Bot => return,
+            Question::Filter
+            | Question::Bot
+            | Question::RenameBot(_)
+            | Question::BotSettings(_) => return,
             Question::Repository if answer.is_empty() => return,
             Question::Repository
                 if field

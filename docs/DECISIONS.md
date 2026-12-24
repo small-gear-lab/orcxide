@@ -663,3 +663,13 @@ the first run with every turn until the first answer; orcxide gives them once, i
 Missing from Orca's section: dragging its height, keeping it folded over a restart, pictures, search, and reaching
 bots with the keys of the previous and next workspace. Its dialog also takes a purpose, permissions, a picture and a
 project.
+
+## Bots: the menu of a row (#167)
+
+As in Orca, a right click on a bot offers Rename, Mark Read or Unread, Bot settings…, Copy Path and Delete bot.
+Renaming and settings change `bot.toml`; the folder keeps its name. The settings are a dialog with the name, the agent
+and the model, not Orca's page; saving keeps a model that the dialog has no button for while the agent stays.
+
+Delete asks first, says where the folder stays and names what runs in the bot's chats, which is stopped. It removes
+only `bot.toml`, so the soul, the memory and the files stay. It is refused while a file of the home has unsaved changes.
+A chat that the command line started outside the window is not stopped by it.

@@ -573,5 +573,11 @@
   "Bot names cannot contain control characters": "봇 이름에는 제어 문자를 쓸 수 없습니다",
   "There is no bot {}": "{} 봇이 없습니다",
   "Choose an agent that is installed.": "설치된 에이전트를 선택하세요.",
-  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "사이드바에 봇을 표시합니다. 끄면 숨겨지지만 파일과 메모리는 유지됩니다"
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "사이드바에 봇을 표시합니다. 끄면 숨겨지지만 파일과 메모리는 유지됩니다",
+  "Delete {}?": "{}을(를) 삭제할까요?",
+  "Delete bot": "봇 삭제",
+  "Its folder stays at {}, with its soul and memory.": "폴더는 소울과 메모리와 함께 {}에 남습니다.",
+  "Bot settings…": "봇 설정…",
+  "Bot settings": "봇 설정",
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "봇 폴더에 저장하지 않은 편집 내용이 있습니다. 파일을 저장하거나 닫은 다음 다시 삭제하세요."
 }

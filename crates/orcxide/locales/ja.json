@@ -572,5 +572,11 @@
   "Bot names cannot contain control characters": "ボット名に制御文字は使えません",
   "There is no bot {}": "ボット {} はありません",
   "Choose an agent that is installed.": "インストールされているエージェントを選んでください。",
-  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "サイドバーにボットを表示します。オフにすると非表示になりますが、ファイルとメモリーは残ります"
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "サイドバーにボットを表示します。オフにすると非表示になりますが、ファイルとメモリーは残ります",
+  "Delete {}?": "{} を削除しますか？",
+  "Delete bot": "ボットを削除",
+  "Its folder stays at {}, with its soul and memory.": "フォルダーはソウルとメモリーとともに {} に残ります。",
+  "Bot settings…": "ボットの設定…",
+  "Bot settings": "ボットの設定",
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "ボットのフォルダーに未保存の編集内容があります。保存するかエディターを閉じてから、もう一度削除してください。"
 }
