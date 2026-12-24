@@ -1,11 +1,14 @@
 //! Telling the user that an agent wants them, and keeping the machine awake while agents work.
 
 use crate::i18n::tr;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 
-use super::Workbench;
+use gpui_kit::{Context, Window};
+
+use super::{Id, Workbench};
 use crate::config::NotificationsConfig;
 use crate::status::Status;
 
@@ -58,6 +61,28 @@ fn run(mut command: Command) {
     }
 }
 
+/// Show a notification, and wait for what is done with it: whether it was clicked.
+fn notify(program: &Path, title: &str, body: &str) -> io::Result<bool> {
+    let ask = |actions: &[&str]| {
+        Command::new(program)
+            .arg("--app-name=orcxide")
+            .args(actions)
+            .arg("--")
+            .args([title, body])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+    };
+    // The action of a click on the notification itself; its name is printed once it is chosen.
+    let output = ask(&["--action=default=Show"])?;
+    if !output.status.success() {
+        // A `notify-send` that knows no actions still shows the notification.
+        ask(&[])?;
+        return Ok(false);
+    }
+    Ok(output.stdout.trim_ascii() == b"default")
+}
+
 /// What to say about a new status, if it wants the user.
 const fn wants_the_user(status: Status) -> Option<&'static str> {
     match status {
@@ -73,8 +98,16 @@ impl Workbench {
         self.notifications = notifications;
     }
 
-    /// An agent came to `status` in a tab the user does not look at.
-    pub(super) fn call_for(&self, agent: &str, workspace: Option<&Path>, status: Status) {
+    /// An agent came to `status` in the tab `tab`, which the user does not look at.
+    pub(super) fn call_for(
+        &self,
+        tab: Id,
+        agent: &str,
+        workspace: Option<&Path>,
+        status: Status,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let Some(said) = wants_the_user(status).map(tr) else {
             return;
         };
@@ -90,17 +123,41 @@ impl Workbench {
         let place = workspace
             .and_then(Path::file_name)
             .map_or_default(|name| name.to_string_lossy().into_owned());
-        let mut notify = Command::new(&self.programs.notify);
-        notify
-            .args(["--app-name=orcxide", "--"])
-            .arg(format!("{agent} {said}"))
-            .arg(place);
-        run(notify);
+        let program = self.programs.notify.clone();
+        let title = format!("{agent} {said}");
+        let (clicked, click) = async_channel::bounded(1);
+        // A thread of its own: it waits for as long as the notification is there.
+        thread::spawn(move || match notify(&program, &title, &place) {
+            Ok(true) => drop(clicked.send_blocking(())),
+            Ok(false) => {}
+            Err(error) => eprintln!("orcxide: {}: {error}", program.display()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if click.recv().await.is_ok() {
+                let _ = this.update_in(cx, |this, window, cx| this.show_agent(tab, window, cx));
+            }
+        })
+        .detach();
         if let Some(sound) = &self.notifications.sound {
             let mut play = Command::new(&self.programs.play);
             play.arg(sound);
             run(play);
         }
+    }
+
+    /// Bring the window and the tab `id` to the front, when that tab is still there.
+    fn show_agent(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let found = self.workspaces.iter().find_map(|workspace| {
+            let index = workspace.tabs.iter().position(|tab| tab.id == id)?;
+            Some((workspace.path.clone(), index))
+        });
+        let Some((path, index)) = found else {
+            return;
+        };
+        window.activate_window();
+        self.palette = None;
+        self.show_workspace(path, window, cx);
+        self.show_tab(index, window, cx);
     }
 
     /// Hold the machine awake exactly while an agent works.
@@ -126,5 +183,36 @@ impl Workbench {
                 .map_err(|error| eprintln!("orcxide: {program}: {error}"))
                 .ok();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::notify;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    #[test]
+    fn a_click_is_told_and_a_program_without_actions_still_notifies() {
+        let root = std::env::temp_dir().join(format!("orcxide-notify-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let file = root.join("notify");
+        let stand_in = |script: &str| {
+            std::fs::write(&file, script).expect("write");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        };
+        stand_in("#!/bin/sh\necho default\n");
+        assert!(notify(&file, "a", "b").expect("run"));
+        // Closed without a click.
+        stand_in("#!/bin/sh\n");
+        assert!(!notify(&file, "a", "b").expect("run"));
+        let said = root.join("said");
+        stand_in(&format!(
+            "#!/bin/sh\ncase \"$2\" in --action*) exit 1;; esac\necho \"$*\" > {}\n",
+            said.display()
+        ));
+        assert!(!notify(&file, "a", "b").expect("run"));
+        let said = std::fs::read_to_string(said).expect("said");
+        assert_eq!(said, "--app-name=orcxide -- a b\n");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

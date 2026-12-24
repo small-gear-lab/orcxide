@@ -360,12 +360,12 @@ impl Workbench {
                         .name
                         .clone()
                         .unwrap_or_else(|| tr("An agent").to_owned());
-                    calls.push((agent, workspace.path.clone(), status));
+                    calls.push((tab.id, agent, workspace.path.clone(), status));
                 }
             }
         }
-        for (agent, path, status) in calls {
-            self.call_for(&agent, path.as_deref(), status);
+        for (tab, agent, path, status) in calls {
+            self.call_for(tab, &agent, path.as_deref(), status, window, cx);
         }
         self.hibernate(window, cx);
         self.read_chat(window, cx);

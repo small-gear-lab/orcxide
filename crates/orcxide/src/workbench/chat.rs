@@ -4,13 +4,16 @@ use crate::i18n::tr;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 use orcxide_core::{Message, Roots, conversation, session_file_of};
 
 use super::dialog::button;
-use super::{Id, Overlay, Workbench};
+use super::{Id, Overlay, Tab, Workbench};
 use crate::status::{Status, session_file};
 
 /// The chat that is shown.
@@ -36,10 +39,11 @@ impl Workbench {
             self.focus_active(window, cx);
             return;
         }
-        let Some((pane, agent, status_file)) = self
-            .tab()
-            .and_then(|tab| Some((tab.active, tab.agent.clone()?, tab.status_file.clone()?)))
-        else {
+        // The agent runs in the first pane of its tab; the others were split off it.
+        let Some((pane, agent, status_file)) = self.tab().and_then(|tab| {
+            let pane = *tab.layout.panes().first()?;
+            Some((pane, tab.agent.clone()?, tab.status_file.clone()?))
+        }) else {
             self.sidebar
                 .report(tr("there is no agent in this tab").to_owned());
             cx.notify();
@@ -65,6 +69,12 @@ impl Workbench {
         self.cleanup = None;
         self.focus_active(window, cx);
         self.read_chat(window, cx);
+    }
+
+    /// Whether the agent of the tab keeps a conversation that can be shown as a chat.
+    pub(super) fn can_chat(tab: &Tab) -> bool {
+        let agent = tab.agent.as_deref().and_then(|a| a.split(':').next());
+        matches!(agent, Some("claude" | "codex")) && tab.status_file.is_some()
     }
 
     /// Where the sessions of the agent of the chat are.
@@ -206,6 +216,17 @@ impl Workbench {
             .p_2()
             .gap_2()
             .text_sm()
+            .child(
+                div().flex().justify_end().child(
+                    Button::new("show-terminal")
+                        .debug_selector(|| "show-terminal".to_owned())
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::SquareTerminal)
+                        .label(tr("Show terminal"))
+                        .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
+                ),
+            )
             .child(
                 div()
                     .id("messages")

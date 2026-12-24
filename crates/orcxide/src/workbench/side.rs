@@ -1,11 +1,13 @@
 //! The sidebar at the right: the files and the changes of the workspace, beside its terminals.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Overlay, Workbench};
+use super::{Overlay, Workbench, palette};
+use crate::i18n::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Side {
@@ -86,7 +88,26 @@ impl Workbench {
                         .border_b_1()
                         .border_color(cx.theme().sidebar_border)
                         .child(tab("side-files", IconName::Files, Side::Files))
-                        .child(tab("side-changes", IconName::GitBranch, Side::Changes)),
+                        .child(tab("side-changes", IconName::GitBranch, Side::Changes))
+                        .child(
+                            div()
+                                .id("side-sessions")
+                                .debug_selector(|| "side-sessions".to_owned())
+                                .size_7()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded_md()
+                                .cursor_pointer()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(Icon::new(IconName::RotateCcwClock).size_4())
+                                .tooltip(|window, cx| {
+                                    Tooltip::new(tr("Resume a session")).build(window, cx)
+                                })
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.open_palette(palette::Kind::Sessions, window, cx);
+                                })),
+                        ),
                 )
                 .child(div().flex_1().min_h_0().child(content))
                 .into_any_element(),

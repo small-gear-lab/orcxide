@@ -1011,7 +1011,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     // Stands in for `notify-send`.
     let notify = root.join("notify");
     let said = root.join("said");
-    let script = format!("#!/bin/sh\necho \"$3\" >> '{}'\n", said.display());
+    let script = format!("#!/bin/sh\necho \"$4\" >> '{}'\n", said.display());
     std::fs::write(&notify, script).expect("write");
     std::fs::set_permissions(&notify, std::fs::Permissions::from_mode(0o755)).expect("mode");
     let options = SpawnOptions {
@@ -2813,5 +2813,112 @@ fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
         last,
         "pr list --limit 37 --json number,title,url,state,statusCheckRollup --state all --search=is:merged sort:created-desc"
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Press the middle of the element that is marked `selector`.
+fn press(selector: &'static str, cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let at = cx.debug_bounds(selector);
+    let at = at.unwrap_or_else(|| panic!("{selector} is not shown"));
+    cx.simulate_click(at.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_to_it(
+    cx: &mut TestAppContext,
+) {
+    use std::os::unix::fs::PermissionsExt as _;
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-buttons-{}", std::process::id()));
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    let executable = |name: &str, script: &str| {
+        let file = bin.join(name);
+        std::fs::write(&file, script).expect("write");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        file
+    };
+    executable("claude", "#!/bin/sh\necho started\nexec cat\n");
+    // Stands in for a notification that is clicked.
+    let clicked = executable("notify", "#!/bin/sh\necho default\n");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(bin.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.programs.notify.clone_from(&clicked);
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    let shown = |cx: &VisualTestContext| {
+        view.read_with(cx, |workbench, _| {
+            (workbench.workspace().current, workbench.overlay)
+        })
+    };
+
+    press("chat-pane", cx);
+    assert_eq!(shown(cx), (1, Some(super::Overlay::Chat)));
+    press("show-terminal", cx);
+    assert_eq!(shown(cx), (1, None));
+
+    cx.simulate_keystrokes("ctrl-shift-t");
+    assert_eq!(shape(&view, cx).1, 2);
+    // A shell has no conversation to show.
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("chat-pane"), None);
+
+    // The agent is done while another tab is looked at.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let file = workbench.workspace().tabs[1].status_file.clone();
+            std::fs::write(file.expect("a status file"), "done").expect("write");
+            workbench.read_statuses(window, cx);
+        });
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while shown(cx).0 != 1 {
+        assert!(
+            Instant::now() < deadline,
+            "the tab of the agent is not shown"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+
+    // The sidebar at the right leads to the past sessions.
+    cx.simulate_keystrokes("ctrl-shift-e");
+    press("side-sessions", cx);
+    assert!(view.read_with(cx, |workbench, _| workbench.palette_selection().is_some()));
+    cx.simulate_keystrokes("escape");
+
+    // The menu of the button for a new tab starts with a terminal, then the agents.
+    press("new-tab", cx);
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx).0.len(), 4);
+    assert!(view.read_with(cx, |workbench, _| {
+        workbench.tab().is_some_and(|tab| tab.agent.is_some())
+    }));
     let _ = std::fs::remove_dir_all(&root);
 }

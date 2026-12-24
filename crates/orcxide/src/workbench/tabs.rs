@@ -12,10 +12,11 @@ use std::path::PathBuf;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
-use super::Workbench;
+use super::{Overlay, Workbench};
 use crate::i18n::tr;
 use crate::layout::Id;
 
@@ -75,6 +76,10 @@ impl Workbench {
         let this = this.read(cx);
         let alone = this.workspace().tabs.len() < 2;
         let none_closed = this.closed_to_reopen().is_none();
+        let tab = this.workspace().tabs.iter().find(|tab| tab.id == id);
+        let chats = tab.is_some_and(Self::can_chat);
+        let chatting =
+            this.overlay == Some(Overlay::Chat) && this.tab().is_some_and(|shown| shown.id == id);
         let item = |label: &'static str,
                     run: fn(&mut Self, Id, &mut Window, &mut Context<Self>)| {
             let workbench = workbench.clone();
@@ -86,6 +91,14 @@ impl Workbench {
         menu.item(item("Close", Self::close_tab))
             .item(item("Close Others", Self::close_other_tabs).disabled(alone))
             .separator()
+            .when(chats, |menu| {
+                let label = if chatting {
+                    "Show terminal"
+                } else {
+                    "Switch to chat view"
+                };
+                menu.item(item(label, Self::switch_view))
+            })
             .item(item("Change Title", Self::rename_tab))
             .item(
                 item("Reopen Closed Tab", |this, _, window, cx| {
@@ -93,6 +106,20 @@ impl Workbench {
                 })
                 .disabled(none_closed),
             )
+    }
+
+    /// Show the agent of the tab `id` as a chat, or as its terminal again.
+    fn switch_view(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let tabs = &self.workspace().tabs;
+        let Some(index) = tabs.iter().position(|tab| tab.id == id) else {
+            return;
+        };
+        let chatting = self.overlay == Some(Overlay::Chat) && self.workspace().current == index;
+        self.show_tab(index, window, cx);
+        // Showing the tab already brought back its terminals.
+        if !chatting {
+            self.toggle_chat(window, cx);
+        }
     }
 
     fn close_tab(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {

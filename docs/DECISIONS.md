@@ -446,3 +446,14 @@ Next, not Orca's numbered pages, which take counting all that match. Runs of Act
 page only. The filter is kept while the window lives. Lists of GitLab and the other forges, and of Linear and Jira,
 are not filtered. Not built: filters by label and author as menus (their qualifiers can be typed), a default view that
 is saved, and a list over several repositories.
+
+## Buttons for agents and the notification that leads to its tab (#292)
+
+As in Orca, the button for a new tab opens a menu: a terminal, the installed agents, and the list that also updates
+and installs them. Past sessions have their button among the views of the right sidebar. The chat is entered from the
+pane of the agent (the first one of its tab) or the menu of its tab, and left with "Show terminal".
+
+A notification is shown with `notify-send --action=default=Show`, which waits and prints the name of the action when
+the notification is clicked; a thread of its own waits for each. A `notify-send` without actions shows the
+notification as before. Bringing the window itself to the front is asked of the compositor, which on Wayland may only
+mark it as wanting attention.

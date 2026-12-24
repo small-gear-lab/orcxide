@@ -3,8 +3,10 @@
 //! The arrangement follows Orca (<https://github.com/stablyai/orca>), as seen running; no code of it is here.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -13,7 +15,7 @@ use super::side::Side;
 use super::tabs::Dragged;
 use super::{
     Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
-    ToggleSidebar, Workbench,
+    ToggleSidebar, Workbench, palette,
 };
 use crate::layout::{Direction, Id};
 
@@ -257,6 +259,26 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .child(Icon::new(IconName::SquareTerminal).size_3())
             .child(div().flex_1().min_w_0().truncate().child(title))
+            .children(
+                self.tab()
+                    .filter(|tab| Self::can_chat(tab))
+                    .filter(|tab| tab.layout.panes().first() == Some(&pane))
+                    .map(|_| {
+                        small(("chat-pane", pane), IconName::MessageSquare)
+                            .debug_selector(|| "chat-pane".to_owned())
+                            .tooltip(|window, cx| {
+                                Tooltip::new(crate::i18n::tr("Switch to chat view"))
+                                    .build(window, cx)
+                            })
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                if let Some(tab) = this.tab_mut() {
+                                    tab.active = pane;
+                                }
+                                this.toggle_chat(window, cx);
+                            }))
+                    }),
+            )
             .child(
                 small(("split-pane", pane), IconName::Rows2).on_click(cx.listener(
                     move |this, _, window, cx| {
@@ -357,6 +379,51 @@ impl Workbench {
             .context_menu(move |menu, _, cx| Self::tab_menu(&workbench, id, menu, cx))
     }
 
+    /// The button for a new tab, with the terminal and the agents that it can be.
+    fn new_tab_menu(cx: &Context<Self>) -> impl IntoElement + use<> {
+        let workbench = cx.weak_entity();
+        Button::new("new-tab")
+            .debug_selector(|| "new-tab".to_owned())
+            .ghost()
+            .small()
+            .icon(IconName::Plus)
+            .tooltip(crate::i18n::tr("New tab"))
+            .dropdown_menu(move |menu, _, cx| Self::new_tab_entries(&workbench, menu, cx))
+    }
+
+    fn new_tab_entries(workbench: &WeakEntity<Self>, menu: PopupMenu, cx: &App) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let terminal = workbench.clone();
+        let more = workbench.clone();
+        let menu = menu.item(
+            PopupMenuItem::new(crate::i18n::tr("New Terminal"))
+                .icon(IconName::SquareTerminal)
+                .on_click(move |_, window, cx| {
+                    let _ = terminal.update(cx, |this, cx| this.open_shell_tab(window, cx));
+                }),
+        );
+        let agents = this.read(cx).launches();
+        let menu = agents.into_iter().fold(menu.separator(), |menu, launch| {
+            let workbench = workbench.clone();
+            let name = launch.name.clone();
+            menu.item(PopupMenuItem::new(name).on_click(move |_, window, cx| {
+                let launch = launch.clone();
+                let _ = workbench.update(cx, |this, cx| this.start_agent(launch, window, cx));
+            }))
+        });
+        // Updating and installing agents, and the SSH hosts, are in the list of all of them.
+        menu.separator()
+            .item(
+                PopupMenuItem::new(crate::i18n::tr("More…")).on_click(move |_, window, cx| {
+                    let _ = more.update(cx, |this, cx| {
+                        this.open_palette(palette::Kind::Agents, window, cx);
+                    });
+                }),
+            )
+    }
+
     /// The tabs as pills, with the button for a new one.
     pub(super) fn tab_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let current = self.workspace().current;
@@ -406,10 +473,7 @@ impl Workbench {
                     .children(tabs)
                     .children(asleep),
             )
-            .child(
-                button("new-tab", IconName::Plus)
-                    .on_click(cx.listener(|this, _, window, cx| this.open_shell_tab(window, cx))),
-            )
+            .child(Self::new_tab_menu(cx))
             // What is let go past the last tab goes to the end.
             .child(div().id("tab-rest").flex_1().h_full().on_drop(cx.listener(
                 |this, dragged: &Dragged, _, cx| {

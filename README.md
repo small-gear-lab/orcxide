@@ -116,7 +116,7 @@ A tab and its workspace show what the agent does: ○ running, ● working, ? as
 reports how it ended; Claude Code also reports the rest, through hooks that orcxide gives it for that run only.
 
 When an agent you are not looking at asks or ends, a notification says so (`notify-send`) and its tab and workspace
-are bold until you look. The machine does not sleep while an agent works (`systemd-inhibit`). A workspace can be muted
+are bold until you look. Clicking the notification shows that tab. The machine does not sleep while an agent works (`systemd-inhibit`). A workspace can be muted
 with **⋯**. Settings:
 
 ```toml
@@ -155,6 +155,9 @@ credential is read.
 
 Claude Code says when it works, asks and is done. Codex, started from the list, says only when a turn ended: orcxide
 puts its own `notify` command in front of yours for that run.
+
+The **+** of the tab bar offers a terminal and the installed agents, the clock of the right sidebar the past sessions,
+and a button over the agent's terminal, or the menu of its tab, switches between terminal and chat.
 
 Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, read from its session, and a field that
 types into its terminal. Questions about permissions are answered in the terminal. A Codex conversation appears after
