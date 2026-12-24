@@ -68,6 +68,7 @@ mod tasks;
 mod tests;
 mod unsaved;
 mod usage;
+mod write;
 
 const CONTEXT: &str = "Workbench";
 

@@ -296,6 +296,7 @@ mod tests {
         "Write a pull request title",
         "query($id",
         "git -C {}",
+        "not planned",
         "; code=$?",
         " hook exited",
         "--why=",

@@ -1,0 +1,824 @@
+//! Writing to GitHub from the window. What would be sent is shown and asked about first, one thing is sent at a time,
+//! and the field a text was typed in keeps it until it has been sent.
+//!
+//! The actions follow Orca (<https://github.com/stablyai/orca>, commit 5958ef38fc61):
+//! src/renderer/src/components/github-item-dialog/ and src/renderer/src/components/task-page/github/issue-creation/.
+//! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::*;
+
+use super::confirm::{Choice, Confirmation, Line};
+use super::dialog::button;
+use super::review::Open;
+use super::{Overlay, Workbench};
+use crate::github::Gh;
+use crate::github::item::{Detail, Target, clean};
+use crate::github::items::Act;
+use crate::github::write::{Reason, Verdict, Write};
+use crate::i18n::{tr, trf};
+
+/// The largest template of pull requests that is read, in bytes.
+const TEMPLATE: u64 = 64 * 1024;
+
+/// What a field is written for.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(super) enum Field {
+    Comment(Target),
+    Reply(Target, u64),
+    /// Of a new issue, or of a new pull request of a branch, in a repository.
+    Title(String, Option<String>),
+    Body(String, Option<String>),
+    Base(String, Option<String>),
+}
+
+/// A new issue or pull request that is being written.
+#[derive(Debug, Clone)]
+pub(super) struct Form {
+    /// As `--repo` of `gh` takes it.
+    pub(super) repository: String,
+    pub(super) directory: PathBuf,
+    pub(super) pull: Option<NewPull>,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct NewPull {
+    pub(super) head: String,
+    /// How many commits are not pushed; nothing when the branch has no remote one to follow.
+    pub(super) unpushed: Option<usize>,
+    pub(super) draft: bool,
+}
+
+impl Form {
+    fn key(&self) -> (String, Option<String>) {
+        let head = self.pull.as_ref().map(|pull| pull.head.clone());
+        (self.repository.clone(), head)
+    }
+
+    pub(super) fn title_field(&self) -> Field {
+        let (repository, head) = self.key();
+        Field::Title(repository, head)
+    }
+
+    pub(super) fn body_field(&self) -> Field {
+        let (repository, head) = self.key();
+        Field::Body(repository, head)
+    }
+
+    fn base_field(&self) -> Field {
+        let (repository, head) = self.key();
+        Field::Base(repository, head)
+    }
+}
+
+/// The fields whose text goes with `write`.
+fn fields_of(write: &Write) -> Vec<Field> {
+    match write {
+        Write::Comment { target, .. } => vec![Field::Comment(target.clone())],
+        Write::Reply { target, thread, .. } => vec![Field::Reply(target.clone(), *thread)],
+        Write::Review { target, body, .. } if !body.is_empty() => {
+            vec![Field::Comment(target.clone())]
+        }
+        Write::NewIssue { repository, .. } => vec![
+            Field::Title(repository.clone(), None),
+            Field::Body(repository.clone(), None),
+        ],
+        Write::NewPull {
+            repository, head, ..
+        } => {
+            let head = Some(head.clone());
+            vec![
+                Field::Title(repository.clone(), head.clone()),
+                Field::Body(repository.clone(), head.clone()),
+                Field::Base(repository.clone(), head),
+            ]
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn git(directory: &Path, arguments: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git")
+        .args(arguments)
+        .current_dir(directory)
+        .output()
+        .ok()?;
+    let said = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    output.status.success().then_some(said)
+}
+
+/// The template of pull requests of the workspace. A link that leads out of it is not followed, as what it holds
+/// would become public.
+fn template(top: &Path) -> Option<String> {
+    let top = top.canonicalize().ok()?;
+    [
+        ".github/pull_request_template.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "pull_request_template.md",
+        "PULL_REQUEST_TEMPLATE.md",
+    ]
+    .iter()
+    .find_map(|name| {
+        let file = top.join(name).canonicalize().ok()?;
+        let small = file.starts_with(&top) && file.metadata().ok()?.len() <= TEMPLATE;
+        small.then(|| std::fs::read_to_string(file).ok()).flatten()
+    })
+}
+
+/// What the form of a new issue or pull request starts with.
+struct Prepared {
+    form: Form,
+    base: String,
+    title: String,
+    body: String,
+}
+
+fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
+    let view = gh.json(&["repo", "view", "--json", "url,defaultBranchRef"])?;
+    let url = view["url"].as_str().unwrap_or_default();
+    // Read and checked as the address of an item of it is.
+    let target = Target::of(&format!("{url}/issues/1"))
+        .ok_or_else(|| tr("This repository is not on GitHub").to_owned())?;
+    let directory = gh.directory.clone();
+    let mut prepared = Prepared {
+        form: Form {
+            repository: target.repository(),
+            directory: directory.clone(),
+            pull: None,
+        },
+        base: String::new(),
+        title: String::new(),
+        body: String::new(),
+    };
+    if pull {
+        let head = git(&directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
+            .ok_or_else(|| tr("Check out a branch first").to_owned())?;
+        prepared.base = clean(
+            view["defaultBranchRef"]["name"]
+                .as_str()
+                .unwrap_or_default(),
+        );
+        if head != prepared.base {
+            let subject = git(&directory, &["log", "-1", "--format=%s"]);
+            prepared.title = clean(&subject.unwrap_or_default());
+        }
+        let top = git(&directory, &["rev-parse", "--show-toplevel"]);
+        let body = top.and_then(|top| template(Path::new(&top)));
+        prepared.body = clean(&body.unwrap_or_default());
+        let unpushed = git(&directory, &["rev-list", "--count", "@{upstream}..HEAD"])
+            .and_then(|count| count.parse().ok());
+        prepared.form.pull = Some(NewPull {
+            head,
+            unpushed,
+            draft: false,
+        });
+    }
+    Ok(prepared)
+}
+
+/// The method the repository merges with unless told otherwise, and the commit of the pull request unless `seen`.
+fn ask_merge(gh: &Gh, target: &Target, seen: Option<String>) -> Result<(String, String), String> {
+    let repository = target.repository();
+    let view = gh.json(&[
+        "repo",
+        "view",
+        &repository,
+        "--json",
+        "viewerDefaultMergeMethod",
+    ])?;
+    let method = view["viewerDefaultMergeMethod"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    let head = if let Some(seen) = seen {
+        seen
+    } else {
+        let number = target.number.to_string();
+        let said = gh.json(&[
+            "pr",
+            "view",
+            &number,
+            "--repo",
+            &repository,
+            "--json",
+            "headRefOid",
+        ])?;
+        said["headRefOid"].as_str().unwrap_or_default().to_owned()
+    };
+    // It goes on the command line, so it is to be what it says it is.
+    if !head.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(tr("GitHub named no commit").to_owned());
+    }
+    Ok((method, head))
+}
+
+/// The question for `write`: where it goes, what runs, and the text that goes with it.
+fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
+    let (title, confirm, destructive) = match write {
+        Write::Comment { .. } | Write::Reply { .. } => (tr("Send this comment?"), "Send", false),
+        Write::Close { .. } => (tr("Close it on GitHub?"), "Close it", true),
+        Write::Reopen { .. } => (tr("Reopen it on GitHub?"), "Reopen", false),
+        Write::Ready { draft: false, .. } => {
+            (tr("Mark as ready for review?"), "Ready for review", false)
+        }
+        Write::Ready { draft: true, .. } => (tr("Convert to a draft?"), "Convert to draft", false),
+        Write::Review {
+            verdict: Verdict::Approve,
+            ..
+        } => (tr("Approve this pull request?"), "Approve", false),
+        Write::Review { .. } => (tr("Request changes?"), "Request changes", false),
+        Write::Merge { auto: false, .. } => (tr("Merge this pull request?"), "Merge", true),
+        Write::Merge { .. } => (
+            tr("Merge this pull request when it can be?"),
+            "Auto-merge",
+            true,
+        ),
+        Write::NewIssue { .. } => (tr("Create this issue?"), "Create", false),
+        Write::NewPull { .. } => (tr("Create this pull request?"), "Create", false),
+    };
+    let mut lines = Vec::new();
+    match write {
+        Write::NewIssue {
+            repository, title, ..
+        } => {
+            lines.push(Line::Text(repository.clone()));
+            lines.push(Line::Text(trf("Title: {}", &[title])));
+        }
+        Write::NewPull {
+            repository,
+            title,
+            base,
+            head,
+            draft,
+            ..
+        } => {
+            lines.push(Line::Text(repository.clone()));
+            lines.push(Line::Text(trf("Title: {}", &[title])));
+            lines.push(Line::Text(format!("{base} ← {head}")));
+            if *draft {
+                lines.push(Line::Text(tr("As a draft").to_owned()));
+            }
+        }
+        Write::Comment { target, .. }
+        | Write::Reply { target, .. }
+        | Write::Close { target, .. }
+        | Write::Reopen { target }
+        | Write::Ready { target, .. }
+        | Write::Review { target, .. }
+        | Write::Merge { target, .. } => {
+            lines.push(Line::Text(format!(
+                "{} #{}",
+                target.repository(),
+                target.number
+            )));
+        }
+    }
+    if let Some(text) = write.text().filter(|text| !text.is_empty()) {
+        lines.push(Line::Item(text.to_owned()));
+    }
+    lines.push(Line::Text(write.command()));
+    (title.to_owned(), lines, confirm, destructive)
+}
+
+impl Workbench {
+    /// The field for `key`, made when it is first wanted; what was typed in it stays.
+    pub(super) fn line_field(
+        &mut self,
+        key: Field,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        self.review
+            .lines
+            .entry(key)
+            .or_insert_with(|| cx.new(|cx| InputState::new(window, cx)))
+            .clone()
+    }
+
+    pub(super) fn text_field(
+        &mut self,
+        key: Field,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<TextareaState> {
+        self.review
+            .texts
+            .entry(key)
+            .or_insert_with(|| {
+                cx.new(|cx| {
+                    TextareaState::new(window, cx)
+                        .auto_grow(2, 8)
+                        .placeholder(tr("Write in Markdown"))
+                })
+            })
+            .clone()
+    }
+
+    fn written(&self, key: &Field, cx: &App) -> String {
+        let line = self.review.lines.get(key).map(|i| i.read(cx).value());
+        let text = self.review.texts.get(key).map(|i| i.read(cx).value());
+        line.or(text).unwrap_or_default().to_string()
+    }
+
+    /// Say something about writing, where the list and the items are.
+    fn tell(&mut self, said: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.review.said = Some(said.into());
+        cx.notify();
+    }
+
+    /// Show what `write` would send, and send it when that is agreed to.
+    pub(super) fn ask_write(
+        &mut self,
+        write: Write,
+        directory: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.review.sending {
+            self.tell(tr("Wait for what is being sent"), cx);
+            return;
+        }
+        self.review.said = None;
+        let (title, lines, confirm, destructive) = question(&write);
+        let send = Choice::new("send", confirm, destructive, move |this, window, cx| {
+            this.send_write(write.clone(), directory.clone(), window, cx);
+        });
+        let ticket = self.next_id();
+        let mut confirmation = Confirmation::new(title, lines, vec![send], ticket, cx);
+        if let Some(focus) = window.focused(cx) {
+            confirmation = confirmation.back_to(focus);
+        }
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn send_write(
+        &mut self,
+        write: Write,
+        directory: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.review.sending = true;
+        self.tell(tr("Telling GitHub…"), cx);
+        let gh = self.gh_at(directory);
+        let sent = write.clone();
+        let sending = cx.background_spawn(async move { sent.send(&gh) });
+        cx.spawn_in(window, async move |this, cx| {
+            let done = sending.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.review.sending = false;
+                match done {
+                    Ok(answer) => this.sent(&write, &answer, window, cx),
+                    Err(error) => this.tell(trf("Not done: {}", &[&clean(&error)]), cx),
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Forget the texts that were sent, and ask GitHub how things are now.
+    fn sent(&mut self, write: &Write, answer: &str, window: &mut Window, cx: &mut Context<Self>) {
+        for key in fields_of(write) {
+            let sent = self.written(&key, cx);
+            // What was typed since then stays.
+            let goes = match &key {
+                Field::Comment(_) | Field::Reply(..) | Field::Body(..) => {
+                    write.text() == Some(sent.as_str())
+                }
+                Field::Title(..) | Field::Base(..) => true,
+            };
+            if !goes {
+                continue;
+            }
+            if let Some(input) = self.review.lines.get(&key) {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+            }
+            if let Some(input) = self.review.texts.get(&key) {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+            }
+        }
+        self.tell(tr("Done"), cx);
+        let shown = self.overlay == Some(Overlay::Tasks);
+        match write {
+            Write::NewIssue { .. } | Write::NewPull { .. } => {
+                let made = answer.lines().rev().find_map(Target::of);
+                let Some(form) = self.review.form.take() else {
+                    return;
+                };
+                if let Some(target) = made.filter(|_| shown) {
+                    self.open_item(target, form.directory, window, cx);
+                }
+            }
+            Write::Reply { target, .. } => {
+                if let Some(open) = self.review.open.as_mut().filter(|o| o.target == *target) {
+                    open.replying = None;
+                }
+                self.read_item(window, cx);
+            }
+            _ => self.read_item(window, cx),
+        }
+        if shown {
+            self.list_tasks(window, cx);
+        }
+    }
+
+    /// Approve or merge a pull request of the list or the one that is shown, once that is agreed to.
+    pub(super) fn act_on_pull(
+        &mut self,
+        target: &Target,
+        how: Act,
+        directory: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let seen = self
+            .review
+            .open
+            .as_ref()
+            .filter(|open| open.target == *target)
+            .and_then(|open| open.detail.as_ref())
+            .map(|detail| detail.head_commit.clone());
+        let body = self.written(&Field::Comment(target.clone()), cx);
+        // The text in the field goes with a review of the item that is shown.
+        let body = if seen.is_some() { body } else { String::new() };
+        self.tell(tr("Asking…"), cx);
+        let gh = self.gh_at(directory.clone());
+        let asked = target.clone();
+        let asking = cx.background_spawn(async move {
+            match how {
+                Act::Approve => Ok(Write::Review {
+                    target: asked,
+                    verdict: Verdict::Approve,
+                    body: body.trim().to_owned(),
+                }),
+                Act::Merge | Act::AutoMerge => {
+                    let (method, head) = ask_merge(&gh, &asked, seen)?;
+                    Ok(Write::Merge {
+                        target: asked,
+                        method,
+                        auto: how == Act::AutoMerge,
+                        head,
+                    })
+                }
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let made: Result<Write, String> = asking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Whoever has left the page, or is asked something else, is not asked now.
+                if this.overlay != Some(Overlay::Tasks) || this.confirmation.is_some() {
+                    this.review.said = None;
+                    return;
+                }
+                match made {
+                    Ok(write) => this.ask_write(write, directory, window, cx),
+                    Err(error) => this.tell(clean(&error), cx),
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Ask about the comment or the reply in the field of the item that is shown.
+    pub(super) fn ask_comment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &self.review.open else {
+            return;
+        };
+        let (target, directory) = (open.target.clone(), open.directory.clone());
+        let thread = open.replying.as_ref().map(|(thread, _)| *thread);
+        let key = thread.map_or_else(
+            || Field::Comment(target.clone()),
+            |thread| Field::Reply(target.clone(), thread),
+        );
+        let body = self.written(&key, cx);
+        if body.trim().is_empty() {
+            self.tell(tr("Write a comment first"), cx);
+            return;
+        }
+        let write = match thread {
+            Some(thread) => Write::Reply {
+                target,
+                thread,
+                body,
+            },
+            None => Write::Comment { target, body },
+        };
+        self.ask_write(write, directory, window, cx);
+    }
+
+    fn ask_changes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &self.review.open else {
+            return;
+        };
+        let (target, directory) = (open.target.clone(), open.directory.clone());
+        let body = self.written(&Field::Comment(target.clone()), cx);
+        if body.trim().is_empty() {
+            self.tell(tr("Write what should change first"), cx);
+            return;
+        }
+        let write = Write::Review {
+            target,
+            verdict: Verdict::RequestChanges,
+            body,
+        };
+        self.ask_write(write, directory, window, cx);
+    }
+
+    /// Answer the thread of a comment on a line, or with nothing go back to commenting on the item.
+    pub(super) fn reply_to(
+        &mut self,
+        thread: Option<&(u64, String)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(open) = &mut self.review.open else {
+            return;
+        };
+        open.replying = thread.cloned();
+        let target = open.target.clone();
+        let key = match thread {
+            Some((thread, _)) => Field::Reply(target, *thread),
+            None => Field::Comment(target),
+        };
+        let field = self.text_field(key, window, cx);
+        field.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    /// The field and the buttons under an item.
+    pub(super) fn composer(&self, open: &Open, detail: &Detail, cx: &Context<Self>) -> Div {
+        let target = &open.target;
+        let key = match &open.replying {
+            Some((thread, _)) => Field::Reply(target.clone(), *thread),
+            None => Field::Comment(target.clone()),
+        };
+        let replying = open.replying.as_ref().map(|(_, to)| {
+            div()
+                .flex()
+                .gap_2()
+                .child(trf("Replying to {}", &[to]))
+                .child(
+                    div()
+                        .id("item-reply-cancel")
+                        .cursor_pointer()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("Cancel"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.reply_to(None, window, cx);
+                        })),
+                )
+        });
+        let comment = button("item-comment", tr("Send comment"), true, cx)
+            .on_click(cx.listener(|this, _, window, cx| this.ask_comment(window, cx)));
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap_2()
+            .children(replying)
+            .children(self.review.texts.get(&key).map(Textarea::new))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .children(Self::state_buttons(open, detail, cx))
+                    .child(comment),
+            )
+    }
+
+    /// What can be done with an item in the state it is in.
+    fn state_buttons(open: &Open, detail: &Detail, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        let target = open.target.clone();
+        let directory = open.directory.clone();
+        let asks = |id: &'static str, label: &'static str, write: Write| {
+            let directory = directory.clone();
+            button(id, label, false, cx).on_click(cx.listener(move |this, _, window, cx| {
+                this.ask_write(write.clone(), directory.clone(), window, cx);
+            }))
+        };
+        let acts = |id: &'static str, label: &'static str, how: Act| {
+            let (target, directory) = (target.clone(), directory.clone());
+            button(id, label, false, cx).on_click(cx.listener(move |this, _, window, cx| {
+                this.act_on_pull(&target, how, directory.clone(), window, cx);
+            }))
+        };
+        let close = |reason| Write::Close {
+            target: target.clone(),
+            reason,
+        };
+        let reopen = Write::Reopen {
+            target: target.clone(),
+        };
+        match detail.state.as_str() {
+            "OPEN" if target.pull => {
+                let ready = Write::Ready {
+                    target: target.clone(),
+                    draft: !detail.draft,
+                };
+                let ready_label = if detail.draft {
+                    tr("Ready for review")
+                } else {
+                    tr("Convert to draft")
+                };
+                let mut buttons = vec![
+                    asks("item-close", tr("Close pull request"), close(None)),
+                    asks("item-ready", ready_label, ready),
+                    button("item-changes", tr("Request changes"), false, cx)
+                        .on_click(cx.listener(|this, _, window, cx| this.ask_changes(window, cx))),
+                    acts("item-approve", tr("Approve"), Act::Approve),
+                ];
+                // A draft is not merged.
+                if !detail.draft {
+                    buttons.push(acts("item-merge", tr("Merge"), Act::Merge));
+                    buttons.push(acts("item-auto", tr("Auto-merge"), Act::AutoMerge));
+                }
+                buttons
+            }
+            "OPEN" => vec![
+                asks(
+                    "item-close-done",
+                    tr("Close as completed"),
+                    close(Some(Reason::Completed)),
+                ),
+                asks(
+                    "item-close-not",
+                    tr("Close as not planned"),
+                    close(Some(Reason::NotPlanned)),
+                ),
+            ],
+            "CLOSED" => vec![asks("item-reopen", tr("Reopen"), reopen)],
+            _ => Vec::new(),
+        }
+    }
+
+    /// Start to write a new issue, or a pull request of the branch of the workspace.
+    pub(super) fn new_item(&mut self, pull: bool, window: &Window, cx: &mut Context<Self>) {
+        let Some(directory) = self.tasks.repository.clone() else {
+            return;
+        };
+        self.tell(tr("Asking…"), cx);
+        let gh = self.gh_at(directory.clone());
+        let asking = cx.background_spawn(async move { prepare(&gh, pull) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = asking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.tasks.repository.as_ref() != Some(&directory) {
+                    return;
+                }
+                match found {
+                    Ok(prepared) => this.show_form(prepared, window, cx),
+                    Err(error) => this.tell(clean(&error), cx),
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn show_form(&mut self, prepared: Prepared, window: &mut Window, cx: &mut Context<Self>) {
+        let Prepared {
+            form,
+            base,
+            title,
+            body,
+        } = prepared;
+        let title_input = self.line_field(form.title_field(), window, cx);
+        let body_input = self.text_field(form.body_field(), window, cx);
+        // Only an empty field is filled: what was typed before stays.
+        if title_input.read(cx).value().is_empty() {
+            title_input.update(cx, |input, cx| input.set_value(title, window, cx));
+        }
+        if body_input.read(cx).value().is_empty() {
+            body_input.update(cx, |input, cx| input.set_value(body, window, cx));
+        }
+        if form.pull.is_some() {
+            let input = self.line_field(form.base_field(), window, cx);
+            if input.read(cx).value().is_empty() {
+                input.update(cx, |input, cx| input.set_value(base, window, cx));
+            }
+        }
+        self.review.said = None;
+        self.review.form = Some(form);
+        title_input.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    pub(super) fn ask_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = self.review.form.clone() else {
+            return;
+        };
+        let title = self.written(&form.title_field(), cx).trim().to_owned();
+        let body = self.written(&form.body_field(), cx);
+        if title.is_empty() {
+            self.tell(tr("Write a title first"), cx);
+            return;
+        }
+        let write = match &form.pull {
+            None => Write::NewIssue {
+                repository: form.repository.clone(),
+                title,
+                body,
+            },
+            Some(pull) => {
+                let base = self.written(&form.base_field(), cx).trim().to_owned();
+                if base.is_empty() || base == pull.head {
+                    self.tell(tr("Choose a base other than the branch itself"), cx);
+                    return;
+                }
+                Write::NewPull {
+                    repository: form.repository.clone(),
+                    base,
+                    head: pull.head.clone(),
+                    title,
+                    body,
+                    draft: pull.draft,
+                }
+            }
+        };
+        self.ask_write(write, form.directory, window, cx);
+    }
+
+    fn close_new_item(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.review.form = None;
+        self.review.said = None;
+        self.focus_active(window, cx);
+    }
+
+    pub(super) fn form_view(&self, form: &Form, cx: &Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let heading = if form.pull.is_some() {
+            tr("New pull request")
+        } else {
+            tr("New issue")
+        };
+        let pull =
+            form.pull.as_ref().map(|pull| {
+                let unpushed = match pull.unpushed {
+                    None => Some(tr("This branch is not pushed: push it first").to_owned()),
+                    Some(0) => None,
+                    Some(count) => Some(trf("Commits not yet pushed: {}", &[&count.to_string()])),
+                };
+                let draft = if pull.draft {
+                    tr("Draft: on")
+                } else {
+                    tr("Draft: off")
+                };
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(trf("From {} into:", &[&pull.head]))
+                    .children(self.review.lines.get(&form.base_field()).map(Input::new))
+                    .children(unpushed.map(|said| div().text_color(cx.theme().danger).child(said)))
+                    .child(div().flex().child(
+                        button("form-draft", draft, pull.draft, cx).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                let form = this.review.form.as_mut();
+                                if let Some(pull) = form.and_then(|form| form.pull.as_mut()) {
+                                    pull.draft = !pull.draft;
+                                    cx.notify();
+                                }
+                            },
+                        )),
+                    ))
+            });
+        div()
+            .id("new-item")
+            .track_focus(&self.overlay_focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_2()
+            .text_sm()
+            .overflow_y_scroll()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(button("form-back", tr("Back"), false, cx).on_click(
+                        cx.listener(|this, _, window, cx| this.close_new_item(window, cx)),
+                    ))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(heading))
+                    .child(div().text_color(muted).child(form.repository.clone())),
+            )
+            .children(self.review.said.clone())
+            .children(pull)
+            .child(tr("Title"))
+            .children(self.review.lines.get(&form.title_field()).map(Input::new))
+            .child(tr("Description"))
+            .children(self.review.texts.get(&form.body_field()).map(Textarea::new))
+            .child(
+                div().flex().justify_end().child(
+                    button("form-create", tr("Create"), true, cx)
+                        .on_click(cx.listener(|this, _, window, cx| this.ask_create(window, cx))),
+                ),
+            )
+            .into_any_element()
+    }
+}

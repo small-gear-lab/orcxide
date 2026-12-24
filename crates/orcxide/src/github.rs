@@ -7,6 +7,7 @@ pub mod forges;
 pub mod item;
 pub mod items;
 pub mod trackers;
+pub mod write;
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};

@@ -4,9 +4,11 @@
 //! src/renderer/src/components/github-item-dialog/.
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::text::TextView;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -15,6 +17,7 @@ use super::Workbench;
 use super::dialog::button;
 use super::diff::{colour, shown};
 use super::page::nothing;
+use super::write::{Field, Form};
 use crate::github::Gh;
 use crate::github::item::{Detail, Entry, EntryKind, Target, read};
 use crate::i18n::{tr, trf};
@@ -37,6 +40,8 @@ pub(super) struct Open {
     pub(super) tab: Tab,
     /// The file whose changes are shown.
     pub(super) file: usize,
+    /// The thread of a comment on a line that the field answers, and where it is.
+    pub(super) replying: Option<(u64, String)>,
     /// Tells the last question about it from those before.
     ticket: u64,
 }
@@ -44,6 +49,13 @@ pub(super) struct Open {
 #[derive(Default)]
 pub(super) struct Review {
     pub(super) open: Option<Open>,
+    pub(super) form: Option<Form>,
+    /// The fields that are written in, by what for. They keep their text until it is sent.
+    pub(super) lines: HashMap<Field, Entity<InputState>>,
+    pub(super) texts: HashMap<Field, Entity<TextareaState>>,
+    /// What was last said about writing to GitHub.
+    pub(super) said: Option<SharedString>,
+    pub(super) sending: bool,
 }
 
 /// Text that someone else wrote, as Markdown. No picture in it is fetched, which would tell its host who reads it,
@@ -93,9 +105,12 @@ impl Workbench {
         &mut self,
         target: Target,
         directory: PathBuf,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.text_field(Field::Comment(target.clone()), window, cx);
+        self.review.said = None;
+        self.review.form = None;
         self.review.open = Some(Open {
             target,
             directory,
@@ -103,6 +118,7 @@ impl Workbench {
             problem: None,
             tab: Tab::default(),
             file: 0,
+            replying: None,
             ticket: 0,
         });
         self.read_item(window, cx);
@@ -143,6 +159,7 @@ impl Workbench {
 
     fn close_item(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.review.open = None;
+        self.review.said = None;
         self.focus_active(window, cx);
     }
 
@@ -187,6 +204,12 @@ impl Workbench {
                 open.problem
                     .clone()
                     .map(|said| div().flex_none().child(said)),
+            )
+            .children(
+                self.review
+                    .said
+                    .clone()
+                    .map(|said| div().flex_none().child(said)),
             );
         let Some(detail) = &open.detail else {
             return page.into_any_element();
@@ -205,6 +228,7 @@ impl Workbench {
                     .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
             )
             .child(content)
+            .child(self.composer(open, detail, cx))
             .into_any_element()
     }
 
@@ -315,6 +339,21 @@ impl Workbench {
     }
 
     fn entry(index: usize, entry: &Entry, cx: &Context<Self>) -> Div {
+        let reply = match &entry.kind {
+            EntryKind::Line { path, line, thread } => {
+                let to = (*thread, format!("{} · {path}:{line}", entry.author));
+                Some(
+                    div()
+                        .id(("item-reply", index))
+                        .cursor_pointer()
+                        .child(tr("Reply"))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.reply_to(Some(&to), window, cx);
+                        })),
+                )
+            }
+            _ => None,
+        };
         let mut heading = vec![entry.author.clone(), day(&entry.when).to_owned()];
         match &entry.kind {
             EntryKind::Comment => {}
@@ -332,8 +371,11 @@ impl Workbench {
             .border_color(cx.theme().border)
             .child(
                 div()
+                    .flex()
+                    .justify_between()
                     .text_color(cx.theme().muted_foreground)
-                    .child(heading.join(" · ")),
+                    .child(heading.join(" · "))
+                    .children(reply),
             )
             .when(!entry.body.trim().is_empty(), |said| {
                 said.child(untrusted(("item-entry", index), &entry.body))

@@ -1,5 +1,6 @@
 //! The open pull requests and issues of the repository that is shown.
 
+use super::dialog::button;
 use super::page::nothing;
 use crate::i18n::tr;
 use std::fs;
@@ -12,7 +13,7 @@ use orcxide_core::NewWorktree;
 
 use super::{Overlay, Workbench};
 use crate::backend::Change;
-use crate::github::items::{Act, Item, Kind, act, feedback, fetch_pull, list};
+use crate::github::items::{Act, Item, Kind, feedback, fetch_pull, list};
 use crate::github::trackers::{self, Ticket};
 
 /// The list that is shown.
@@ -21,8 +22,6 @@ pub(super) struct Tasks {
     pub(super) repository: Option<PathBuf>,
     pub(super) items: Vec<Item>,
     pub(super) said: Option<SharedString>,
-    /// What is done when its button is pressed once more.
-    pub(super) asked: Option<(u64, Act)>,
     /// Issues of Linear and Jira, which are not of one repository.
     pub(super) tickets: Vec<Ticket>,
     pub(super) tickets_said: Option<SharedString>,
@@ -42,6 +41,7 @@ impl Workbench {
     pub(super) fn toggle_tasks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Tasks);
         self.review.open = None;
+        self.review.form = None;
         self.cleanup = None;
         self.focus_active(window, cx);
         if self.overlay != Some(Overlay::Tasks) {
@@ -55,12 +55,20 @@ impl Workbench {
             return;
         };
         self.tasks = Tasks {
-            repository: Some(directory.clone()),
+            repository: Some(directory),
             items: Vec::new(),
             said: Some(tr("Asking…").into()),
             ..Tasks::default()
         };
         Self::ask_trackers(window, cx);
+        self.list_tasks(window, cx);
+    }
+
+    /// Ask for the list of the repository anew; what is listed stays until the answer is there.
+    pub(super) fn list_tasks(&self, window: &Window, cx: &Context<Self>) {
+        let Some(directory) = self.tasks.repository.clone() else {
+            return;
+        };
         let gh = self.gh_at(directory.clone());
         let asking = cx.background_spawn(async move { list(&gh) });
         cx.spawn_in(window, async move |this, cx| {
@@ -263,38 +271,6 @@ impl Workbench {
         .detach();
     }
 
-    /// The first press asks again, the second one does it.
-    pub(super) fn act_on_pull(
-        &mut self,
-        number: u64,
-        how: Act,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.tasks.asked != Some((number, how)) {
-            self.tasks.asked = Some((number, how));
-            cx.notify();
-            return;
-        }
-        self.tasks.asked = None;
-        let Some(directory) = self.tasks.repository.clone() else {
-            return;
-        };
-        self.tasks.said = Some(tr("Telling GitHub…").into());
-        cx.notify();
-        let gh = self.gh_at(directory);
-        let acting = cx.background_spawn(async move { act(&gh, number, how) });
-        cx.spawn_in(window, async move |this, cx| {
-            let done = acting.await;
-            let _ = this.update(cx, |this, cx| {
-                let said = done.map_or_else(|error| error, |()| tr("Done").to_owned());
-                this.tasks.said = Some(said.into());
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     /// Ask what stands against a pull request, and tell the agent of the tab where to read it.
     fn send_feedback(&mut self, number: u64, window: &Window, cx: &mut Context<Self>) {
         let Some(directory) = self.tasks.repository.clone() else {
@@ -365,6 +341,9 @@ impl Workbench {
         if let Some(open) = &self.review.open {
             return self.item_view(open, cx);
         }
+        if let Some(form) = &self.review.form {
+            return self.form_view(form, cx);
+        }
         let rows = self
             .tasks
             .items
@@ -391,6 +370,8 @@ impl Workbench {
                 self.tasks.items.len() + self.tasks.tickets.len(),
                 cx,
             ))
+            .children(self.new_buttons(cx))
+            .children(self.review.said.clone())
             .children(self.tasks.said.clone().map(|said| {
                 if self.tasks.items.is_empty() {
                     nothing(said, cx)
@@ -411,6 +392,28 @@ impl Workbench {
             .into_any_element()
     }
 
+    /// A new issue or pull request, where the list is of GitHub.
+    fn new_buttons(&self, cx: &Context<Self>) -> Option<Div> {
+        let elsewhere = |item: &Item| matches!(item.kind, Kind::MergeRequest | Kind::Review);
+        let offered = self.tasks.repository.is_some() && !self.tasks.items.iter().any(elsewhere);
+        offered.then(|| {
+            div()
+                .flex()
+                .justify_end()
+                .gap_2()
+                .child(
+                    button("new-issue", tr("New issue"), false, cx).on_click(
+                        cx.listener(|this, _, window, cx| this.new_item(false, window, cx)),
+                    ),
+                )
+                .child(
+                    button("new-pull", tr("New pull request"), false, cx).on_click(
+                        cx.listener(|this, _, window, cx| this.new_item(true, window, cx)),
+                    ),
+                )
+        })
+    }
+
     fn task_row(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {
         let button = |id: (&'static str, usize), label: &'static str| {
             div().id(id).px_2().cursor_pointer().child(label)
@@ -425,25 +428,11 @@ impl Workbench {
         };
         let pull = item.kind == Kind::Pull;
         let acts = [
-            (
-                ("task-approve", index),
-                Act::Approve,
-                tr("Approve"),
-                tr("Approve now?"),
-            ),
-            (
-                ("task-merge", index),
-                Act::Merge,
-                tr("Merge"),
-                tr("Merge now?"),
-            ),
-            (
-                ("task-auto", index),
-                Act::AutoMerge,
-                tr("Auto-merge"),
-                tr("Auto-merge now?"),
-            ),
+            (("task-approve", index), Act::Approve, tr("Approve")),
+            (("task-merge", index), Act::Merge, tr("Merge")),
+            (("task-auto", index), Act::AutoMerge, tr("Auto-merge")),
         ];
+        let acting = pull.then(|| self.shown_target(index)).flatten();
         div()
             .flex()
             .gap_3()
@@ -483,15 +472,13 @@ impl Workbench {
                     cx.listener(move |this, _, window, cx| this.send_feedback(number, window, cx)),
                 )
             }))
-            .children(
-                acts.into_iter()
-                    .filter(|_| pull)
-                    .map(|(id, how, label, again)| {
-                        let asked = self.tasks.asked == Some((number, how));
-                        button(id, if asked { again } else { label }).on_click(cx.listener(
-                            move |this, _, window, cx| this.act_on_pull(number, how, window, cx),
-                        ))
-                    }),
-            )
+            .children(acting.into_iter().flat_map(|(target, directory)| {
+                acts.map(|(id, how, label)| {
+                    let (target, directory) = (target.clone(), directory.clone());
+                    button(id, label).on_click(cx.listener(move |this, _, window, cx| {
+                        this.act_on_pull(&target, how, directory.clone(), window, cx);
+                    }))
+                })
+            }))
     }
 }

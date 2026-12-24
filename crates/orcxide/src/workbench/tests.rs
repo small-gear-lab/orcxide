@@ -11,6 +11,7 @@ use orcxide_terminal::{Running, SpawnOptions};
 
 use super::new_project::Kind;
 use super::review;
+use super::write::Field;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
 use crate::config::FontConfig;
@@ -1703,21 +1704,39 @@ fn what_stands_against_a_pull_request_is_handed_only_to_an_agent(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
-fn a_pull_request_is_merged_only_on_the_second_press(cx: &mut TestAppContext) {
+fn a_pull_request_is_merged_only_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    let merge = crate::github::items::Act::Merge;
-    view.update_in(cx, |this, window, cx| {
-        this.act_on_pull(3, merge, window, cx);
-    });
-    assert_eq!(
-        view.read_with(cx, |this, _| this.tasks.asked),
-        Some((3, merge))
-    );
-    // Without a repository nothing is told to anyone.
-    view.update_in(cx, |this, window, cx| {
-        this.act_on_pull(3, merge, window, cx);
-    });
-    assert_eq!(view.read_with(cx, |this, _| this.tasks.asked), None);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let root = stand_in(&view, "merge", MERGE_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/pull/3").expect("a pull request");
+    let ask = |cx: &mut VisualTestContext| {
+        view.update_in(cx, |this, window, cx| {
+            let merge = crate::github::items::Act::Merge;
+            this.act_on_pull(&target, merge, root.clone(), window, cx);
+        });
+        cx.run_until_parked();
+    };
+    ask(cx);
+    let said = asked(&view, cx).expect("a question");
+    assert!(said.contains("github.com/o/n #3"), "{said}");
+    let command = "gh pr merge 3 --repo github.com/o/n --squash --match-head-commit=abc123";
+    assert!(said.contains(command), "{said}");
+    // Cancel is chosen at the start, and escape cancels.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    ask(cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(asked(&view, cx), None);
+    assert!(!calls(&root).contains("pr merge"), "{}", calls(&root));
+    ask(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let calls = calls(&root);
+    assert_eq!(calls.matches("pr merge").count(), 1, "{calls}");
+    assert!(calls.contains(&command[3..]), "{calls}");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[gpui_kit::test]
@@ -2628,5 +2647,121 @@ fn an_item_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
         calls(&root),
         "issue view 1 --repo github.com/o/n --json number,title,body,state,author,labels,assignees,url,comments\n"
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const MERGE_ANSWERS: &str = r#"
+"repo view github.com/o/n --json viewerDefaultMergeMethod") printf '%s' '{"viewerDefaultMergeMethod":"SQUASH"}';;
+"pr view 3 "*) printf '%s' '{"headRefOid":"abc123"}';;
+"pr merge 3 "*) ;;
+"#;
+
+/// Type `text` into the field for `key`.
+fn type_into(view: &Entity<Workbench>, key: Field, text: &str, cx: &mut VisualTestContext) {
+    let text = text.to_owned();
+    cx.update(|window, cx| {
+        let field = view.update(cx, |this, cx| this.text_field(key, window, cx));
+        field.update(cx, |input, cx| input.set_value(text, window, cx));
+    });
+}
+
+fn typed(view: &Entity<Workbench>, key: &Field, cx: &VisualTestContext) -> String {
+    cx.read_entity(view, |this, cx| {
+        this.review.texts[key].read(cx).value().to_string()
+    })
+}
+
+fn said(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
+    cx.read_entity(view, |this, _| {
+        this.review
+            .said
+            .as_ref()
+            .map_or_default(ToString::to_string)
+    })
+}
+
+#[gpui_kit::test]
+fn a_comment_is_shown_before_it_is_sent_and_kept_when_it_is_not(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let answers = format!(
+        "{PULL_ANSWERS}\n\"pr comment 7 \"*) cat >> given; test -e allow || {{ echo refused >&2; exit 1; }};;"
+    );
+    let root = stand_in(&view, "comment", &answers, cx);
+    let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target.clone(), root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    let key = Field::Comment(target.clone());
+    // Nothing is asked about an empty comment.
+    view.update_in(cx, Workbench::ask_comment);
+    assert_eq!(asked(&view, cx), None);
+    type_into(&view, key.clone(), "--first\nsecond", cx);
+    let send = |cx: &mut VisualTestContext| {
+        view.update_in(cx, Workbench::ask_comment);
+        let said = asked(&view, cx).expect("a question");
+        assert!(said.contains("--first\nsecond"), "{said}");
+        assert!(said.contains("gh pr comment 7 --repo github.com/o/n --body-file -"));
+        cx.simulate_keystrokes("tab enter");
+        cx.run_until_parked();
+    };
+    send(cx);
+    assert!(said(&view, cx).contains("refused"), "{}", said(&view, cx));
+    assert_eq!(typed(&view, &key, cx), "--first\nsecond");
+    std::fs::write(root.join("allow"), "").expect("write");
+    send(cx);
+    assert_eq!(typed(&view, &key, cx), "");
+    let given = std::fs::read_to_string(root.join("given")).expect("given");
+    assert_eq!(given, "--first\nsecond--first\nsecond");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let answers = r#"
+"repo view --json url,defaultBranchRef") printf '%s' '{"url":"https://github.com/o/n","defaultBranchRef":{"name":"main"}}';;
+"issue create "*) cat > given; echo https://github.com/o/n/issues/8;;
+"issue view 8 "*) printf '%s' '{"title":"New","state":"OPEN","url":"https://github.com/o/n/issues/8"}';;
+"#;
+    let root = stand_in(&view, "create", answers, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.tasks.repository = Some(root.clone());
+        this.new_item(false, window, cx);
+    });
+    cx.run_until_parked();
+    let form = view.read_with(cx, |this, _| this.review.form.clone().expect("a form"));
+    assert_eq!(form.repository, "github.com/o/n");
+    // Without a title nothing is asked.
+    view.update_in(cx, Workbench::ask_create);
+    assert_eq!(asked(&view, cx), None);
+    cx.update(|window, cx| {
+        let title = view.update(cx, |this, cx| {
+            this.line_field(form.title_field(), window, cx)
+        });
+        title.update(cx, |input, cx| input.set_value("A title", window, cx));
+    });
+    type_into(&view, form.body_field(), "Words", cx);
+    view.update_in(cx, Workbench::ask_create);
+    let question = asked(&view, cx).expect("a question");
+    assert!(
+        question.contains("A title") && question.contains("Words"),
+        "{question}"
+    );
+    assert!(!calls(&root).contains("issue create"));
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(
+        calls(&root).contains("issue create --repo=github.com/o/n --title=A title --body-file -")
+    );
+    view.read_with(cx, |this, _| {
+        assert!(this.review.form.is_none());
+        assert_eq!(this.review.open.as_ref().expect("shown").target.number, 8);
+    });
+    assert_eq!(typed(&view, &form.body_field(), cx), "");
     let _ = std::fs::remove_dir_all(&root);
 }

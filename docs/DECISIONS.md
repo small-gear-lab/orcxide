@@ -427,3 +427,14 @@ Titles and texts are written by whoever can write on GitHub. Control characters 
 of text are taken out. Markdown is drawn, but no picture in it is fetched, which would tell its host who reads it, and
 only addresses of the web are opened. Not built: the timeline of events, avatars, pictures, the comments on lines
 beside the change (they are in the conversation), more than 100 of them, and marking a file as viewed.
+
+Writing: comments, replies to a thread on a line, closing and reopening (an issue as completed or not planned),
+ready and draft, approving, requesting changes, merging, and new issues and pull requests. Each is made first and asked
+about with the repository, the number, the whole text and the `gh` command that would run; Cancel is chosen at the
+start. This replaces the two presses of Approve and Merge in the list. A merge is held to the commit that was shown
+(`--match-head-commit`), with the method the repository has as its default; choosing another method is not built.
+One thing is sent at a time, and the field a text was typed in keeps it until it was sent, also over another item or
+another page, but not over closing the window. A new pull request is of the branch of the workspace; the window does
+not push it, and says when it is not pushed. Its description starts with the template of the repository, unless that
+is a link that leads out of it. Not built: editing titles, texts, labels, assignees and reviewers, reactions, resolving
+threads, closing as a duplicate, comments on a line of the change, and a pull request from a fork.
