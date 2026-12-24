@@ -354,17 +354,25 @@ colors that a program asks for by number or value stay.
 
 ## Keybindings
 
-Each shortcut of the window can be moved, or removed with an empty text. Two actions cannot have one key.
+Settings, Shortcuts lists every shortcut that can be changed, by name or key. Click the keys of one and press the new
+ones (Esc cancels); a key that another action has is refused and named. A second key can be added, and each can be
+removed, disabled or put back. The changes work at once and are written to the settings file, which can be edited too:
+a key, several of them, or an empty text for none.
 
 ```toml
 [keybindings]
 NewTab = "ctrl-alt-t"
+HistoryBack = ["ctrl-alt-left", "alt-left"]
 ShowTasks = ""
 ```
 
-The names are NewTab, ClosePane, NextTab, PreviousTab, SplitRight, SplitDown, NextPane, PreviousPane, ZoomPane,
-ToggleSidebar, ToggleBoard, JumpTo, OpenFile, StartAgent, ResumeSession, ShowActivity, ToggleChat, ShowDiff,
-SearchText, ShowFiles, OpenExternally, ShowSettings, ShowSkills, ShowTasks and Save.
+The names are OpenFile, ShowSettings, JumpTo, PreviousWorkspace, NextWorkspace, SelectWorkspace, HistoryBack,
+HistoryForward, ToggleSidebar, ToggleBoard, ShowTasks, ShowFiles, SearchText, ShowDiff, StartAgent, ResumeSession,
+ShowActivity, ShowAutomations, ShowBrowser, ShowSkills, OpenExternally, NewTab, ReopenClosedTab, NextTabSameType,
+PreviousTabSameType, NextTab, PreviousTab, PreviousRecentTab, NextTerminalTab, PreviousTerminalTab, SelectTab, Save,
+ExplorerCopyPath, ExplorerCopyRelativePath, ExplorerDelete, CopyTerminalSelection, PasteIntoTerminal, SearchTerminal,
+NextPane, PreviousPane, ZoomPane, ClosePane, SplitRight, SplitDown and ToggleChat. SelectWorkspace and SelectTab are
+written with the first digit and take the nine.
 
 ## Checkpoints
 

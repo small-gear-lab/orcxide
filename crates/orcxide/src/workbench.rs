@@ -2,7 +2,7 @@
 
 use crate::i18n::{tr, trf};
 pub use settings::{SettingsFiles, set_theme};
-pub use shortcuts::{bind_keys_with, check_keys};
+pub use shortcuts::{Keys, bind_keys_with, check_keys};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::HashMap;

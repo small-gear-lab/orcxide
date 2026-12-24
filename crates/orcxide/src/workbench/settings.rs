@@ -1,5 +1,7 @@
 //! The settings that can be changed in the window, found by typing.
 
+mod shortcuts;
+
 use crate::i18n::{Language, set_language, tr, trf};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -50,16 +52,18 @@ pub(super) enum Section {
     Appearance,
     Terminal,
     Notifications,
+    Shortcuts,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
         Self::Notifications,
+        Self::Shortcuts,
         Self::Values,
     ];
 
@@ -69,6 +73,7 @@ impl Section {
             Self::Appearance => "Appearance",
             Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
+            Self::Shortcuts => "Shortcuts",
             Self::Values => "All values",
         }
     }
@@ -79,6 +84,7 @@ impl Section {
             Self::Appearance => IconName::Palette,
             Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
+            Self::Shortcuts => IconName::Keyboard,
             Self::Values => IconName::List,
         }
     }
@@ -308,6 +314,7 @@ pub(super) struct Settings {
     custom_rows: bool,
     said: Option<SharedString>,
     section: Section,
+    shortcuts: shortcuts::Editing,
 }
 
 /// Whether the file of an administrator fixes `key`.
@@ -400,6 +407,7 @@ impl Workbench {
         self.settings.numbers.clear();
         self.settings.custom_rows = false;
         self.settings.colors = colors::Colors::opened(crate::terminal_view::scheme(cx));
+        self.settings.shortcuts.stop();
         if self.overlay == Some(Overlay::Settings) {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
@@ -530,6 +538,7 @@ impl Workbench {
             Ok(config) => {
                 self.set_terminal(config.font.clone(), config.terminal.clone(), cx);
                 set_language(config.language);
+                crate::workbench::bind_keys_with(cx, &config.keybindings);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
                 self.set_vim(config.vim, window, cx);
@@ -611,6 +620,7 @@ impl Workbench {
         let row = |id: &'static str, icon: IconName, name: &'static str| {
             div()
                 .id(id)
+                .debug_selector(move || format!("section-{name}"))
                 .flex()
                 .flex_none()
                 .items_center()
@@ -631,6 +641,7 @@ impl Workbench {
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings.section = section;
+                    this.settings.shortcuts.stop();
                     this.focus_settings(window, cx);
                     cx.notify();
                 }))
@@ -725,6 +736,9 @@ impl Workbench {
         let cards = Section::ALL.into_iter().filter_map(|section| {
             if sought.is_empty() && section != self.settings.section {
                 return None;
+            }
+            if section == Section::Shortcuts {
+                return self.shortcut_list(files, &config, &sought, cx);
             }
             let values = if section == Section::Values {
                 self.value_rows(files, &sought, cx)

@@ -4446,3 +4446,76 @@ fn keys_go_through_the_workspaces_of_the_sidebar(cx: &mut TestAppContext) {
     assert_eq!(shown(cx).as_ref(), Some(&listed[2]));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_shortcut_is_recorded_refused_disabled_and_reset_in_the_window(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-keys-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    std::fs::write(&user, "# Mine.\nautosave = true\n").expect("settings");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
+    });
+    let click = |cx: &mut VisualTestContext, selector: &'static str| {
+        let found = cx.debug_bounds(selector).expect(selector);
+        cx.simulate_click(found.center(), gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+    };
+    let read = |user: &std::path::Path| std::fs::read_to_string(user).expect("read");
+    cx.simulate_keystrokes("ctrl-,");
+    cx.run_until_parked();
+    click(cx, "section-Shortcuts");
+
+    // A key of another action is refused, and it goes on listening.
+    click(cx, "record-ShowSettings-0");
+    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        let error = workbench.shortcut_error().expect("an error");
+        assert!(error.contains("New terminal tab"), "{error}");
+        assert!(workbench.is_recording());
+    });
+    assert_eq!(shape(&view, cx), (vec![1], 0), "the key did nothing else");
+
+    // The key that is pressed is written, the comments stay, and it works at once.
+    cx.simulate_keystrokes("ctrl-alt-s");
+    cx.run_until_parked();
+    let written = read(&user);
+    assert!(
+        written.starts_with("# Mine.\nautosave = true\n"),
+        "{written}"
+    );
+    assert!(
+        written.contains("ShowSettings = \"ctrl-alt-s\""),
+        "{written}"
+    );
+    cx.simulate_keystrokes("ctrl-alt-s");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shortcut-ShowSettings").is_none());
+    cx.simulate_keystrokes("ctrl-alt-s");
+    cx.run_until_parked();
+
+    click(cx, "disable-ShowSettings");
+    assert!(read(&user).contains("ShowSettings = \"\""));
+    cx.simulate_keystrokes("ctrl-alt-s");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shortcut-ShowSettings").is_some());
+    click(cx, "reset-ShowSettings");
+    assert!(!read(&user).contains("ShowSettings"));
+
+    // Escape leaves it as it was.
+    click(cx, "record-ShowSettings-0");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| assert!(!workbench.is_recording()));
+    assert!(!read(&user).contains("ShowSettings"));
+    cx.simulate_keystrokes("ctrl-,");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shortcut-ShowSettings").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -30,11 +30,20 @@ pub use zoom::{ResetSize, ZoomIn, ZoomOut};
 
 pub const CONTEXT: &str = "Terminal";
 
+/// The keys of what a terminal does itself, unless the configuration says otherwise.
+pub const COPY_KEY: &str = "ctrl-shift-c";
+pub const PASTE_KEY: &str = "ctrl-shift-v";
+pub const SEARCH_KEY: &str = "ctrl-shift-f";
+
 // The derives that `actions!` writes are not ours to change.
 #[allow(clippy::derive_partial_eq_without_eq)]
 mod keys {
-    gpui_kit::actions!(terminal, [SendTab, SendBackTab]);
+    gpui_kit::actions!(
+        terminal,
+        [SendTab, SendBackTab, CopySelection, Paste, Search]
+    );
 }
+pub use keys::{CopySelection, Paste, Search};
 use keys::{SendBackTab, SendTab};
 
 /// Take Tab back from the focus navigation of the window.
@@ -42,6 +51,9 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("tab", SendTab, Some(CONTEXT)),
         KeyBinding::new("shift-tab", SendBackTab, Some(CONTEXT)),
+        KeyBinding::new(COPY_KEY, CopySelection, Some(CONTEXT)),
+        KeyBinding::new(PASTE_KEY, Paste, Some(CONTEXT)),
+        KeyBinding::new(SEARCH_KEY, Search, Some(CONTEXT)),
     ]);
 }
 
@@ -387,14 +399,9 @@ impl TerminalView {
         }
     }
 
-    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let pressed = event.keystroke.modifiers;
-        if pressed.control && pressed.shift && key == "f" {
-            self.open_find(window, cx);
-            cx.stop_propagation();
-            return;
-        }
         if pressed.platform || self.session.is_none() {
             return;
         }
@@ -404,23 +411,6 @@ impl TerminalView {
         if !self.preedit.is_empty() {
             cx.stop_propagation();
             return;
-        }
-        if pressed.control && pressed.shift {
-            let handled = match key {
-                "c" => {
-                    self.copy(cx);
-                    true
-                }
-                "v" => {
-                    self.paste_clipboard(cx);
-                    true
-                }
-                _ => false,
-            };
-            if handled {
-                cx.stop_propagation();
-                return;
-            }
         }
         let Some(session) = &self.session else { return };
         if pressed.shift && !pressed.control && !pressed.alt && !session.alternate_screen() {
@@ -875,6 +865,18 @@ impl Render for TerminalView {
             .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom_by(Some(1.0), cx)))
             .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom_by(Some(-1.0), cx)))
             .on_action(cx.listener(|this, _: &ResetSize, _, cx| this.zoom_by(None, cx)))
+            .on_action(cx.listener(|this, _: &Search, window, cx| this.open_find(window, cx)))
+            .on_action(cx.listener(|this, _: &CopySelection, _, cx| {
+                // While a text is composed, the keys are the input method's.
+                if this.preedit.is_empty() {
+                    this.copy(cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &Paste, _, cx| {
+                if this.preedit.is_empty() {
+                    this.paste_clipboard(cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
             .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
             .children(self.error.clone())

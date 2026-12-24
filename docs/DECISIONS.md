@@ -732,3 +732,14 @@ right before still is.
 
 Missing: tabs of the built-in browser are not stepped through by these keys; moving a tab by keys and focusing the list
 of workspaces have no action yet.
+
+## Changing shortcuts in the window (#346)
+
+The list, its groups, names, filters and buttons are Orca's. The settings file keeps orcxide's own names of the actions,
+so that files written before still work; a value is one key or a list. The window refuses a key that another action has
+where both can be pressed (the same place, or one of them everywhere in the window), and writes nothing then. While a
+key is recorded, the press reaches nothing else. A change binds all shortcuts again at once. Copy, paste and search of
+a terminal and the keys of the file explorer for paths and deleting can be changed too; the keys of lists, menus and
+fields cannot.
+
+Missing: double presses of a modifier, and the actions of Orca that orcxide does not have.

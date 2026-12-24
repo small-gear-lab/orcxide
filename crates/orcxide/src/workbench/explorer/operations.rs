@@ -21,9 +21,10 @@ use super::{Row, Workbench};
 use crate::i18n::{tr, trf};
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
 use crate::workbench::removal::file_name;
+use crate::workbench::shortcuts;
 use crate::workbench::side::Side;
 
-pub(super) const CONTEXT: &str = "Explorer";
+pub(in crate::workbench) const CONTEXT: &str = "Explorer";
 const MENU: &str = "ExplorerMenu";
 
 /// How many files of a directory that is deleted are counted.
@@ -61,12 +62,13 @@ mod keys {
     );
     gpui_kit::actions!(explorer_menu, [MenuUp, MenuDown, MenuChoose, MenuDismiss]);
 }
+pub(in crate::workbench) use keys::{CopyPath, CopyRelativePath, DeleteChosen};
 use keys::{
-    CopyPath, CopyRelativePath, DeleteChosen, Down, Fold, Leave, MenuChoose, MenuDismiss, MenuDown,
-    MenuUp, Open, RenameChosen, ShowMenu, Unfold, Up,
+    Down, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, Open, RenameChosen, ShowMenu,
+    Unfold, Up,
 };
 
-/// The keys of Orca, and those of a list and a menu.
+/// The keys of a list and a menu. Those that can be changed are with the other shortcuts.
 pub(in crate::workbench) fn bind_keys(cx: &mut App) {
     let list = Some(CONTEXT);
     let menu = Some(MENU);
@@ -77,9 +79,6 @@ pub(in crate::workbench) fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", Unfold, list),
         KeyBinding::new("space", Open, list),
         KeyBinding::new("enter", RenameChosen, list),
-        KeyBinding::new("delete", DeleteChosen, list),
-        KeyBinding::new("alt-shift-c", CopyPath, list),
-        KeyBinding::new("ctrl-alt-shift-c", CopyRelativePath, list),
         KeyBinding::new("shift-f10", ShowMenu, list),
         KeyBinding::new("menu", ShowMenu, list),
         KeyBinding::new("escape", Leave, list),
@@ -115,13 +114,13 @@ impl Item {
         }
     }
 
-    const fn key(self) -> &'static str {
+    fn key(self, cx: &App) -> String {
         match self {
-            Self::CopyPath => "Alt+Shift+C",
-            Self::CopyRelativePath => "Ctrl+Alt+Shift+C",
-            Self::Rename => "Enter",
-            Self::Delete => "Del",
-            _ => "",
+            Self::CopyPath => shortcuts::hint(&CopyPath, cx),
+            Self::CopyRelativePath => shortcuts::hint(&CopyRelativePath, cx),
+            Self::Rename => "Enter".to_owned(),
+            Self::Delete => shortcuts::hint(&DeleteChosen, cx),
+            _ => String::new(),
         }
     }
 }
@@ -755,7 +754,7 @@ impl Workbench {
                         .when(item == Item::Delete, |label| label.text_color(theme.danger))
                         .child(item.label()),
                 )
-                .child(div().text_color(theme.muted_foreground).child(item.key()))
+                .child(div().text_color(theme.muted_foreground).child(item.key(cx)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.choose_item(index, window, cx);

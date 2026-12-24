@@ -31,7 +31,7 @@ pub struct Config {
     /// Show diffs in two columns, the old file at the left.
     pub side_by_side_diff: bool,
     /// By action: the keys in place of the usual ones; an empty text for none.
-    pub keybindings: BTreeMap<String, String>,
+    pub keybindings: BTreeMap<String, crate::workbench::Keys>,
     pub theme: ThemeChoice,
     pub language: Language,
     pub network: NetworkConfig,

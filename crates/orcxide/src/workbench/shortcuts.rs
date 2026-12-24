@@ -1,36 +1,102 @@
-// The actions that switch between tabs and workspaces, their default keys on Linux, and that a new default gives way
-// to a key the user chose follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+// The names and the order of the actions, their default keys on Linux, and that a new default gives way to a key the
+// user chose follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/shared/keybindings/definitions-core-1.ts
 //   src/shared/keybindings/definitions-core-2.ts
+//   src/shared/keybindings/definitions-core-3.ts
 //   src/shared/keybindings/definitions-core-4.ts
 //   src/shared/keybindings/definitions-support.ts
 //   src/shared/keybindings/effective.ts
+//   src/shared/keybindings/formatting.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The shortcuts of the window: what they are unless the configuration says otherwise.
 
-use crate::i18n::trf;
-use std::collections::{BTreeMap, BTreeSet};
+use std::any::TypeId;
+use std::collections::BTreeMap;
 
 use gpui_kit::*;
+use serde::{Deserialize, Serialize};
 
+use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
 use super::{CONTEXT, file_view};
+use crate::i18n::trf;
+use crate::terminal_view;
+
+/// The keys that the configuration gives an action: one or several, and an empty text for none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Written", into = "Written")]
+pub struct Keys(pub Vec<String>);
+
+/// [`Keys`] as they are in the file.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Written {
+    One(String),
+    Several(Vec<String>),
+}
+
+impl From<Written> for Keys {
+    fn from(written: Written) -> Self {
+        let mut keys = match written {
+            Written::One(key) => vec![key],
+            Written::Several(keys) => keys,
+        };
+        keys.retain(|key| !key.is_empty());
+        Self(keys)
+    }
+}
+
+impl From<Keys> for Written {
+    fn from(Keys(mut keys): Keys) -> Self {
+        match keys.len() {
+            0 => Self::One(String::new()),
+            1 => Self::One(keys.remove(0)),
+            _ => Self::Several(keys),
+        }
+    }
+}
+
+/// An action that can be bound.
+pub(super) struct Shortcut {
+    /// Its name in the configuration.
+    pub(super) name: &'static str,
+    pub(super) title: &'static str,
+    pub(super) group: &'static str,
+    context: &'static str,
+    usual: &'static [&'static str],
+}
 
 /// One binding for each key of an action.
 macro_rules! shortcuts {
-    ($($action:ident, $context:expr, [$($key:literal),*];)+) => {
-        /// The names of what can be bound, with the keys each has unless told otherwise.
-        const DEFAULTS: &[(&str, &[&str])] = &[$((stringify!($action), &[$($key),*])),+];
+    ($($group:literal {$($action:ident, $title:literal, $context:expr, [$($key:expr),*];)+})+) => {
+        /// What can be bound, in the order of the list, with the keys each has unless told otherwise.
+        pub(super) const SHORTCUTS: &[Shortcut] = &[$($(Shortcut {
+            name: stringify!($action),
+            title: $title,
+            group: $group,
+            context: $context,
+            usual: &[$($key),*],
+        }),+),+];
 
         fn binding(name: &str, key: &str, cx: &App) -> Option<KeyBinding> {
-            $(
+            $($(
                 if name == stringify!($action) {
                     use shortcut_names::$action;
                     return load(key, Box::new(<$action>::default()), $context, cx);
                 }
-            )+
+            )+)+
             None
+        }
+
+        /// The types of the actions whose keys are bound here.
+        fn bound_here() -> Vec<TypeId> {
+            $($(use shortcut_names::$action;)+)+
+            vec![
+                $($(TypeId::of::<$action>(),)+)+
+                TypeId::of::<PreviousRecentBack>(),
+                TypeId::of::<DismissSwitcher>(),
+            ]
         }
     };
 }
@@ -41,7 +107,7 @@ fn load(key: &str, action: Box<dyn Action>, context: &str, cx: &App) -> Option<K
 }
 
 /// The actions whose key names the first of a row of nine: the digits 1 to 9 all go with its modifiers.
-const DIGITS: [&str; 2] = ["SelectWorkspace", "SelectTab"];
+pub(super) const DIGITS: [&str; 2] = ["SelectWorkspace", "SelectTab"];
 
 /// The default keys that came later than the others. One of them that the user gave to another action stays with
 /// that one, so that a file that was right before still is.
@@ -117,135 +183,313 @@ mod shortcut_names {
         SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
     };
     pub(super) use super::file_view::Save;
+    pub(super) use super::operations::{
+        CopyPath as ExplorerCopyPath, CopyRelativePath as ExplorerCopyRelativePath,
+        DeleteChosen as ExplorerDelete,
+    };
+    pub(super) use super::terminal_view::{
+        CopySelection as CopyTerminalSelection, Paste as PasteIntoTerminal,
+        Search as SearchTerminal,
+    };
     pub(super) use crate::terminal_view::{ResetSize, ZoomIn, ZoomOut};
 }
 
 shortcuts! {
-    NewTab, CONTEXT, ["ctrl-shift-t"];
-    ReopenClosedTab, CONTEXT, ["ctrl-shift-r"];
-    ClosePane, CONTEXT, ["ctrl-shift-w"];
-    // With Shift, some keyboards report the character above the bracket.
-    NextTab, CONTEXT, ["ctrl-shift-]", "ctrl-}"];
-    PreviousTab, CONTEXT, ["ctrl-shift-[", "ctrl-{"];
-    NextTabSameType, CONTEXT, ["ctrl-alt-]"];
-    PreviousTabSameType, CONTEXT, ["ctrl-alt-["];
-    PreviousRecentTab, CONTEXT, ["ctrl-tab"];
-    NextTerminalTab, CONTEXT, ["ctrl-pagedown"];
-    PreviousTerminalTab, CONTEXT, ["ctrl-pageup"];
-    SelectTab, CONTEXT, ["alt-1"];
-    PreviousWorkspace, CONTEXT, ["ctrl-shift-up"];
-    NextWorkspace, CONTEXT, ["ctrl-shift-down"];
-    SelectWorkspace, CONTEXT, ["ctrl-1"];
-    HistoryBack, CONTEXT, ["ctrl-alt--", "ctrl-alt-left"];
-    HistoryForward, CONTEXT, ["ctrl-alt-=", "ctrl-alt-right"];
-    SplitRight, CONTEXT, ["ctrl-shift-d"];
-    SplitDown, CONTEXT, ["alt-shift-d"];
-    NextPane, CONTEXT, ["ctrl-]"];
-    PreviousPane, CONTEXT, ["ctrl-["];
-    ZoomPane, CONTEXT, ["ctrl-shift-enter"];
-    ToggleSidebar, CONTEXT, ["ctrl-shift-b"];
-    ToggleBoard, CONTEXT, ["ctrl-shift-o"];
-    JumpTo, CONTEXT, ["ctrl-shift-k"];
-    OpenFile, CONTEXT, ["ctrl-shift-p"];
-    StartAgent, CONTEXT, ["ctrl-shift-a"];
-    ResumeSession, CONTEXT, ["ctrl-shift-h"];
-    ShowActivity, CONTEXT, ["ctrl-shift-j"];
-    ToggleChat, CONTEXT, ["ctrl-shift-m"];
-    ShowDiff, CONTEXT, ["ctrl-shift-g"];
-    SearchText, CONTEXT, ["ctrl-shift-s"];
-    ShowFiles, CONTEXT, ["ctrl-shift-e"];
-    OpenExternally, CONTEXT, ["ctrl-shift-x"];
-    ShowAutomations, CONTEXT, ["ctrl-shift-n"];
-    ShowBrowser, CONTEXT, ["ctrl-shift-y"];
-    ShowSkills, CONTEXT, ["ctrl-shift-l"];
-    ShowSettings, CONTEXT, ["ctrl-,"];
-    ShowTasks, CONTEXT, ["ctrl-shift-u"];
-    // The size of the text of one terminal.
-    ZoomIn, crate::terminal_view::CONTEXT, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
-    ZoomOut, crate::terminal_view::CONTEXT, ["ctrl--"];
-    ResetSize, crate::terminal_view::CONTEXT, ["ctrl-0"];
-    // Only there: a terminal must get its Ctrl+S.
-    Save, file_view::CONTEXT, ["ctrl-s"];
+    "Global" {
+        OpenFile, "Go to File", CONTEXT, ["ctrl-shift-p"];
+        ShowSettings, "Open Settings", CONTEXT, ["ctrl-,"];
+        JumpTo, "Search everything", CONTEXT, ["ctrl-shift-k"];
+        PreviousWorkspace, "Previous worktree", CONTEXT, ["ctrl-shift-up"];
+        NextWorkspace, "Next worktree", CONTEXT, ["ctrl-shift-down"];
+        SelectWorkspace, "Select Workspace 1–9", CONTEXT, ["ctrl-1"];
+        HistoryBack, "Worktree history back", CONTEXT, ["ctrl-alt--", "ctrl-alt-left"];
+        HistoryForward, "Worktree history forward", CONTEXT, ["ctrl-alt-=", "ctrl-alt-right"];
+        ToggleSidebar, "Toggle Sidebar", CONTEXT, ["ctrl-shift-b"];
+        ToggleBoard, "Toggle Workspace Board", CONTEXT, ["ctrl-shift-o"];
+        ShowTasks, "Open Tasks", CONTEXT, ["ctrl-shift-u"];
+        ShowFiles, "Show Explorer", CONTEXT, ["ctrl-shift-e"];
+        SearchText, "Show Search", CONTEXT, ["ctrl-shift-s"];
+        ShowDiff, "Show Source Control", CONTEXT, ["ctrl-shift-g"];
+        StartAgent, "Start an agent", CONTEXT, ["ctrl-shift-a"];
+        ResumeSession, "Resume a session", CONTEXT, ["ctrl-shift-h"];
+        ShowActivity, "Show activity", CONTEXT, ["ctrl-shift-j"];
+        ShowAutomations, "Open Automations", CONTEXT, ["ctrl-shift-n"];
+        ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-y"];
+        ShowSkills, "Open Skills", CONTEXT, ["ctrl-shift-l"];
+        OpenExternally, "Open in external editor", CONTEXT, ["ctrl-shift-x"];
+    }
+    "Tabs" {
+        NewTab, "New terminal tab", CONTEXT, ["ctrl-shift-t"];
+        ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-r"];
+    }
+    "Tab Navigation" {
+        NextTabSameType, "Next tab (same type)", CONTEXT, ["ctrl-alt-]"];
+        PreviousTabSameType, "Previous tab (same type)", CONTEXT, ["ctrl-alt-["];
+        // With Shift, some keyboards report the character above the bracket.
+        NextTab, "Next tab (all types)", CONTEXT, ["ctrl-shift-]", "ctrl-}"];
+        PreviousTab, "Previous tab (all types)", CONTEXT, ["ctrl-shift-[", "ctrl-{"];
+        PreviousRecentTab, "Previous recent tab", CONTEXT, ["ctrl-tab"];
+        NextTerminalTab, "Next terminal tab", CONTEXT, ["ctrl-pagedown"];
+        PreviousTerminalTab, "Previous terminal tab", CONTEXT, ["ctrl-pageup"];
+        SelectTab, "Select tab 1–9", CONTEXT, ["alt-1"];
+    }
+    "Editors" {
+        // Only there: a terminal must get its Ctrl+S.
+        Save, "Save File", file_view::CONTEXT, ["ctrl-s"];
+    }
+    "File Explorer" {
+        ExplorerCopyPath, "Copy file path", operations::CONTEXT, ["alt-shift-c"];
+        ExplorerCopyRelativePath, "Copy relative file path", operations::CONTEXT, ["ctrl-alt-shift-c"];
+        ExplorerDelete, "Delete file", operations::CONTEXT, ["delete"];
+    }
+    "Terminal Panes" {
+        CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEY];
+        PasteIntoTerminal, "Paste into terminal", terminal_view::CONTEXT, [terminal_view::PASTE_KEY];
+        SearchTerminal, "Search active pane", terminal_view::CONTEXT, [terminal_view::SEARCH_KEY];
+        NextPane, "Focus next pane", CONTEXT, ["ctrl-]"];
+        PreviousPane, "Focus previous pane", CONTEXT, ["ctrl-["];
+        ZoomPane, "Expand / collapse pane", CONTEXT, ["ctrl-shift-enter"];
+        ClosePane, "Close active pane", CONTEXT, ["ctrl-shift-w"];
+        SplitRight, "Split terminal right", CONTEXT, ["ctrl-shift-d"];
+        SplitDown, "Split terminal down", CONTEXT, ["alt-shift-d"];
+        // The size of the text of one terminal.
+        ZoomIn, "Zoom In", terminal_view::CONTEXT, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
+        ZoomOut, "Zoom Out", terminal_view::CONTEXT, ["ctrl--"];
+        ResetSize, "Reset Size", terminal_view::CONTEXT, ["ctrl-0"];
+    }
+    "Chat" {
+        ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-m"];
+    }
 }
 
-/// The keys of every action: those of `chosen` in place of the usual ones, none for an empty text.
-fn effective(chosen: &BTreeMap<String, String>) -> Vec<(&str, &str)> {
-    let given: BTreeSet<Vec<String>> = chosen
+/// The keys of every action: those of `chosen` in place of the usual ones.
+fn effective(chosen: &BTreeMap<String, Keys>) -> Vec<(&'static str, &str)> {
+    SHORTCUTS
         .iter()
-        .filter(|(_, key)| !key.is_empty())
-        .flat_map(|(name, key)| strokes(name, key))
-        .collect();
-    DEFAULTS
-        .iter()
-        .flat_map(|&(name, usual)| match chosen.get(name) {
-            Some(key) if key.is_empty() => Vec::new(),
-            Some(key) => vec![(name, key.as_str())],
-            None => usual
-                .iter()
-                .filter(|key| {
-                    !YIELDING.contains(&name)
-                        || !strokes(name, key).iter().any(|k| given.contains(k))
-                })
-                .map(|&key| (name, key))
-                .collect(),
+        .flat_map(|shortcut| {
+            keys_of(shortcut.name, chosen)
+                .into_iter()
+                .map(|key| (shortcut.name, key))
         })
         .collect()
 }
 
+fn shortcut(name: &str) -> Option<&'static Shortcut> {
+    SHORTCUTS.iter().find(|shortcut| shortcut.name == name)
+}
+
+/// The keys of an action. A newer default that `chosen` gives to another action is not one of them.
+pub(super) fn keys_of<'a>(name: &str, chosen: &'a BTreeMap<String, Keys>) -> Vec<&'a str> {
+    if let Some(keys) = chosen.get(name) {
+        return keys.0.iter().map(String::as_str).collect();
+    }
+    let usual = shortcut(name).map_or_default(|shortcut| shortcut.usual);
+    let free = |key: &&str| !YIELDING.contains(&name) || holder(name, key, chosen).is_none();
+    usual.iter().copied().filter(free).collect()
+}
+
+/// The keys of an action as they are unless told otherwise.
+pub(super) fn usual(name: &str) -> &'static [&'static str] {
+    shortcut(name).map_or_default(|shortcut| shortcut.usual)
+}
+
+/// Whether the keys of two actions can be pressed at the same place: the window's work everywhere in it.
+fn meet(one: &str, other: &str) -> bool {
+    let context = |name| shortcut(name).map(|shortcut| shortcut.context);
+    let (one_context, other_context) = (context(one), context(other));
+    // The two rows of digits may have the same modifiers: the workspaces are taken then.
+    !(DIGITS.contains(&one) && DIGITS.contains(&other))
+        && (one_context == other_context
+            || one_context == Some(CONTEXT)
+            || other_context == Some(CONTEXT))
+}
+
+/// The action that `chosen` gives `key` to, or a part of it, where `name` would take it.
+fn holder(name: &str, key: &str, chosen: &BTreeMap<String, Keys>) -> Option<&'static str> {
+    let wanted = strokes(name, key);
+    SHORTCUTS
+        .iter()
+        .map(|shortcut| shortcut.name)
+        .find(|other| {
+            *other != name
+                && meet(name, other)
+                && chosen.get(*other).is_some_and(|keys| {
+                    let mut taken = keys.0.iter().flat_map(|key| strokes(other, key));
+                    taken.any(|taken| wanted.contains(&taken))
+                })
+        })
+}
+
+/// The other action that has `key` of `name` now, by choice or as usual.
+pub(super) fn taken_by(
+    name: &str,
+    key: &str,
+    chosen: &BTreeMap<String, Keys>,
+) -> Option<&'static str> {
+    let wanted = strokes(name, key);
+    effective(chosen)
+        .into_iter()
+        .find(|&(other, taken)| {
+            other != name
+                && meet(name, other)
+                && strokes(other, taken).iter().any(|k| wanted.contains(k))
+        })
+        .map(|(other, _)| other)
+}
+
+/// The action that took a default key of `name`, so that it is not bound.
+pub(super) fn yielded_to(
+    name: &str,
+    chosen: &BTreeMap<String, Keys>,
+) -> Option<(&'static str, &'static str)> {
+    if chosen.contains_key(name) || !YIELDING.contains(&name) {
+        return None;
+    }
+    let lost = |key: &&'static str| Some((*key, holder(name, key, chosen)?));
+    usual(name).iter().find_map(lost)
+}
+
+/// Whether `key`, a single stroke, can be given to the action.
+pub(super) fn check_key(name: &str, key: &str) -> Result<(), Refused> {
+    let stroke =
+        Keystroke::parse_with_os(key, OperatingSystem::Linux).map_err(|_| Refused::NotAKey)?;
+    let held = stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform;
+    let function = stroke.key.len() > 1
+        && stroke.key.starts_with('f')
+        && stroke.key[1..].chars().all(|c| c.is_ascii_digit());
+    // Keys that type nothing of their own may stand alone where they do not reach a terminal or a field.
+    let bare = (name == "ExplorerDelete" && matches!(stroke.key.as_str(), "delete" | "backspace"))
+        || (stroke.modifiers.shift && stroke.key == "insert");
+    if !held && !function && !bare {
+        return Err(Refused::NeedsModifier);
+    }
+    if DIGITS.contains(&name) && !matches!(stroke.key.as_bytes(), [b'1'..=b'9']) {
+        return Err(Refused::NeedsDigit);
+    }
+    Ok(())
+}
+
+/// Why a key is not one of an action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Refused {
+    NotAKey,
+    NeedsModifier,
+    NeedsDigit,
+}
+
 /// What is wrong with the shortcuts that are chosen, if anything.
-pub fn check_keys(chosen: &BTreeMap<String, String>) -> Result<(), String> {
+pub fn check_keys(chosen: &BTreeMap<String, Keys>) -> Result<(), String> {
     for (name, keys) in chosen {
-        if !DEFAULTS.iter().any(|(known, _)| known == name) {
+        if shortcut(name).is_none() {
             return Err(trf(
                 "keybindings: there is no action {}",
                 &[&format!("{name:?}")],
             ));
         }
-        for (at, key) in keys.split_whitespace().enumerate() {
-            let stroke = Keystroke::parse_with_os(key, OperatingSystem::Linux).map_err(|_| {
-                trf(
-                    "keybindings.{}: {} is not a key",
-                    &[name, &format!("{key:?}")],
-                )
-            })?;
-            let held =
-                stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform;
-            let function = stroke.key.len() > 1 && stroke.key.starts_with('f');
-            // A key that types would be taken from the terminal.
-            if at == 0 && !held && !function {
-                return Err(trf(
-                    "keybindings.{}: {} needs Ctrl, Alt or Super, as it would be typed otherwise",
-                    &[name, &format!("{key:?}")],
-                ));
+        for key in &keys.0 {
+            // Of several strokes in a row, the first is the one that would be typed.
+            for (at, stroke) in key.split_whitespace().enumerate() {
+                let problem = match check_key(name, stroke) {
+                    Err(Refused::NotAKey) => "keybindings.{}: {} is not a key",
+                    Err(Refused::NeedsModifier) if at == 0 => {
+                        "keybindings.{}: {} needs Ctrl, Alt or Super, as it would be typed otherwise"
+                    }
+                    Err(Refused::NeedsDigit) => "keybindings.{}: {} needs a number key from 1 to 9",
+                    _ => continue,
+                };
+                return Err(trf(problem, &[name, &format!("{stroke:?}")]));
             }
         }
-        let digit = |key: &str| key.ends_with(|c: char| ('1'..='9').contains(&c));
-        if DIGITS.contains(&name.as_str()) && !keys.is_empty() && !digit(keys) {
-            return Err(trf(
-                "keybindings.{}: {} needs a number key from 1 to 9",
-                &[name, &format!("{keys:?}")],
-            ));
-        }
     }
-    let mut taken = BTreeMap::new();
+    let mut taken: Vec<(Vec<String>, &str)> = Vec::new();
     for (name, key) in effective(chosen) {
         for strokes in strokes(name, key) {
-            // The two rows of digits may have the same modifiers: the workspaces are taken then.
-            if let Some(other) = taken.insert(strokes, name)
-                && !(DIGITS.contains(&name) && DIGITS.contains(&other))
+            if taken
+                .iter()
+                .any(|(other, holder)| *other == strokes && meet(name, holder))
             {
                 return Err(trf(
                     "keybindings: {} is bound twice, once to {}",
                     &[&format!("{key:?}"), name],
                 ));
             }
+            taken.push((strokes, name));
         }
     }
     Ok(())
 }
 
-/// Bind the shortcuts of the window. `chosen` has been checked with [`check_keys`].
-pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, String>) {
+/// The keys of a binding as they are on the caps of a keyboard.
+pub(super) fn caps(name: &str, key: &str) -> Vec<String> {
+    let strokes = key
+        .split_whitespace()
+        .filter_map(|k| Keystroke::parse_with_os(k, OperatingSystem::Linux).ok());
+    let mut caps = Vec::new();
+    for stroke in strokes {
+        let held = stroke.modifiers;
+        for (on, cap) in [
+            (held.platform, "Super"),
+            (held.control, "Ctrl"),
+            (held.alt, "Alt"),
+            (held.shift, "\u{21e7}"),
+        ] {
+            if on {
+                caps.push(cap.to_owned());
+            }
+        }
+        caps.push(match stroke.key.as_str() {
+            "left" => "\u{2190}".to_owned(),
+            "right" => "\u{2192}".to_owned(),
+            "up" => "\u{2191}".to_owned(),
+            "down" => "\u{2193}".to_owned(),
+            "pageup" => "PageUp".to_owned(),
+            "pagedown" => "PageDown".to_owned(),
+            "escape" => "Esc".to_owned(),
+            "-" => "-".to_owned(),
+            "1" if DIGITS.contains(&name) => "1–9".to_owned(),
+            key => {
+                let mut letters = key.chars();
+                let first = letters.next().map(|c| c.to_ascii_uppercase());
+                first.into_iter().chain(letters).collect()
+            }
+        });
+    }
+    caps
+}
+
+/// A binding in one text, as `Ctrl+⇧+T`.
+pub(super) fn formatted(name: &str, key: &str) -> String {
+    caps(name, key).join("+")
+}
+
+/// The key that `action` is bound to now, as a text; empty when it has none.
+pub(super) fn hint(action: &dyn Action, cx: &App) -> String {
+    let keymap = cx.key_bindings();
+    let keymap = keymap.borrow();
+    let binding = keymap.bindings_for_action(action).next();
+    binding.map_or_else(String::new, |binding| {
+        let strokes: Vec<String> = binding
+            .keystrokes()
+            .iter()
+            .map(|stroke| stroke.inner().unparse(OperatingSystem::Linux))
+            .collect();
+        formatted("", &strokes.join(" "))
+    })
+}
+
+/// Bind the shortcuts of the window, in place of those that were bound before. `chosen` has been checked with
+/// [`check_keys`].
+pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>) {
+    let ours = bound_here();
+    let kept: Vec<KeyBinding> = cx
+        .key_bindings()
+        .borrow()
+        .bindings()
+        .filter(|binding| !ours.contains(&binding.action().as_any().type_id()))
+        .cloned()
+        .collect();
+    cx.clear_key_bindings();
+    cx.bind_keys(kept);
     let keys = effective(chosen);
     let mut bound: Vec<KeyBinding> = Vec::new();
     // What is bound later wins: the workspaces over the tabs, when both have the same digits.
@@ -271,18 +515,21 @@ pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, String>) {
     cx.bind_keys(bound);
     super::browser::bind_keys(cx);
     super::confirm::bind_keys(cx);
-    super::explorer::operations::bind_keys(cx);
+    operations::bind_keys(cx);
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{DEFAULTS, bindings, check_keys, effective};
+    use super::{Keys, SHORTCUTS, bindings, caps, check_keys, effective};
 
-    fn chosen(list: &[(&str, &str)]) -> BTreeMap<String, String> {
+    fn chosen(list: &[(&str, &str)]) -> BTreeMap<String, Keys> {
         list.iter()
-            .map(|&(name, key)| (name.to_owned(), key.to_owned()))
+            .map(|&(name, key)| {
+                let keys = Some(key.to_owned()).filter(|key| !key.is_empty());
+                (name.to_owned(), Keys(keys.into_iter().collect()))
+            })
             .collect()
     }
 
@@ -327,11 +574,33 @@ mod tests {
     #[gpui_kit::test]
     fn every_name_has_its_action(cx: &gpui_kit::TestAppContext) {
         cx.update(|cx| {
-            for &(name, usual) in DEFAULTS {
-                for key in usual {
+            for shortcut in SHORTCUTS {
+                for key in shortcut.usual {
+                    let name = shortcut.name;
                     assert!(!bindings(name, key, cx).is_empty(), "{name} {key}");
                 }
             }
         });
+    }
+
+    #[test]
+    fn several_keys_are_read_from_the_file_and_shown_as_caps() {
+        let read: BTreeMap<String, Keys> = toml::from_str(
+            "NewTab = [\"ctrl-alt-t\", \"ctrl-alt-n\"]\nShowTasks = \"\"\nSelectTab = \"ctrl-1\"",
+        )
+        .expect("read");
+        assert_eq!(read["NewTab"].0, ["ctrl-alt-t", "ctrl-alt-n"]);
+        assert_eq!(read["ShowTasks"].0, Vec::<String>::new());
+        assert_eq!(check_keys(&read), Ok(()));
+        assert_eq!(caps("NewTab", "ctrl-shift-]"), ["Ctrl", "\u{21e7}", "]"]);
+        assert_eq!(caps("SelectTab", "alt-1"), ["Alt", "1–9"]);
+        assert_eq!(
+            caps("HistoryBack", "ctrl-alt-left"),
+            ["Ctrl", "Alt", "\u{2190}"]
+        );
+        // A key of the list of files does not meet one of the terminal, but one of the window meets both.
+        let apart = chosen(&[("ExplorerCopyPath", "ctrl-shift-c")]);
+        assert_eq!(check_keys(&apart), Ok(()));
+        assert!(check_keys(&chosen(&[("ExplorerCopyPath", "ctrl-shift-t")])).is_err());
     }
 }
