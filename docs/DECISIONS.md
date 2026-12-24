@@ -273,6 +273,11 @@ GPUI has no web view. The browser view (`Ctrl+Shift+Y`) shows pictures of the pa
 hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
 what is done, or with Reload. Profiles are directories of the browser, chosen with `[browser] profile`.
 
+The page is given the size of the room of the view, so that nothing of the picture has to be scrolled by the window:
+the wheel is the page's. What is asked while the browser works waits in order, and turns of the wheel that wait are
+one turn (#312). Orca streams the frames of a page (`Page.startScreencast`); taking one picture after each input is
+less, but needs no connection that is held open.
+
 ## Computer use on other desktops (#249)
 
 Where the compositor is not sway or Hyprland, `orcxide computer` goes through `xdg-desktop-portal`: the Screenshot

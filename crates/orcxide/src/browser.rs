@@ -332,6 +332,15 @@ impl Session {
         self.settle()
     }
 
+    /// Turn the wheel over a point of the page: down and to the right for positive amounts.
+    pub fn scroll(&mut self, x: f32, y: f32, right: f32, down: f32) -> Result<(), String> {
+        self.call(
+            "Input.dispatchMouseEvent",
+            &json!({ "type": "mouseWheel", "x": x, "y": y, "deltaX": right, "deltaY": down }),
+        )
+        .map(drop)
+    }
+
     /// Type where the page has the keyboard, then press Enter.
     pub fn enter(&mut self, text: &str) -> Result<(), String> {
         self.call("Input.insertText", &json!({ "text": text }))?;

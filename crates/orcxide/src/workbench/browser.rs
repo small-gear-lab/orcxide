@@ -2,6 +2,7 @@
 //! the page; in picking, it hands the element there to the agent of the workspace.
 
 use std::cell::Cell;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -16,19 +17,25 @@ use crate::config::Config;
 use crate::i18n::tr;
 use crate::pages;
 
-/// The size the page is given.
+/// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
+
+/// How far a notch of a wheel scrolls, per line that it says.
+const LINE: Pixels = px(40.);
 
 #[derive(Default)]
 pub(super) struct Browser {
     fields: Option<Fields>,
-    picture: Option<PathBuf>,
+    /// The picture of the page, and the size it was taken at.
+    picture: Option<(PathBuf, (u32, u32))>,
+    /// What is asked of the page and not done yet, in order.
+    waiting: VecDeque<Ask>,
     place: Place,
     picking: bool,
     busy: bool,
     said: Option<SharedString>,
-    /// Where the picture is on the screen, as drawn last.
-    origin: Rc<Cell<Point<Pixels>>>,
+    /// Where the page is on the screen, as drawn last: the picture is at its top left.
+    area: Rc<Cell<Bounds<Pixels>>>,
 }
 
 struct Fields {
@@ -38,47 +45,79 @@ struct Fields {
 }
 
 /// What is asked of the page.
+#[derive(Debug, PartialEq)]
 enum Ask {
     Open(String),
     Look,
     Back,
     Forward,
     Press(f32, f32),
+    Scroll { at: (f32, f32), by: (f32, f32) },
     Enter(String),
     Pick(f32, f32),
+}
+
+/// Put `what` after what waits. The turns of a wheel that wait are one turn, where the last of them was.
+fn queue(waiting: &mut VecDeque<Ask>, what: Ask) {
+    match (waiting.back_mut(), what) {
+        (
+            Some(Ask::Scroll { at, by }),
+            Ask::Scroll {
+                at: newer,
+                by: more,
+            },
+        ) => {
+            *at = newer;
+            *by = (by.0 + more.0, by.1 + more.1);
+        }
+        (_, what) => waiting.push_back(what),
+    }
 }
 
 /// What the page is after something was asked of it.
 struct Shown {
     picked: Option<String>,
     picture: PathBuf,
+    size: (u32, u32),
     place: Place,
 }
 
-/// Do what is asked, and give what was picked and a picture of the page after it.
+/// Do what is asked, in order, and give what was picked and a picture of the page after it.
 fn ask(
-    ask: Ask,
+    asked: Vec<Ask>,
+    size: (u32, u32),
     profile: &std::path::Path,
     program: Option<&str>,
     into: &std::path::Path,
 ) -> Result<Shown, String> {
-    let mut page: Session = if matches!(ask, Ask::Open(_)) {
+    let mut page: Session = if asked.iter().any(|ask| matches!(ask, Ask::Open(_))) {
         session(profile, program)?
     } else {
         let mut page = Session::connect(profile)?;
         page.attach()?;
         page
     };
-    page.resize(PAGE.0, PAGE.1)?;
+    page.resize(size.0, size.1)?;
     let mut picked = None;
-    match ask {
-        Ask::Open(url) => page.navigate(&url)?,
-        Ask::Look => {}
-        Ask::Back => page.go(-1)?,
-        Ask::Forward => page.go(1)?,
-        Ask::Press(x, y) => page.press(x, y)?,
-        Ask::Enter(text) => page.enter(&text)?,
-        Ask::Pick(x, y) => picked = Some(page.element_at(x, y)?),
+    let mut scrolled = false;
+    for ask in asked {
+        match ask {
+            Ask::Open(url) => page.navigate(&url)?,
+            Ask::Look => {}
+            Ask::Back => page.go(-1)?,
+            Ask::Forward => page.go(1)?,
+            Ask::Press(x, y) => page.press(x, y)?,
+            Ask::Scroll { at, by } => {
+                page.scroll(at.0, at.1, by.0, by.1)?;
+                scrolled = true;
+            }
+            Ask::Enter(text) => page.enter(&text)?,
+            Ask::Pick(x, y) => picked = Some(page.element_at(x, y)?),
+        }
+    }
+    // A wheel scrolls smoothly: the picture is taken where it ends.
+    if scrolled {
+        page.settle()?;
     }
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
@@ -86,6 +125,7 @@ fn ask(
     Ok(Shown {
         picked,
         picture: file,
+        size,
         place: page.place()?,
     })
 }
@@ -136,13 +176,33 @@ impl Workbench {
         }
     }
 
+    /// Ask something of the page, after what was asked before.
     fn browse(&mut self, what: Ask, window: &Window, cx: &mut Context<Self>) {
-        if self.browser.busy {
+        queue(&mut self.browser.waiting, what);
+        self.do_waiting(window, cx);
+    }
+
+    /// The size the page is given: that of the room it has, one pixel of the picture for one of the window.
+    fn page_size(&self) -> (u32, u32) {
+        let room = self.browser.area.get().size;
+        let whole = |length: Pixels, usual: u32| {
+            let length = f32::from(length).floor().clamp(0., 4096.);
+            // Not negative and in range, after the clamp.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let length = length as u32;
+            if length < 100 { usual } else { length }
+        };
+        (whole(room.width, PAGE.0), whole(room.height, PAGE.1))
+    }
+
+    fn do_waiting(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.browser.busy || self.browser.waiting.is_empty() {
             return;
         }
         let config = match Config::load() {
             Ok(config) => config.browser,
             Err(error) => {
+                self.browser.waiting.clear();
                 self.browser.said = Some(error.into());
                 return cx.notify();
             }
@@ -154,9 +214,11 @@ impl Workbench {
         self.browser.busy = true;
         self.browser.said = None;
         cx.notify();
+        let size = self.page_size();
+        let asked = self.browser.waiting.drain(..).collect();
         let doing = cx.background_spawn(async move {
             let profile = profile_directory(config.profile.as_deref())?;
-            ask(what, &profile, config.program.as_deref(), &into)
+            ask(asked, size, &profile, config.program.as_deref(), &into)
         });
         cx.spawn_in(window, async move |this, cx| {
             let done = doing.await;
@@ -164,14 +226,19 @@ impl Workbench {
                 this.browser.busy = false;
                 match done {
                     Ok(shown) => {
-                        this.browser.picture = Some(shown.picture);
+                        this.browser.picture = Some((shown.picture, shown.size));
                         this.show_place(shown.place, window, cx);
                         if let Some(element) = shown.picked {
                             this.hand_element(&element, window, cx);
                         }
                     }
-                    Err(problem) => this.browser.said = Some(problem.into()),
+                    Err(problem) => {
+                        // What was asked after it was asked of a page that is not as was seen.
+                        this.browser.waiting.clear();
+                        this.browser.said = Some(problem.into());
+                    }
                 }
+                this.do_waiting(window, cx);
                 cx.notify();
             });
         })
@@ -218,37 +285,6 @@ impl Workbench {
             return div().into_any_element();
         };
         let bar = self.browser_bar(fields, cx);
-        let origin = self.browser.origin.clone();
-        let page = self.browser.picture.clone().map(|picture| {
-            let pixels = |size: u32| px(f32::from(u16::try_from(size).unwrap_or(u16::MAX)));
-            div()
-                .id("browser-page")
-                .relative()
-                .flex_none()
-                .w(pixels(PAGE.0))
-                .h(pixels(PAGE.1))
-                .child(img(picture).size_full())
-                .child(
-                    canvas(
-                        move |bounds, _, _| origin.set(bounds.origin),
-                        |_, (), _, _| {},
-                    )
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full(),
-                )
-                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                    let at = event.position() - this.browser.origin.get();
-                    let (x, y) = (f32::from(at.x), f32::from(at.y));
-                    let what = if this.browser.picking {
-                        Ask::Pick(x, y)
-                    } else {
-                        Ask::Press(x, y)
-                    };
-                    this.browse(what, window, cx);
-                }))
-        });
         let status = if self.browser.busy {
             Some(SharedString::from(tr("Loading…")))
         } else {
@@ -264,16 +300,78 @@ impl Workbench {
             .p_2()
             .child(bar)
             .child(Input::new(&fields.typed))
-            .children(status.map(|said| div().text_color(cx.theme().muted_foreground).child(said)))
-            .child(
-                div()
-                    .id("browser-scroll")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_scroll()
-                    .children(page),
-            )
+            .child(self.browser_page(status, cx))
             .into_any_element()
+    }
+
+    /// The picture of the page, in the room that gives the page its size.
+    fn browser_page(&self, status: Option<SharedString>, cx: &Context<Self>) -> Stateful<Div> {
+        let area = self.browser.area.clone();
+        let page = self.browser.picture.clone().map(|(picture, size)| {
+            let pixels = |size: u32| px(f32::from(u16::try_from(size).unwrap_or(u16::MAX)));
+            img(picture)
+                .absolute()
+                .top_0()
+                .left_0()
+                .w(pixels(size.0))
+                .h(pixels(size.1))
+        });
+        // Where on the page a point of the window is.
+        let on_page = |this: &Self, at: Point<Pixels>| {
+            let at = at - this.browser.area.get().origin;
+            (f32::from(at.x), f32::from(at.y))
+        };
+        div()
+            .id("browser-page")
+            .debug_selector(|| "browser-page".to_owned())
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .children(page)
+            .child(
+                canvas(move |bounds, _, _| area.set(bounds), |_, (), _, _| {})
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+            )
+            // Over the page: a line of its own would change the size of the page while it loads.
+            .children(status.map(|said| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .px_2()
+                    .bg(cx.theme().background)
+                    .text_color(cx.theme().muted_foreground)
+                    .child(said)
+            }))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                if this.browser.picture.is_none() {
+                    return;
+                }
+                let (x, y) = on_page(this, event.position());
+                let what = if this.browser.picking {
+                    Ask::Pick(x, y)
+                } else {
+                    Ask::Press(x, y)
+                };
+                this.browse(what, window, cx);
+            }))
+            .on_scroll(cx.listener(move |this, event: &ScrollEvent, window, cx| {
+                cx.stop_propagation();
+                if this.browser.picture.is_none() {
+                    return;
+                }
+                // The window says where the content goes; the page is told where the view goes.
+                let delta = event.delta.pixel_delta(LINE);
+                let what = Ask::Scroll {
+                    at: on_page(this, event.position),
+                    by: (-f32::from(delta.x), -f32::from(delta.y)),
+                };
+                this.browse(what, window, cx);
+            }))
     }
 
     /// The buttons and the address over the page.
@@ -293,6 +391,8 @@ impl Workbench {
         };
         div()
             .flex()
+            // In a narrow view the address keeps its room, and the buttons take a second line.
+            .flex_wrap()
             .gap_2()
             .items_center()
             .child(
@@ -313,7 +413,12 @@ impl Workbench {
                         this.browse(Ask::Forward, window, cx);
                     })),
             )
-            .child(div().flex_1().child(Input::new(&fields.address)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(200.))
+                    .child(Input::new(&fields.address)),
+            )
             .child(
                 button("browser-reload", tr("Reload"), false).on_click(
                     cx.listener(|this, _, window, cx| this.browse(Ask::Look, window, cx)),
@@ -327,5 +432,33 @@ impl Workbench {
                     }),
                 ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::VecDeque;
+
+    use super::{Ask, queue};
+
+    #[test]
+    fn turns_of_a_wheel_that_wait_are_one_and_keep_their_place() {
+        let turn = |at, down| Ask::Scroll {
+            at: (at, 1.),
+            by: (0., down),
+        };
+        let mut waiting = VecDeque::new();
+        for what in [
+            turn(1., 40.),
+            turn(2., 40.),
+            Ask::Press(3., 3.),
+            turn(4., -40.),
+        ] {
+            queue(&mut waiting, what);
+        }
+        assert_eq!(
+            Vec::from(waiting),
+            [turn(2., 80.), Ask::Press(3., 3.), turn(4., -40.)]
+        );
     }
 }
