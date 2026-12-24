@@ -1759,5 +1759,10 @@
   "It takes a line of yours that starts with {} and names no bot.": "{} で始まってボット名がない、あなたの行を引き受ける。",
   "Write {} on a line of a comment or description of an issue or pull request.": "issue か pull request のコメントか説明の行に {} と書いてね。",
   "The agent asks something: the notes are kept": "エージェントが質問しています。メモは残してあります",
-  "The agent takes no input now: the notes are kept": "エージェントは今入力を受け付けていません。メモは残してあります"
+  "The agent takes no input now: the notes are kept": "エージェントは今入力を受け付けていません。メモは残してあります",
+  "{} says": "{} の内容",
+  "This page says": "このページの内容",
+  "Answer": "回答",
+  "OK": "OK",
+  "Leave this page? Changes you made may not be saved.": "このページを離れますか？変更内容が保存されない可能性があります。"
 }

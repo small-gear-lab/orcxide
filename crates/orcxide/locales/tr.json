@@ -1760,5 +1760,10 @@
   "It takes a line of yours that starts with {} and names no bot.": "{} ile başlayan ve bot adı vermeyen satırlarınızı üstlenir.",
   "Write {} on a line of a comment or description of an issue or pull request.": "Bir issue veya pull request yorumunun ya da açıklamasının bir satırına {} yazın.",
   "The agent asks something: the notes are kept": "Aracı bir şey soruyor: notlar saklandı",
-  "The agent takes no input now: the notes are kept": "Aracı şu anda girdi almıyor: notlar saklandı"
+  "The agent takes no input now: the notes are kept": "Aracı şu anda girdi almıyor: notlar saklandı",
+  "{} says": "{} diyor ki",
+  "This page says": "Bu sayfa diyor ki",
+  "Answer": "Yanıt",
+  "OK": "Tamam",
+  "Leave this page? Changes you made may not be saved.": "Bu sayfadan ayrılınsın mı? Yaptığınız değişiklikler kaydedilmeyebilir."
 }

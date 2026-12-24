@@ -14,6 +14,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use crate::browser::address::address;
 use crate::browser::{Key, SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
@@ -709,7 +710,7 @@ fn goto(call: &Call) -> Result<Reply, Failure> {
         session.show(page).map_err(failed)?;
     }
     leaving(call, &mut session)?;
-    session.navigate(url).map_err(failed)?;
+    session.navigate(&address(url)).map_err(failed)?;
     arrived(&mut session, "Navigated to")
 }
 

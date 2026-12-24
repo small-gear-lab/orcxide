@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::json;
 
 use super::{orca, usage};
+use crate::browser::address::address;
 use crate::browser::{SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
@@ -29,7 +30,7 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
         let url = if file.is_file() {
             format!("file://{}", file.display())
         } else {
-            (*url).to_owned()
+            address(url)
         };
         let mut session = session(&profile, config.program.as_deref())?;
         orca::older::leave_page(here, force, &mut session)?;

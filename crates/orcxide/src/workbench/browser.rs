@@ -2,9 +2,11 @@
 //! the page; in picking or annotating, it takes the element there for the agent of the workspace.
 
 use std::cell::Cell;
-use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::AtomicUsize;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -14,10 +16,12 @@ use gpui_kit::*;
 use super::annotate::Annotations;
 use super::design::Grabbed;
 use super::{Overlay, Workbench};
+use crate::browser::address::address;
+use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
 use crate::design::Picked;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::pages;
 
 /// The size of the page before the view has been drawn once.
@@ -117,21 +121,81 @@ pub(super) struct Browser {
     pub(super) said: Option<SharedString>,
     /// Where the page is on the screen, as drawn last: the picture is at its top left.
     area: Rc<Cell<Bounds<Pixels>>>,
+    listening: Listening,
+    /// The dialogs that are open, by their tab.
+    dialogs: BTreeMap<String, Dialog>,
+}
+
+/// The connections that listen for the dialogs of the tabs that were looked at.
+#[derive(Clone)]
+struct Listening {
+    watchers: Arc<Mutex<BTreeMap<String, Watcher>>>,
+    open: Arc<AtomicUsize>,
+    events: (async_channel::Sender<Event>, async_channel::Receiver<Event>),
+}
+
+impl Default for Listening {
+    fn default() -> Self {
+        Self {
+            watchers: Arc::default(),
+            open: Arc::default(),
+            events: async_channel::unbounded(),
+        }
+    }
+}
+
+impl Listening {
+    /// Listen to the tab that `page` shows, before anything can open a dialog there.
+    fn to(&self, page: &mut Session, profile: &Path) {
+        page.wait_behind(self.open.clone());
+        let tab = page.shown();
+        let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        // A tab that holds a dialog already cannot be listened to: Reload is the way out of it.
+        if !watchers.contains_key(&tab)
+            && let Ok(watcher) =
+                Watcher::watch(profile, &tab, self.open.clone(), self.events.0.clone())
+        {
+            watchers.insert(tab, watcher);
+        }
+    }
+
+    fn answer(&self, tab: &str, accept: bool, text: String) {
+        let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(watcher) = watchers.get(tab) {
+            watcher.answer(accept, text);
+        }
+    }
+}
+
+/// What a dialog is headed: who says it.
+fn heading(url: &str) -> String {
+    let origin = url.split_once("://").and_then(|(scheme, rest)| {
+        let host = rest.split(['/', '?', '#']).next()?;
+        (scheme.starts_with("http") && !host.is_empty()).then_some(host)
+    });
+    origin.map_or_else(
+        || tr("This page says").to_owned(),
+        |origin| trf("{} says", &[origin]),
+    )
 }
 
 struct Fields {
     address: Entity<InputState>,
     typed: Entity<InputState>,
+    /// The answer of a prompt.
+    answer: Entity<InputState>,
+    /// Has the keyboard while a dialog is open.
+    dialog: FocusHandle,
     /// Has the keyboard when the page is typed into.
     page: FocusHandle,
-    _events: [Subscription; 2],
+    _events: [Subscription; 3],
 }
 
 /// What is asked of the page.
 #[derive(Debug, PartialEq)]
 enum Ask {
     Open(String),
-    Look,
+    Reload,
     Back,
     Forward,
     NewTab,
@@ -141,7 +205,13 @@ enum Ask {
         id: String,
         next: Option<String>,
     },
-    Press(f32, f32),
+    /// A click, the last number saying which of a row of them.
+    Press(f32, f32, usize),
+    Drag((f32, f32), (f32, f32)),
+    /// Copy what is selected, or cut it.
+    Copy {
+        cut: bool,
+    },
     Scroll {
         at: (f32, f32),
         by: (f32, f32),
@@ -209,6 +279,72 @@ fn make_ready(page: &mut Session, size: (u32, u32)) -> Result<(), String> {
         .map(drop)
 }
 
+/// Do one thing that is asked. Whether what it set off is still to be waited for.
+fn carry_out(
+    page: &mut Session,
+    ask: Ask,
+    size: (u32, u32),
+    profile: &std::path::Path,
+    listening: &Listening,
+    picked: &mut Option<(Picked, Option<Vec<u8>>)>,
+    copied: &mut Option<String>,
+) -> Result<bool, String> {
+    let moved = matches!(ask, Ask::Scroll { .. } | Ask::Key(_) | Ask::Insert(_));
+    match ask {
+        // A load that is given up, as when a page is not left after all, is no error, as in Orca.
+        Ask::Open(url) => match page.navigate(&url) {
+            Err(problem) if problem.ends_with("net::ERR_ABORTED") => {}
+            done => done?,
+        },
+        Ask::Reload => page.reload()?,
+        Ask::Back => page.go(-1)?,
+        Ask::Forward => page.go(1)?,
+        Ask::NewTab => {
+            page.open_page()?;
+            make_ready(page, size)?;
+            listening.to(page, profile);
+        }
+        Ask::ShowTab(id) => {
+            page.show(&id)?;
+            make_ready(page, size)?;
+            listening.to(page, profile);
+        }
+        Ask::CloseTab { id, next } => {
+            page.close_page(&id, next.as_deref())?;
+            make_ready(page, size)?;
+            listening.to(page, profile);
+        }
+        Ask::Press(x, y, count) => page.press(x, y, count)?,
+        Ask::Drag(from, to) => page.drag(from, to)?,
+        Ask::Copy { cut } => match page.copy(cut)? {
+            Some(text) => *copied = Some(text).filter(|text| !text.is_empty()),
+            // In a frame that cannot be reached, the key is the page's.
+            None => page.key(&Key {
+                name: if cut { "x" } else { "c" }.to_owned(),
+                code: if cut { 88 } else { 67 },
+                text: None,
+                modifiers: 2,
+            })?,
+        },
+        Ask::Scroll { at, by } => {
+            page.scroll(at.0, at.1, by.0, by.1)?;
+        }
+        Ask::Key(key) => {
+            page.key(&key)?;
+        }
+        Ask::Insert(text) => {
+            page.insert(&text)?;
+        }
+        Ask::Enter(text) => page.enter(&text)?,
+        Ask::Pick(x, y) => {
+            let element = page.element_at(x, y)?;
+            let picture = page.element_picture(&element);
+            *picked = Some((element, picture));
+        }
+    }
+    Ok(moved)
+}
+
 /// Do what is asked, in order, and give what was picked and a picture of the page after it.
 fn ask(
     asked: Vec<Ask>,
@@ -216,6 +352,8 @@ fn ask(
     profile: &std::path::Path,
     program: Option<&str>,
     into: &std::path::Path,
+    listening: &Listening,
+    copied: &mut Option<String>,
 ) -> Result<Shown, String> {
     let starts = |ask: &Ask| matches!(ask, Ask::Open(_) | Ask::NewTab);
     let mut page: Session = if asked.iter().any(starts) {
@@ -225,48 +363,30 @@ fn ask(
         page.attach()?;
         page
     };
+    page.wait_behind(listening.open.clone());
+    // A page held by a dialog that nothing listened to answers nothing else.
+    let reloading = asked.first() == Some(&Ask::Reload);
+    if reloading {
+        page.call("Page.reload", &serde_json::json!({}))?;
+    }
     make_ready(&mut page, size)?;
+    listening.to(&mut page, profile);
     let before = page.pages()?;
     let mut picked = None;
     let mut moved = false;
-    for ask in asked {
-        match ask {
-            Ask::Open(url) => page.navigate(&url)?,
-            Ask::Look => {}
-            Ask::Back => page.go(-1)?,
-            Ask::Forward => page.go(1)?,
-            Ask::NewTab => {
-                page.open_page()?;
-                make_ready(&mut page, size)?;
-            }
-            Ask::ShowTab(id) => {
-                page.show(&id)?;
-                make_ready(&mut page, size)?;
-            }
-            Ask::CloseTab { id, next } => {
-                page.close_page(&id, next.as_deref())?;
-                make_ready(&mut page, size)?;
-            }
-            Ask::Press(x, y) => page.press(x, y)?,
-            Ask::Scroll { at, by } => {
-                page.scroll(at.0, at.1, by.0, by.1)?;
-                moved = true;
-            }
-            Ask::Key(key) => {
-                page.key(&key)?;
-                moved = true;
-            }
-            Ask::Insert(text) => {
-                page.insert(&text)?;
-                moved = true;
-            }
-            Ask::Enter(text) => page.enter(&text)?,
-            Ask::Pick(x, y) => {
-                let element = page.element_at(x, y)?;
-                let picture = page.element_picture(&element);
-                picked = Some((element, picture));
-            }
-        }
+    if reloading {
+        page.settle()?;
+    }
+    for ask in asked.into_iter().skip(usize::from(reloading)) {
+        moved |= carry_out(
+            &mut page,
+            ask,
+            size,
+            profile,
+            listening,
+            &mut picked,
+            copied,
+        )?;
     }
     // A wheel scrolls smoothly and a key may open a page: the picture is taken where that ends.
     if moved {
@@ -290,6 +410,7 @@ fn ask(
     }
     if to.is_some() || closed {
         make_ready(&mut page, size)?;
+        listening.to(&mut page, profile);
         page.wait_for_the_page()?;
         tabs = page.pages()?;
     }
@@ -317,7 +438,7 @@ impl Workbench {
         if self.browser.fields.is_none() {
             let mut field =
                 |placeholder: &'static str,
-                 then: fn(&mut Self, String, &Window, &mut Context<Self>)| {
+                 then: fn(&mut Self, String, &mut Window, &mut Context<Self>)| {
                     let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
                     let events =
                         cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
@@ -329,13 +450,7 @@ impl Workbench {
                     (input, events)
                 };
             let (address, opened) = field(tr("Address"), |this, url, window, cx| {
-                let url = url.trim().to_owned();
-                let url = if url.contains(':') {
-                    url
-                } else {
-                    format!("https://{url}")
-                };
-                this.browse(Ask::Open(url), window, cx);
+                this.browse(Ask::Open(address(&url)), window, cx);
             });
             let (typed, entered) = field(
                 tr("Type into the page, then Enter"),
@@ -343,14 +458,154 @@ impl Workbench {
                     this.browse(Ask::Enter(text), window, cx);
                 },
             );
+            let (answer, answered) = field(tr("Answer"), |this, _, window, cx| {
+                this.answer_dialog(true, window, cx);
+            });
             address.update(cx, |input, cx| input.focus(window, cx));
+            self.listen_for_dialogs(window, cx);
             self.browser.fields = Some(Fields {
                 address,
                 typed,
+                answer,
+                dialog: cx.focus_handle(),
                 page: cx.focus_handle(),
-                _events: [opened, entered],
+                _events: [opened, entered, answered],
             });
         }
+    }
+
+    /// Show the dialogs of the pages as they open and close.
+    fn listen_for_dialogs(&self, window: &Window, cx: &Context<Self>) {
+        let events = self.browser.listening.events.1.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            while let Ok(Event(tab, dialog)) = events.recv().await {
+                let shown = this.update_in(cx, |this, window, cx| {
+                    match dialog {
+                        Some(dialog) => this.show_dialog(tab, dialog, window, cx),
+                        None => _ = this.browser.dialogs.remove(&tab),
+                    }
+                    cx.notify();
+                });
+                if shown.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn show_dialog(&mut self, tab: String, dialog: Dialog, window: &mut Window, cx: &mut App) {
+        if let Some(fields) = &self.browser.fields {
+            if dialog.kind == Kind::Prompt {
+                let said = dialog.default.clone();
+                fields.answer.update(cx, |input, cx| {
+                    input.set_value(said, window, cx);
+                    input.focus(window, cx);
+                });
+            } else {
+                fields.dialog.focus(window, cx);
+            }
+        }
+        self.browser.dialogs.insert(tab, dialog);
+    }
+
+    /// The dialog to answer: that of the tab that is shown, else any.
+    fn open_dialog(&self) -> Option<(&String, &Dialog)> {
+        let shown = self.browser.dialogs.get_key_value(&self.browser.shown);
+        shown.or_else(|| self.browser.dialogs.first_key_value())
+    }
+
+    fn answer_dialog(&mut self, accept: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((tab, _)) = self.open_dialog() else {
+            return;
+        };
+        let tab = tab.clone();
+        let text = self
+            .browser
+            .fields
+            .as_ref()
+            .map_or_else(String::new, |fields| {
+                fields.answer.read(cx).value().to_string()
+            });
+        self.browser.listening.answer(&tab, accept, text);
+        self.browser.dialogs.remove(&tab);
+        if let Some(fields) = &self.browser.fields {
+            fields.page.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The dialog of a page, over the picture of it.
+    fn dialog_view(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let fields = self.browser.fields.as_ref()?;
+        let (_, dialog) = self.open_dialog()?;
+        let button = |id: &'static str, label: &'static str, accept: bool| {
+            div()
+                .id(id)
+                .debug_selector(move || id.to_owned())
+                .px_3()
+                .cursor_pointer()
+                .border_1()
+                .border_color(cx.theme().border)
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.answer_dialog(accept, window, cx);
+                }))
+        };
+        let message = if dialog.kind == Kind::Leave {
+            tr("Leave this page? Changes you made may not be saved.").to_owned()
+        } else {
+            dialog.message.clone()
+        };
+        let shown = div()
+            .id("browser-dialog")
+            .track_focus(&fields.dialog)
+            .occlude()
+            .absolute()
+            .top_2()
+            .left_2()
+            .right_2()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_3()
+            .bg(cx.theme().background)
+            .border_1()
+            .border_color(cx.theme().ring)
+            // Enter accepts and Escape refuses, as in Chrome.
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let accept = match event.keystroke.key.as_str() {
+                    "enter" if !event.is_held => true,
+                    "escape" => false,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                this.answer_dialog(accept, window, cx);
+            }))
+            .child(heading(&dialog.url))
+            .child(
+                div()
+                    .id("browser-dialog-message")
+                    // Page text has no length limit: the buttons stay on the screen.
+                    .max_h(px(240.))
+                    .overflow_y_scroll()
+                    .child(message),
+            )
+            .when(dialog.kind == Kind::Prompt, |shown| {
+                shown.child(Input::new(&fields.answer))
+            })
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .when(dialog.kind != Kind::Alert, |buttons| {
+                        buttons.child(button("browser-dialog-cancel", tr("Cancel"), false))
+                    })
+                    .child(button("browser-dialog-ok", tr("OK"), true)),
+            );
+        Some(shown)
     }
 
     /// Ask something of the page, after what was asked before.
@@ -393,14 +648,31 @@ impl Workbench {
         cx.notify();
         let size = self.page_size();
         let asked = self.browser.waiting.drain(..).collect();
+        let listening = self.browser.listening.clone();
         let doing = cx.background_spawn(async move {
-            let profile = profile_directory(config.profile.as_deref())?;
-            ask(asked, size, &profile, config.program.as_deref(), &into)
+            let mut copied = None;
+            let done = profile_directory(config.profile.as_deref()).and_then(|profile| {
+                let program = config.program.as_deref();
+                ask(
+                    asked,
+                    size,
+                    &profile,
+                    program,
+                    &into,
+                    &listening,
+                    &mut copied,
+                )
+            });
+            (done, copied)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let done = doing.await;
+            let (done, copied) = doing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.browser.busy = false;
+                // What was cut is gone from the page, whatever failed after it.
+                if let Some(text) = copied {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
                 match done {
                     Ok(shown) => {
                         this.browser.picture = Some((shown.picture, shown.size));
@@ -489,7 +761,9 @@ impl Workbench {
                             .as_ref()
                             .map(|grabbed| Self::grab_menu(grabbed, cx)),
                     )
-                    .children(self.annotations_over_page(cx)),
+                    .children(self.annotations_over_page(cx))
+                    // What is typed into a dialog is not typed into the page.
+                    .children(self.dialog_view(cx)),
             )
             .into_any_element()
     }
@@ -575,7 +849,8 @@ impl Workbench {
 
     /// What a key does while the page has the keyboard. The shortcuts of the window are taken before it gets here.
     fn key_on_page(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
-        if self.browser.picture.is_none() {
+        // A page with an open dialog takes nothing else.
+        if self.browser.picture.is_none() || self.open_dialog().is_some() {
             return;
         }
         let held = stroke.modifiers;
@@ -616,6 +891,9 @@ impl Workbench {
                 };
                 Ask::Insert(text)
             }
+            "c" | "x" if held.control && !held.alt && !held.shift => Ask::Copy {
+                cut: stroke.key == "x",
+            },
             _ => match page_key(stroke) {
                 Some(key) => Ask::Key(key),
                 None => return,
@@ -701,10 +979,16 @@ impl Workbench {
                     return;
                 }
                 let (x, y) = on_page(this, event.position());
+                let ClickEvent::Mouse(mouse) = event else {
+                    return;
+                };
+                let from = on_page(this, mouse.down.position);
                 let what = if this.browser.picking || this.browser.annotations.on {
                     Ask::Pick(x, y)
+                } else if (from.0 - x).abs() > 4. || (from.1 - y).abs() > 4. {
+                    Ask::Drag(from, (x, y))
                 } else {
-                    Ask::Press(x, y)
+                    Ask::Press(x, y, mouse.up.click_count)
                 };
                 this.browse(what, window, cx);
             }))
@@ -770,7 +1054,7 @@ impl Workbench {
             )
             .child(
                 button("browser-reload", tr("Reload"), false).on_click(
-                    cx.listener(|this, _, window, cx| this.browse(Ask::Look, window, cx)),
+                    cx.listener(|this, _, window, cx| this.browse(Ask::Reload, window, cx)),
                 ),
             )
             .child(
@@ -800,7 +1084,7 @@ mod tests {
 
     use gpui_kit::Keystroke;
 
-    use super::{Ask, in_order, page_key, queue, tab_title};
+    use super::{Ask, heading, in_order, page_key, queue, tab_title};
     use crate::browser::{BrowserTab, Key};
 
     #[test]
@@ -813,15 +1097,22 @@ mod tests {
         for what in [
             turn(1., 40.),
             turn(2., 40.),
-            Ask::Press(3., 3.),
+            Ask::Press(3., 3., 1),
             turn(4., -40.),
         ] {
             queue(&mut waiting, what);
         }
         assert_eq!(
             Vec::from(waiting),
-            [turn(2., 80.), Ask::Press(3., 3.), turn(4., -40.)]
+            [turn(2., 80.), Ask::Press(3., 3., 1), turn(4., -40.)]
         );
+    }
+
+    #[test]
+    fn a_dialog_says_which_site_asks() {
+        assert_eq!(heading("http://localhost:8000/a?b"), "localhost:8000 says");
+        assert_eq!(heading("about:blank"), "This page says");
+        assert_eq!(heading("file:///tmp/a.html"), "This page says");
     }
 
     #[test]

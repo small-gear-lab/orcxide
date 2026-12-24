@@ -9,7 +9,8 @@ Copyright (c) 2026 Lovecast Inc., under the MIT License: see licenses/orca-MIT.t
 The files that hold ported material say so at their start. JSON has no comments: the translations of the descriptions
 of the slash commands (crates/orcxide-core/src/composer.rs) in crates/orcxide/locales are those of Orca's
 src/renderer/src/i18n/locales, at commit 5958ef38f8c1; so are those of the texts of the Bots section and of the bot
-dialogs and bot settings that Orca has, the later ones at commit f1b33602821c.
+dialogs and bot settings that Orca has, the later ones at commit f1b33602821c; and so are those of the headings and
+buttons of the dialogs of a page in the browser view.
 
 The typeface in crates/orcxide/assets/fonts is Geist, Copyright 2026 The Geist Project Authors, under the SIL Open
 Font License 1.1: see licenses/geist-OFL.txt.

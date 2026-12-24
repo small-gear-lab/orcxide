@@ -345,6 +345,7 @@ mod tests {
         "fragment FieldConfig",
         "field {{",
         "About this element",
+        "Not attached to an active page",
         "(x, y) =>",
         "Attached browser context",
         "## Design Feedback",

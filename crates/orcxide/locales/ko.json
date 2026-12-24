@@ -1760,5 +1760,10 @@
   "It takes a line of yours that starts with {} and names no bot.": "{}(으)로 시작하고 봇 이름이 없는 내 줄을 처리합니다.",
   "Write {} on a line of a comment or description of an issue or pull request.": "issue나 pull request의 댓글 또는 설명 한 줄에 {}을(를) 쓰세요.",
   "The agent asks something: the notes are kept": "에이전트가 질문 중입니다: 메모는 그대로 둡니다",
-  "The agent takes no input now: the notes are kept": "에이전트가 지금 입력을 받지 않습니다: 메모는 그대로 둡니다"
+  "The agent takes no input now: the notes are kept": "에이전트가 지금 입력을 받지 않습니다: 메모는 그대로 둡니다",
+  "{} says": "{} 내용:",
+  "This page says": "이 페이지 내용:",
+  "Answer": "답변",
+  "OK": "확인",
+  "Leave this page? Changes you made may not be saved.": "이 페이지를 벗어나시겠습니까? 변경사항이 저장되지 않을 수 있습니다."
 }

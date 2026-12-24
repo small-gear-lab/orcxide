@@ -1760,5 +1760,10 @@
   "It takes a line of yours that starts with {} and names no bot.": "處理你以 {} 開頭且未指明機器人的行。",
   "Write {} on a line of a comment or description of an issue or pull request.": "在 issue 或 pull request 的留言或描述中單獨一行寫 {}。",
   "The agent asks something: the notes are kept": "代理程式正在提問：筆記已保留",
-  "The agent takes no input now: the notes are kept": "代理程式目前不接受輸入：筆記已保留"
+  "The agent takes no input now: the notes are kept": "代理程式目前不接受輸入：筆記已保留",
+  "{} says": "{} 顯示",
+  "This page says": "此網頁顯示",
+  "Answer": "回答",
+  "OK": "確定",
+  "Leave this page? Changes you made may not be saved.": "要離開這個頁面嗎？系統可能不會儲存你所做的變更。"
 }

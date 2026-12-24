@@ -6,6 +6,8 @@ use std::net::TcpStream;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
@@ -14,6 +16,9 @@ use tungstenite::{Message, WebSocket};
 
 use crate::design::{self, Picked};
 use crate::i18n::{tr, trf};
+
+pub mod address;
+pub mod dialogs;
 
 /// How long the browser is waited for, to start or to load a page.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -87,6 +92,8 @@ pub struct Session {
     profile: PathBuf,
     /// The page that is spoken to, once one is attached.
     page: Option<String>,
+    /// How many dialogs are open: while one is, a page answers nothing, however long it takes a person.
+    open: Arc<AtomicUsize>,
 }
 
 impl Session {
@@ -107,10 +114,34 @@ impl Session {
             last: 0,
             profile: profile.to_owned(),
             page: None,
+            open: Arc::default(),
         })
     }
 
-    pub fn call(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+    /// Wait for the answers of the page as long as one of the `open` dialogs may hold it.
+    pub fn wait_behind(&mut self, open: Arc<AtomicUsize>) {
+        self.open = open;
+    }
+
+    fn timeout(&self, patience: Duration) -> Result<(), String> {
+        self.socket
+            .get_ref()
+            .set_read_timeout(Some(patience))
+            .map_err(|error| error.to_string())
+    }
+
+    /// Listen to the dialogs of the tab `id`, without making it the one that is shown.
+    fn listen(&mut self, id: &str) -> Result<(), String> {
+        let attached = self.call(
+            "Target.attachToTarget",
+            &json!({ "targetId": id, "flatten": true }),
+        )?;
+        self.page = attached["sessionId"].as_str().map(str::to_owned);
+        self.call("Page.enable", &json!({})).map(drop)
+    }
+
+    /// Say something to the page, or to the browser when none is attached.
+    fn send(&mut self, method: &str, params: &Value) -> Result<(), String> {
         self.last += 1;
         let mut request = json!({ "id": self.last, "method": method, "params": params });
         if let Some(page) = &self.page {
@@ -118,9 +149,16 @@ impl Session {
         }
         self.socket
             .send(Message::text(request.to_string()))
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn call(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        self.send(method, params)?;
         loop {
-            let message = self.socket.read().map_err(|error| error.to_string())?;
+            let message = match self.socket.read() {
+                Err(tungstenite::Error::Io(_)) if self.open.load(Ordering::SeqCst) > 0 => continue,
+                read => read.map_err(|error| error.to_string())?,
+            };
             let Message::Text(text) = message else {
                 continue;
             };
@@ -300,13 +338,42 @@ impl Session {
             &json!({ "entryId": entries[to]["id"] }),
         )?;
         let deadline = Instant::now() + PATIENCE;
-        while self.history()?.1 != to {
+        loop {
+            match self.history() {
+                Ok((_, at)) if at == to => break,
+                // While one process of the browser gives way to another there is no page to ask.
+                Ok(_) => {}
+                Err(error) if error.contains("Not attached to an active page") => {}
+                Err(error) => return Err(error),
+            }
             if Instant::now() > deadline {
                 return Err(tr("the page did not finish loading").to_owned());
             }
             std::thread::sleep(Duration::from_millis(100));
         }
         self.settle()
+    }
+
+    pub fn reload(&mut self) -> Result<(), String> {
+        self.call("Page.reload", &json!({}))?;
+        self.settle()
+    }
+
+    /// Copy or cut what is selected in the page, giving the text. None where the page is to be given the key.
+    pub fn copy(&mut self, cut: bool) -> Result<Option<String>, String> {
+        let (command, key, code) = if cut {
+            ("cut", "x", 88)
+        } else {
+            ("copy", "c", 67)
+        };
+        let chord = json!({ "key": key, "keyCode": code, "which": code, "ctrlKey": true });
+        let script = include_str!("browser/copy.js");
+        // The script is a function, after its comment.
+        let answer = self.evaluate(&format!("({script})({}, {chord})", json!(command)))?;
+        if answer["forward"] == true {
+            return Ok(None);
+        }
+        Ok(Some(answer["text"].as_str().unwrap_or_default().to_owned()))
     }
 
     /// Run `then` on the element that the last snapshot numbered `reference`.
@@ -433,14 +500,26 @@ impl Session {
         .map(drop)
     }
 
-    /// Press and release the left button at a point of the page.
-    pub fn press(&mut self, x: f32, y: f32) -> Result<(), String> {
-        for kind in ["mousePressed", "mouseReleased"] {
-            self.call(
-                "Input.dispatchMouseEvent",
-                &json!({ "type": kind, "x": x, "y": y, "button": "left", "clickCount": 1 }),
-            )?;
-        }
+    fn mouse(&mut self, kind: &str, (x, y): (f32, f32), count: usize) -> Result<(), String> {
+        self.call(
+            "Input.dispatchMouseEvent",
+            &json!({ "type": kind, "x": x, "y": y, "button": "left", "buttons": 1, "clickCount": count }),
+        )
+        .map(drop)
+    }
+
+    /// Press and release the left button at a point of the page, as the `count`th click of a row of them.
+    pub fn press(&mut self, x: f32, y: f32, count: usize) -> Result<(), String> {
+        self.mouse("mousePressed", (x, y), count)?;
+        self.mouse("mouseReleased", (x, y), count)?;
+        self.settle()
+    }
+
+    /// Press at `from` and let go at `to`, which selects what lies between.
+    pub fn drag(&mut self, from: (f32, f32), to: (f32, f32)) -> Result<(), String> {
+        self.mouse("mousePressed", from, 1)?;
+        self.mouse("mouseMoved", to, 1)?;
+        self.mouse("mouseReleased", to, 1)?;
         self.settle()
     }
 

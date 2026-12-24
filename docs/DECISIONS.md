@@ -275,7 +275,9 @@ for the permission to listen (#240).
 GPUI has no web view. The browser view (`Ctrl+Shift+B`) shows pictures of the page of the Chromium that
 `orcxide browser` drives: a press on the picture presses on the page, a field types into it, and a picked element
 hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
-what is done, or with Reload. Profiles are directories of the browser, chosen with `[browser] profile`.
+what is done, or with Reload, which loads the page again. An address without a scheme is completed by the rules of
+Orca (`localhost:8000` is `http://`, a public name `https://`); what is no address is not searched for, as Orca would.
+Profiles are directories of the browser, chosen with `[browser] profile`.
 
 The page is given the size of the room of the view, so that nothing of the picture has to be scrolled by the window:
 the wheel is the page's. What is asked while the browser works waits in order, and turns of the wheel that wait are
@@ -285,12 +287,17 @@ less, but needs no connection that is held open.
 While the page has the keyboard (after a press on it), keys are sent to it as key events, Tab among them; the
 shortcuts of the window still come first. Alt with the arrows goes back and forward, Ctrl+L goes to the address, and
 Ctrl+V inserts the clipboard of the desktop, Ctrl+T and Ctrl+W open and close a tab. An input method does not compose over the picture: what needs one is
-written in the field over the page. Copying from the page is not done.
+written in the field over the page. Dragging selects, and Ctrl+C and Ctrl+X put what is selected on the clipboard of
+the desktop, by the script of Orca, run in the page.
 
 The tabs of the view are the tabs of the browser: one list for a profile, not one for each workspace as in Orca. The
 one shown is noted in the profile directory, and `orcxide browser` speaks to it. A tab that the shown page opens is
-shown; closing the last tab leaves an empty one, as the browser would end without any. A dialog of a page
-(`alert`) is not shown, and holds up the view until the call times out.
+shown; closing the last tab leaves an empty one, as the browser would end without any.
+
+`alert()`, `confirm()`, `prompt()` and the question before a page is left are shown over the picture (Enter accepts,
+Escape refuses). Only a connection that listened when such a dialog opened can answer it, so each tab that is looked
+at keeps one. A page whose dialog opened while nothing listened answers nothing until it is loaded again with Reload.
+`orcxide browser` does not answer dialogs.
 
 ## Computer use on other desktops (#249)
 
