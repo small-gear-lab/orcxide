@@ -5327,6 +5327,7 @@ dependencies = [
  "image",
  "jiff 1.1.1",
  "jsonschema",
+ "markdown",
  "orcxide-core",
  "orcxide-daemon",
  "orcxide-protocol",

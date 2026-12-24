@@ -1179,3 +1179,13 @@ question before it says how many. Unlike Orca, which has no such rules, the clea
 
 Missing: notes on a Markdown preview, sending only the notes of one file or choosing the agent they go to, and the
 note cards inside the diff.
+
+## Markdown: the table of contents (#400)
+
+As in Orca, the preview of a Markdown file has a table of contents that is hidden until it is asked for, lists the
+headings of levels 1 to 5 as they are rendered, and folds by heading or by level. The headings are read with the
+`markdown` crate, which GPUI's component renders with, so that they are those of the preview: the preview lists one row
+for each block, and a heading is gone to by its block. The preview keeps a state of its own for that and scrolls itself.
+
+Missing: the panel cannot be made wider (Orca's is dragged between 200 and 600 pixels), headings of raw HTML are not
+listed, and a notebook has no table of contents.

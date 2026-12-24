@@ -19,6 +19,8 @@ orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
 orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
 # GPUI and its components. Wayland comes first; `x11` is for desktops without it.
 gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "syntect"] }
+# The parser that GPUI's component renders Markdown with, for the table of contents.
+markdown = "1.0"
 # Already part of GPUI. Here only to read the size of a picture before it is drawn.
 image = { version = "0.25", default-features = false }
 

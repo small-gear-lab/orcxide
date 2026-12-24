@@ -1300,5 +1300,7 @@
   "Line {}": "{}행",
   "Lines {}": "{}행",
   " (removed)": " (삭제됨)",
-  "Review notes that will be deleted: {}": "삭제될 리뷰 메모: {}"
+  "Review notes that will be deleted: {}": "삭제될 리뷰 메모: {}",
+  "Table of Contents": "목차",
+  "No headings": "제목 없음"
 }

@@ -426,6 +426,9 @@ Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git s
 window: text in an editor (Ctrl+S saves, Ctrl+F searches), images as images, and Markdown, HTML and notebooks also as a
 preview; Blame shows who wrote each line.
 
+"Table of Contents" over a Markdown preview lists its headings (levels 1 to 5) beside it: a click scrolls to one, ▾
+folds what is under it, and H1 to H5 fold down to a level.
+
 Each file has a tab beside those of the terminals, with • while it has changes that are not saved. A click in the tree
 opens a preview, whose tab (in italics) the next preview takes over; typing into it or a double click keeps it. Closing
 a tab (×, Ctrl+W, or its menu: Close, Close Others, Close All) asks first when there are unsaved changes, and so

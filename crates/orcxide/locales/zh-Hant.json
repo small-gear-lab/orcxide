@@ -1300,5 +1300,7 @@
   "Line {}": "第 {} 行",
   "Lines {}": "第 {} 行",
   " (removed)": "（已刪除）",
-  "Review notes that will be deleted: {}": "將刪除的審查備註：{}"
+  "Review notes that will be deleted: {}": "將刪除的審查備註：{}",
+  "Table of Contents": "目錄",
+  "No headings": "沒有標題"
 }

@@ -1300,5 +1300,7 @@
   "Line {}": "Ligne {}",
   "Lines {}": "Lignes {}",
   " (removed)": " (supprimée)",
-  "Review notes that will be deleted: {}": "Notes de revue qui seront supprimées : {}"
+  "Review notes that will be deleted: {}": "Notes de revue qui seront supprimées : {}",
+  "Table of Contents": "Table des matières",
+  "No headings": "Aucun titre"
 }

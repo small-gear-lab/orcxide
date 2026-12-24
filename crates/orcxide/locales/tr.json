@@ -1300,5 +1300,7 @@
   "Line {}": "{}. satır",
   "Lines {}": "{}. satırlar",
   " (removed)": " (kaldırıldı)",
-  "Review notes that will be deleted: {}": "Silinecek inceleme notları: {}"
+  "Review notes that will be deleted: {}": "Silinecek inceleme notları: {}",
+  "Table of Contents": "İçindekiler",
+  "No headings": "Başlık yok"
 }

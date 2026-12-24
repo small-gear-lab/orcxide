@@ -4,6 +4,7 @@
 mod aids;
 mod language;
 mod preview;
+mod reading;
 mod table;
 mod viewer;
 
@@ -12,6 +13,7 @@ use crate::pages::{self, What};
 use crate::requests;
 use crate::vim;
 use preview::Preview;
+use reading::Reading;
 use std::fs;
 use std::io;
 use std::os::unix::net::UnixListener;
@@ -76,6 +78,8 @@ pub(super) struct FileView {
     pub(super) path: PathBuf,
     content: Content,
     look: Look,
+    /// Of a Markdown file.
+    reading: Option<Reading>,
     zoom: viewer::Zoom,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
@@ -302,6 +306,13 @@ impl Workbench {
         Some((file.path.clone(), at.line + 1, at.character + 1))
     }
 
+    /// The first block of the Markdown preview that is in view.
+    #[cfg(test)]
+    pub(super) fn preview_top(&self, cx: &App) -> Option<usize> {
+        let state = self.file()?.reading.as_ref()?.state.read(cx);
+        Some(state.list_state().logical_scroll_top().item_ix)
+    }
+
     /// Whether the file that is open shows its source rather than another view.
     #[cfg(test)]
     pub(super) fn shows_source(&self) -> bool {
@@ -353,6 +364,12 @@ impl Workbench {
         if look == Look::Preview && preview == Some(Preview::Mermaid) {
             Self::render_pages(What::Diagram, path.clone(), window, cx);
         }
+        let reading = match (&content, preview) {
+            (Content::Text { disk, .. }, Some(Preview::Markdown)) => {
+                Some(Reading::new(disk.clone(), cx))
+            }
+            _ => None,
+        };
         FileView {
             id: self.next_id(),
             workspace: self.workspace().path.clone(),
@@ -360,6 +377,7 @@ impl Workbench {
             path,
             content,
             look,
+            reading,
             zoom: viewer::Zoom::default(),
             blame: SharedString::default(),
             said: None,
@@ -379,6 +397,11 @@ impl Workbench {
         let Content::Text { editor, .. } = &file.content else {
             return;
         };
+        if let Some(reading) = &mut file.reading
+            && file.look == Look::Preview
+        {
+            reading.set_text(editor.read(cx).value().to_string(), cx);
+        }
         if kind(&file.path) != "json" {
             return;
         }
@@ -500,8 +523,11 @@ impl Workbench {
             return;
         };
         let path = self.files[at].path.clone();
-        let read = self.load(path, window, cx);
+        let mut read = self.load(path, window, cx);
         let old = &mut self.files[at];
+        if let (Some(new), Some(kept)) = (read.reading.as_mut(), old.reading.take()) {
+            new.keep_choices(kept);
+        }
         let shown = matches!(old.content, Content::Text { .. });
         *old = FileView {
             id,
@@ -677,6 +703,7 @@ impl Workbench {
                 Self::render_pages(What::Diagram, file.path.clone(), window, cx);
             }
         }
+        self.check_file(cx);
         self.focus_active(window, cx);
     }
 
@@ -711,14 +738,35 @@ impl Workbench {
                 )
                 .child(Self::minimap(editor, cx))
                 .into_any_element(),
-            (Content::Text { editor, .. }, Look::Preview) => {
-                Self::preview_body(file, editor.read(cx).value().to_string(), cx)
-            }
+            (Content::Text { editor, .. }, Look::Preview) => file.reading.as_ref().map_or_else(
+                || Self::preview_body(file, editor.read(cx).value().to_string(), cx),
+                |reading| Self::markdown_body(file, reading, cx),
+            ),
             (Content::Text { .. }, Look::Blame) => scrolled()
                 .whitespace_nowrap()
                 .children(file.blame.lines().map(|line| div().child(line.to_owned())))
                 .into_any_element(),
         }
+    }
+
+    /// The Markdown preview, with its table of contents when that is shown.
+    fn markdown_body(file: &FileView, reading: &Reading, cx: &Context<Self>) -> AnyElement {
+        let directory = file.path.parent().map_or_default(Path::to_path_buf);
+        let shown = TextView::new(&reading.state)
+            .scrollable(true)
+            .image_source(move |uri| preview::picture(&directory, uri));
+        div()
+            .id(("file-body", file.id))
+            .size_full()
+            .flex()
+            .gap_2()
+            .children(
+                reading
+                    .contents_shown
+                    .then(|| Self::contents(file.id, reading, cx)),
+            )
+            .child(div().flex_1().min_w_0().h_full().child(shown))
+            .into_any_element()
     }
 
     /// The text of `file` as what it is of.
@@ -908,6 +956,16 @@ impl Workbench {
                 preview.map(|view| Self::look_button(Look::Preview, view.name(), file.look, cx)),
             )
             .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
+            .children(
+                (file.look == Look::Preview && file.reading.is_some()).then(|| {
+                    div()
+                        .id("contents-button")
+                        .debug_selector(|| "contents-button".to_owned())
+                        .px_2()
+                        .child(tr("Table of Contents"))
+                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_contents(id, cx)))
+                }),
+            )
             .child(
                 div().id("reload").px_2().child(tr("Reload")).on_click(
                     cx.listener(move |this, _, window, cx| this.reload_file(id, window, cx)),

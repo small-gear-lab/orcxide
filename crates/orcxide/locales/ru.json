@@ -1300,5 +1300,7 @@
   "Line {}": "Строка {}",
   "Lines {}": "Строки {}",
   " (removed)": " (удалена)",
-  "Review notes that will be deleted: {}": "Будут удалены заметки ревью: {}"
+  "Review notes that will be deleted: {}": "Будут удалены заметки ревью: {}",
+  "Table of Contents": "Оглавление",
+  "No headings": "Нет заголовков"
 }

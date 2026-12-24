@@ -1300,5 +1300,7 @@
   "Line {}": "Zeile {}",
   "Lines {}": "Zeilen {}",
   " (removed)": " (entfernt)",
-  "Review notes that will be deleted: {}": "Review-Notizen, die gelöscht werden: {}"
+  "Review notes that will be deleted: {}": "Review-Notizen, die gelöscht werden: {}",
+  "Table of Contents": "Inhaltsverzeichnis",
+  "No headings": "Keine Überschriften"
 }

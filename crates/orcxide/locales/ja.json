@@ -1299,5 +1299,7 @@
   "Line {}": "{} 行目",
   "Lines {}": "{} 行目",
   " (removed)": "（削除された行）",
-  "Review notes that will be deleted: {}": "削除されるレビューメモ: {}"
+  "Review notes that will be deleted: {}": "削除されるレビューメモ: {}",
+  "Table of Contents": "目次",
+  "No headings": "見出しがありません"
 }

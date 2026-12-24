@@ -5901,3 +5901,64 @@ fn an_account_is_added_signed_in_used_and_removed_once_told(cx: &mut TestAppCont
     assert!(!written.contains("name = \"work\""), "{written}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_markdown_preview_has_a_table_of_contents_that_goes_to_a_heading(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-contents-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("guide.md");
+    let filler = "A line of text.\n\n".repeat(60);
+    std::fs::write(
+        &file,
+        format!("# Start\n\n## Below\n\n{filler}## Far\n\n{filler}"),
+    )
+    .expect("write");
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some(root.clone()),
+        };
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("contents").is_none());
+    click_selector("contents-button", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("contents-title-2").is_some());
+    let top = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, Workbench::preview_top)
+    };
+    assert_eq!(top(cx), Some(0));
+    click_selector("contents-title-2", cx);
+    cx.refresh().expect("drawn");
+    // The heading is the first block that is in view.
+    assert_eq!(top(cx), Some(62));
+
+    // Collapsed to the first level, only its heading is listed.
+    click_selector("contents-level-1", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("contents-title-0").is_some());
+    assert!(cx.debug_bounds("contents-title-1").is_none());
+    click_selector("contents-fold-0", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("contents-title-1").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
