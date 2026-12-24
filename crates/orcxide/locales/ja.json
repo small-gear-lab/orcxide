@@ -1073,5 +1073,6 @@
   "Usage Analytics": "使用状況分析",
   "n/a": "該当なし",
   "orcxide worktrees only": "orcxide の worktree のみ",
-  "All local usage": "すべてのローカル使用量"
+  "All local usage": "すべてのローカル使用量",
+  "{} · Can’t be undone: it held a secret": "{} · 元に戻せません: シークレットが含まれていました"
 }

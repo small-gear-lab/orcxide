@@ -1074,5 +1074,6 @@
   "Usage Analytics": "Nutzungsanalyse",
   "n/a": "k. A.",
   "orcxide worktrees only": "Nur orcxide-Worktrees",
-  "All local usage": "Gesamte lokale Nutzung"
+  "All local usage": "Gesamte lokale Nutzung",
+  "{} · Can’t be undone: it held a secret": "{} · Kann nicht rückgängig gemacht werden: Die Änderung enthielt vertrauliche Daten"
 }

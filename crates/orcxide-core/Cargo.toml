@@ -19,6 +19,8 @@ toml = "1.2"
 jiff = "1.1.1"
 # YAML; `serde_yaml` is deprecated.
 serde-saphyr = "3.1"
+# Telling a secret takes look-arounds, which `regex` has not. Already part of the window's colors of syntax.
+fancy-regex = "0.16"
 # Renaming that does not overwrite, and stopping a clone with what it started; `unsafe` is not allowed here.
 rustix = { version = "1.1", features = ["fs", "process"] }
 # What `.gitignore` leaves out of a folder that is no repository itself.

@@ -152,6 +152,7 @@ impl Workbench {
                     match replace_memory(&bot.home, &text, &next) {
                         Ok(true) => {
                             self.note_memory(bot, &next, by);
+                            self.rewrite_preamble(bot);
                             Ok(())
                         }
                         Ok(false) => Err(tr("MEMORY.md changed meanwhile. Try again.").to_owned()),
@@ -166,6 +167,15 @@ impl Workbench {
         self.read_bot_page(cx);
         cx.notify();
         ok
+    }
+
+    /// What was forgotten must not stay in the preamble of the chats that were started before.
+    fn rewrite_preamble(&self, bot: &Bot) {
+        if let Some(store) = self.bots.shown()
+            && let Err(error) = store.refresh_preamble(bot)
+        {
+            eprintln!("orcxide: the preamble of {}: {error}", bot.name);
+        }
     }
 
     /// Keep in the history what the memory of `bot` says now.
@@ -517,6 +527,11 @@ impl Workbench {
             MemoryAuthor::Elsewhere => tr("A chat, or the file"),
             MemoryAuthor::Undo => tr("Undo"),
         };
+        let by = if change.undoable() {
+            by.to_owned()
+        } else {
+            trf("{} · Can’t be undone: it held a secret", &[by])
+        };
         let id = change.id;
         let head = div()
             .id(("change", at))
@@ -546,19 +561,20 @@ impl Workbench {
                 .map(|l| format!("− {}", shown(&l.line)));
             let added = change.added.iter().map(|l| format!("+ {}", shown(&l.line)));
             let undone = change.clone();
+            let undo = change.undoable().then(|| {
+                div().flex().justify_end().child(
+                    button("undo-change", tr("Undo"), false, cx)
+                        .debug_selector(|| "undo-change".to_owned())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.undo_change(undone.clone(), window, cx);
+                        })),
+                )
+            });
             div()
                 .text_xs()
                 .children(removed.map(|line| div().text_color(muted).child(line)))
                 .children(added.map(|line| div().child(line)))
-                .child(
-                    div().flex().justify_end().child(
-                        button("undo-change", tr("Undo"), false, cx)
-                            .debug_selector(|| "undo-change".to_owned())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.undo_change(undone.clone(), window, cx);
-                            })),
-                    ),
-                )
+                .children(undo)
         });
         Self::row_frame(cx)
             .child(head)

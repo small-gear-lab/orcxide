@@ -809,6 +809,18 @@ impl Bots {
             .map_err(failed(&file))?;
         Ok(file)
     }
+
+    /// Write the preamble of `bot` again, when a chat had one written.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn refresh_preamble(&self, bot: &Bot) -> Result<(), BotError> {
+        if bot.home.join(PREAMBLE).exists() {
+            self.write_preamble(bot)?;
+        }
+        Ok(())
+    }
 }
 
 fn write_new(file: &Path, text: &str) -> Result<(), BotError> {

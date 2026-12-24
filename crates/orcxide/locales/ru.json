@@ -1074,5 +1074,6 @@
   "Usage Analytics": "Аналитика использования",
   "n/a": "нет данных",
   "orcxide worktrees only": "Только worktree orcxide",
-  "All local usage": "Всё локальное использование"
+  "All local usage": "Всё локальное использование",
+  "{} · Can’t be undone: it held a secret": "{} · Нельзя отменить: в строке был секрет"
 }

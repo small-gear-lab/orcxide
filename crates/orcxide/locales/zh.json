@@ -1074,5 +1074,6 @@
   "Usage Analytics": "使用情况分析",
   "n/a": "不适用",
   "orcxide worktrees only": "仅 orcxide 工作树",
-  "All local usage": "全部本地用量"
+  "All local usage": "全部本地用量",
+  "{} · Can’t be undone: it held a secret": "{} · 无法撤销：其中包含机密信息"
 }

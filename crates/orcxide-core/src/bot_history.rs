@@ -1,11 +1,12 @@
 // The history of a bot's memory follows Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/shared/bots/bot-memory-history.ts
 //   src/main/bots/bot-memory-history.ts
+// and src/shared/bots/bot-memory-updated-note.ts (how a line that was redacted is told).
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What changed in the `MEMORY.md` of a bot, and undoing a change. A bot writes its memory with its own tools, so a
 //! change is found by comparing the file with what it said when it was last looked at. The record is kept outside the
-//! home, where the bot does not rewrite it.
+//! home, where the bot does not rewrite it. It keeps nothing that looks like a secret.
 
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
@@ -14,6 +15,8 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+
+use crate::redaction::redact_lines;
 
 /// How long a change is kept.
 const DAYS: i64 = 90;
@@ -55,6 +58,19 @@ struct Record {
     next: u64,
 }
 
+impl MemoryChange {
+    /// False when a line held something that looks like a secret: only the redaction was kept, so taking the change
+    /// back would write that.
+    #[must_use]
+    pub fn undoable(&self) -> bool {
+        let lines = self.added.iter().chain(&self.removed);
+        !lines
+            .flat_map(|line| [Some(&line.line), line.after.as_ref()])
+            .flatten()
+            .any(|line| line.to_ascii_lowercase().contains("[redacted"))
+    }
+}
+
 /// The lines of `from` that `other` has less of, each with the line above it. Blank ones say nothing.
 fn missing(from: &str, other: &str) -> Vec<MemoryLine> {
     let mut there: HashMap<&str, usize> = HashMap::new();
@@ -77,9 +93,12 @@ fn missing(from: &str, other: &str) -> Vec<MemoryLine> {
     found
 }
 
-/// `text` with `change` taken back; none when a line it added is no longer there.
+/// `text` with `change` taken back; none when a line it added is no longer there, or a secret was in it.
 #[must_use]
 pub fn undo_memory_change(text: &str, change: &MemoryChange) -> Option<String> {
+    if !change.undoable() {
+        return None;
+    }
     let mut lines: Vec<String> = text.split_inclusive('\n').map(str::to_owned).collect();
     let bare = |line: &str| line.trim_end_matches(['\r', '\n']).to_owned();
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
@@ -153,13 +172,15 @@ impl MemoryHistory {
     /// When the record cannot be read or written.
     pub fn observe(&self, text: &str, by: MemoryAuthor, at: i64) -> io::Result<()> {
         let mut record = self.read()?;
-        let Some(seen) = record.seen.replace(text.to_owned()) else {
+        // What was forgotten must not stay readable here: only the redacted text is kept, and compared.
+        let text = redact_lines(text);
+        let Some(seen) = record.seen.replace(text.clone()) else {
             return self.write(&record);
         };
         if seen == text {
             return Ok(());
         }
-        let (added, removed) = (missing(text, &seen), missing(&seen, text));
+        let (added, removed) = (missing(&text, &seen), missing(&seen, &text));
         if !added.is_empty() || !removed.is_empty() {
             record.next += 1;
             let change = MemoryChange {
@@ -206,7 +227,8 @@ mod tests {
 
     #[test]
     fn a_change_is_found_and_taken_back() {
-        let file = std::env::temp_dir().join(format!("orcxide-history-{}", std::process::id()));
+        let file =
+            std::env::temp_dir().join(format!("orcxide-memory-history-{}", std::process::id()));
         drop(fs::remove_file(&file));
         let history = MemoryHistory::new(file);
         let before = "# Memory\n\n- a\n- b\n- c\n";
@@ -235,6 +257,39 @@ mod tests {
         assert_eq!(changes[0].by, MemoryAuthor::Undo);
         history.remove().expect("removed");
         history.remove().expect("gone already");
+    }
+
+    #[test]
+    fn a_secret_is_not_kept_and_its_change_stays() {
+        let file =
+            std::env::temp_dir().join(format!("orcxide-memory-secrets-{}", std::process::id()));
+        drop(fs::remove_file(&file));
+        let history = MemoryHistory::new(file.clone());
+        history
+            .observe("- a\n", MemoryAuthor::Owner, 0)
+            .expect("seen");
+        let secret = "- a\n- staging password=hunter2\n- below\n";
+        history
+            .observe(secret, MemoryAuthor::Elsewhere, 1)
+            .expect("seen");
+        // Forgotten, with a token in a new line.
+        history
+            .observe(
+                "- a\n- deploy ghp_abcdefghijklmnopqrstuvwxyz0123\n- below\n",
+                MemoryAuthor::Owner,
+                2,
+            )
+            .expect("seen");
+        let kept = fs::read_to_string(&file).expect("record");
+        assert!(
+            !kept.contains("hunter2") && !kept.contains("ghp_"),
+            "{kept}"
+        );
+        let changes = history.changes().expect("read");
+        assert_eq!(changes[0].removed[0].line, "- staging password=[redacted]");
+        assert!(!changes[0].undoable() && !changes[1].undoable());
+        assert_eq!(undo_memory_change(secret, &changes[1]), None);
+        history.remove().expect("removed");
     }
 
     #[test]

@@ -1074,5 +1074,6 @@
   "Usage Analytics": "사용량 분석",
   "n/a": "해당 없음",
   "orcxide worktrees only": "orcxide 워크트리만",
-  "All local usage": "모든 로컬 사용량"
+  "All local usage": "모든 로컬 사용량",
+  "{} · Can’t be undone: it held a secret": "{} · 실행 취소할 수 없음: 비밀 정보 포함"
 }

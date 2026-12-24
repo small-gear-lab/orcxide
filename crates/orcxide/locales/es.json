@@ -1074,5 +1074,6 @@
   "Usage Analytics": "Análisis de uso",
   "n/a": "n/a",
   "orcxide worktrees only": "Solo worktrees de orcxide",
-  "All local usage": "Todo el uso local"
+  "All local usage": "Todo el uso local",
+  "{} · Can’t be undone: it held a secret": "{} · No se puede deshacer: contenía un secreto"
 }

@@ -1074,5 +1074,6 @@
   "Usage Analytics": "Kullanım Analizleri",
   "n/a": "yok",
   "orcxide worktrees only": "Yalnızca orcxide worktree’leri",
-  "All local usage": "Tüm yerel kullanım"
+  "All local usage": "Tüm yerel kullanım",
+  "{} · Can’t be undone: it held a secret": "{} · Gizli bilgi içerdiği için geri alınamaz"
 }

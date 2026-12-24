@@ -810,9 +810,9 @@ rest, and around a change of the page itself. Two writes between two looks are o
 none. A row says whether the page, an undo, or "a chat, or the file" made it; Orca names the chat and who spoke there.
 Undo takes the added lines out, asking first with them named, and puts the removed ones back below the line they
 followed; it refuses when an added line is no longer there. The record holds lines of the memory, so it is beside the
-homes, not in one, readable by the owner only, kept 90 days and at most 1000 rows, and removed with the bot. Orca redacts
-what looks like a secret in it; orcxide does not yet, so a forgotten line stays there until it ages out. Missing: the
-tidy-up.
+homes, not in one, readable by the owner only, kept 90 days and at most 1000 rows, and removed with the bot. As in Orca what
+looks like a secret is redacted before it is kept (the patterns of Orca's `redactSecretLike`, with `fancy-regex`, MIT),
+and such a change cannot be undone. See "Bots: secrets in the history of the memory". Missing: the tidy-up.
 
 ## Bots: the settings of a bot (#323)
 
@@ -1018,3 +1018,11 @@ page is opened or asked to refresh. The scope and the range are not kept between
 
 Missing: Orca's counts of agents started, time worked and pull requests made; the pages of OpenCode, Muse and Grok;
 the picture to share; the tooltips and the hiding of series in the chart; choosing another host.
+
+## Bots: secrets in the history of the memory (#328)
+
+Orca redacts the lines of a row; its copy of the file to compare with is held in memory. orcxide finds changes across
+restarts, so the file as last looked at is in the record too, and is redacted like the rows. A change of nothing but
+the value of a secret therefore makes no row, where Orca shows one. Every line of a private key that has its end is
+hidden. After a change on the memory page, the `.preamble.md` of the home is written again, so that a forgotten line
+does not stay in it (Orca keeps its preamble in no file).

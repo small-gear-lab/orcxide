@@ -5353,6 +5353,7 @@ dependencies = [
 name = "orcxide-core"
 version = "0.1.0"
 dependencies = [
+ "fancy-regex 0.16.2",
  "ignore",
  "jiff 1.1.1",
  "rusqlite",
