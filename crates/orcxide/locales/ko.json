@@ -1509,5 +1509,7 @@
   "Check the mcp add command: a name and a URL or command.": "mcp add 명령을 확인하세요. 이름과 URL 또는 명령이 필요합니다.",
   "Check the pasted JSON: it doesn’t parse.": "붙여넣은 JSON을 확인하세요. 해석할 수 없습니다.",
   "Set in your environment, values are not kept: {}": "환경에 설정하세요. 값은 저장하지 않습니다: {}",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide는 이 서버를 그대로 추가할 수 없습니다. 헤더, SSE, 자체 OAuth 클라이언트 또는 환경에서 읽는 값을 사용합니다."
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide는 이 서버를 그대로 추가할 수 없습니다. 헤더, SSE, 자체 OAuth 클라이언트 또는 환경에서 읽는 값을 사용합니다.",
+  "Drop here to pin without changing status.": "여기에 놓으면 상태를 바꾸지 않고 고정합니다.",
+  "Empty": "비어 있음"
 }

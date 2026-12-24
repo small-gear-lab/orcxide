@@ -1509,5 +1509,7 @@
   "Check the mcp add command: a name and a URL or command.": "请检查 mcp add 命令：需要名称和 URL 或命令。",
   "Check the pasted JSON: it doesn’t parse.": "请检查粘贴的 JSON：无法解析。",
   "Set in your environment, values are not kept: {}": "请在环境中设置，不会保存值：{}",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide 无法按原样添加此服务器：它使用请求头、SSE、自带的 OAuth 客户端或从环境读取的值。"
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide 无法按原样添加此服务器：它使用请求头、SSE、自带的 OAuth 客户端或从环境读取的值。",
+  "Drop here to pin without changing status.": "拖到此处可固定，且不更改状态。",
+  "Empty": "空"
 }

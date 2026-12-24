@@ -1509,5 +1509,7 @@
   "Check the mcp add command: a name and a URL or command.": "Vérifiez la commande mcp add : un nom et une URL ou une commande.",
   "Check the pasted JSON: it doesn’t parse.": "Vérifiez le JSON collé : il est illisible.",
   "Set in your environment, values are not kept: {}": "À définir dans votre environnement, les valeurs ne sont pas conservées : {}",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide ne peut pas ajouter ce serveur tel quel : il utilise des en-têtes, SSE, son propre client OAuth ou une valeur lue dans l’environnement."
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide ne peut pas ajouter ce serveur tel quel : il utilise des en-têtes, SSE, son propre client OAuth ou une valeur lue dans l’environnement.",
+  "Drop here to pin without changing status.": "Déposez ici pour épingler sans changer le statut.",
+  "Empty": "Vide"
 }

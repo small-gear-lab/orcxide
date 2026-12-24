@@ -1365,3 +1365,11 @@ page details when asked for. What was sent is dropped. Pictures pasted into a ca
 The notes are kept in the window only and are gone when it closes. Missing from Orca's design mode: drawing on the
 page, markers on the annotated elements, selecting several elements for one note, moving to a parent or child element,
 reaching into frames and shadow roots, previews of pasted pictures, and choosing among several agents to send to.
+
+## Dragging cards on the workspace board (#420)
+
+- As in Orca, a card is dragged to a column, which gives the workspace that status, or to the "Pinned" target above
+  the columns, which pins it and leaves the status as it is.
+- Orca also sets the order of the cards within a column by where a card is dropped. Workspaces have no order of their
+  own here yet, so a column keeps the order of the sidebar.
+- The arrows on a card stay, for moving it without a pointer.

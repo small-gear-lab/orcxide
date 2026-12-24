@@ -1509,5 +1509,7 @@
   "Check the mcp add command: a name and a URL or command.": "mcp add komutunu kontrol edin: bir ad ve bir URL ya da komut.",
   "Check the pasted JSON: it doesn’t parse.": "Yapıştırılan JSON'u kontrol edin: ayrıştırılamıyor.",
   "Set in your environment, values are not kept: {}": "Ortamınızda ayarlayın, değerler saklanmaz: {}",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide bu sunucuyu yazıldığı gibi ekleyemez: başlıklar, SSE, kendi OAuth istemcisini veya ortamdan okunan bir değeri kullanıyor."
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide bu sunucuyu yazıldığı gibi ekleyemez: başlıklar, SSE, kendi OAuth istemcisini veya ortamdan okunan bir değeri kullanıyor.",
+  "Drop here to pin without changing status.": "Durumu değiştirmeden sabitlemek için buraya bırakın.",
+  "Empty": "Boş"
 }

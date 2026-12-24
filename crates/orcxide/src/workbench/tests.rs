@@ -888,6 +888,26 @@ fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) 
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The second card of the board is dragged to another column, and onto the target that pins it.
+fn check_a_dragged_card(view: &Entity<Workbench>, path: &PathBuf, cx: &mut VisualTestContext) {
+    let drag = |to: &'static str, cx: &mut VisualTestContext| {
+        let from = cx.debug_bounds("card-2").expect("the card").center();
+        let to = cx.debug_bounds(to).expect("the target").center();
+        let left = gpui_kit::MouseButton::Left;
+        cx.simulate_mouse_down(from, left, gpui_kit::Modifiers::default());
+        cx.simulate_mouse_move(to, left, gpui_kit::Modifiers::default());
+        cx.simulate_mouse_up(to, left, gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+    };
+    let details = |cx: &mut VisualTestContext| cx.read_entity(view, |w, _| w.details_of(path));
+    drag("column-Done", cx);
+    assert_eq!(details(cx).status, orcxide_core::Status::Done);
+    drag("board-pin", cx);
+    let pinned = details(cx);
+    assert!(pinned.pinned);
+    assert_eq!(pinned.status, orcxide_core::Status::Done);
+}
+
 #[gpui_kit::test]
 fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -952,6 +972,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
             .status_of(&root.join("beta"))),
         Some(orcxide_core::Status::InReview)
     );
+    check_a_dragged_card(&view, &root.join("beta"), cx);
     cx.simulate_keystrokes("ctrl-shift-o");
 
     cx.simulate_keystrokes("ctrl-k");
