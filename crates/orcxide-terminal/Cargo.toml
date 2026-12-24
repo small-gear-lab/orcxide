@@ -17,6 +17,7 @@ alacritty_terminal = "0.26.0"
 anyhow = "1"
 async-channel = "2"
 portable-pty = "0.9"
+regex = "1"
 
 [lints]
 workspace = true

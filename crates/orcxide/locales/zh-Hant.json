@@ -144,7 +144,6 @@
   "New branch": "新分支",
   "No agent": "不使用代理程式",
   "No changes": "沒有變更",
-  "No match": "沒有相符項目",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "沒有技能。使用 `orcxide skill add DIRECTORY` 新增。",
   "None yet: make one with `orcxide automation add`": "尚無：使用 `orcxide automation add` 建立",
   "Normal and insert mode in the built-in editor": "內建編輯器的一般模式與插入模式",
@@ -580,5 +579,13 @@
   "Bot settings…": "Bot 設定…",
   "Bot settings": "Bot 設定",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "它的資料夾中有尚未儲存的編輯器變更。請先儲存或關閉，再重新刪除。",
-  "Automations that stay, and will run in its folder without the bot: {}": "保留並將在其資料夾中不帶機器人執行的自動化：{}"
+  "Automations that stay, and will run in its folder without the bot: {}": "保留並將在其資料夾中不帶機器人執行的自動化：{}",
+  "Search...": "搜尋...",
+  "Shorten search": "縮短搜尋字詞",
+  "Invalid regex": "正規表示式無效",
+  "No results": "沒有結果",
+  "Case sensitive": "區分大小寫",
+  "Regex": "正規表示式",
+  "Previous match": "上一個結果",
+  "Next match": "下一個結果"
 }

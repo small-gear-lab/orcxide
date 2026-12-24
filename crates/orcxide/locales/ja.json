@@ -125,7 +125,6 @@
   "New tab": "新しいタブ",
   "No agent": "エージェントなし",
   "No changes": "変更はありません",
-  "No match": "一致なし",
   "No sessions found": "セッションが見つかりません",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "スキルはありません。`orcxide skill add DIRECTORY` で追加できます。",
   "None yet: make one with `orcxide automation add`": "まだありません。`orcxide automation add` で作れます",
@@ -579,5 +578,13 @@
   "Bot settings…": "ボットの設定…",
   "Bot settings": "ボットの設定",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "ボットのフォルダーに未保存の編集内容があります。保存するかエディターを閉じてから、もう一度削除してください。",
-  "Automations that stay, and will run in its folder without the bot: {}": "残る自動化（以後はボットなしでそのフォルダーで実行されます）: {}"
+  "Automations that stay, and will run in its folder without the bot: {}": "残る自動化（以後はボットなしでそのフォルダーで実行されます）: {}",
+  "Search...": "検索…",
+  "Shorten search": "検索語を短く",
+  "Invalid regex": "無効な正規表現",
+  "No results": "結果なし",
+  "Case sensitive": "大文字と小文字を区別",
+  "Regex": "正規表現",
+  "Previous match": "前の一致",
+  "Next match": "次の一致"
 }

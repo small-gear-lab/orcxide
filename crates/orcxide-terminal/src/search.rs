@@ -1,68 +1,196 @@
 //! Finding text and links in the screen and its history.
 
-use std::ops::Range;
+use std::borrow::Cow;
+use std::ops::{Range, RangeInclusive};
 
 use alacritty_terminal::Term;
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::index::{Boundary, Column, Direction, Line, Point, Side};
+use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::Flags;
-use alacritty_terminal::term::search::RegexSearch;
+use regex::{Regex, RegexBuilder};
 
 use crate::links::Target;
+
+/// The first and the last cell of a match.
+type Match = RangeInclusive<Point>;
 
 /// Which way a search goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Towards {
     Older,
     Newer,
+    /// The match that begins where the selection does, or else the next newer one: for a text that is being typed.
+    Here,
 }
 
-pub fn select_next<T: EventListener>(term: &mut Term<T>, text: &str, towards: Towards) -> bool {
-    if text.is_empty() {
-        return false;
+/// What is looked for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Query {
+    pub text: String,
+    pub case_sensitive: bool,
+    /// The text is a regular expression.
+    pub regex: bool,
+}
+
+impl Query {
+    /// The query ready to search with.
+    ///
+    /// # Errors
+    ///
+    /// When there is nothing to look for, or the expression is not valid.
+    pub(crate) fn compile(&self) -> Result<Regex, BadPattern> {
+        if self.text.is_empty() {
+            return Err(BadPattern);
+        }
+        let pattern = if self.regex {
+            Cow::from(&self.text)
+        } else {
+            regex::escape(&self.text).into()
+        };
+        RegexBuilder::new(&pattern)
+            .case_insensitive(!self.case_sensitive)
+            .build()
+            .map_err(|_| BadPattern)
     }
-    let Ok(mut regex) = RegexSearch::new(&literal(text)) else {
-        return false;
-    };
+}
+
+/// The text is not a regular expression.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BadPattern;
+
+/// No more matches than this are counted, as in Orca.
+pub const MOST: usize = 1000;
+
+/// How many places match, and which of them is selected.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Found {
+    /// At most [`MOST`].
+    pub count: usize,
+    /// From the oldest, starting at 0; absent when none of those counted is selected.
+    pub current: Option<usize>,
+}
+
+/// Whether a line goes on on the next one.
+fn wraps<T>(term: &Term<T>, line: Line) -> bool {
+    term.grid()[line][term.last_column()]
+        .flags
+        .contains(Flags::WRAPLINE)
+}
+
+/// The matches in the lines from `first` to `last`, the oldest first. A line that wraps is one line, without the blanks
+/// at its end, so that `^` and `$` are its ends.
+fn matches<T>(term: &Term<T>, regex: &Regex, first: Line, last: Line) -> Vec<Match> {
+    let mut found = Vec::new();
+    let mut text = String::new();
+    // Where each character of the text begins and ends on the grid, by the byte it starts at.
+    let mut places: Vec<(usize, Point, Point)> = Vec::new();
+    let mut line = first;
+    while line <= last {
+        for column in 0..term.columns() {
+            let cell = &term.grid()[line][Column(column)];
+            let here = Point::new(line, Column(column));
+            if cell
+                .flags
+                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            {
+                // The right half of a wide character belongs to it.
+                if cell.flags.contains(Flags::WIDE_CHAR_SPACER)
+                    && let Some(before) = places.last_mut()
+                {
+                    before.2 = here;
+                }
+                continue;
+            }
+            places.push((text.len(), here, here));
+            text.push(if cell.c == '\t' { ' ' } else { cell.c });
+        }
+        if line < last && wraps(term, line) {
+            line += 1;
+            continue;
+        }
+        let place = |byte: usize| places.partition_point(|&(at, ..)| at <= byte) - 1;
+        found.extend(
+            regex
+                .find_iter(text.trim_end_matches(' '))
+                .filter(|m| !m.is_empty())
+                .map(|m| places[place(m.start())].1..=places[place(m.end() - 1)].2),
+        );
+        text.clear();
+        places.clear();
+        line += 1;
+    }
+    found
+}
+
+fn all<T>(term: &Term<T>, regex: &Regex) -> Vec<Match> {
+    matches(term, regex, term.topmost_line(), term.bottommost_line())
+}
+
+/// Count the matches of the screen and the history.
+pub fn count<T: EventListener>(term: &Term<T>, regex: &Regex) -> Found {
     let selected = term.selection.as_ref().and_then(|s| s.to_range(term));
-    let (origin, direction, side) = match towards {
-        Towards::Older => {
-            let origin = selected.map_or_else(
-                || Point::new(term.bottommost_line(), term.last_column()),
-                |range| range.start.sub(term, Boundary::None, 1),
-            );
-            (origin, Direction::Left, Side::Left)
-        }
-        Towards::Newer => {
-            let origin = selected.map_or_else(
-                || Point::new(term.topmost_line(), Column(0)),
-                |range| range.end.add(term, Boundary::None, 1),
-            );
-            (origin, Direction::Right, Side::Left)
-        }
-    };
-    let Some(found) = term.search_next(&mut regex, origin, direction, side, None) else {
-        return false;
-    };
-    let mut selection = Selection::new(SelectionType::Simple, *found.start(), Side::Left);
-    selection.update(*found.end(), Side::Right);
-    term.selection = Some(selection);
-    term.scroll_to_point(*found.start());
-    true
+    let mut found = all(term, regex);
+    found.truncate(MOST);
+    Found {
+        count: found.len(),
+        current: selected.and_then(|s| {
+            found
+                .iter()
+                .position(|m| s.start == *m.start() && s.end == *m.end())
+        }),
+    }
 }
 
-/// The pattern that matches the text and nothing else.
-fn literal(text: &str) -> String {
-    let mut pattern = String::with_capacity(text.len());
-    for character in text.chars() {
-        if r"\.+*?()|[]{}^$#&-~".contains(character) {
-            pattern.push('\\');
-        }
-        pattern.push(character);
+/// The matches that reach the lines that are seen.
+pub fn visible<T>(term: &Term<T>, regex: &Regex) -> Vec<Match> {
+    // A match may begin above the view and end below it, on a line that wraps; not without end.
+    const BEYOND: i32 = 100;
+    let offset = i32::try_from(term.grid().display_offset()).unwrap_or(i32::MAX);
+    let rows = i32::try_from(term.screen_lines()).unwrap_or(i32::MAX);
+    let top = Line(offset.saturating_neg());
+    let bottom = Line(rows - 1 - offset);
+    let mut first = top;
+    while first > term.topmost_line() && first.0 > top.0 - BEYOND && wraps(term, first - 1) {
+        first -= 1;
     }
-    pattern
+    let mut last = bottom;
+    while last < term.bottommost_line() && last.0 < bottom.0 + BEYOND && wraps(term, last) {
+        last += 1;
+    }
+    matches(term, regex, first, last)
+}
+
+/// Select a match, and bring it into view. The search goes on from what is selected, and around the ends; without a
+/// selection it starts at the oldest line.
+pub fn select_next<T: EventListener>(term: &mut Term<T>, regex: &Regex, towards: Towards) -> bool {
+    let selected = term.selection.as_ref().and_then(|s| s.to_range(term));
+    let found = all(term, regex);
+    let next = match towards {
+        Towards::Older => found
+            .iter()
+            .rev()
+            .find(|m| selected.is_none_or(|s| *m.start() < s.start))
+            .or_else(|| found.last()),
+        Towards::Newer => found
+            .iter()
+            .find(|m| selected.is_none_or(|s| *m.start() > s.end))
+            .or_else(|| found.first()),
+        Towards::Here => found
+            .iter()
+            .find(|m| selected.is_none_or(|s| *m.start() >= s.start))
+            .or_else(|| found.first()),
+    };
+    let Some(next) = next else {
+        term.selection = None;
+        return false;
+    };
+    let mut selection = Selection::new(SelectionType::Simple, *next.start(), Side::Left);
+    selection.update(*next.end(), Side::Right);
+    term.selection = Some(selection);
+    term.scroll_to_point(*next.start());
+    true
 }
 
 /// What is at a cell, and the cells that show it, by line of the grid and column.
@@ -207,6 +335,11 @@ mod tests {
 
     #[test]
     fn what_is_searched_is_not_a_pattern() {
-        assert_eq!(literal("a.b(c)"), r"a\.b\(c\)");
+        let query = Query {
+            text: "a.b(c)".to_owned(),
+            ..Query::default()
+        };
+        let regex = query.compile().expect("compiled");
+        assert!(regex.is_match("A.B(C)") && !regex.is_match("axb(c)"));
     }
 }

@@ -378,3 +378,43 @@ fn the_scrollbar_goes_through_the_history_and_is_not_the_programs(cx: &mut TestA
             .is_none()
     }));
 }
+
+#[gpui_kit::test]
+fn the_search_counts_its_matches_and_takes_case_and_expressions(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo Needle needle n33dle; echo ready; sleep 30", cx);
+    wait_for(&view, "ready", cx);
+    let status = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |view, _| {
+            view.find
+                .as_ref()
+                .and_then(|find| find.status.said())
+                .map(|said| said.to_string())
+        })
+    };
+    cx.simulate_keystrokes("ctrl-shift-f");
+    assert_eq!(status(cx), None);
+    cx.simulate_input("needle");
+    assert_eq!(status(cx).as_deref(), Some("1/2"));
+    cx.simulate_keystrokes("enter");
+    assert_eq!(status(cx).as_deref(), Some("2/2"));
+    cx.simulate_keystrokes("enter");
+    assert_eq!(status(cx).as_deref(), Some("1/2"));
+    cx.simulate_keystrokes("shift-enter");
+    assert_eq!(status(cx).as_deref(), Some("2/2"));
+    let marked = cx.read_entity(&view, |view, _| {
+        view.session.as_ref().map(|session| {
+            session
+                .snapshot()
+                .cells
+                .iter()
+                .filter(|cell| cell.found.is_some())
+                .count()
+        })
+    });
+    assert_eq!(marked, Some(12));
+    // Escape closes the panel and takes the marks away; opened again, what was typed is replaced.
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.simulate_input("zzz");
+    assert_eq!(status(cx).as_deref(), Some("No results"));
+}

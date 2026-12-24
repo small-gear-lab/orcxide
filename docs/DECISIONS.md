@@ -683,3 +683,16 @@ removed, and run there without the bot afterwards.
 
 Missing: Orca's automations are part of the bot, listed on it with their next time, made from its page and removed
 with it.
+
+## The scrollbar and the search of the terminal (#337)
+
+The scrollbar is 7 pixels wide, in a strip of its own, and its thumb is the color of the text, as Orca's is. It shows
+while the pointer is over the pane, while the view is above the newest line, and while it is held; the fading of
+xterm.js is not copied.
+
+The search follows Orca's panel: case and regular expressions are chosen with buttons, Enter goes to the next match and
+Shift+Enter to the one before, and no more than 1000 matches are counted. The matches are found by the `regex` crate in
+each line as it was written, without the blanks at its end, so that `^` and `$` work; the search of
+`alacritty_terminal`, which was used before, runs over the cells and knows no such ends. Expressions are those of Rust,
+which differ from JavaScript's in places (no look-around or back-references). The count is taken again 200 ms after the
+output changes.

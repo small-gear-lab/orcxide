@@ -3,7 +3,8 @@
 use std::time::{Duration, Instant};
 
 use orcxide_terminal::{
-    Event, Position, SelectionKind, Session, Size, Snapshot, SpawnOptions, Towards,
+    BadPattern, Event, Position, Query, SelectionKind, Session, Size, Snapshot, SpawnOptions,
+    Towards,
 };
 
 const SIZE: Size = Size {
@@ -128,16 +129,22 @@ fn text_is_selected_by_characters_words_and_lines() {
 fn a_search_goes_into_the_history_and_brings_the_match_into_view() {
     // 30 lines on a screen of 10: "line 3" is only in the history.
     let session = finished("i=0; while [ $i -lt 30 ]; do echo \"line $i.\"; i=$((i+1)); done");
-    assert!(
-        !session.search("Line 3.", Towards::Older),
-        "capitals are exact"
-    );
-    assert!(session.search("line 3.", Towards::Older));
+    let search = |text: &str, case_sensitive| {
+        let query = Query {
+            text: text.to_owned(),
+            case_sensitive,
+            regex: false,
+        };
+        let _ = session.highlight((!text.is_empty()).then_some(&query));
+        session.search(Towards::Older)
+    };
+    assert!(!search("Line 3.", true), "the case is told apart");
+    assert!(search("Line 3.", false));
     assert_eq!(session.selected_text().as_deref(), Some("line 3."));
     let screen = session.snapshot();
     assert!((0..10).any(|row| screen.row_text(row) == "line 3."));
-    assert!(!session.search("line 99", Towards::Older));
-    assert!(!session.search("", Towards::Older));
+    assert!(!search("line 99", false));
+    assert!(!search("", false));
 }
 
 #[test]
@@ -200,4 +207,44 @@ fn an_update_that_is_never_finished_is_shown_after_a_while() {
         assert!(Instant::now() < deadline, "the screen stayed empty");
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+#[test]
+fn a_search_counts_what_matches_in_the_screen_and_the_history() {
+    let options = SpawnOptions {
+        command: Some((
+            "sh".to_owned(),
+            vec![
+                "-c".to_owned(),
+                "i=0; while [ $i -lt 100 ]; do echo Item $i; i=$((i+1)); done".to_owned(),
+            ],
+        )),
+        ..SpawnOptions::default()
+    };
+    let (session, events) = Session::spawn(options, SIZE).expect("spawn");
+    while !matches!(events.recv_blocking(), Ok(Event::Exited)) {}
+    let count = |text: &str, case_sensitive, regex| {
+        let query = Query {
+            text: text.to_owned(),
+            case_sensitive,
+            regex,
+        };
+        session
+            .highlight(Some(&query))
+            .map(|()| session.found().count)
+    };
+    assert_eq!(count("item", false, false), Ok(100));
+    assert_eq!(count("item", true, false), Ok(0));
+    assert_eq!(count("Item 1.", false, false), Ok(0));
+    assert_eq!(count("Item 1.$", false, true), Ok(10));
+    assert_eq!(count("x*", false, true), Ok(0));
+    assert_eq!(count("(", false, true), Err(BadPattern));
+    assert_eq!(count("(", false, false), Ok(0));
+    // The newest of them, and from there around to the oldest.
+    assert_eq!(count("item", false, false), Ok(100));
+    assert!(session.search(Towards::Older));
+    assert_eq!(session.found().current, Some(99));
+    assert!(session.search(Towards::Newer));
+    assert_eq!(session.found().current, Some(0));
+    assert_eq!(session.selected_text().as_deref(), Some("Item"));
 }

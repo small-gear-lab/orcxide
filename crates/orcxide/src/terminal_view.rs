@@ -17,6 +17,7 @@ use crate::layout::Direction;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
+use orcxide_terminal::Match;
 use orcxide_terminal::{
     Event, Modifiers as KeyModifiers, Position, Running, Scheme, Session, Size as CellSize,
     Snapshot, encode_key,
@@ -149,7 +150,10 @@ impl TerminalView {
                 cx.spawn_in(window, async move |this, cx| {
                     while let Ok(event) = events.recv().await {
                         let alive = this.update_in(cx, |this, _, cx| match event {
-                            Event::Changed => cx.notify(),
+                            Event::Changed => {
+                                this.recount(cx);
+                                cx.notify();
+                            }
                             Event::Title(title) => {
                                 if let Some(state) = title.strip_prefix("orcxide-status:") {
                                     cx.emit(PaneEvent::Told(state.to_owned()));
@@ -600,7 +604,24 @@ fn paint_screen(
         } else {
             c.background
         };
-        if c.selected && !under_cursor {
+        if let Some(found) = c.found.filter(|_| !under_cursor) {
+            let color = match found {
+                Match::Current => find::CURRENT,
+                Match::Other => find::MATCH,
+            };
+            let area = Bounds::new(at, size(width, cell.height));
+            window.paint_quad(fill(area, rgb(color)));
+            if found == Match::Current {
+                let line = |top: Pixels| {
+                    fill(
+                        Bounds::new(point(at.x, top), size(width, px(1.0))),
+                        rgb(find::CURRENT_EDGE),
+                    )
+                };
+                window.paint_quad(line(at.y));
+                window.paint_quad(line(at.y + cell.height - px(1.0)));
+            }
+        } else if c.selected && !under_cursor {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
                 rgb(selection(scheme(cx))),
@@ -616,6 +637,9 @@ fn paint_screen(
         let at = cell_origin(origin, cell, (c.row, c.column));
         let foreground = if snapshot.cursor == Some((c.row, c.column)) {
             c.background
+        } else if c.found.is_some() {
+            // The backgrounds of the matches are dark in both schemes.
+            Scheme::Dark.foreground()
         } else {
             c.foreground
         };
@@ -780,14 +804,15 @@ impl Render for TerminalView {
             .context_menu(move |menu, _, cx| Self::menu(&menu_of, menu, cx));
 
         div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()
             .bg(rgb(scheme(cx).background().to_u32()))
             .text_color(rgb(scheme(cx).foreground().to_u32()))
-            // Beside the terminal, not inside it: its keys must not reach the program.
-            .children(self.find_bar(cx))
             .child(terminal)
+            // Over the terminal and not inside it: its keys must not reach the program.
+            .children(self.find_bar(cx))
     }
 }
 

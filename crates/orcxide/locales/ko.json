@@ -144,7 +144,6 @@
   "New branch": "새 브랜치",
   "No agent": "에이전트 없음",
   "No changes": "변경 사항 없음",
-  "No match": "일치하는 항목 없음",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "스킬이 없습니다. `orcxide skill add DIRECTORY`로 추가하세요.",
   "None yet: make one with `orcxide automation add`": "아직 없습니다. `orcxide automation add`로 만드세요",
   "Normal and insert mode in the built-in editor": "내장 편집기의 일반 모드와 입력 모드",
@@ -580,5 +579,13 @@
   "Bot settings…": "봇 설정…",
   "Bot settings": "봇 설정",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "봇 폴더에 저장하지 않은 편집 내용이 있습니다. 파일을 저장하거나 닫은 다음 다시 삭제하세요.",
-  "Automations that stay, and will run in its folder without the bot: {}": "남는 자동화(앞으로는 봇 없이 해당 폴더에서 실행됩니다): {}"
+  "Automations that stay, and will run in its folder without the bot: {}": "남는 자동화(앞으로는 봇 없이 해당 폴더에서 실행됩니다): {}",
+  "Search...": "검색...",
+  "Shorten search": "검색어 줄이기",
+  "Invalid regex": "잘못된 정규식",
+  "No results": "결과 없음",
+  "Case sensitive": "대소문자 구분",
+  "Regex": "정규식",
+  "Previous match": "이전 일치 항목",
+  "Next match": "다음 일치 항목"
 }

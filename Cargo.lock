@@ -5378,6 +5378,7 @@ dependencies = [
  "anyhow",
  "async-channel",
  "portable-pty",
+ "regex",
 ]
 
 [[package]]

@@ -144,7 +144,6 @@
   "New branch": "新分支",
   "No agent": "无智能体",
   "No changes": "没有更改",
-  "No match": "无匹配项",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "没有技能。使用 `orcxide skill add DIRECTORY` 添加。",
   "None yet: make one with `orcxide automation add`": "尚无：使用 `orcxide automation add` 创建",
   "Normal and insert mode in the built-in editor": "内置编辑器的普通模式和插入模式",
@@ -580,5 +579,13 @@
   "Bot settings…": "Bot 设置…",
   "Bot settings": "Bot 设置",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "它的文件夹中有未保存的编辑器更改。请先保存或关闭这些更改，然后再删除",
-  "Automations that stay, and will run in its folder without the bot: {}": "保留并将在其文件夹中不带机器人运行的自动化：{}"
+  "Automations that stay, and will run in its folder without the bot: {}": "保留并将在其文件夹中不带机器人运行的自动化：{}",
+  "Search...": "搜索...",
+  "Shorten search": "请缩短搜索内容",
+  "Invalid regex": "正则表达式无效",
+  "No results": "没有结果",
+  "Case sensitive": "区分大小写",
+  "Regex": "正则表达式",
+  "Previous match": "上一个结果",
+  "Next match": "下一个结果"
 }

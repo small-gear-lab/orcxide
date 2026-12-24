@@ -144,7 +144,6 @@
   "New branch": "Новая ветка",
   "No agent": "Без агента",
   "No changes": "Нет изменений",
-  "No match": "Нет совпадений",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "Нет навыков. Команда `orcxide skill add DIRECTORY` добавляет навык.",
   "None yet: make one with `orcxide automation add`": "Пока нет ни одной: создайте командой `orcxide automation add`",
   "Normal and insert mode in the built-in editor": "Обычный режим и режим вставки во встроенном редакторе",
@@ -580,5 +579,13 @@
   "Bot settings…": "Настройки бота…",
   "Bot settings": "Настройки бота",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "В его папке есть файлы с несохранёнными изменениями. Сохраните или закройте их в редакторе, затем повторите удаление.",
-  "Automations that stay, and will run in its folder without the bot: {}": "Автоматизации, которые останутся и будут запускаться в его папке без бота: {}"
+  "Automations that stay, and will run in its folder without the bot: {}": "Автоматизации, которые останутся и будут запускаться в его папке без бота: {}",
+  "Search...": "Поиск…",
+  "Shorten search": "Сократите запрос",
+  "Invalid regex": "Неверное регулярное выражение",
+  "No results": "Ничего не найдено",
+  "Case sensitive": "Учитывать регистр",
+  "Regex": "Регулярное выражение",
+  "Previous match": "Предыдущее совпадение",
+  "Next match": "Следующее совпадение"
 }

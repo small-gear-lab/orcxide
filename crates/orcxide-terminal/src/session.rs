@@ -16,6 +16,7 @@ use alacritty_terminal::selection::Selection;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::vte::ansi::Processor;
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use regex::Regex;
 
 use crate::keys::{Modifiers, encode_key};
 use crate::links::{ScreenLink, Target};
@@ -23,7 +24,7 @@ use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Scheme;
 use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
-use crate::search::{self, Towards};
+use crate::search::{self, BadPattern, Found, Query, Towards};
 use crate::selection::{Position, SelectionKind};
 use crate::snapshot::Snapshot;
 
@@ -124,6 +125,18 @@ impl EventListener for Listener {
 struct Emulator {
     term: Term<Listener>,
     parser: Processor,
+    /// What is searched for, whose matches the snapshots mark.
+    highlight: Option<Regex>,
+}
+
+impl Emulator {
+    fn new(term: Term<Listener>) -> Self {
+        Self {
+            term,
+            parser: Processor::new(),
+            highlight: None,
+        }
+    }
 }
 
 fn locked(emulator: &Mutex<Emulator>) -> MutexGuard<'_, Emulator> {
@@ -159,7 +172,7 @@ fn read_output(
         };
         let deadline = {
             let mut guard = locked(emulator);
-            let Emulator { term, parser } = &mut *guard;
+            let Emulator { term, parser, .. } = &mut *guard;
             parser.advance(term, &buffer[..read]);
             // Under the lock, so that whoever holds it sees a screen and output that agree.
             tap(&buffer[..read]);
@@ -188,7 +201,7 @@ fn end_sync_at(
     thread::spawn(move || {
         thread::sleep(deadline.saturating_duration_since(Instant::now()));
         let mut guard = locked(&emulator);
-        let Emulator { term, parser } = &mut *guard;
+        let Emulator { term, parser, .. } = &mut *guard;
         if parser
             .sync_timeout()
             .sync_timeout()
@@ -264,7 +277,7 @@ impl Feeder {
     pub fn output(&self, bytes: &[u8]) {
         {
             let mut guard = locked(&self.emulator);
-            let Emulator { term, parser } = &mut *guard;
+            let Emulator { term, parser, .. } = &mut *guard;
             parser.advance(term, bytes);
         }
         changed(&self.events);
@@ -348,10 +361,11 @@ impl Session {
             input: Some(input.clone()),
             replaying: Arc::default(),
         };
-        let emulator = Arc::new(Mutex::new(Emulator {
-            term: Term::new(Config::default(), &size, listener),
-            parser: Processor::new(),
-        }));
+        let emulator = Arc::new(Mutex::new(Emulator::new(Term::new(
+            Config::default(),
+            &size,
+            listener,
+        ))));
         let killer = child.clone_killer();
         let process = child.process_id();
 
@@ -397,10 +411,11 @@ impl Session {
             input: None,
             replaying: replaying.clone(),
         };
-        let emulator = Arc::new(Mutex::new(Emulator {
-            term: Term::new(Config::default(), &size, listener),
-            parser: Processor::new(),
-        }));
+        let emulator = Arc::new(Mutex::new(Emulator::new(Term::new(
+            Config::default(),
+            &size,
+            listener,
+        ))));
         let process = Arc::<OnceLock<u32>>::default();
         let feeder = Feeder {
             emulator: emulator.clone(),
@@ -640,13 +655,56 @@ impl Session {
             .filter(|text| !text.is_empty())
     }
 
-    /// Select the next place where `text` is, in the screen and the history, and bring it into view. Without capital
-    /// letters in `text` the case does not matter. The search goes on from what is selected, and around the ends.
+    /// Mark the matches of `query` in the snapshots that follow; none without one.
     ///
-    /// Returns whether there is such a place.
+    /// # Errors
+    ///
+    /// When the expression is not valid; nothing is marked then.
+    // The screen and what is searched for are one thing behind the lock.
+    #[allow(clippy::significant_drop_tightening)]
+    pub fn highlight(&self, query: Option<&Query>) -> Result<(), BadPattern> {
+        let compiled = query.map(Query::compile).transpose();
+        let mut guard = locked(&self.emulator);
+        match compiled {
+            Ok(compiled) => {
+                guard.highlight = compiled;
+                Ok(())
+            }
+            Err(error) => {
+                guard.highlight = None;
+                Err(error)
+            }
+        }
+    }
+
+    /// Select the next match of what is highlighted, in the screen and the history, and bring it into view.
+    ///
+    /// Returns whether there is one.
+    // The screen and what is searched for are one thing behind the lock.
+    #[allow(clippy::significant_drop_tightening)]
+    #[allow(clippy::must_use_candidate)]
+    pub fn search(&self, towards: Towards) -> bool {
+        let mut guard = locked(&self.emulator);
+        let Emulator {
+            term, highlight, ..
+        } = &mut *guard;
+        highlight
+            .as_ref()
+            .is_some_and(|regex| search::select_next(term, regex, towards))
+    }
+
+    /// The count of the matches of what is highlighted.
+    // The screen and what is searched for are one thing behind the lock.
+    #[allow(clippy::significant_drop_tightening)]
     #[must_use]
-    pub fn search(&self, text: &str, towards: Towards) -> bool {
-        self.with_term(|term| search::select_next(term, text, towards))
+    pub fn found(&self) -> Found {
+        let mut guard = locked(&self.emulator);
+        let Emulator {
+            term, highlight, ..
+        } = &mut *guard;
+        highlight
+            .as_ref()
+            .map_or_else(Found::default, |regex| search::count(term, regex))
     }
 
     /// The web address at a place of the screen.
@@ -694,9 +752,18 @@ impl Session {
     }
 
     /// The screen in the colors of `scheme`.
+    // The screen and what is searched for are one thing behind the lock.
+    #[allow(clippy::significant_drop_tightening)]
     #[must_use]
     pub fn snapshot_in(&self, scheme: Scheme) -> Snapshot {
-        self.with_term(|term| Snapshot::of(term, scheme))
+        let mut guard = locked(&self.emulator);
+        let Emulator {
+            term, highlight, ..
+        } = &mut *guard;
+        let found = highlight
+            .as_ref()
+            .map_or_else(Vec::new, |regex| search::visible(term, regex));
+        Snapshot::of(term, scheme, &found)
     }
 
     fn mode(&self) -> TermMode {

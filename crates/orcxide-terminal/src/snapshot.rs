@@ -1,13 +1,24 @@
 //! What is on the screen at one moment.
 
+use std::ops::RangeInclusive;
+
 use alacritty_terminal::Term;
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::index::Point;
 use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::CursorShape;
 
 use crate::palette::{self, Rgb, Scheme};
+
+/// How a cell takes part in what is searched for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Match {
+    /// The match that is selected.
+    Current,
+    Other,
+}
 
 /// A cell of the screen that has something to draw.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +38,7 @@ pub struct Cell {
     pub underline: bool,
     pub strikeout: bool,
     pub selected: bool,
+    pub found: Option<Match>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +54,11 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub(crate) fn of<T: EventListener>(term: &Term<T>, scheme: Scheme) -> Self {
+    pub(crate) fn of<T: EventListener>(
+        term: &Term<T>,
+        scheme: Scheme,
+        matches: &[RangeInclusive<Point>],
+    ) -> Self {
         let content = term.renderable_content();
         let offset = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
         let position = |line: i32, column: usize| {
@@ -73,12 +89,23 @@ impl Snapshot {
                 let underline = c.flags.intersects(Flags::ALL_UNDERLINES);
                 let strikeout = c.flags.contains(Flags::STRIKEOUT);
                 let selected = content.selection.is_some_and(|s| s.contains(c.point));
+                let found = matches.iter().find(|m| m.contains(&c.point)).map(|m| {
+                    let current = content
+                        .selection
+                        .is_some_and(|s| s.start == *m.start() && s.end == *m.end());
+                    if current {
+                        Match::Current
+                    } else {
+                        Match::Other
+                    }
+                });
                 let blank = c.c == ' ' || c.c == '\t' || c.flags.contains(Flags::HIDDEN);
                 if blank
                     && background == scheme.background()
                     && !underline
                     && !strikeout
                     && !selected
+                    && found.is_none()
                 {
                     return None;
                 }
@@ -98,6 +125,7 @@ impl Snapshot {
                     underline,
                     strikeout,
                     selected,
+                    found,
                 })
             })
             .collect();

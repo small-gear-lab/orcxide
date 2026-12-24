@@ -144,7 +144,6 @@
   "New branch": "Nova branch",
   "No agent": "Sem agente",
   "No changes": "Sem alterações",
-  "No match": "Nenhum resultado",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "Nenhuma skill. `orcxide skill add DIRECTORY` adiciona uma.",
   "None yet: make one with `orcxide automation add`": "Nenhuma ainda: crie uma com `orcxide automation add`",
   "Normal and insert mode in the built-in editor": "Modos normal e de inserção no editor integrado",
@@ -580,5 +579,13 @@
   "Bot settings…": "Configurações do bot…",
   "Bot settings": "Configurações do bot",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "A pasta dele tem alterações não salvas no editor. Salve ou feche os arquivos e tente excluir novamente.",
-  "Automations that stay, and will run in its folder without the bot: {}": "Automações que ficam e passarão a rodar na pasta sem o bot: {}"
+  "Automations that stay, and will run in its folder without the bot: {}": "Automações que ficam e passarão a rodar na pasta sem o bot: {}",
+  "Search...": "Buscar...",
+  "Shorten search": "Encurtar busca",
+  "Invalid regex": "Regex inválida",
+  "No results": "Nenhum resultado",
+  "Case sensitive": "Diferenciar maiúsculas/minúsculas",
+  "Regex": "Regex",
+  "Previous match": "Correspondência anterior",
+  "Next match": "Próxima correspondência"
 }

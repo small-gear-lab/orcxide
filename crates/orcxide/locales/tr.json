@@ -144,7 +144,6 @@
   "New branch": "Yeni dal",
   "No agent": "Ajan yok",
   "No changes": "Değişiklik yok",
-  "No match": "Eşleşme yok",
   "No skills. `orcxide skill add DIRECTORY` adds one.": "Skill yok. `orcxide skill add DIRECTORY` ile eklenir.",
   "None yet: make one with `orcxide automation add`": "Henüz yok: `orcxide automation add` ile oluşturun",
   "Normal and insert mode in the built-in editor": "Yerleşik düzenleyicide normal ve ekleme modu",
@@ -580,5 +579,13 @@
   "Bot settings…": "Bot ayarları…",
   "Bot settings": "Bot ayarları",
   "Its folder has unsaved editor changes. Save or close them, then delete again.": "Klasöründe kaydedilmemiş düzenleyici değişiklikleri var. Bunları kaydedin veya kapatın, ardından silmeyi tekrar deneyin.",
-  "Automations that stay, and will run in its folder without the bot: {}": "Kalan ve artık klasöründe bot olmadan çalışacak otomasyonlar: {}"
+  "Automations that stay, and will run in its folder without the bot: {}": "Kalan ve artık klasöründe bot olmadan çalışacak otomasyonlar: {}",
+  "Search...": "Ara...",
+  "Shorten search": "Aramayı kısalt",
+  "Invalid regex": "Geçersiz regex",
+  "No results": "Sonuç yok",
+  "Case sensitive": "Büyük/küçük harf duyarlı",
+  "Regex": "Regex",
+  "Previous match": "Önceki eşleşme",
+  "Next match": "Sonraki eşleşme"
 }
