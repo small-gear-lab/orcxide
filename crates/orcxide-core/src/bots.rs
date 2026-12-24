@@ -15,6 +15,8 @@
 
 //! Bots: agents with a soul and a memory that stay on this machine, each in a home folder of its own.
 
+use crate::bot_folders::Folders;
+use crate::bot_groups::Groups;
 use crate::bot_history::MemoryHistory;
 use crate::bot_items::Items;
 use std::fmt::Write as _;
@@ -553,6 +555,25 @@ impl Bots {
     #[must_use]
     pub fn items(&self) -> Items {
         Items::new(self.root.with_extension("items.json"))
+    }
+
+    /// The group chats of the bots, beside the homes.
+    #[must_use]
+    pub fn groups(&self) -> Groups {
+        Groups::new(self.root.with_extension("groups.json"))
+    }
+
+    /// The folders and the order of the bots, beside the homes.
+    #[must_use]
+    pub fn folders(&self) -> Folders {
+        Folders::new(self.root.with_extension("folders.json"))
+    }
+
+    /// When the bot in `folder` was made, in nanoseconds since 1970.
+    #[must_use]
+    pub fn created(&self, folder: &str) -> Option<u64> {
+        let home = self.home(folder).ok()?;
+        Self::record(&home).ok()?.created
     }
 
     /// The record of the changes to the memory of the bot in `folder`, beside the homes.

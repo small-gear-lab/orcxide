@@ -43,6 +43,8 @@ mod board;
 mod bot_automations;
 mod bot_chats;
 mod bot_extras;
+mod bot_folders;
+mod bot_groups;
 mod bot_items;
 mod bot_memory;
 mod bot_page;
@@ -234,6 +236,8 @@ enum Overlay {
     Panel,
     /// The files and changes of a workspace on an SSH host.
     Host,
+    /// The room of a group chat of bots.
+    Group,
 }
 
 pub struct Workbench {
@@ -1261,6 +1265,7 @@ impl Workbench {
             Some(Overlay::Browser) => self.browser_view(cx),
             Some(Overlay::Panel) => self.panel_view(cx),
             Some(Overlay::Host) => self.host_view(cx),
+            Some(Overlay::Group) => self.group_view(cx),
             Some(Overlay::File) if self.file().is_some() => self.file_view(cx),
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),

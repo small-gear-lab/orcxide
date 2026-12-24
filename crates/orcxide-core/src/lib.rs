@@ -3,9 +3,12 @@
 mod agents;
 mod ask;
 mod bot_chats;
+mod bot_folders;
+mod bot_groups;
 mod bot_history;
 mod bot_items;
 mod bot_memory;
+mod bot_mentions;
 mod bot_skills;
 mod bot_templates;
 mod bots;
@@ -19,6 +22,7 @@ mod files;
 mod git;
 mod history;
 mod hooks;
+mod kept;
 mod limits;
 mod models;
 mod nested;
@@ -48,6 +52,14 @@ pub use ask::{
     questions_of,
 };
 pub use bot_chats::ChatNotes;
+pub use bot_folders::{
+    BotFolder, BotSort, FOLDER_ICON, FOLDER_NAME_MAX_LENGTH, FolderLayout, FolderPlace, FolderRow,
+    Folders,
+};
+pub use bot_groups::{
+    GROUP_HANDOFFS, GROUP_MEMBERS, Group, GroupError, GroupMessage, Groups, Member, ReplyMode,
+    group_turn,
+};
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
 pub use bot_items::{
     Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items,

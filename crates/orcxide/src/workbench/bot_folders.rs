@@ -1,0 +1,877 @@
+// The rows of the bots with their folders, the menus of a folder, dragging by hand and the dialogs of a folder follow
+// Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/bots/BotFolderRow.tsx
+//   src/renderer/src/components/bots/BotFolderMenu.tsx
+//   src/renderer/src/components/bots/BotFolderDialog.tsx
+//   src/renderer/src/components/bots/BotFolderColorRow.tsx
+//   src/renderer/src/components/bots/BotSidebarNewMenu.tsx
+//   src/renderer/src/components/bots/BotSidebarOptionsMenu.tsx
+//   src/shared/repository/appearance/repo-badge-color.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Bots and group chats in folders and in an order set by hand or chosen.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{BotFolder, BotSort, FOLDER_ICON, FolderLayout, FolderPlace, FolderRow};
+
+use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
+use super::sidebar::Question;
+use super::sidebar_menu::entry;
+use crate::i18n::{tr, trf};
+
+/// The icons a folder can have, some of Orca's.
+const ICONS: [(&str, IconName); 24] = [
+    (FOLDER_ICON, IconName::Layers),
+    ("megaphone", IconName::Megaphone),
+    ("telescope", IconName::Telescope),
+    ("code", IconName::Code),
+    ("heart", IconName::Heart),
+    ("star", IconName::Star),
+    ("book", IconName::Book),
+    ("lightbulb", IconName::Lightbulb),
+    ("music", IconName::Music),
+    ("camera", IconName::Camera),
+    ("coffee", IconName::Coffee),
+    ("shield", IconName::Shield),
+    ("compass", IconName::Compass),
+    ("brain", IconName::Brain),
+    ("terminal", IconName::Terminal),
+    ("cloud", IconName::Cloud),
+    ("house", IconName::House),
+    ("puzzle", IconName::Puzzle),
+    ("calendar", IconName::Calendar),
+    ("mail", IconName::Mail),
+    ("users", IconName::Users),
+    ("flag", IconName::Flag),
+    ("bell", IconName::Bell),
+    ("zap", IconName::Zap),
+];
+
+/// Orca's colors of a badge, without the neutral one: that is no color.
+const COLORS: [(&str, u32); 7] = [
+    ("#ef4444", 0x00ef_4444),
+    ("#f97316", 0x00f9_7316),
+    ("#eab308", 0x00ea_b308),
+    ("#22c55e", 0x0022_c55e),
+    ("#14b8a6", 0x0014_b8a6),
+    ("#8b5cf6", 0x008b_5cf6),
+    ("#ec4899", 0x00ec_4899),
+];
+
+const SORTS: [(BotSort, &str); 4] = [
+    (BotSort::Manual, "Manual"),
+    (BotSort::Smart, "Agent Activity"),
+    (BotSort::Recent, "Recent"),
+    (BotSort::Name, "Name"),
+];
+
+/// A folder that something can be moved into: its id, its name and whether it holds it.
+pub(super) type FolderChoice = (String, String, bool);
+
+/// What is asked about folders.
+#[derive(Clone)]
+pub(super) enum FolderAsk {
+    /// A new folder with these in it.
+    New(Vec<String>),
+    Rename(String),
+    Icon(String),
+    /// Bots and group chats to move into the folder of this id.
+    Add(String),
+}
+
+/// A row that is dragged: its key.
+pub(super) struct Dragged {
+    key: String,
+    name: SharedString,
+}
+
+impl Render for Dragged {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .text_sm()
+            .child(self.name.clone())
+    }
+}
+
+fn icon_of(name: &str) -> IconName {
+    let found = ICONS.iter().find(|(known, _)| *known == name);
+    found.map_or(IconName::Layers, |(_, icon)| *icon)
+}
+
+fn color_of(color: Option<&str>) -> Option<Rgba> {
+    let found = COLORS.iter().find(|(known, _)| Some(*known) == color);
+    found.map(|(_, value)| rgb(*value))
+}
+
+fn folder_glyph(icon: &str, color: Option<&str>, cx: &App) -> Div {
+    let tint = color_of(color).map_or_else(|| cx.theme().muted_foreground, Hsla::from);
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size_6()
+        .rounded_md()
+        .bg(tint.opacity(0.15))
+        .text_color(tint)
+        .child(Icon::new(icon_of(icon)).size_3p5())
+}
+
+impl Workbench {
+    /// The keys of all bots and group chats, in the order of the chosen sort; by hand the newest come first.
+    pub(super) fn bot_keys(&self) -> Vec<String> {
+        let store = self.bots.shown();
+        let created = |folder: &str| store.and_then(|s| s.created(folder)).unwrap_or(0);
+        let used = |path: &std::path::Path| {
+            if self.workspace().path.as_deref() == Some(path) {
+                return u64::MAX;
+            }
+            let found = self
+                .workspaces
+                .iter()
+                .find(|w| w.path.as_deref() == Some(path));
+            found.and_then(|w| w.used).unwrap_or(0)
+        };
+        // For each: its key and name, whether it needs the owner, when it was last busy and when it was made.
+        let mut all: Vec<(String, String, bool, u64, u64)> = self
+            .bots
+            .list
+            .iter()
+            .map(|bot| {
+                let waiting = self.agent_status(&bot.home) == Some(crate::status::Status::Waiting);
+                (
+                    bot.folder.clone(),
+                    bot.name.to_lowercase(),
+                    waiting || self.need_you(&bot.folder) > 0,
+                    used(&bot.home),
+                    created(&bot.folder),
+                )
+            })
+            .collect();
+        all.extend(self.bots.groups.iter().map(|group| {
+            let last = group.messages.last();
+            let at = last.and_then(|m| u64::try_from(m.at).ok()).unwrap_or(0);
+            (
+                group.row_key(),
+                group.name.to_lowercase(),
+                group.unread(),
+                at,
+                group.created,
+            )
+        }));
+        match self.bots.layout.sort {
+            BotSort::Manual => all.sort_by_key(|row| std::cmp::Reverse(row.4)),
+            BotSort::Smart => all.sort_by_key(|row| (!row.2, std::cmp::Reverse(row.3))),
+            BotSort::Recent => all.sort_by_key(|row| std::cmp::Reverse(row.3)),
+            BotSort::Name => all.sort_by(|a, b| a.1.cmp(&b.1)),
+        }
+        all.into_iter().map(|row| row.0).collect()
+    }
+
+    /// The rows of the section: folders with what is in them, and what is in none. A search shows what matches
+    /// whether or not its folder is folded.
+    pub(super) fn bot_rows(&self, query: &[String], cx: &Context<Self>) -> Vec<AnyElement> {
+        let mut layout = self.bots.layout.clone();
+        let mut keys = self.bot_keys();
+        if !query.is_empty() {
+            keys.retain(|key| self.row_matches(key, query));
+            layout.folders.iter_mut().for_each(|f| f.folded = false);
+        }
+        let (rows, roots) = layout.arrange(&keys);
+        rows.into_iter()
+            .filter_map(|row| match row {
+                FolderRow::Folder(folder, members) => (query.is_empty() || !members.is_empty())
+                    .then(|| self.folder_row(&folder, &members, &roots, cx)),
+                FolderRow::Entry(key, inside) => {
+                    let row = self.entry_row(&key, cx)?;
+                    Some(
+                        div()
+                            .when(inside, gpui_kit::Styled::pl_3)
+                            .child(row)
+                            .into_any_element(),
+                    )
+                }
+            })
+            .collect()
+    }
+
+    fn row_matches(&self, key: &str, words: &[String]) -> bool {
+        if let Some(group) = self.group_of_key(key) {
+            let name = group.name.to_lowercase();
+            return words.iter().all(|word| name.contains(word));
+        }
+        let mut bots = self.bots.list.iter();
+        bots.any(|bot| bot.folder == key && self.bot_matches(bot, words))
+    }
+
+    /// The row of a bot or of a group chat, which can be dragged and dropped on.
+    fn entry_row(&self, key: &str, cx: &Context<Self>) -> Option<AnyElement> {
+        let (name, row) = if let Some(group) = self.group_of_key(key) {
+            (group.name.clone(), self.bot_group_row(group, cx))
+        } else {
+            let at = self.bots.list.iter().position(|bot| bot.folder == key)?;
+            let bot = &self.bots.list[at];
+            (bot.name.clone(), self.bot_row(at, bot, cx))
+        };
+        let dragged = Dragged {
+            key: key.to_owned(),
+            name: name.into(),
+        };
+        let onto = key.to_owned();
+        Some(
+            div()
+                .id(SharedString::from(format!("entry-{key}")))
+                .on_drag(dragged, |dragged, _, _, cx| {
+                    let (key, name) = (dragged.key.clone(), dragged.name.clone());
+                    cx.new(|_| Dragged { key, name })
+                })
+                .drag_over::<Dragged>(|row, _, _, cx| row.bg(cx.theme().sidebar_accent))
+                .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
+                    this.drop_on_entry(&dragged.key, &onto, cx);
+                }))
+                .child(row)
+                .into_any_element(),
+        )
+    }
+
+    /// Change the folders on disk and read them again.
+    pub(super) fn change_folders(
+        &mut self,
+        act: impl FnOnce(&mut FolderLayout),
+        cx: &mut Context<Self>,
+    ) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let changed = store.folders().change(|layout| {
+            act(layout);
+            Ok(())
+        });
+        if let Err(error) = changed {
+            self.sidebar.report(error);
+        }
+        self.read_layout();
+        cx.notify();
+    }
+
+    pub(super) fn read_layout(&mut self) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        match store.folders().read() {
+            Ok(layout) => self.bots.layout = layout,
+            Err(error) => self.sidebar.report(format!("bots.folders.json: {error}")),
+        }
+    }
+
+    /// Drop the dragged row on the row of `onto`: below it when it was dragged down, else above.
+    pub(super) fn drop_on_entry(&mut self, key: &str, onto: &str, cx: &mut Context<Self>) {
+        if key == onto {
+            return;
+        }
+        let keys = self.bot_keys();
+        let (rows, _) = self.bots.layout.arrange(&keys);
+        let shown: Vec<String> = rows
+            .iter()
+            .map(|row| match row {
+                FolderRow::Folder(folder, _) => folder.row_key(),
+                FolderRow::Entry(key, _) => key.clone(),
+            })
+            .collect();
+        let at = |wanted: &str| shown.iter().position(|k| k == wanted);
+        let after = at(key) < at(onto);
+        let (key, onto) = (key.to_owned(), onto.to_owned());
+        let entries: Vec<String> = shown
+            .into_iter()
+            .filter(|k| !k.starts_with("folder:"))
+            .collect();
+        self.change_folders(
+            move |layout| {
+                if key.starts_with("folder:") {
+                    if layout.folder_of(&onto).is_none() {
+                        layout.drop_folder(&key, &onto, after, &entries);
+                    }
+                    return;
+                }
+                let place = FolderPlace {
+                    folder: None,
+                    beside: Some(onto),
+                    after,
+                };
+                layout.drop_entry(&key, &place, &entries);
+            },
+            cx,
+        );
+    }
+
+    /// Drop the dragged row on a folder: a bot or group goes into it, a folder goes beside it.
+    fn drop_on_folder(&mut self, key: &str, folder: &str, cx: &mut Context<Self>) {
+        let entries = self.bot_keys();
+        let (key, folder) = (key.to_owned(), folder.to_owned());
+        self.change_folders(
+            move |layout| {
+                let onto = format!("folder:{folder}");
+                if key.starts_with("folder:") {
+                    if key != onto {
+                        let at = |k: &str| layout.folders.iter().position(|f| f.row_key() == k);
+                        let after = at(&key) < at(&onto);
+                        layout.drop_folder(&key, &onto, after, &entries);
+                    }
+                    return;
+                }
+                let place = FolderPlace {
+                    folder: Some(folder),
+                    ..FolderPlace::default()
+                };
+                layout.move_to(&[key], &place, &entries);
+            },
+            cx,
+        );
+    }
+
+    fn folder_row(
+        &self,
+        folder: &BotFolder,
+        members: &[String],
+        roots: &[String],
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let id = folder.id.clone();
+        let needs: usize = members.iter().map(|m| self.need_you(m)).sum();
+        let unread = folder.folded
+            && members.iter().any(|key| {
+                self.group_of_key(key).map_or_else(
+                    || {
+                        let mut bots = self.bots.list.iter();
+                        bots.any(|b| b.folder == *key && self.is_unread(&b.home))
+                    },
+                    orcxide_core::Group::unread,
+                )
+            });
+        let second = match (folder.folded, needs) {
+            (true, 1) => tr("1 needs you").to_owned(),
+            (true, 2..) => trf("{} need you", &[&needs.to_string()]),
+            _ => folder_size(members),
+        };
+        let row_key = folder.row_key();
+        let dragged = Dragged {
+            key: row_key.clone(),
+            name: folder.name.clone().into(),
+        };
+        let was_folded = folder.folded;
+        let (fold, dropped, menued) = (id.clone(), id.clone(), id);
+        let workbench = cx.weak_entity();
+        let index = roots.iter().position(|k| *k == row_key);
+        let (up, down) = (
+            index.is_some_and(|at| at > 0),
+            index.is_some_and(|at| at + 1 < roots.len()),
+        );
+        let selector = format!("folder-{}", folder.name);
+        div()
+            .id(SharedString::from(row_key))
+            .debug_selector(move || selector)
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .mx_2()
+            .px_2()
+            .py_0p5()
+            .rounded_lg()
+            .cursor_pointer()
+            .child(folder_glyph(&folder.icon, folder.color.as_deref(), cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .when(unread, |name| name.font_weight(FontWeight::BOLD))
+                            .child(folder.name.clone()),
+                    )
+                    .child(div().text_xs().text_color(muted).child(second)),
+            )
+            .child(
+                Icon::new(if was_folded {
+                    IconName::ChevronRight
+                } else {
+                    IconName::ChevronDown
+                })
+                .size_3p5(),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.change_folders(
+                    |layout| {
+                        if let Some(folder) = layout.folders.iter_mut().find(|f| f.id == fold) {
+                            folder.folded = !was_folded;
+                        }
+                    },
+                    cx,
+                );
+            }))
+            .on_drag(dragged, |dragged, _, _, cx| {
+                let (key, name) = (dragged.key.clone(), dragged.name.clone());
+                cx.new(|_| Dragged { key, name })
+            })
+            .drag_over::<Dragged>(|row, _, _, cx| row.bg(cx.theme().sidebar_accent))
+            .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
+                this.drop_on_folder(&dragged.key, &dropped, cx);
+            }))
+            .context_menu(move |menu, _, _| folder_menu(&workbench, &menued, (up, down), menu))
+            .into_any_element()
+    }
+
+    /// The + of the heading: a new bot, group chat or folder.
+    pub(super) fn new_bot_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let workbench = cx.weak_entity();
+        let group = self.bots.list.len() >= 2;
+        Button::new("new-bot")
+            .debug_selector(|| "new-bot".to_owned())
+            .icon(IconName::Plus)
+            .ghost()
+            .xsmall()
+            .tooltip(tr("New bot, group chat or folder"))
+            .dropdown_menu(move |menu, _, _| {
+                let bot = entry(&workbench, "New bot", Self::ask_new_bot);
+                let chat = entry(&workbench, "New group chat", |this, window, cx| {
+                    this.ask_group(None, window, cx);
+                });
+                let folder = entry(&workbench, "New folder", |this, window, cx| {
+                    this.ask_bot_folder(FolderAsk::New(Vec::new()), window, cx);
+                });
+                menu.item(bot).item(chat.disabled(!group)).item(folder)
+            })
+    }
+
+    /// The menu of the section: how it is sorted.
+    pub(super) fn bot_options_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let workbench = cx.weak_entity();
+        let sort = self.bots.layout.sort;
+        Button::new("bot-options")
+            .debug_selector(|| "bot-options".to_owned())
+            .icon(IconName::Ellipsis)
+            .ghost()
+            .xsmall()
+            .tooltip(tr("Bot options"))
+            .dropdown_menu(move |menu, _, _| {
+                let menu = menu.label(tr("Sort by"));
+                SORTS.iter().fold(menu, |menu, &(value, label)| {
+                    let item = entry(&workbench, label, move |this, _, cx| {
+                        this.change_folders(|layout| layout.sort = value, cx);
+                    });
+                    menu.item(item.checked(sort == value))
+                })
+            })
+    }
+
+    /// The folders, each with whether it holds `key`.
+    pub(super) fn folder_choices(&self, key: &str) -> Vec<FolderChoice> {
+        let folders = self.bots.layout.folders.iter();
+        folders
+            .map(|f| {
+                (
+                    f.id.clone(),
+                    f.name.clone(),
+                    f.keys.iter().any(|k| k == key),
+                )
+            })
+            .collect()
+    }
+
+    /// "Move to folder" in the menu of a bot or a group chat.
+    pub(super) fn move_to_folder_menu(
+        workbench: &WeakEntity<Self>,
+        key: &str,
+        folders: Vec<FolderChoice>,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let workbench = workbench.clone();
+        let key = key.to_owned();
+        menu.submenu(tr("Move to folder"), window, cx, move |menu, _, _| {
+            let moved = vec![key.clone()];
+            let new = entry(&workbench, "New folder", move |this, window, cx| {
+                this.ask_bot_folder(FolderAsk::New(moved.clone()), window, cx);
+            });
+            let mut menu = menu.item(new);
+            if folders.iter().any(|(_, _, holds)| *holds) {
+                let moved = key.clone();
+                menu = menu.item(entry(&workbench, "No folder", move |this, _, cx| {
+                    this.move_into(&moved, None, cx);
+                }));
+            }
+            if !folders.is_empty() {
+                menu = menu.separator();
+            }
+            for (id, name, holds) in &folders {
+                let (workbench, key, id) = (workbench.clone(), key.clone(), id.clone());
+                let item = PopupMenuItem::new(name.clone()).checked(*holds);
+                menu = menu.item(item.disabled(*holds).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.move_into(&key, Some(id.clone()), cx);
+                    });
+                }));
+            }
+            menu
+        })
+    }
+
+    fn move_into(&mut self, key: &str, folder: Option<String>, cx: &mut Context<Self>) {
+        let entries = self.bot_keys();
+        let keys = vec![key.to_owned()];
+        let place = FolderPlace {
+            folder,
+            ..FolderPlace::default()
+        };
+        self.change_folders(move |layout| layout.move_to(&keys, &place, &entries), cx);
+    }
+
+    pub(super) fn ask_bot_folder(
+        &mut self,
+        ask: FolderAsk,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let folder = match &ask {
+            FolderAsk::New(_) => None,
+            FolderAsk::Rename(id) | FolderAsk::Icon(id) | FolderAsk::Add(id) => {
+                let Some(folder) = self.bots.layout.folder(id) else {
+                    return;
+                };
+                Some(folder.clone())
+            }
+        };
+        let placeholder = match ask {
+            FolderAsk::Add(_) => tr("Search bots and group chats"),
+            _ => tr("Folder name"),
+        };
+        self.bots.picked.clear();
+        self.bots.appearance = folder.as_ref().map_or_else(
+            || (FOLDER_ICON.to_owned(), None),
+            |f| (f.icon.clone(), f.color.clone()),
+        );
+        let named = matches!(ask, FolderAsk::Rename(_));
+        self.ask(Question::Folder(ask), placeholder, window, cx);
+        if named && let (Some(folder), Some(field)) = (folder, &self.sidebar.field) {
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value(folder.name, window, cx));
+        }
+    }
+
+    /// Do what the dialog of a folder asks for.
+    pub(super) fn answer_folder(
+        &mut self,
+        ask: &FolderAsk,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let entries = self.bot_keys();
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let folders = store.folders();
+        let (icon, color) = self.bots.appearance.clone();
+        let done = match ask {
+            FolderAsk::New(keys) => {
+                let id = jiff::Timestamp::now().as_nanosecond().to_string();
+                folders.add(name, &icon, color.as_deref(), keys, &entries, &id)
+            }
+            FolderAsk::Rename(id) => folders.rename(id, name),
+            FolderAsk::Icon(id) => folders.look(id, &icon, color.as_deref()),
+            FolderAsk::Add(id) => {
+                let keys = self.bots.picked.clone();
+                if keys.is_empty() {
+                    return;
+                }
+                let place = FolderPlace {
+                    folder: Some(id.clone()),
+                    ..FolderPlace::default()
+                };
+                folders.change(|layout| {
+                    layout.move_to(&keys, &place, &entries);
+                    if let Some(folder) = layout.folders.iter_mut().find(|f| f.id == *id) {
+                        folder.folded = false;
+                    }
+                    Ok(())
+                })
+            }
+        };
+        match done {
+            Ok(()) => {
+                self.close_field(window, cx);
+                self.read_layout();
+            }
+            Err(error) => {
+                if let Some(field) = &mut self.sidebar.field {
+                    field.error = Some(said_of_folder(error).into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The icon and the color of the folder that is made or changed.
+    pub(super) fn folder_look(&self, cx: &Context<Self>) -> Div {
+        let (chosen, color) = &self.bots.appearance;
+        let icons = ICONS.iter().enumerate().map(|(index, (name, icon))| {
+            let name = *name;
+            let tint = color_of(color.as_deref());
+            div()
+                .id(("folder-icon", index))
+                .debug_selector(move || format!("folder-icon-{index}"))
+                .flex()
+                .items_center()
+                .justify_center()
+                .size_7()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().transparent)
+                .cursor_pointer()
+                .when(chosen == name, |d| d.border_color(cx.theme().primary))
+                .when_some(tint, gpui_kit::Styled::text_color)
+                .child(Icon::new(*icon).size_4())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    name.clone_into(&mut this.bots.appearance.0);
+                    cx.notify();
+                }))
+        });
+        let all = std::iter::once(None).chain(COLORS.iter().map(Some));
+        let colors = all.enumerate().map(|(index, preset)| {
+            let value = preset.map(|(name, _)| (*name).to_owned());
+            let chosen = *color == value;
+            div()
+                .id(("folder-color", index))
+                .debug_selector(move || format!("folder-color-{index}"))
+                .size_6()
+                .rounded_full()
+                .border_2()
+                .border_color(cx.theme().transparent)
+                .cursor_pointer()
+                .when(chosen, |d| d.border_color(cx.theme().foreground))
+                .map(|d| match preset {
+                    Some((_, fill)) => d.bg(rgb(*fill)),
+                    None => d
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(Icon::new(IconName::Ban).size_4()),
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.bots.appearance.1.clone_from(&value);
+                    cx.notify();
+                }))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().flex().flex_wrap().gap_1().children(icons))
+            .child(div().flex().gap_2().children(colors))
+    }
+
+    /// The bots and group chats that are not in the folder of `id`, to choose from.
+    pub(super) fn folder_members(&self, id: &str, cx: &Context<Self>) -> Div {
+        let typed = self.sidebar.field.as_ref();
+        let typed = typed.map_or_default(|f| f.input.read(cx).value().to_lowercase());
+        let words: Vec<String> = typed.split_whitespace().map(str::to_owned).collect();
+        let rows: Vec<_> = self
+            .bot_keys()
+            .into_iter()
+            .filter(|key| self.bots.layout.folder_of(key) != Some(id))
+            .filter(|key| self.row_matches(key, &words))
+            .map(|key| {
+                let name = self.row_name(&key);
+                let parent = self.bots.layout.folder_of(&key);
+                let parent = parent.and_then(|id| self.bots.layout.folder(id));
+                let said = parent.map_or_else(|| name.clone(), |f| format!("{name} · {}", f.name));
+                self.check_row(&key, said, cx)
+            })
+            .collect();
+        let none = rows.is_empty().then(|| {
+            div()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("No other bots or group chats available."))
+        });
+        div().children(none).child(
+            div()
+                .id("folder-members")
+                .max_h(px(240.))
+                .overflow_y_scroll()
+                .children(rows),
+        )
+    }
+
+    fn row_name(&self, key: &str) -> String {
+        if let Some(group) = self.group_of_key(key) {
+            return group.name.clone();
+        }
+        let found = self.bots.list.iter().find(|bot| bot.folder == key);
+        found.map_or_else(|| key.to_owned(), |bot| bot.name.clone())
+    }
+
+    /// A line that is picked or not.
+    pub(super) fn check_row(&self, key: &str, said: String, cx: &Context<Self>) -> Stateful<Div> {
+        let picked = self.bots.picked.iter().any(|k| k == key);
+        let key = key.to_owned();
+        let selector = format!("pick-{key}");
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .cursor_pointer()
+            .hover(|row| row.bg(cx.theme().secondary))
+            .child(
+                Icon::new(if picked {
+                    IconName::SquareCheck
+                } else {
+                    IconName::Square
+                })
+                .size_4(),
+            )
+            .child(said)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                match this.bots.picked.iter().position(|k| *k == key) {
+                    Some(at) => drop(this.bots.picked.remove(at)),
+                    None => this.bots.picked.push(key.clone()),
+                }
+                cx.notify();
+            }))
+    }
+
+    fn ask_folder_deletion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(folder) = self.bots.layout.folder(id) else {
+            return;
+        };
+        let said = trf(
+            "Delete “{}”? Bots and group chats return to the top level. All conversations are kept.",
+            &[&folder.name],
+        );
+        let id = id.to_owned();
+        let delete = Choice::new(
+            "delete-folder",
+            "Delete folder",
+            true,
+            move |this, _, cx| {
+                this.change_folders(|layout| layout.delete(&id), cx);
+            },
+        );
+        let ticket = self.next_id();
+        let title = tr("Delete folder").to_owned();
+        let confirmation =
+            Confirmation::new(title, vec![Line::Text(said)], vec![delete], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn shift_folder(&mut self, id: &str, down: bool, cx: &mut Context<Self>) {
+        let entries = self.bot_keys();
+        let (_, roots) = self.bots.layout.arrange(&entries);
+        let id = id.to_owned();
+        self.change_folders(
+            move |layout| layout.shift_folder(&id, down, &roots, &entries),
+            cx,
+        );
+    }
+}
+
+fn folder_size(members: &[String]) -> String {
+    let count = members.len();
+    let groups = members.iter().any(|m| m.starts_with("group:"));
+    match (count, groups) {
+        (1, false) => tr("1 bot").to_owned(),
+        (1, true) => tr("1 item").to_owned(),
+        (_, false) => trf("{} bots", &[&count.to_string()]),
+        (_, true) => trf("{} items", &[&count.to_string()]),
+    }
+}
+
+/// What the store refuses a folder with, in the language of the window.
+fn said_of_folder(error: String) -> String {
+    let known = [
+        "This name is already in use.",
+        "A folder has a name of at most 55 characters.",
+        "The destination folder no longer exists.",
+    ];
+    known
+        .into_iter()
+        .find(|k| *k == error)
+        .map_or(error, |known| tr(known).to_owned())
+}
+
+fn folder_menu(
+    workbench: &WeakEntity<Workbench>,
+    id: &str,
+    (up, down): (bool, bool),
+    menu: PopupMenu,
+) -> PopupMenu {
+    let of = |run: fn(&mut Workbench, &str, &mut Window, &mut Context<Workbench>)| {
+        let id = id.to_owned();
+        move |this: &mut Workbench, window: &mut Window, cx: &mut Context<Workbench>| {
+            run(this, &id, window, cx);
+        }
+    };
+    let add = entry(
+        workbench,
+        "Add bots or group chats",
+        of(|this, id, window, cx| {
+            this.ask_bot_folder(FolderAsk::Add(id.to_owned()), window, cx);
+        }),
+    );
+    let icon = entry(
+        workbench,
+        "Change icon",
+        of(|this, id, window, cx| {
+            this.ask_bot_folder(FolderAsk::Icon(id.to_owned()), window, cx);
+        }),
+    );
+    let rename = entry(
+        workbench,
+        "Rename folder",
+        of(|this, id, window, cx| {
+            this.ask_bot_folder(FolderAsk::Rename(id.to_owned()), window, cx);
+        }),
+    );
+    let higher = entry(
+        workbench,
+        "Move up",
+        of(|this, id, _, cx| this.shift_folder(id, false, cx)),
+    );
+    let lower = entry(
+        workbench,
+        "Move down",
+        of(|this, id, _, cx| this.shift_folder(id, true, cx)),
+    );
+    let delete = entry(
+        workbench,
+        "Delete folder",
+        of(Workbench::ask_folder_deletion),
+    );
+    menu.item(add)
+        .item(icon)
+        .item(rename)
+        .separator()
+        .item(higher.disabled(!up))
+        .item(lower.disabled(!down))
+        .separator()
+        .item(delete)
+}

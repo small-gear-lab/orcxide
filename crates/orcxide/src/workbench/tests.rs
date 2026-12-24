@@ -4169,7 +4169,7 @@ fn the_first_bot_is_made_from_the_card_and_greets_in_its_home(cx: &mut TestAppCo
     assert_eq!(shape(&view, cx), (vec![1], 0));
 
     // A name that another bot has is refused, and nothing is made.
-    press("new-bot", cx);
+    menu_item("new-bot", "down enter", cx);
     cx.simulate_input("scout");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
@@ -4247,7 +4247,7 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
     cx.simulate_input("Scout");
     cx.simulate_keystrokes("enter");
     told(&root, "you were just created", cx);
-    // Rename, Mark Unread, Bot settings, Copy Path, Delete bot.
+    // Rename, Move to folder, Mark Unread, Bot settings, Copy Path, Delete bot.
     menu_of("bot-0", "down enter", cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Ranger");
@@ -4268,7 +4268,7 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
         });
     });
     // Its settings are a view beside its terminals; a switch there leaves the rest as it was.
-    menu_of("bot-0", "down down down enter", cx);
+    menu_of("bot-0", "down down down down enter", cx);
     press("bot-active", cx);
     assert!(bot(cx).settings.paused);
     assert_eq!(
@@ -4308,7 +4308,7 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
     cx.simulate_input("Scout");
     cx.simulate_keystrokes("enter");
     told(&root, "you were just created", cx);
-    menu_of("bot-0", "down down down enter", cx);
+    menu_of("bot-0", "down down down down enter", cx);
     press("bot-name", cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Ranger");
@@ -6056,5 +6056,158 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     assert_eq!(on_disk(), format!("{words}\n\n- [x] a task\n\nLast.\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Open the menu of a button and choose with keys.
+fn menu_item(selector: &'static str, keys: &str, cx: &mut VisualTestContext) {
+    press(selector, cx);
+    cx.simulate_keystrokes(keys);
+    cx.run_until_parked();
+}
+
+/// Scout and Rex, made in this order.
+fn two_bots<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext, PathBuf) {
+    let (view, cx, root) = with_bots(name, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            let store = workbench.bots.store.clone().expect("store");
+            for name in ["Scout", "Rex"] {
+                let settings = orcxide_core::BotSettings {
+                    agent: "claude".to_owned(),
+                    model: None,
+                    directory: None,
+                    permissions: None,
+                    project: None,
+                    paused: false,
+                    muted: false,
+                    notifications: orcxide_core::BotNotifications::default(),
+                };
+                store.create(name, settings).expect("made");
+            }
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    (view, cx, root)
+}
+
+#[gpui_kit::test]
+fn bots_go_into_a_folder_by_dragging_and_stay_when_it_is_deleted(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-folders", cx);
+    let store = orcxide_core::Bots::new(root.join("bots")).folders();
+    let top = |cx: &mut VisualTestContext, selector| {
+        cx.run_until_parked();
+        cx.debug_bounds(selector).expect("shown").origin.y
+    };
+    // By hand the newest is on top.
+    assert!(top(cx, "bot-1") < top(cx, "bot-0"));
+    // Dragging the older one up puts it there.
+    drag("bot-0", "bot-1", cx);
+    assert!(top(cx, "bot-0") < top(cx, "bot-1"));
+
+    menu_item("new-bot", "down down down enter", cx);
+    cx.simulate_input("Work");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(store.read().expect("read").folders[0].name, "Work");
+    drag("bot-1", "folder-Work", cx);
+    assert_eq!(store.read().expect("read").folders[0].keys, ["rex"]);
+
+    // Deleting asks first and says what stays.
+    menu_of("folder-Work", "up enter", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("All conversations are kept"), "{said}");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(store.read().expect("read").folders.len(), 1);
+    menu_of("folder-Work", "up enter", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(store.read().expect("read").folders, []);
+    assert_eq!(bot_names(&view, cx), ["Scout", "Rex"]);
+    assert!(cx.debug_bounds("bot-1").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn drag(from: &'static str, onto: &'static str, cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let at = cx.debug_bounds(from).expect("shown").center();
+    let to = cx.debug_bounds(onto).expect("shown").center();
+    let held = gpui_kit::MouseButton::Left;
+    let none = gpui_kit::Modifiers::default();
+    cx.simulate_mouse_down(at, held, none);
+    cx.simulate_mouse_move(
+        at + gpui_kit::point(gpui_kit::px(8.), gpui_kit::px(0.)),
+        held,
+        none,
+    );
+    cx.run_until_parked();
+    cx.simulate_mouse_move(to, held, none);
+    cx.run_until_parked();
+    cx.simulate_mouse_up(to, held, none);
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-group", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let groups = store.groups();
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(groups.list().expect("read")[0].name, "Scout & Rex");
+    assert!(cx.debug_bounds("group-1").is_some(), "the row");
+
+    let before = active_path(&view, cx);
+    cx.simulate_input("@Rex look at this");
+    cx.simulate_keystrokes("enter");
+    let said = told(&root, "answer in the group chat", cx);
+    assert!(said.contains(".groups/1-1.md"), "{said}");
+    let turn = std::fs::read_to_string(root.join("bots/rex/.groups/1-1.md")).expect("turn");
+    assert!(turn.contains("@Rex look at this"), "{turn}");
+    // The room stays in front, and only the bot that was mentioned has a chat.
+    assert_eq!(active_path(&view, cx), before);
+    let chats = |cx: &VisualTestContext, home: &str| {
+        let home = root.join("bots").join(home);
+        cx.read_entity(&view, |workbench, _| {
+            let found = workbench
+                .workspaces
+                .iter()
+                .find(|w| w.path.as_ref() == Some(&home));
+            found.map_or(0, |w| w.tabs.len())
+        })
+    };
+    assert_eq!((chats(cx, "rex"), chats(cx, "scout")), (1, 0));
+    assert!(cx.debug_bounds("asked-0").is_some());
+
+    let rex = store.get("rex").expect("rex");
+    groups
+        .reply(1, &rex, "Looked.", &store.list(), 2)
+        .expect("replied");
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_groups(window, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("asked-0").is_none());
+
+    press("group-delete", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("Its bots are not deleted."), "{said}");
+    assert!(said.contains("Messages: 2"), "{said}");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(groups.list().expect("read").len(), 1);
+    press("group-delete", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(groups.list().expect("read"), []);
+    assert!(!root.join("bots/rex/.groups/1-1.md").exists());
+    assert_eq!(bot_names(&view, cx), ["Scout", "Rex"]);
     let _ = std::fs::remove_dir_all(&root);
 }

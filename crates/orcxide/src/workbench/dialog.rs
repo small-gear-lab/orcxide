@@ -7,6 +7,7 @@ use gpui_kit::component::input::{IndentInline, Input, MoveDown, MoveUp, Textarea
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::bot_folders::FolderAsk;
 use super::sidebar::{Field, Question};
 use super::{Overlay, Workbench};
 use crate::i18n::tr;
@@ -149,6 +150,12 @@ impl Workbench {
             }
             Question::Bot => (tr("New bot"), tr("Create"), None),
             Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
+            Question::Folder(ask) => {
+                let (title, confirm) = Self::folder_words(ask);
+                (title, confirm, None)
+            }
+            Question::Group(None) => (tr("New group"), tr("Create"), None),
+            Question::Group(Some(_)) => (tr("Manage members"), tr("Save"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
@@ -196,7 +203,15 @@ impl Workbench {
                     .child(project.display().to_string())
             }))
             .children(field.project.as_ref().map(|p| Self::project_kinds(p, cx)))
-            .child(Input::new(&field.input))
+            // The icon is changed without a field, which still has the keys.
+            .child(match field.question {
+                Question::Folder(FolderAsk::Icon(_)) => div()
+                    .h_0()
+                    .overflow_hidden()
+                    .child(Input::new(&field.input)),
+                _ => div().child(Input::new(&field.input)),
+            })
+            .children(self.folder_choice(&field.question, cx))
             .children(field.project.as_ref().and_then(Self::project_fields))
             .children(
                 field
@@ -222,6 +237,25 @@ impl Workbench {
             )
             .child(Self::answers(field, confirm, cx));
         Some((title, content.into_any_element()))
+    }
+
+    fn folder_words(ask: &FolderAsk) -> (&'static str, &'static str) {
+        match ask {
+            FolderAsk::New(_) => (tr("New folder"), tr("Create folder")),
+            FolderAsk::Rename(_) => (tr("Rename folder"), tr("Save")),
+            FolderAsk::Icon(_) => (tr("Change icon"), tr("Save")),
+            FolderAsk::Add(_) => (tr("Add bots or group chats"), tr("Move")),
+        }
+    }
+
+    /// What the dialog of a folder or of a group asks for beside its name.
+    fn folder_choice(&self, question: &Question, cx: &Context<Self>) -> Option<Div> {
+        match question {
+            Question::Folder(FolderAsk::New(_) | FolderAsk::Icon(_)) => Some(self.folder_look(cx)),
+            Question::Folder(FolderAsk::Add(id)) => Some(self.folder_members(id, cx)),
+            Question::Group(_) => Some(self.group_choice(cx)),
+            _ => None,
+        }
     }
 
     /// The buttons under a question.

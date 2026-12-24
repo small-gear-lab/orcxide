@@ -27,6 +27,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
+use super::bot_groups::Room;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
@@ -62,6 +63,16 @@ pub(super) struct Roster {
     pub(super) permissions: Option<Permissions>,
     /// The items of all bots, the last changed first.
     pub(super) items: Vec<orcxide_core::Item>,
+    /// The folders, and how the bots are sorted.
+    pub(super) layout: orcxide_core::FolderLayout,
+    pub(super) groups: Vec<orcxide_core::Group>,
+    /// What is picked in the dialog of a folder or of a group.
+    pub(super) picked: Vec<String>,
+    /// The icon and the color that the dialog of a folder has chosen.
+    pub(super) appearance: (String, Option<String>),
+    /// Who replies, as the dialog of a group has it.
+    pub(super) reply: orcxide_core::ReplyMode,
+    pub(super) room: Room,
 }
 
 impl Default for Roster {
@@ -81,6 +92,12 @@ impl Default for Roster {
             template: None,
             permissions: None,
             items: Vec::new(),
+            layout: orcxide_core::FolderLayout::default(),
+            groups: Vec::new(),
+            picked: Vec::new(),
+            appearance: (orcxide_core::FOLDER_ICON.to_owned(), None),
+            reply: orcxide_core::ReplyMode::default(),
+            room: Room::default(),
         }
     }
 }
@@ -118,6 +135,8 @@ impl Workbench {
         self.bots.folded = self.bots.shown().is_some_and(Bots::folded);
         self.bots.height = self.bots.shown().and_then(Bots::section_height);
         self.read_items();
+        self.read_layout();
+        self.read_groups();
     }
 
     /// Fold or open the section, for the next start too.
@@ -327,7 +346,8 @@ impl Workbench {
         workbench: &WeakEntity<Self>,
         folder: &str,
         menu: PopupMenu,
-        cx: &App,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let Some(this) = workbench.upgrade() else {
             return menu;
@@ -360,8 +380,10 @@ impl Workbench {
             cx.write_to_clipboard(ClipboardItem::new_string(home.display().to_string()));
         });
         let delete = entry(workbench, "Delete bot", of(Self::ask_bot_deletion));
-        menu.item(rename)
-            .item(read.disabled(!open))
+        let folders = this.folder_choices(folder);
+        let menu = menu.item(rename);
+        let menu = Self::move_to_folder_menu(workbench, folder, folders, menu, window, cx);
+        menu.item(read.disabled(!open))
             .separator()
             .item(settings)
             .item(copy)
@@ -489,6 +511,12 @@ impl Workbench {
             .map(|item| item.title.clone())
             .collect();
         lines.extend(listed("Its open items are canceled: {}", &open));
+        let groups = self.bots.groups.iter();
+        let groups: Vec<String> = groups
+            .filter(|group| group.member(&bot.folder).is_some())
+            .map(|group| group.name.clone())
+            .collect();
+        lines.extend(listed("It leaves its group chats: {}", &groups));
         let title = trf("Delete {}?", &[&bot.name]);
         let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
             this.delete_bot(&bot, &automations, window, cx);
@@ -543,6 +571,11 @@ impl Workbench {
                 && let Err(error) = store.items().cancel_all(&bot.folder, now)
             {
                 eprintln!("orcxide: the items of {}: {error}", bot.name);
+            }
+            if removed.is_ok()
+                && let Err(error) = store.groups().remove_bot(&bot.folder)
+            {
+                eprintln!("orcxide: the group chats of {}: {error}", bot.name);
             }
             removed
         }) else {
@@ -609,11 +642,8 @@ impl Workbench {
                     })),
             )
             .children(search)
-            .child(
-                small("new-bot", IconName::Plus)
-                    .debug_selector(|| "new-bot".to_owned())
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_new_bot(window, cx))),
-            );
+            .child(self.bot_options_menu(cx))
+            .child(self.new_bot_menu(cx));
         // Until it is dragged, the projects keep most of the height.
         let section = div().flex().flex_col().flex_none();
         let section = match self.bots.height {
@@ -634,14 +664,7 @@ impl Workbench {
             return Some(section.child(Self::first_bot_card(cx)));
         }
         let query = self.bot_query(cx);
-        let rows: Vec<AnyElement> = self
-            .bots
-            .list
-            .iter()
-            .enumerate()
-            .filter(|(_, bot)| self.bot_matches(bot, &query))
-            .map(|(number, bot)| self.bot_row(number, bot, cx))
-            .collect();
+        let rows = self.bot_rows(&query, cx);
         let none = rows.is_empty().then(|| {
             div()
                 .debug_selector(|| "bots-no-match".to_owned())
@@ -667,7 +690,7 @@ impl Workbench {
         )
     }
 
-    fn bot_row(&self, number: usize, bot: &Bot, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn bot_row(&self, number: usize, bot: &Bot, cx: &Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let shown = self.workspace().path.as_ref() == Some(&bot.home);
         let status = self.agent_status(&bot.home);
@@ -704,7 +727,9 @@ impl Workbench {
                 self.age_of(&bot.home)
                     .map(|age| div().text_xs().text_color(muted).child(age)),
             )
-            .context_menu(move |menu, _, cx| Self::bot_menu(&workbench, &menued, menu, cx))
+            .context_menu(move |menu, window, cx| {
+                Self::bot_menu(&workbench, &menued, menu, window, cx)
+            })
             .into_any_element()
     }
 

@@ -1217,3 +1217,31 @@ is refused, as in Orca.
 
 Missing: pasting a picture into the source view of a Markdown file (Orca does so only in its rich editor), and a draft
 of a chat that is kept over a restart with its attachments.
+
+## Bots: folders, the order by hand and group chats (#329)
+
+As in Orca, the + of the section makes a bot, a group chat or a folder. A folder has a name of at most 55 characters,
+an icon and a color; bots and group chats are moved into it from their menu, by dragging or from the folder's "Add
+bots or group chats", and it is moved up, down or by dragging. Deleting one asks first; what was in it returns to the
+top level. The section is sorted by hand unless Agent Activity, Recent or Name is chosen in its options; by hand new
+bots are on top, and dropping a row beside another goes back to sorting by hand. Folders and order are one file beside
+the homes, `bots.folders.json`. Orca also offers emoji and pictures as icons, a custom color and more icons, and
+filters that hide paused or sleeping bots.
+
+A group chat has at least two bots, a name ("A & B" when none is typed) and who replies to a post without a mention:
+all bots, only who is mentioned, or one of them. `@Name` and `@everyone` are read as Orca reads them; code and quotes
+address no one. The room, its members and what was said are `bots.groups.json` beside the homes, readable by the owner
+only, at most 2000 messages a group. Deleting a group asks first, says how many messages go and keeps the bots;
+deleting a bot takes it out of its groups.
+
+Orca gives a member its turn through a structured session and takes the last message of the turn as its reply. orcxide
+runs agents in terminals: each member has a chat of the group in its home, started without leaving the room when there
+is none. The turn, with what was said since the member's last one quoted as data, is written to `.groups/ID-POST.md` of
+the home, and one line that names the file is typed into the chat, so that what others wrote is never typed at an
+agent. The member replies with `"$ORCXIDE_CLI" bot group reply ID --body TEXT`; an agent that is not allowed to run
+that asks its owner, and one that does not run it has not replied. `@Name` in a reply asks that member; after ten such
+hand-offs without a post of the owner the group pauses (Orca's local groups have no such limit, its remote ones pause).
+With two windows open each may give a member a turn in a chat of its own.
+
+Missing: threads, images and files, Stop, permission questions answered in the room, the transcript of a turn, peer
+mail between bots, the items panel of a group, bots of other computers, and popping a group out into a window.

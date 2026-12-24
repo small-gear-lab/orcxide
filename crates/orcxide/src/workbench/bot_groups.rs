@@ -1,0 +1,835 @@
+// The group chats of the window follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/bots/BotGroupRow.tsx
+//   src/renderer/src/components/bots/BotGroupChat.tsx
+//   src/renderer/src/components/bots/BotGroupChatStart.tsx
+//   src/renderer/src/components/bots/BotGroupMembersDialog.tsx
+//   src/renderer/src/components/bots/use-bot-group-delete.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! A room of several bots: its row beside them, what is said in it, and giving each member its turn in a chat of
+//! its own, in its home.
+
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{Bot, Group, GroupError, ReplyMode};
+
+use super::confirm::{Choice, Confirmation, Line};
+use super::dialog::button;
+use super::sidebar::{Question, avatar};
+use super::sidebar_menu::entry;
+use super::{Overlay, Workbench};
+use crate::i18n::{tr, trf};
+use crate::status::Status;
+
+/// Where the turns of a member are written, in its home.
+const TURNS: &str = ".groups";
+
+/// The group chat that is shown, and what is typed to it.
+#[derive(Default)]
+pub(super) struct Room {
+    pub(super) id: u64,
+    pub(super) input: Option<Entity<InputState>>,
+    /// Why the last post was not sent, or that no bot was asked.
+    said: Option<SharedString>,
+    scroll: ScrollHandle,
+}
+
+/// What a member's chat is told to do: the turn itself is in the file, as others' words are no command.
+fn pointer(file: &Path, group: &str) -> String {
+    format!(
+        "Read {} and answer in the group chat \"{group}\" as it says.",
+        file.display()
+    )
+}
+
+/// Write a turn where only the owner can read it.
+fn write_turn(home: &Path, group: u64, post: u64, text: &str) -> std::io::Result<PathBuf> {
+    let directory = home.join(TURNS);
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&directory)?;
+    let file = directory.join(format!("{group}-{post}.md"));
+    OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&file)?
+        .write_all(text.as_bytes())?;
+    Ok(file)
+}
+
+/// Remove the turns that a member was given in a group that is gone.
+fn forget_turns(home: &Path, group: u64) {
+    let prefix = format!("{group}-");
+    let files = fs::read_dir(home.join(TURNS))
+        .into_iter()
+        .flatten()
+        .flatten();
+    for file in files {
+        if file.file_name().to_string_lossy().starts_with(&prefix) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
+fn group_said(error: &GroupError) -> String {
+    match error {
+        GroupError::Ambiguous => tr("Correct the ambiguous bot mention before sending.").to_owned(),
+        GroupError::Unavailable => {
+            tr("Correct the unavailable or ambiguous bot mention before sending.").to_owned()
+        }
+        GroupError::NoReplier => tr("Choose a room member under Replies: first.").to_owned(),
+        GroupError::Other(said) => said.clone(),
+    }
+}
+
+/// The last thing said, as the row of a group shows it.
+fn last_line(group: &Group) -> String {
+    group.messages.last().map_or_default(|m| {
+        let who = if m.from.is_some() {
+            m.name.as_str()
+        } else {
+            tr("You")
+        };
+        format!(
+            "{who}: {}",
+            m.text.split_whitespace().collect::<Vec<_>>().join(" ")
+        )
+    })
+}
+
+impl Workbench {
+    pub(super) fn group_of_key(&self, key: &str) -> Option<&Group> {
+        let id: u64 = key.strip_prefix("group:")?.parse().ok()?;
+        self.group(id)
+    }
+
+    fn group(&self, id: u64) -> Option<&Group> {
+        self.bots.groups.iter().find(|group| group.id == id)
+    }
+
+    fn bot_in(&self, folder: &str) -> Option<&Bot> {
+        self.bots.list.iter().find(|bot| bot.folder == folder)
+    }
+
+    /// Read the group chats again; whether they changed.
+    pub(super) fn read_groups(&mut self) -> bool {
+        let Some(store) = self.bots.shown() else {
+            return false;
+        };
+        let groups = match store.groups().list() {
+            Ok(groups) => groups,
+            Err(error) => {
+                eprintln!("orcxide: the group chats of the bots: {error}");
+                return false;
+            }
+        };
+        let changed = groups != self.bots.groups;
+        self.bots.groups = groups;
+        changed
+    }
+
+    /// Read the group chats, and give the members the turns they are owed.
+    pub(super) fn follow_groups(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.read_groups() {
+            self.bots.room.scroll.scroll_to_bottom();
+            cx.notify();
+        }
+        let owed: Vec<(u64, String)> = self
+            .bots
+            .groups
+            .iter()
+            .flat_map(|g| {
+                let owed = g.members.iter().filter(|m| !m.owed.is_empty());
+                owed.map(|m| (g.id, m.bot.clone()))
+            })
+            .collect();
+        for (group, bot) in owed {
+            self.give_turn(group, &bot, window, cx);
+        }
+        // What is looked at is seen.
+        let shown = self.bots.room.id;
+        if self.overlay == Some(Overlay::Group)
+            && window.is_window_active()
+            && self.group(shown).is_some_and(Group::unread)
+            && let Some(store) = self.bots.shown()
+            && store.groups().see(shown).is_ok()
+        {
+            self.read_groups();
+            cx.notify();
+        }
+    }
+
+    /// Give a member its turn: typed into its chat of the group, or into a new one in its home.
+    fn give_turn(&mut self, id: u64, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(group) = self.group(id) else {
+            return;
+        };
+        let name = group.name.clone();
+        let Some(member) = group.member(folder) else {
+            return;
+        };
+        let post = member.owed.iter().copied().max().unwrap_or_default();
+        let chat = member.chat.clone();
+        let Some(bot) = self.bot_in(folder).cloned() else {
+            return;
+        };
+        let view = match self.chat_of(chat.as_ref()) {
+            super::bot_items::To::Later => return,
+            super::bot_items::To::Pane(view) => Some(view),
+            super::bot_items::To::Gone => None,
+        };
+        // A turn that cannot be taken up stays owed.
+        if view.is_none() && !self.can_start(&bot) {
+            self.bots.room.said = Some(trf("{} is not installed", &[&bot.settings.agent]).into());
+            return;
+        }
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let groups = store.groups();
+        let file = match groups.take_turn(id, &bot) {
+            Ok(Some(turn)) => write_turn(&bot.home, id, post, &turn),
+            Ok(None) => return,
+            Err(error) => {
+                self.sidebar.report(error);
+                return;
+            }
+        };
+        let file = match file {
+            Ok(file) => file,
+            Err(error) => {
+                self.sidebar
+                    .report(format!("{}: {error}", bot.home.display()));
+                return;
+            }
+        };
+        let said = pointer(&file, &name);
+        if let Some(view) = view {
+            view.read(cx).say(&said);
+        } else {
+            let chat = self.start_behind(&bot, &said, window, cx);
+            if let Some(store) = self.bots.shown()
+                && let Err(error) = store.groups().set_chat(id, &bot.folder, chat)
+            {
+                self.sidebar.report(error);
+            }
+        }
+        self.read_groups();
+        cx.notify();
+    }
+
+    fn can_start(&self, bot: &Bot) -> bool {
+        let agent = &bot.settings.agent;
+        self.bot_launches()
+            .iter()
+            .any(|l| l.key.as_deref() == Some(agent.as_str()) || &l.name == agent)
+    }
+
+    /// Start a chat of a bot in its home without leaving what is shown; the status file of the chat.
+    fn start_behind(
+        &mut self,
+        bot: &Bot,
+        first: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<PathBuf> {
+        let (back, overlay) = (self.active, self.overlay);
+        self.active = self.workspace_of(Some(bot.home.clone()));
+        let shown = self.workspace().current;
+        let before = self.workspace().tabs.len();
+        self.start_bot_chat(bot, Some(first), window, cx);
+        let chat = self.tab().and_then(|tab| tab.status_file.clone());
+        // The tab that was shown in that home stays the shown one.
+        if before > 0 {
+            self.workspace_mut().current = shown;
+        }
+        self.active = back;
+        self.overlay = overlay;
+        match (overlay, &self.bots.room.input) {
+            (Some(Overlay::Group), Some(input)) => {
+                input
+                    .clone()
+                    .update(cx, |input, cx| input.focus(window, cx));
+            }
+            _ => self.focus_active(window, cx),
+        }
+        chat
+    }
+
+    /// Show the room of a group.
+    pub(super) fn open_group(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(group) = self.group(id) else {
+            return;
+        };
+        let placeholder = tr("Message the group, @ to mention a bot");
+        if self.bots.room.id != id || self.bots.room.input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+            cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+                InputEvent::PressEnter { .. } => this.post_to_group(window, cx),
+                InputEvent::Change => {
+                    this.bots.room.said = None;
+                    cx.notify();
+                }
+                _ => {}
+            })
+            .detach();
+            self.bots.room = Room {
+                id: group.id,
+                input: Some(input),
+                said: None,
+                scroll: ScrollHandle::new(),
+            };
+        }
+        self.overlay = Some(Overlay::Group);
+        self.cleanup = None;
+        self.bots.room.scroll.scroll_to_bottom();
+        if let Some(input) = self.bots.room.input.clone() {
+            input.update(cx, |input, cx| input.focus(window, cx));
+        }
+        self.follow_groups(window, cx);
+        cx.notify();
+    }
+
+    /// Send what is typed to the group.
+    pub(super) fn post_to_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(input) = self.bots.room.input.clone() else {
+            return;
+        };
+        let text = input.read(cx).value().trim().to_owned();
+        if text.is_empty() {
+            return;
+        }
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        match store
+            .groups()
+            .post(self.bots.room.id, &text, &self.bots.list, now)
+        {
+            Ok(reached) => {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+                self.bots.room.said = reached.is_empty().then(|| {
+                    tr("No bot was asked. Mention one with @Name or change Replies.").into()
+                });
+                self.follow_groups(window, cx);
+            }
+            Err(error) => self.bots.room.said = Some(group_said(&error).into()),
+        }
+        cx.notify();
+    }
+
+    pub(super) fn bot_group_row(&self, group: &Group, cx: &Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let id = group.id;
+        let shown = self.overlay == Some(Overlay::Group) && self.bots.room.id == id;
+        let faces = group
+            .members
+            .iter()
+            .filter_map(|m| self.bot_in(&m.bot))
+            .take(2)
+            .map(avatar);
+        let workbench = cx.weak_entity();
+        let key = group.row_key();
+        div()
+            .id(("group", usize::try_from(id).unwrap_or(0)))
+            .debug_selector(move || format!("group-{id}"))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .min_h(px(32.))
+            .mx_2()
+            .px_2()
+            .rounded_lg()
+            .cursor_pointer()
+            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
+            .child(div().flex().flex_none().children(faces))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .when(group.unread(), |name| name.font_weight(FontWeight::BOLD))
+                            .child(group.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(last_line(group)),
+                    ),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| this.open_group(id, window, cx)))
+            .context_menu(move |menu, window, cx| {
+                let Some(this) = workbench.upgrade() else {
+                    return menu;
+                };
+                let folders = this.read(cx).folder_choices(&key);
+                let menu = Self::move_to_folder_menu(&workbench, &key, folders, menu, window, cx);
+                let members = entry(&workbench, "Manage members…", move |this, window, cx| {
+                    this.ask_group(Some(id), window, cx);
+                });
+                let delete = entry(&workbench, "Delete group…", move |this, window, cx| {
+                    this.ask_group_deletion(id, window, cx);
+                });
+                menu.item(members).separator().item(delete)
+            })
+            .into_any_element()
+    }
+
+    fn reply_words(&self, reply: &ReplyMode) -> String {
+        match reply {
+            ReplyMode::All => tr("All bots").to_owned(),
+            ReplyMode::Mentions => tr("Only when mentioned").to_owned(),
+            ReplyMode::Bot(folder) => self
+                .bot_in(folder)
+                .map_or_else(|| tr("Unavailable bot").to_owned(), |bot| bot.name.clone()),
+        }
+    }
+
+    /// Ask for the name, the members and who replies, of a new group or of the group `id`.
+    pub(super) fn ask_group(
+        &mut self,
+        id: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let group = id.and_then(|id| self.group(id)).cloned();
+        self.bots.picked = group
+            .as_ref()
+            .map_or_default(|g| g.members.iter().map(|m| m.bot.clone()).collect());
+        self.bots.reply = group.as_ref().map_or_default(|g| g.reply.clone());
+        self.ask(Question::Group(id), tr("Name your group"), window, cx);
+        if let (Some(group), Some(field)) = (group, &self.sidebar.field) {
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value(group.name, window, cx));
+        }
+    }
+
+    /// The name a group gets when none is typed: its members.
+    fn suggested_name(&self) -> String {
+        let names: Vec<&str> = self
+            .bots
+            .picked
+            .iter()
+            .filter_map(|folder| self.bot_in(folder))
+            .map(|bot| bot.name.as_str())
+            .collect();
+        let name = match names[..] {
+            [] | [_] => String::new(),
+            [a, b] => trf("{} & {}", &[a, b]),
+            [a, b, c] => trf("{}, {} & {}", &[a, b, c]),
+            [a, b, ref rest @ ..] => trf("{}, {} & {} more", &[a, b, &rest.len().to_string()]),
+        };
+        name.chars().take(64).collect()
+    }
+
+    /// The members and who replies, under the name in the dialog of a group.
+    pub(super) fn group_choice(&self, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
+        let rows = self
+            .bots
+            .list
+            .iter()
+            .map(|bot| self.check_row(&bot.folder, bot.name.clone(), cx));
+        let modes = [ReplyMode::All, ReplyMode::Mentions]
+            .into_iter()
+            .chain(self.bots.picked.iter().cloned().map(ReplyMode::Bot));
+        let modes = modes.enumerate().map(|(index, mode)| {
+            let chosen = self.bots.reply == mode;
+            button(("reply-mode", index), self.reply_words(&mode), chosen, cx)
+                .debug_selector(move || format!("reply-mode-{index}"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.bots.reply = mode.clone();
+                    cx.notify();
+                }))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_color(muted)
+                    .child(tr("Bots in a group share one room.")),
+            )
+            .child(titled(tr("Members")))
+            .child(
+                div()
+                    .id("group-members")
+                    .max_h(px(220.))
+                    .overflow_y_scroll()
+                    .children(rows),
+            )
+            .children((self.bots.picked.len() < 2).then(|| titled(tr("Pick 2 or more bots"))))
+            .child(titled(tr("Who replies by default")))
+            .child(div().flex().flex_wrap().gap_1().children(modes))
+    }
+
+    /// Make or change the group that the dialog asks for.
+    pub(super) fn answer_group(
+        &mut self,
+        id: Option<u64>,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = if name.is_empty() {
+            self.suggested_name()
+        } else {
+            name.to_owned()
+        };
+        let members = self.bots.picked.clone();
+        let mut reply = self.bots.reply.clone();
+        if matches!(&reply, ReplyMode::Bot(bot) if !members.contains(bot)) {
+            reply = ReplyMode::Mentions;
+        }
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let groups = store.groups();
+        let done = if members.len() < 2 {
+            Err(tr("A group needs at least two bots.").to_owned())
+        } else if let Some(id) = id {
+            groups.update(id, &name, &members, reply).map(|()| id)
+        } else {
+            groups.create(&name, &members, reply)
+        };
+        match done {
+            Ok(made) => {
+                self.close_field(window, cx);
+                self.read_groups();
+                if id.is_none() {
+                    self.open_group(made, window, cx);
+                }
+            }
+            Err(error) => {
+                if let Some(field) = &mut self.sidebar.field {
+                    field.error = Some(error.into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ask before a group is deleted: its messages go, its bots stay.
+    pub(super) fn ask_group_deletion(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(group) = self.group(id) else {
+            return;
+        };
+        let mut lines = vec![Line::Text(tr("Its bots are not deleted.").to_owned())];
+        if !group.messages.is_empty() {
+            let count = group.messages.len().to_string();
+            lines.push(Line::Warning(trf(
+                "What was said in it is deleted. Messages: {}",
+                &[&count],
+            )));
+        }
+        let title = trf("Delete {}?", &[&group.name]);
+        let delete = Choice::new("delete-group", "Delete group", true, move |this, _, cx| {
+            this.delete_group(id, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn delete_group(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let groups = store.groups();
+        let members = self.group(id).map_or_default(|g| g.members.clone());
+        if let Err(error) = groups.delete(id) {
+            self.sidebar.report(error);
+            cx.notify();
+            return;
+        }
+        for member in members {
+            if let Some(bot) = self.bot_in(&member.bot) {
+                forget_turns(&bot.home, id);
+            }
+        }
+        if self.overlay == Some(Overlay::Group) && self.bots.room.id == id {
+            self.overlay = None;
+        }
+        self.read_groups();
+        cx.notify();
+    }
+
+    /// Go to the chat of a member.
+    fn open_member_chat(
+        &mut self,
+        folder: &str,
+        chat: Option<&PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(home) = self.bot_in(folder).map(|bot| bot.home.clone()) else {
+            return;
+        };
+        self.enter_workspace(Some(home));
+        let at = self
+            .workspace()
+            .tabs
+            .iter()
+            .position(|tab| chat.is_some() && tab.status_file.as_ref() == chat);
+        if let Some(at) = at {
+            self.show_tab(at, window, cx);
+        }
+        self.refresh_side(window, cx);
+        cx.notify();
+    }
+
+    /// Who has been asked and has not replied, with how its chat is.
+    fn waiting_rows(&self, group: &Group, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        let muted = cx.theme().muted_foreground;
+        let asked = group.members.iter().filter(|m| m.asked).enumerate();
+        asked
+            .filter_map(|(index, member)| {
+                let bot = self.bot_in(&member.bot)?;
+                let status = member
+                    .chat
+                    .as_ref()
+                    .and_then(|file| Status::parse(&fs::read_to_string(file).unwrap_or_default()));
+                let said = match status {
+                    Some(Status::Waiting) => trf("{} needs you", &[&bot.name]),
+                    Some(Status::Done) => trf("{} has not replied here", &[&bot.name]),
+                    _ if member.owed.is_empty() => trf("{} is working", &[&bot.name]),
+                    _ => trf("Asking {}…", &[&bot.name]),
+                };
+                let (folder, chat) = (member.bot.clone(), member.chat.clone());
+                Some(
+                    div()
+                        .id(("asked", index))
+                        .debug_selector(move || format!("asked-{index}"))
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_xs()
+                        .text_color(muted)
+                        .cursor_pointer()
+                        .child(Icon::new(IconName::LoaderCircle).size_3())
+                        .child(said)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_member_chat(&folder, chat.as_ref(), window, cx);
+                        })),
+                )
+            })
+            .collect()
+    }
+
+    fn message_rows(group: &Group, cx: &Context<Self>) -> Vec<Div> {
+        let muted = cx.theme().muted_foreground;
+        group
+            .messages
+            .iter()
+            .map(|message| {
+                let who = if message.from.is_some() {
+                    message.name.clone()
+                } else {
+                    tr("You").to_owned()
+                };
+                div()
+                    .flex()
+                    .flex_col()
+                    .when(message.from.is_none(), |m| {
+                        m.bg(cx.theme().secondary).rounded_lg().px_2().py_1()
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(who)
+                            .child(super::age(
+                                super::now().saturating_sub(u64::try_from(message.at).unwrap_or(0)),
+                            )),
+                    )
+                    .child(div().whitespace_normal().child(message.text.clone()))
+            })
+            .collect()
+    }
+
+    /// Before the first message: what the room is for, and names to start with.
+    fn group_start(&self, group: &Group, cx: &Context<Self>) -> Div {
+        let chips = group
+            .members
+            .iter()
+            .filter_map(|m| self.bot_in(&m.bot))
+            .take(4)
+            .enumerate()
+            .map(|(index, bot)| {
+                let mention = format!("@{} ", bot.name);
+                button(("mention", index), mention.trim().to_owned(), false, cx)
+                    .debug_selector(move || format!("mention-{index}"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let Some(input) = this.bots.room.input.clone() else {
+                            return;
+                        };
+                        input.update(cx, |input, cx| {
+                            if input.value().is_empty() {
+                                input.set_value(mention.clone(), window, cx);
+                            }
+                            input.focus(window, cx);
+                        });
+                    }))
+            });
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap_3()
+            .py_12()
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(group.name.clone()),
+            )
+            .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                "Start a conversation with this group. Mention bots with @Name or @everyone.",
+            )))
+            .child(div().flex().flex_wrap().gap_2().children(chips))
+    }
+
+    /// Its name, members and who replies, and the buttons that change and delete it.
+    fn group_header(&self, group: &Group, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let id = group.id;
+        let names: Vec<String> = group
+            .members
+            .iter()
+            .filter_map(|m| self.bot_in(&m.bot))
+            .map(|bot| bot.name.clone())
+            .collect();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .py_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(group.name.clone()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!(
+                        "{} · {}",
+                        names.join(", "),
+                        trf("Replies: {}", &[&self.reply_words(&group.reply)])
+                    )),
+            )
+            .child(
+                Button::new("group-members-button")
+                    .debug_selector(|| "group-members-button".to_owned())
+                    .label(tr("Manage members"))
+                    .ghost()
+                    .xsmall()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_group(Some(id), window, cx);
+                    })),
+            )
+            .child(
+                Button::new("group-delete")
+                    .debug_selector(|| "group-delete".to_owned())
+                    .icon(IconName::Trash)
+                    .ghost()
+                    .xsmall()
+                    .tooltip(tr("Delete group"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_group_deletion(id, window, cx);
+                    })),
+            )
+    }
+
+    pub(super) fn group_view(&self, cx: &Context<Self>) -> AnyElement {
+        let Some(group) = self.group(self.bots.room.id) else {
+            return div().into_any_element();
+        };
+        let muted = cx.theme().muted_foreground;
+        let header = self.group_header(group, cx);
+        let paused = group.paused.then(|| {
+            div().text_xs().text_color(muted).child(trf(
+                "Paused after {} hand-offs. Reply to continue.",
+                &[&group.handoffs.to_string()],
+            ))
+        });
+        let empty = group
+            .messages
+            .is_empty()
+            .then(|| self.group_start(group, cx));
+        let messages = div()
+            .id("group-messages")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&self.bots.room.scroll)
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_3()
+            .children(empty)
+            .children(Self::message_rows(group, cx))
+            .children(paused)
+            .children(self.waiting_rows(group, cx));
+        let composer = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap_1()
+            .p_3()
+            .children(
+                self.bots
+                    .room
+                    .said
+                    .clone()
+                    .map(|said| div().text_xs().text_color(cx.theme().warning).child(said)),
+            )
+            .children(self.bots.room.input.as_ref().map(Input::new));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .text_sm()
+            .child(header)
+            .child(messages)
+            .child(composer)
+            .into_any_element()
+    }
+}

@@ -47,7 +47,7 @@ fn worker_status(name: &str) -> &'static str {
 }
 
 /// Where what the owner said goes.
-enum To {
+pub(super) enum To {
     /// The chat that asked, in this tab of this workspace.
     Pane(Entity<crate::terminal_view::TerminalView>),
     /// It asks to be allowed something: nothing is typed into that.
@@ -118,7 +118,7 @@ impl Workbench {
         }
     }
 
-    fn chat_of(&self, chat: Option<&PathBuf>) -> To {
+    pub(super) fn chat_of(&self, chat: Option<&PathBuf>) -> To {
         let Some(file) = chat else {
             return To::Gone;
         };

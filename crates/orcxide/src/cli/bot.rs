@@ -1,5 +1,6 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
+mod group;
 mod item;
 mod tools;
 
@@ -130,6 +131,10 @@ fn act(
             as_json,
             out,
         ),
+        ["group", ref rest @ ..] => {
+            let caller = item::Caller::here(bots, here).bot;
+            group::run(bots, caller.as_ref(), here, rest, as_json, out)
+        }
         ["tools", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here);
             let caller = caller.bot.map(|bot| bot.folder);
@@ -184,6 +189,7 @@ fn act(
             let kept = bots.remove(&folder).map_err(|error| said(&error))?;
             let now = jiff::Timestamp::now().as_second();
             bots.items().cancel_all(&folder, now)?;
+            bots.groups().remove_bot(&folder)?;
             writeln!(out, "its folder stays at {}", kept.display()).map_err(failed)
         }
         _ => Err(usage()),
