@@ -495,5 +495,16 @@
   "New Workspace": "Новое рабочее пространство",
   "Open in File Manager": "Открыть в файловом менеджере",
   "This only removes {} from orcxide. It is still on your disk.": "{} будет только убран из orcxide. На диске он останется.",
-  "Other workspaces removed from orcxide with it: {}": "Другие рабочие пространства, убираемые из orcxide вместе с ним: {}"
+  "Other workspaces removed from orcxide with it: {}": "Другие рабочие пространства, убираемые из orcxide вместе с ним: {}",
+  "Import repositories from folder": "Импорт репозиториев из папки",
+  "Found {} repositories in {}.": "Найдено репозиториев: {} в {}.",
+  "Only the first of them are listed.": "Показаны только первые из них.",
+  "Select all": "Выбрать все",
+  "Deselect all": "Снять выбор",
+  "{} of {} selected": "Выбрано {} из {}",
+  "No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features.": "Репозитории не выбраны. Откройте родительскую папку, чтобы пользоваться редактором, терминалом и поиском без функций Git.",
+  "Open as Folder": "Открыть как папку",
+  "Import": "Импортировать",
+  "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Эта папка не является репозиторием Git. Редактор, терминал и поиск будут доступны, а функции Git — нет.",
+  "Repositories that could not be added: {} ({})": "Не удалось добавить репозитории: {} ({})"
 }

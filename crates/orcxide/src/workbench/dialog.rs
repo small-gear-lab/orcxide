@@ -113,6 +113,9 @@ impl Workbench {
         if let Some((title, content)) = self.question(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some(review) = self.review_view(cx) {
+            return Some(modal(tr("Import repositories from folder"), review, cx));
+        }
         if let Some(form) = self.form(cx) {
             return Some(modal(tr("Edit workspace"), form, cx));
         }

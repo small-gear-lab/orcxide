@@ -14,6 +14,7 @@ use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, Step, environme
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
+use super::admission::Review;
 use super::details::{Sort, arrange, name_of};
 use super::dialog::button;
 use super::new_project::{Kind, NewProject};
@@ -69,6 +70,8 @@ struct Prompt {
 #[derive(Default)]
 pub(super) struct Sidebar {
     prompt: Option<Prompt>,
+    /// The repositories under a folder, to choose which are added.
+    pub(super) review: Option<Review>,
     pub(super) hidden: bool,
     pub(super) projects: Vec<Project>,
     /// Only workspaces that have these words are listed.
@@ -400,7 +403,7 @@ impl Workbench {
                 .input
                 .update(cx, |input, cx| input.set_value(shown, window, cx));
         }
-        self.submit(Change::Add(path), window, cx);
+        self.admit(path, window, cx);
     }
 
     /// Make what a dialog asks for. The dialog stays, with what was typed, until that is done.
@@ -527,7 +530,11 @@ impl Workbench {
                 self.make_project(answer.to_owned(), window, cx);
                 return;
             }
-            Question::Repository => Change::Add(expanded(answer)),
+            Question::Repository => {
+                let path = expanded(answer);
+                self.admit(path, window, cx);
+                return;
+            }
             Question::Worktree(repository) => {
                 let repository = repository.clone();
                 match self.wanted_workspace(answer, cx) {

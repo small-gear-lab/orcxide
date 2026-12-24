@@ -31,8 +31,8 @@ pub(super) struct NewProject {
     pub(super) parent: Entity<InputState>,
     /// The name of the directory of a clone, when not the one of the URL.
     folder: Entity<InputState>,
-    /// Set to stop a clone.
-    stop: Arc<AtomicBool>,
+    /// Set to stop a clone, or the look for the repositories under a folder.
+    pub(super) stop: Arc<AtomicBool>,
     _events: [Subscription; 2],
 }
 

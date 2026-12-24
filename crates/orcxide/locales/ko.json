@@ -495,5 +495,16 @@
   "New Workspace": "새 작업 공간",
   "Open in File Manager": "파일 관리자에서 열기",
   "This only removes {} from orcxide. It is still on your disk.": "{}을(를) orcxide에서만 제거합니다. 디스크에는 남아 있습니다.",
-  "Other workspaces removed from orcxide with it: {}": "함께 orcxide에서 제거되는 다른 작업 공간: {}"
+  "Other workspaces removed from orcxide with it: {}": "함께 orcxide에서 제거되는 다른 작업 공간: {}",
+  "Import repositories from folder": "폴더에서 저장소 가져오기",
+  "Found {} repositories in {}.": "저장소 {}개를 {}에서 찾았습니다.",
+  "Only the first of them are listed.": "처음 항목만 표시합니다.",
+  "Select all": "모두 선택",
+  "Deselect all": "모두 선택 해제",
+  "{} of {} selected": "{}/{}개 선택됨",
+  "No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features.": "선택한 저장소가 없습니다. 대신 상위 폴더를 열면 Git 기능 없이 편집기, 터미널, 검색을 사용할 수 있습니다.",
+  "Open as Folder": "폴더로 열기",
+  "Import": "가져오기",
+  "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "이 폴더는 Git 저장소가 아닙니다. 편집기, 터미널, 검색은 사용할 수 있지만 Git 기반 기능은 사용할 수 없습니다.",
+  "Repositories that could not be added: {} ({})": "추가하지 못한 저장소: {} ({})"
 }

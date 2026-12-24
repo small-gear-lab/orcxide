@@ -547,3 +547,13 @@ lineage, bots, project icons or hidden projects. "Sleep" closes the terminals of
 them does when something runs in them, and keeps each agent's session to continue it from the list of agents. "Remove
 Project" is asked about with Orca's wording; unlike Orca, whose removal closes the terminals, a repository with open
 terminals is still refused.
+
+## Adding a folder (#310)
+
+A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories
+under it (three directories deep, at most 100, with what `.gitignore` and the usual build directories leave out) are
+offered to be added separately; any other folder is added after it was said that it has no Git features. The list is
+not grouped under the folder, as orcxide has no project groups, so Orca's "Create Multi-Repo Project" is missing.
+Choosing several folders at once in the file dialog is missing too. The `.gitignore` files are read by the `ignore`
+crate, which was already in the build.
+

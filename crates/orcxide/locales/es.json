@@ -495,5 +495,16 @@
   "New Workspace": "Nuevo espacio de trabajo",
   "Open in File Manager": "Abrir en el gestor de archivos",
   "This only removes {} from orcxide. It is still on your disk.": "Esto solo quita {} de orcxide. Sigue en su disco.",
-  "Other workspaces removed from orcxide with it: {}": "Otros espacios de trabajo que se quitan de orcxide con él: {}"
+  "Other workspaces removed from orcxide with it: {}": "Otros espacios de trabajo que se quitan de orcxide con él: {}",
+  "Import repositories from folder": "Importar repositorios de la carpeta",
+  "Found {} repositories in {}.": "Se encontraron {} repositorios en {}.",
+  "Only the first of them are listed.": "Solo se muestran los primeros.",
+  "Select all": "Seleccionar todo",
+  "Deselect all": "Deseleccionar todo",
+  "{} of {} selected": "{} de {} seleccionados",
+  "No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features.": "No hay repositorios seleccionados. Abra la carpeta principal para usar el editor, el terminal y la búsqueda sin funciones de Git.",
+  "Open as Folder": "Abrir como carpeta",
+  "Import": "Importar",
+  "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Esta carpeta no es un repositorio Git. Tendrá el editor, el terminal y la búsqueda, pero no las funciones basadas en Git.",
+  "Repositories that could not be added: {} ({})": "Repositorios que no se pudieron añadir: {} ({})"
 }

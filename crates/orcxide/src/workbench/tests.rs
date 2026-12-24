@@ -2543,8 +2543,83 @@ fn one_folder_dropped_on_the_sidebar_becomes_a_project(cx: &mut TestAppContext) 
     };
     assert_eq!(listed(cx, &[root.join("file")]), 0);
     assert_eq!(listed(cx, &[root.join("folder"), root.join("file")]), 0);
-    assert_eq!(listed(cx, &[root.join("folder")]), 1);
+    // A folder without git is asked about first, and cancelling adds nothing.
+    assert_eq!(listed(cx, &[root.join("folder")]), 0);
+    assert!(asked(&view, cx).is_some_and(|said| said.starts_with("Open as Folder")));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(asked(&view, cx), None);
+    assert_eq!(listed(cx, &[root.join("folder")]), 0);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(listed(cx, &[]), 1);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_repositories_under_a_folder_are_added_at_once(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-many-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("many")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    for name in ["one", "three", "two"] {
+        let made = std::process::Command::new("git")
+            .args(["init", "-q", "-b", "main"])
+            .arg(root.join("many").join(name))
+            .status()
+            .expect("git");
+        assert!(made.success());
+    }
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        environment: Vec::new(),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.drop_folder(&[root.join("many")], window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // The second of them is left out.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_reviewed(Some(1), false, cx);
+        });
+    });
+    click_selector("import", cx);
+    cx.run_until_parked();
+    let listed = cx.read_entity(&view, |workbench, _| {
+        let repositories = workbench.repositories().list();
+        repositories
+            .into_iter()
+            .map(|r| r.repository.path)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(listed, [root.join("many/one"), root.join("many/two")]);
+    assert_eq!(active_path(&view, cx), Some(root.join("many/one")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn click_selector(selector: &'static str, cx: &mut VisualTestContext) {
+    let at = cx.debug_bounds(selector).expect("shown").center();
+    cx.simulate_click(at, gpui_kit::Modifiers::default());
 }
 
 /// Wait for what a key asked of the file system, which is done aside.

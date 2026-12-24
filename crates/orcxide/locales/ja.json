@@ -494,5 +494,16 @@
   "New Workspace": "新しいワークスペース",
   "Open in File Manager": "ファイルマネージャーで開く",
   "This only removes {} from orcxide. It is still on your disk.": "{} を orcxide から外すだけです。ディスク上には残ります。",
-  "Other workspaces removed from orcxide with it: {}": "一緒に orcxide から外れるほかのワークスペース: {}"
+  "Other workspaces removed from orcxide with it: {}": "一緒に orcxide から外れるほかのワークスペース: {}",
+  "Import repositories from folder": "フォルダーからリポジトリを取り込む",
+  "Found {} repositories in {}.": "{} 個のリポジトリが {} に見つかりました。",
+  "Only the first of them are listed.": "最初のものだけを表示しています。",
+  "Select all": "すべて選択",
+  "Deselect all": "すべて解除",
+  "{} of {} selected": "{} / {} 件を選択",
+  "No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features.": "リポジトリが選択されていません。代わりに親フォルダーを開くと、Git の機能なしでエディター、ターミナル、検索を使えます。",
+  "Open as Folder": "フォルダーとして開く",
+  "Import": "取り込む",
+  "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "このフォルダーは Git リポジトリではありません。エディター、ターミナル、検索は使えますが、Git を使う機能は使えません。",
+  "Repositories that could not be added: {} ({})": "追加できなかったリポジトリ: {} ({})"
 }

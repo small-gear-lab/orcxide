@@ -495,5 +495,16 @@
   "New Workspace": "新建工作区",
   "Open in File Manager": "在文件管理器中打开",
   "This only removes {} from orcxide. It is still on your disk.": "这只会从 orcxide 移除 {}。它仍在您的磁盘上。",
-  "Other workspaces removed from orcxide with it: {}": "一并从 orcxide 移除的其他工作区：{}"
+  "Other workspaces removed from orcxide with it: {}": "一并从 orcxide 移除的其他工作区：{}",
+  "Import repositories from folder": "从文件夹导入仓库",
+  "Found {} repositories in {}.": "找到 {} 个仓库，位于 {}。",
+  "Only the first of them are listed.": "仅列出前面的部分。",
+  "Select all": "全选",
+  "Deselect all": "取消全选",
+  "{} of {} selected": "已选择 {} / {}",
+  "No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features.": "未选择任何仓库。改为打开父文件夹，即可在没有 Git 功能的情况下使用编辑器、终端和搜索。",
+  "Open as Folder": "作为文件夹打开",
+  "Import": "导入",
+  "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "此文件夹不是 Git 仓库。可使用编辑器、终端和搜索，但无法使用基于 Git 的功能。",
+  "Repositories that could not be added: {} ({})": "无法添加的仓库：{}（{}）"
 }

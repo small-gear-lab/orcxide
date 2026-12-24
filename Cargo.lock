@@ -5345,6 +5345,7 @@ dependencies = [
 name = "orcxide-core"
 version = "0.1.0"
 dependencies = [
+ "ignore",
  "rusqlite",
  "rustix",
  "serde",

@@ -495,5 +495,16 @@
   "New Workspace": "Yeni çalışma alanı",
   "Open in File Manager": "Dosya yöneticisinde aç",
   "This only removes {} from orcxide. It is still on your disk.": "Bu yalnızca {} öğesini orcxide'den kaldırır. Diskinizde kalır.",
-  "Other workspaces removed from orcxide with it: {}": "Onunla birlikte orcxide'den kaldırılan diğer çalışma alanları: {}"
+  "Other workspaces removed from orcxide with it: {}": "Onunla birlikte orcxide'den kaldırılan diğer çalışma alanları: {}",
+  "Import repositories from folder": "Klasörden depoları içe aktar",
+  "Found {} repositories in {}.": "{} depo bulundu: {}.",
+  "Only the first of them are listed.": "Yalnızca ilkleri listelenir.",
+  "Select all": "Tümünü seç",
+  "Deselect all": "Seçimi kaldır",
+  "{} of {} selected": "{} / {} seçildi",
+  "No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features.": "Hiçbir depo seçilmedi. Git özellikleri olmadan düzenleyici, terminal ve aramayı kullanmak için üst klasörü açın.",
+  "Open as Folder": "Klasör olarak aç",
+  "Import": "İçe aktar",
+  "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Bu klasör bir Git deposu değil. Düzenleyici, terminal ve arama kullanılabilir, ancak Git tabanlı özellikler kullanılamaz.",
+  "Repositories that could not be added: {} ({})": "Eklenemeyen depolar: {} ({})"
 }

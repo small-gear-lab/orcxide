@@ -31,6 +31,7 @@ use orcxide_core::{Limit, Roots, SkillRoots};
 use orcxide_protocol::runtime_directory;
 
 mod activity;
+mod admission;
 mod agents;
 mod attention;
 mod automations;
@@ -807,7 +808,7 @@ impl Workbench {
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
         // What is asked keeps the keys until it is answered.
-        if self.focus_confirmation(window, cx) {
+        if self.focus_confirmation(window, cx) || self.focus_review(window, cx) {
         } else if let Some(chat) = self
             .chat
             .as_ref()
