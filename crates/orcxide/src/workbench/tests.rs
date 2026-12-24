@@ -4137,6 +4137,7 @@ fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
                 agent: "codex".to_owned(),
                 model: Some("gpt-5.5".to_owned()),
                 directory: None,
+                permissions: None,
             };
             store.create("Rex", settings).expect("made");
             workbench.read_bots();
@@ -4564,6 +4565,7 @@ fn in_the_home_of_scout<'a>(
                 agent: "claude".to_owned(),
                 model: Some("opus".to_owned()),
                 directory: None,
+                permissions: None,
             };
             store.create("Scout", settings).expect("made");
             workbench.read_bots();
@@ -4755,5 +4757,28 @@ fn an_automation_is_made_on_the_page_of_a_bot_and_goes_with_the_bot(cx: &mut Tes
     let left = store().automations().expect("read");
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].name, "elsewhere");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_new_bot_has_the_identity_and_permissions_of_the_dialog(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-identity", cx);
+    let bots = root.join("bots");
+    press("first-bot", cx);
+    cx.simulate_input("Scout");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_identity("Watches the build.", window, cx);
+        });
+    });
+    press("permissions-3", cx);
+    cx.simulate_keystrokes("enter");
+    let said = told(&root, "you were just created", cx);
+    assert!(said.contains("--dangerously-skip-permissions"), "{said}");
+    let read = |file: &str| std::fs::read_to_string(bots.join("scout").join(file)).expect(file);
+    let soul = read("SOUL.md");
+    assert!(soul.starts_with("# Scout\n\nWatches the build."), "{soul}");
+    let record = read("bot.toml");
+    assert!(record.contains("permissions = \"yolo\""), "{record}");
     let _ = std::fs::remove_dir_all(&root);
 }

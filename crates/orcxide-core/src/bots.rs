@@ -24,6 +24,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::agents::Permissions;
 use crate::bot_memory::MEMORY_LINES;
 
 pub const BOT_NAME_MAX_LENGTH: usize = 64;
@@ -46,6 +47,8 @@ pub struct BotSettings {
     pub model: Option<String>,
     /// Where its chats work, when not in its home.
     pub directory: Option<PathBuf>,
+    /// What its chats may do without asking; as the settings say for its agent when absent.
+    pub permissions: Option<Permissions>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +70,8 @@ struct Record {
     model: Option<String>,
     #[serde(default)]
     directory: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    permissions: Option<Permissions>,
     /// In nanoseconds since 1970; bots are listed in the order they were made.
     #[serde(default)]
     created: Option<u64>,
@@ -163,6 +168,18 @@ fn free_name(requested: &str, taken: &[String]) -> Result<String, BotError> {
 pub fn starter_soul(name: &str) -> String {
     format!(
         "# {name}\n\nDescribe {name} here: what it is for, how it talks, and what it must never do.\n"
+    )
+}
+
+/// The longest a purpose can be.
+pub const BOT_PURPOSE_MAX_LENGTH: usize = 1000;
+
+/// The `SOUL.md` of a bot that was told what it is for: the purpose first, and it starts read-only.
+fn purpose_soul(name: &str, purpose: &str) -> String {
+    let purpose = purpose.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(
+        "# {name}\n\n{purpose}\n\n## Never\n\n- Change anything (comments, labels, pull requests, posts anywhere \
+         but here) until my owner says I can. I start by reading and reporting only.\n"
     )
 }
 
@@ -371,6 +388,7 @@ impl Bots {
                 agent: record.agent,
                 model: record.model,
                 directory: record.directory,
+                permissions: record.permissions,
             },
         }
     }
@@ -442,6 +460,20 @@ impl Bots {
     ///
     /// When the name is not allowed or taken, or the home cannot be written.
     pub fn create(&self, name: &str, settings: BotSettings) -> Result<Bot, BotError> {
+        self.create_for(name, settings, "")
+    }
+
+    /// Make a bot whose soul starts with what it is for; with no `purpose` it starts as any new bot.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::create`].
+    pub fn create_for(
+        &self,
+        name: &str,
+        settings: BotSettings,
+        purpose: &str,
+    ) -> Result<Bot, BotError> {
         let name = free_name(name, &self.names(None))?;
         fs::DirBuilder::new()
             .recursive(true)
@@ -472,9 +504,15 @@ impl Bots {
             agent: settings.agent,
             model: settings.model,
             directory: settings.directory,
+            permissions: settings.permissions,
             created,
         };
-        let filled = Self::fill(&home, &name).and_then(|()| Self::write_record(&home, &record));
+        let soul = match purpose.trim() {
+            "" => starter_soul(&name),
+            purpose => purpose_soul(&name, purpose),
+        };
+        let filled =
+            Self::fill(&home, &name, &soul).and_then(|()| Self::write_record(&home, &record));
         if let Err(error) = filled {
             // It holds nothing of the user's yet.
             drop(fs::remove_dir_all(&home));
@@ -484,11 +522,10 @@ impl Bots {
     }
 
     /// The soul and the memory are the user's: written only when missing.
-    fn fill(home: &Path, name: &str) -> Result<(), BotError> {
+    fn fill(home: &Path, name: &str, soul: &str) -> Result<(), BotError> {
         let memory = home.join("memory");
         fs::create_dir_all(&memory).map_err(failed(&memory))?;
-        let soul = starter_soul(name);
-        for (file, text) in [("SOUL.md", soul.as_str()), ("MEMORY.md", MEMORY_SEED)] {
+        for (file, text) in [("SOUL.md", soul), ("MEMORY.md", MEMORY_SEED)] {
             write_new(&home.join(file), text)?;
         }
         write_guides(home, name)
@@ -518,6 +555,7 @@ impl Bots {
         record.name = Some(name.clone());
         record.agent = settings.agent;
         record.model = settings.model;
+        record.permissions = settings.permissions;
         record.directory = settings.directory;
         Self::write_record(&bot.home, &record)?;
         write_guides(&bot.home, &name)?;
@@ -582,6 +620,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_purpose_starts_the_soul() {
+        let root = std::env::temp_dir().join(format!("orcxide-purpose-{}", std::process::id()));
+        let bots = Bots::new(root.clone());
+        let bot = bots
+            .create_for("Scout", claude(), "  Watches the\nbuild.  ")
+            .expect("made");
+        let soul = std::fs::read_to_string(bot.home.join("SOUL.md")).expect("soul");
+        assert!(soul.starts_with("# Scout\n\nWatches the build.\n\n## Never\n\n- Change"));
+        assert_eq!(
+            soul_description(&soul).as_deref(),
+            Some("Watches the build.")
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn what_orcxide_asked_first_is_no_title_of_a_chat() {
         let home = Path::new("/bots/scout");
         assert!(!is_bot_opening("Read my mail", home));
@@ -606,6 +660,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             directory: None,
+            permissions: None,
         }
     }
 

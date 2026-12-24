@@ -823,5 +823,13 @@
   "Give a time as HH:MM.": "请以 HH:MM 输入时间。",
   "The automations cannot be kept here.": "无法在此保存自动化。",
   "Another automation already has that name.": "已有同名的自动化。",
-  "Its automations, which are removed: {}": "其自动化（将一并移除）：{}"
+  "Its automations, which are removed: {}": "其自动化（将一并移除）：{}",
+  "Who it is and what it does": "它是谁，负责做什么",
+  "Identity": "身份",
+  "An identity of at most {} characters": "身份描述最多 {} 个字符",
+  "Permissions": "权限",
+  "As in Settings": "按照设置",
+  "Ask": "询问",
+  "Auto": "自动",
+  "Never ask": "从不询问"
 }

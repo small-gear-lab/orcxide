@@ -3,14 +3,14 @@
 use std::path::Path;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{IndentInline, Input, MoveDown, MoveUp};
+use gpui_kit::component::input::{IndentInline, Input, MoveDown, MoveUp, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::sidebar::{Field, Question};
 use super::{Overlay, Workbench};
 use crate::i18n::tr;
-use orcxide_core::{models, names_a_model};
+use orcxide_core::{Permissions, models, names_a_model};
 
 /// A button of a dialog; the one that does what was asked for is filled.
 pub(super) fn button(
@@ -197,6 +197,7 @@ impl Workbench {
             )
             .children(completion_list(field, cx))
             .children(agents)
+            .children(self.bot_choice(&field.question, cx))
             .children(
                 field
                     .work
@@ -297,6 +298,69 @@ impl Workbench {
             .gap_2()
             .child(div().flex().flex_wrap().gap_1().children(choices))
             .children(self.model_choice(cx))
+    }
+
+    /// What a bot may do, and for a new one what it is for.
+    fn bot_choice(&self, question: &Question, cx: &Context<Self>) -> Option<Div> {
+        if !matches!(question, Question::Bot | Question::BotSettings(_)) {
+            return None;
+        }
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
+        let levels = [
+            (None, tr("As in Settings")),
+            (Some(Permissions::Manual), tr("Ask")),
+            (Some(Permissions::Auto), tr("Auto")),
+            (Some(Permissions::Yolo), tr("Never ask")),
+        ];
+        let choices = levels
+            .into_iter()
+            .enumerate()
+            .map(|(index, (level, name))| {
+                let chosen = self.bots.permissions == level;
+                div()
+                    .id(("permissions", index))
+                    .debug_selector(move || format!("permissions-{index}"))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .cursor_pointer()
+                    .when(chosen, |choice| {
+                        choice
+                            .bg(cx.theme().secondary)
+                            .font_weight(FontWeight::BOLD)
+                    })
+                    .child(name)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.bots.permissions = level;
+                        cx.notify();
+                    }))
+            });
+        let identity = self
+            .bots
+            .purpose
+            .as_ref()
+            .filter(|_| matches!(question, Question::Bot));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(titled(tr("Permissions")))
+                .child(div().flex().flex_wrap().gap_1().children(choices))
+                .children(identity.map(|input| {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .pt_2()
+                        .debug_selector(|| "bot-identity".to_owned())
+                        .child(titled(tr("Identity")))
+                        .child(Textarea::new(input))
+                })),
+        )
     }
 
     /// Which model the chosen agent starts with, where its models are known.

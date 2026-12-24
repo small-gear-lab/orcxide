@@ -15,6 +15,7 @@ fn create(bots: &Bots, here: &Path, name: &str, options: &[&str]) -> Result<Bot,
         agent: "claude".to_owned(),
         model: None,
         directory: None,
+        permissions: None,
     };
     for pair in options.chunks(2) {
         match *pair {

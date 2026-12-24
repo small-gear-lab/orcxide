@@ -822,5 +822,13 @@
   "Give a time as HH:MM.": "時刻を HH:MM で入力してください。",
   "The automations cannot be kept here.": "ここではオートメーションを保存できません。",
   "Another automation already has that name.": "その名前のオートメーションが既にあります。",
-  "Its automations, which are removed: {}": "削除されるオートメーション: {}"
+  "Its automations, which are removed: {}": "削除されるオートメーション: {}",
+  "Who it is and what it does": "このボットの役割と実行内容",
+  "Identity": "人物像",
+  "An identity of at most {} characters": "アイデンティティは {} 文字以内にしてください",
+  "Permissions": "権限",
+  "As in Settings": "設定に従う",
+  "Ask": "確認する",
+  "Auto": "自動",
+  "Never ask": "確認しない"
 }

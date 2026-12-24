@@ -823,5 +823,13 @@
   "Give a time as HH:MM.": "請以 HH:MM 輸入時間。",
   "The automations cannot be kept here.": "無法在此儲存自動化。",
   "Another automation already has that name.": "已有同名的自動化。",
-  "Its automations, which are removed: {}": "其自動化（將一併移除）：{}"
+  "Its automations, which are removed: {}": "其自動化（將一併移除）：{}",
+  "Who it is and what it does": "它是誰，負責做什麼",
+  "Identity": "身分",
+  "An identity of at most {} characters": "身分描述最多 {} 個字元",
+  "Permissions": "權限",
+  "As in Settings": "依照設定",
+  "Ask": "詢問",
+  "Auto": "自動",
+  "Never ask": "從不詢問"
 }

@@ -778,3 +778,13 @@ once, and can undo it.
 
 Missing: Orca's history of the changes with Undo, the tidy-up, the topic files listed under the facts, and saving what
 was typed when the page is left (orcxide keeps it on the page while the window lives).
+
+## Bots: identity and permissions (#324)
+
+As in Orca's New bot dialog, an identity of at most 1000 characters can be given: `SOUL.md` then starts with it in one
+line and, as Orca writes for a bot with a purpose, with a "Never" section that keeps the bot read-only until its owner
+says otherwise. The dialog and Bot settings also say what the bot may do without asking: as the settings say for its
+agent (the default), ask, auto or never ask. It is kept as `permissions` in `bot.toml` and takes the place of what the
+settings allow in every chat of the bot, its automations included.
+
+Missing: Orca's picture and project of a bot, its templates, and its settings as a page of their own.

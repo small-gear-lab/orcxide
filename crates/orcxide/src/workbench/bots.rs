@@ -13,13 +13,18 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use gpui_kit::component::input::TextareaState;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, bot_kickoff, models};
+use orcxide_core::{
+    BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotSettings, Bots, Permissions,
+    bot_kickoff, models,
+};
 
 use super::Workbench;
 use super::bot_page::BotPage;
@@ -43,6 +48,10 @@ pub(super) struct Roster {
     folded: bool,
     /// The pages of the bots that were shown, by folder: what is typed there stays.
     pub(super) pages: HashMap<String, BotPage>,
+    /// What the dialog of a new bot says the bot is for.
+    pub(super) purpose: Option<Entity<TextareaState>>,
+    /// What the dialog of a bot lets it do.
+    pub(super) permissions: Option<Permissions>,
 }
 
 impl Default for Roster {
@@ -55,6 +64,8 @@ impl Default for Roster {
             enabled: true,
             folded: false,
             pages: HashMap::new(),
+            purpose: None,
+            permissions: None,
         }
     }
 }
@@ -162,13 +173,32 @@ impl Workbench {
             .bot_launches()
             .into_iter()
             .find(|launch| Some(&launch.name) == self.sidebar.agent.as_ref());
+        let purpose = self
+            .bots
+            .purpose
+            .as_ref()
+            .map_or_default(|input| input.read(cx).value().to_string());
+        if purpose.trim().chars().count() > BOT_PURPOSE_MAX_LENGTH {
+            if let Some(field) = &mut self.sidebar.field {
+                field.error = Some(
+                    trf(
+                        "An identity of at most {} characters",
+                        &[&BOT_PURPOSE_MAX_LENGTH.to_string()],
+                    )
+                    .into(),
+                );
+            }
+            cx.notify();
+            return;
+        }
         let made = self.bots.shown().zip(chosen).map(|(store, launch)| {
             let settings = BotSettings {
                 agent: launch.key.unwrap_or_default(),
                 model: self.sidebar.model.map(str::to_owned),
                 directory: None,
+                permissions: self.bots.permissions,
             };
-            store.create(name, settings)
+            store.create_for(name, settings, &purpose)
         });
         match made {
             Some(Ok(bot)) => {
@@ -200,6 +230,12 @@ impl Workbench {
             .first()
             .map(|launch| launch.name.clone());
         self.sidebar.model = None;
+        self.bots.permissions = None;
+        self.bots.purpose = Some(cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(3, 6)
+                .placeholder(tr("Who it is and what it does"))
+        }));
     }
 
     /// What a right click on the row of a bot offers.
@@ -295,6 +331,8 @@ impl Workbench {
             model.map(|model| model.id)
         });
         self.sidebar.agent = launch.map(|launch| launch.name);
+        self.bots.permissions = bot.settings.permissions;
+        self.bots.purpose = None;
     }
 
     /// Take what the dialog of a bot says. What it could not offer is kept.
@@ -322,6 +360,9 @@ impl Workbench {
             .bot_launches()
             .into_iter()
             .find(|launch| Some(&launch.name) == self.sidebar.agent.as_ref());
+        if choosing {
+            settings.permissions = self.bots.permissions;
+        }
         if let Some(launch) = chosen.filter(|_| choosing) {
             let agent = launch.key.clone().unwrap_or_default();
             let same = agent == settings.agent || launch.name == settings.agent;
@@ -623,5 +664,18 @@ impl Workbench {
                             ),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+impl Workbench {
+    pub(super) fn type_identity(
+        &self,
+        words: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let input = self.bots.purpose.clone().expect("the dialog of a new bot");
+        input.update(cx, |input, cx| input.set_value(words, window, cx));
     }
 }

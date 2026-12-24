@@ -823,5 +823,13 @@
   "Give a time as HH:MM.": "Укажите время в виде ЧЧ:ММ.",
   "The automations cannot be kept here.": "Здесь нельзя сохранить автоматизации.",
   "Another automation already has that name.": "Другая автоматизация уже называется так.",
-  "Its automations, which are removed: {}": "Его автоматизации, которые будут удалены: {}"
+  "Its automations, which are removed: {}": "Его автоматизации, которые будут удалены: {}",
+  "Who it is and what it does": "Кто это и чем занимается",
+  "Identity": "Личность",
+  "An identity of at most {} characters": "Описание личности — не более {} символов",
+  "Permissions": "Разрешения",
+  "As in Settings": "Как в настройках",
+  "Ask": "Спрашивать",
+  "Auto": "Авто",
+  "Never ask": "Не спрашивать"
 }

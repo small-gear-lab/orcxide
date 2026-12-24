@@ -4,8 +4,8 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use orcxide_core::{
-    AGENTS, Bot, BotError, Bots, Roots, add_prompt, bot_first_prompt, bot_instructions,
-    find_command, model_arguments, names_a_model,
+    AGENTS, Bot, BotError, Bots, Permissions, Roots, add_prompt, bot_first_prompt,
+    bot_instructions, find_command, model_arguments, names_a_model,
 };
 use orcxide_terminal::SpawnOptions;
 
@@ -130,6 +130,9 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
     {
         launch.arguments.extend(model_arguments(agent, model));
     }
+    if let (Some(id), Some(permissions)) = (launch.id, bot.settings.permissions) {
+        allow(launch, id, permissions);
+    }
     let file = bots.write_preamble(bot)?;
     let (arguments, words) = bot_instructions(launch.id, &file);
     launch.arguments.extend(arguments);
@@ -138,6 +141,33 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
         launch.prompt = Some(bot_first_prompt(&words, launch.prompt.as_deref()));
     }
     Ok(())
+}
+
+/// Let the agent of `launch` do what `permissions` says, whatever the settings had let it do.
+fn allow(launch: &mut Launch, id: &str, permissions: Permissions) {
+    let Some(agent) = AGENTS.iter().find(|agent| agent.id == id) else {
+        return;
+    };
+    let base = agent.launch(Permissions::Manual).0.len();
+    for level in [Permissions::Auto, Permissions::Yolo] {
+        let (arguments, environment) = agent.launch(level);
+        let added = &arguments[base..];
+        if !added.is_empty()
+            && let Some(at) = launch
+                .arguments
+                .windows(added.len())
+                .position(|w| w == added)
+        {
+            launch.arguments.drain(at..at + added.len());
+        }
+        launch.environment.retain(|set| !environment.contains(set));
+    }
+    let (arguments, environment) = agent.launch(permissions);
+    // Before what is appended to the agent's own, as at any start.
+    launch
+        .arguments
+        .splice(0..0, arguments[base..].iter().cloned());
+    launch.environment.extend(environment);
 }
 
 /// The settings files that Claude Code reads for a run there, the nearest first.
@@ -262,5 +292,36 @@ fn hook_arguments(
             vec!["--settings".to_owned(), claude_settings(program, line)]
         }
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use orcxide_core::{AGENTS, Permissions};
+
+    #[test]
+    fn what_a_bot_may_do_takes_the_place_of_what_the_settings_allow() {
+        let claude = AGENTS.iter().find(|a| a.id == "claude").expect("claude");
+        let with = |level| {
+            let mut arguments = claude.launch(level).0;
+            arguments.push("--verbose".to_owned());
+            arguments
+        };
+        let mut launch = super::Launch {
+            directory: None,
+            id: Some("claude"),
+            key: Some("claude".to_owned()),
+            name: "Claude".to_owned(),
+            program: "claude".into(),
+            arguments: with(Permissions::Yolo),
+            environment: Vec::new(),
+            mcp_servers: Vec::new(),
+            prompt: None,
+            host: None,
+        };
+        super::allow(&mut launch, "claude", Permissions::Manual);
+        assert_eq!(launch.arguments, with(Permissions::Manual));
+        super::allow(&mut launch, "claude", Permissions::Yolo);
+        assert_eq!(launch.arguments, with(Permissions::Yolo));
     }
 }

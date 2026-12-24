@@ -823,5 +823,13 @@
   "Give a time as HH:MM.": "시간을 HH:MM 형식으로 입력하세요.",
   "The automations cannot be kept here.": "여기에는 자동화를 저장할 수 없습니다.",
   "Another automation already has that name.": "같은 이름의 자동화가 이미 있습니다.",
-  "Its automations, which are removed: {}": "삭제되는 자동화: {}"
+  "Its automations, which are removed: {}": "삭제되는 자동화: {}",
+  "Who it is and what it does": "어떤 봇이고 무엇을 하는지",
+  "Identity": "정체성",
+  "An identity of at most {} characters": "정체성은 최대 {}자입니다",
+  "Permissions": "권한",
+  "As in Settings": "설정에 따름",
+  "Ask": "묻기",
+  "Auto": "자동",
+  "Never ask": "묻지 않기"
 }

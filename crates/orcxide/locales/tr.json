@@ -823,5 +823,13 @@
   "Give a time as HH:MM.": "Saati SS:DD biçiminde girin.",
   "The automations cannot be kept here.": "Otomasyonlar burada saklanamıyor.",
   "Another automation already has that name.": "Başka bir otomasyon bu adı kullanıyor.",
-  "Its automations, which are removed: {}": "Kaldırılacak otomasyonları: {}"
+  "Its automations, which are removed: {}": "Kaldırılacak otomasyonları: {}",
+  "Who it is and what it does": "Botun kimliği ve görevi",
+  "Identity": "Kimlik",
+  "An identity of at most {} characters": "Kimlik en fazla {} karakter olabilir",
+  "Permissions": "İzinler",
+  "As in Settings": "Ayarlardaki gibi",
+  "Ask": "Sor",
+  "Auto": "Otomatik",
+  "Never ask": "Asla sorma"
 }

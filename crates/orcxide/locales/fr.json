@@ -823,5 +823,13 @@
   "Give a time as HH:MM.": "Indiquez une heure au format HH:MM.",
   "The automations cannot be kept here.": "Les automatisations ne peuvent pas être conservées ici.",
   "Another automation already has that name.": "Une autre automatisation porte déjà ce nom.",
-  "Its automations, which are removed: {}": "Ses automatisations, qui sont supprimées : {}"
+  "Its automations, which are removed: {}": "Ses automatisations, qui sont supprimées : {}",
+  "Who it is and what it does": "Qui il est et ce qu’il fait",
+  "Identity": "Identité",
+  "An identity of at most {} characters": "Une identité de {} caractères au maximum",
+  "Permissions": "Autorisations",
+  "As in Settings": "Comme dans les réglages",
+  "Ask": "Demander",
+  "Auto": "Auto",
+  "Never ask": "Ne jamais demander"
 }
