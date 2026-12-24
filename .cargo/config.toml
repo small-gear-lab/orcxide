@@ -1,0 +1,3 @@
+# Cargo runs every program it starts through this. Only tests are changed by it: see the script.
+[target.'cfg(unix)']
+runner = "scripts/run-isolated-tests.sh"

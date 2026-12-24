@@ -18,6 +18,8 @@ use crate::config::{Config, FontConfig};
 const STAND_IN: &str = r#"#!/bin/sh
 while [ "$1" != "--" ]; do shift; done
 shift 2
+# The host has a shell of its own, not the one of whoever runs the tests.
+export SHELL=/bin/sh
 [ $# -eq 0 ] && exec sh
 exec sh -c "$1"
 "#;

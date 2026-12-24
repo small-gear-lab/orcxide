@@ -198,8 +198,10 @@ fn add(call: &Call) -> Result<Reply, Failure> {
 }
 
 fn show(call: &Call) -> Result<Reply, Failure> {
+    // Told before the daemon or the list is asked.
+    let selector = call.required("repo")?;
     let repositories = repositories().map_err(Failure::runtime)?;
-    let project = selected(&repositories, call.here, call.required("repo")?)?;
+    let project = selected(&repositories, call.here, selector)?;
     Ok(shown(&project.repository))
 }
 

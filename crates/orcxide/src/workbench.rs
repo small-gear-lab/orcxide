@@ -490,7 +490,9 @@ impl Workbench {
             this.restore(&saved, window, cx);
         }
         if this.workspace().tabs.is_empty() || options.command.is_some() {
-            this.open_tab(options, None, window, cx);
+            // The first tab has the shell of the others: in tests, not that of whoever runs them.
+            let command = options.command.or_else(|| this.shell.clone());
+            this.open_tab(SpawnOptions { command, ..options }, None, window, cx);
         }
         this.refresh(window, cx);
         Self::watch(window, cx);

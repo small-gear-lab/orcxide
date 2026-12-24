@@ -560,4 +560,15 @@ mod tests {
         assert_eq!(envelope["ok"], false);
         assert_eq!(envelope["error"]["code"], "invalid_argument");
     }
+
+    /// `.cargo/config.toml` runs the tests through `scripts/run-isolated-tests.sh`.
+    #[test]
+    fn the_tests_have_a_home_a_daemon_and_a_shell_of_their_own() {
+        let temporary = std::env::temp_dir();
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        assert!(home.is_some_and(|home| home.starts_with(&temporary)));
+        let runtime = orcxide_protocol::runtime_directory().expect("a directory");
+        assert!(runtime.path().starts_with(&temporary), "{runtime:?}");
+        assert_eq!(std::env::var("SHELL").as_deref(), Ok("/bin/sh"));
+    }
 }
