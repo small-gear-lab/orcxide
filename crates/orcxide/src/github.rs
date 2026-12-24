@@ -180,20 +180,19 @@ pub fn events(trigger: Trigger, answer: &str, anyone: bool) -> Result<Vec<Event>
         .collect())
 }
 
-/// Ask GitHub about the repository at `directory`.
-pub fn ask(trigger: Trigger, directory: &Path, anyone: bool) -> Result<Vec<Event>, String> {
+/// Ask `gh`, run as `program`, about the repository at `directory`.
+pub fn ask(
+    program: &[String],
+    trigger: Trigger,
+    directory: &Path,
+    anyone: bool,
+) -> Result<Vec<Event>, String> {
     if trigger.question().is_empty() {
         return Ok(Vec::new());
     }
-    let output = Command::new("gh")
-        .args(trigger.question())
-        .current_dir(directory)
-        .output()
-        .map_err(|error| format!("gh: {error}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
-    }
-    events(trigger, &String::from_utf8_lossy(&output.stdout), anyone)
+    let gh = Gh::new(program, directory.to_path_buf());
+    let answer = gh.run(trigger.question(), None)?;
+    events(trigger, &String::from_utf8_lossy(&answer), anyone)
 }
 
 #[cfg(test)]

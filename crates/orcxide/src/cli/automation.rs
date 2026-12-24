@@ -2,7 +2,7 @@
 
 use std::io::Write;
 use std::net::TcpListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ use serde_json::json;
 use super::agent::{self, Context};
 use super::{bot, usage};
 use crate::automations::{Automation, GRACE, Outcome, Run, Schedule, Store, passes};
-use crate::github::{self, Trigger};
+use crate::github::{self, Gh, Trigger};
 use crate::launch::bots_of_user;
 use crate::webhook;
 
@@ -43,7 +43,9 @@ pub fn schedule() {
         let done = store().and_then(|store| {
             run_due(&store)?;
             if tick == 0 {
-                run_events(&store)?;
+                run_events(&store, &Gh::program(), project_of, |automation| {
+                    run_now(&store, automation)
+                })?;
             }
             Ok(())
         });
@@ -107,18 +109,31 @@ fn run_due(store: &Store) -> Result<(), String> {
     Ok(())
 }
 
-fn run_events(store: &Store) -> Result<(), String> {
+/// A bot's home is no repository: its events are those of the project it is bound to.
+fn project_of(automation: &Automation) -> PathBuf {
+    bots_of_user()
+        .and_then(|bots| bots.of_home(&automation.directory))
+        .and_then(|bot| bot.settings.project)
+        .unwrap_or_else(|| automation.directory.clone())
+}
+
+/// Ask `gh` what happened, and `run` each automation for what is new to it.
+fn run_events(
+    store: &Store,
+    gh: &[String],
+    repository_of: impl Fn(&Automation) -> PathBuf,
+    mut run: impl FnMut(&Automation) -> Result<(), String>,
+) -> Result<(), String> {
     for automation in store.automations()? {
         let Some(trigger) = automation.on else {
             continue;
         };
-        // A bot's home is no repository: its events are those of the project it is bound to.
-        let repository = bots_of_user()
-            .and_then(|bots| bots.of_home(&automation.directory))
-            .and_then(|bot| bot.settings.project)
-            .unwrap_or_else(|| automation.directory.clone());
+        let repository = repository_of(&automation);
         // One repository that cannot be asked about does not stop the others.
-        let events = match github::ask(trigger, &repository, automation.anyone) {
+        if trigger == Trigger::Webhook {
+            continue;
+        }
+        let events = match github::ask(gh, trigger, &repository, automation.anyone) {
             Ok(events) => events,
             Err(error) => {
                 complain(&format!("{}: {error}", automation.name));
@@ -126,11 +141,13 @@ fn run_events(store: &Store) -> Result<(), String> {
             }
         };
         // What happens while it is paused is remembered, and not run later.
-        let new = store.take_new(&automation.name, events)?;
+        let anyone = automation.anyone;
+        let asked = format!("{} {anyone} {}", trigger.name(), repository.display());
+        let new = store.take_new(&automation.name, &asked, events)?;
         for event in new.into_iter().filter(|_| !automation.paused) {
             let mut told = automation.clone();
             told.prompt = format!("{}\n\n{}", told.prompt, event.url);
-            run_now(store, &told)?;
+            run(&told)?;
         }
     }
     Ok(())
@@ -448,6 +465,84 @@ mod tests {
         ask(&["remove", "build"]).expect("remove");
         ask(&["remove", "nightly"]).expect("remove");
         assert_eq!(ask(&["list"]).expect("list"), "");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn events_on_github_start_a_run_for_those_who_may_ask() {
+        let root = std::env::temp_dir().join(format!("orcxide-events-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        // A stand-in for `gh`, which answers from a file.
+        let script = root.join("gh");
+        let body = format!(
+            "cd '{}'\ncase \"$1\" in api) cat issues;; pr) cat pulls;; esac\n",
+            root.display()
+        );
+        std::fs::write(&script, body).expect("script");
+        let gh = vec!["sh".to_owned(), script.display().to_string()];
+        let store = Store::new(root.join("store"));
+        for (name, on) in [("triage", "github:issue"), ("fix", "github:checks-failed")] {
+            add(&store, &root, name, &["--on", on, "--prompt", "look"]).expect("added");
+        }
+        let issue =
+            |n, who: &str| format!(r#"{{"html_url":"i/{n}","author_association":"{who}"}}"#);
+        let pull = |n, fork: bool| {
+            format!(
+                r#"{{"url":"p/{n}","headRefOid":"a","isCrossRepository":{fork},"statusCheckRollup":[{{"conclusion":"FAILURE"}}]}}"#
+            )
+        };
+        let look = |issues: &[String], pulls: &[String]| {
+            std::fs::write(root.join("issues"), format!("[{}]", issues.join(","))).expect("issues");
+            std::fs::write(root.join("pulls"), format!("[{}]", pulls.join(","))).expect("pulls");
+            let mut started = Vec::new();
+            run_events(
+                &store,
+                &gh,
+                |a| a.directory.clone(),
+                |a| {
+                    started.push(format!("{}: {}", a.name, a.prompt));
+                    Ok(())
+                },
+            )
+            .expect("looked");
+            started
+        };
+        // What is there at the first look is past.
+        let old = issue(1, "OWNER");
+        assert_eq!(look(std::slice::from_ref(&old), &[]), Vec::<String>::new());
+        // A stranger's issue and a fork's failed checks start nothing.
+        let issues = [old, issue(2, "NONE"), issue(3, "COLLABORATOR")];
+        assert_eq!(
+            look(&issues, &[pull(4, true), pull(5, false)]),
+            ["triage: look\n\ni/3", "fix: look\n\np/5"]
+        );
+        assert_eq!(look(&issues, &[pull(5, false)]), Vec::<String>::new());
+        // Nor what happened while it was paused, when it is resumed.
+        store.pause("triage", true, 0).expect("paused");
+        let more = [issue(6, "MEMBER")];
+        assert_eq!(look(&more, &[]), Vec::<String>::new());
+        store.pause("triage", false, 0).expect("resumed");
+        assert_eq!(look(&more, &[]), Vec::<String>::new());
+        // A `gh` that fails for one does not stop the others.
+        let failing = format!(
+            "cd '{}'\ncase \"$1\" in api) cat issues;; *) exit 1;; esac\n",
+            root.display()
+        );
+        std::fs::write(&script, failing).expect("script");
+        std::fs::write(root.join("issues"), format!("[{}]", issue(7, "OWNER"))).expect("issues");
+        let mut started = 0;
+        run_events(
+            &store,
+            &gh,
+            |a| a.directory.clone(),
+            |_| {
+                started += 1;
+                Ok(())
+            },
+        )
+        .expect("looked");
+        assert_eq!(started, 1);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

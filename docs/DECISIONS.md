@@ -1026,3 +1026,11 @@ restarts, so the file as last looked at is in the record too, and is redacted li
 the value of a secret therefore makes no row, where Orca shows one. Every line of a private key that has its end is
 hidden. After a change on the memory page, the `.preamble.md` of the home is written again, so that a forgotten line
 does not stay in it (Orca keeps its preamble in no file).
+
+## Bots: events that are looked at anew (#327)
+
+Orca is sent events as they happen; orcxide asks `gh` what is open and runs what it has not seen. So what is open at the
+first look is past, and it is so again when something else is asked: another repository (the bot was bound to another
+project), another kind of event, or a changed "anyone", and when an automation is removed and another one is made under
+its name. Without this, all that is open would start a run each. Missing: Orca's `from` and `except from` lists of
+people.

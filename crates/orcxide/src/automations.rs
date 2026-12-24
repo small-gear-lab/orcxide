@@ -197,6 +197,9 @@ pub struct History {
     /// The events that an automation knows of.
     #[serde(default)]
     seen: BTreeMap<String, BTreeSet<String>>,
+    /// What was asked for them: another repository or kind of event is looked at anew.
+    #[serde(default)]
+    asked: BTreeMap<String, String>,
 }
 
 /// The two files.
@@ -271,7 +274,10 @@ impl Store {
             history.runs.insert(name.clone(), runs);
         }
         if let Some(seen) = history.seen.remove(old) {
-            history.seen.insert(name, seen);
+            history.seen.insert(name.clone(), seen);
+        }
+        if let Some(asked) = history.asked.remove(old) {
+            history.asked.insert(name, asked);
         }
         history.checked.remove(old);
         self.write("automation-runs.json", &history)
@@ -297,8 +303,23 @@ impl Store {
     ) -> Result<(), String> {
         let _held = self.lock()?;
         let mut all = self.automations()?;
+        let before: Vec<String> = all.iter().map(|a| a.name.clone()).collect();
         change(&mut all)?;
-        self.write("automations.json", &all)
+        self.write("automations.json", &all)?;
+        // One made later under the name of one that is removed knows of no events.
+        let gone: Vec<&String> = before
+            .iter()
+            .filter(|name| !all.iter().any(|a| a.name == **name))
+            .collect();
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let mut history = self.history()?;
+        for name in gone {
+            history.seen.remove(name);
+            history.asked.remove(name);
+        }
+        self.write("automation-runs.json", &history)
     }
 
     pub fn record(&self, name: &str, run: Run) -> Result<(), String> {
@@ -311,10 +332,20 @@ impl Store {
         self.write("automation-runs.json", &history)
     }
 
-    /// The events that are new to an automation. What is there at the first look is only remembered.
-    pub fn take_new(&self, name: &str, events: Vec<Event>) -> Result<Vec<Event>, String> {
+    /// The events that are new to an automation. What is there at the first look is only remembered, and so is it
+    /// when something else is `asked` than before.
+    pub fn take_new(
+        &self,
+        name: &str,
+        asked: &str,
+        events: Vec<Event>,
+    ) -> Result<Vec<Event>, String> {
         let _held = self.lock()?;
         let mut history = self.history()?;
+        let before = history.asked.insert(name.to_owned(), asked.to_owned());
+        if before.is_some_and(|before| before != asked) {
+            history.seen.remove(name);
+        }
         let first = !history.seen.contains_key(name);
         let seen = history.seen.entry(name.to_owned()).or_default();
         let new: Vec<Event> = events
@@ -479,10 +510,28 @@ mod tests {
             key: key.to_owned(),
             url: key.to_owned(),
         };
-        let new = |events| store.take_new("watch", events).expect("new");
+        let new = |events| store.take_new("watch", "here", events).expect("new");
         assert_eq!(new(vec![event("a")]), []);
         assert_eq!(new(vec![event("a"), event("b")]), [event("b")]);
         assert_eq!(new(vec![event("b")]), []);
+        // Another repository: what is there already is not run.
+        let elsewhere = |events| store.take_new("watch", "there", events).expect("new");
+        assert_eq!(elsewhere(vec![event("c")]), []);
+        assert_eq!(elsewhere(vec![event("c"), event("d")]), [event("d")]);
+        // Nor after it was removed and made again.
+        store
+            .change(|all| {
+                all.push(one("watch", 1));
+                Ok(())
+            })
+            .expect("added");
+        store
+            .change(|all| {
+                all.retain(|a| a.name != "watch");
+                Ok(())
+            })
+            .expect("removed");
+        assert_eq!(elsewhere(vec![event("e")]), []);
         assert!(passes("true", Path::new("/")));
         assert!(!passes("false", Path::new("/")));
         let _ = fs::remove_dir_all(&root);
