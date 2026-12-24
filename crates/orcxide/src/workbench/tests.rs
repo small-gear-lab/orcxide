@@ -4023,3 +4023,155 @@ fn a_workspace_is_put_to_sleep_and_keeps_its_conversation(cx: &mut TestAppContex
     assert_eq!(active_path(&view, cx), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A window whose bots are under a directory of the test, with stand-ins for the agents that write down their
+/// arguments and stay.
+fn with_bots<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext, PathBuf) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    for agent in ["claude", "codex"] {
+        let script = format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$*\" >> {}\nexec cat\n",
+            root.join("told").display()
+        );
+        let file = root.join("bin").join(agent);
+        std::fs::write(&file, script).expect("written");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755))
+            .expect("executable");
+    }
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.bots.store = Some(orcxide_core::Bots::new(root.join("bots")));
+            workbench.read_bots();
+            workbench.focus_active(window, cx);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    (view, cx, root)
+}
+
+/// What the stand-in agents were started with, once it has `expected`.
+fn told(root: &Path, expected: &str, cx: &VisualTestContext) -> String {
+    let started = Instant::now();
+    loop {
+        cx.run_until_parked();
+        let told = std::fs::read_to_string(root.join("told")).unwrap_or_default();
+        if told.contains(expected) {
+            return told;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "no {expected:?} in {told:?}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn bot_names(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
+    cx.read_entity(view, |workbench, _| {
+        workbench.bots.list.iter().map(|b| b.name.clone()).collect()
+    })
+}
+
+#[gpui_kit::test]
+fn the_first_bot_is_made_from_the_card_and_greets_in_its_home(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("first-bot", cx);
+    press("first-bot", cx);
+    cx.simulate_input("Scout");
+    cx.simulate_keystrokes("enter");
+    let home = root.join("bots/scout");
+    let said = told(&root, "you were just created", cx);
+    assert!(said.starts_with(&format!("{}\n", home.display())), "{said}");
+    let preamble = home.join(".preamble.md");
+    assert!(
+        said.contains(&format!(
+            "--append-system-prompt-file {}",
+            preamble.display()
+        )),
+        "{said}"
+    );
+    assert!(
+        std::fs::read_to_string(preamble)
+            .expect("written")
+            .starts_with("You are Scout,")
+    );
+    assert_eq!(bot_names(&view, cx), ["Scout"]);
+    assert_eq!(active_path(&view, cx), Some(home));
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+
+    // A name that another bot has is refused, and nothing is made.
+    press("new-bot", cx);
+    cx.simulate_input("scout");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(bot_names(&view, cx), ["Scout"]);
+    let error = cx.read_entity(&view, |workbench, _| {
+        workbench
+            .sidebar
+            .field
+            .as_ref()
+            .and_then(|f| f.error.clone())
+    });
+    assert_eq!(error.as_deref(), Some("Another bot already has that name."));
+    cx.simulate_keystrokes("escape");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-row", cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            let store = workbench.bots.store.clone().expect("store");
+            let settings = orcxide_core::BotSettings {
+                agent: "codex".to_owned(),
+                model: Some("gpt-5.5".to_owned()),
+                directory: None,
+            };
+            store.create("Rex", settings).expect("made");
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    press("bot-0", cx);
+    let said = told(&root, "developer_instructions=", cx);
+    assert!(said.contains("-m gpt-5.5"), "{said}");
+    assert!(!said.contains("just created"), "{said}");
+    assert_eq!(active_path(&view, cx), Some(root.join("bots/rex")));
+    // Its chat is there already.
+    press("bot-0", cx);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    // An agent that is started by hand in the home is the bot too.
+    std::fs::write(root.join("told"), "").expect("emptied");
+    cx.simulate_keystrokes("ctrl-shift-a");
+    cx.simulate_input("claude");
+    cx.simulate_keystrokes("enter");
+    told(&root, "--append-system-prompt-file", cx);
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn skipping_the_card_turns_bots_off_and_folding_hides_them(cx: &mut TestAppContext) {
+    let (_view, cx, root) = with_bots("skip-bots", cx);
+    click_selector("bots-fold", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("first-bot").is_none());
+    click_selector("bots-fold", cx);
+    cx.run_until_parked();
+    press("skip-bots", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bots-fold").is_none());
+    assert!(!root.join("bots").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -30,6 +30,7 @@ pub(super) enum Question {
     Repository,
     Filter,
     Worktree(PathBuf),
+    Bot,
 }
 
 pub(super) struct Field {
@@ -175,6 +176,7 @@ impl Workbench {
             let projects = listing.await;
             let _ = this.update(cx, |this, cx| {
                 this.sidebar.projects = projects;
+                this.read_bots();
                 cx.notify();
             });
         })
@@ -210,7 +212,7 @@ impl Workbench {
         .detach();
     }
 
-    fn ask(
+    pub(super) fn ask(
         &mut self,
         question: Question,
         placeholder: &'static str,
@@ -528,8 +530,16 @@ impl Workbench {
         if field.waiting {
             return;
         }
+        if matches!(field.question, Question::Bot) {
+            // After what the field still tells of the key: a change of its text would take the error away.
+            let name = answer.to_owned();
+            cx.defer_in(window, move |this, window, cx| {
+                this.create_bot(&name, window, cx);
+            });
+            return;
+        }
         let change = match &field.question {
-            Question::Filter => return,
+            Question::Filter | Question::Bot => return,
             Question::Repository if answer.is_empty() => return,
             Question::Repository
                 if field
@@ -1117,6 +1127,7 @@ impl Workbench {
                     || self.search_box(cx).into_any_element(),
                     IntoElement::into_any_element,
                 ))
+                .children(self.bots_section(cx))
                 .child(self.projects_heading(cx))
                 // Only the list scrolls: what is above it and below it stays in place.
                 .child(
@@ -1448,8 +1459,8 @@ pub(super) fn small(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
         .child(Icon::new(icon).size_3p5())
 }
 
-/// The first two letters of a repository on a color of its own.
-fn badge(name: &str) -> Div {
+/// The first two letters of a repository or a bot on a color of its own.
+pub(super) fn badge(name: &str) -> Div {
     let letters: String = name.chars().take(2).flat_map(char::to_uppercase).collect();
     let hue = name
         .bytes()

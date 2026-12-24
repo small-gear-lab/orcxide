@@ -560,5 +560,18 @@
   "Creating...": "Создание…",
   "Start from": "Начать с",
   "The default branch when empty": "Ветка по умолчанию, если пусто",
-  "This file cannot be shown": "Этот файл нельзя показать"
+  "This file cannot be shown": "Этот файл нельзя показать",
+  "Another bot already has that name.": "У другого бота уже есть такое название.",
+  "Your AI teammate": "Ваш ИИ-коллега",
+  "Assign tasks or schedule work.": "Поручайте задачи или планируйте работу.",
+  "New bot": "Новый бот",
+  "Turn off bots on this computer": "Отключить ботов на этом компьютере",
+  "Skip": "Пропустить",
+  "Bots": "Bots",
+  "Enable bots": "Включить ботов",
+  "A name of at most {} characters": "Имя не длиннее {} символов",
+  "Bot names cannot contain control characters": "Имя бота не может содержать управляющие символы",
+  "There is no bot {}": "Бота {} нет",
+  "Choose an agent that is installed.": "Выберите установленного агента.",
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Показывать ботов на боковой панели. Если выключить, они скрываются, но их файлы и память сохраняются"
 }

@@ -36,7 +36,7 @@ pub use ask::{
 };
 pub use bots::{
     BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, UNNAMED_BOT_NAME, bot_first_prompt,
-    bot_folder_name, bot_instructions, bot_preamble, soul_description, starter_soul,
+    bot_folder_name, bot_instructions, bot_kickoff, bot_preamble, soul_description, starter_soul,
 };
 pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,

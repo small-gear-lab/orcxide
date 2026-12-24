@@ -3,6 +3,7 @@
 //   src/shared/bot-types.ts (newBotName)
 //   src/shared/bots/bot-folder-name.ts
 //   src/shared/bot-soul.ts
+//   src/shared/bot-created-kickoff.ts, and the first-run rules of src/main/bots/bot-preamble.ts
 //   src/shared/quoted-text-fence.ts (fenceQuotedText)
 //   src/shared/bot-memory-lines.ts (loadedBotMemoryLines, botMemoryOmittedNote)
 //   src/shared/bots/bot-rules-update-text.ts (botNameLine)
@@ -305,6 +306,24 @@ pub fn bot_first_prompt(words: &str, task: Option<&str>) -> String {
         || format!("{words} Then wait for what is asked of you."),
         |task| format!("{words} Then do this:\n{task}"),
     )
+}
+
+/// The first prompt of a bot that was just made: it greets, asks, and then writes down what it is for.
+#[must_use]
+pub fn bot_kickoff() -> String {
+    "orcxide: you were just created. Start your first-run setup. Until your owner's first message is handled:\n\
+     - Run no commands and read nothing now. Reply with one short sentence: a greeting that ends with the first \
+     question, such as \"Hi! What should I start on?\" (use your own words for your job). Do not restate your name \
+     or your purpose.\n\
+     - When your owner answers, work from what they said. If you cannot tell where to look, ask that one question. \
+     Otherwise look only at what the answer needs, do one small real piece of the work now, and show the result in a \
+     few lines.\n\
+     - Then write SOUL.md from what you know: read it first and add to it, never replace it; only a \"Describe ... \
+     here\" placeholder line goes. It should open with what you are for in one sentence, then \"## How I work\" with \
+     where you look and where you report. Keep any \"## Never\" section as it is. Tell your owner in one line what \
+     you saved and that they can change it by telling you.\n\
+     - Do not ask how to check in or what is off-limits, and do not give a tour."
+        .to_owned()
 }
 
 /// The bots whose homes are in one folder.

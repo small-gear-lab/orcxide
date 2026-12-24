@@ -559,5 +559,18 @@
   "Creating...": "作成中…",
   "Start from": "開始点",
   "The default branch when empty": "空なら既定のブランチ",
-  "This file cannot be shown": "このファイルは表示できません"
+  "This file cannot be shown": "このファイルは表示できません",
+  "Another bot already has that name.": "その名前はすでに別のボットが使っています。",
+  "Your AI teammate": "あなたの AI チームメイト",
+  "Assign tasks or schedule work.": "タスクの割り当てや作業の予約ができます。",
+  "New bot": "新規ボット",
+  "Turn off bots on this computer": "このコンピュータでボットをオフにする",
+  "Skip": "スキップ",
+  "Bots": "Bots",
+  "Enable bots": "ボットを有効にする",
+  "A name of at most {} characters": "名前は {} 文字以内にしてください",
+  "Bot names cannot contain control characters": "ボット名に制御文字は使えません",
+  "There is no bot {}": "ボット {} はありません",
+  "Choose an agent that is installed.": "インストールされているエージェントを選んでください。",
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "サイドバーにボットを表示します。オフにすると非表示になりますが、ファイルとメモリーは残ります"
 }

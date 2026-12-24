@@ -290,6 +290,8 @@ A bot is an agent with files of its own that stay: `orcxide bot create triage` m
 `orcxide bot start triage "Sort the new issues"` starts one. `orcxide bot remove triage` takes the bot off the list and
 leaves its folder.
 
+The window lists them above the projects, under Bots. A click opens the home of a bot and its chat; `+` makes one.
+
 ## First start
 
 The first window says which of git, Claude Code, Codex and `gh` are found, and the first keys.

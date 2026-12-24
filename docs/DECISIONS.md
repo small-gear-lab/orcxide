@@ -649,3 +649,17 @@ about the `orca` command, its connectors, items and automations; at most 200 lin
 Orca, and at most 64 KiB of either file.
 
 The command line keeps its names of letters, digits, `-` and `_`, and its `--cwd`, which Orca does not have.
+
+## Bots: the section of the sidebar and the home (#167)
+
+As in Orca, the Bots section is above Projects, is shown unless `[bots] enabled = false`, takes at most 40% of the
+height, and shows a card while there is no bot; Skip on it turns bots off, the switch of the settings. The home of a
+bot is a workspace: its terminals are the bot's chats, its files are in the right sidebar, and every agent that is
+started there, from the section, the list of agents or the history, is told the preamble. A click on a bot shows its
+home and starts a chat only when it has none. A new bot is made with a name, an agent of the catalog and a model, and
+its first chat starts Orca's first run: it greets, asks, and writes `SOUL.md` from the answer. Orca sends the rules of
+the first run with every turn until the first answer; orcxide gives them once, in the first prompt.
+
+Missing from Orca's section: dragging its height, keeping it folded over a restart, pictures, search, and reaching
+bots with the keys of the previous and next workspace. Its dialog also takes a purpose, permissions, a picture and a
+project.

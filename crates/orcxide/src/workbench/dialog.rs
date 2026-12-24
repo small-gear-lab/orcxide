@@ -136,100 +136,104 @@ impl Workbench {
                 let (confirm, _) = Self::project_words(field);
                 (tr("Add a project"), confirm, None)
             }
+            Question::Bot => (tr("New bot"), tr("Create"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
                 repository.file_name().map(Path::new),
             ),
         };
-        let agents = project.is_some().then(|| self.agent_choice(cx));
+        let agents = (project.is_some() || matches!(field.question, Question::Bot))
+            .then(|| self.agent_choice(cx));
         let confirm = if field.waiting {
             Self::project_words(field).1
         } else {
             confirm
         };
-        let content =
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "escape" {
-                        cx.stop_propagation();
-                        this.close_field(window, cx);
-                    }
-                }))
-                // The keys of the field that go through the offered directories, when there are any.
-                .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
-                    this.choose_completion(true, cx);
-                }))
-                .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
-                    this.choose_completion(false, cx);
-                }))
-                .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
-                    let Some(field) = &this.sidebar.field else {
-                        return;
-                    };
-                    // With nothing offered the key is left to the field.
-                    if !field.completions.is_empty() {
-                        let chosen = field.chosen.unwrap_or(0);
-                        cx.stop_propagation();
-                        this.take_completion(chosen, window, cx);
-                    }
-                }))
-                .children(project.map(|project| {
-                    div()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(project.display().to_string())
-                }))
-                .children(field.project.as_ref().map(|p| Self::project_kinds(p, cx)))
-                .child(Input::new(&field.input))
-                .children(field.project.as_ref().and_then(Self::project_fields))
-                .children(
-                    field
-                        .work
-                        .as_ref()
-                        .map(|work| Self::branch_choice(work, cx)),
-                )
-                .children(completion_list(field, cx))
-                .children(agents)
-                .children(
-                    field
-                        .work
-                        .as_ref()
-                        .filter(|_| self.sidebar.agent.is_some())
-                        .map(Self::prompt_field),
-                )
-                .children(
-                    field
-                        .error
-                        .clone()
-                        .map(|error| div().text_color(cx.theme().danger).child(error)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap_2()
-                        .children(matches!(field.question, Question::Repository).then(|| {
-                            div().mr_auto().child(
-                                button("browse", tr("Browse…"), false, cx).on_click(cx.listener(
-                                    |_, _, window, cx| Self::browse_repository(window, cx),
-                                )),
-                            )
-                        }))
-                        .children(
-                            matches!(field.question, Question::Repository)
-                                .then(|| Self::add_ssh_host(cx)),
-                        )
-                        .child(button("cancel", tr("Cancel"), false, cx).on_click(
-                            cx.listener(|this, _, window, cx| this.close_field(window, cx)),
-                        ))
-                        .child(button("confirm", confirm, true, cx).on_click(
-                            cx.listener(|this, _, window, cx| this.confirm_field(window, cx)),
-                        )),
-                );
+        let content = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.close_field(window, cx);
+                }
+            }))
+            // The keys of the field that go through the offered directories, when there are any.
+            .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
+                this.choose_completion(true, cx);
+            }))
+            .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
+                this.choose_completion(false, cx);
+            }))
+            .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+                let Some(field) = &this.sidebar.field else {
+                    return;
+                };
+                // With nothing offered the key is left to the field.
+                if !field.completions.is_empty() {
+                    let chosen = field.chosen.unwrap_or(0);
+                    cx.stop_propagation();
+                    this.take_completion(chosen, window, cx);
+                }
+            }))
+            .children(project.map(|project| {
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(project.display().to_string())
+            }))
+            .children(field.project.as_ref().map(|p| Self::project_kinds(p, cx)))
+            .child(Input::new(&field.input))
+            .children(field.project.as_ref().and_then(Self::project_fields))
+            .children(
+                field
+                    .work
+                    .as_ref()
+                    .map(|work| Self::branch_choice(work, cx)),
+            )
+            .children(completion_list(field, cx))
+            .children(agents)
+            .children(
+                field
+                    .work
+                    .as_ref()
+                    .filter(|_| self.sidebar.agent.is_some())
+                    .map(Self::prompt_field),
+            )
+            .children(
+                field
+                    .error
+                    .clone()
+                    .map(|error| div().text_color(cx.theme().danger).child(error)),
+            )
+            .child(Self::answers(field, confirm, cx));
         Some((title, content.into_any_element()))
+    }
+
+    /// The buttons under a question.
+    fn answers(field: &Field, confirm: &'static str, cx: &Context<Self>) -> Div {
+        let repository = matches!(field.question, Question::Repository);
+        div()
+            .flex()
+            .justify_end()
+            .gap_2()
+            .children(repository.then(|| {
+                div().mr_auto().child(
+                    button("browse", tr("Browse…"), false, cx).on_click(
+                        cx.listener(|_, _, window, cx| Self::browse_repository(window, cx)),
+                    ),
+                )
+            }))
+            .children(repository.then(|| Self::add_ssh_host(cx)))
+            .child(
+                button("cancel", tr("Cancel"), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.close_field(window, cx))),
+            )
+            .child(
+                button("confirm", confirm, true, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.confirm_field(window, cx))),
+            )
     }
 
     /// The way from adding a project to adding a host, under which projects can be on it.
@@ -245,7 +249,23 @@ impl Workbench {
     /// Which agent starts in the workspace that is made, if any.
     fn agent_choice(&self, cx: &Context<Self>) -> Div {
         let chosen = self.sidebar.agent.clone();
-        let names = std::iter::once(None).chain(self.launches().into_iter().map(|l| Some(l.name)));
+        let bot = matches!(
+            self.sidebar.field,
+            Some(Field {
+                question: Question::Bot,
+                ..
+            })
+        );
+        // A bot always has an agent, one of the catalog.
+        let launches = if bot {
+            self.bot_launches()
+        } else {
+            self.launches()
+        };
+        let names = (!bot)
+            .then_some(None)
+            .into_iter()
+            .chain(launches.into_iter().map(|l| Some(l.name)));
         let choices = names.enumerate().map(|(index, name)| {
             let shown = name.clone().unwrap_or_else(|| tr("No agent").to_owned());
             div()

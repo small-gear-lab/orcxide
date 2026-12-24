@@ -560,5 +560,18 @@
   "Creating...": "正在创建…",
   "Start from": "起始点",
   "The default branch when empty": "留空则使用默认分支",
-  "This file cannot be shown": "无法显示此文件"
+  "This file cannot be shown": "无法显示此文件",
+  "Another bot already has that name.": "已有其他 bot 使用此名称",
+  "Your AI teammate": "你的 AI 队友",
+  "Assign tasks or schedule work.": "分配任务或安排定时工作。",
+  "New bot": "新建 bot",
+  "Turn off bots on this computer": "在这台电脑上停用 bot",
+  "Skip": "跳过",
+  "Bots": "Bots",
+  "Enable bots": "启用 bots",
+  "A name of at most {} characters": "名称最多 {} 个字符",
+  "Bot names cannot contain control characters": "机器人名称不能包含控制字符",
+  "There is no bot {}": "没有机器人 {}",
+  "Choose an agent that is installed.": "请选择已安装的智能体。",
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "在侧边栏中显示机器人。关闭后会隐藏它们，但保留其文件和记忆"
 }

@@ -560,5 +560,18 @@
   "Creating...": "생성 중…",
   "Start from": "시작 지점",
   "The default branch when empty": "비워 두면 기본 브랜치",
-  "This file cannot be shown": "이 파일은 표시할 수 없습니다"
+  "This file cannot be shown": "이 파일은 표시할 수 없습니다",
+  "Another bot already has that name.": "다른 봇이 이미 그 이름을 사용하고 있습니다.",
+  "Your AI teammate": "나의 AI 팀원",
+  "Assign tasks or schedule work.": "작업을 맡기거나 예약하세요.",
+  "New bot": "새 봇",
+  "Turn off bots on this computer": "이 컴퓨터에서 봇 끄기",
+  "Skip": "건너뛰기",
+  "Bots": "Bots",
+  "Enable bots": "봇 활성화",
+  "A name of at most {} characters": "이름은 {}자 이내여야 합니다",
+  "Bot names cannot contain control characters": "봇 이름에는 제어 문자를 쓸 수 없습니다",
+  "There is no bot {}": "{} 봇이 없습니다",
+  "Choose an agent that is installed.": "설치된 에이전트를 선택하세요.",
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "사이드바에 봇을 표시합니다. 끄면 숨겨지지만 파일과 메모리는 유지됩니다"
 }

@@ -560,5 +560,18 @@
   "Creating...": "Oluşturuluyor…",
   "Start from": "Başlangıç noktası",
   "The default branch when empty": "Boşsa varsayılan dal",
-  "This file cannot be shown": "Bu dosya gösterilemiyor"
+  "This file cannot be shown": "Bu dosya gösterilemiyor",
+  "Another bot already has that name.": "Bu ad başka bir bot tarafından kullanılıyor.",
+  "Your AI teammate": "Yapay zekâ takım arkadaşınız",
+  "Assign tasks or schedule work.": "Görev verin veya işleri planlayın.",
+  "New bot": "Yeni bot",
+  "Turn off bots on this computer": "Bu bilgisayarda botları kapat",
+  "Skip": "Atla",
+  "Bots": "Bots",
+  "Enable bots": "Botları etkinleştir",
+  "A name of at most {} characters": "En fazla {} karakterlik bir ad",
+  "Bot names cannot contain control characters": "Bot adları denetim karakteri içeremez",
+  "There is no bot {}": "{} adlı bot yok",
+  "Choose an agent that is installed.": "Kurulu bir ajan seçin.",
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Botları kenar çubuğunda gösterir. Kapatmak onları gizler ama dosyaları ve bellekleri kalır"
 }

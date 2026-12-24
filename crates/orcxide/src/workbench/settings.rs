@@ -98,6 +98,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.side_by_side_diff),
     },
     Setting {
+        key: "bots.enabled",
+        section: Section::General,
+        title: "Enable bots",
+        said: "Show bots in the sidebar. Turning this off hides them but keeps their files and memory",
+        control: Control::Switch(|c| c.bots.enabled),
+    },
+    Setting {
         key: "computer.enabled",
         section: Section::General,
         title: "Computer use",
@@ -408,6 +415,21 @@ impl Workbench {
         }
     }
 
+    /// Skip on the card of the first bot: the same switch as the one in the settings.
+    pub(super) fn turn_off_bots(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(files) = self.settings.files.clone() {
+            let off = Some(false.into());
+            if let Err(error) = write(&files.user, "bots.enabled", off) {
+                self.sidebar.report(error);
+                cx.notify();
+                return;
+            }
+        }
+        self.set_bots_enabled(false);
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn put_setting(
         &mut self,
         key: &str,
@@ -431,6 +453,8 @@ impl Workbench {
                 self.set_vim(config.vim, window, cx);
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
+                self.set_bots_enabled(config.bots.enabled);
+                self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;
                     self.install_hooks();

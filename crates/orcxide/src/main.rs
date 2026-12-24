@@ -337,6 +337,7 @@ fn apply(
     workbench.set_vim(config.vim, window, cx);
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
+    workbench.set_bots_enabled(config.bots.enabled);
     workbench.set_hosts(config.ssh_hosts, config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
         user,

@@ -14,9 +14,9 @@ use orcxide_core::{
 };
 
 use super::hosts::{hooks, on_host};
-use super::{Workbench, presence};
+use super::{Workbench, bots, presence};
 use crate::config::AgentsConfig;
-use crate::launch::{Launch, launches_of, terminal_command};
+use crate::launch::{Launch, for_bot, launches_of, terminal_command};
 use crate::saved::Asleep;
 use crate::status::{FILE_VARIABLE, Status, limits_file, session_file};
 
@@ -189,6 +189,7 @@ impl Workbench {
                 .sidebar
                 .worktree_paths()
                 .into_iter()
+                .chain(self.bots.list.iter().map(|bot| bot.home.clone()))
                 .filter(|path| directory.starts_with(path))
                 .max_by_key(|path| path.as_os_str().len());
             if let Some(path) = holder {
@@ -196,7 +197,7 @@ impl Workbench {
             }
             launch.directory = Some(directory);
         }
-        self.start_agent(launch, window, cx);
+        self.start_launch(launch, true, window, cx);
         true
     }
 
@@ -280,6 +281,24 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.start_launch(launch, false, window, cx);
+    }
+
+    fn start_launch(
+        &mut self,
+        mut launch: Launch,
+        resumed: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Every chat in the home of a bot is told who it is and what it remembers.
+        if launch.key.is_some()
+            && let Some(bot) = self.bot_of(launch.directory.as_deref())
+            && let Some(store) = &self.bots.store
+            && let Err(error) = for_bot(&mut launch, store, &bot, resumed)
+        {
+            self.sidebar.report(bots::said(&error));
+        }
         let status = self.new_status_file();
         let directory = launch
             .directory

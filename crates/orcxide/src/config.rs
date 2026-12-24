@@ -38,10 +38,24 @@ pub struct Config {
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
+    pub bots: BotsConfig,
     pub computer: ComputerConfig,
     pub browser: BrowserConfig,
     /// The colors of an enabled plugin, as `plugin/theme`.
     pub plugin_theme: Option<String>,
+}
+
+/// The bots beside the projects.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BotsConfig {
+    pub enabled: bool,
+}
+
+impl Default for BotsConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
 }
 
 /// The browser that `orcxide browser` drives.

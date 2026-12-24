@@ -560,5 +560,18 @@
   "Creating...": "Creando…",
   "Start from": "Empezar desde",
   "The default branch when empty": "La rama predeterminada si está vacío",
-  "This file cannot be shown": "Este archivo no se puede mostrar"
+  "This file cannot be shown": "Este archivo no se puede mostrar",
+  "Another bot already has that name.": "Otro bot ya tiene ese nombre.",
+  "Your AI teammate": "Tu compañero de equipo con IA",
+  "Assign tasks or schedule work.": "Asigna tareas o programa el trabajo.",
+  "New bot": "Nuevo bot",
+  "Turn off bots on this computer": "Desactivar los bots en este equipo",
+  "Skip": "Omitir",
+  "Bots": "Bots",
+  "Enable bots": "Activar bots",
+  "A name of at most {} characters": "Un nombre de {} caracteres como máximo",
+  "Bot names cannot contain control characters": "Los nombres de bot no pueden contener caracteres de control",
+  "There is no bot {}": "No existe el bot {}",
+  "Choose an agent that is installed.": "Elige un agente instalado.",
+  "Show bots in the sidebar. Turning this off hides them but keeps their files and memory": "Muestra los bots en la barra lateral. Al desactivarlo se ocultan, pero se conservan sus archivos y su memoria"
 }

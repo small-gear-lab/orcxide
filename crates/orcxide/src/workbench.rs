@@ -36,6 +36,7 @@ mod agents;
 mod attention;
 mod automations;
 mod board;
+mod bots;
 mod browser;
 mod chat;
 mod cleanup;
@@ -202,6 +203,7 @@ pub struct Workbench {
     /// The workspace that is shown.
     active: usize,
     sidebar: sidebar::Sidebar,
+    bots: bots::Roster,
     palette: Option<palette::Palette>,
     usage: usage::Usage,
     form: Option<details::Form>,
@@ -315,6 +317,7 @@ impl Workbench {
             }],
             active: 0,
             sidebar: sidebar::Sidebar::default(),
+            bots: bots::Roster::default(),
             palette: None,
             usage: usage::Usage::default(),
             form: None,
@@ -515,6 +518,18 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.enter_workspace(path);
+        if self.workspace().tabs.is_empty() {
+            let shell = self.new_shell();
+            self.open_tab(shell, None, window, cx);
+        } else {
+            self.focus_active(window, cx);
+        }
+        self.refresh_side(window, cx);
+    }
+
+    /// Make a workspace the one that is shown, whatever it holds.
+    fn enter_workspace(&mut self, path: Option<PathBuf>) {
         let now = now();
         self.workspace_mut().used = Some(now);
         if let Some(left) = self.workspace().path.clone() {
@@ -537,13 +552,6 @@ impl Workbench {
         self.sidebar.reveal();
         self.active = self.workspace_of(path);
         self.workspace_mut().used = Some(now);
-        if self.workspace().tabs.is_empty() {
-            let shell = self.new_shell();
-            self.open_tab(shell, None, window, cx);
-        } else {
-            self.focus_active(window, cx);
-        }
-        self.refresh_side(window, cx);
     }
 
     /// Whether there is a workspace that was shown `step` places away from this one.
