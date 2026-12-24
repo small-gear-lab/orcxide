@@ -407,6 +407,52 @@ fn paint_text(
     let _ = line.paint(origin, height, TextAlign::Left, None, window, cx);
 }
 
+/// A separator of Powerline, the triangles a prompt puts between its parts.
+#[derive(Clone, Copy)]
+struct Separator {
+    points_right: bool,
+    solid: bool,
+}
+
+/// These are drawn here and not taken from the font: they must fill their cell exactly to join what is beside
+/// them, and Nerd Fonts patched into a narrow font draw them twice as wide.
+fn separator(text: &str) -> Option<Separator> {
+    let (points_right, solid) = match text {
+        "\u{e0b0}" => (true, true),
+        "\u{e0b1}" => (true, false),
+        "\u{e0b2}" => (false, true),
+        "\u{e0b3}" => (false, false),
+        _ => return None,
+    };
+    Some(Separator {
+        points_right,
+        solid,
+    })
+}
+
+fn paint_separator(separator: Separator, cell: Bounds<Pixels>, color: Hsla, window: &mut Window) {
+    let (flat, tip) = if separator.points_right {
+        (cell.left(), cell.right())
+    } else {
+        (cell.right(), cell.left())
+    };
+    let mut path = if separator.solid {
+        PathBuilder::fill()
+    } else {
+        PathBuilder::stroke(px(1.0))
+    };
+    path.move_to(point(flat, cell.top()));
+    path.line_to(point(tip, cell.center().y));
+    path.line_to(point(flat, cell.bottom()));
+    if separator.solid {
+        path.close();
+    }
+    // Fails only for a path that cannot be tessellated, which a triangle in a cell is not.
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+
 fn paint_screen(
     snapshot: &Snapshot,
     preedit: &str,
@@ -416,14 +462,16 @@ fn paint_screen(
     window: &mut Window,
     cx: &mut App,
 ) {
+    // Every background before any character: the icons of a Nerd Font are wider than their cell, and the
+    // background of the next cell would cut them off.
     for c in &snapshot.cells {
         let at = cell_origin(origin, cell, (c.row, c.column));
         let width = if c.wide { cell.width * 2.0 } else { cell.width };
         let under_cursor = snapshot.cursor == Some((c.row, c.column));
-        let (foreground, background) = if under_cursor {
-            (c.background, scheme(cx).foreground())
+        let background = if under_cursor {
+            scheme(cx).foreground()
         } else {
-            (c.foreground, c.background)
+            c.background
         };
         if c.selected && !under_cursor {
             window.paint_quad(fill(
@@ -436,6 +484,14 @@ fn paint_screen(
                 rgb(background.to_u32()),
             ));
         }
+    }
+    for c in &snapshot.cells {
+        let at = cell_origin(origin, cell, (c.row, c.column));
+        let foreground = if snapshot.cursor == Some((c.row, c.column)) {
+            c.background
+        } else {
+            c.foreground
+        };
         let mut font = style.font.clone();
         if c.bold {
             font.weight = FontWeight::BOLD;
@@ -444,6 +500,10 @@ fn paint_screen(
             font.style = FontStyle::Italic;
         }
         let color = rgb(foreground.to_u32()).into();
+        if let Some(separator) = separator(&c.text) {
+            paint_separator(separator, Bounds::new(at, cell), color, window);
+            continue;
+        }
         let line = shape(
             &c.text,
             style.size,
