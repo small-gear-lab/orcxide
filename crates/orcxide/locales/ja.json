@@ -672,5 +672,6 @@
   "Bright white": "ブライトホワイト",
   "ANSI bright white color": "ANSI 明るい白色",
   "Share the dark terminal theme in light mode.": "ライトモードでもダークのターミナルテーマを使います。",
-  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "ターミナルの色: {} はテーマの色ではないか、{} が #rrggbb ではありません"
+  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "ターミナルの色: {} はテーマの色ではないか、{} が #rrggbb ではありません",
+  "keybindings.{}: {} needs a number key from 1 to 9": "keybindings.{}: {} には 1〜9 の数字キーが必要です"
 }

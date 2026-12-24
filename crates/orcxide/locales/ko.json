@@ -673,5 +673,6 @@
   "Bright white": "밝은 흰색",
   "ANSI bright white color": "ANSI 밝은 흰색",
   "Share the dark terminal theme in light mode.": "라이트 모드에서도 다크 터미널 테마를 사용합니다.",
-  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "터미널 색상: {}은(는) 테마의 색이 아니거나 {}이(가) #rrggbb 형식이 아닙니다"
+  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "터미널 색상: {}은(는) 테마의 색이 아니거나 {}이(가) #rrggbb 형식이 아닙니다",
+  "keybindings.{}: {} needs a number key from 1 to 9": "keybindings.{}: {}에는 1–9 숫자 키가 필요합니다"
 }

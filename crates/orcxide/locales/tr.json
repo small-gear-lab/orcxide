@@ -673,5 +673,6 @@
   "Bright white": "Parlak Beyaz",
   "ANSI bright white color": "ANSI parlak beyaz renk",
   "Share the dark terminal theme in light mode.": "Açık modda koyu terminal temasını kullan.",
-  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "terminal renkleri: {} bir tema rengi değil veya {} #rrggbb biçiminde değil"
+  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "terminal renkleri: {} bir tema rengi değil veya {} #rrggbb biçiminde değil",
+  "keybindings.{}: {} needs a number key from 1 to 9": "keybindings.{}: {} için 1–9 arası bir sayı tuşu gerekir"
 }

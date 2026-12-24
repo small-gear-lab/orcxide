@@ -673,5 +673,6 @@
   "Bright white": "亮白",
   "ANSI bright white color": "ANSI 亮白色",
   "Share the dark terminal theme in light mode.": "淺色模式下也使用深色終端機主題。",
-  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "終端機顏色：{} 不是主題中的顏色，或 {} 不是 #rrggbb"
+  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "終端機顏色：{} 不是主題中的顏色，或 {} 不是 #rrggbb",
+  "keybindings.{}: {} needs a number key from 1 to 9": "keybindings.{}: {} 需要 1–9 的數字鍵"
 }

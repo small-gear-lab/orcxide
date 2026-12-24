@@ -2564,11 +2564,11 @@ fn files_are_open_in_tabs_and_closing_one_asks_about_its_changes(cx: &mut TestAp
     assert_eq!(file_tabs(&view, cx), ["b*+", "c", "a"]);
     assert_eq!(read(&b), "one\ntwo\n");
     // The keys of the tabs go over the terminals and the files.
-    cx.simulate_keystrokes("ctrl-pagedown");
+    cx.simulate_keystrokes("ctrl-shift-]");
     assert_eq!(file_tabs(&view, cx), ["b+", "c*", "a"]);
-    cx.simulate_keystrokes("ctrl-pagedown ctrl-pagedown");
+    cx.simulate_keystrokes("ctrl-shift-] ctrl-shift-]");
     assert_eq!(file_tabs(&view, cx), ["b+", "c", "a"]);
-    cx.simulate_keystrokes("ctrl-pageup ctrl-pageup ctrl-pageup");
+    cx.simulate_keystrokes("ctrl-shift-[ ctrl-shift-[ ctrl-shift-[");
     assert_eq!(file_tabs(&view, cx), ["b*+", "c", "a"]);
 
     // What changed on disk is read when the tab is shown again.
@@ -4341,5 +4341,108 @@ fn the_settings_of_the_terminal_are_written_and_given_to_the_panes(cx: &mut Test
     });
     let written = std::fs::read_to_string(&user).expect("written");
     assert!(!written.contains("#010203"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The place of the tab that is shown.
+fn current_tab(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
+    shape(view, cx).1
+}
+
+#[gpui_kit::test]
+fn keys_go_to_a_tab_by_its_number_and_back_to_the_one_before(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t");
+    assert_eq!(current_tab(&view, cx), 2);
+    cx.simulate_keystrokes("alt-1");
+    assert_eq!(current_tab(&view, cx), 0);
+    cx.simulate_keystrokes("alt-2");
+    assert_eq!(current_tab(&view, cx), 1);
+    // There is no ninth.
+    cx.simulate_keystrokes("alt-9");
+    assert_eq!(current_tab(&view, cx), 1);
+    cx.simulate_keystrokes("ctrl-alt-]");
+    assert_eq!(current_tab(&view, cx), 2);
+    cx.simulate_keystrokes("ctrl-alt-[ ctrl-pageup");
+    assert_eq!(current_tab(&view, cx), 0);
+
+    // While Ctrl is held the recent tabs are listed: the one before first, and further with each Tab.
+    let control = gpui_kit::Modifiers {
+        control: true,
+        ..Default::default()
+    };
+    cx.simulate_modifiers_change(control);
+    cx.simulate_keystrokes("ctrl-tab");
+    assert!(cx.debug_bounds("recent-tabs").is_some());
+    assert_eq!(current_tab(&view, cx), 0);
+    cx.simulate_modifiers_change(gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("recent-tabs").is_none());
+    assert_eq!(current_tab(&view, cx), 1);
+
+    // The order was 2 (now), 1, 3: two presses reach the third.
+    cx.simulate_modifiers_change(control);
+    cx.simulate_keystrokes("ctrl-tab ctrl-tab");
+    cx.simulate_modifiers_change(gpui_kit::Modifiers::default());
+    assert_eq!(current_tab(&view, cx), 2);
+    // Shift goes the other way, and Escape leaves it as it was.
+    cx.simulate_modifiers_change(control);
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    cx.simulate_keystrokes("escape");
+    cx.simulate_modifiers_change(gpui_kit::Modifiers::default());
+    assert_eq!(current_tab(&view, cx), 2);
+}
+
+#[gpui_kit::test]
+fn keys_go_through_the_workspaces_of_the_sidebar(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-step-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    for name in ["one", "two", "three"] {
+        std::fs::create_dir_all(root.join(name)).expect("directory");
+        projects.add(&root.join(name)).expect("add");
+    }
+    let listed: Vec<PathBuf> = projects
+        .list()
+        .iter()
+        .map(|project| project.repository.path.clone())
+        .collect();
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let shown = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.workspace().path.clone())
+    };
+
+    cx.simulate_keystrokes("ctrl-2");
+    assert_eq!(shown(cx).as_ref(), Some(&listed[1]));
+    cx.simulate_keystrokes("ctrl-shift-down");
+    assert_eq!(shown(cx).as_ref(), Some(&listed[2]));
+    // Past the last it goes on with the first.
+    cx.simulate_keystrokes("ctrl-shift-down");
+    assert_eq!(shown(cx).as_ref(), Some(&listed[0]));
+    cx.simulate_keystrokes("ctrl-shift-up");
+    assert_eq!(shown(cx).as_ref(), Some(&listed[2]));
+    cx.simulate_keystrokes("ctrl-alt-left");
+    assert_eq!(shown(cx).as_ref(), Some(&listed[0]));
+    cx.simulate_keystrokes("ctrl-alt-=");
+    assert_eq!(shown(cx).as_ref(), Some(&listed[2]));
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -56,9 +56,16 @@ Tabs and panes:
 | --- | --- |
 | Ctrl+Shift+T | new tab, in the directory of the current pane |
 | Ctrl+Shift+W | close the pane (the tab with its last pane) |
-| Ctrl+Shift+] / [, Ctrl+PageDown / PageUp | next or previous tab |
+| Ctrl+Shift+] / [ | next or previous tab |
+| Ctrl+Alt+] / [ | next or previous tab of the same kind: terminal or file |
+| Ctrl+PageDown / PageUp | next or previous terminal tab |
+| Ctrl+Tab | the tab used before; hold Ctrl and press Tab again to go further back |
+| Alt+1 to Alt+9 | the tab at that place |
+| Ctrl+Shift+Down / Up | next or previous workspace of the sidebar |
+| Ctrl+1 to Ctrl+9 | the workspace at that place among the projects |
+| Ctrl+Alt+Left / Right (or - / =) | back or forward among the workspaces that were shown |
 | Ctrl+Shift+D, Alt+Shift+D | split to the right, split downward |
-| Ctrl+Alt+] / [ | next or previous pane |
+| Ctrl+] / [ | next or previous pane |
 | Ctrl+Shift+Enter | show only the current pane, or all of them again |
 
 ## Repositories and worktrees

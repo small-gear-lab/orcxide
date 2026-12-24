@@ -673,5 +673,6 @@
   "Bright white": "Blanco brillante",
   "ANSI bright white color": "Color blanco brillante ANSI",
   "Share the dark terminal theme in light mode.": "Usa el tema oscuro del terminal en el modo claro.",
-  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "colores del terminal: {} no es un color de un tema o {} no es #rrggbb"
+  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "colores del terminal: {} no es un color de un tema o {} no es #rrggbb",
+  "keybindings.{}: {} needs a number key from 1 to 9": "keybindings.{}: {} necesita una tecla numérica del 1 al 9"
 }

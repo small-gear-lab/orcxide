@@ -71,6 +71,7 @@ mod sidebar;
 mod sidebar_menu;
 mod skills;
 mod ssh_hosts;
+mod switching;
 mod tabs;
 mod tasks;
 #[cfg(test)]
@@ -254,8 +255,6 @@ pub struct Workbench {
     automations: automations::Automations,
     browser: browser::Browser,
     panel: Option<panel::Panel>,
-    /// The workspaces that were shown, in order, for going back and forward; and where in them.
-    history: (Vec<PathBuf>, usize),
     autosave: bool,
     /// Diffs are shown in two columns.
     side_by_side: bool,
@@ -286,6 +285,7 @@ pub struct Workbench {
     panes: HashMap<Id, Pane>,
     /// The tabs that can be brought back, the last closed at the end.
     closed: Vec<tabs::Closed>,
+    switching: switching::Switching,
     renaming: Option<tabs::Rename>,
     /// How far the row of tabs is scrolled, and the tab that was last brought into view.
     tab_scroll: ScrollHandle,
@@ -378,7 +378,6 @@ impl Workbench {
             automations: automations::Automations::default(),
             browser: browser::Browser::default(),
             panel: None,
-            history: (Vec::new(), 0),
             autosave: false,
             side_by_side: false,
             vim: None,
@@ -405,6 +404,7 @@ impl Workbench {
             },
             panes: HashMap::new(),
             closed: Vec::new(),
+            switching: switching::Switching::default(),
             renaming: None,
             tab_scroll: ScrollHandle::new(),
             revealed_tab: Cell::new(None),
@@ -575,12 +575,12 @@ impl Workbench {
         if let Some(left) = self.workspace().path.clone() {
             self.recent.retain(|p| *p != left);
             self.recent.insert(0, left.clone());
-            if self.history.0.is_empty() {
-                self.history.0.push(left);
+            if self.switching.history.0.is_empty() {
+                self.switching.history.0.push(left);
             }
         }
         if let Some(entered) = &path {
-            let (shown, at) = &mut self.history;
+            let (shown, at) = &mut self.switching.history;
             if shown.get(*at) != Some(entered) {
                 shown.truncate(*at + 1);
                 shown.push(entered.clone());
@@ -596,7 +596,7 @@ impl Workbench {
 
     /// Whether there is a workspace that was shown `step` places away from this one.
     fn can_go(&self, step: isize) -> bool {
-        let (shown, at) = &self.history;
+        let (shown, at) = &self.switching.history;
         at.checked_add_signed(step)
             .is_some_and(|to| to < shown.len())
     }
@@ -606,8 +606,13 @@ impl Workbench {
         if !self.can_go(step) {
             return;
         }
-        self.history.1 = self.history.1.saturating_add_signed(step);
-        let path = self.history.0.get(self.history.1).cloned();
+        self.switching.history.1 = self.switching.history.1.saturating_add_signed(step);
+        let path = self
+            .switching
+            .history
+            .0
+            .get(self.switching.history.1)
+            .cloned();
         self.show_workspace(path, window, cx);
     }
 
@@ -896,6 +901,7 @@ impl Workbench {
         } else {
             self.focus_file(window, cx);
         }
+        self.note_shown_tab();
         self.name_window(window, cx);
         self.remember();
         cx.notify();
@@ -960,6 +966,11 @@ impl Workbench {
             return;
         };
         let panes = tab.layout.panes();
+        // With nowhere to go, the terminal gets the key: Ctrl+[ is its Escape.
+        if panes.len() < 2 {
+            cx.propagate();
+            return;
+        }
         let at = panes.iter().position(|id| *id == tab.active).unwrap_or(0);
         tab.active = panes[around(at, step, panes.len())];
         self.focus_active(window, cx);
@@ -1207,7 +1218,8 @@ impl Workbench {
 impl Workbench {
     /// The actions that open a tab or go from one to another.
     fn tab_actions(root: Div, cx: &Context<Self>) -> Div {
-        root.on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
+        Self::switching_actions(root, cx)
+            .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ReopenClosedTab, window, cx| {
                 this.reopen_closed_tab(window, cx);
             }))
@@ -1254,7 +1266,7 @@ impl Render for Workbench {
             .text_color(cx.theme().foreground)
             // The shortcuts of the window wait while something is asked.
             .when(self.confirmation.is_none(), |root| {
-                root.key_context(CONTEXT)
+                root.key_context(self.key_context())
             })
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
                 // Over a file, it is the tab of the file that is closed.
@@ -1340,5 +1352,6 @@ impl Render for Workbench {
             .child(self.status_bar(cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
+            .children(self.switcher(cx))
     }
 }

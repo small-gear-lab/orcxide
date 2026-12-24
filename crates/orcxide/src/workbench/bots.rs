@@ -408,6 +408,14 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The bots whose rows are shown: the folder and the home of each.
+    pub(super) fn listed_bots(&self) -> Vec<(String, std::path::PathBuf)> {
+        let shown = self.bots.shown().is_some() && !self.bots.folded;
+        let list = self.bots.list.iter().filter(|_| shown);
+        list.map(|bot| (bot.folder.clone(), bot.home.clone()))
+            .collect()
+    }
+
     /// The bots above the projects.
     pub(super) fn bots_section(&self, cx: &Context<Self>) -> Option<Div> {
         self.bots.shown()?;

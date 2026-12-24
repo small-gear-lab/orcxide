@@ -673,5 +673,6 @@
   "Bright white": "Ярко-белый",
   "ANSI bright white color": "Ярко-белый цвет ANSI",
   "Share the dark terminal theme in light mode.": "Использовать тёмную тему терминала в светлом режиме.",
-  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "цвета терминала: {} не является цветом темы или {} не в формате #rrggbb"
+  "terminal colors: {} is no color of a theme, or {} is not #rrggbb": "цвета терминала: {} не является цветом темы или {} не в формате #rrggbb",
+  "keybindings.{}: {} needs a number key from 1 to 9": "keybindings.{}: для {} нужна цифровая клавиша от 1 до 9"
 }

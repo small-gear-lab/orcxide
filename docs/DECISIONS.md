@@ -48,8 +48,8 @@ those need a person at a screen.
 ## D5: tab and pane keys
 
 Orca's defaults on Linux, except where they would take a key from the shell: Orca has Ctrl+T and Ctrl+W, which shells
-use, so orcxide asks for Shift too. Pane focus is on Ctrl+Alt+brackets, because Ctrl+[ is Escape in a terminal.
-Editable keys come with the settings (M10). The layout of the panes is our own tree; the dragging of their borders is
+use, so orcxide asks for Shift too. Pane focus is on Ctrl+brackets as in Orca (Ctrl+Alt+brackets are Orca's tabs of
+the same kind, #346); with one pane the terminal keeps them, so Ctrl+[ stays its Escape there. Editable keys come with the settings (M10). The layout of the panes is our own tree; the dragging of their borders is
 `gpui-component`'s resizable group.
 
 ## D6: the daemon owns the repositories
@@ -721,3 +721,14 @@ cursor, the selection and the 16 ANSI colors from them; what a program sets for 
 
 Left out of Orca's terminal appearance: themes imported from files or plugins, the preview of a theme, the color of the
 line between panes, "Bold text" (which Orca does not draw either) and the minimum contrast.
+
+## Switching tabs and workspaces (#346)
+
+The actions and their default keys on Linux are Orca's. A tab's kind is terminal or file; Ctrl+1 to 9 count the rows
+of the projects only, while previous and next workspace go through the bots and the projects, as Orca's sidebar does.
+While Ctrl is held, Ctrl+Tab lists the tabs by when they were shown, and letting it go takes one. A default that came
+later than the others gives way to a key the user already chose for another action, so that a settings file that was
+right before still is.
+
+Missing: tabs of the built-in browser are not stepped through by these keys; moving a tab by keys and focusing the list
+of workspaces have no action yet.
