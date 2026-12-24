@@ -39,6 +39,7 @@ mod browser;
 mod chat;
 mod cleanup;
 mod closing;
+mod composer;
 mod confirm;
 mod details;
 mod dialog;
@@ -54,6 +55,7 @@ mod new_workspace;
 mod page;
 mod palette;
 mod panel;
+mod question;
 mod removal;
 mod review;
 mod search;
@@ -215,6 +217,8 @@ pub struct Workbench {
     /// The file that is open in the window.
     file: Option<file_view::FileView>,
     chat: Option<chat::Chat>,
+    /// What is being written into the terminal of an agent.
+    writing: Option<Task<()>>,
     diff: diff::Review,
     search: Option<search::Search>,
     skills: skills::Skills,
@@ -318,6 +322,7 @@ impl Workbench {
             drafts: DraftsConfig::default(),
             file: None,
             chat: None,
+            writing: None,
             diff: diff::Review::default(),
             search: None,
             skills: skills::Skills::default(),
@@ -764,7 +769,8 @@ impl Workbench {
             .as_ref()
             .filter(|_| self.overlay == Some(Overlay::Chat))
         {
-            chat.input.update(cx, |input, cx| input.focus(window, cx));
+            let input = chat.composer.input.clone();
+            input.update(cx, |input, cx| input.focus(window, cx));
         } else if self.overlay == Some(Overlay::File) {
             self.focus_file(window, cx);
         } else if self.overlay == Some(Overlay::Search) {

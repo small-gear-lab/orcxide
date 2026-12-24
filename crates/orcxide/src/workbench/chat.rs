@@ -5,29 +5,39 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::text::TextView;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::{Message, Roots, conversation, session_file_of};
+use orcxide_core::{Message, Question, Roots, codex_questions_in, conversation, session_file_of};
 
+use super::composer::Composer;
 use super::dialog::button;
+use super::question::Asked;
 use super::{Id, Overlay, Tab, Workbench};
 use crate::status::{Status, session_file};
 
 /// The chat that is shown.
 pub(super) struct Chat {
-    pane: Id,
+    pub(super) pane: Id,
     /// `claude` or `codex`, and the account.
     agent: String,
-    status_file: PathBuf,
+    pub(super) status_file: PathBuf,
     pub(super) messages: Vec<Message>,
     /// The session file and when it was read last.
     read: Option<(PathBuf, SystemTime)>,
-    pub(super) input: Entity<InputState>,
+    pub(super) composer: Composer,
+    /// What the session of Codex waits to be answered.
+    pub(super) codex_asks: Vec<Question>,
+    pub(super) asked: Option<Asked>,
     scroll: ScrollHandle,
-    _events: Subscription,
+}
+
+impl Chat {
+    /// `claude` or `codex`.
+    pub(super) fn kind(&self) -> &str {
+        self.agent.split(':').next().unwrap_or_default()
+    }
 }
 
 impl Workbench {
@@ -49,26 +59,27 @@ impl Workbench {
             cx.notify();
             return;
         };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Message the agent")));
-        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.say(window, cx);
-            }
-        });
+        let directory = self
+            .panes
+            .get(&pane)
+            .and_then(|pane| pane.view.read(cx).working_directory());
+        let composer = Composer::new(directory, window, cx);
         self.chat = Some(Chat {
             pane,
             agent,
             status_file,
             messages: Vec::new(),
             read: None,
-            input,
+            composer,
+            codex_asks: Vec::new(),
+            asked: None,
             scroll: ScrollHandle::new(),
-            _events: events,
         });
         self.overlay = Some(Overlay::Chat);
         self.cleanup = None;
         self.focus_active(window, cx);
         self.read_chat(window, cx);
+        self.read_question(window, cx);
     }
 
     /// Whether the agent of the tab keeps a conversation that can be shown as a chat.
@@ -110,38 +121,25 @@ impl Workbench {
             if last.is_some_and(|(_, read)| read == modified) {
                 return None;
             }
-            Some((conversation(&agent, &file), (file, modified)))
+            let asks = (agent == "codex").then(|| codex_questions_in(&file));
+            Some((conversation(&agent, &file), (file, modified), asks))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some((messages, read)) = reading.await else {
+            let Some((messages, read, asks)) = reading.await else {
                 return;
             };
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 if let Some(chat) = this.chat.as_mut().filter(|c| c.pane == pane) {
                     chat.messages = messages;
                     chat.read = Some(read);
+                    chat.codex_asks = asks.unwrap_or_default();
                     chat.scroll.scroll_to_bottom();
+                    this.read_question(window, cx);
                     cx.notify();
                 }
             });
         })
         .detach();
-    }
-
-    /// Type what is in the field into the terminal of the agent, and send it.
-    fn say(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(chat) = &self.chat else {
-            return;
-        };
-        let text = chat.input.read(cx).value().to_string();
-        if text.trim().is_empty() {
-            return;
-        }
-        if let Some(pane) = self.panes.get(&chat.pane) {
-            pane.view.read(cx).say(&text);
-            chat.input
-                .update(cx, |input, cx| input.set_value("", window, cx));
-        }
     }
 
     /// Whether Claude Code shows its permission prompt, which its hooks report as waiting.
@@ -182,8 +180,15 @@ impl Workbench {
         let Some(chat) = &self.chat else {
             return div().into_any_element();
         };
-        let permission = Self::asks_permission(chat);
-        let asks = !permission && Status::read(&chat.status_file) == Some(Status::Waiting);
+        let question = chat
+            .asked
+            .as_ref()
+            .and_then(|asked| Self::question_view(asked, cx));
+        // A question of the agent also counts as waiting; its keys would choose in it.
+        let permission = chat.asked.is_none() && Self::asks_permission(chat);
+        let asks = chat.asked.is_none()
+            && !permission
+            && Status::read(&chat.status_file) == Some(Status::Waiting);
         let messages = chat.messages.iter().enumerate().map(|(index, message)| {
             if message.tool {
                 return div()
@@ -216,6 +221,10 @@ impl Workbench {
             .p_2()
             .gap_2()
             .text_sm()
+            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
+                this.attach(dropped.paths(), cx);
+            }))
             .child(
                 div().flex().justify_end().child(
                     Button::new("show-terminal")
@@ -248,7 +257,8 @@ impl Workbench {
                 "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
             )))
             .children(permission.then(|| Self::permission_bar(cx)))
-            .child(Input::new(&chat.input))
+            .children(question)
+            .child(Self::composer_view(&chat.composer, cx))
             .into_any_element()
     }
 }

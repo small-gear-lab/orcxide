@@ -186,6 +186,7 @@ fn main() -> ExitCode {
             return codex_turn_ended(&words[1..]);
         }
         let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
+            let mut words = words;
             // An agent tells its hooks more on their input; at the end of an agent there is none.
             if !std::io::stdin().is_terminal() {
                 let mut input = String::new();
@@ -195,6 +196,7 @@ fn main() -> ExitCode {
                     .is_ok()
                 {
                     status::report_session(file.as_ref(), &input)?;
+                    words = status::report_question(file.as_ref(), &input, words)?;
                 }
             }
             status::report(file.as_ref(), &words)

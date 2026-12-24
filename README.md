@@ -160,8 +160,12 @@ The **+** of the tab bar offers a terminal and the installed agents, the clock o
 and a button over the agent's terminal, or the menu of its tab, switches between terminal and chat.
 
 Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, read from its session, and a field that
-types into its terminal. Questions about permissions are answered in the terminal. A Codex conversation appears after
-its first turn.
+types into its terminal. A Codex conversation appears after its first turn.
+
+In that field Enter sends and Shift+Enter starts a new line. `@` completes the files of the agent's directory, `/` its
+commands and skills (`$` also, for Codex). Files are attached with the paperclip, by dropping them on the chat or by
+pasting them, pictures included. Permissions are allowed or denied there, and a question with choices is answered
+there; other questions are answered in the terminal.
 
 ## Command line
 

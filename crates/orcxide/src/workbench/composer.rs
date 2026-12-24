@@ -1,0 +1,597 @@
+//! The field of the chat: several lines, names of files, commands and skills to complete, and files to attach.
+
+use std::fs;
+use std::os::unix::fs::DirBuilderExt as _;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{
+    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
+};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{
+    Reader, bare_command, files, is_image, is_typed_command, pasted_path, rank, skills,
+    slash_commands, trigger,
+};
+
+use super::{Overlay, Workbench};
+use crate::i18n::{tr, trf};
+
+/// How many names are offered at once.
+const OFFERED: usize = 8;
+/// A terminal agent takes a return that comes with a paste as part of it, so it is written this much later.
+const AFTER_PASTE: Duration = Duration::from_millis(500);
+/// Between the keys of a command that is typed.
+const BETWEEN_KEYS: Duration = Duration::from_millis(16);
+
+/// What is written into the terminal of an agent.
+pub(super) enum Written {
+    Paste(String),
+    Keys(Vec<u8>),
+}
+
+/// A name that completes what is typed.
+pub(super) struct Offer {
+    /// Where the word it replaces starts.
+    start: usize,
+    pub(super) insert: String,
+    about: SharedString,
+}
+
+/// The field of the chat and what goes with it.
+pub(super) struct Composer {
+    pub(super) input: Entity<TextareaState>,
+    pub(super) offered: Vec<Offer>,
+    selected: usize,
+    /// The start of the word whose list was closed.
+    dismissed: Option<usize>,
+    /// The directory of the agent, whose files and skills are offered.
+    directory: Option<PathBuf>,
+    files: Vec<String>,
+    /// The files were asked for, for the word that is typed now.
+    listing: bool,
+    pub(super) attached: Vec<PathBuf>,
+    _events: Subscription,
+}
+
+impl Composer {
+    pub(super) fn new(
+        directory: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Workbench>,
+    ) -> Self {
+        let input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .placeholder(tr("Message the agent"))
+                .auto_grow(1, 8)
+                .submit_on_enter(true)
+        });
+        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::Change => this.suggest(window, cx),
+            InputEvent::PressEnter { shift: false, .. } => this.say(window, cx),
+            _ => {}
+        });
+        Self {
+            input,
+            offered: Vec::new(),
+            selected: 0,
+            dismissed: None,
+            directory,
+            files: Vec::new(),
+            listing: false,
+            attached: Vec::new(),
+            _events: events,
+        }
+    }
+}
+
+impl Workbench {
+    fn composer_mut(&mut self) -> Option<&mut Composer> {
+        self.chat.as_mut().map(|chat| &mut chat.composer)
+    }
+
+    /// Offer what completes the word before the cursor.
+    pub(super) fn suggest(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let agent = chat.kind().to_owned();
+        let input = chat.composer.input.read(cx);
+        let (value, cursor) = (input.value(), input.cursor());
+        let typed = value
+            .get(..cursor)
+            .and_then(|before| trigger(before, &agent));
+        let typed = typed.filter(|t| chat.composer.dismissed != Some(t.start));
+        let Some(typed) = typed else {
+            if let Some(composer) = self.composer_mut() {
+                composer.offered.clear();
+                composer.listing = false;
+                composer.dismissed = composer.dismissed.filter(|&start| start < cursor);
+            }
+            cx.notify();
+            return;
+        };
+        let (sigil, start, query) = (typed.sigil, typed.start, typed.query.to_owned());
+        let mut names: Vec<(String, SharedString)> = Vec::new();
+        if sigil == '@' {
+            if !chat.composer.listing {
+                self.list_files(window, cx);
+            }
+            if let Some(chat) = &self.chat {
+                names.extend(
+                    chat.composer
+                        .files
+                        .iter()
+                        .map(|file| (file.clone(), SharedString::default())),
+                );
+            }
+        } else {
+            // A command starts the message; a skill can be named anywhere.
+            if sigil == '/' && start == 0 {
+                names.extend(
+                    slash_commands(&agent)
+                        .iter()
+                        .map(|c| (c.name.to_owned(), tr(c.description).into())),
+                );
+            }
+            names.extend(self.skill_names(&agent));
+        }
+        let labels: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();
+        let offered = rank(&query, &labels)
+            .into_iter()
+            .take(OFFERED)
+            .map(|at| {
+                let (name, about) = names[at].clone();
+                let command = slash_commands(&agent).iter().any(|c| c.name == name);
+                let insert = match sigil {
+                    '@' if name.contains(' ') => format!("@\"{name}\""),
+                    '@' => format!("@{name}"),
+                    // Codex calls its skills with `$`.
+                    _ if agent == "codex" && !command => format!("${name}"),
+                    _ => format!("/{name}"),
+                };
+                Offer {
+                    start,
+                    insert,
+                    about,
+                }
+            })
+            .collect();
+        if let Some(composer) = self.composer_mut() {
+            composer.offered = offered;
+            composer.selected = 0;
+        }
+        cx.notify();
+    }
+
+    /// The skills `agent` reads, with what each is for.
+    fn skill_names(&self, agent: &str) -> Vec<(String, SharedString)> {
+        let Some(roots) = &self.skill_roots else {
+            return Vec::new();
+        };
+        let directory = self
+            .chat
+            .as_ref()
+            .and_then(|c| c.composer.directory.as_deref());
+        let mut found: Vec<(String, SharedString)> = skills(roots, directory)
+            .into_iter()
+            .filter(|skill| (skill.reader == Reader::Claude) == (agent == "claude"))
+            .map(|skill| (skill.name, skill.description.into()))
+            .collect();
+        found.dedup_by(|a, b| a.0 == b.0);
+        found
+    }
+
+    /// Read the files of the directory of the agent, to complete one.
+    fn list_files(&mut self, window: &Window, cx: &Context<Self>) {
+        let Some(composer) = self.composer_mut() else {
+            return;
+        };
+        composer.listing = true;
+        let Some(directory) = composer.directory.clone() else {
+            return;
+        };
+        let listing = cx.background_spawn(async move { files(&directory) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = listing.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if let Some(composer) = this.composer_mut() {
+                    composer.files = found;
+                }
+                this.suggest(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Move the choice in the list of names; false when there is no list.
+    fn step_offer(&mut self, step: isize, cx: &mut Context<Self>) -> bool {
+        let Some(composer) = self.composer_mut().filter(|c| !c.offered.is_empty()) else {
+            return false;
+        };
+        composer.selected = super::around(composer.selected, step, composer.offered.len());
+        cx.notify();
+        true
+    }
+
+    /// Put the chosen name in place of the word that is typed; false when there is nothing to put.
+    fn accept_offer(
+        &mut self,
+        at: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(composer) = self.composer_mut() else {
+            return false;
+        };
+        let Some(offer) = composer.offered.get(at.unwrap_or(composer.selected)) else {
+            return false;
+        };
+        let (start, insert) = (offer.start, offer.insert.clone());
+        let input = composer.input.clone();
+        composer.offered.clear();
+        composer.listing = false;
+        let typed = {
+            let input = input.read(cx);
+            input.value().get(start..input.cursor()).map(str::to_owned)
+        };
+        // A name that is typed whole is sent by Enter, not completed again.
+        if at.is_none() && typed.as_deref() == Some(insert.as_str()) {
+            cx.notify();
+            return false;
+        }
+        input.update(cx, |input, cx| {
+            let cursor = input.cursor();
+            input.set_selected_range(start..cursor, cx);
+            input.replace(format!("{insert} "), window, cx);
+            input.focus(window, cx);
+        });
+        cx.notify();
+        true
+    }
+
+    fn dismiss_offers(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(composer) = self.composer_mut() else {
+            return false;
+        };
+        let Some(start) = composer.offered.first().map(|offer| offer.start) else {
+            return false;
+        };
+        composer.dismissed = Some(start);
+        composer.offered.clear();
+        cx.notify();
+        true
+    }
+
+    /// Attach these files to the next message.
+    pub(super) fn attach(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        for path in paths {
+            if pasted_path(path).is_none() {
+                self.sidebar.report(trf(
+                    "{} cannot be attached",
+                    &[&format!("{:?}", path.display().to_string())],
+                ));
+            } else if let Some(composer) = self.composer_mut()
+                && !composer.attached.contains(path)
+            {
+                composer.attached.push(path.clone());
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ask the desktop for files to attach.
+    fn browse_attachments(window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some(tr("Attach").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = picked.await;
+            let _ = this.update(cx, |this, cx| match picked {
+                Ok(Ok(Some(paths))) => this.attach(&paths, cx),
+                Ok(Ok(None)) | Err(_) => {}
+                Ok(Err(error)) => {
+                    this.sidebar.report(error.to_string());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Keep a pasted picture in a file of its own, which the agent can read.
+    fn keep_image(&mut self, image: &Image) -> Option<PathBuf> {
+        let directory = self
+            .status_directory
+            .as_ref()?
+            .parent()?
+            .join("attachments");
+        let extension = match image.format {
+            ImageFormat::Jpeg => "jpg",
+            ImageFormat::Gif => "gif",
+            ImageFormat::Webp => "webp",
+            ImageFormat::Bmp => "bmp",
+            ImageFormat::Svg => "svg",
+            ImageFormat::Tiff => "tiff",
+            _ => "png",
+        };
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+        let file = directory.join(format!("{}.{extension}", now.as_nanos()));
+        let written = fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&directory)
+            .and_then(|()| fs::write(&file, &image.bytes));
+        match written {
+            Ok(()) => Some(file),
+            Err(error) => {
+                self.sidebar.report(format!("{}: {error}", file.display()));
+                None
+            }
+        }
+    }
+
+    /// Attach the pictures and files of the clipboard; false when it holds none, so that its text is pasted.
+    pub(super) fn paste_attachments(
+        &mut self,
+        item: &ClipboardItem,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let mut paths = Vec::new();
+        for entry in item.entries() {
+            match entry {
+                ClipboardEntry::Image(image) => paths.extend(self.keep_image(image)),
+                ClipboardEntry::ExternalPaths(copied) => {
+                    paths.extend_from_slice(copied.paths());
+                }
+                ClipboardEntry::String(_) => {}
+            }
+        }
+        if paths.is_empty() {
+            return false;
+        }
+        self.attach(&paths, cx);
+        true
+    }
+
+    /// Write these into the terminal of `pane`, one after the other, each after its wait. What was asked to be
+    /// written before goes first.
+    pub(super) fn write_to(
+        &mut self,
+        pane: super::Id,
+        writes: Vec<(Duration, Written)>,
+        cx: &Context<Self>,
+    ) {
+        let before = self.writing.take();
+        self.writing = Some(cx.spawn(async move |this, cx| {
+            if let Some(before) = before {
+                before.await;
+            }
+            for (wait, written) in writes {
+                if !wait.is_zero() {
+                    cx.background_executor().timer(wait).await;
+                }
+                let told = this.update(cx, |this, cx| {
+                    let Some(pane) = this.panes.get(&pane) else {
+                        return false;
+                    };
+                    match written {
+                        Written::Paste(text) => pane.view.read(cx).paste(&text),
+                        Written::Keys(keys) => pane.view.read(cx).send_bytes(keys),
+                    }
+                    true
+                });
+                if !matches!(told, Ok(true)) {
+                    break;
+                }
+            }
+        }));
+    }
+
+    /// Send what is in the field, with what is attached, to the agent.
+    pub(super) fn say(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let value = chat.composer.input.read(cx).value();
+        let mut text = value.trim_end_matches('\n').to_owned();
+        let attached = chat.composer.attached.clone();
+        if text.trim().is_empty() && attached.is_empty() {
+            return;
+        }
+        let (pane, agent) = (chat.pane, chat.kind().to_owned());
+        let mut writes = Vec::new();
+        let shows_terminal =
+            attached.is_empty() && bare_command(&agent, &text).is_some_and(|c| c.opens_in_terminal);
+        if attached.is_empty() && is_typed_command(&agent, &text) {
+            // Ctrl+U takes away what was left in its field.
+            writes.push((Duration::ZERO, Written::Keys(vec![0x15])));
+            writes.extend(
+                text.trim_end()
+                    .chars()
+                    .map(|c| (BETWEEN_KEYS, Written::Keys(c.to_string().into_bytes()))),
+            );
+            writes.push((BETWEEN_KEYS, Written::Keys(b"\r".to_vec())));
+        } else {
+            let mut wait = Duration::ZERO;
+            // A pasted path of a picture attaches the picture itself; other files are named in the message.
+            for path in &attached {
+                let Some(pasted) = pasted_path(path) else {
+                    continue;
+                };
+                if is_image(path) {
+                    writes.push((wait, Written::Paste(pasted)));
+                    wait = AFTER_PASTE;
+                    continue;
+                }
+                let plain = path.to_str() == Some(pasted.as_str());
+                if !text.is_empty() {
+                    text.push('\n');
+                }
+                if plain {
+                    text.push('@');
+                }
+                text.push_str(&pasted);
+            }
+            if !text.is_empty() {
+                writes.push((wait, Written::Paste(text)));
+            }
+            writes.push((AFTER_PASTE, Written::Keys(b"\r".to_vec())));
+        }
+        if let Some(composer) = self.composer_mut() {
+            composer.attached.clear();
+            composer.offered.clear();
+            composer.dismissed = None;
+            let input = composer.input.clone();
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        self.write_to(pane, writes, cx);
+        // What the command shows is in the terminal.
+        if shows_terminal && self.overlay == Some(Overlay::Chat) {
+            self.toggle_chat(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The names that are offered, the chosen one marked.
+    fn offered_view(composer: &Composer, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        composer
+            .offered
+            .iter()
+            .enumerate()
+            .map(|(at, offer)| {
+                div()
+                    .id(("offer", at))
+                    .flex()
+                    .gap_3()
+                    .px_2()
+                    .py_0p5()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .when(at == composer.selected, |row| row.bg(cx.theme().accent))
+                    .child(offer.insert.clone())
+                    .child(div().opacity(0.6).child(offer.about.clone()))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.accept_offer(Some(at), window, cx);
+                    }))
+            })
+            .collect()
+    }
+
+    /// The files to be sent with the message, each of which can be taken away.
+    fn attached_view(composer: &Composer, cx: &Context<Self>) -> Vec<Div> {
+        composer
+            .attached
+            .iter()
+            .enumerate()
+            .map(|(at, path)| {
+                let name = path.file_name().unwrap_or(path.as_os_str());
+                let icon = if is_image(path) {
+                    IconName::Image
+                } else {
+                    IconName::File
+                };
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_2()
+                    .rounded_md()
+                    .bg(cx.theme().muted)
+                    .child(Icon::new(icon).size_3())
+                    .child(name.to_string_lossy().into_owned())
+                    .child(
+                        div()
+                            .id(("detach", at))
+                            .cursor_pointer()
+                            .child(Icon::new(IconName::X).size_3())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(composer) = this.composer_mut() {
+                                    composer.attached.remove(at);
+                                    cx.notify();
+                                }
+                            })),
+                    )
+            })
+            .collect()
+    }
+
+    /// The list of names, the attached files and the field with its buttons.
+    pub(super) fn composer_view(composer: &Composer, cx: &Context<Self>) -> Div {
+        let pasted = cx.weak_entity();
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
+                if this.step_offer(-1, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
+                if this.step_offer(1, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, action: &Enter, window, cx| {
+                if !action.shift && this.accept_offer(None, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+                if this.accept_offer(None, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &Escape, _, cx| {
+                if this.dismiss_offers(cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .children(Self::offered_view(composer, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(Self::attached_view(composer, cx)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_end()
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Textarea::new(&composer.input).on_paste(move |item, _, cx| {
+                                pasted
+                                    .update(cx, |this, cx| this.paste_attachments(item, cx))
+                                    .unwrap_or(false)
+                            })),
+                    )
+                    .child(
+                        Button::new("attach")
+                            .debug_selector(|| "attach".to_owned())
+                            .ghost()
+                            .small()
+                            .icon(IconName::Paperclip)
+                            .tooltip(tr("Attach files"))
+                            .on_click(cx.listener(|_, _, window, cx| {
+                                Self::browse_attachments(window, cx);
+                            })),
+                    ),
+            )
+    }
+}

@@ -1,0 +1,230 @@
+//! A question of the agent with its choices, answered in the chat.
+
+use std::fs;
+use std::time::Duration;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{
+    Answer, Question, Stroke, claude_strokes, codex_strokes, is_answered, questions_of,
+};
+
+use super::Workbench;
+use super::composer::Written;
+use crate::i18n::tr;
+use crate::status::{Status, question_file};
+
+/// Between the keys of an answer, for the selector of the agent to draw.
+const BETWEEN_STEPS: Duration = Duration::from_millis(1000);
+/// Longer words of the user are pasted rather than typed.
+const TYPED: usize = 500;
+
+/// What the agent asks, and what is chosen so far.
+pub(super) struct Asked {
+    pub(super) questions: Vec<Question>,
+    pub(super) answers: Vec<Answer>,
+    /// A field for words of the user, for each question.
+    others: Vec<Entity<InputState>>,
+    /// The answer is on its way: the question is not shown again.
+    sent: bool,
+}
+
+impl Workbench {
+    /// Look for a question of the agent of the chat.
+    pub(super) fn read_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let questions = if chat.kind() == "codex" {
+            chat.codex_asks.clone()
+        } else if Status::read(&chat.status_file) == Some(Status::Waiting) {
+            fs::read(question_file(&chat.status_file))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .map_or_default(|input| questions_of(&input))
+        } else {
+            Vec::new()
+        };
+        if chat.asked.as_ref().map_or(&[][..], |a| &a.questions[..]) == questions {
+            return;
+        }
+        let asked = (!questions.is_empty()).then(|| Asked {
+            answers: vec![Answer::default(); questions.len()],
+            others: questions
+                .iter()
+                .map(|_| {
+                    cx.new(|cx| InputState::new(window, cx).placeholder(tr("Type your answer")))
+                })
+                .collect(),
+            questions,
+            sent: false,
+        });
+        if let Some(chat) = &mut self.chat {
+            chat.asked = asked;
+        }
+        cx.notify();
+    }
+
+    fn asked_mut(&mut self) -> Option<&mut Asked> {
+        self.chat.as_mut().and_then(|chat| chat.asked.as_mut())
+    }
+
+    /// Take the choice `choice` of the question `at`, or give it back where several can be chosen.
+    pub(super) fn choose_answer(&mut self, at: usize, choice: usize, cx: &mut Context<Self>) {
+        let Some(asked) = self.asked_mut() else {
+            return;
+        };
+        let (Some(question), Some(answer)) = (asked.questions.get(at), asked.answers.get_mut(at))
+        else {
+            return;
+        };
+        match answer.chosen.iter().position(|&c| c == choice) {
+            Some(place) => {
+                answer.chosen.remove(place);
+            }
+            None if question.several => {
+                answer.chosen.push(choice);
+                answer.chosen.sort_unstable();
+            }
+            None => answer.chosen = vec![choice],
+        }
+        cx.notify();
+    }
+
+    /// Give the answer with the keys that the selector of the agent takes.
+    pub(super) fn submit_answer(&mut self, cx: &mut Context<Self>) {
+        let Some(chat) = &mut self.chat else {
+            return;
+        };
+        let (pane, codex) = (chat.pane, chat.kind() == "codex");
+        let Some(asked) = chat.asked.as_mut().filter(|a| !a.sent) else {
+            return;
+        };
+        for (answer, other) in asked.answers.iter_mut().zip(&asked.others) {
+            answer.other = other.read(cx).value().to_string();
+        }
+        if !is_answered(&asked.answers) {
+            return;
+        }
+        let strokes = if codex {
+            codex_strokes(&asked.questions, &asked.answers)
+        } else {
+            claude_strokes(&asked.questions, &asked.answers)
+        };
+        asked.sent = true;
+        let writes = strokes
+            .into_iter()
+            .enumerate()
+            .map(|(at, stroke)| {
+                let wait = if at == 0 {
+                    Duration::ZERO
+                } else {
+                    BETWEEN_STEPS
+                };
+                let written = match stroke {
+                    Stroke::Keys(keys) => Written::Keys(keys),
+                    Stroke::Text(text) if text.len() > TYPED || text.contains('\n') => {
+                        Written::Paste(text)
+                    }
+                    Stroke::Text(text) => {
+                        Written::Keys(text.replace(char::is_control, " ").into_bytes())
+                    }
+                };
+                (wait, written)
+            })
+            .collect();
+        self.write_to(pane, writes, cx);
+        cx.notify();
+    }
+
+    /// The questions with their choices, while they wait for an answer.
+    pub(super) fn question_view(
+        asked: &Asked,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        if asked.sent {
+            return None;
+        }
+        let questions = asked.questions.iter().enumerate().map(|(at, question)| {
+            let choices = question
+                .choices
+                .iter()
+                .enumerate()
+                .map(|(choice, (label, about))| {
+                    let chosen = asked.answers[at].chosen.contains(&choice);
+                    let icon = if chosen {
+                        IconName::Check
+                    } else if question.several {
+                        IconName::Square
+                    } else {
+                        IconName::Circle
+                    };
+                    div()
+                        .id(("answer", at * 100 + choice))
+                        .debug_selector(move || format!("answer-{at}-{choice}"))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .px_2()
+                        .py_0p5()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .when(chosen, |row| row.bg(cx.theme().accent))
+                        .child(Icon::new(icon).size_3())
+                        .child(label.clone())
+                        .child(div().min_w_0().truncate().opacity(0.6).child(about.clone()))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.choose_answer(at, choice, cx);
+                        }))
+                });
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .when(!question.header.is_empty(), |one| {
+                    one.child(div().opacity(0.6).child(question.header.clone()))
+                })
+                .child(
+                    div()
+                        .font_weight(FontWeight::BOLD)
+                        .child(question.text.clone()),
+                )
+                .children(choices)
+                .child(Input::new(&asked.others[at]).small())
+        });
+        let written = asked
+            .others
+            .iter()
+            .any(|other| !other.read(cx).value().trim().is_empty());
+        Some(
+            div()
+                .id("question")
+                .flex_none()
+                .max_h(relative(0.6))
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .p_2()
+                .rounded_lg()
+                .border_1()
+                .border_color(cx.theme().border)
+                .children(questions)
+                .child(
+                    div().flex().justify_end().child(
+                        Button::new("submit-answer")
+                            .debug_selector(|| "submit-answer".to_owned())
+                            .primary()
+                            .small()
+                            .label(tr("Submit"))
+                            .disabled(!written && !is_answered(&asked.answers))
+                            .on_click(cx.listener(|this, _, _, cx| this.submit_answer(cx))),
+                    ),
+                ),
+        )
+    }
+}

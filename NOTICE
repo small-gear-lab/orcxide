@@ -6,7 +6,9 @@ This product includes software developed by Small Gear Lab and Marie.
 
 This product includes material ported from Orca (https://github.com/stablyai/orca),
 Copyright (c) 2026 Lovecast Inc., under the MIT License: see licenses/orca-MIT.txt.
-The files that hold ported material say so at their start.
+The files that hold ported material say so at their start. JSON has no comments: the translations of the descriptions
+of the slash commands (crates/orcxide-core/src/composer.rs) in crates/orcxide/locales are those of Orca's
+src/renderer/src/i18n/locales, at commit 5958ef38f8c1.
 
 The typeface in crates/orcxide/assets/fonts is Geist, Copyright 2026 The Geist Project Authors, under the SIL Open
 Font License 1.1: see licenses/geist-OFL.txt.

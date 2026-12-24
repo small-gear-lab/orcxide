@@ -368,6 +368,7 @@ impl Workbench {
             self.call_for(tab, &agent, path.as_deref(), status, window, cx);
         }
         self.hibernate(window, cx);
+        self.read_question(window, cx);
         self.read_chat(window, cx);
         self.keep_awake();
         if changed {

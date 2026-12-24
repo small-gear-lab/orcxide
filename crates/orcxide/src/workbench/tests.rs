@@ -1355,6 +1355,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     cx.simulate_input("an answer");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_secs(1));
     cx.simulate_keystrokes("ctrl-shift-m");
     wait_for(&view, "heard an answer", cx);
     let _ = std::fs::remove_dir_all(&root);
@@ -2920,5 +2921,174 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
     assert!(view.read_with(cx, |workbench, _| {
         workbench.tab().is_some_and(|tab| tab.agent.is_some())
     }));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A window whose agent is the script `script`, which runs in `root/work` and is shown as a chat.
+fn chatting<'a>(
+    root: &Path,
+    script: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let (bin, work) = (root.join("bin"), root.join("work"));
+    std::fs::create_dir_all(&bin).expect("directory");
+    std::fs::create_dir_all(&work).expect("directory");
+    std::fs::write(bin.join("claude"), script).expect("write");
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
+        .expect("mode");
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(bin.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            let mut launch = workbench.launches().remove(0);
+            launch.directory = Some(work);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.run_until_parked();
+    (view, cx)
+}
+
+/// Let what is written after a wait be written, and wait until `ready`.
+fn after_waits(
+    view: &Entity<Workbench>,
+    cx: &VisualTestContext,
+    ready: impl Fn(&Workbench, &gpui_kit::App) -> bool,
+) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.run_until_parked();
+        if cx.read_entity(view, |workbench, cx| ready(workbench, cx)) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "it did not come");
+        cx.executor().advance_clock(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// The screen of the pane of the agent, whether or not the chat hides it.
+fn screen(workbench: &Workbench, cx: &gpui_kit::App) -> String {
+    let pane = workbench.active_view().expect("a pane");
+    pane.read(cx).screen_text()
+}
+
+fn chat_typed(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
+    view.read_with(cx, |workbench, cx| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        chat.composer.input.read(cx).value().to_string()
+    })
+}
+
+/// A stand-in that takes pastes as such and shows every byte it is given.
+const SHOWS_KEYS: &str =
+    "#!/bin/sh\nstty -icanon -echo -icrnl\nprintf '\\033[?2004h'\necho started\nexec cat -v\n";
+
+#[gpui_kit::test]
+fn a_message_has_several_lines_completed_names_and_attachments(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-composer-{}", std::process::id()));
+    let (view, cx) = chatting(&root, SHOWS_KEYS, cx);
+    let work = root.join("work");
+    std::fs::write(work.join("notes.txt"), "x").expect("write");
+
+    cx.simulate_input("/rev");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    assert_eq!(chat_typed(&view, cx), "/review ");
+
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_input("see @note");
+    after_waits(&view, cx, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        !chat.composer.offered.is_empty()
+    });
+    cx.simulate_keystrokes("tab");
+    assert_eq!(chat_typed(&view, cx), "/review \nsee @notes.txt ");
+
+    // A pasted picture is kept in a file and attached; a file is named in the message.
+    let picture = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, b"png".to_vec());
+    let kept = view.update(cx, |workbench, cx| {
+        let item = gpui_kit::ClipboardItem::new_image(&picture);
+        assert!(workbench.paste_attachments(&item, cx));
+        let text = gpui_kit::ClipboardItem::new_string("words".to_owned());
+        assert!(!workbench.paste_attachments(&text, cx));
+        workbench.attach(&[work.join("notes.txt")], cx);
+        workbench
+            .chat
+            .as_ref()
+            .expect("chat")
+            .composer
+            .attached
+            .clone()
+    });
+    assert_eq!(std::fs::read(&kept[0]).expect("read"), b"png");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(chat_typed(&view, cx), "");
+    after_waits(&view, cx, |workbench, cx| {
+        screen(workbench, cx).contains("^[[201~^M")
+    });
+    let shown = view.read_with(cx, screen);
+    // The message keeps its lines: the second one starts a row of its own.
+    assert!(
+        shown.lines().any(|row| row.starts_with("see @notes.txt")),
+        "{shown}"
+    );
+    // The lines of the screen are as wide as it is, so they are put together again.
+    let shown: String = shown.lines().map(str::trim_end).collect();
+    assert!(
+        shown.contains(".png^[[201~^[[200~/reviewsee @notes.txt@"),
+        "{shown}"
+    );
+    assert!(shown.ends_with("notes.txt^[[201~^M"), "{shown}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_question_of_the_agent_is_answered_in_the_chat(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-question-{}", std::process::id()));
+    let asks = r#"{"questions":[{"question":"Which?","header":"Color","multiSelect":true,"options":[{"label":"Red"},{"label":"Blue"}]}]}"#;
+    // What the hook before `AskUserQuestion` leaves behind.
+    let script = SHOWS_KEYS.replace(
+        "echo started\n",
+        &format!("printf '%s' '{asks}' > \"${{ORCXIDE_STATUS%.*}}.ask\"\necho waiting > \"$ORCXIDE_STATUS\"\necho started\n"),
+    );
+    let (view, cx) = chatting(&root, &script, cx);
+    let asked = view.read_with(cx, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        chat.asked.as_ref().map(|a| a.questions[0].text.clone())
+    });
+    assert_eq!(asked.as_deref(), Some("Which?"));
+    press("answer-0-1", cx);
+    press("answer-0-0", cx);
+    press("submit-answer", cx);
+    // The rows 1 and 2, on to the tab that submits, and there Enter.
+    after_waits(&view, cx, |workbench, cx| {
+        screen(workbench, cx).contains("12^[[C^M")
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("submit-answer"), None);
     let _ = std::fs::remove_dir_all(&root);
 }

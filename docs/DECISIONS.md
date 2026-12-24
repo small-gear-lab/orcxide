@@ -457,3 +457,19 @@ A notification is shown with `notify-send --action=default=Show`, which waits an
 the notification is clicked; a thread of its own waits for each. A `notify-send` without actions shows the
 notification as before. Bringing the window itself to the front is asked of the compositor, which on Wayland may only
 mark it as wanting attention.
+
+## The field of the chat and the questions of an agent (#293)
+
+As in Orca, the chat only writes into the terminal of the agent. A message is pasted and the return follows half a
+second later, so that it is not taken as part of the paste. A pasted path of a picture is how a terminal agent gets
+the picture, so each is pasted by itself before the text; other files are named in the message, with `@` where the
+path needs no quoting. A picture from the clipboard is kept in the runtime directory until the machine shuts down. A
+command of Codex is typed key by key, since a paste of it is read as words; a command that opens a screen of the
+terminal brings the terminal back.
+
+The commands are those Orca writes down, for Claude Code and Codex, with its translations. Custom commands of
+`.claude/commands` and plugins are not listed; typed whole, they are sent like any text.
+
+A question of Claude Code is read from the input of its `PreToolUse` hook, which also reports it as waiting; that of
+Codex (`request_user_input`) from its session. The answer is given with the keys that its selector takes, a second
+apart. Which keys those are depends on the version of the agent; they are Orca's.

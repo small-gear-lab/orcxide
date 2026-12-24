@@ -259,6 +259,20 @@ impl TerminalView {
         }
     }
 
+    /// Put text into the input of the program as a paste, which it does not take yet.
+    pub fn paste(&self, text: &str) {
+        if let Some(session) = &self.session {
+            session.paste(text);
+        }
+    }
+
+    /// Send keys to the program as they are.
+    pub fn send_bytes(&self, keys: Vec<u8>) {
+        if let Some(session) = &self.session {
+            session.input(keys);
+        }
+    }
+
     /// Send a key to the program.
     pub fn send_key(&self, key: &'static [u8]) {
         if let Some(session) = &self.session {

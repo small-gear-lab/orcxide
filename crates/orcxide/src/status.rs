@@ -58,6 +58,32 @@ pub fn session_file(file: &Path) -> PathBuf {
     file.with_extension("session")
 }
 
+/// Where the question an agent asks is kept while it waits, beside its status.
+pub fn question_file(file: &Path) -> PathBuf {
+    file.with_extension("ask")
+}
+
+/// Keep the question from what Claude Code gives the hook before `AskUserQuestion`, and say that it waits; no hook of
+/// its own tells that. What a later hook says, `words`, means that it went on.
+pub fn report_question(file: &Path, input: &str, words: Vec<String>) -> io::Result<Vec<String>> {
+    let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    let field = |name| value.get(name).and_then(serde_json::Value::as_str);
+    if field("hook_event_name") == Some("PreToolUse")
+        && field("tool_name") == Some("AskUserQuestion")
+    {
+        let asked = value.get("tool_input").cloned().unwrap_or_default();
+        fs::write(question_file(file), asked.to_string())?;
+        return Ok(vec!["waiting".to_owned()]);
+    }
+    if words.first().is_some_and(|word| word != "waiting") {
+        match fs::remove_file(question_file(file)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(words)
+}
+
 /// Keep the id of the conversation from what an agent gives its hooks as JSON.
 pub fn report_session(file: &Path, input: &str) -> io::Result<()> {
     let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
@@ -248,6 +274,24 @@ mod tests {
         }
         assert!(given[5].starts_with("hooks.PermissionRequest="));
         assert!(given[5].contains("'/opt/o x/orcxide' hook waiting"));
+    }
+
+    #[test]
+    fn a_question_is_kept_until_a_hook_says_that_the_agent_went_on() {
+        let file = std::env::temp_dir().join(format!("orcxide-ask-{}", std::process::id()));
+        let say = |input: &str, word: &str| {
+            report_question(&file, input, vec![word.to_owned()]).expect("write")
+        };
+        let asks = r#"{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{"questions":[]}}"#;
+        assert_eq!(say(asks, "working"), ["waiting"]);
+        assert_eq!(say("{}", "waiting"), ["waiting"]);
+        assert_eq!(
+            fs::read_to_string(question_file(&file)).expect("read"),
+            r#"{"questions":[]}"#
+        );
+        let answered = r#"{"hook_event_name":"PostToolUse","tool_name":"AskUserQuestion"}"#;
+        assert_eq!(say(answered, "working"), ["working"]);
+        assert!(!question_file(&file).exists());
     }
 
     #[test]
