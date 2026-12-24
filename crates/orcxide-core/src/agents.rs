@@ -7,6 +7,10 @@
 
 //! The command line agents that can be started in a terminal.
 
+mod recognize;
+
+pub use recognize::agent_of;
+
 use std::ffi::OsStr;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;

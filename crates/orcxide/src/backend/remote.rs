@@ -167,6 +167,7 @@ impl Client {
                 request,
                 command: options.command,
                 working_directory: options.working_directory,
+                environment: options.environment,
                 beside,
                 size: wire(size),
             },

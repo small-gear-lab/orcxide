@@ -29,6 +29,9 @@ pub struct SavedTab {
     /// The agent of the catalog that runs in the tab.
     #[serde(default)]
     pub agent: Option<String>,
+    /// Where each pane reports, by its session.
+    #[serde(default)]
+    pub pane_status: Vec<(Id, PathBuf)>,
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,

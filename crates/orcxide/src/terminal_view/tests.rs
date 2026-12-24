@@ -28,7 +28,7 @@ fn pane<'a>(
     });
     let options = SpawnOptions {
         command: Some(("sh".to_owned(), vec!["-c".to_owned(), script.to_owned()])),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
         TerminalView::new(

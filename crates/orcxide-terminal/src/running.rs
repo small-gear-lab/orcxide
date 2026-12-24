@@ -52,6 +52,27 @@ pub const fn running(_root: u32) -> Running {
     Running::Unknown
 }
 
+/// The arguments of the program in front on the terminal whose first process is `root`: the one that leads its job.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn foreground(root: u32) -> Option<Vec<String>> {
+    let front = u32::try_from(Process::read(root)?.front).ok()?;
+    let line = std::fs::read(format!("/proc/{front}/cmdline")).ok()?;
+    let words: Vec<String> = line
+        .split(|&b| b == 0)
+        .filter(|word| !word.is_empty())
+        .map(|word| String::from_utf8_lossy(word).into_owned())
+        .collect();
+    (!words.is_empty()).then_some(words)
+}
+
+/// Not told on this platform.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn foreground(_root: u32) -> Option<Vec<String>> {
+    None
+}
+
 struct Process {
     id: u32,
     name: String,

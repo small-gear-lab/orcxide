@@ -91,6 +91,7 @@ impl State {
                 request,
                 command,
                 working_directory,
+                environment,
                 beside,
                 size: wanted,
             } => {
@@ -103,6 +104,7 @@ impl State {
                 let options = SpawnOptions {
                     command,
                     working_directory,
+                    environment,
                 };
                 self.spawn(request, options, size(wanted), client, outbox);
             }

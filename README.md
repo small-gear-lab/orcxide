@@ -119,7 +119,8 @@ command = ["my-agent", "--flag"]
 A tab and its workspace show what the agent does: ○ running, ● working, ? asking, ✓ done, ✗ failed. Every agent
 reports how it ended. The rest is told by hooks: orcxide gives Claude Code and Codex theirs for the run, and adds
 them to the settings of the other agents installed here (and of Claude Code and Codex, for those typed into a shell).
-`status_hooks = false` under `[agents]`, or **Agent status hooks** in the settings, takes them out again.
+`status_hooks = false` under `[agents]`, or **Agent status hooks** in the settings, takes them out again. An agent that is typed into a shell is
+recognised by its process and shown in the same way.
 
 When an agent you are not looking at asks or ends, a notification says so (`notify-send`) and its tab and workspace
 are bold until you look. Clicking the notification shows that tab. The machine does not sleep while an agent works (`systemd-inhibit`). A workspace can be muted

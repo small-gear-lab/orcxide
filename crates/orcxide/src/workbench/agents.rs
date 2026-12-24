@@ -11,12 +11,12 @@ use orcxide_core::{
     AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
 };
 
-use super::Workbench;
 use super::hosts::{hooks, kept_up};
+use super::{Workbench, presence};
 use crate::config::AgentsConfig;
 use crate::launch::{Launch, launches_of, terminal_command};
 use crate::saved::Asleep;
-use crate::status::{Status, limits_file, refused, session_file};
+use crate::status::{FILE_VARIABLE, Status, limits_file, session_file};
 
 /// Every this many seconds the repositories are read again.
 const REREAD: u32 = 5;
@@ -254,13 +254,18 @@ impl Workbench {
             .directory
             .clone()
             .or_else(|| self.workspace().path.clone());
-        let options = terminal_command(
+        let mut options = terminal_command(
             &launch,
             &self.hook_program,
             status.as_deref(),
             directory,
             self.session_roots.as_ref(),
         );
+        // The pane reports where its agent does.
+        if let Some(file) = &status {
+            let file = file.to_string_lossy().into_owned();
+            options.environment.push((FILE_VARIABLE.to_owned(), file));
+        }
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
         // What is not on its command line is entered once it takes input.
@@ -279,6 +284,13 @@ impl Workbench {
 
     /// A file that does not exist yet, for one agent to report in.
     fn new_status_file(&mut self) -> Option<PathBuf> {
+        let file = self.status_path()?;
+        fs::write(&file, "running").ok()?;
+        Some(file)
+    }
+
+    /// Where an agent can report, in a directory of the user alone.
+    pub(super) fn status_path(&mut self) -> Option<PathBuf> {
         let id = self.next_id();
         let directory = self.status_directory.as_ref()?;
         fs::DirBuilder::new()
@@ -287,9 +299,7 @@ impl Workbench {
             .create(directory)
             .ok()?;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
-        let file = directory.join(format!("{}-{}", now.as_nanos(), id));
-        fs::write(&file, "running").ok()?;
-        Some(file)
+        Some(directory.join(format!("{}-{}", now.as_nanos(), id)))
     }
 
     /// Read what the agents say, again and again while the window lives.
@@ -334,29 +344,19 @@ impl Workbench {
                         self.limits.insert(agent.clone(), found);
                     }
                 }
-                let mut found = tab.status_file.as_deref().and_then(Status::read);
-                // Codex does not say when it starts again: what was seen done is only running, so that the next
-                // end of a turn is news.
-                let codex = tab.agent.as_deref().and_then(|a| a.split(':').next()) == Some("codex");
-                if codex
-                    && looking
-                    && at == active
-                    && index == workspace.current
-                    && found == Some(Status::Done)
-                    && let Some(file) = &tab.status_file
-                    && fs::read_to_string(file).is_ok_and(|t| t.trim() == "done")
-                    && fs::write(file, "running").is_ok()
-                {
-                    found = Some(Status::Running);
-                }
-                if found == Some(Status::Waiting)
-                    && let Some(file) = &tab.status_file
-                    && refused(file)
-                    && fs::write(file, "done").is_ok()
-                {
-                    found = Some(Status::Done);
-                }
                 let seen = looking && at == active && index == workspace.current;
+                // The most demanding of its panes speaks for the tab, with the name of the agent typed there.
+                let (mut found, mut typed) = (None, None);
+                for id in tab.layout.panes() {
+                    let Some(pane) = self.panes.get_mut(&id) else {
+                        continue;
+                    };
+                    presence::look(pane, tab, cx);
+                    presence::settle(pane, tab.agent.as_deref(), seen);
+                    if pane.status > found {
+                        (found, typed) = (pane.status, pane.recognised);
+                    }
+                }
                 let resting = tab
                     .status_file
                     .as_deref()
@@ -378,6 +378,7 @@ impl Workbench {
                     let agent = tab
                         .name
                         .clone()
+                        .or_else(|| typed.map(|id| presence::name_of(id).to_owned()))
                         .unwrap_or_else(|| tr("An agent").to_owned());
                     calls.push((tab.id, agent, workspace.path.clone(), status));
                 }

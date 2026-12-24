@@ -296,6 +296,10 @@ impl TerminalView {
     }
 
     /// What closing the terminal would stop.
+    pub fn foreground(&self) -> Option<Vec<String>> {
+        self.session.as_ref().and_then(Session::foreground)
+    }
+
     pub fn running(&self) -> Running {
         // A terminal that could not be started runs nothing.
         self.session

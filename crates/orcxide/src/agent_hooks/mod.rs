@@ -24,6 +24,7 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use orcxide_core::AGENTS;
 use serde_json::{Map, Value, json};
@@ -38,6 +39,7 @@ const SCRIPT_TEXT: &str = include_str!("hook.sh");
 const AMP_PLUGIN: &str = include_str!("amp.ts");
 const PI_EXTENSION: &str = include_str!("pi.ts");
 const HERMES_PLUGIN: &str = include_str!("hermes.py");
+const OPENCODE_PLUGIN: &str = include_str!("opencode.js");
 
 /// The directories the files of the agents are in, and the variables that move them.
 #[derive(Debug, Clone)]
@@ -880,4 +882,48 @@ pub fn install(places: &Places, search: &OsStr, on: bool) -> Vec<String> {
         }
     }
     failed
+}
+
+static ENVIRONMENT: OnceLock<Vec<(String, String)>> = OnceLock::new();
+
+/// Set by the program before it opens its window; nothing is added to a terminal otherwise, as in tests.
+pub fn set_environment(environment: Vec<(String, String)>) {
+    let _ = ENVIRONMENT.set(environment);
+}
+
+/// What [`set_environment`] was given.
+pub fn environment() -> &'static [(String, String)] {
+    ENVIRONMENT.get().map_or(&[], Vec::as_slice)
+}
+
+/// What the terminals are given so that agents that take their plugins from a directory in the environment load
+/// ours, without their own files being changed. A directory that the user named is not replaced.
+pub fn terminal_environment(places: &Places, search: &OsStr) -> Vec<(String, String)> {
+    let mut environment = Vec::new();
+    let here: Vec<&str> = installed(search).collect();
+    let opencode_1 = here.contains(&"opencode")
+        && orcxide_core::find_command("opencode", search)
+            .is_some_and(|program| !crate::opencode::is_2(&program));
+    for (wanted, agent, variable) in [
+        (opencode_1, "opencode", "OPENCODE_CONFIG_DIR"),
+        (
+            here.contains(&"mimo-code"),
+            "mimo-code",
+            "MIMOCODE_CONFIG_DIR",
+        ),
+    ] {
+        if !wanted || places.variables.contains_key(variable) {
+            continue;
+        }
+        let directory = places.own().join(agent);
+        let plugin = OPENCODE_PLUGIN.replace("__AGENT__", agent);
+        match own_file(&directory.join("plugins/orcxide-status.js"), Some(&plugin)) {
+            Ok(()) => environment.push((
+                variable.to_owned(),
+                directory.to_string_lossy().into_owned(),
+            )),
+            Err(error) => eprintln!("orcxide: {error}"),
+        }
+    }
+    environment
 }

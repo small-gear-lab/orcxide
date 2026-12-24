@@ -24,6 +24,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let options = SpawnOptions {
+            environment: Vec::new(),
             command: Some(("sh".to_owned(), vec!["-c".to_owned(), action.run.clone()])),
             working_directory: self.workspace().path.clone(),
         };

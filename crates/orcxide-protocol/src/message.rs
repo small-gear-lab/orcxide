@@ -34,6 +34,9 @@ pub enum ClientMessage {
         request: u64,
         command: Option<(String, Vec<String>)>,
         working_directory: Option<PathBuf>,
+        /// Variables it gets; a daemon from before this leaves them out.
+        #[serde(default)]
+        environment: Vec<(String, String)>,
         /// Start where the process of this session is, when that is known.
         beside: Option<SessionId>,
         size: TerminalSize,

@@ -527,3 +527,12 @@ unfolded; a file of more than 5000 lines has three lines around each change, and
 patches and says how many files it left out. Other than Orca, whose diffs can be edited, these are only read, and there
 is no switch for wrapping long lines.
 
+## Agents typed into a shell (#311)
+
+Every terminal of the window gets a file to report in (`ORCXIDE_STATUS`), so the hooks of an agent reach the tab
+also when it was typed into a shell. Once a second the program that leads the job in front of each such terminal is
+read from `/proc`, and recognised by its command line, as Orca does: by the name of the program, or for `node`,
+`python` and shells by the script they run. A recognised agent gives the tab its name and a status until it leaves
+the foreground. The daemon passes the variables on; one from before this leaves them out, and nothing is heard from
+its terminals until it is restarted. Terminals made with `orcxide terminal create` get no file.
+

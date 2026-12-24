@@ -188,6 +188,7 @@ pub fn terminal_command(
         add_prompt(launch.id, &mut arguments, prompt);
     }
     SpawnOptions {
+        environment: Vec::new(),
         command: Some(("env".to_owned(), arguments)),
         working_directory: directory,
     }

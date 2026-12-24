@@ -98,13 +98,18 @@ fn status_line(theirs: Option<&str>) -> ExitCode {
     }
 }
 
+/// Whether `agent` runs inside of the agent `own` that the terminal was opened for, as a tool of it. A terminal
+/// that was opened for none has the variable empty, or not at all.
+fn inside_another(own: Option<&str>, agent: &str) -> bool {
+    own.is_some_and(|own| !own.is_empty() && own != agent)
+}
+
 /// What the hook that orcxide put into the configuration of an agent runs, with what the agent gave it.
 fn agent_hook(agent: &str, event: &str) -> ExitCode {
     let Some(file) = std::env::var_os(status::FILE_VARIABLE) else {
         return ExitCode::SUCCESS;
     };
-    // In a terminal that was opened for another agent, this one runs inside of it, as a tool.
-    if std::env::var(status::AGENT_VARIABLE).is_ok_and(|own| own != agent) {
+    if inside_another(std::env::var(status::AGENT_VARIABLE).ok().as_deref(), agent) {
         return ExitCode::SUCCESS;
     }
     // jcode gives its hooks no input, but a variable.
@@ -224,6 +229,16 @@ fn hook(words: Vec<String>) -> ExitCode {
     }
 }
 
+/// What terminals are given so that agents which take plugins from the environment load those of orcxide.
+fn plugins_of_terminals(config: &Config) {
+    if config.agents.status_hooks
+        && let Some(places) = agent_hooks::Places::of_user()
+    {
+        let search = std::env::var_os("PATH").unwrap_or_default();
+        agent_hooks::set_environment(agent_hooks::terminal_environment(&places, &search));
+    }
+}
+
 fn main() -> ExitCode {
     if let Some(refused) = refused_profile() {
         return refused;
@@ -248,7 +263,7 @@ fn main() -> ExitCode {
         command: arguments
             .next()
             .map(|program| (program, arguments.collect())),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
 
     let config = Config::load().unwrap_or_else(|error| {
@@ -259,6 +274,8 @@ fn main() -> ExitCode {
     if let Some(failed) = through_the_proxy(&config) {
         return failed;
     }
+
+    plugins_of_terminals(&config);
 
     let backend = Backend::daemon_or_local();
 
@@ -333,5 +350,18 @@ fn window_options() -> WindowOptions {
             ..TitlebarOptions::default()
         }),
         ..WindowOptions::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::inside_another;
+
+    #[test]
+    fn only_the_agent_of_the_terminal_or_one_typed_into_a_shell_reports() {
+        assert!(!inside_another(None, "gemini"));
+        assert!(!inside_another(Some(""), "gemini"));
+        assert!(!inside_another(Some("gemini"), "gemini"));
+        assert!(inside_another(Some("claude"), "gemini"));
     }
 }

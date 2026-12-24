@@ -109,6 +109,7 @@ impl Client {
 
     fn spawn(&mut self, script: &str) -> SessionId {
         self.send(&ClientMessage::Spawn {
+            environment: Vec::new(),
             request: 1,
             command: Some(("sh".to_owned(), vec!["-c".to_owned(), script.to_owned()])),
             working_directory: Some("/".into()),
@@ -211,6 +212,7 @@ fn a_shell_can_start_where_another_one_is_and_can_be_closed() {
     let first = client.spawn("cd /usr; echo there; sleep 30");
     client.output_until("there");
     client.send(&ClientMessage::Spawn {
+        environment: Vec::new(),
         request: 4,
         command: Some(("pwd".to_owned(), Vec::new())),
         working_directory: None,
@@ -265,6 +267,7 @@ fn a_program_that_is_not_there_is_refused_and_nothing_else() {
     let daemon = Daemon::start("none");
     let mut client = daemon.client();
     client.send(&ClientMessage::Spawn {
+        environment: Vec::new(),
         request: 7,
         command: Some(("/no/such/program".to_owned(), Vec::new())),
         working_directory: None,

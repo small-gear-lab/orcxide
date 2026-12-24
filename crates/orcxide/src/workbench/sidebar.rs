@@ -652,6 +652,7 @@ impl Workbench {
         arguments.extend(["orcxide".to_owned(), script.to_owned(), shell.0]);
         arguments.extend(shell.1);
         SpawnOptions {
+            environment: Vec::new(),
             command: Some(("env".to_owned(), arguments)),
             working_directory: Some(path.to_owned()),
         }
@@ -728,6 +729,7 @@ impl Workbench {
         for tab in &hooks.tabs {
             let options = tab.command.as_ref().map_or_else(
                 || SpawnOptions {
+                    environment: Vec::new(),
                     working_directory: Some(path.clone()),
                     ..self.new_shell()
                 },

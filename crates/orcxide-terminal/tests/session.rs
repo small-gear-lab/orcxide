@@ -20,7 +20,7 @@ fn run(script: &str) -> Snapshot {
             "/bin/sh".to_owned(),
             vec!["-c".to_owned(), script.to_owned()],
         )),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
     let (session, events) = Session::spawn(options, SIZE).expect("spawn");
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -88,7 +88,7 @@ fn finished(script: &str) -> Session {
             "/bin/sh".to_owned(),
             vec!["-c".to_owned(), script.to_owned()],
         )),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
     let (session, events) = Session::spawn(options, SIZE).expect("spawn");
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -168,7 +168,7 @@ fn the_output_is_handed_on_as_the_process_wrote_it() {
                 "stty -opost; printf 'a\\033[1mb\\n'".to_owned(),
             ],
         )),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
     let (_session, events) = Session::spawn_with_output(options, SIZE, move |bytes| {
         tap.lock().expect("lock").extend_from_slice(bytes);
@@ -192,7 +192,7 @@ fn an_update_that_is_never_finished_is_shown_after_a_while() {
                 "printf '\\033[?2026hheld'; sleep 30".to_owned(),
             ],
         )),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
     let (session, _events) = Session::spawn(options, SIZE).expect("spawn");
     let deadline = Instant::now() + Duration::from_secs(20);

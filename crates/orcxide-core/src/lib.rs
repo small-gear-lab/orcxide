@@ -26,7 +26,7 @@ mod state;
 mod usage;
 mod worktree;
 
-pub use agents::{AGENTS, Agent, Permissions, find_command};
+pub use agents::{AGENTS, Agent, Permissions, agent_of, find_command};
 pub use ask::{
     Answer, Question, Stroke, claude_strokes, codex_questions_in, codex_strokes, is_answered,
     questions_of,

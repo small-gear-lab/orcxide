@@ -112,6 +112,7 @@ fn create(
         _ => return Err(usage()),
     };
     let options = SpawnOptions {
+        environment: Vec::new(),
         command,
         working_directory: Some(directory),
     };

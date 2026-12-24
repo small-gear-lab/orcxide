@@ -70,6 +70,8 @@ pub struct SpawnOptions {
     /// The program and its arguments; the login shell of the user when there is none.
     pub command: Option<(String, Vec<String>)>,
     pub working_directory: Option<PathBuf>,
+    /// Variables it gets besides those of this process.
+    pub environment: Vec<(String, String)>,
 }
 
 /// What happened in a session.
@@ -228,6 +230,9 @@ fn command(options: SpawnOptions) -> CommandBuilder {
     }
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    for (name, value) in options.environment {
+        command.env(name, value);
+    }
     command
 }
 
@@ -442,6 +447,12 @@ impl Session {
     #[must_use]
     pub fn running(&self) -> Running {
         self.process().map_or(Running::Unknown, running::running)
+    }
+
+    /// The arguments of the program in front, when the process is known.
+    #[must_use]
+    pub fn foreground(&self) -> Option<Vec<String>> {
+        self.process().and_then(running::foreground)
     }
 
     /// Where the program that was started is now, to start another one beside it, and to find the files it names.

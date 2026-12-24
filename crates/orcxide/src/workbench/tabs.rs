@@ -281,6 +281,7 @@ impl Workbench {
             self.refresh_side(window, cx);
         }
         let options = SpawnOptions {
+            environment: Vec::new(),
             working_directory: closed
                 .directory
                 .filter(|directory| directory.is_dir())

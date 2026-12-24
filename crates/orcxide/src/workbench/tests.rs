@@ -28,6 +28,7 @@ fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestCont
         bind_keys(cx);
     });
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -254,6 +255,7 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
     .expect("projects");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -368,6 +370,7 @@ fn the_list_of_workspaces_scrolls_to_the_one_that_is_shown(cx: &mut TestAppConte
         .collect();
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -430,6 +433,7 @@ fn a_dialog_keeps_what_was_typed_when_adding_fails(cx: &mut TestAppContext) {
     .expect("projects");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -514,6 +518,7 @@ fn a_workspace_is_made_of_an_existing_branch_with_a_first_prompt(cx: &mut TestAp
     projects.add(&repository).expect("added");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -577,6 +582,7 @@ fn a_project_is_cloned_from_the_dialog_which_keeps_a_bad_url(cx: &mut TestAppCon
     .expect("projects");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -657,6 +663,7 @@ fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) 
     projects.add(&repository).expect("add");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -751,6 +758,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     }
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -922,6 +930,7 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
 
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1028,6 +1037,7 @@ fn every_failure_of_a_batch_removal_is_still_said_at_its_end(cx: &mut TestAppCon
 
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1065,6 +1075,75 @@ fn every_failure_of_a_batch_removal_is_still_said_at_its_end(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn an_agent_that_is_typed_into_a_shell_is_recognised(cx: &mut TestAppContext) {
+    use crate::status::Status;
+
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-typed-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    // Stands in for Gemini CLI, which says that it works through its hook.
+    std::fs::write(
+        root.join("gemini"),
+        "#!/bin/sh\nread a\necho working > \"$ORCXIDE_STATUS\"\nread b\n",
+    )
+    .expect("write");
+    let options = shell_in_the_root();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.status_directory = Some(root.join("status"));
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_input(&format!("sh {}", root.join("gemini").display()));
+    cx.simulate_keystrokes("enter");
+    let wait = |status: Option<Status>, title: bool, cx: &mut VisualTestContext| {
+        let started = Instant::now();
+        loop {
+            cx.executor().advance_clock(Duration::from_secs(2));
+            cx.run_until_parked();
+            let found = cx.read_entity(&view, |workbench, cx| {
+                let tab = &workbench.workspace().tabs[1];
+                (tab.status, workbench.tab_title(tab, 1, cx) == "Gemini")
+            });
+            if found == (status, title) {
+                break;
+            }
+            assert!(started.elapsed() < Duration::from_secs(10), "{found:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    wait(Some(Status::Running), true, cx);
+    cx.simulate_keystrokes("enter");
+    wait(Some(Status::Working), true, cx);
+    // It leaves, and the pane is a shell again.
+    cx.simulate_keystrokes("enter");
+    wait(None, false, cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn shell_in_the_root() -> SpawnOptions {
+    SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        ..SpawnOptions::default()
+    }
+}
+
+#[gpui_kit::test]
 fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt as _;
 
@@ -1094,10 +1173,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     let script = format!("#!/bin/sh\necho \"$4\" >> '{}'\n", said.display());
     std::fs::write(&notify, script).expect("write");
     std::fs::set_permissions(&notify, std::fs::Permissions::from_mode(0o755)).expect("mode");
-    let options = SpawnOptions {
-        command: Some(("sh".to_owned(), Vec::new())),
-        working_directory: Some("/".into()),
-    };
+    let options = shell_in_the_root();
     let (view, cx) = cx.add_window_view(|window, cx| {
         Workbench::new(
             options,
@@ -1209,6 +1285,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
     .expect("mode");
 
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1282,6 +1359,7 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
     .expect("write");
     std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1349,6 +1427,7 @@ fn what_is_not_installed_is_offered_to_be_installed(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(gpui_kit::init);
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1400,6 +1479,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
         .expect("mode");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1460,6 +1540,7 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
         .expect("mode");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -1586,6 +1667,7 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     std::fs::write(root.join("b"), "added\n").expect("write");
 
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };
@@ -1669,6 +1751,7 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     std::fs::create_dir_all(&root).expect("directory");
     std::fs::write(root.join("a"), "first\nthe needle\n").expect("write");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };
@@ -1763,6 +1846,7 @@ fn a_workspace_is_opened_in_the_chosen_editor(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-outside-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };
@@ -1910,6 +1994,7 @@ fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-settings-view-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };
@@ -1958,8 +2043,9 @@ fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
     });
     let root = std::env::temp_dir().join(format!("orcxide-guide-{}", std::process::id()));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
-        working_directory: None,
+        ..SpawnOptions::default()
     };
     let (view, cx) = cx.add_window_view(|window, cx| {
         Workbench::new(
@@ -2072,6 +2158,7 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
     projects.add(&repository).expect("add");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -2439,6 +2526,7 @@ fn one_folder_dropped_on_the_sidebar_becomes_a_project(cx: &mut TestAppContext) 
     .expect("projects");
     let backend = Backend::Local(Some(Arc::new(projects)));
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -2488,6 +2576,7 @@ fn files_are_made_renamed_copied_and_deleted_with_the_keys_of_the_explorer(
     std::fs::write(root.join("src/a.rs"), "a").expect("write");
     std::fs::write(root.join("z"), "z").expect("write");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };
@@ -2609,6 +2698,7 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
     std::fs::write(root.join("b"), "new\n").expect("write");
     std::fs::write(root.join("untracked"), "new\n").expect("write");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };
@@ -3187,6 +3277,7 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
     // Stands in for a notification that is clicked.
     let clicked = executable("notify", "#!/bin/sh\necho default\n");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -3283,6 +3374,7 @@ fn chatting<'a>(
     std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
         .expect("mode");
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some("/".into()),
     };
@@ -3468,6 +3560,7 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
     .expect("mode");
 
     let options = SpawnOptions {
+        environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
         working_directory: Some(root.clone()),
     };

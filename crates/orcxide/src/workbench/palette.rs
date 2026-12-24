@@ -367,6 +367,7 @@ impl Workbench {
         ];
         arguments.extend(line.map(|line| line.to_string()));
         let options = SpawnOptions {
+            environment: Vec::new(),
             command: Some(("sh".to_owned(), arguments)),
             working_directory: self.workspace().path.clone(),
         };

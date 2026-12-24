@@ -57,6 +57,7 @@ mod page;
 mod palette;
 mod panel;
 mod past;
+mod presence;
 mod question;
 mod removal;
 mod review;
@@ -151,6 +152,11 @@ struct Pane {
     view: Entity<TerminalView>,
     /// The number of its session in the daemon, when it is there.
     session: Option<Id>,
+    /// Where an agent in it reports, and what it said last.
+    status_file: Option<PathBuf>,
+    status: Option<Status>,
+    /// The agent that was typed into its shell and is in front.
+    recognised: Option<&'static str>,
     _events: Subscription,
 }
 
@@ -429,6 +435,9 @@ impl Workbench {
             Pane {
                 view,
                 session,
+                status_file: None,
+                status: None,
+                recognised: None,
                 _events: events,
             },
         );
@@ -450,10 +459,14 @@ impl Workbench {
                 .or_else(|| self.workspace().path.clone())
                 .or_else(|| std::env::current_dir().ok());
         }
-        let (opened, session) = self
-            .backend
-            .spawn(options, beside.and_then(|pane| pane.session));
-        self.add_pane(opened, session, window, cx)
+        let beside = beside.and_then(|pane| pane.session);
+        let status_file = self.report_from(&mut options);
+        let (opened, session) = self.backend.spawn(options, beside);
+        let pane = self.add_pane(opened, session, window, cx);
+        if let Some(added) = self.panes.get_mut(&pane) {
+            added.status_file = status_file;
+        }
+        pane
     }
 
     fn workspace(&self) -> &Workspace {
@@ -605,6 +618,7 @@ impl Workbench {
             .renumbered(&mut |session| panes.get(&session).copied(), &mut || {
                 self.next_id()
             })?;
+        self.restore_reports(saved, &panes, cx);
         let active = panes
             .get(&saved.active)
             .copied()
@@ -650,6 +664,15 @@ impl Workbench {
                             custom_title: tab.custom_title.clone(),
                             status_file: tab.status_file.clone(),
                             agent: tab.agent.clone(),
+                            pane_status: tab
+                                .layout
+                                .panes()
+                                .into_iter()
+                                .filter_map(|pane| {
+                                    let file = self.panes.get(&pane)?.status_file.clone()?;
+                                    Some((session(pane)?, file))
+                                })
+                                .collect(),
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
@@ -694,7 +717,7 @@ impl Workbench {
     fn new_shell(&self) -> SpawnOptions {
         SpawnOptions {
             command: self.shell.clone(),
-            working_directory: None,
+            ..SpawnOptions::default()
         }
     }
 
@@ -702,6 +725,7 @@ impl Workbench {
         tab.custom_title
             .clone()
             .or_else(|| tab.name.clone())
+            .or_else(|| self.recognised_name(tab).map(str::to_owned))
             .or_else(|| {
                 self.panes
                     .get(&tab.active)
@@ -888,10 +912,14 @@ impl Workbench {
         };
         if let Some(pane) = self.panes.remove(&id) {
             pane.view.update(cx, |view, _| view.close());
+            // Its file is of no use any more.
+            if let Some(file) = &pane.status_file {
+                let _ = std::fs::remove_file(file);
+            }
         }
         let workspace = &mut self.workspaces[at];
         let mut tab = workspace.tabs.remove(index);
-        // The file of a tab that goes is of no use any more.
+        // The file of a tab that goes is of no use any more, also that of an agent that is not in its pane.
         if tab.layout.panes().len() == 1
             && let Some(file) = &tab.status_file
         {
@@ -944,11 +972,9 @@ impl Workbench {
     /// An agent whose hooks cannot write here said its state through its terminal.
     fn told(&mut self, pane: Id, state: &str, window: &mut Window, cx: &mut Context<Self>) {
         let file = self
-            .workspaces
-            .iter()
-            .flat_map(|w| &w.tabs)
-            .find(|tab| tab.layout.panes().contains(&pane))
-            .and_then(|tab| tab.status_file.clone());
+            .panes
+            .get(&pane)
+            .and_then(|pane| pane.status_file.clone());
         // A state that is not one is not written.
         if let Some(file) = file
             && crate::status::report(&file, &[state.to_owned()]).is_ok()
