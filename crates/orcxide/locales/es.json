@@ -1303,5 +1303,6 @@
   "Review notes that will be deleted: {}": "Notas de revisión que se eliminarán: {}",
   "Table of Contents": "Tabla de contenidos",
   "No headings": "Sin encabezados",
-  "The source of this part — Esc closes": "Código fuente de esta parte — Esc cierra"
+  "The source of this part — Esc closes": "Código fuente de esta parte — Esc cierra",
+  "Clipboard image is too large": "La imagen del portapapeles es demasiado grande"
 }

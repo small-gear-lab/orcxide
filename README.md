@@ -50,6 +50,11 @@ Files dropped onto a terminal, from a file manager or from the tree of the windo
 among them are pasted, so that an agent attaches them. Pasting a picture saves it in the temporary directory and pastes
 its path. A folder dropped on the sidebar becomes a project.
 
+Where pasted pictures (up to 18 MiB) are kept follows Orca, and orcxide removes none of them, as something sent or
+written may still name it: those of a terminal in the temporary directory, which the system clears; those of a chat in
+`native-chat-pastes` in orcxide's data directory; and those pasted into the source field of a Markdown preview beside the
+document, which links them.
+
 Tabs and panes. The keys are Orca's on Linux; a shortcut wins over the terminal unless Settings, Shortcuts says
 terminal first (then only those for moving between panes and tabs, the workspace board, chat, copy and paste stay):
 

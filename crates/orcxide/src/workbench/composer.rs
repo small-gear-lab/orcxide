@@ -1,9 +1,7 @@
 //! The field of the chat: several lines, names of files, commands and skills to complete, and files to attach.
 
-use std::fs;
-use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -20,6 +18,7 @@ use orcxide_core::{
 
 use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
+use crate::pictures;
 
 /// How many names are offered at once.
 const OFFERED: usize = 8;
@@ -307,32 +306,17 @@ impl Workbench {
     }
 
     /// Keep a pasted picture in a file of its own, which the agent can read.
-    fn keep_image(&mut self, image: &Image) -> Option<PathBuf> {
-        let directory = self
-            .status_directory
-            .as_ref()?
-            .parent()?
-            .join("attachments");
-        let extension = match image.format {
-            ImageFormat::Jpeg => "jpg",
-            ImageFormat::Gif => "gif",
-            ImageFormat::Webp => "webp",
-            ImageFormat::Bmp => "bmp",
-            ImageFormat::Svg => "svg",
-            ImageFormat::Tiff => "tiff",
-            _ => "png",
-        };
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
-        let file = directory.join(format!("{}.{extension}", now.as_nanos()));
-        let written = fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&directory)
-            .and_then(|()| fs::write(&file, &image.bytes));
-        match written {
-            Ok(()) => Some(file),
+    fn keep_image(&mut self, image: &Image, cx: &App) -> Option<PathBuf> {
+        // Without a place for the data of the user, it goes with what else is kept while the computer runs.
+        let directory = pictures::chat_folder(cx).or_else(|| {
+            let status = self.status_directory.as_ref()?;
+            Some(status.parent()?.join("attachments"))
+        })?;
+        match pictures::save(&directory, image, true) {
+            Ok(file) => Some(file),
             Err(error) => {
-                self.sidebar.report(format!("{}: {error}", file.display()));
+                self.sidebar
+                    .report(format!("{}: {error}", directory.display()));
                 None
             }
         }
@@ -347,7 +331,7 @@ impl Workbench {
         let mut paths = Vec::new();
         for entry in item.entries() {
             match entry {
-                ClipboardEntry::Image(image) => paths.extend(self.keep_image(image)),
+                ClipboardEntry::Image(image) => paths.extend(self.keep_image(image, cx)),
                 ClipboardEntry::ExternalPaths(copied) => {
                     paths.extend_from_slice(copied.paths());
                 }

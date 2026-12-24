@@ -1303,5 +1303,6 @@
   "Review notes that will be deleted: {}": "Silinecek inceleme notları: {}",
   "Table of Contents": "İçindekiler",
   "No headings": "Başlık yok",
-  "The source of this part — Esc closes": "Bu bölümün kaynağı — Esc kapatır"
+  "The source of this part — Esc closes": "Bu bölümün kaynağı — Esc kapatır",
+  "Clipboard image is too large": "Panodaki görüntü çok büyük"
 }

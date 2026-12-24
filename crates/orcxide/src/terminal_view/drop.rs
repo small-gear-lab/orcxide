@@ -10,19 +10,15 @@
 //! What a terminal is given that is not text: files that are dropped onto it, and pictures of the clipboard.
 
 use std::fmt::Write as _;
-use std::fs;
-use std::io::{self, Write as _};
 use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
 use super::TerminalView;
 use crate::i18n::trf;
+use crate::pictures;
 
 /// A file of the explorer while it is dragged.
 #[derive(Clone)]
@@ -108,38 +104,6 @@ fn pasted_picture(path: &Path) -> Option<String> {
     Some(escaped)
 }
 
-/// Save a picture of the clipboard in a new file that only its owner reads.
-fn save(picture: &Image) -> io::Result<PathBuf> {
-    static SAVED: AtomicU32 = AtomicU32::new(0);
-    let extension = match picture.format {
-        ImageFormat::Png => "png",
-        ImageFormat::Jpeg => "jpg",
-        ImageFormat::Webp => "webp",
-        ImageFormat::Gif => "gif",
-        ImageFormat::Svg => "svg",
-        ImageFormat::Bmp => "bmp",
-        ImageFormat::Tiff => "tiff",
-        ImageFormat::Ico => "ico",
-        ImageFormat::Pnm => "pnm",
-    };
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis());
-    let name = format!(
-        "orcxide-paste-{now}-{}-{}.{extension}",
-        std::process::id(),
-        SAVED.fetch_add(1, Ordering::Relaxed)
-    );
-    let path = std::env::temp_dir().join(name);
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path)?
-        .write_all(&picture.bytes)?;
-    Ok(path)
-}
-
 impl TerminalView {
     /// Type the paths of files that were dropped, each followed by a space. A picture is pasted instead, as a program
     /// that reads a prompt attaches it then.
@@ -171,7 +135,7 @@ impl TerminalView {
     /// Save the picture and paste where it is.
     pub(super) fn paste_picture(&mut self, picture: &Image, cx: &mut Context<Self>) {
         let Some(session) = &self.session else { return };
-        match save(picture) {
+        match pictures::save(&std::env::temp_dir(), picture, true) {
             Ok(path) => session.paste(&path.to_string_lossy()),
             Err(error) => {
                 self.error = Some(trf("Not saved: {}", &[&error.to_string()]).into());

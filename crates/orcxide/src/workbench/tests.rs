@@ -3764,6 +3764,10 @@ fn a_message_has_several_lines_completed_names_and_attachments(cx: &mut TestAppC
 
     // A pasted picture is kept in a file and attached; a file is named in the message.
     let picture = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, b"png".to_vec());
+    // With a place for the data of the user, chat pictures stay there over restarts, as those of Orca.
+    cx.update(|_, cx| {
+        crate::pictures::keep_chat_pictures_beside(&root.join("data/projects.json"), cx);
+    });
     let kept = view.update(cx, |workbench, cx| {
         let item = gpui_kit::ClipboardItem::new_image(&picture);
         assert!(workbench.paste_attachments(&item, cx));
@@ -3779,6 +3783,10 @@ fn a_message_has_several_lines_completed_names_and_attachments(cx: &mut TestAppC
             .clone()
     });
     assert_eq!(std::fs::read(&kept[0]).expect("read"), b"png");
+    assert_eq!(
+        kept[0].parent(),
+        Some(root.join("data/native-chat-pastes").as_path())
+    );
     cx.simulate_keystrokes("enter");
     assert_eq!(chat_typed(&view, cx), "");
     after_waits(&view, cx, |workbench, cx| {
@@ -6016,6 +6024,12 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Other words.");
     cx.run_until_parked();
+    // A pasted picture is saved beside the document and linked at the cursor.
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(
+        &gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, b"png".to_vec()),
+    ));
+    cx.simulate_keystrokes("ctrl-v");
+    cx.run_until_parked();
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.debug_bounds("block-field").is_none());
@@ -6024,9 +6038,16 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     assert_eq!(on_disk(), "Words here.\n\n- [ ] a task\n\nLast.\n");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
-    assert_eq!(on_disk(), "Other words.\n\n- [ ] a task\n\nLast.\n");
+    let saved = std::fs::read_dir(&root)
+        .expect("directory")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .find(|name| name.starts_with("orcxide-paste-"))
+        .expect("the picture");
+    assert_eq!(std::fs::read(root.join(&saved)).expect("read"), b"png");
+    let words = format!("Other words.![]({saved})");
+    assert_eq!(on_disk(), format!("{words}\n\n- [ ] a task\n\nLast.\n"));
 
-    let marker = "Other words.\n\n- ".len();
+    let marker = format!("{words}\n\n- ").len();
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.toggle_shown_task(marker..marker + 3, true, window, cx);
@@ -6034,6 +6055,6 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
     });
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
-    assert_eq!(on_disk(), "Other words.\n\n- [x] a task\n\nLast.\n");
+    assert_eq!(on_disk(), format!("{words}\n\n- [x] a task\n\nLast.\n"));
     let _ = std::fs::remove_dir_all(&root);
 }

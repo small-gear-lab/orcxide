@@ -1201,3 +1201,19 @@ is written over. Check boxes of task lists are ticked in the preview, as in Orca
 
 Missing, against Orca's rich editor: typing into the rendered text, its toolbar and slash menu, editing of table cells
 in place, and review notes on a Markdown preview.
+
+## Pasted pictures (#400)
+
+As in Orca, the place of a pasted picture depends on what it was pasted into, and nothing removes it:
+
+| Pasted into | Saved in | Removed |
+|---|---|---|
+| a terminal | the temporary directory, read by its owner only | never by orcxide; the system clears that directory |
+| a chat | `native-chat-pastes` beside `projects.json`, so that it is there after a restart | never: a message that was sent may name it |
+| the source field of a Markdown preview | beside the document, never over another file | never: the document links it |
+
+Orca removes only the attachments of its structured agent sessions, which orcxide does not have. A picture over 18 MiB
+is refused, as in Orca.
+
+Missing: pasting a picture into the source view of a Markdown file (Orca does so only in its rich editor), and a draft
+of a chat that is kept over a restart with its attachments.

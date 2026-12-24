@@ -1303,5 +1303,6 @@
   "Review notes that will be deleted: {}": "삭제될 리뷰 메모: {}",
   "Table of Contents": "목차",
   "No headings": "제목 없음",
-  "The source of this part — Esc closes": "이 부분의 원문 — Esc로 닫기"
+  "The source of this part — Esc closes": "이 부분의 원문 — Esc로 닫기",
+  "Clipboard image is too large": "클립보드 이미지가 너무 큽니다"
 }

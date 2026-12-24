@@ -11,6 +11,7 @@ use super::super::Workbench;
 use super::{Content, reading};
 use crate::i18n::tr;
 use crate::layout::Id;
+use crate::pictures;
 
 /// The block whose source is being edited.
 pub(super) struct Editing {
@@ -148,6 +149,44 @@ impl Workbench {
         }
     }
 
+    /// Save a pasted picture beside the document and link it where the cursor is; false when the clipboard holds none,
+    /// so that its text is pasted.
+    pub(in super::super) fn paste_into_block(
+        &mut self,
+        id: Id,
+        item: &ClipboardItem,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(picture) = item.entries().iter().find_map(|entry| match entry {
+            ClipboardEntry::Image(picture) => Some(picture),
+            _ => None,
+        }) else {
+            return false;
+        };
+        let file = self.files.iter().find(|file| file.id == id);
+        let Some((directory, input)) = file.and_then(|file| {
+            let editing = file.reading.as_ref()?.editing.as_ref()?;
+            Some((file.path.parent()?.to_path_buf(), editing.input.clone()))
+        }) else {
+            return false;
+        };
+        match pictures::save(&directory, picture, false) {
+            Ok(saved) => {
+                if let Some(name) = saved.file_name() {
+                    let link = format!("![]({})", name.to_string_lossy());
+                    input.update(cx, |input, cx| input.replace(link, window, cx));
+                }
+            }
+            Err(error) => {
+                self.sidebar
+                    .report(format!("{}: {error}", directory.display()));
+                cx.notify();
+            }
+        }
+        true
+    }
+
     pub(super) fn close_block(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
         let file = self.files.iter_mut().find(|file| file.id == id);
         if let Some(reading) = file.and_then(|file| file.reading.as_mut()) {
@@ -196,7 +235,13 @@ impl Workbench {
                     .text_color(cx.theme().muted_foreground)
                     .child(tr("The source of this part — Esc closes")),
             )
-            .child(Textarea::new(&editing.input))
+            .child(Textarea::new(&editing.input).on_paste({
+                let this = cx.weak_entity();
+                move |item, window, cx| {
+                    this.update(cx, |this, cx| this.paste_into_block(id, item, window, cx))
+                        .unwrap_or(false)
+                }
+            }))
     }
 }
 

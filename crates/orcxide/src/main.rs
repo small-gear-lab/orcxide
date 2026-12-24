@@ -19,6 +19,7 @@ mod look;
 mod mcp;
 mod opencode;
 mod pages;
+mod pictures;
 mod plugins;
 mod remotes;
 mod requests;
@@ -346,8 +347,12 @@ fn apply(
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
     workbench.set_quick_commands(config.quick_commands);
+    let places = Places::of_user();
+    if let Some(places) = &places {
+        pictures::keep_chat_pictures_beside(&places.registry, cx);
+    }
     workbench.set_review_notes(
-        Places::of_user().map(|places| ReviewNotes::beside(&places.registry)),
+        places.map(|places| ReviewNotes::beside(&places.registry)),
         cx,
     );
     workbench.set_bots_enabled(config.bots.enabled);
