@@ -1258,5 +1258,20 @@
   "Delete…": "Supprimer…",
   "Removes the link. The skill itself stays at {}.": "Supprime le lien. Le skill reste dans {}.",
   "Removes the folder and its {} files for good.": "Supprime définitivement le dossier et ses {} fichiers.",
-  "This skill changed since the list was loaded — refresh and try again": "Ce skill a changé depuis le chargement de la liste : actualisez et réessayez"
+  "This skill changed since the list was loaded — refresh and try again": "Ce skill a changé depuis le chargement de la liste : actualisez et réessayez",
+  "MCP Servers": "Serveurs MCP",
+  "Your MCP servers": "Vos serveurs MCP",
+  "No MCP servers": "Aucun serveur MCP",
+  "In your agents": "Dans vos agents",
+  "Add a server": "Ajouter un serveur",
+  "Remove server": "Retirer le serveur",
+  "New sessions won’t have it.": "Les nouvelles sessions ne l’auront pas.",
+  "All workspaces": "Tous les espaces de travail",
+  "Only {}": "Uniquement {}",
+  "Copy to orcxide": "Copier dans orcxide",
+  "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.": "Collez une URL de serveur, une commande de démarrage ou une configuration. Les clés et connexions enregistrées ne sont pas copiées.",
+  "Server URL, start command or config": "URL du serveur, commande de démarrage ou configuration",
+  "Paste one server, with a command or a URL": "Collez un seul serveur, avec une commande ou une URL",
+  "Check for unclosed quotes or unsupported shell operators.": "Vérifiez les guillemets non fermés ou les opérateurs shell non pris en charge.",
+  "A server named {} already exists. Choose another name.": "Un serveur nommé {} existe déjà. Choisissez un autre nom."
 }

@@ -1258,5 +1258,20 @@
   "Delete…": "Sil…",
   "Removes the link. The skill itself stays at {}.": "Bağlantıyı kaldırır. Becerinin kendisi {} konumunda kalır.",
   "Removes the folder and its {} files for good.": "Klasörü ve içindeki {} dosyayı kalıcı olarak siler.",
-  "This skill changed since the list was loaded — refresh and try again": "Bu beceri liste yüklendikten sonra değişti — yenileyip yeniden deneyin"
+  "This skill changed since the list was loaded — refresh and try again": "Bu beceri liste yüklendikten sonra değişti — yenileyip yeniden deneyin",
+  "MCP Servers": "MCP sunucuları",
+  "Your MCP servers": "MCP sunucularınız",
+  "No MCP servers": "MCP sunucusu yok",
+  "In your agents": "Ajanlarınızda",
+  "Add a server": "Sunucu ekle",
+  "Remove server": "Sunucuyu kaldır",
+  "New sessions won’t have it.": "Yeni oturumlarda bulunmayacak.",
+  "All workspaces": "Tüm çalışma alanları",
+  "Only {}": "Yalnızca {}",
+  "Copy to orcxide": "orcxide'e kopyala",
+  "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.": "Sunucu URL'si, başlatma komutu veya yapılandırma yapıştırın. Kayıtlı anahtarlar ve oturumlar kopyalanmaz.",
+  "Server URL, start command or config": "Sunucu URL'si, başlatma komutu veya yapılandırma",
+  "Paste one server, with a command or a URL": "Komutu veya URL'si olan tek bir sunucu yapıştırın",
+  "Check for unclosed quotes or unsupported shell operators.": "Kapatılmamış tırnakları veya desteklenmeyen kabuk işleçlerini kontrol edin.",
+  "A server named {} already exists. Choose another name.": "{} adlı bir sunucu zaten var. Başka bir ad seçin."
 }

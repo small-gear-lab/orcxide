@@ -57,12 +57,13 @@ pub(super) enum Section {
     Usage,
     QuickCommands,
     Projects,
+    McpServers,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
@@ -71,6 +72,7 @@ impl Section {
         Self::Usage,
         Self::QuickCommands,
         Self::Projects,
+        Self::McpServers,
         Self::Values,
     ];
 
@@ -84,6 +86,7 @@ impl Section {
             Self::Usage => "Stats & Usage",
             Self::QuickCommands => "Quick Commands",
             Self::Projects => "Projects",
+            Self::McpServers => "MCP Servers",
             Self::Values => "All values",
         }
     }
@@ -92,7 +95,7 @@ impl Section {
     const fn draws_itself(self) -> bool {
         matches!(
             self,
-            Self::Shortcuts | Self::Usage | Self::QuickCommands | Self::Projects
+            Self::Shortcuts | Self::Usage | Self::QuickCommands | Self::Projects | Self::McpServers
         )
     }
 
@@ -106,6 +109,7 @@ impl Section {
             Self::Usage => IconName::ChartColumn,
             Self::QuickCommands => IconName::Zap,
             Self::Projects => IconName::Folder,
+            Self::McpServers => IconName::Plug,
             Self::Values => IconName::List,
         }
     }
@@ -397,6 +401,7 @@ pub(super) struct Settings {
     said: Option<SharedString>,
     section: Section,
     shortcuts: shortcuts::Editing,
+    pub(super) mcp: super::mcp_servers::Servers,
 }
 
 /// Whether the file of an administrator fixes `key`.
@@ -523,6 +528,9 @@ impl Workbench {
         self.settings.colors = colors::Colors::opened(crate::terminal_view::scheme(cx));
         self.settings.shortcuts.stop();
         if self.overlay == Some(Overlay::Settings) {
+            if self.settings.section == Section::McpServers {
+                self.read_mcp();
+            }
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -779,6 +787,9 @@ impl Workbench {
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings.section = section;
+                    if section == Section::McpServers {
+                        this.read_mcp();
+                    }
                     this.settings.shortcuts.stop();
                     if section == Section::Usage {
                         this.refresh_stats(cx);
@@ -897,6 +908,7 @@ impl Workbench {
             Section::Usage => Some(self.stats_view(cx)),
             Section::QuickCommands => self.quick_card(sought, cx),
             Section::Projects => self.project_cards(sought, cx),
+            Section::McpServers => self.mcp_card(sought, cx),
             _ => {
                 let priority = self.priority_row(files, config, sought, cx);
                 self.shortcut_list(files, config, sought, priority, cx)

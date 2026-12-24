@@ -5755,3 +5755,55 @@ fn the_settings_of_a_project_are_saved_and_its_removal_names_them(cx: &mut TestA
     assert!(folder.is_dir());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-mcpview-{}", std::process::id()));
+    std::fs::create_dir_all(root.join(".codex")).expect("directory");
+    let theirs = "[mcp_servers.theirs]\ncommand = \"run\"\n";
+    std::fs::write(root.join(".codex/config.toml"), theirs).expect("write");
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.session_roots.as_mut().expect("roots").codex = root.join(".codex");
+            workbench.read_mcp();
+            assert!(
+                workbench
+                    .settings
+                    .mcp
+                    .found
+                    .iter()
+                    .any(|f| f.server.name == "theirs")
+            );
+            workbench.open_mcp_form(window, cx);
+            let form = workbench.settings.mcp.form.as_ref().expect("the dialog");
+            let (name, pasted) = (form.name.clone(), form.pasted.clone());
+            name.update(cx, |input, cx| input.set_value("mine", window, cx));
+            pasted.update(cx, |input, cx| input.set_value("npx server", window, cx));
+            workbench.save_mcp_form(window, cx);
+            assert!(workbench.settings.mcp.form.is_none());
+            assert_eq!(workbench.agents.mcp_servers[0].name, "mine");
+            workbench.ask_to_remove_server("mine".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(written.contains("name = \"mine\""), "{written}");
+    click_selector("confirm-remove-server", cx);
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(!written.contains("mine"), "{written}");
+    // The file of the agent is as it was.
+    let kept = std::fs::read_to_string(root.join(".codex/config.toml")).expect("read");
+    assert_eq!(kept, theirs);
+    let _ = std::fs::remove_dir_all(&root);
+}

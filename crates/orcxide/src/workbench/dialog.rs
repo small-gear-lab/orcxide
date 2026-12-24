@@ -120,6 +120,9 @@ impl Workbench {
         if let Some((title, content)) = self.question(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some((title, content)) = self.mcp_form_view(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some((title, content)) = self.quick_form_view(cx) {
             return Some(modal(title, content, cx));
         }

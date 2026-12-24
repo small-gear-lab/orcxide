@@ -1257,5 +1257,20 @@
   "Delete…": "削除…",
   "Removes the link. The skill itself stays at {}.": "リンクを削除します。スキル本体は {} に残ります。",
   "Removes the folder and its {} files for good.": "フォルダーと中の {} 個のファイルを完全に削除します。",
-  "This skill changed since the list was loaded — refresh and try again": "一覧の読み込み後にこのスキルが変わりました。更新してやり直してください"
+  "This skill changed since the list was loaded — refresh and try again": "一覧の読み込み後にこのスキルが変わりました。更新してやり直してください",
+  "MCP Servers": "MCP サーバー",
+  "Your MCP servers": "自分の MCP サーバー",
+  "No MCP servers": "MCP サーバーはありません",
+  "In your agents": "エージェント内の設定",
+  "Add a server": "サーバーを追加",
+  "Remove server": "サーバーを削除",
+  "New sessions won’t have it.": "新しいセッションでは使えなくなります。",
+  "All workspaces": "すべてのワークスペース",
+  "Only {}": "{} のみ",
+  "Copy to orcxide": "orcxide にコピー",
+  "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.": "サーバー URL、起動コマンド、または設定を貼り付けます。保存されたキーやサインイン情報はコピーしません。",
+  "Server URL, start command or config": "サーバー URL、起動コマンド、または設定",
+  "Paste one server, with a command or a URL": "コマンドか URL を持つサーバーを 1 つ貼り付けてください",
+  "Check for unclosed quotes or unsupported shell operators.": "閉じていない引用符や、使えないシェル演算子がないか確認してください。",
+  "A server named {} already exists. Choose another name.": "{} という名前のサーバーは既にあります。別の名前にしてください。"
 }

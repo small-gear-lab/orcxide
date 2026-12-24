@@ -1258,5 +1258,20 @@
   "Delete…": "Удалить…",
   "Removes the link. The skill itself stays at {}.": "Удаляет ссылку. Сам навык остаётся в {}.",
   "Removes the folder and its {} files for good.": "Безвозвратно удаляет папку и файлы в ней: {}.",
-  "This skill changed since the list was loaded — refresh and try again": "Навык изменился после загрузки списка: обновите и повторите"
+  "This skill changed since the list was loaded — refresh and try again": "Навык изменился после загрузки списка: обновите и повторите",
+  "MCP Servers": "Серверы MCP",
+  "Your MCP servers": "Ваши серверы MCP",
+  "No MCP servers": "Нет серверов MCP",
+  "In your agents": "В ваших агентах",
+  "Add a server": "Добавить сервер",
+  "Remove server": "Удалить сервер",
+  "New sessions won’t have it.": "В новых сессиях его не будет.",
+  "All workspaces": "Все рабочие пространства",
+  "Only {}": "Только {}",
+  "Copy to orcxide": "Копировать в orcxide",
+  "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.": "Вставьте URL сервера, команду запуска или конфигурацию. Сохранённые ключи и входы не копируются.",
+  "Server URL, start command or config": "URL сервера, команда запуска или конфигурация",
+  "Paste one server, with a command or a URL": "Вставьте один сервер с командой или URL",
+  "Check for unclosed quotes or unsupported shell operators.": "Проверьте незакрытые кавычки и неподдерживаемые операторы оболочки.",
+  "A server named {} already exists. Choose another name.": "Сервер с именем {} уже есть. Выберите другое имя."
 }

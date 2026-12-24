@@ -1258,5 +1258,20 @@
   "Delete…": "삭제…",
   "Removes the link. The skill itself stays at {}.": "링크를 제거합니다. 스킬 자체는 {}에 남습니다.",
   "Removes the folder and its {} files for good.": "폴더와 그 안의 파일 {}개를 영구 삭제합니다.",
-  "This skill changed since the list was loaded — refresh and try again": "목록을 불러온 뒤 이 스킬이 변경되었습니다. 새로 고치고 다시 시도하세요"
+  "This skill changed since the list was loaded — refresh and try again": "목록을 불러온 뒤 이 스킬이 변경되었습니다. 새로 고치고 다시 시도하세요",
+  "MCP Servers": "MCP 서버",
+  "Your MCP servers": "내 MCP 서버",
+  "No MCP servers": "MCP 서버 없음",
+  "In your agents": "에이전트 설정에 있음",
+  "Add a server": "서버 추가",
+  "Remove server": "서버 제거",
+  "New sessions won’t have it.": "새 세션에는 제공되지 않습니다.",
+  "All workspaces": "모든 작업 공간",
+  "Only {}": "{}만",
+  "Copy to orcxide": "orcxide로 복사",
+  "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.": "서버 URL, 시작 명령 또는 설정을 붙여넣으세요. 저장된 키와 로그인 정보는 복사되지 않습니다.",
+  "Server URL, start command or config": "서버 URL, 시작 명령 또는 설정",
+  "Paste one server, with a command or a URL": "명령이나 URL이 있는 서버 하나를 붙여넣으세요",
+  "Check for unclosed quotes or unsupported shell operators.": "닫히지 않은 따옴표나 지원하지 않는 셸 연산자가 있는지 확인하세요.",
+  "A server named {} already exists. Choose another name.": "{}(이)라는 서버가 이미 있습니다. 다른 이름을 선택하세요."
 }

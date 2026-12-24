@@ -1,0 +1,611 @@
+// The list, the choice of agents and workspaces, adding and removing, and their words follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/settings/mcp-servers/McpServersPane.tsx
+//   src/renderer/src/components/settings/mcp-servers/McpServerRows.tsx
+//   src/renderer/src/components/settings/mcp-servers/McpServerPage.tsx
+//   src/renderer/src/components/settings/mcp-servers/McpServerAgentsGroup.tsx
+//   src/renderer/src/components/settings/mcp-servers/McpServerWorkspacesGroup.tsx
+//   src/renderer/src/components/settings/mcp-servers/McpCustomServerStep.tsx
+//   src/renderer/src/components/settings/mcp-servers/mcp-server-words.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The MCP servers in the settings: those orcxide hands to the agents it starts, and those the agents have
+//! configured, which are only read.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
+
+use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
+use super::dialog::button;
+use super::settings::{managed, read_document, save_document};
+use crate::config::Config;
+use crate::i18n::{tr, trf};
+use crate::mcp::{self, Found, McpServer};
+
+const KEY: &str = "agents.mcp_servers";
+/// The agents that can be handed servers.
+const AGENTS: [&str; 2] = ["claude", "codex"];
+
+#[derive(Default)]
+pub(super) struct Servers {
+    /// What the agents have configured, as it was last read.
+    pub(super) found: Vec<Found>,
+    pub(super) form: Option<Form>,
+    /// The one whose agents and workspaces are shown.
+    opened: Option<String>,
+    said: Option<SharedString>,
+}
+
+/// The dialog that adds a server.
+pub(super) struct Form {
+    pub(super) name: Entity<InputState>,
+    pub(super) pasted: Entity<TextareaState>,
+}
+
+fn list_of(document: &mut DocumentMut) -> Result<&mut ArrayOfTables, String> {
+    let agents = document.entry("agents").or_insert_with(|| {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        Item::Table(table)
+    });
+    agents
+        .as_table_mut()
+        .ok_or_else(|| trf("{} is not a table", &["agents"]))?
+        .entry("mcp_servers")
+        .or_insert_with(|| Item::ArrayOfTables(ArrayOfTables::new()))
+        .as_array_of_tables_mut()
+        .ok_or_else(|| trf("{} is not a table", &[KEY]))
+}
+
+fn texts<'a>(values: impl IntoIterator<Item = &'a str>) -> Array {
+    values.into_iter().collect()
+}
+
+/// The keys of `server` in `table`; what is not set is left out.
+fn fill(table: &mut Table, server: &McpServer) {
+    let mut put = |key: &str, new: Option<Item>| match new {
+        Some(new) => {
+            table.insert(key, new);
+        }
+        None => {
+            table.remove(key);
+        }
+    };
+    let list = |values: &[String]| {
+        (!values.is_empty()).then(|| value(texts(values.iter().map(String::as_str))))
+    };
+    put("name", Some(value(&server.name)));
+    put("command", server.command.as_ref().map(value));
+    put("args", list(&server.args));
+    put("url", server.url.as_ref().map(value));
+    put("env_vars", list(&server.env_vars));
+    put("agents", list(&server.agents));
+    let directories = server.directories.iter().map(|d| d.to_string_lossy());
+    let directories: Vec<String> = directories.map(Into::into).collect();
+    put("directories", list(&directories));
+}
+
+/// Give the server `name` what `new` says, or add it; without `new`, take it out. The rest of the file stays.
+fn store(file: &Path, name: &str, new: Option<&McpServer>) -> Result<(), String> {
+    let mut document = read_document(file)?;
+    let list = list_of(&mut document)?;
+    let at = list
+        .iter()
+        .position(|t| t.get("name").and_then(Item::as_str) == Some(name));
+    match (at, new) {
+        (Some(at), Some(new)) => {
+            if let Some(table) = list.get_mut(at) {
+                fill(table, new);
+            }
+        }
+        (Some(at), None) => {
+            list.remove(at);
+        }
+        (None, Some(new)) => {
+            let mut table = Table::new();
+            fill(&mut table, new);
+            list.push(table);
+        }
+        (None, None) => {}
+    }
+    save_document(file, &document)
+}
+
+/// Who gets it, in words.
+fn whose(chosen: &[String], all: &'static str) -> String {
+    if chosen.is_empty() {
+        tr(all).to_owned()
+    } else {
+        trf("Only {}", &[&chosen.join(", ")])
+    }
+}
+
+/// `all` with `one` taken out or put in; empty when that is every one of them. The last one stays.
+fn toggled<T: Clone + PartialEq>(chosen: &[T], all: &[T], one: &T) -> Vec<T> {
+    let has = |value: &T| chosen.is_empty() || chosen.contains(value);
+    let next: Vec<T> = all
+        .iter()
+        .filter(|value| {
+            if *value == one {
+                !has(value)
+            } else {
+                has(value)
+            }
+        })
+        .cloned()
+        .collect();
+    if next.is_empty() {
+        chosen.to_vec()
+    } else if next.len() == all.len() {
+        Vec::new()
+    } else {
+        next
+    }
+}
+
+/// Where it is reached, without what can hold a secret.
+fn reached(server: &McpServer) -> String {
+    server.url.as_deref().map_or_else(
+        || server.command.clone().unwrap_or_default(),
+        mcp::without_secrets,
+    )
+}
+
+fn chip(id: &'static str, at: usize, said: String, on: bool, cx: &App) -> Stateful<Div> {
+    div()
+        .id((id, at))
+        .debug_selector(move || format!("{id}-{at}"))
+        .px_2()
+        .py_0p5()
+        .rounded_md()
+        .border_1()
+        .border_color(cx.theme().border)
+        .cursor_pointer()
+        .when(on, |chip| {
+            chip.bg(cx.theme().secondary)
+                .font_weight(FontWeight::MEDIUM)
+        })
+        .child(said)
+}
+
+fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
+    div()
+        .id((id, at))
+        .debug_selector(move || format!("{id}-{at}"))
+        .px_1()
+        .cursor_pointer()
+        .child(tr(said))
+}
+
+impl Workbench {
+    /// Read what the agents have configured, for the workspace that is shown.
+    pub(super) fn read_mcp(&mut self) {
+        let Some(roots) = &self.session_roots else {
+            return;
+        };
+        // With a configuration directory of its own, Claude Code keeps the file in it.
+        let claude_file = if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
+            roots.claude.join(".claude.json")
+        } else {
+            roots.claude.with_file_name(".claude.json")
+        };
+        let directory = self.workspace().path.clone().unwrap_or_default();
+        self.settings.mcp.found = mcp::configured(roots, &claude_file, &directory);
+    }
+
+    /// Change one server in the file and in what is started from now on. Says whether it is done.
+    fn put_server(&mut self, name: &str, new: Option<&McpServer>, cx: &mut Context<Self>) -> bool {
+        cx.notify();
+        let Some(files) = self.settings_files() else {
+            return false;
+        };
+        let done = if managed(&files.managed, KEY) {
+            Err(tr("Fixed by the administrator").to_owned())
+        } else {
+            store(&files.user, name, new)
+                .and_then(|()| Config::load_from(Some(&files.user), &files.managed))
+        };
+        match done {
+            Ok(config) => {
+                self.agents.mcp_servers = config.agents.mcp_servers;
+                self.settings.mcp.said = None;
+                true
+            }
+            Err(error) => {
+                self.settings.mcp.said = Some(error.into());
+                false
+            }
+        }
+    }
+
+    /// Add one, under a name that is not taken.
+    fn add_server(&mut self, server: &McpServer, cx: &mut Context<Self>) -> bool {
+        let taken = self
+            .agents
+            .mcp_servers
+            .iter()
+            .any(|s| s.name == server.name);
+        let wrong = if taken {
+            Some(trf(
+                "A server named {} already exists. Choose another name.",
+                &[&server.name],
+            ))
+        } else {
+            server.check().err()
+        };
+        if let Some(wrong) = wrong {
+            self.settings.mcp.said = Some(wrong.into());
+            cx.notify();
+            return false;
+        }
+        self.put_server(&server.name, Some(server), cx)
+    }
+
+    pub(super) fn open_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = cx.new(|cx| InputState::new(window, cx));
+        let pasted = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
+        self.settings.mcp.said = None;
+        self.settings.mcp.form = Some(Form { name, pasted });
+        self.focus_mcp_form(window, cx);
+        cx.notify();
+    }
+
+    /// Give the keys to the dialog, when it is open.
+    pub(super) fn focus_mcp_form(&self, window: &mut Window, cx: &mut App) -> bool {
+        let Some(form) = &self.settings.mcp.form else {
+            return false;
+        };
+        form.pasted
+            .update(cx, |pasted, cx| pasted.focus(window, cx));
+        true
+    }
+
+    fn close_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.mcp.form = None;
+        self.settings.mcp.said = None;
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn save_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &self.settings.mcp.form else {
+            return;
+        };
+        let name = form.name.read(cx).value().trim().to_owned();
+        match mcp::pasted(&form.pasted.read(cx).value()) {
+            Ok(mut server) => {
+                if !name.is_empty() {
+                    server.name = name;
+                }
+                if self.add_server(&server, cx) {
+                    self.close_mcp_form(window, cx);
+                }
+            }
+            Err(error) => {
+                self.settings.mcp.said = Some(error.into());
+                cx.notify();
+            }
+        }
+    }
+
+    pub(super) fn ask_to_remove_server(
+        &mut self,
+        name: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(server) = self.agents.mcp_servers.iter().find(|s| s.name == name) else {
+            return;
+        };
+        let lines = vec![
+            Line::Text(tr("New sessions won’t have it.").to_owned()),
+            Line::Warning(reached(server)),
+            Line::Item(whose(&server.agents, "All agents")),
+        ];
+        let title = trf("Remove {}?", &[&name]);
+        let remove = Choice::new(
+            "confirm-remove-server",
+            "Remove server",
+            true,
+            move |this, _, cx| {
+                this.put_server(&name, None, cx);
+            },
+        );
+        let asked = Confirmation::new(title, lines, vec![remove], 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// The title of the dialog, and its content.
+    pub(super) fn mcp_form_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
+        let form = self.settings.mcp.form.as_ref()?;
+        let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.close_mcp_form(window, cx);
+                }
+            }))
+            .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.",
+            )))
+            .child(heading("Name"))
+            .child(Input::new(&form.name))
+            .child(heading("Server URL, start command or config"))
+            .child(Textarea::new(&form.pasted))
+            .children(self.settings.mcp.said.clone())
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(button("mcp-cancel", tr("Cancel"), false, cx).on_click(
+                        cx.listener(|this, _, window, cx| this.close_mcp_form(window, cx)),
+                    ))
+                    .child(
+                        button("mcp-save", tr("Add"), true, cx).on_click(cx.listener(
+                            |this, _, window, cx| this.save_mcp_form(window, cx),
+                        )),
+                    ),
+            );
+        Some((tr("Add a server"), body.into_any_element()))
+    }
+
+    /// The section of the settings: the servers that have `sought`.
+    pub(super) fn mcp_card(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
+        let matches =
+            |server: &McpServer| sought.is_empty() || server.name.to_lowercase().contains(sought);
+        let servers = &self.agents.mcp_servers;
+        let own: Vec<Div> = servers
+            .iter()
+            .filter(|server| matches(server))
+            .enumerate()
+            .map(|(at, server)| self.own_server_row(at, server, cx))
+            .collect();
+        let theirs: Vec<Div> = self
+            .settings
+            .mcp
+            .found
+            .iter()
+            .filter(|found| matches(&found.server))
+            .enumerate()
+            .map(|(at, found)| self.found_server_row(at, found, cx))
+            .collect();
+        if own.is_empty() && theirs.is_empty() && !tr("MCP Servers").to_lowercase().contains(sought)
+        {
+            return None;
+        }
+        let card = |rows: Vec<Div>| {
+            div()
+                .flex()
+                .flex_col()
+                .rounded_xl()
+                .border_1()
+                .border_color(cx.theme().border)
+                .children(rows)
+        };
+        let add = button("mcp-add", tr("Add a server"), false, cx)
+            .debug_selector(|| "mcp-add".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.open_mcp_form(window, cx)));
+        let empty = servers
+            .is_empty()
+            .then(|| div().p_4().child(tr("No MCP servers")));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(tr("Your MCP servers")),
+                        )
+                        .child(add),
+                )
+                .children(
+                    self.settings
+                        .mcp
+                        .said
+                        .clone()
+                        .filter(|_| self.settings.mcp.form.is_none()),
+                )
+                .child(card(own).children(empty))
+                .children((!theirs.is_empty()).then(|| {
+                    div()
+                        .pt_2()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(tr("In your agents"))
+                }))
+                .children((!theirs.is_empty()).then(|| card(theirs))),
+        )
+    }
+
+    fn own_server_row(&self, at: usize, server: &McpServer, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let opened = self.settings.mcp.opened.as_ref() == Some(&server.name);
+        let workspaces: Vec<String> = server
+            .directories
+            .iter()
+            .map(|d| d.display().to_string())
+            .collect();
+        let (shown, removed) = (server.name.clone(), server.name.clone());
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .px_4()
+            .py_2()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(server.name.clone())
+                            .child(div().truncate().text_color(muted).child(reached(server)))
+                            .child(div().truncate().text_color(muted).child(format!(
+                                "{} · {}",
+                                whose(&server.agents, "All agents"),
+                                whose(&workspaces, "All workspaces")
+                            ))),
+                    )
+                    .child(
+                        word("mcp-details", at, "View details").on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                let open = this.settings.mcp.opened.as_ref() != Some(&shown);
+                                this.settings.mcp.opened = open.then(|| shown.clone());
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .child(word("mcp-remove", at, "Remove").on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.ask_to_remove_server(removed.clone(), window, cx);
+                        },
+                    ))),
+            )
+            .children(opened.then(|| self.server_choices(server, cx)))
+    }
+
+    /// Which agents get it, and in which workspaces.
+    fn server_choices(&self, server: &McpServer, cx: &Context<Self>) -> Div {
+        let agents = AGENTS.map(str::to_owned);
+        let agent_chips = agents.iter().enumerate().map(|(at, agent)| {
+            let (changed, agent, agents) = (server.clone(), agent.clone(), agents.clone());
+            let on = server.is_for(&agent);
+            chip("mcp-agent", at, agent.clone(), on, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    let mut server = changed.clone();
+                    server.agents = toggled(&server.agents, &agents, &agent);
+                    this.put_server(&server.name.clone(), Some(&server), cx);
+                },
+            ))
+        });
+        // Every workspace of the list, and those that were chosen and left it.
+        let mut places: Vec<PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .flat_map(|project| project.worktrees.iter().map(|w| w.path.clone()))
+            .collect();
+        let left = server.directories.iter().filter(|d| !places.contains(d));
+        let left: Vec<PathBuf> = left.cloned().collect();
+        places.extend(left);
+        let workspace_chips = places.iter().enumerate().map(|(at, place)| {
+            let (changed, place, places) = (server.clone(), place.clone(), places.clone());
+            let on = server.directories.is_empty() || server.directories.contains(&place);
+            let name = place.file_name().map_or_else(
+                || place.display().to_string(),
+                |name| name.to_string_lossy().into_owned(),
+            );
+            chip("mcp-workspace", at, name, on, cx).on_click(cx.listener(move |this, _, _, cx| {
+                let mut server = changed.clone();
+                server.directories = toggled(&server.directories, &places, &place);
+                this.put_server(&server.name.clone(), Some(&server), cx);
+            }))
+        });
+        let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(heading("Agents"))
+            .child(div().flex().flex_wrap().gap_1().children(agent_chips))
+            .child(heading("Workspaces"))
+            .child(div().flex().flex_wrap().gap_1().children(workspace_chips))
+    }
+
+    /// One that an agent has configured: it can be copied, and its file is left as it is.
+    fn found_server_row(&self, at: usize, found: &Found, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let server = found.server.clone();
+        let have = self
+            .agents
+            .mcp_servers
+            .iter()
+            .any(|s| s.name == server.name);
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_4()
+            .py_2()
+            .child(div().flex_1().min_w_0().child(server.name.clone()).child(
+                div().truncate().text_color(muted).child(format!(
+                    "{} · {}",
+                    found.source,
+                    reached(&server)
+                )),
+            ))
+            .children((!have).then(|| {
+                word("mcp-copy", at, "Copy to orcxide").on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        let mut copied = server.clone();
+                        // What can hold a key stays where it is.
+                        copied.url = copied.url.as_deref().map(mcp::without_secrets);
+                        this.add_server(&copied, cx);
+                    },
+                ))
+            }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Config, McpServer, store, toggled};
+
+    #[test]
+    fn a_choice_is_toggled_and_all_of_them_is_written_as_nothing() {
+        let all = [1, 2, 3];
+        assert_eq!(toggled(&[], &all, &2), [1, 3]);
+        assert_eq!(toggled(&[1, 3], &all, &2), Vec::<i32>::new());
+        assert_eq!(toggled(&[1], &all, &1), [1]);
+    }
+
+    #[test]
+    fn one_server_is_changed_and_the_rest_of_the_file_stays() {
+        let root = std::env::temp_dir().join(format!("orcxide-mcpui-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let file = root.join("config.toml");
+        std::fs::write(
+            &file,
+            "# mine\n[agents]\nhibernate_after_minutes = 5\n\n# web\n[[agents.mcp_servers]]\nname = \"web\"\nurl = \"https://host\"\n",
+        )
+        .expect("write");
+        let server = McpServer {
+            name: "web".to_owned(),
+            url: Some("https://host".to_owned()),
+            agents: vec!["codex".to_owned()],
+            ..McpServer::default()
+        };
+        store(&file, "web", Some(&server)).expect("changed");
+        let text = std::fs::read_to_string(&file).expect("read");
+        assert!(text.contains("# mine") && text.contains("# web"), "{text}");
+        assert_eq!(
+            Config::parse(&text).expect("valid").agents.mcp_servers,
+            [server]
+        );
+        store(&file, "web", None).expect("removed");
+        let text = std::fs::read_to_string(&file).expect("read");
+        assert_eq!(Config::parse(&text).expect("valid").agents.mcp_servers, []);
+        assert!(text.contains("hibernate_after_minutes = 5"), "{text}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

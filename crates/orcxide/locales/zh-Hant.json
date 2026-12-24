@@ -1258,5 +1258,20 @@
   "Delete…": "刪除…",
   "Removes the link. The skill itself stays at {}.": "僅移除連結。技能本身保留在 {}。",
   "Removes the folder and its {} files for good.": "永久刪除該資料夾及其中的 {} 個檔案。",
-  "This skill changed since the list was loaded — refresh and try again": "此技能在清單載入後已變更，請重新整理後再試"
+  "This skill changed since the list was loaded — refresh and try again": "此技能在清單載入後已變更，請重新整理後再試",
+  "MCP Servers": "MCP 伺服器",
+  "Your MCP servers": "你的 MCP 伺服器",
+  "No MCP servers": "沒有 MCP 伺服器",
+  "In your agents": "代理中已設定",
+  "Add a server": "新增伺服器",
+  "Remove server": "移除伺服器",
+  "New sessions won’t have it.": "新工作階段將不再包含它。",
+  "All workspaces": "所有工作區",
+  "Only {}": "僅 {}",
+  "Copy to orcxide": "複製到 orcxide",
+  "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.": "貼上伺服器 URL、啟動指令或設定。不會複製已儲存的金鑰與登入資訊。",
+  "Server URL, start command or config": "伺服器 URL、啟動指令或設定",
+  "Paste one server, with a command or a URL": "請貼上一個含指令或 URL 的伺服器",
+  "Check for unclosed quotes or unsupported shell operators.": "請檢查未閉合的引號或不支援的 shell 運算子。",
+  "A server named {} already exists. Choose another name.": "已有名為 {} 的伺服器。請改用其他名稱。"
 }

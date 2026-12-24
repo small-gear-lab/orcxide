@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::i18n::tr;
 use orcxide_core::Roots;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -202,6 +203,90 @@ pub fn configured(roots: &Roots, claude_file: &Path, directory: &Path) -> Vec<Fo
     all
 }
 
+/// The words of a command line, as a shell would split them; an error for what only a shell could do with it.
+fn words(line: &str) -> Result<Vec<String>, String> {
+    let wrong = || tr("Check for unclosed quotes or unsupported shell operators.").to_owned();
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quote = None;
+    let mut characters = line.chars();
+    while let Some(c) = characters.next() {
+        match (quote, c) {
+            (Some(open), _) if c == open => quote = None,
+            (Some('"') | None, '\\') => {
+                let next = characters.next().ok_or_else(wrong)?;
+                // A line that goes on in the next one.
+                if next != '\n' {
+                    word.get_or_insert_default().push(next);
+                }
+            }
+            (Some('"') | None, '`' | '$') | (None, '|' | '&' | ';' | '<' | '>' | '(' | ')') => {
+                return Err(wrong());
+            }
+            (Some(_), _) => word.get_or_insert_default().push(c),
+            (None, '"' | '\'') => {
+                quote = Some(c);
+                word.get_or_insert_default();
+            }
+            (None, c) if c.is_whitespace() => words.extend(word.take()),
+            (None, c) => word.get_or_insert_default().push(c),
+        }
+    }
+    if quote.is_some() {
+        return Err(wrong());
+    }
+    words.extend(word);
+    Ok(words)
+}
+
+/// A server from what was pasted: its URL, the command that starts it, or its entry of a configuration file. Of
+/// variables only the names are taken. An entry under `mcpServers` brings its name.
+pub fn pasted(text: &str) -> Result<McpServer, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(tr("Server URL, start command or config").to_owned());
+    }
+    if text.starts_with('{') {
+        let value: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        let entries = value.get("mcpServers").map_or_else(
+            || {
+                let mut one = serde_json::Map::new();
+                one.insert(String::new(), value.clone());
+                Value::Object(one)
+            },
+            Clone::clone,
+        );
+        let mut all = Vec::new();
+        found("", &entries, &mut all);
+        return match <[Found; 1]>::try_from(all) {
+            Ok([one]) if one.server.command.is_some() != one.server.url.is_some() => Ok(one.server),
+            _ => Err(tr("Paste one server, with a command or a URL").to_owned()),
+        };
+    }
+    if text.starts_with("http://") || text.starts_with("https://") {
+        return Ok(McpServer {
+            url: Some(text.to_owned()),
+            ..McpServer::default()
+        });
+    }
+    let mut words = words(text)?.into_iter().peekable();
+    let mut env_vars = Vec::new();
+    while let Some((name, _)) = words.peek().and_then(|word| word.split_once('=')) {
+        env_vars.push(name.to_owned());
+        words.next();
+    }
+    Ok(McpServer {
+        command: Some(
+            words
+                .next()
+                .ok_or_else(|| tr("Server URL, start command or config").to_owned())?,
+        ),
+        args: words.collect(),
+        env_vars,
+        ..McpServer::default()
+    })
+}
+
 /// A URL without what can hold a secret.
 pub fn without_secrets(url: &str) -> String {
     let url = url.split(['?', '#']).next().unwrap_or_default();
@@ -289,6 +374,26 @@ mod tests {
             "https://host/mcp"
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn what_is_pasted_becomes_a_server() {
+        let command =
+            pasted("TOKEN=secret npx -y 'a server' \\\n --port \"1 2\"").expect("command");
+        assert_eq!(command.command.as_deref(), Some("npx"));
+        assert_eq!(command.args, ["-y", "a server", "--port", "1 2"]);
+        assert_eq!(command.env_vars, ["TOKEN"]);
+        assert!(!format!("{command:?}").contains("secret"));
+        for wrong in ["a | b", "a 'b", "a $(b)", "a; b", "{}", "  "] {
+            assert!(pasted(wrong).is_err(), "{wrong}");
+        }
+        assert_eq!(
+            pasted("https://host/mcp").expect("url").url.as_deref(),
+            Some("https://host/mcp")
+        );
+        let entry = pasted(r#"{"mcpServers":{"web":{"command":"run","env":{"K":"secret"}}}}"#)
+            .expect("entry");
+        assert_eq!((entry.name.as_str(), entry.env_vars.len()), ("web", 1));
     }
 
     #[test]

@@ -1143,3 +1143,11 @@ source, when setup runs, sparse presets, and the overrides that orcxide already 
 The screen searches, filters by the agent that reads a skill, shows the details and deletes after a question that
 names what goes. Not there of Orca's screen: sharing and installing from links, plugin and bundled skills, updates,
 the selection of several, and the date and the usage examples.
+
+## The MCP screen (#384)
+
+The servers of the screen are `[[agents.mcp_servers]]`, handed to Claude Code and Codex on their command line (D10).
+What an agent has configured is listed and can be copied; the file of the agent is not changed, so there is no
+"Move". Of pasted variables only the names are kept. Not there of Orca's screen: the catalog, sign-in, saved keys,
+the check of a connection, servers of plugins, the management of the files of the agents, and other agents than these
+two. An entry cannot be turned off for both agents; it is removed.
