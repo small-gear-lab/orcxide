@@ -352,9 +352,14 @@ fn a_restarted_daemon_knows_what_was_lost_and_starts_in_its_directory() {
         client.message(),
         ServerMessage::Spawned { session: new, .. } if new > session
     ));
-    // What was on the screen comes first, then what the new program writes.
-    client.output_until("there");
-    client.output_until("/usr");
+    // What was on the screen comes first, then what the new program writes. One frame may carry both, when the program
+    // wrote before the daemon answered.
+    let written = client.output_until("/usr");
+    let shown = written.find("there");
+    assert!(
+        shown.is_some() && shown < written.find("/usr"),
+        "{written:?}"
+    );
     stop(client, thread);
     let _ = std::fs::remove_dir_all(directory.path());
 }

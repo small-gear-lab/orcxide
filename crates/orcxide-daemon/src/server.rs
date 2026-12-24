@@ -5,7 +5,7 @@ use std::fs::{self, File, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -478,6 +478,34 @@ impl State {
     }
 }
 
+/// The lock of the one daemon of a directory. It is unlocked by name, not only closed with its file: a child that is
+/// being started holds a copy of the file until it runs its program, and the lock would stay taken for that long.
+struct Lock(File);
+
+impl Lock {
+    /// `None` when another daemon holds it.
+    fn take(path: &Path) -> io::Result<Option<Self>> {
+        let file = File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(Self(file))),
+            Err(fs::TryLockError::WouldBlock) => Ok(None),
+            Err(fs::TryLockError::Error(error)) => Err(error),
+        }
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        if let Err(error) = self.0.unlock() {
+            eprintln!("orcxide daemon: the lock could not be released: {error}");
+        }
+    }
+}
+
 /// Run the daemon until a client asks it to stop. `Ok(false)` when another daemon runs already.
 ///
 /// # Errors
@@ -491,17 +519,10 @@ pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
     // Fails for a directory of somebody else.
     fs::set_permissions(directory.path(), Permissions::from_mode(0o700))?;
 
-    // Held as long as the daemon lives, and dropped by the kernel however it ends.
-    let lock = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(directory.lock())?;
-    match lock.try_lock() {
-        Ok(()) => {}
-        Err(fs::TryLockError::WouldBlock) => return Ok(false),
-        Err(fs::TryLockError::Error(error)) => return Err(error),
-    }
+    // Held as long as the daemon lives. The kernel releases it when the daemon ends without doing so.
+    let Some(lock) = Lock::take(&directory.lock())? else {
+        return Ok(false);
+    };
     // Only the holder of the lock may touch the socket: what is there is left over.
     match fs::remove_file(directory.socket()) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
@@ -550,8 +571,29 @@ pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
         });
     }
     locked(&state.sessions).clear();
+    // While the socket still listens and the clients are still connected: whoever sees the daemon gone can start
+    // another one.
+    drop(lock);
     for stream in locked(&state.connections).values() {
         let _ = stream.shutdown(std::net::Shutdown::Both);
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_is_free_although_a_copy_of_its_file_is_still_open() {
+        let path = std::env::temp_dir().join(format!("orcxide-lock-{}", std::process::id()));
+        let lock = Lock::take(&path).expect("lock").expect("free");
+        // What a child has between its start and its program.
+        let copy = lock.0.try_clone().expect("copy");
+        assert!(Lock::take(&path).expect("lock").is_none());
+        drop(lock);
+        assert!(Lock::take(&path).expect("lock").is_some());
+        drop(copy);
+        let _ = fs::remove_file(path);
+    }
 }

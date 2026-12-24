@@ -1567,7 +1567,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
     });
-    let root = std::env::temp_dir().join(format!("orcxide-agent-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-installed-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let program = root.join("claude");
     crate::stand_in::write(
@@ -1678,7 +1678,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
     });
-    let root = std::env::temp_dir().join(format!("orcxide-resume-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-found-{}", std::process::id()));
     let project = root.join("claude/projects/p");
     std::fs::create_dir_all(&project).expect("directory");
     let lines = format!(
