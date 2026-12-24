@@ -32,7 +32,7 @@ for tool in gitleaks rg python3 git; do
 done
 
 # Keep in step with the allowlist in .gitleaks.toml.
-excludes=(--glob '!.git/**' --glob '!target/**')
+excludes=(--glob '!.git' --glob '!.git/**' --glob '!target/**')
 
 # check_pattern <label> <ripgrep regex>
 check_pattern() {
