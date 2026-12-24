@@ -226,7 +226,6 @@
   "Move": "Mover",
   "Mute": "Silenciar",
   "Name": "Nombre",
-  "Name of the work (: directories)": "Nombre del trabajo (: directorios)",
   "New branch": "Nueva rama",
   "No agent": "Sin agente",
   "No changes": "Sin cambios",
@@ -1855,5 +1854,9 @@
   "Beep": "Beep",
   "Custom file": "Archivo propio",
   "Count": "Contar",
-  "Stop the agent": "Detener el agente"
+  "Stop the agent": "Detener el agente",
+  "Name of the work, or empty (: directories)": "Nombre del trabajo, o vacío (: directorios)",
+  "Automatically rename branches and worktrees": "Renombrar ramas y worktrees automáticamente",
+  "Rename the auto-generated branch based on the work once an agent starts.": "Renombra la rama generada automáticamente según el trabajo una vez que un agente empieza.",
+  "The workspace was not renamed: {}": "No se cambió el nombre del espacio de trabajo: {}"
 }

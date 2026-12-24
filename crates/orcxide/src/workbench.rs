@@ -74,6 +74,7 @@ mod draft;
 mod explorer;
 mod file_tabs;
 mod file_view;
+mod first_work;
 mod frame;
 mod guide;
 mod hosts;

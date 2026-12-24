@@ -180,7 +180,7 @@ impl NetworkConfig {
 }
 
 /// How commit messages and pull requests are drafted.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DraftsConfig {
     /// A program that reads a request and writes the draft; Claude Code or Codex when empty.
@@ -190,6 +190,20 @@ pub struct DraftsConfig {
     pub recipes: Recipes,
     /// What differs for one repository, by the path of its primary checkout.
     pub repositories: BTreeMap<PathBuf, Recipes>,
+    /// Name a workspace that was made without a name, and its branch, after its first request.
+    pub auto_rename_branch: bool,
+}
+
+impl Default for DraftsConfig {
+    fn default() -> Self {
+        Self {
+            command: Vec::new(),
+            attribution: String::new(),
+            recipes: Recipes::default(),
+            repositories: BTreeMap::new(),
+            auto_rename_branch: true,
+        }
+    }
 }
 
 /// What is asked for, before the change itself.

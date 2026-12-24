@@ -23,6 +23,7 @@ mod details;
 mod diff;
 mod discard;
 mod files;
+mod first_work;
 mod git;
 mod history;
 mod hooks;
@@ -108,13 +109,16 @@ pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve,
 };
-pub use details::{Details, Link, LinkSource, Status};
+pub use details::{Details, Link, LinkSource, Naming, Status};
 pub use diff::{
     ChangedFile, DiffLine, LineKind, Scope, changed_files, changed_files_with, comparison_base,
     file_diff, file_patches, file_patches_with, patch_files, patch_lines, top_of,
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files, files_apart};
+pub use first_work::{
+    branch_name_request, branch_slug, creature_name, humanized, rename_branch, renameable_branch,
+};
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};

@@ -226,7 +226,6 @@
   "Move": "Taşı",
   "Mute": "Sessize al",
   "Name": "Ad",
-  "Name of the work (: directories)": "İşin adı (: dizinler)",
   "New branch": "Yeni dal",
   "No agent": "Ajan yok",
   "No changes": "Değişiklik yok",
@@ -1855,5 +1854,9 @@
   "Beep": "Bip",
   "Custom file": "Özel dosya",
   "Count": "Sayı",
-  "Stop the agent": "Ajanı durdur"
+  "Stop the agent": "Ajanı durdur",
+  "Name of the work, or empty (: directories)": "İşin adı ya da boş (: dizinler)",
+  "Automatically rename branches and worktrees": "Dalları ve worktree'leri otomatik yeniden adlandır",
+  "Rename the auto-generated branch based on the work once an agent starts.": "Bir ajan başladığında otomatik oluşturulan branch'i yapılan işe göre yeniden adlandırın.",
+  "The workspace was not renamed: {}": "Çalışma alanı yeniden adlandırılmadı: {}"
 }

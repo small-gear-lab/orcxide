@@ -226,7 +226,6 @@
   "Move": "이동",
   "Mute": "음소거",
   "Name": "이름",
-  "Name of the work (: directories)": "작업 이름 (: 디렉터리)",
   "New branch": "새 브랜치",
   "No agent": "에이전트 없음",
   "No changes": "변경 사항 없음",
@@ -1855,5 +1854,9 @@
   "Beep": "삑 하는 소리",
   "Custom file": "사용자 지정 파일",
   "Count": "개수",
-  "Stop the agent": "에이전트 중지"
+  "Stop the agent": "에이전트 중지",
+  "Name of the work, or empty (: directories)": "작업 이름, 비워도 됨 (: 디렉터리)",
+  "Automatically rename branches and worktrees": "브랜치 및 워크트리 이름 자동 변경",
+  "Rename the auto-generated branch based on the work once an agent starts.": "에이전트가 시작되면 작업을 기반으로 자동 생성된 브랜치의 이름을 바꿉니다.",
+  "The workspace was not renamed: {}": "워크스페이스 이름을 바꾸지 못했습니다: {}"
 }

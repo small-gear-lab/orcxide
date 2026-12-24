@@ -2,6 +2,7 @@
 
 use crate::i18n::tr;
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
@@ -82,6 +83,8 @@ struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// The workspaces that are being named after their first request, and those that could not be.
+    pub(super) naming: HashSet<PathBuf>,
     prompt: Option<Prompt>,
     /// The repositories under a folder, to choose which are added.
     pub(super) review: Option<Review>,
@@ -418,6 +421,7 @@ impl Workbench {
             Change::Create { repository, .. } => Some(repository.clone()),
             _ => None,
         };
+        let unnamed = asking.is_some() && self.asks_without_name(cx);
         let agent = self.sidebar.agent.clone();
         let mut launch =
             agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
@@ -455,6 +459,9 @@ impl Workbench {
                 this.sidebar.model = None;
                 this.close_field(window, cx);
             }
+            if unnamed {
+                this.await_first_request(path.clone(), window, cx);
+            }
             match created {
                 Some(repository) => this.start_worktree(repository, path, launch, window, cx),
                 None => this.show_workspace(Some(path), window, cx),
@@ -480,7 +487,7 @@ impl Workbench {
     ) {
         self.ask(
             Question::Worktree(repository.clone()),
-            tr("Name of the work (: directories)"),
+            tr("Name of the work, or empty (: directories)"),
             window,
             cx,
         );

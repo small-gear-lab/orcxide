@@ -40,7 +40,7 @@ fn request(directory: &Path, draft: Draft, recipes: &[Option<&Recipes>]) -> Resu
 }
 
 /// Hand the request to the program and give back what it wrote.
-fn ask(command: &[String], directory: &Path, request: &str) -> Result<String, String> {
+pub(super) fn ask(command: &[String], directory: &Path, request: &str) -> Result<String, String> {
     let (program, arguments) = command
         .split_first()
         .ok_or_else(|| tr("neither claude nor codex is installed: set drafts.command"))?;
@@ -73,7 +73,7 @@ fn ask(command: &[String], directory: &Path, request: &str) -> Result<String, St
 
 impl Workbench {
     /// The command of the settings, or else the first of Claude Code and Codex that is there.
-    fn draft_command(&self) -> Vec<String> {
+    pub(super) fn draft_command(&self) -> Vec<String> {
         if !self.drafts.command.is_empty() {
             return self.drafts.command.clone();
         }

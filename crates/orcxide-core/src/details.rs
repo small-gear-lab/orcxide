@@ -59,4 +59,16 @@ pub struct Details {
     /// It was made from the command line.
     pub from_cli: bool,
     pub link: Option<Link>,
+    pub naming: Naming,
+}
+
+/// Where the name of a workspace comes from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Naming {
+    /// It was given, or nothing is to change it.
+    #[default]
+    Kept,
+    /// It was made without a name: the first request of an agent in it names it.
+    FromFirstRequest,
 }

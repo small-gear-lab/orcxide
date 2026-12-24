@@ -7,7 +7,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Branch, NewWorktree, base_ref, branches, clean_prompt, slug};
+use orcxide_core::{Branch, NewWorktree, base_ref, branches, clean_prompt, creature_name, slug};
 
 use super::Workbench;
 use super::sidebar::wanted;
@@ -96,6 +96,7 @@ fn asked(
     existing: bool,
     branch: &str,
     branches: &[Branch],
+    taken: &[String],
 ) -> Option<Result<NewWorktree, String>> {
     let mut wanted = wanted(name);
     if existing {
@@ -111,8 +112,9 @@ fn asked(
         wanted.branch = Some(branch);
         wanted.start = Some(start);
     } else {
+        // Without a name it gets that of a creature, until its first request names it.
         if wanted.name.is_empty() {
-            return None;
+            wanted.name = creature_name(|name| taken.iter().any(|t| t.eq_ignore_ascii_case(name)));
         }
         if !branch.is_empty() {
             // It would be checked out as it is, and the base left aside.
@@ -297,7 +299,21 @@ impl Workbench {
     ) -> Option<Result<NewWorktree, String>> {
         let work = self.sidebar.field.as_ref()?.work.as_ref()?;
         let branch = work.branch.read(cx).value();
-        asked(name, work.existing, branch.trim(), &work.branches)
+        // The branches, and the directories of the worktrees, which keep their first name.
+        let directories = self.sidebar.projects.iter().flat_map(|p| &p.worktrees);
+        let taken: Vec<String> = directories
+            .filter_map(|w| Some(w.path.file_name()?.to_string_lossy().into_owned()))
+            .chain(work.branches.iter().map(|b| b.name.clone()))
+            .collect();
+        asked(name, work.existing, branch.trim(), &work.branches, &taken)
+    }
+
+    /// Whether the workspace that is asked for has no name of its own yet.
+    pub(super) fn asks_without_name(&self, cx: &App) -> bool {
+        self.sidebar.field.as_ref().is_some_and(|field| {
+            let new = field.work.as_ref().is_some_and(|work| !work.existing);
+            new && wanted(field.input.read(cx).value().trim()).name.is_empty()
+        })
     }
 
     pub(super) fn first_prompt(&self, cx: &App) -> Option<String> {
@@ -457,7 +473,7 @@ mod tests {
     #[test]
     fn what_was_typed_becomes_the_workspace_to_make() {
         let branches = listed();
-        let made = |name, existing, branch| asked(name, existing, branch, &branches);
+        let made = |name, existing, branch| asked(name, existing, branch, &branches, &[]);
         let wanted = made("", true, "fix").expect("asked").expect("made");
         assert_eq!(
             (wanted.name.as_str(), wanted.branch, wanted.start),
@@ -468,7 +484,9 @@ mod tests {
             .expect("made");
         assert_eq!(wanted.branch, None);
         assert_eq!(wanted.start.as_deref(), Some("origin/fix"));
-        assert_eq!(made("", false, "main"), None);
+        let unnamed = made("", false, "main").expect("asked").expect("made");
+        assert_ne!(unnamed.name, "");
+        assert_eq!(unnamed.start.as_deref(), Some("main"));
         assert_eq!(made("work", true, ""), None);
         assert!(made("", true, "-x").expect("asked").is_err());
         assert!(made("main", false, "origin/fix").expect("asked").is_err());

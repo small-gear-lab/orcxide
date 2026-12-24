@@ -226,7 +226,6 @@
   "Move": "Перенести",
   "Mute": "Выключить звук",
   "Name": "Имя",
-  "Name of the work (: directories)": "Название работы (: каталоги)",
   "New branch": "Новая ветка",
   "No agent": "Без агента",
   "No changes": "Нет изменений",
@@ -1855,5 +1854,9 @@
   "Beep": "Сигнал",
   "Custom file": "Свой файл",
   "Count": "Счётчик",
-  "Stop the agent": "Остановить агента"
+  "Stop the agent": "Остановить агента",
+  "Name of the work, or empty (: directories)": "Название работы или пусто (: каталоги)",
+  "Automatically rename branches and worktrees": "Автоматически переименовывать ветки и рабочие деревья",
+  "Rename the auto-generated branch based on the work once an agent starts.": "Переименовать автоматически созданную ветку по задаче после начала работы агента.",
+  "The workspace was not renamed: {}": "Рабочая область не переименована: {}"
 }

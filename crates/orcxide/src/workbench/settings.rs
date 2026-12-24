@@ -189,6 +189,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.status_hooks),
     },
     Setting {
+        key: "drafts.auto_rename_branch",
+        section: Section::General,
+        title: "Automatically rename branches and worktrees",
+        said: "Rename the auto-generated branch based on the work once an agent starts.",
+        control: Control::Switch(|c| c.drafts.auto_rename_branch),
+    },
+    Setting {
         key: "updates.check_automatically",
         section: Section::General,
         title: "Check for updates automatically",
@@ -786,6 +793,7 @@ impl Workbench {
                 self.set_vim(config.vim, window, cx);
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
+                self.set_drafts(config.drafts.clone());
                 self.set_bots_enabled(config.bots.enabled);
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);

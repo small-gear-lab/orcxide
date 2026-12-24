@@ -37,6 +37,7 @@ pub fn keep(file: &Path, state: &str, input: &str) -> io::Result<()> {
         "done" => reply(file, &payload),
         "waiting" => asked(&payload),
         _ => {
+            keep_request(file, &payload)?;
             return match fs::remove_file(said_file(file)) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
                 _ => Ok(()),
@@ -48,6 +49,21 @@ pub fn keep(file: &Path, state: &str, input: &str) -> io::Result<()> {
         // An event that says nothing leaves what an earlier one said of the same turn.
         None => Ok(()),
     }
+}
+
+/// The first request that the agent of the status file was given.
+pub fn first_request(file: &Path) -> Option<String> {
+    fs::read_to_string(file.with_extension("prompt")).ok()
+}
+
+fn keep_request(file: &Path, payload: &Value) -> io::Result<()> {
+    let Some(prompt) = text(payload, &["prompt"]) else {
+        return Ok(());
+    };
+    if file.with_extension("prompt").exists() {
+        return Ok(());
+    }
+    fs::write(file.with_extension("prompt"), cut(prompt, SCANNED))
 }
 
 fn text<'a>(payload: &'a Value, fields: &[&str]) -> Option<&'a str> {
@@ -204,8 +220,10 @@ mod tests {
         // An end that says nothing leaves it.
         keep(&file, "done", "{}").expect("kept");
         assert!(body().is_some());
-        keep(&file, "working", "{}").expect("forgotten");
+        keep(&file, "working", r#"{"prompt": "Fix it"}"#).expect("forgotten");
         assert_eq!(body(), None);
+        keep(&file, "working", r#"{"prompt": "And more"}"#).expect("later");
+        assert_eq!(super::first_request(&file).as_deref(), Some("Fix it"));
 
         let ask = r#"{"tool_name": "Bash", "tool_input": {"command": "rm -r build"}}"#;
         keep(&file, "waiting", ask).expect("kept");

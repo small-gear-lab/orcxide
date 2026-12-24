@@ -1552,3 +1552,14 @@ be read, so nothing was made up.
   agent works.
 - Claude Code runs no hook when its turn is interrupted. The window reads the note of the interruption from the end of
   the conversation, when the conversation was written after the status. Codex tells it with its `Interrupt` hook.
+
+## Naming a workspace after its first request (#447)
+
+- As in Orca, a new workspace may be left without a name. It gets that of a creature of the sea, and is noted to wait
+  for its name; the first request an agent in it is given names it. A name that was typed is never changed.
+- The name is asked of the program that writes the drafts of commit messages (`drafts.command`), as Orca asks its
+  agent for generated text. `drafts.auto_rename_branch` turns it off; it is on, as in Orca.
+- The branch is renamed only while it still has the name it was made with and no remote has it. The directory keeps its
+  first name: an agent is running in it. Orca moves it.
+- The request is what the hook of the agent is given. An agent whose hooks do not tell it leaves the name as it is.
+- A failure is said once and not tried again while the window is open. Workspaces on SSH hosts are left alone.

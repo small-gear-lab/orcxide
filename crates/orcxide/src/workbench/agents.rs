@@ -407,6 +407,8 @@ impl Workbench {
     pub(super) fn read_statuses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut changed = false;
         let mut calls = Vec::new();
+        // Where an agent began to work, and where it reports.
+        let mut began = Vec::new();
         // Where an agent came to rest.
         let mut rested = Vec::new();
         let looking = window.is_window_active();
@@ -438,6 +440,11 @@ impl Workbench {
                     continue;
                 }
                 tab.status = found;
+                if found == Some(Status::Working)
+                    && let (Some(path), Some(file)) = (&workspace.path, &spoke)
+                {
+                    began.push((path.clone(), file.clone()));
+                }
                 workspace.stirred = Some(super::now());
                 changed = true;
                 if !matches!(found, Some(Status::Working | Status::Running)) {
@@ -456,6 +463,9 @@ impl Workbench {
                     calls.push((tab.id, agent, workspace.path.clone(), status, said));
                 }
             }
+        }
+        for (path, file) in began {
+            self.name_after_first_request(path, &file, window, cx);
         }
         for home in rested {
             self.note_memory_of(&home);

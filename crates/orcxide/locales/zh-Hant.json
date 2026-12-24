@@ -226,7 +226,6 @@
   "Move": "移動",
   "Mute": "靜音",
   "Name": "名稱",
-  "Name of the work (: directories)": "工作名稱 (: 目錄)",
   "New branch": "新分支",
   "No agent": "不使用代理程式",
   "No changes": "沒有變更",
@@ -1855,5 +1854,9 @@
   "Beep": "嘟",
   "Custom file": "自訂檔案",
   "Count": "計數",
-  "Stop the agent": "停止代理程式"
+  "Stop the agent": "停止代理程式",
+  "Name of the work, or empty (: directories)": "工作名稱，可留空 (: 目錄)",
+  "Automatically rename branches and worktrees": "自動重新命名分支與工作樹",
+  "Rename the auto-generated branch based on the work once an agent starts.": "代理程式開始工作後，根據工作內容重新命名自動產生的分支。",
+  "The workspace was not renamed: {}": "無法重新命名工作區：{}"
 }

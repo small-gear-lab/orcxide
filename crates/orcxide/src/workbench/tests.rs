@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::diff::{DiffLinePosition, DiffSide};
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
-use orcxide_core::{Places, Projects, Removal};
+use orcxide_core::{Details, Naming, Places, Projects, Removal};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
@@ -3829,6 +3829,98 @@ fn a_working_agent_is_stopped_from_its_chat(cx: &mut TestAppContext) {
     wait_for(&view, "got $'\\E'", cx);
     told("done", cx);
     assert_eq!(cx.debug_bounds("stop-agent"), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_workspace_without_a_name_is_named_after_its_first_request(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-first-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repository = root.join("demo");
+    std::fs::create_dir_all(&repository).expect("directory");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "start"],
+    );
+    let worktree = root.join("Nautilus");
+    let path = worktree.to_str().expect("a path");
+    git(
+        &repository,
+        &["worktree", "add", "-q", "-b", "Nautilus", path],
+    );
+    let file = root.join("agent.status");
+    std::fs::write(file.with_extension("prompt"), "Fix the login").expect("write");
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("worktrees"),
+    };
+    let projects = Arc::new(Projects::open(places).expect("registry"));
+    projects.add(&repository).expect("added");
+    let details = Details {
+        naming: Naming::FromFirstRequest,
+        ..Details::default()
+    };
+    projects.set_details(&worktree, details).expect("noted");
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            Backend::Local(Some(Arc::clone(&projects))),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let named = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |workbench, _| {
+            let projects = &workbench.sidebar.projects;
+            projects
+                .iter()
+                .find_map(|p| p.details.get(&worktree))
+                .cloned()
+        })
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while named(cx).is_none() {
+        assert!(Instant::now() < deadline, "the workspace is not listed");
+        std::thread::sleep(Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            // Stands in for the agent that is asked for a name.
+            workbench.set_drafts(crate::config::DraftsConfig {
+                command: ["sh", "-c", "cat >/dev/null; echo fix-the-login"]
+                    .map(str::to_owned)
+                    .into(),
+                ..crate::config::DraftsConfig::default()
+            });
+            workbench.name_after_first_request(worktree.clone(), &file, window, cx);
+        });
+    });
+    while named(cx).is_none_or(|details| details.naming == Naming::FromFirstRequest) {
+        assert!(Instant::now() < deadline, "not named");
+        std::thread::sleep(Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    let details = named(cx).expect("details");
+    assert_eq!(details.name.as_deref(), Some("Fix the login"));
+    let branch = orcxide_core::renameable_branch(&worktree).expect("git");
+    assert_eq!(branch, None);
+    let head = std::process::Command::new("git")
+        .args(["branch", "--show-current"])
+        .current_dir(&worktree)
+        .output()
+        .expect("git");
+    assert_eq!(
+        String::from_utf8_lossy(&head.stdout).trim(),
+        "fix-the-login"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 

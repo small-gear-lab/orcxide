@@ -167,7 +167,6 @@
   "Move": "移動",
   "Mute": "通知を止める",
   "Name": "名前",
-  "Name of the work (: directories)": "作業の名前 (: ディレクトリ)",
   "New Browser Tab": "新規ブラウザタブ",
   "New Jira issue": "新しい Jira 課題",
   "New Linear issue": "新しい Linear イシュー",
@@ -1854,5 +1853,9 @@
   "Beep": "ビープ",
   "Custom file": "指定のファイル",
   "Count": "件数",
-  "Stop the agent": "Agent を停止"
+  "Stop the agent": "Agent を停止",
+  "Name of the work, or empty (: directories)": "作業の名前。空でもよい (: ディレクトリ)",
+  "Automatically rename branches and worktrees": "ブランチとワークツリーの名前を自動変更",
+  "Rename the auto-generated branch based on the work once an agent starts.": "Agent が起動したら、作業に基づいて自動生成されたブランチの名前を変更します。",
+  "The workspace was not renamed: {}": "ワークスペースの名前を変更できませんでした: {}"
 }
