@@ -1075,5 +1075,22 @@
   "n/a": "n/d",
   "orcxide worktrees only": "Worktrees orcxide uniquement",
   "All local usage": "Toute l’utilisation locale",
-  "{} · Can’t be undone: it held a secret": "{} · Annulation impossible : une ligne contenait un secret"
+  "{} · Can’t be undone: it held a secret": "{} · Annulation impossible : une ligne contenait un secret",
+  "Planned": "Planifié",
+  "In progress": "En cours",
+  "Waiting": "En attente",
+  "Needs you": "À traiter",
+  "Canceled": "Annulé",
+  "1 needs you": "1 à traiter",
+  "{} need you": "{} à traiter",
+  "Reply or pick an option": "Répondez ou choisissez une option",
+  "Add a comment…": "Ajouter un commentaire…",
+  "Workers": "Workers",
+  "No items yet. When {} takes something on, it shows up here.": "Aucun élément pour le moment. Lorsque {} prend quelque chose en charge, cela apparaît ici.",
+  "Done means": "Critère de fin",
+  "Recommended": "Recommandé",
+  "Items": "Éléments",
+  "Cancel item": "Annuler l’élément",
+  "Cancel item #{}?": "Annuler l’élément n° {} ?",
+  "Its open items are canceled: {}": "Ses éléments ouverts sont annulés : {}"
 }

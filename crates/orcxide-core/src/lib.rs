@@ -4,6 +4,7 @@ mod agents;
 mod ask;
 mod bot_chats;
 mod bot_history;
+mod bot_items;
 mod bot_memory;
 mod bots;
 mod composer;
@@ -44,6 +45,9 @@ pub use ask::{
 };
 pub use bot_chats::ChatNotes;
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
+pub use bot_items::{
+    Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items,
+};
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_memory,

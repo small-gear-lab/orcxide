@@ -57,6 +57,9 @@ struct Task {
     /// What the worker said when it ended.
     result: Option<String>,
     questions: Vec<Question>,
+    /// The folder of the bot that handed it out.
+    #[serde(default)]
+    bot: Option<String>,
 }
 
 impl Task {
@@ -133,6 +136,16 @@ fn brief(task: &Task, before: &[Task]) -> String {
     text
 }
 
+/// The workers that the bot in `folder` started: the title of each, how far it is and its terminal.
+pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Option<u64>)> {
+    let tasks: Tasks = store.read(FILE).unwrap_or_default();
+    let of_bot = tasks.tasks.into_iter().rev();
+    of_bot
+        .filter(|task| task.bot.as_deref() == Some(folder))
+        .map(|task| (task.title, task.status.name(), task.terminal))
+        .collect()
+}
+
 pub fn run(
     here: &Path,
     words: &[String],
@@ -174,7 +187,9 @@ fn dispatch(
             }
             before.push(first);
         }
-        tasks.get(id)?.status = Status::Dispatched;
+        let claimed = tasks.get(id)?;
+        claimed.status = Status::Dispatched;
+        claimed.bot = std::env::var(crate::launch::BOT_VARIABLE).ok();
         Ok(brief(&task, &before))
     })?;
     let mut started = Vec::new();

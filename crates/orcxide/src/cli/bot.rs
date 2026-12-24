@@ -1,5 +1,7 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
+mod item;
+
 use std::io::Write;
 use std::path::Path;
 
@@ -104,6 +106,14 @@ fn act(
     let failed = |error: std::io::Error| error.to_string();
     let find = |name| bots.find(name).map_err(|error| said(&error));
     match words[..] {
+        ["item", ref rest @ ..] => item::run(
+            bots,
+            item::Caller::here(bots, here),
+            here,
+            rest,
+            as_json,
+            out,
+        ),
         ["create", name, ref options @ ..] => {
             let bot = create(bots, here, name, options)?;
             writeln!(out, "{}", bot.home.display()).map_err(failed)
@@ -140,9 +150,10 @@ fn act(
         }
         // Its folder stays, so the soul and memory are not lost.
         ["remove", name] => {
-            let kept = bots
-                .remove(&find(name)?.folder)
-                .map_err(|error| said(&error))?;
+            let folder = find(name)?.folder;
+            let kept = bots.remove(&folder).map_err(|error| said(&error))?;
+            let now = jiff::Timestamp::now().as_second();
+            bots.items().cancel_all(&folder, now)?;
             writeln!(out, "its folder stays at {}", kept.display()).map_err(failed)
         }
         _ => Err(usage()),

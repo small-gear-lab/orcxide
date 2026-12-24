@@ -1075,5 +1075,22 @@
   "n/a": "해당 없음",
   "orcxide worktrees only": "orcxide 워크트리만",
   "All local usage": "모든 로컬 사용량",
-  "{} · Can’t be undone: it held a secret": "{} · 실행 취소할 수 없음: 비밀 정보 포함"
+  "{} · Can’t be undone: it held a secret": "{} · 실행 취소할 수 없음: 비밀 정보 포함",
+  "Planned": "예정",
+  "In progress": "진행 중",
+  "Waiting": "대기 중",
+  "Needs you": "확인 필요",
+  "Canceled": "취소됨",
+  "1 needs you": "확인 필요 1개",
+  "{} need you": "확인 필요 {}개",
+  "Reply or pick an option": "답장하거나 옵션을 선택하세요",
+  "Add a comment…": "댓글 추가…",
+  "Workers": "워커",
+  "No items yet. When {} takes something on, it shows up here.": "아직 항목이 없습니다. {}이(가) 일을 맡으면 여기에 표시됩니다.",
+  "Done means": "완료 기준",
+  "Recommended": "권장",
+  "Items": "항목",
+  "Cancel item": "항목 취소",
+  "Cancel item #{}?": "#{} 항목을 취소할까요?",
+  "Its open items are canceled: {}": "열린 항목이 취소됩니다: {}"
 }

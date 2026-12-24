@@ -85,6 +85,12 @@ pub(super) struct BotPage {
     pub(super) history: Result<Vec<MemoryChange>, String>,
     pub(super) opened: Option<u64>,
     pub(super) topics: Vec<Topic>,
+    /// The item that is unfolded, what is typed to it and which options are picked, each with its question.
+    pub(super) item_open: Option<u64>,
+    pub(super) item_input: Entity<InputState>,
+    pub(super) picked: Vec<(usize, String)>,
+    /// The workers it started: the title of each, how far it is and its terminal.
+    pub(super) workers: Vec<(String, &'static str, Option<u64>)>,
     /// What went wrong with the last change.
     pub(super) problem: Option<String>,
     _events: Subscription,
@@ -184,7 +190,12 @@ impl Workbench {
             input.set_placeholder(tr("Remember something new…"), window, cx);
         });
         let name = Self::enter_input(Self::rename_from_settings, window, cx);
+        let item_input = Self::enter_input(Self::send_item_words, window, cx);
         BotPage {
+            item_open: None,
+            item_input,
+            picked: Vec::new(),
+            workers: Vec::new(),
             description: None,
             agent: String::new(),
             chats: None,
@@ -227,6 +238,9 @@ impl Workbench {
         };
         let agent = self.agent_line(&bot);
         let automations = automations_of(self.bots.automations.as_ref(), &bot.home);
+        let workers = self.bots.automations.as_ref();
+        let workers = workers.map_or_default(|store| crate::cli::workers_of(store, &bot.folder));
+        self.read_items();
         self.read_memory_record(&bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
@@ -234,6 +248,7 @@ impl Workbench {
         page.description = described(&bot.home);
         page.agent = agent;
         page.automations = automations;
+        page.workers = workers;
         match ChatNotes::read(&bot.home) {
             Ok(notes) => page.notes = notes,
             Err(error) => page.problem = Some(format!("chats.toml: {error}")),
@@ -364,6 +379,12 @@ impl Workbench {
         panel
             .child(header)
             .child(div().line_clamp(4).text_color(muted).child(description))
+            .children(
+                page.problem
+                    .clone()
+                    .map(|said| div().text_xs().text_color(cx.theme().danger).child(said)),
+            )
+            .child(self.item_rows(bot, page, cx))
             .child(Self::bot_automations_section(bot, page, cx))
             .children(page.webhook.as_deref().map(|c| Self::webhook_note(c, cx)))
             .child(

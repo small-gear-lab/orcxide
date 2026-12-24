@@ -1074,5 +1074,22 @@
   "n/a": "該当なし",
   "orcxide worktrees only": "orcxide の worktree のみ",
   "All local usage": "すべてのローカル使用量",
-  "{} · Can’t be undone: it held a secret": "{} · 元に戻せません: シークレットが含まれていました"
+  "{} · Can’t be undone: it held a secret": "{} · 元に戻せません: シークレットが含まれていました",
+  "Planned": "予定",
+  "In progress": "進行中",
+  "Waiting": "待機中",
+  "Needs you": "対応が必要",
+  "Canceled": "キャンセル済み",
+  "1 needs you": "要対応 1 件",
+  "{} need you": "要対応 {} 件",
+  "Reply or pick an option": "返信するか、選択肢を選んでください",
+  "Add a comment…": "コメントを追加…",
+  "Workers": "ワーカー",
+  "No items yet. When {} takes something on, it shows up here.": "項目はまだありません。{} が何かを引き受けると、ここに表示されます。",
+  "Done means": "完了の条件",
+  "Recommended": "推奨",
+  "Items": "項目",
+  "Cancel item": "項目をキャンセル",
+  "Cancel item #{}?": "項目 #{} をキャンセルしますか？",
+  "Its open items are canceled: {}": "未完了の項目はキャンセルされます: {}"
 }

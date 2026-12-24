@@ -1075,5 +1075,22 @@
   "n/a": "yok",
   "orcxide worktrees only": "Yalnızca orcxide worktree’leri",
   "All local usage": "Tüm yerel kullanım",
-  "{} · Can’t be undone: it held a secret": "{} · Gizli bilgi içerdiği için geri alınamaz"
+  "{} · Can’t be undone: it held a secret": "{} · Gizli bilgi içerdiği için geri alınamaz",
+  "Planned": "Planlandı",
+  "In progress": "Devam ediyor",
+  "Waiting": "Bekliyor",
+  "Needs you": "Sizi bekliyor",
+  "Canceled": "İptal Edildi",
+  "1 needs you": "1 sizi bekliyor",
+  "{} need you": "{} sizi bekliyor",
+  "Reply or pick an option": "Yanıtlayın veya seçenek seçin",
+  "Add a comment…": "Yorum ekleyin…",
+  "Workers": "Çalışanlar",
+  "No items yet. When {} takes something on, it shows up here.": "Henüz öğe yok. {} bir iş üstlendiğinde burada görünür.",
+  "Done means": "Tamamlanma ölçütü",
+  "Recommended": "Önerilen",
+  "Items": "Öğeler",
+  "Cancel item": "Öğeyi iptal et",
+  "Cancel item #{}?": "#{} numaralı öğe iptal edilsin mi?",
+  "Its open items are canceled: {}": "Açık öğeleri iptal edilir: {}"
 }

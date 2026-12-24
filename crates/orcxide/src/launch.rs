@@ -21,6 +21,9 @@ use crate::status::{
 /// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
 const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; unset ORCXIDE_AGENT ORCXIDE_HOOKS_GIVEN; exec $shell"#;
 
+/// The variable that names the folder of the bot a chat is of.
+pub const BOT_VARIABLE: &str = "ORCXIDE_BOT";
+
 /// An agent as it would be started now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
@@ -133,6 +136,9 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
     if let (Some(id), Some(permissions)) = (launch.id, bot.settings.permissions) {
         allow(launch, id, permissions);
     }
+    launch
+        .environment
+        .push((BOT_VARIABLE.to_owned(), bot.folder.clone()));
     let file = bots.write_preamble(bot)?;
     let (arguments, words) = bot_instructions(launch.id, &file);
     launch.arguments.extend(arguments);

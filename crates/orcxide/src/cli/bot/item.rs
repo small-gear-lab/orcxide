@@ -1,0 +1,359 @@
+// The commands of the items of a bot follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/cli/specs/bot-items.ts
+//   src/cli/bots/bot-item-ask-flags.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! `orcxide bot item ...`: what a bot is doing for its owner, written by the bot from its own chat.
+
+use std::fs;
+use std::io::{Read as _, Write};
+use std::path::{Path, PathBuf};
+
+use jiff::Timestamp;
+use orcxide_core::{Bot, Bots, Item, ItemChange, ItemQuestion, ItemReply, ItemStatus};
+use serde_json::json;
+
+use crate::cli::usage;
+
+/// The bot that writes, and the file its chat reports in.
+#[derive(Debug, Default)]
+pub(super) struct Caller {
+    pub bot: Option<Bot>,
+    pub chat: Option<PathBuf>,
+}
+
+impl Caller {
+    /// The bot that this terminal was started for, else the one in whose home it is.
+    pub(super) fn here(bots: &Bots, here: &Path) -> Self {
+        let named = std::env::var(crate::launch::BOT_VARIABLE).ok();
+        let bot = named
+            .and_then(|folder| bots.get(&folder).ok())
+            .or_else(|| here.ancestors().find_map(|at| bots.of_home(at)));
+        let chat = std::env::var_os(crate::status::FILE_VARIABLE).map(PathBuf::from);
+        Self { bot, chat }
+    }
+}
+
+/// The options of a command, in the order they were given, which tells which `--ask` an `--option` is of.
+fn flags(here: &Path, words: &[&str]) -> Result<Vec<(String, String)>, String> {
+    let mut words = words.iter();
+    let mut found = Vec::new();
+    while let Some(word) = words.next() {
+        let name = word.strip_prefix("--").ok_or_else(usage)?;
+        if name == "multi" || name == "all" {
+            found.push((name.to_owned(), String::new()));
+            continue;
+        }
+        let value = *words.next().ok_or_else(usage)?;
+        // Each text has a twin that reads a file, or standard input, so that quotes need no escaping.
+        let Some(name) = name.strip_suffix("-file") else {
+            found.push((name.to_owned(), value.to_owned()));
+            continue;
+        };
+        let text = if value == "-" {
+            let mut text = String::new();
+            std::io::stdin().read_to_string(&mut text).map(|_| text)
+        } else {
+            fs::read_to_string(here.join(value))
+        };
+        let text = text.map_err(|error| format!("{value}: {error}"))?;
+        found.push((name.to_owned(), text));
+    }
+    Ok(found)
+}
+
+/// The question that an `--option` and its like belong to.
+fn last<'a>(change: &'a mut ItemChange, name: &str) -> Result<&'a mut ItemQuestion, String> {
+    let asked = change.questions.last_mut();
+    asked.ok_or_else(|| format!("--{name} goes after the --ask it belongs to"))
+}
+
+fn status(name: &str) -> Result<ItemStatus, String> {
+    ItemStatus::named(name).ok_or_else(|| {
+        "--status takes planned, in-progress, waiting, needs-you, done or canceled".to_owned()
+    })
+}
+
+/// The change that the options of `add` or `set` describe.
+fn described(options: Vec<(String, String)>) -> Result<ItemChange, String> {
+    let mut change = ItemChange::default();
+    for (name, value) in options {
+        match name.as_str() {
+            "title" => change.title = Some(value),
+            "description" => change.description = Some(value),
+            "done-means" => change.done_means = Some(value),
+            "status" => change.status = Some(status(&value)?),
+            "note" => change.wait = Some(value),
+            "reason" => change.reason = Some(value),
+            "comment" => change.comment = Some(value),
+            "link" => change.links.push(value),
+            "ask" => change.questions.push(ItemQuestion {
+                prompt: value,
+                ..ItemQuestion::default()
+            }),
+            "option" => {
+                let (label, detail) = value.split_once('|').unwrap_or((&value, ""));
+                let detail = detail.trim();
+                let reply = ItemReply {
+                    label: label.trim().to_owned(),
+                    detail: (!detail.is_empty()).then(|| detail.to_owned()),
+                };
+                last(&mut change, &name)?.options.push(reply);
+            }
+            "recommended" => {
+                let question = last(&mut change, &name)?;
+                let chosen = value.parse::<usize>().ok();
+                let chosen = chosen.filter(|n| (1..=question.options.len()).contains(n));
+                let chosen = chosen.ok_or(
+                    "--recommended takes the number of an option given before it, counting from 1",
+                )?;
+                question.recommended = Some(chosen - 1);
+            }
+            "multi" => last(&mut change, &name)?.multi = true,
+            _ => return Err(usage()),
+        }
+    }
+    Ok(change)
+}
+
+fn number(word: &str) -> Result<u64, String> {
+    word.trim_start_matches('#')
+        .parse()
+        .map_err(|_| format!("{word:?} is not the number of an item"))
+}
+
+fn line(item: &Item) -> String {
+    format!("#{}\t{}\t{}", item.number, item.status.name(), item.title)
+}
+
+/// One item with all that happened to it.
+fn shown(item: &Item) -> String {
+    let mut text = line(item);
+    let parts = [
+        ("Description", &item.description),
+        ("Done means", &item.done_means),
+        ("Waiting on", &item.wait),
+    ];
+    for (name, value) in parts.iter().filter(|(_, value)| !value.is_empty()) {
+        text = format!("{text}\n{name}: {value}");
+    }
+    for link in &item.links {
+        text = format!("{text}\nLink: {link}");
+    }
+    for (_, question) in item.asked() {
+        let options: Vec<&str> = question.options.iter().map(|o| o.label.as_str()).collect();
+        text = format!(
+            "{text}\nAsked: {} [{}]",
+            question.prompt,
+            options.join(" / ")
+        );
+    }
+    for event in &item.events {
+        let who = if event.owner { "owner" } else { "bot" };
+        let at = Timestamp::from_second(event.at).map_or_default(|at| at.to_string());
+        text = format!("{text}\n{at} {who}: {}", event.text);
+    }
+    text
+}
+
+fn json_of(item: &Item) -> serde_json::Value {
+    let mut value = json!(item);
+    // Where its chat reports is nothing to a reader.
+    if let Some(object) = value.as_object_mut() {
+        object.remove("chat");
+        object.remove("owed");
+    }
+    value
+}
+
+fn list(
+    bots: &Bots,
+    caller: &Caller,
+    options: &[(String, String)],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let mut bot = caller.bot.clone();
+    let mut wanted = None;
+    let mut all = false;
+    for (name, value) in options {
+        match name.as_str() {
+            "bot" => bot = Some(bots.find(value).map_err(|error| error.to_string())?),
+            "status" => {
+                let named = value
+                    .split(',')
+                    .map(status)
+                    .collect::<Result<Vec<_>, _>>()?;
+                wanted = Some(named);
+            }
+            "all" => all = true,
+            _ => return Err(usage()),
+        }
+    }
+    let mut items = bots.items().list().map_err(|error| error.to_string())?;
+    items.retain(|item| {
+        bot.as_ref().is_none_or(|bot| bot.folder == item.bot)
+            && wanted
+                .as_ref()
+                .map_or_else(|| all || item.status.open(), |w| w.contains(&item.status))
+    });
+    let written = if as_json {
+        let list: Vec<_> = items.iter().map(json_of).collect();
+        writeln!(out, "{}", json!(list))
+    } else {
+        items
+            .iter()
+            .try_for_each(|item| writeln!(out, "{}", line(item)))
+    };
+    written.map_err(|error| error.to_string())
+}
+
+pub(super) fn run(
+    bots: &Bots,
+    caller: Caller,
+    here: &Path,
+    words: &[&str],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let items = bots.items();
+    let at = Timestamp::now().as_second();
+    match words {
+        ["list", options @ ..] => list(bots, &caller, &flags(here, options)?, as_json, out),
+        ["show", id] => {
+            let id = number(id)?;
+            let all = items.list().map_err(|error| error.to_string())?;
+            let item = all.iter().find(|item| item.number == id);
+            let item = item.ok_or_else(|| format!("there is no item {id}"))?;
+            let written = if as_json {
+                writeln!(out, "{}", json_of(item))
+            } else {
+                writeln!(out, "{}", shown(item))
+            };
+            written.map_err(|error| error.to_string())
+        }
+        [verb, rest @ ..] => {
+            let bot = caller.bot.ok_or("run this from a chat of a bot")?.folder;
+            if *verb == "add" {
+                let change = described(flags(here, rest)?)?;
+                let id = items.add(&bot, change, caller.chat, at)?;
+                return writeln!(out, "{id}").map_err(|error| error.to_string());
+            }
+            let [id, rest @ ..] = rest else {
+                return Err(usage());
+            };
+            let id = number(id)?;
+            let change = match *verb {
+                "set" => described(flags(here, rest)?)?,
+                "link" if !rest.is_empty() => ItemChange {
+                    links: rest.iter().map(|&link| link.to_owned()).collect(),
+                    ..ItemChange::default()
+                },
+                "comment" | "done" | "cancel" => closing(verb, flags(here, rest)?)?,
+                _ => return Err(usage()),
+            };
+            items.set(&bot, id, change, caller.chat, at)
+        }
+        [] => Err(usage()),
+    }
+}
+
+/// What `comment`, `done` and `cancel` change.
+fn closing(verb: &str, options: Vec<(String, String)>) -> Result<ItemChange, String> {
+    let mut change = ItemChange {
+        status: match verb {
+            "done" => Some(ItemStatus::Done),
+            "cancel" => Some(ItemStatus::Canceled),
+            _ => None,
+        },
+        ..ItemChange::default()
+    };
+    for (name, value) in options {
+        match (verb, name.as_str()) {
+            ("comment", "text") | ("done", "note") => change.comment = Some(value),
+            ("cancel", "reason") => change.reason = Some(value),
+            _ => return Err(usage()),
+        }
+    }
+    if verb == "comment" && change.comment.is_none() {
+        return Err(usage());
+    }
+    Ok(change)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Caller, run};
+    use orcxide_core::{BotSettings, Bots, ItemStatus};
+    use std::path::Path;
+
+    #[test]
+    fn a_bot_adds_an_item_and_asks_its_owner() {
+        let root = std::env::temp_dir().join(format!("orcxide-item-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bots = Bots::new(root.join("bots"));
+        let settings = BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+        };
+        let bot = bots.create("scout", settings).expect("bot");
+        let ask = |from_bot: bool, words: &[&str]| {
+            let caller = Caller {
+                bot: from_bot.then(|| bot.clone()),
+                chat: None,
+            };
+            let mut out = Vec::new();
+            run(&bots, caller, Path::new("/"), words, false, &mut out)
+                .map(|()| String::from_utf8(out).expect("text"))
+        };
+        assert!(ask(false, &["add", "--title", "Ship"]).is_err());
+        assert_eq!(
+            ask(true, &["add", "--title", "Ship"]).expect("added"),
+            "1\n"
+        );
+        assert!(ask(true, &["set", "1", "--option", "Yes"]).is_err());
+        let question = [
+            "set",
+            "#1",
+            "--status",
+            "needs-you",
+            "--comment",
+            "The reviewer is out.",
+            "--ask",
+            "Merge without?",
+            "--option",
+            "Merge now | today",
+            "--option",
+            "Wait",
+            "--recommended",
+            "2",
+        ];
+        ask(true, &question).expect("asked");
+        let item = bots.items().list().expect("read").remove(0);
+        assert_eq!(item.status, ItemStatus::NeedsYou);
+        assert_eq!(
+            item.questions[0].options[0].detail.as_deref(),
+            Some("today")
+        );
+        assert_eq!(item.questions[0].recommended, Some(1));
+        assert!(
+            ask(false, &["show", "1"])
+                .expect("shown")
+                .contains("Asked: Merge without? [Merge now / Wait]")
+        );
+        assert!(ask(true, &["cancel", "1"]).is_err());
+        ask(true, &["done", "1", "--note", "Merged."]).expect("done");
+        assert_eq!(ask(true, &["list"]).expect("list"), "");
+        assert_eq!(
+            ask(true, &["list", "--all"]).expect("list"),
+            "#1\tdone\tShip\n"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

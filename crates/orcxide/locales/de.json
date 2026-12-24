@@ -1075,5 +1075,22 @@
   "n/a": "k. A.",
   "orcxide worktrees only": "Nur orcxide-Worktrees",
   "All local usage": "Gesamte lokale Nutzung",
-  "{} · Can’t be undone: it held a secret": "{} · Kann nicht rückgängig gemacht werden: Die Änderung enthielt vertrauliche Daten"
+  "{} · Can’t be undone: it held a secret": "{} · Kann nicht rückgängig gemacht werden: Die Änderung enthielt vertrauliche Daten",
+  "Planned": "Geplant",
+  "In progress": "In Bearbeitung",
+  "Waiting": "Wartet",
+  "Needs you": "Braucht dich",
+  "Canceled": "Abgebrochen",
+  "1 needs you": "1 braucht dich",
+  "{} need you": "{} brauchen dich",
+  "Reply or pick an option": "Antworten oder eine Option wählen",
+  "Add a comment…": "Kommentar hinzufügen…",
+  "Workers": "Worker",
+  "No items yet. When {} takes something on, it shows up here.": "Noch keine Elemente. Wenn {} etwas übernimmt, erscheint es hier.",
+  "Done means": "Abschlusskriterium",
+  "Recommended": "Empfohlen",
+  "Items": "Aufgaben",
+  "Cancel item": "Aufgabe abbrechen",
+  "Cancel item #{}?": "Aufgabe #{} abbrechen?",
+  "Its open items are canceled: {}": "Seine offenen Aufgaben werden abgebrochen: {}"
 }

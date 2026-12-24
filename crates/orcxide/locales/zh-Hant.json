@@ -1075,5 +1075,22 @@
   "n/a": "不適用",
   "orcxide worktrees only": "僅 orcxide 工作樹",
   "All local usage": "所有本機用量",
-  "{} · Can’t be undone: it held a secret": "{} · 無法復原：其中包含機密"
+  "{} · Can’t be undone: it held a secret": "{} · 無法復原：其中包含機密",
+  "Planned": "已規劃",
+  "In progress": "進行中",
+  "Waiting": "等待中",
+  "Needs you": "需要你",
+  "Canceled": "已取消",
+  "1 needs you": "1 個需要你",
+  "{} need you": "{} 個需要你",
+  "Reply or pick an option": "回覆或選擇一個選項",
+  "Add a comment…": "新增留言…",
+  "Workers": "工作者",
+  "No items yet. When {} takes something on, it shows up here.": "還沒有項目。{} 接手的項目會顯示在這裡。",
+  "Done means": "完成的定義",
+  "Recommended": "建議",
+  "Items": "項目",
+  "Cancel item": "取消項目",
+  "Cancel item #{}?": "要取消項目 #{} 嗎？",
+  "Its open items are canceled: {}": "其未完成的項目將被取消：{}"
 }

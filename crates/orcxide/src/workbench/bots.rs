@@ -58,6 +58,8 @@ pub(super) struct Roster {
     pub(super) purpose: Option<Entity<TextareaState>>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
+    /// The items of all bots, the last changed first.
+    pub(super) items: Vec<orcxide_core::Item>,
 }
 
 impl Default for Roster {
@@ -75,6 +77,7 @@ impl Default for Roster {
             pages: HashMap::new(),
             purpose: None,
             permissions: None,
+            items: Vec::new(),
         }
     }
 }
@@ -111,6 +114,7 @@ impl Workbench {
         self.bots.list = self.bots.shown().map_or_default(Bots::list);
         self.bots.folded = self.bots.shown().is_some_and(Bots::folded);
         self.bots.height = self.bots.shown().and_then(Bots::section_height);
+        self.read_items();
     }
 
     /// Fold or open the section, for the next start too.
@@ -424,6 +428,12 @@ impl Workbench {
             let said = tr("The history of the changes to its memory is removed.");
             lines.push(Line::Text(said.to_owned()));
         }
+        let open = self.bots.items.iter();
+        let open: Vec<String> = open
+            .filter(|item| item.bot == bot.folder && item.status.open())
+            .map(|item| item.title.clone())
+            .collect();
+        lines.extend(listed("Its open items are canceled: {}", &open));
         let title = trf("Delete {}?", &[&bot.name]);
         let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
             this.delete_bot(&bot, &automations, window, cx);
@@ -472,6 +482,12 @@ impl Workbench {
                 && let Err(error) = store.memory_history(&bot.folder).remove()
             {
                 eprintln!("orcxide: the history of {}'s memory: {error}", bot.name);
+            }
+            let now = jiff::Timestamp::now().as_second();
+            if removed.is_ok()
+                && let Err(error) = store.items().cancel_all(&bot.folder, now)
+            {
+                eprintln!("orcxide: the items of {}: {error}", bot.name);
             }
             removed
         }) else {
@@ -627,6 +643,7 @@ impl Workbench {
                     })
                     .child(bot.name.clone()),
             )
+            .children(self.needs_mark(&bot.folder, cx))
             .children(status.map(|status| crate::look::status_icon(status, cx)))
             .children(
                 self.age_of(&bot.home)

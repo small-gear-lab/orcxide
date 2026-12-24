@@ -1075,5 +1075,22 @@
   "n/a": "нет данных",
   "orcxide worktrees only": "Только worktree orcxide",
   "All local usage": "Всё локальное использование",
-  "{} · Can’t be undone: it held a secret": "{} · Нельзя отменить: в строке был секрет"
+  "{} · Can’t be undone: it held a secret": "{} · Нельзя отменить: в строке был секрет",
+  "Planned": "Запланировано",
+  "In progress": "В работе",
+  "Waiting": "Ожидает",
+  "Needs you": "Ждёт вас",
+  "Canceled": "Отменено",
+  "1 needs you": "Ждёт вас: 1",
+  "{} need you": "Ждут вас: {}",
+  "Reply or pick an option": "Ответьте или выберите вариант",
+  "Add a comment…": "Добавить комментарий…",
+  "Workers": "Исполнители",
+  "No items yet. When {} takes something on, it shows up here.": "Элементов пока нет. Когда {} за что-то возьмётся, это появится здесь.",
+  "Done means": "Критерий готовности",
+  "Recommended": "Рекомендуется",
+  "Items": "Задачи",
+  "Cancel item": "Отменить задачу",
+  "Cancel item #{}?": "Отменить задачу #{}?",
+  "Its open items are canceled: {}": "Его открытые задачи будут отменены: {}"
 }

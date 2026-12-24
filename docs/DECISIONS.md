@@ -1034,3 +1034,21 @@ first look is past, and it is so again when something else is asked: another rep
 project), another kind of event, or a changed "anyone", and when an automation is removed and another one is made under
 its name. Without this, all that is open would start a run each. Missing: Orca's `from` and `except from` lists of
 people.
+
+## Bots: items and what needs you (#330)
+
+As in Orca, a bot keeps items (`"$ORCXIDE_CLI" bot item add|set|comment|done|cancel|link|list|show`, Orca's flags), asks
+its owner with `--status needs-you --ask ... --option ...`, the row of the bot says how many need an answer, and its
+page lists the open items with those first. The list is one file beside the homes, `bots.items.json`, written under a
+lock, so numbers are unique and no daemon is needed. Which bot writes is told by `ORCXIDE_BOT`, which every agent of a
+bot gets, else by the home it is in.
+
+Orca mails an answer to the item's chat. orcxide types it into the pane of the chat that wrote last (told apart by its
+status file) and enters it; while that agent asks to be allowed something it waits, and when the chat is gone a new
+chat of the bot gets it once its home is shown. Each question of one `--ask` set is answered on its own, and the bot is
+told once all are; a comment in the owner's own words closes what is still asked. The workers on the page are the
+orchestration tasks the bot dispatched. Deleting a bot cancels its open items, and the question names them.
+
+Missing: snooze, reassigning and items for other bots, attachments, `--expected-version`, the state of linked pull
+requests and workers (so `done` does not refuse while they run), stale items, the Items tab with its filters and
+history of closed ones (`bot item list --all` shows them), and notifications for what needs you.

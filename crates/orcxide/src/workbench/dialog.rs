@@ -14,7 +14,7 @@ use orcxide_core::{Permissions, models, names_a_model};
 
 /// A button of a dialog; the one that does what was asked for is filled.
 pub(super) fn button(
-    id: &'static str,
+    id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     primary: bool,
     cx: &App,

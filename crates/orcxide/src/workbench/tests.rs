@@ -5230,3 +5230,74 @@ fn stats_and_usage_reads_transcripts_once_it_is_turned_on(cx: &mut TestAppContex
     assert!(written.contains("[usage_history]"), "{written}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_needs_the_owner_shows_on_the_bot_and_the_answer_reaches_it(cx: &mut TestAppContext) {
+    use orcxide_core::{ItemChange, ItemQuestion, ItemReply, ItemStatus};
+    let (view, cx, root) = in_the_home_of_scout("bot-items", cx);
+    let store = orcxide_core::Bots::new(root.join("bots")).items();
+    let reply = |label: &str| ItemReply {
+        label: label.to_owned(),
+        detail: None,
+    };
+    let ask = |title: &str, chat| {
+        let change = ItemChange {
+            title: Some(title.to_owned()),
+            status: Some(ItemStatus::NeedsYou),
+            questions: vec![ItemQuestion {
+                prompt: "Merge?".to_owned(),
+                options: vec![reply("Merge now"), reply("Wait")],
+                ..ItemQuestion::default()
+            }],
+            ..ItemChange::default()
+        };
+        store.add("scout", change, chat, 1).expect("added")
+    };
+    // Asked by the chat that is open.
+    let chat = cx.read_entity(&view, |workbench, _| {
+        let mut files = workbench
+            .panes
+            .values()
+            .filter_map(|p| p.status_file.clone());
+        files.next().expect("a chat")
+    });
+    ask("Ship it", Some(chat));
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("needs-scout").is_some(), "the row");
+    press("bot-banner", cx);
+    press("item-1", cx);
+    press("option-0-0", cx);
+    let items = store.list().expect("read");
+    assert_eq!(items[0].status, ItemStatus::InProgress);
+    assert_eq!(items[0].questions, []);
+    // Given to that chat: no other one is started.
+    assert_eq!(items[0].owed, Vec::<String>::new());
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    assert!(cx.debug_bounds("needs-scout").is_none());
+
+    // The chat that asked is gone: a new one is told.
+    ask("Tag it", Some(root.join("status/gone")));
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    press("item-2", cx);
+    press("option-0-1", cx);
+    let said = told(&root, "Item #2", cx);
+    assert!(said.contains("Merge? → Wait"), "{said}");
+    assert_eq!(shape(&view, cx).0.len(), 2);
+
+    // Canceling asks first and names the item.
+    press("item-1", cx);
+    press("item-cancel", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("Ship it"), "{said}");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(store.list().expect("read").iter().all(|i| i.status.open()));
+    press("item-cancel", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let items = store.list().expect("read");
+    let first = items.iter().find(|i| i.number == 1).expect("kept");
+    assert_eq!(first.status, ItemStatus::Canceled);
+    let _ = std::fs::remove_dir_all(&root);
+}

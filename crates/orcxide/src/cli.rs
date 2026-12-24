@@ -19,6 +19,7 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
+pub use orchestration::workers_of;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -135,6 +136,9 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot create NAME [--agent NAME] [--model ID] [--cwd DIR]
   orcxide bot list|show NAME|remove NAME
   orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
+  orcxide bot item add --title TEXT [--done-means TEXT]    from a chat of a bot, what it does for you
+  orcxide bot item set ID --status needs-you --ask QUESTION --option CHOICE...
+  orcxide bot item list|show ID|comment ID --text TEXT|done ID|cancel ID --reason TEXT|link ID REF
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
   orcxide remote mount|unmount HOST      work on their files here, with sshfs
   orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]

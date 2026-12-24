@@ -1075,5 +1075,22 @@
   "n/a": "不适用",
   "orcxide worktrees only": "仅 orcxide 工作树",
   "All local usage": "全部本地用量",
-  "{} · Can’t be undone: it held a secret": "{} · 无法撤销：其中包含机密信息"
+  "{} · Can’t be undone: it held a secret": "{} · 无法撤销：其中包含机密信息",
+  "Planned": "已计划",
+  "In progress": "进行中",
+  "Waiting": "等待中",
+  "Needs you": "需要你",
+  "Canceled": "已取消",
+  "1 needs you": "1 个需要你",
+  "{} need you": "{} 个需要你",
+  "Reply or pick an option": "回复或选择一个选项",
+  "Add a comment…": "添加评论…",
+  "Workers": "工作者",
+  "No items yet. When {} takes something on, it shows up here.": "还没有事项。当 {} 接手任务时，会显示在这里",
+  "Done means": "完成标准",
+  "Recommended": "推荐",
+  "Items": "事项",
+  "Cancel item": "取消事项",
+  "Cancel item #{}?": "要取消事项 #{} 吗？",
+  "Its open items are canceled: {}": "其未完成的事项将被取消：{}"
 }
