@@ -10,6 +10,7 @@ mod computer;
 mod github;
 mod inspect;
 mod mcp;
+mod orca;
 mod orchestration;
 mod plugin;
 mod remote;
@@ -60,12 +61,14 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide [PROGRAM ARGS...]        open the window, with PROGRAM in its first terminal
   orcxide help                     this text
 
-  orcxide repo list                the repositories
+  orcxide repo list|show|add|set-base-ref|search-refs
+                                   the repositories, as Orca has them; `orcxide help repo`
   orcxide repo add DIRECTORY       list a repository
   orcxide repo forget DIRECTORY    take it off the list; nothing on disk changes
   orcxide repo import [FILE]       add the repositories that Orca lists
 
-  orcxide worktree list            the worktrees of the listed repositories
+  orcxide worktree list|show|current|create|set|rm
+                                   the worktrees, as Orca has them; `orcxide help worktree`
   orcxide worktree create REPOSITORY NAME [--from REF]
   orcxide worktree remove DIRECTORY [--force] [--delete-branch]
   orcxide worktree suspend|resume DIRECTORY
@@ -143,6 +146,9 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
 
 /// Run a command, and write what it answers to `out`.
 pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), String> {
+    if let Some(done) = orca::run(words, here, out) {
+        return done;
+    }
     let (json, words): (Vec<&String>, Vec<&String>) =
         words.iter().partition(|word| *word == "--json");
     let words: Vec<String> = words.into_iter().cloned().collect();

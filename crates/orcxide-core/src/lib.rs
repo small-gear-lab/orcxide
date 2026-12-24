@@ -92,6 +92,7 @@ pub use ssh::ssh_hosts;
 pub use state::{State, state};
 pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{
-    Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches, create,
-    create_beside, list, list_with, loss, loss_with, remove, remove_with, slug,
+    Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches,
+    choose_base_ref, chosen_base_ref, create, create_beside, list, list_with, loss, loss_with,
+    remove, remove_with, slug,
 };

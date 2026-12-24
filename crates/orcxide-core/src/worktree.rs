@@ -79,6 +79,9 @@ pub fn base_ref(repository: &Path) -> Result<String, Error> {
 }
 
 fn base_ref_with(git: &dyn Git, repository: &Path) -> Result<String, Error> {
+    if let Some(chosen) = chosen_with(git, repository) {
+        return Ok(chosen);
+    }
     let remote = git.run(
         repository,
         &[
@@ -90,6 +93,43 @@ fn base_ref_with(git: &dyn Git, repository: &Path) -> Result<String, Error> {
     );
     let found = remote.or_else(|_| git.run(repository, &["rev-parse", "--abbrev-ref", "HEAD"]))?;
     Ok(found.trim().to_owned())
+}
+
+/// Where the choice of the user is kept: in the configuration of the repository itself.
+const CHOSEN_BASE: &str = "orcxide.baseRef";
+
+fn chosen_with(git: &dyn Git, repository: &Path) -> Option<String> {
+    let chosen = git
+        .run(repository, &["config", "--get", CHOSEN_BASE])
+        .ok()?;
+    Some(chosen.trim().to_owned()).filter(|chosen| !chosen.is_empty())
+}
+
+/// What the user chose with [`choose_base_ref`].
+#[must_use]
+pub fn chosen_base_ref(repository: &Path) -> Option<String> {
+    chosen_with(&Local, repository)
+}
+
+/// Have new work of this repository start from `base`.
+///
+/// # Errors
+///
+/// When there is no commit of that name, or `git` fails.
+pub fn choose_base_ref(repository: &Path, base: &str) -> Result<(), Error> {
+    let commit = format!("{base}^{{commit}}");
+    git::run(
+        repository,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &commit,
+        ],
+    )
+    .map_err(|_| Error::Invalid(format!("there is no commit named {base}")))?;
+    git::run(repository, &["config", CHOSEN_BASE, base]).map(drop)
 }
 
 /// A branch that work can start from or go on in.

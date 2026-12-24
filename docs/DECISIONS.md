@@ -892,3 +892,23 @@ changes.
 
 Not built: Orca's "All changes" (the uncommitted and the committed changes of a branch in one list), its Git Graph tab
 for older history, and the menu of a commit.
+
+## The commands of Orca on the command line (#366)
+
+A command that Orca has takes Orca's name, flags, help and output, with `--json` in Orca's envelope (`id`, `ok`,
+`result`, `_meta`). These live in `crates/orcxide/src/cli/orca/`. The forms that orcxide had before, with words where
+Orca wants flags (`worktree remove DIRECTORY`), still work and answer as before; `worktree list --json` now answers in
+the envelope. Only what a command does is in its help: a flag of Orca that is not built yet is refused as unknown.
+
+orcxide knows a repository by its directory, so the id that Orca's selectors take is a hash of it. The base ref set with
+`repo set-base-ref` is kept in the configuration of the repository itself (`orcxide.baseRef`), where the window and a
+daemon read it without being told. `worktree rm` names the files that are lost with the worktree, the ignored ones too,
+which `git` deletes without a word.
+
+Unlike Orca, whatever deletes or writes over something asks for `--force` and says what would be lost: `worktree rm`
+always (Orca's `--force` is only for a changed worktree), `worktree set` when there is a comment or a display name
+already, `repo set-base-ref` when a base ref was chosen before. The workspace status is one of a few choices and is
+changed without asking; the answer says what it was.
+
+Missing: `repo set|hide|unhide`, the `project` commands, `worktree ps|activate`, and the flags of `worktree create` and
+`set` for agents, linked issues and reviews, parents, unread marks and hooks.

@@ -137,7 +137,10 @@ fn command(words: &[String]) -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("orcxide: {error}");
+            // A command that told its failure as JSON has nothing left to say.
+            if !error.is_empty() {
+                eprintln!("orcxide: {error}");
+            }
             ExitCode::FAILURE
         }
     }

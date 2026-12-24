@@ -1,0 +1,421 @@
+//! The commands that have the names, flags, output and help of Orca's.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/arguments/args.ts`,
+//! `src/cli/arguments/flags.ts`, `src/cli/discovery/help.ts`, `src/cli/discovery/flag-help-text.ts`,
+//! `src/cli/output/command-result-output.ts`, `src/cli/output/cli-error.ts` and, for the specifications in the modules
+//! below this one, `src/cli/specs/`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::io::Write;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+mod repo;
+mod worktree;
+
+/// One command: what Orca calls it, what it takes, and what does it.
+pub struct Spec {
+    /// The words, as `worktree rm`.
+    pub path: &'static str,
+    /// Other words for it.
+    pub aliases: &'static [&'static str],
+    pub summary: &'static str,
+    /// Without the leading `orcxide `.
+    pub usage: &'static str,
+    /// The flags besides `--help` and `--json`, separated by spaces.
+    pub flags: &'static str,
+    /// Those of them that take no value.
+    pub switches: &'static str,
+    /// The names of the words that may stand in place of flags.
+    pub positional: &'static [&'static str],
+    pub notes: &'static [&'static str],
+    pub examples: &'static [&'static str],
+    pub run: fn(&Call) -> Result<Reply, Failure>,
+}
+
+/// What every specification starts from.
+pub const SPEC: Spec = Spec {
+    path: "",
+    aliases: &[],
+    summary: "",
+    usage: "",
+    flags: "",
+    switches: "",
+    positional: &[],
+    notes: &[],
+    examples: &[],
+    run: |_| Err(Failure::new("runtime_error", "not a command")),
+};
+
+const GROUPS: &[&[Spec]] = &[repo::SPECS, worktree::SPECS];
+
+/// A command as it was given.
+pub struct Call<'a> {
+    /// Where it was given.
+    pub here: &'a Path,
+    flags: BTreeMap<String, Option<String>>,
+}
+
+impl Call<'_> {
+    pub fn has(&self, flag: &str) -> bool {
+        self.flags.contains_key(flag)
+    }
+
+    /// The value of a flag, when it was given one that is not empty.
+    pub fn optional(&self, flag: &str) -> Option<&str> {
+        self.allowing_empty(flag).filter(|value| !value.is_empty())
+    }
+
+    pub fn allowing_empty(&self, flag: &str) -> Option<&str> {
+        self.flags.get(flag)?.as_deref()
+    }
+
+    pub fn required(&self, flag: &str) -> Result<&str, Failure> {
+        self.optional(flag)
+            .ok_or_else(|| Failure::argument(format!("Missing required --{flag}")))
+    }
+
+    pub fn positive(&self, flag: &str) -> Result<Option<u64>, Failure> {
+        let Some(value) = self.allowing_empty(flag) else {
+            return Ok(None);
+        };
+        match value.parse() {
+            Ok(number) if number > 0 => Ok(Some(number)),
+            _ => Err(Failure::argument(format!(
+                "Invalid positive integer for --{flag}"
+            ))),
+        }
+    }
+}
+
+/// What a command answers: the result that `--json` gives, and the text for a person.
+pub struct Reply {
+    pub result: Value,
+    pub text: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub code: &'static str,
+    pub message: String,
+    pub next: Vec<String>,
+}
+
+impl Failure {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            next: Vec::new(),
+        }
+    }
+
+    pub fn argument(message: impl Into<String>) -> Self {
+        Self::new("invalid_argument", message)
+    }
+
+    pub fn runtime(error: impl Into<Box<dyn std::error::Error>>) -> Self {
+        Self::new("runtime_error", error.into().to_string())
+    }
+
+    pub fn next(mut self, step: impl Into<String>) -> Self {
+        self.next.push(step.into());
+        self
+    }
+}
+
+/// Refuse what deletes or writes over something unless `--force` is given, saying what would be lost. Orca does not
+/// ask everywhere; orcxide does.
+pub fn confirmed(call: &Call, lost: &str) -> Result<(), Failure> {
+    if call.has("force") {
+        return Ok(());
+    }
+    Err(Failure::new(
+        "confirmation_required",
+        format!("Nothing was done. This would be lost: {lost}"),
+    )
+    .next("Pass --force to do it anyway."))
+}
+
+/// A call as the command line makes it, for a test of a command.
+#[cfg(test)]
+fn test_call<'a>(command: &str, here: &'a Path, words: &[&str]) -> Call<'a> {
+    let spec = specs()
+        .find(|spec| spec.path == command)
+        .expect("a command");
+    call(spec, here, words).expect("flags")
+}
+
+fn specs() -> impl Iterator<Item = &'static Spec> {
+    GROUPS.iter().flat_map(|group| group.iter())
+}
+
+/// The command whose words lead `words`, and how many of them they are.
+fn find(words: &[&str]) -> Option<(&'static Spec, usize)> {
+    specs()
+        .flat_map(|spec| {
+            std::iter::once(&spec.path)
+                .chain(spec.aliases)
+                .map(move |path| (spec, path.split(' ').collect::<Vec<_>>()))
+        })
+        .filter(|(_, path)| words.starts_with(path))
+        .max_by_key(|(_, path)| path.len())
+        .map(|(spec, path)| (spec, path.len()))
+}
+
+fn switch(spec: &Spec, flag: &str) -> bool {
+    ["help", "json"].contains(&flag) || spec.switches.split(' ').any(|name| name == flag)
+}
+
+/// The flags of what follows the words of a command, and the words that are no flags.
+fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<String>) {
+    let mut flags = BTreeMap::new();
+    let mut positionals = Vec::new();
+    let mut words = words.iter().peekable();
+    while let Some(word) = words.next() {
+        let Some(flag) = word.strip_prefix("--") else {
+            positionals.push((*word).to_owned());
+            continue;
+        };
+        if let Some((name, value)) = flag.split_once('=') {
+            flags.insert(name.to_owned(), Some(value.to_owned()));
+            continue;
+        }
+        let value = (!switch(spec, flag))
+            .then(|| words.next_if(|next| !next.starts_with("--")))
+            .flatten();
+        flags.insert(flag.to_owned(), value.map(|value| (*value).to_owned()));
+    }
+    (flags, positionals)
+}
+
+/// The flags of `words`, or why they are not those of the command.
+fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Failure> {
+    let (mut flags, positionals) = parse(spec, words);
+    let allowed: Vec<&str> = spec.flags.split(' ').chain(["help", "json"]).collect();
+    if let Some(unknown) = flags.keys().find(|f| !allowed.contains(&f.as_str())) {
+        return Err(Failure::argument(format!(
+            "Unknown flag --{unknown} for command: {}",
+            spec.path
+        ))
+        .next(format!("Run `orcxide {} --help`.", spec.path)));
+    }
+    if let Some(extra) = positionals.get(spec.positional.len()) {
+        return Err(Failure::argument(format!("Unexpected argument: {extra}")));
+    }
+    for (name, value) in spec.positional.iter().zip(positionals) {
+        if flags.insert((*name).to_owned(), Some(value)).is_some() {
+            return Err(Failure::argument(format!(
+                "Pass <{name}> or --{name}, not both."
+            )));
+        }
+    }
+    Ok(Call { here, flags })
+}
+
+/// Whether the words are in a form that orcxide had before it had Orca's: words where Orca wants flags.
+fn former(spec: &Spec, rest: &[&str]) -> bool {
+    let (flags, positionals) = parse(spec, rest);
+    !flags.contains_key("help")
+        && (positionals.len() > spec.positional.len()
+            || rest.contains(&"--")
+            || (spec.path == "worktree set" && !flags.contains_key("worktree")))
+}
+
+/// Run `words` when they are one of these commands. A failure that was told as JSON has no message left.
+pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Option<Result<(), String>> {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    if let Some(text) = help(&words) {
+        return Some(writeln!(out, "{text}").map_err(|error| error.to_string()));
+    }
+    let start = usize::from(words.first() == Some(&"--json"));
+    let (spec, length) = find(&words[start..])?;
+    let rest = &words[start + length..];
+    if former(spec, rest) {
+        return None;
+    }
+    let json = words.contains(&"--json");
+    let done = call(spec, here, rest).and_then(|call| (spec.run)(&call));
+    Some(answer(done, json, out))
+}
+
+fn answer(done: Result<Reply, Failure>, json: bool, out: &mut impl Write) -> Result<(), String> {
+    let written = |error: std::io::Error| error.to_string();
+    match done {
+        Ok(reply) if json => {
+            let envelope = json!({"id": "local", "ok": true, "result": reply.result,
+                "_meta": {"runtimeId": null}});
+            writeln!(out, "{envelope:#}").map_err(written)
+        }
+        Ok(reply) => writeln!(out, "{}", reply.text).map_err(written),
+        Err(failure) if json => {
+            let envelope = json!({"id": "local", "ok": false,
+                "error": {"code": failure.code, "message": failure.message,
+                    "data": {"nextSteps": failure.next}},
+                "_meta": {"runtimeId": null}});
+            writeln!(out, "{envelope:#}").map_err(written)?;
+            Err(String::new())
+        }
+        Err(failure) => Err(failure.next.iter().fold(failure.message, |mut said, step| {
+            let _ = write!(said, "\nNext step: {step}");
+            said
+        })),
+    }
+}
+
+/// The help of a command or of a group of them, when `words` ask for one of these.
+fn help(words: &[&str]) -> Option<String> {
+    let asked: Vec<&str> = match words {
+        ["help", rest @ ..] => rest.to_vec(),
+        _ if words.contains(&"--help") => words
+            .iter()
+            .take_while(|word| !word.starts_with("--"))
+            .copied()
+            .collect(),
+        _ => return None,
+    };
+    if asked.is_empty() {
+        return None;
+    }
+    let path = asked.join(" ");
+    if let Some((spec, length)) = find(&asked)
+        && length == asked.len()
+    {
+        return Some(command_help(spec));
+    }
+    let prefix = format!("{path} ");
+    let members: Vec<&Spec> = specs().filter(|s| s.path.starts_with(&prefix)).collect();
+    if members.is_empty() {
+        return None;
+    }
+    let mut lines =
+        format!("orcxide {path}\n\nUsage: orcxide {path} <command> [options]\n\nCommands:");
+    for spec in members {
+        let name = &spec.path[prefix.len()..];
+        let _ = write!(lines, "\n  {name:<18} {}", spec.summary);
+    }
+    let _ = write!(
+        lines,
+        "\n\nRun `orcxide {path} <command> --help` for command-specific usage."
+    );
+    Some(lines)
+}
+
+fn command_help(spec: &Spec) -> String {
+    let mut lines = format!(
+        "orcxide {}\n\nUsage: orcxide {}\n\n{}\n\nOptions:",
+        spec.path, spec.usage, spec.summary
+    );
+    for flag in ["help", "json"]
+        .into_iter()
+        .chain(spec.flags.split(' ').filter(|flag| !flag.is_empty()))
+    {
+        let _ = write!(lines, "\n  {}", flag_help(spec.path, flag));
+    }
+    for (title, list, before) in [("Notes", spec.notes, ""), ("Examples", spec.examples, "$ ")] {
+        if !list.is_empty() {
+            let _ = write!(lines, "\n\n{title}:");
+            for line in list {
+                let _ = write!(lines, "\n  {before}{line}");
+            }
+        }
+    }
+    lines
+}
+
+fn flag_help(command: &str, flag: &str) -> String {
+    let text = match flag {
+        "base-branch" => "--base-branch <ref>    Base branch/ref to create the worktree from",
+        "branch" => "--branch <name>        Git branch name for the new worktree",
+        "comment" => "--comment <text>       Comment stored in Orca metadata",
+        "delete-branch" => "--delete-branch        Attempt safe deletion of the local branch",
+        "display-name" => "--display-name <name>  Override the Orca display name",
+        "force" if command != "worktree rm" => {
+            "--force                Confirm that what is named is lost"
+        }
+        "force" => "--force                Force worktree removal when supported",
+        "help" => "--help                 Show this help message",
+        "json" => "--json                 Emit machine-readable JSON",
+        "kind" => "--kind <kind>          Project kind: git or folder",
+        "limit" => "--limit <n>            Maximum number of rows to return",
+        "name" => "--name <name>          Name for the new worktree or automation",
+        "path" => "--path <path>          Path argument for the command",
+        "query" => "--query <text>        Search text for matching refs",
+        "ref" => "--ref <ref>            Base ref to persist for the repo",
+        "repo" => {
+            "--repo <selector>      Repo selector such as id:<id>, name:<name>, or path:<path>"
+        }
+        "run-hooks" => "--run-hooks            Run repository hooks for this command",
+        "workspace-status" => {
+            "--workspace-status <id> Board status id (todo, in-progress, in-review, completed)"
+        }
+        "worktree" => {
+            "--worktree <selector>  Worktree selector such as id:<repo-id>::<path>, path:<path>, branch:<branch>, name:<name>, active, or current"
+        }
+        _ => return format!("--{flag} ({command})"),
+    };
+    text.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(words: &[&str]) -> Vec<String> {
+        words.iter().map(|&word| word.to_owned()).collect()
+    }
+
+    fn said(list: &[&str]) -> (Option<Result<(), String>>, String) {
+        let mut out = Vec::new();
+        let done = run(&words(list), Path::new("/"), &mut out);
+        (done, String::from_utf8(out).expect("text"))
+    }
+
+    #[test]
+    fn flags_are_read_as_orca_reads_them() {
+        let (spec, length) = find(&["worktree", "delete", "x"]).expect("an alias");
+        assert_eq!((spec.path, length), ("worktree rm", 2));
+        let call = call(
+            spec,
+            Path::new("/"),
+            &["--worktree=path:/a", "--force", "--json"],
+        )
+        .expect("flags");
+        assert_eq!(call.required("worktree"), Ok("path:/a"));
+        assert!(call.has("force") && call.optional("force").is_none());
+        assert_eq!(
+            call.required("repo").map_err(|f| f.message),
+            Err("Missing required --repo".to_owned())
+        );
+    }
+
+    #[test]
+    fn what_orcxide_took_before_is_left_to_it() {
+        assert!(said(&["worktree", "remove", "/a", "--force"]).0.is_none());
+        assert!(said(&["worktree", "create", "repo", "name"]).0.is_none());
+        assert!(said(&["worktree", "set", "--comment", "x"]).0.is_none());
+        assert!(said(&["repo", "add", "/a"]).0.is_none());
+        assert!(said(&["diagnostics"]).0.is_none());
+    }
+
+    #[test]
+    fn help_and_refusals_are_told() {
+        let (done, text) = said(&["worktree", "rm", "--help"]);
+        assert_eq!(done, Some(Ok(())));
+        assert!(text.starts_with("orcxide worktree rm\n\nUsage: orcxide worktree rm --worktree"));
+        assert!(text.contains("--delete-branch"));
+        let (_, group) = said(&["help", "repo"]);
+        assert!(group.contains("  search-refs        Search branch/tag refs within a repo"));
+        let (done, _) = said(&["repo", "show", "--nope"]);
+        let message = done.expect("a command").expect_err("refused");
+        assert!(message.starts_with("Unknown flag --nope for command: repo show\nNext step:"));
+        let (done, text) = said(&["repo", "show", "--json"]);
+        assert_eq!(done, Some(Err(String::new())));
+        let envelope: Value = serde_json::from_str(&text).expect("json");
+        assert_eq!(envelope["ok"], false);
+        assert_eq!(envelope["error"]["code"], "invalid_argument");
+    }
+}

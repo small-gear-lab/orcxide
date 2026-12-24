@@ -21,8 +21,8 @@ orcxide worktree set --status in-review
 
 ```sh
 orcxide worktree list --json
-orcxide worktree create REPOSITORY NAME --from main   # prints the directory
-orcxide worktree remove DIRECTORY                     # ask the user before removing work
+orcxide worktree create --name NAME --repo name:REPOSITORY --base-branch main --json
+orcxide worktree rm --worktree path:DIRECTORY --force # ask the user first: it is refused without --force
 ```
 
 ## Another agent
