@@ -131,7 +131,7 @@ pub(super) fn svg_size(markup: &str) -> Option<(f32, f32)> {
 }
 
 /// "512 B", "1.5 KB", "12.3 MB".
-pub(super) fn size_text(bytes: u64) -> String {
+pub(in crate::workbench) fn size_text(bytes: u64) -> String {
     let tenths = |unit: u64| {
         let tenths = (bytes.saturating_mul(10) + unit / 2) / unit;
         format!("{}.{}", tenths / 10, tenths % 10)

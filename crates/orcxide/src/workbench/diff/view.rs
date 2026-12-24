@@ -9,6 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{ChangedFile, DiffLine, Scope, file_patches, patch_lines};
 
+use super::picture::{self, Pictures};
 use crate::i18n::{tr, trf};
 use crate::workbench::{Overlay, Workbench};
 
@@ -21,6 +22,8 @@ pub(in crate::workbench) struct Shown {
 
 /// What was read for the view.
 pub(super) struct Read {
+    /// The sides of the one file that is shown, when it is a picture.
+    pictures: Option<Pictures>,
     shown: Vec<Shown>,
     files: Vec<DiffFile>,
     left_out: usize,
@@ -31,6 +34,7 @@ pub(super) fn read(
     directory: &Path,
     scope: Scope,
     wanted: &[ChangedFile],
+    all: bool,
 ) -> Result<Read, orcxide_core::Error> {
     let patches = file_patches(directory, scope, wanted)?;
     let left_out = wanted.len() - patches.len();
@@ -55,7 +59,14 @@ pub(super) fn read(
             patch,
         });
     }
+    let pictures = match wanted {
+        [file] if !all && picture::is_picture(file) => {
+            Some(picture::read(directory, scope, &file.path)?)
+        }
+        _ => None,
+    };
     Ok(Read {
+        pictures,
         shown,
         files,
         left_out,
@@ -77,6 +88,7 @@ impl Workbench {
             && (self.diff.shown.iter().zip(&read.shown))
                 .all(|(old, new)| old.path == new.path && old.patch == new.patch);
         self.diff.left_out = read.left_out;
+        self.diff.pictures = read.pictures;
         // What did not change keeps its place and what is selected in it.
         if same {
             return;
@@ -182,6 +194,12 @@ impl Workbench {
         } else {
             self.diff.chosen.clone()
         };
+        let pictures = self
+            .diff
+            .pictures
+            .as_ref()
+            .map(|pictures| self.picture_diff(pictures, cx));
+        let diff = diff.filter(|_| pictures.is_none());
         let left_out = (self.diff.left_out > 0).then(|| {
             trf(
                 "{} more files are too long to be shown here",
@@ -218,7 +236,7 @@ impl Workbench {
                     .child(self.mode_button(cx)),
             )
             .children(left_out)
-            .child(div().flex_1().min_h_0().children(diff))
+            .child(div().flex_1().min_h_0().children(diff).children(pictures))
             .children(self.note_rows(cx))
             .children(self.note_field(cx))
     }

@@ -2105,5 +2105,8 @@
   "Failed to copy {}": "{} のコピーに失敗しました",
   "This repository has no supported web remote": "このリポジトリには対応するWebリモートがありません",
   "No agent available to explain this commit": "このコミットを説明できる Agent がありません",
-  "Failed to open commit in browser": "コミットをブラウザで開けませんでした"
+  "Failed to open commit in browser": "コミットをブラウザで開けませんでした",
+  "Original": "オリジナル",
+  "No preview": "プレビューなし",
+  "Too large to show": "大きすぎるため表示できません"
 }

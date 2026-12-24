@@ -11,6 +11,7 @@ mod preview;
 mod reading;
 mod table;
 mod viewer;
+pub(super) use viewer::size_text;
 
 pub(super) use drafts::Drafts;
 
@@ -132,7 +133,7 @@ fn kind(path: &Path) -> String {
         .map_or_default(|e| e.to_string_lossy().to_lowercase())
 }
 
-fn is_image(kind: &str) -> bool {
+pub(super) fn is_image(kind: &str) -> bool {
     matches!(
         kind,
         "png" | "jpg" | "jpeg" | "jfif" | "gif" | "webp" | "bmp" | "ico" | "svg"

@@ -311,6 +311,76 @@ pub fn file_patches_with(
     Ok(patches)
 }
 
+/// The largest picture that is read to be shown, in bytes: the cap of Orca on what a diff reads.
+pub const LARGEST_PICTURE: u64 = 10 * 1024 * 1024;
+
+/// What one side of a comparison holds of a file that is shown as it is, like a picture.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Version {
+    /// The file is not there, or is no plain file.
+    #[default]
+    Absent,
+    /// It is larger than [`LARGEST_PICTURE`], and was not read.
+    TooLarge,
+    Held(Vec<u8>),
+}
+
+/// The file as the commit `revision` has it.
+fn committed(git: &dyn Git, top: &Path, revision: &str, path: &str) -> Result<Version, Error> {
+    let path = format!(":(literal){path}");
+    let arguments = ["ls-tree", "-z", "--long", revision, "--", &path];
+    let listed = git.run_lossy(top, &arguments)?;
+    // `mode type name size`, then a tab and the path.
+    let mut fields = listed.split_whitespace();
+    let (mode, kind, name, size) = (fields.next(), fields.next(), fields.next(), fields.next());
+    let (Some(mode), Some("blob"), Some(name), Some(size)) = (mode, kind, name, size) else {
+        return Ok(Version::Absent);
+    };
+    // What a link holds is the path it points to.
+    if !mode.starts_with("100") {
+        return Ok(Version::Absent);
+    }
+    if size
+        .parse()
+        .map_or(true, |size: u64| size > LARGEST_PICTURE)
+    {
+        return Ok(Version::TooLarge);
+    }
+    Ok(Version::Held(git.output(top, &["cat-file", "blob", name])?))
+}
+
+/// The file as it is on the disk. A link is not followed, which could lead out of the workspace.
+fn on_disk(file: &Path) -> Result<Version, Error> {
+    match std::fs::symlink_metadata(file) {
+        Ok(found) if !found.is_file() => Ok(Version::Absent),
+        Ok(found) if found.len() > LARGEST_PICTURE => Ok(Version::TooLarge),
+        Ok(_) => Ok(Version::Held(std::fs::read(file)?)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Version::Absent),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The file at `path` before and after, in what `scope` compares.
+///
+/// # Errors
+///
+/// When `git` fails, or the file cannot be read.
+pub fn file_versions(directory: &Path, scope: Scope, path: &str) -> Result<[Version; 2], Error> {
+    let git = &Local;
+    let top = top(git, directory)?;
+    let ends = against(git, &top, scope)?;
+    let before = match ends.first() {
+        // Before the first commit there is nothing.
+        Some(base) if base != EMPTY_TREE => committed(git, &top, base, path)?,
+        _ => Version::Absent,
+    };
+    let after = match ends.get(1) {
+        Some(commit) => committed(git, &top, commit, path)?,
+        None => on_disk(&top.join(path))?,
+    };
+    Ok([before, after])
+}
+
 /// The first lines of a patch that is too long.
 fn cut(patch: &str) -> String {
     patch.split_inclusive('\n').take(LINES).collect()
@@ -484,6 +554,54 @@ fn name_in(part: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_two_sides_of_a_file_are_read_as_they_are() {
+        let root = std::env::temp_dir().join(format!("orcxide-versions-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("directory");
+        let run = |arguments: &[&str]| {
+            let fixed = [
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ];
+            git::run(&root, &[&fixed, arguments].concat()).expect("git")
+        };
+        let versions = |scope, path| file_versions(&root, scope, path).expect("versions");
+        let held = |bytes: &[u8]| Version::Held(bytes.to_vec());
+        run(&["init", "-q", "-b", "main"]);
+        fs::write(root.join("p.png"), b"\0old").expect("write");
+        // Before the first commit.
+        let new = [Version::Absent, held(b"\0old")];
+        assert_eq!(versions(Scope::Uncommitted, "p.png"), new);
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "one"]);
+        fs::write(root.join("p.png"), b"\0new").expect("write");
+        let changed = [held(b"\0old"), held(b"\0new")];
+        assert_eq!(versions(Scope::Uncommitted, "p.png"), changed);
+        run(&["commit", "-qam", "two"]);
+        let second = CommitId::new(run(&["rev-parse", "HEAD"]).trim()).expect("a name");
+        fs::remove_file(root.join("p.png")).expect("removed");
+        let removed = [held(b"\0new"), Version::Absent];
+        assert_eq!(versions(Scope::Uncommitted, "p.png"), removed);
+        assert_eq!(versions(Scope::Commit(second), "p.png"), changed);
+        let large = vec![0; usize::try_from(LARGEST_PICTURE).expect("fits") + 1];
+        fs::write(root.join("large.png"), large).expect("write");
+        assert_eq!(
+            versions(Scope::Uncommitted, "large.png")[1],
+            Version::TooLarge
+        );
+        std::os::unix::fs::symlink("/etc/hostname", root.join("link.png")).expect("linked");
+        let link = [Version::Absent, Version::Absent];
+        assert_eq!(versions(Scope::Uncommitted, "link.png"), link);
+        let _ = fs::remove_dir_all(&root);
+    }
     use crate::git;
     use std::fs;
 

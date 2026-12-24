@@ -2106,5 +2106,8 @@
   "Failed to copy {}": "{} kopyalanamadı",
   "This repository has no supported web remote": "Bu repository'nin desteklenen bir web remote'u yok",
   "No agent available to explain this commit": "Bu commit'i açıklayacak bir ajan yok",
-  "Failed to open commit in browser": "Commit tarayıcıda açılamadı"
+  "Failed to open commit in browser": "Commit tarayıcıda açılamadı",
+  "Original": "Orijinal",
+  "No preview": "Önizleme yok",
+  "Too large to show": "Gösterilemeyecek kadar büyük"
 }

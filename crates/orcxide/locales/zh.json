@@ -2106,5 +2106,8 @@
   "Failed to copy {}": "无法复制{}",
   "This repository has no supported web remote": "此仓库没有受支持的网页远程库",
   "No agent available to explain this commit": "没有可用于解释此提交的智能体",
-  "Failed to open commit in browser": "无法在浏览器中打开提交"
+  "Failed to open commit in browser": "无法在浏览器中打开提交",
+  "Original": "原始",
+  "No preview": "无预览",
+  "Too large to show": "文件过大，无法显示"
 }

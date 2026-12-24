@@ -6,6 +6,7 @@ mod discard;
 mod history;
 mod listing;
 mod notes;
+mod picture;
 mod refresh;
 mod sync;
 #[cfg(test)]
@@ -55,6 +56,8 @@ pub(super) struct Review {
     /// How many files are too many to be shown with the others.
     left_out: usize,
     view: Option<Entity<DiffState>>,
+    /// Shown in place of the diff, for a picture.
+    pictures: Option<picture::Pictures>,
     pub(super) problem: Option<SharedString>,
     /// Why the changes could not be read the last time.
     pub(super) unreadable: Option<SharedString>,
@@ -247,7 +250,7 @@ impl Workbench {
                 } else {
                     file.map_or_else(Default::default, std::slice::from_ref)
                 };
-                let read = view::read(&directory, scope, wanted)?;
+                let read = view::read(&directory, scope, wanted, all)?;
                 let listed = listing.then(|| {
                     orcxide_core::history(&directory)
                         .map_err(|error| SharedString::from(error.to_string()))

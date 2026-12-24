@@ -2106,5 +2106,8 @@
   "Failed to copy {}": "Échec de la copie : {}",
   "This repository has no supported web remote": "Ce dépôt n'a aucun remote web pris en charge",
   "No agent available to explain this commit": "Aucun agent disponible pour expliquer ce commit",
-  "Failed to open commit in browser": "Échec de l'ouverture du commit dans le navigateur"
+  "Failed to open commit in browser": "Échec de l'ouverture du commit dans le navigateur",
+  "Original": "Original",
+  "No preview": "Aucun aperçu",
+  "Too large to show": "Trop volumineux pour être affiché"
 }

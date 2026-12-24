@@ -2106,5 +2106,8 @@
   "Failed to copy {}": "{}을(를) 복사하지 못했습니다",
   "This repository has no supported web remote": "이 저장소에는 지원되는 웹 원격이 없습니다",
   "No agent available to explain this commit": "이 커밋을 설명할 에이전트가 없습니다",
-  "Failed to open commit in browser": "브라우저에서 커밋을 열지 못했습니다"
+  "Failed to open commit in browser": "브라우저에서 커밋을 열지 못했습니다",
+  "Original": "원본",
+  "No preview": "미리보기 없음",
+  "Too large to show": "너무 커서 표시할 수 없습니다"
 }

@@ -2106,5 +2106,8 @@
   "Failed to copy {}": "無法複製 {}",
   "This repository has no supported web remote": "此存放庫沒有受支援的網頁遠端存放庫",
   "No agent available to explain this commit": "沒有可用於解釋此提交的代理程式",
-  "Failed to open commit in browser": "無法在瀏覽器中開啟提交"
+  "Failed to open commit in browser": "無法在瀏覽器中開啟提交",
+  "Original": "原來的",
+  "No preview": "無預覽",
+  "Too large to show": "檔案過大，無法顯示"
 }

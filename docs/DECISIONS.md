@@ -1882,3 +1882,12 @@ whole message, and have an agent explain its changes.
   Orca also asks `gh` about GitHub Enterprise; that is not built, and such a remote is said to have no page.
 - The default agent explains, or the first one that is installed when none is chosen. It is started in a tab of the
   workspace with Orca's request, which tells it to treat the subject and the diff as data.
+
+## The diff of a picture (#493)
+
+A changed picture is shown as it was and as it is, as in Orca: side by side, or one over the other when the diffs are in
+one column. The kinds are those the file viewer shows. A side is read up to 10 MiB, Orca's cap for a diff, and a link
+is not followed. An SVG that is text keeps the diff of its lines.
+
+Not built from Orca: the zoom in each side, pictures among the diffs of all files, the preview of a changed PDF, and
+pictures kept by Git LFS.

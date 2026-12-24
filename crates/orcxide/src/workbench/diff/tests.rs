@@ -412,3 +412,45 @@ fn the_menu_of_a_commit_copies_its_message_and_name(cx: &mut TestAppContext) {
     assert_eq!(copied(cx), git(&root, &["rev-parse", "HEAD"]));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_changed_picture_is_shown_as_it_was_and_as_it_is(cx: &mut TestAppContext) {
+    // Not pictures that can be drawn: what is tested is which sides there are.
+    let root = scratch("picture-diff");
+    repository(&root);
+    std::fs::write(root.join("p.png"), b"\0before").expect("write");
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "a picture"]);
+    std::fs::write(root.join("p.png"), b"\0after").expect("write");
+    std::fs::write(root.join("new.png"), b"\0new").expect("write");
+    let (view, cx) = window(&root, cx);
+    let show = |path: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.show_file(path.to_owned(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    show("p.png", cx);
+    let before = cx.debug_bounds("picture-before").expect("the old one");
+    let after = cx.debug_bounds("picture-after").expect("the new one");
+    assert!(cx.debug_bounds("picture-before-none").is_none());
+    // In one column, one is over the other.
+    assert!(before.origin.y < after.origin.y);
+    cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.set_side_by_side(true, cx)));
+    cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    let before = cx.debug_bounds("picture-before").expect("the old one");
+    let after = cx.debug_bounds("picture-after").expect("the new one");
+    assert_eq!(before.origin.y, after.origin.y);
+    assert!(before.origin.x < after.origin.x);
+    show("new.png", cx);
+    assert!(cx.debug_bounds("picture-before-none").is_some());
+    assert!(cx.debug_bounds("picture-after").is_some());
+    // The diff of a text is as before.
+    std::fs::write(root.join("a"), "two\n").expect("write");
+    show("a", cx);
+    assert!(cx.debug_bounds("picture-after").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

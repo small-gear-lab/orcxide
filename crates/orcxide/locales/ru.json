@@ -2106,5 +2106,8 @@
   "Failed to copy {}": "Не удалось скопировать {}",
   "This repository has no supported web remote": "У этого репозитория нет поддерживаемого веб-адреса удалённого репозитория",
   "No agent available to explain this commit": "Нет доступного агента для объяснения коммита",
-  "Failed to open commit in browser": "Не удалось открыть коммит в браузере"
+  "Failed to open commit in browser": "Не удалось открыть коммит в браузере",
+  "Original": "Исходное",
+  "No preview": "Нет предпросмотра",
+  "Too large to show": "Слишком большой файл для показа"
 }

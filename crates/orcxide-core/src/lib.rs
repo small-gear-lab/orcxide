@@ -112,8 +112,9 @@ pub use conflict::{
 };
 pub use details::{Details, Link, LinkSource, Naming, Status};
 pub use diff::{
-    ChangedFile, DiffLine, LineKind, Scope, changed_files, changed_files_with, comparison_base,
-    file_diff, file_patches, file_patches_with, patch_files, patch_lines, top_of,
+    ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,
+    changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,
+    patch_files, patch_lines, top_of,
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files, files_apart};
