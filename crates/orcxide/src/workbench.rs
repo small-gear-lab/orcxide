@@ -57,6 +57,7 @@ mod bot_share;
 mod bot_soul;
 mod bot_templates;
 mod bot_tidy;
+mod bot_tool_edit;
 mod bots;
 mod browser;
 mod card;

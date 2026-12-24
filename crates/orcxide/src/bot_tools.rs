@@ -1,12 +1,18 @@
 //! A bot's own tools (MCP servers): a file in its home that is handed to each of its chats at launch, so that
 //! nothing is written to the configuration of the user's agents.
 //!
-//! Names of variables are kept, never their values, as with the servers of the settings.
+//! As in Orca, the values of a tool's variables can be kept in this file, which only its owner can read. They are never
+//! handed to an agent or put on a command line: an agent starts such a tool through `orcxide bot tools serve`, which
+//! reads them and becomes the server. A variable without a value is taken from the environment.
 //!
 //! Ported from Orca's `src/shared/bot-tools.ts`, `bot-tool-paste.ts` and `src/main/bots/bot-tools-file.ts` at commit
 //! f1b33602821c. Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::io::Write as _;
+use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -17,86 +23,193 @@ use crate::mcp::McpServer;
 const FILE: &str = ".orcxide/bot-tools.json";
 const NAME_LENGTH: usize = 64;
 
+/// The values of the variables of one tool.
+pub type Values = BTreeMap<String, String>;
+
 #[derive(Default, Serialize, Deserialize)]
 struct Tools {
     servers: Vec<McpServer>,
+    /// By the name of the tool.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    values: BTreeMap<String, Values>,
 }
 
 fn file(home: &Path) -> PathBuf {
     home.join(FILE)
 }
 
-/// The tools of the bot with this `home`.
-pub fn read(home: &Path) -> Result<Vec<McpServer>, String> {
+fn load(home: &Path) -> Result<Tools, String> {
     let file = file(home);
     let text = match fs::read_to_string(&file) {
         Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Tools::default()),
         Err(error) => return Err(format!("{}: {error}", file.display())),
     };
-    let tools: Tools =
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", file.display()))?;
+    // What the file holds is not quoted: it can be a value.
+    let tools: Tools = serde_json::from_str(&text)
+        .map_err(|error| format!("{}: line {}", file.display(), error.line()))?;
     tools.servers.iter().try_for_each(McpServer::check)?;
-    Ok(tools.servers)
+    Ok(tools)
 }
 
-fn write(home: &Path, servers: Vec<McpServer>) -> Result<(), String> {
+/// The tools of the bot with this `home`.
+pub fn read(home: &Path) -> Result<Vec<McpServer>, String> {
+    Ok(load(home)?.servers)
+}
+
+/// The values that are kept for the tool named `name`.
+pub fn values(home: &Path, name: &str) -> Result<Values, String> {
+    Ok(load(home)?.values.remove(name).unwrap_or_default())
+}
+
+fn write(home: &Path, tools: &Tools) -> Result<(), String> {
     let file = file(home);
     let failed = |error: std::io::Error| format!("{}: {error}", file.display());
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent).map_err(failed)?;
     }
-    let text = serde_json::to_string_pretty(&Tools { servers }).map_err(|e| e.to_string())?;
-    fs::write(&file, text).map_err(failed)
+    let text = serde_json::to_string_pretty(tools).map_err(|e| e.to_string())?;
+    let mut open = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&file)
+        .map_err(failed)?;
+    open.set_permissions(fs::Permissions::from_mode(0o600))
+        .map_err(failed)?;
+    open.write_all(text.as_bytes()).map_err(failed)
+}
+
+fn name_taken(name: &str) -> String {
+    trf(
+        "A tool named {} already exists. Choose another name.",
+        &[name],
+    )
+}
+
+fn checked(server: &McpServer) -> Result<(), String> {
+    if server.name.len() > NAME_LENGTH {
+        return Err(tr("Enter a valid server name and URL or executable.").to_owned());
+    }
+    server.check()
 }
 
 /// Add `added`, all of them or none, and tell their names. A name that was chosen must be free, by a tool of the bot
 /// or one in `taken`; one that was made up gets a number.
 pub fn add_all(
     home: &Path,
-    added: Vec<(McpServer, bool)>,
+    added: Vec<(McpServer, bool, Values)>,
     taken: &[String],
 ) -> Result<Vec<String>, String> {
-    let mut servers = read(home)?;
+    let mut tools = load(home)?;
     let mut names = Vec::new();
-    for (mut server, chosen) in added {
+    for (mut server, chosen, values) in added {
         let is_taken = |name: &str| {
-            servers.iter().any(|server| server.name == name) || taken.iter().any(|one| one == name)
+            tools.servers.iter().any(|server| server.name == name)
+                || taken.iter().any(|one| one == name)
         };
         if is_taken(&server.name) {
             if chosen {
-                return Err(trf(
-                    "A tool named {} already exists. Choose another name.",
-                    &[&server.name],
-                ));
+                return Err(name_taken(&server.name));
             }
             let base = server.name.clone();
-            server.name = (2..=servers.len() + taken.len() + 2)
+            server.name = (2..=tools.servers.len() + taken.len() + 2)
                 .map(|n| format!("{base}-{n}"))
                 .find(|name| !is_taken(name))
                 .unwrap_or(base);
         }
-        if server.name.len() > NAME_LENGTH {
-            return Err(tr("Enter a valid server name and URL or executable.").to_owned());
-        }
-        server.check()?;
+        checked(&server)?;
         names.push(server.name.clone());
-        servers.push(server);
+        if !values.is_empty() {
+            tools.values.insert(server.name.clone(), values);
+        }
+        tools.servers.push(server);
     }
-    write(home, servers)?;
+    write(home, &tools)?;
     Ok(names)
+}
+
+/// Put `server` with `values` in the place of the tool named `old`. A new name must be free, by another tool of the
+/// bot or one in `taken`.
+pub fn change(
+    home: &Path,
+    old: &str,
+    server: McpServer,
+    values: Values,
+    taken: &[String],
+) -> Result<(), String> {
+    let mut tools = load(home)?;
+    let renamed = server.name != old;
+    if renamed
+        && (tools.servers.iter().any(|one| one.name == server.name) || taken.contains(&server.name))
+    {
+        return Err(name_taken(&server.name));
+    }
+    checked(&server)?;
+    let at = tools.servers.iter().position(|one| one.name == old);
+    let at = at.ok_or_else(|| {
+        tr("Tools changed since this editor opened. Close and reopen it before saving.").to_owned()
+    })?;
+    tools.values.remove(old);
+    if !values.is_empty() {
+        tools.values.insert(server.name.clone(), values);
+    }
+    tools.servers[at] = server;
+    write(home, &tools)
 }
 
 /// Remove the tool named `name`; whether there was one.
 pub fn remove(home: &Path, name: &str) -> Result<bool, String> {
-    let mut servers = read(home)?;
-    let had = servers.len();
-    servers.retain(|server| server.name != name);
-    let removed = servers.len() < had;
+    let mut tools = load(home)?;
+    let had = tools.servers.len();
+    tools.servers.retain(|server| server.name != name);
+    tools.values.remove(name);
+    let removed = tools.servers.len() < had;
     if removed {
-        write(home, servers)?;
+        write(home, &tools)?;
     }
     Ok(removed)
+}
+
+/// What an agent is handed for `server` of the bot with this `home`: one with kept values is started through
+/// `program`, so that the values are not handed over.
+pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
+    let Ok(values) = values(home, &server.name) else {
+        return server;
+    };
+    if values.is_empty() || server.command.is_none() {
+        return server;
+    }
+    server.env_vars.retain(|name| !values.contains_key(name));
+    server.command = Some(program.to_owned());
+    server.args = vec![
+        "bot".to_owned(),
+        "tools".to_owned(),
+        "serve".to_owned(),
+        home.display().to_string(),
+        server.name.clone(),
+    ];
+    server
+}
+
+/// Become the server of the tool named `name`, with its values in its environment. Returns only what went wrong.
+pub fn serve(home: &Path, name: &str) -> String {
+    let tools = match load(home) {
+        Ok(tools) => tools,
+        Err(error) => return error,
+    };
+    let found = tools.servers.iter().find(|server| server.name == name);
+    let Some((server, command)) = found.and_then(|server| Some((server, server.command.as_ref()?)))
+    else {
+        return trf("there is no tool {} that a command starts", &[name]);
+    };
+    let values = tools.values.get(name).into_iter().flatten();
+    let error = std::process::Command::new(command)
+        .args(&server.args)
+        .envs(values)
+        .exec();
+    format!("{command}: {error}")
 }
 
 /// Where it is reached or what starts it, as one line.
@@ -254,10 +367,40 @@ mod tests {
         name: Option<&str>,
         taken: &[String],
     ) -> Result<McpServer, String> {
-        let added = crate::bot_tool_paste::add(home, source, name, taken)?;
+        let added = crate::bot_tool_paste::add(home, source, name, taken, false)?;
         let servers = read(home)?;
         let found = servers.into_iter().find(|s| added.names.contains(&s.name));
         found.ok_or_else(|| "not kept".to_owned())
+    }
+
+    #[test]
+    fn kept_values_stay_in_the_file_and_are_not_handed_to_an_agent() {
+        let home = std::env::temp_dir().join(format!("orcxide-values-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let given = "TOKEN=hunter2 OTHER=$OTHER db-server --x";
+        crate::bot_tool_paste::add(&home, given, Some("db"), &[], true).expect_err("a shell");
+        let given = "TOKEN=hunter2 db-server --x";
+        crate::bot_tool_paste::add(&home, given, Some("db"), &[], true).expect("added");
+        let file = fs::metadata(home.join(FILE)).expect("file");
+        assert_eq!(file.permissions().mode() & 0o777, 0o600);
+        assert_eq!(values(&home, "db").expect("kept")["TOKEN"], "hunter2");
+        let server = read(&home).expect("read").remove(0);
+        let handed = handed(&home, server.clone(), "/bin/orcxide");
+        assert_eq!(handed.command.as_deref(), Some("/bin/orcxide"));
+        assert_eq!(handed.args[..3], ["bot", "tools", "serve"]);
+        let agents = crate::mcp::arguments("claude", std::slice::from_ref(&handed), None);
+        let codex = crate::mcp::arguments("codex", &[handed], None);
+        assert!(!format!("{agents:?}{codex:?}").contains("hunter2"));
+        let mut renamed = server;
+        renamed.name = "data".to_owned();
+        let kept = values(&home, "db").expect("kept");
+        change(&home, "db", renamed.clone(), kept, &[]).expect("renamed");
+        assert_eq!(values(&home, "data").expect("moved").len(), 1);
+        assert!(change(&home, "db", renamed, Values::new(), &[]).is_err());
+        remove(&home, "data").expect("removed");
+        let left = fs::read_to_string(home.join(FILE)).expect("file");
+        assert!(!left.contains("hunter2"), "{left}");
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

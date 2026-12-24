@@ -33,6 +33,8 @@ pub(super) struct Extras {
     picking: bool,
     /// What the last paste of a tool came to, beside the field.
     said: Option<String>,
+    /// The tool that is being changed.
+    pub(super) editing: Option<super::bot_tool_edit::Editing>,
 }
 
 impl Default for Extras {
@@ -43,6 +45,7 @@ impl Default for Extras {
             projects: Vec::new(),
             picking: false,
             said: None,
+            editing: None,
         }
     }
 }
@@ -96,6 +99,7 @@ fn row(
     title: String,
     detail: String,
     taken: Taken,
+    edit: Option<String>,
     cx: &Context<Workbench>,
 ) -> Div {
     let (kind, at) = id;
@@ -106,6 +110,13 @@ fn row(
         .on_click(cx.listener(move |this, _, window, cx| {
             this.ask_taking(taken.clone(), window, cx);
         }));
+    let edit = edit.map(|name| {
+        Button::new(("edit-tool", at))
+            .icon(IconName::Settings)
+            .xsmall()
+            .debug_selector(move || format!("edit-tool-{at}"))
+            .on_click(cx.listener(move |this, _, window, cx| this.edit_tool(&name, window, cx)))
+    });
     div()
         .flex()
         .items_center()
@@ -118,6 +129,7 @@ fn row(
                 .child(div().truncate().child(title))
                 .child(small(detail, cx).truncate()),
         )
+        .children(edit)
         .child(remove)
 }
 
@@ -138,7 +150,12 @@ impl Workbench {
     }
 
     /// The links and the preamble of the bot follow what was changed, for the chats that are open.
-    fn after_extras(&mut self, bot: &Bot, said: Result<(), String>, cx: &mut Context<Self>) {
+    pub(super) fn after_extras(
+        &mut self,
+        bot: &Bot,
+        said: Result<(), String>,
+        cx: &mut Context<Self>,
+    ) {
         let store = self.bots.store.as_ref();
         let followed = said.and_then(|()| {
             let Some(store) = store else {
@@ -165,13 +182,12 @@ impl Workbench {
         if source.is_empty() {
             return;
         }
-        let roots = self.session_roots.as_ref();
-        let taken = roots.map_or_default(|r| codex_commands(&r.codex.join("config.toml")));
-        let added = bot_tool_paste::add(&bot.home, &source, None, &taken);
+        let taken = self.codex_taken();
+        let added = bot_tool_paste::add(&bot.home, &source, None, &taken, true);
         let said = match &added {
             Ok(added) if added.variables.is_empty() => None,
             Ok(added) => Some(trf(
-                "Set in your environment, values are not kept: {}",
+                "Set in your environment: {}",
                 &[&added.variables.join(", ")],
             )),
             Err(why) => Some(why.clone()),
@@ -189,15 +205,29 @@ impl Workbench {
         }
     }
 
+    /// The names that a tool reached at a URL cannot have.
+    pub(super) fn codex_taken(&self) -> Vec<String> {
+        let roots = self.session_roots.as_ref();
+        roots.map_or_default(|r| codex_commands(&r.codex.join("config.toml")))
+    }
+
     fn ask_taking(&mut self, taken: Taken, window: &mut Window, cx: &mut Context<Self>) {
         let Some(bot) = self.bot_here().cloned() else {
             return;
         };
         let (title, lines) = match &taken {
-            Taken::Tool(name) => (
-                trf("Remove the tool {}?", &[name]),
-                vec![Line::Text(trf("{} no longer gets it.", &[&bot.name]))],
-            ),
+            Taken::Tool(name) => {
+                let mut lines = vec![Line::Text(trf("{} no longer gets it.", &[&bot.name]))];
+                let kept = bot_tools::values(&bot.home, name).unwrap_or_default();
+                if !kept.is_empty() {
+                    let names: Vec<&str> = kept.keys().map(String::as_str).collect();
+                    lines.push(Line::Warning(trf(
+                        "The saved values of these variables are lost: {}",
+                        &[&names.join(", ")],
+                    )));
+                }
+                (trf("Remove the tool {}?", &[name]), lines)
+            }
             Taken::Skill(skill) => (
                 trf("Delete the skill {}?", &[&skill.name]),
                 vec![Line::Warning(trf(
@@ -246,12 +276,18 @@ impl Workbench {
             Err(_) => &[],
         };
         let rows = tools.iter().enumerate().map(|(at, tool)| {
+            if let Some(editing) = &page.extras.editing
+                && editing.old == tool.name
+            {
+                return Self::tool_editor(editing, cx);
+            }
             let taken = Taken::Tool(tool.name.clone());
             row(
                 ("remove-tool", at),
                 tool.name.clone(),
                 bot_tools::detail(tool),
                 taken,
+                Some(tool.name.clone()),
                 cx,
             )
         });
@@ -295,6 +331,7 @@ impl Workbench {
                 title,
                 skill.description.clone(),
                 taken,
+                None,
                 cx,
             )
         });
@@ -312,7 +349,7 @@ impl Workbench {
                 names.join(", ")
             };
             let taken = Taken::Project(path.clone());
-            row(("unlink-project", at), named(path), detail, taken, cx)
+            row(("unlink-project", at), named(path), detail, taken, None, cx)
         });
         let link = Button::new("link-project")
             .label(tr("Link a project"))

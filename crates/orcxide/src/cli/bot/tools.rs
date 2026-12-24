@@ -18,6 +18,10 @@ pub fn run(
     as_json: bool,
     out: &mut impl Write,
 ) -> Result<(), String> {
+    // What an agent starts in the place of a tool whose values are kept.
+    if let ["serve", home, name] = *words {
+        return Err(bot_tools::serve(std::path::Path::new(home), name));
+    }
     let (verb, mut options) = match words {
         [verb, rest @ ..] if !verb.starts_with("--") => (*verb, rest.iter()),
         rest => ("list", rest.iter()),
@@ -57,7 +61,7 @@ pub fn run(
             let source = source.ok_or(
                 "Give the server with --source: a URL, a start command, JSON or an mcp add line.",
             )?;
-            let added = bot_tool_paste::add(&bot.home, source, name, &[])?;
+            let added = bot_tool_paste::add(&bot.home, source, name, &[], false)?;
             writeln!(out, "Added {}.", added.names.join(", ")).map_err(failed)?;
             if added.variables.is_empty() {
                 return Ok(());

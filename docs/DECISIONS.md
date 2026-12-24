@@ -1445,3 +1445,22 @@ sending it to the owner.
 Orca shows the plan and the summary as cards in its chat; a chat is a terminal here, so the two commands print the
 lines and the bot repeats them. Orca saves what the old bot wrote back as it is; orcxide leaves out the lines that look
 like secrets. Missing: the nudge before the first bot, and connecting the old bot's channels (there are no connectors).
+
+## Bots: editing a tool and the values of its variables (#332)
+
+This replaces "only the names of variables are kept" above, for a tool of a bot.
+
+A tool of a bot can be changed in the settings: its name, its address or start command, and its variables. Saving a
+change that loses a kept value (typed over, or its variable taken out) and removing a tool with kept values ask first
+and name the variables. A kept value is never shown again.
+
+Values typed or pasted in the window are kept as Orca keeps them, in the tools file of the bot, which only its owner
+can read (mode 0600). The bot's own agent runs as the same user and can read it, as in Orca. An agent is not handed a
+value and none is put on a command line: a tool with kept values is configured as `orcxide bot tools serve <home>
+<name>`, which reads the file, sets the variables and becomes the server. A variable without a value is still taken
+from the environment. `orcxide bot tools add`, which a bot types, keeps no values, and neither does a shared copy of a
+bot.
+
+Missing: headers (Orca keeps them sealed, outside the folder of the bot, and hands them over through a relay), signing
+in to a tool (OAuth), checking that a tool starts, the list of the tools a bot inherits, and agents other than Claude
+Code and Codex.

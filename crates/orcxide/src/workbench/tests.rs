@@ -5658,6 +5658,55 @@ fn a_bot_is_taken_over_from_another_app_without_changing_its_folder(cx: &mut Tes
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_tool_is_changed_and_losing_a_kept_value_asks_first(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("tool-edit", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_new_bot(window, cx);
+            workbench.create_bot("scout", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let home = root.join("bots/scout");
+    crate::bot_tool_paste::add(&home, "TOKEN=hunter2 db-server", Some("db"), &[], true)
+        .expect("added");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+            workbench.edit_tool("db", window, cx);
+            workbench.type_tool(Some("db-server --port 1"), None, window, cx);
+            workbench.save_tool(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // Nothing is lost, so nothing is asked, and the value stays.
+    let tools = crate::bot_tools::read(&home).expect("read");
+    assert_eq!(tools[0].args, ["--port", "1"]);
+    assert_eq!(
+        crate::bot_tools::values(&home, "db").expect("kept")["TOKEN"],
+        "hunter2"
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.edit_tool("db", window, cx);
+            workbench.type_tool(None, Some((0, "other")), window, cx);
+            workbench.save_tool(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        crate::bot_tools::values(&home, "db").expect("kept")["TOKEN"],
+        "hunter2"
+    );
+    press("replace-values", cx);
+    assert_eq!(
+        crate::bot_tools::values(&home, "db").expect("kept")["TOKEN"],
+        "other"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Drag from the middle of the element of `selector` by `across` pixels.
 fn drag_across(selector: &'static str, across: f32, cx: &mut VisualTestContext) {
     let from = cx.debug_bounds(selector).expect("shown").center();
@@ -6587,7 +6636,7 @@ fn a_copy_of_a_bot_is_saved_over_a_file_only_once_agreed_and_makes_a_bot_once_re
 }
 
 #[gpui_kit::test]
-fn a_pasted_tool_tells_which_values_were_not_kept(cx: &mut TestAppContext) {
+fn a_pasted_tool_keeps_its_values_and_tells_which_have_none(cx: &mut TestAppContext) {
     let (view, cx, root) = in_the_home_of_scout("bot-paste", cx);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -6597,13 +6646,20 @@ fn a_pasted_tool_tells_which_values_were_not_kept(cx: &mut TestAppContext) {
     let field = cx.debug_bounds("add-tool").expect("shown");
     let left = gpui_kit::point(field.left() - gpui_kit::px(60.), field.center().y);
     cx.simulate_click(left, gpui_kit::Modifiers::default());
-    cx.simulate_input("TOKEN=hidden npx db-server");
+    cx.simulate_input("TOKEN=hidden OTHER= npx db-server");
     press("add-tool", cx);
     let home = root.join("bots/scout");
     let tools = crate::bot_tools::read(&home).expect("kept");
-    assert_eq!(tools[0].env_vars, ["TOKEN"]);
-    let said = view.update(cx, |workbench, _| workbench.tool_said());
-    assert!(said.expect("told").contains("TOKEN"));
+    assert_eq!(tools[0].env_vars, ["TOKEN", "OTHER"]);
+    let kept = crate::bot_tools::values(&home, &tools[0].name).expect("values");
+    assert_eq!(
+        kept.into_iter().collect::<Vec<_>>(),
+        [("TOKEN".to_owned(), "hidden".to_owned())]
+    );
+    let said = view
+        .update(cx, |workbench, _| workbench.tool_said())
+        .expect("told");
+    assert!(said.contains("OTHER") && !said.contains("TOKEN"), "{said}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

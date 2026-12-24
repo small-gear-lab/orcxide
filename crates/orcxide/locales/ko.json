@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "이름은 도구 하나에만 지정할 수 있습니다.",
   "Check the mcp add command: a name and a URL or command.": "mcp add 명령을 확인하세요. 이름과 URL 또는 명령이 필요합니다.",
   "Check the pasted JSON: it doesn’t parse.": "붙여넣은 JSON을 확인하세요. 해석할 수 없습니다.",
-  "Set in your environment, values are not kept: {}": "환경에 설정하세요. 값은 저장하지 않습니다: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide는 이 서버를 그대로 추가할 수 없습니다. 헤더, SSE, 자체 OAuth 클라이언트 또는 환경에서 읽는 값을 사용합니다.",
   "Drop here to pin without changing status.": "여기에 놓으면 상태를 바꾸지 않고 고정합니다.",
   "Empty": "비어 있음",
@@ -1745,5 +1744,17 @@
   "From export": "내보낸 데이터에서 가져오기",
   "Import from another app…": "다른 앱에서 가져오기…",
   "1. Send your old bot this message": "1. 이전 봇에게 이 메시지를 보내세요",
-  "2. Add the folder it made": "2. 만든 폴더 추가"
+  "2. Add the folder it made": "2. 만든 폴더 추가",
+  "Server URL or start command": "서버 URL 또는 시작 명령",
+  "Saved · type to replace it": "저장됨 · 바꾸려면 입력",
+  "From your environment": "사용자 환경에서",
+  "Variable name": "변수 이름",
+  "Variables": "변수",
+  "Add variable": "변수 추가",
+  "A variable is named by letters, digits and _, once.": "변수 이름은 문자, 숫자, _로 쓰며 중복할 수 없습니다.",
+  "Save the changes to {}?": "{}의 변경 사항을 저장할까요?",
+  "The saved values of these variables are lost: {}": "다음 변수의 저장된 값이 사라집니다: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "편집기를 연 뒤 도구가 변경되었습니다. 닫았다가 다시 연 뒤 저장하세요.",
+  "there is no tool {} that a command starts": "명령으로 시작하는 도구 {}이(가) 없습니다",
+  "Set in your environment: {}": "환경에 설정하세요: {}"
 }

@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "Un nom ne vaut que pour un outil.",
   "Check the mcp add command: a name and a URL or command.": "Vérifiez la commande mcp add : un nom et une URL ou une commande.",
   "Check the pasted JSON: it doesn’t parse.": "Vérifiez le JSON collé : il est illisible.",
-  "Set in your environment, values are not kept: {}": "À définir dans votre environnement, les valeurs ne sont pas conservées : {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide ne peut pas ajouter ce serveur tel quel : il utilise des en-têtes, SSE, son propre client OAuth ou une valeur lue dans l’environnement.",
   "Drop here to pin without changing status.": "Déposez ici pour épingler sans changer le statut.",
   "Empty": "Vide",
@@ -1745,5 +1744,17 @@
   "From export": "Depuis un export",
   "Import from another app…": "Importer depuis une autre app…",
   "1. Send your old bot this message": "1. Envoyez ce message à votre ancien bot",
-  "2. Add the folder it made": "2. Ajouter le dossier qu’il a créé"
+  "2. Add the folder it made": "2. Ajouter le dossier qu’il a créé",
+  "Server URL or start command": "URL du serveur ou commande de démarrage",
+  "Saved · type to replace it": "Enregistré · saisissez pour le remplacer",
+  "From your environment": "Depuis votre environnement",
+  "Variable name": "Nom de la variable",
+  "Variables": "Variables",
+  "Add variable": "Ajouter une variable",
+  "A variable is named by letters, digits and _, once.": "Un nom de variable se compose de lettres, chiffres et _, et ne se répète pas.",
+  "Save the changes to {}?": "Enregistrer les modifications de {} ?",
+  "The saved values of these variables are lost: {}": "Les valeurs enregistrées de ces variables sont perdues : {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "Les outils ont changé depuis l’ouverture de l’éditeur. Fermez-le et rouvrez-le avant d’enregistrer.",
+  "there is no tool {} that a command starts": "aucun outil {} n’est démarré par une commande",
+  "Set in your environment: {}": "À définir dans votre environnement : {}"
 }

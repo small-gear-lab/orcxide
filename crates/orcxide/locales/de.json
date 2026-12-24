@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "Ein Name gilt für ein Werkzeug.",
   "Check the mcp add command: a name and a URL or command.": "Prüfe den Befehl mcp add: ein Name und eine URL oder ein Befehl.",
   "Check the pasted JSON: it doesn’t parse.": "Prüfe das eingefügte JSON: Es lässt sich nicht lesen.",
-  "Set in your environment, values are not kept: {}": "In deiner Umgebung zu setzen, Werte werden nicht gespeichert: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide kann diesen Server so nicht hinzufügen: Er nutzt Header, SSE, einen eigenen OAuth-Client oder einen Wert aus der Umgebung.",
   "Drop here to pin without changing status.": "Hier ablegen, um anzuheften, ohne den Status zu ändern.",
   "Empty": "Leer",
@@ -1745,5 +1744,17 @@
   "From export": "Aus einem Export",
   "Import from another app…": "Aus einer anderen App importieren…",
   "1. Send your old bot this message": "1. Sende deinem alten Bot diese Nachricht",
-  "2. Add the folder it made": "2. Den Ordner hinzufügen, den er erstellt hat"
+  "2. Add the folder it made": "2. Den Ordner hinzufügen, den er erstellt hat",
+  "Server URL or start command": "Server-URL oder Startbefehl",
+  "Saved · type to replace it": "Gespeichert · zum Ersetzen tippen",
+  "From your environment": "Aus deiner Umgebung",
+  "Variable name": "Name der Variable",
+  "Variables": "Variablen",
+  "Add variable": "Variable hinzufügen",
+  "A variable is named by letters, digits and _, once.": "Ein Variablenname besteht aus Buchstaben, Ziffern und _ und kommt nur einmal vor.",
+  "Save the changes to {}?": "Änderungen an {} speichern?",
+  "The saved values of these variables are lost: {}": "Die gespeicherten Werte dieser Variablen gehen verloren: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "Die Tools haben sich seit dem Öffnen geändert. Vor dem Speichern schließen und neu öffnen.",
+  "there is no tool {} that a command starts": "es gibt kein per Befehl gestartetes Tool {}",
+  "Set in your environment: {}": "In deiner Umgebung setzen: {}"
 }

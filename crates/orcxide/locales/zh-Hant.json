@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "名稱只能用於一個工具。",
   "Check the mcp add command: a name and a URL or command.": "請檢查 mcp add 指令：需要名稱和 URL 或指令。",
   "Check the pasted JSON: it doesn’t parse.": "請檢查貼上的 JSON：無法解析。",
-  "Set in your environment, values are not kept: {}": "請在環境中設定，不會保存值：{}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide 無法照原樣新增此伺服器：它使用標頭、SSE、自有的 OAuth 用戶端或從環境讀取的值。",
   "Drop here to pin without changing status.": "拖到此處即可釘選，且不變更狀態。",
   "Empty": "空",
@@ -1745,5 +1744,17 @@
   "From export": "使用匯出資料",
   "Import from another app…": "從其他應用程式匯入…",
   "1. Send your old bot this message": "1. 把這則訊息傳給舊 bot",
-  "2. Add the folder it made": "2. 加入它建立的資料夾"
+  "2. Add the folder it made": "2. 加入它建立的資料夾",
+  "Server URL or start command": "伺服器 URL 或啟動命令",
+  "Saved · type to replace it": "已儲存 · 輸入即可取代",
+  "From your environment": "來自你的環境",
+  "Variable name": "變數名稱",
+  "Variables": "變數",
+  "Add variable": "新增變數",
+  "A variable is named by letters, digits and _, once.": "變數名稱由字母、數字和 _ 組成，且不可重複。",
+  "Save the changes to {}?": "儲存對 {} 的變更？",
+  "The saved values of these variables are lost: {}": "下列變數已儲存的值將遺失：{}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "開啟編輯器後工具已變更。請關閉並重新開啟後再儲存。",
+  "there is no tool {} that a command starts": "沒有由指令啟動的工具 {}",
+  "Set in your environment: {}": "請在你的環境中設定：{}"
 }

@@ -1,7 +1,8 @@
 //! What can be pasted to give a bot its tools: a URL, a start command, an `mcpServers` block of JSON, and the lines
 //! `claude mcp add`, `claude mcp add-json` and `codex mcp add`.
 //!
-//! Values of variables are not kept, only their names; what cannot be carried whole (headers, SSE, an OAuth client of
+//! The window keeps the values of variables, as Orca does; the command line, which a bot types too, keeps only their
+//! names. What cannot be carried whole (headers, SSE, an OAuth client of
 //! the agent's own) is refused.
 //!
 //! Ported from Orca's `src/shared/bot-tool-paste.ts`, `src/shared/mcp/mcp-add-command-paste.ts` and
@@ -21,9 +22,11 @@ use crate::mcp::McpServer;
 struct Pasted {
     server: McpServer,
     named: bool,
+    /// The values that the paste gave, by name.
+    values: bot_tools::Values,
 }
 
-/// What was added, and the variables whose values were left out.
+/// What was added, and the variables without a kept value.
 #[derive(Debug)]
 pub struct Added {
     pub names: Vec<String>,
@@ -31,11 +34,13 @@ pub struct Added {
 }
 
 /// Give the bot with this `home` the tools that `source` describes; all of them or none. `name` is for a single one.
+/// The values of variables are kept only with `keep`.
 pub fn add(
     home: &Path,
     source: &str,
     name: Option<&str>,
     taken: &[String],
+    keep: bool,
 ) -> Result<Added, String> {
     let mut pasted = parse(source)?;
     if let Some(name) = name {
@@ -45,13 +50,27 @@ pub fn add(
         name.clone_into(&mut only.server.name);
         only.named = true;
     }
+    // A server at a URL gets no variables, so nothing is kept for it.
+    for one in &mut pasted {
+        if !keep || one.server.command.is_none() {
+            one.values.clear();
+        }
+    }
     let mut variables: Vec<String> = pasted
         .iter()
-        .flat_map(|p| p.server.env_vars.clone())
+        .flat_map(|p| {
+            let without = p.server.env_vars.iter();
+            without
+                .filter(|name| !p.values.contains_key(*name))
+                .cloned()
+        })
         .collect();
     variables.sort();
     variables.dedup();
-    let servers = pasted.into_iter().map(|p| (p.server, p.named)).collect();
+    let servers = pasted
+        .into_iter()
+        .map(|p| (p.server, p.named, p.values))
+        .collect();
     let names = bot_tools::add_all(home, servers, taken)?;
     Ok(Added { names, variables })
 }
@@ -89,15 +108,17 @@ fn from_line(line: &str) -> Result<Pasted, String> {
             ["claude", "mcp", "add-json", ref rest @ ..] => return claude_add_json(rest),
             ["codex", "mcp", "add", ref rest @ ..] => return codex_add(rest),
             [first, ..] if assignment(first).is_some() => {
-                let variables: Vec<&str> =
-                    words.iter().map_while(|word| assignment(word)).collect();
-                let rest = &words[variables.len()..];
-                let Some((command, args)) = rest.split_first() else {
+                let given: Vec<&str> = words
+                    .iter()
+                    .copied()
+                    .take_while(|word| assignment(word).is_some())
+                    .collect();
+                let Some((command, args)) = words[given.len()..].split_first() else {
                     return Err(bad_add());
                 };
                 return Ok(Pasted {
-                    server: started(None, command, args, &variables),
                     named: false,
+                    ..started(None, command, args, &given)
                 });
             }
             _ => {}
@@ -106,6 +127,7 @@ fn from_line(line: &str) -> Result<Pasted, String> {
     Ok(Pasted {
         server: bot_tools::from_source(line)?,
         named: false,
+        values: bot_tools::Values::new(),
     })
 }
 
@@ -125,15 +147,29 @@ fn unsupported() -> String {
     tr("orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.").to_owned()
 }
 
-/// A server that a command starts.
-fn started(name: Option<&str>, command: &str, args: &[&str], variables: &[&str]) -> McpServer {
+/// What `NAME=value` sets, unless the value is read from somewhere else or there is none.
+fn value_of(word: &str) -> Option<(String, String)> {
+    let (name, value) = word.split_once('=')?;
+    let given = !value.is_empty() && !value.starts_with('$') && !value.starts_with('<');
+    given.then(|| (name.to_owned(), value.to_owned()))
+}
+
+/// A server that a command starts, with the `NAME=value` words of `given`.
+fn started(name: Option<&str>, command: &str, args: &[&str], given: &[&str]) -> Pasted {
     let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
-    McpServer {
-        name: name.map_or_else(|| bot_tools::name_of_command(command, &args), str::to_owned),
-        command: Some(command.to_owned()),
-        args,
-        env_vars: variables.iter().map(|&v| v.to_owned()).collect(),
-        ..McpServer::default()
+    Pasted {
+        server: McpServer {
+            name: name.map_or_else(|| bot_tools::name_of_command(command, &args), str::to_owned),
+            command: Some(command.to_owned()),
+            args,
+            env_vars: given
+                .iter()
+                .filter_map(|word| assignment(word).map(str::to_owned))
+                .collect(),
+            ..McpServer::default()
+        },
+        named: true,
+        values: given.iter().filter_map(|word| value_of(word)).collect(),
     }
 }
 
@@ -151,6 +187,7 @@ const fn named(server: McpServer) -> Pasted {
     Pasted {
         server,
         named: true,
+        values: bot_tools::Values::new(),
     }
 }
 
@@ -185,8 +222,9 @@ fn claude_add(words: &[&str]) -> Result<Pasted, String> {
             "-t" | "--transport" => transport = Some(value),
             "-s" | "--scope" => {}
             "-e" | "--env" => {
-                variables.push(assignment(value).ok_or_else(bad_add)?);
-                while let Some(next) = words.peek().and_then(|w| assignment(w)) {
+                assignment(value).ok_or_else(bad_add)?;
+                variables.push(value);
+                while let Some(next) = words.peek().copied().filter(|w| assignment(w).is_some()) {
                     variables.push(next);
                     words.next();
                 }
@@ -209,7 +247,7 @@ fn claude_add(words: &[&str]) -> Result<Pasted, String> {
         }
         return reached(name, target).map(named);
     }
-    Ok(named(started(Some(name), target, args, &variables)))
+    Ok(started(Some(name), target, args, &variables))
 }
 
 fn claude_add_json(words: &[&str]) -> Result<Pasted, String> {
@@ -253,7 +291,11 @@ fn codex_add(words: &[&str]) -> Result<Pasted, String> {
             )
         };
         match option {
-            "--env" => variables.push(assignment(value()?).ok_or_else(bad_add)?),
+            "--env" => {
+                let given = value()?;
+                assignment(given).ok_or_else(bad_add)?;
+                variables.push(given);
+            }
             "--url" => url = Some(value()?),
             "--bearer-token-env-var" => return Err(unsupported()),
             _ if word.starts_with('-') => return Err(bad_add()),
@@ -269,7 +311,7 @@ fn codex_add(words: &[&str]) -> Result<Pasted, String> {
     let name = name.ok_or_else(bad_add)?;
     match (url, command.split_first()) {
         (Some(url), None) if variables.is_empty() => reached(name, url).map(named),
-        (None, Some((program, args))) => Ok(named(started(Some(name), program, args, &variables))),
+        (None, Some((program, args))) => Ok(started(Some(name), program, args, &variables)),
         _ => Err(bad_add()),
     }
 }
@@ -309,18 +351,24 @@ fn from_entry(name: Option<&str>, entry: &Map<String, Value>) -> Result<Pasted, 
         {
             return Err(unsupported());
         }
-        let mut server = started(None, command, &args, &[]);
+        let mut server = started(None, command, &args, &[]).server;
         if let Some(name) = name {
             server.name = config_name(name, &server.name);
         }
         server
     };
+    let mut values = bot_tools::Values::new();
     if let Some(env) = entry.get("env").and_then(Value::as_object) {
         server.env_vars = env.keys().cloned().collect();
+        let given = env
+            .iter()
+            .filter_map(|(key, value)| value_of(&format!("{key}={}", value.as_str()?)));
+        values.extend(given);
     }
     Ok(Pasted {
         server,
         named: name.is_some(),
+        values,
     })
 }
 
@@ -435,13 +483,13 @@ mod tests {
         let home = std::env::temp_dir().join(format!("orcxide-paste-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).expect("directory");
-        add(&home, "codex mcp add db -- db", None, &[]).expect("added");
+        add(&home, "codex mcp add db -- db", None, &[], false).expect("added");
         let twice = r#"{"new":{"command":"n"},"db":{"command":"other"}}"#;
-        assert!(add(&home, twice, None, &[]).is_err());
+        assert!(add(&home, twice, None, &[], false).is_err());
         let kept = bot_tools::read(&home).expect("read");
         assert_eq!(kept.len(), 1);
         assert_eq!(bot_tools::detail(&kept[0]), "db");
-        let added = add(&home, "K=secret npx a\nnpx a", None, &[]).expect("added");
+        let added = add(&home, "K=secret npx a\nnpx a", None, &[], false).expect("added");
         assert_eq!(added.names, ["a", "a-2"]);
         assert_eq!(added.variables, ["K"]);
         let file = std::fs::read_to_string(home.join(".orcxide/bot-tools.json")).expect("file");

@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "Um nome vale para uma única ferramenta.",
   "Check the mcp add command: a name and a URL or command.": "Verifique o comando mcp add: um nome e uma URL ou um comando.",
   "Check the pasted JSON: it doesn’t parse.": "Verifique o JSON colado: ele não pode ser lido.",
-  "Set in your environment, values are not kept: {}": "Defina no seu ambiente, os valores não são guardados: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "O orcxide não pode adicionar este servidor como está: ele usa cabeçalhos, SSE, o próprio cliente OAuth ou um valor lido do ambiente.",
   "Drop here to pin without changing status.": "Solte aqui para fixar sem mudar o status.",
   "Empty": "Vazio",
@@ -1745,5 +1744,17 @@
   "From export": "Usar uma exportação",
   "Import from another app…": "Importar de outro app…",
   "1. Send your old bot this message": "1. Envie esta mensagem ao seu bot antigo",
-  "2. Add the folder it made": "2. Adicionar a pasta que ele criou"
+  "2. Add the folder it made": "2. Adicionar a pasta que ele criou",
+  "Server URL or start command": "URL do servidor ou comando de início",
+  "Saved · type to replace it": "Salvo · digite para substituir",
+  "From your environment": "Do seu ambiente",
+  "Variable name": "Nome da variável",
+  "Variables": "Variáveis",
+  "Add variable": "Adicionar variável",
+  "A variable is named by letters, digits and _, once.": "O nome de uma variável usa letras, dígitos e _, sem repetir.",
+  "Save the changes to {}?": "Salvar as alterações em {}?",
+  "The saved values of these variables are lost: {}": "Os valores salvos destas variáveis serão perdidos: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "As ferramentas mudaram desde que o editor foi aberto. Feche e abra de novo antes de salvar.",
+  "there is no tool {} that a command starts": "não há ferramenta {} iniciada por um comando",
+  "Set in your environment: {}": "Defina no seu ambiente: {}"
 }

@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "Ad yalnızca tek bir araç içindir.",
   "Check the mcp add command: a name and a URL or command.": "mcp add komutunu kontrol edin: bir ad ve bir URL ya da komut.",
   "Check the pasted JSON: it doesn’t parse.": "Yapıştırılan JSON'u kontrol edin: ayrıştırılamıyor.",
-  "Set in your environment, values are not kept: {}": "Ortamınızda ayarlayın, değerler saklanmaz: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide bu sunucuyu yazıldığı gibi ekleyemez: başlıklar, SSE, kendi OAuth istemcisini veya ortamdan okunan bir değeri kullanıyor.",
   "Drop here to pin without changing status.": "Durumu değiştirmeden sabitlemek için buraya bırakın.",
   "Empty": "Boş",
@@ -1745,5 +1744,17 @@
   "From export": "Dışa aktarımdan",
   "Import from another app…": "Başka bir uygulamadan içe aktar…",
   "1. Send your old bot this message": "1. Eski botunuza bu mesajı gönderin",
-  "2. Add the folder it made": "2. Oluşturduğu klasörü ekle"
+  "2. Add the folder it made": "2. Oluşturduğu klasörü ekle",
+  "Server URL or start command": "Sunucu URL'si veya başlatma komutu",
+  "Saved · type to replace it": "Kaydedildi · değiştirmek için yazın",
+  "From your environment": "Ortamınızdan",
+  "Variable name": "Değişken adı",
+  "Variables": "Değişkenler",
+  "Add variable": "Değişken ekle",
+  "A variable is named by letters, digits and _, once.": "Değişken adı harf, rakam ve _ içerir ve yinelenemez.",
+  "Save the changes to {}?": "{} değişiklikleri kaydedilsin mi?",
+  "The saved values of these variables are lost: {}": "Bu değişkenlerin kayıtlı değerleri kaybolur: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "Düzenleyici açıldıktan sonra araçlar değişti. Kaydetmeden önce kapatıp yeniden açın.",
+  "there is no tool {} that a command starts": "komutla başlatılan {} aracı yok",
+  "Set in your environment: {}": "Ortamınızda ayarlayın: {}"
 }

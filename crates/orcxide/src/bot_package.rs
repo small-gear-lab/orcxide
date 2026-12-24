@@ -433,7 +433,7 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
     }
     for tool in &package.tools {
         // No variable is handed over: the sharer would choose which of them goes to their server.
-        crate::bot_tool_paste::add(&bot.home, &tool.url, Some(&tool.name), &[])?;
+        crate::bot_tool_paste::add(&bot.home, &tool.url, Some(&tool.name), &[], false)?;
     }
     if package.automations.is_empty() {
         return Ok(());
@@ -539,6 +539,7 @@ mod tests {
             "https://x.example/mcp?key=abc",
             Some("docs"),
             &[],
+            false,
         )
         .expect("added");
 

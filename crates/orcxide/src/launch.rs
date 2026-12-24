@@ -218,7 +218,14 @@ fn give_tools(launch: &mut Launch, bot: &Bot) {
             launch
                 .mcp_servers
                 .retain(|server| tools.iter().all(|tool| tool.name != server.name));
-            launch.mcp_servers.extend(tools);
+            let program = std::env::current_exe().map_or_else(
+                |_| "orcxide".to_owned(),
+                |program| program.display().to_string(),
+            );
+            let handed = tools
+                .into_iter()
+                .map(|tool| crate::bot_tools::handed(&bot.home, tool, &program));
+            launch.mcp_servers.extend(handed);
         }
         Err(error) => eprintln!("orcxide: the tools of {}: {error}", bot.name),
     }

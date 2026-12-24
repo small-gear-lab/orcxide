@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "Un nombre es para una sola herramienta.",
   "Check the mcp add command: a name and a URL or command.": "Revisa el comando mcp add: un nombre y una URL o un comando.",
   "Check the pasted JSON: it doesn’t parse.": "Revisa el JSON pegado: no se puede analizar.",
-  "Set in your environment, values are not kept: {}": "Defínelas en tu entorno, los valores no se guardan: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide no puede añadir este servidor tal como está: usa cabeceras, SSE, su propio cliente OAuth o un valor del entorno.",
   "Drop here to pin without changing status.": "Suelta aquí para fijar sin cambiar el estado.",
   "Empty": "Vacío",
@@ -1745,5 +1744,17 @@
   "From export": "Desde una exportación",
   "Import from another app…": "Importar desde otra app…",
   "1. Send your old bot this message": "1. Envía este mensaje a tu bot antiguo",
-  "2. Add the folder it made": "2. Agregar la carpeta que creó"
+  "2. Add the folder it made": "2. Agregar la carpeta que creó",
+  "Server URL or start command": "URL del servidor o comando de inicio",
+  "Saved · type to replace it": "Guardado · escribe para reemplazarlo",
+  "From your environment": "De tu entorno",
+  "Variable name": "Nombre de la variable",
+  "Variables": "Variables",
+  "Add variable": "Añadir variable",
+  "A variable is named by letters, digits and _, once.": "El nombre de una variable usa letras, dígitos y _, y no se repite.",
+  "Save the changes to {}?": "¿Guardar los cambios en {}?",
+  "The saved values of these variables are lost: {}": "Se pierden los valores guardados de estas variables: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "Las herramientas han cambiado desde que se abrió el editor. Ciérralo y vuelve a abrirlo antes de guardar.",
+  "there is no tool {} that a command starts": "no hay ninguna herramienta {} iniciada por un comando",
+  "Set in your environment: {}": "Defínelas en tu entorno: {}"
 }

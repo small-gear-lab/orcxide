@@ -1507,7 +1507,6 @@
   "A name is for one tool.": "名前を指定できるのは 1 つのツールだけです。",
   "Check the mcp add command: a name and a URL or command.": "mcp add コマンドを確認してください。名前と、URL またはコマンドが必要です。",
   "Check the pasted JSON: it doesn’t parse.": "貼り付けた JSON を確認してください。解析できません。",
-  "Set in your environment, values are not kept: {}": "環境に設定してください。値は保存しません: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide はこのサーバーを書かれたとおりには追加できません。ヘッダー、SSE、独自の OAuth クライアント、または環境から読む値を使っています。",
   "Drop here to pin without changing status.": "ここにドロップすると、状態を変えずにピン留めします。",
   "Empty": "空",
@@ -1744,5 +1743,17 @@
   "From export": "エクスポートから",
   "Import from another app…": "別のアプリからインポート…",
   "1. Send your old bot this message": "1. 古いボットにこのメッセージを送ってください",
-  "2. Add the folder it made": "2. 作成したフォルダーを追加"
+  "2. Add the folder it made": "2. 作成したフォルダーを追加",
+  "Server URL or start command": "サーバーの URL または起動コマンド",
+  "Saved · type to replace it": "保存済み · 置き換えるには入力",
+  "From your environment": "あなたの環境変数から",
+  "Variable name": "変数名",
+  "Variables": "変数",
+  "Add variable": "変数を追加",
+  "A variable is named by letters, digits and _, once.": "変数名は英数字と _ で、重複できません。",
+  "Save the changes to {}?": "{} の変更を保存する?",
+  "The saved values of these variables are lost: {}": "次の変数の保存済みの値は失われる: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "エディタを開いた後でツールが変更された。閉じて開き直してから保存してね。",
+  "there is no tool {} that a command starts": "コマンドで起動するツール {} はない",
+  "Set in your environment: {}": "環境変数に設定してね: {}"
 }

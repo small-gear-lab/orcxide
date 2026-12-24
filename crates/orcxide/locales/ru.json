@@ -1508,7 +1508,6 @@
   "A name is for one tool.": "Имя задаётся только для одного инструмента.",
   "Check the mcp add command: a name and a URL or command.": "Проверьте команду mcp add: имя и URL или команда.",
   "Check the pasted JSON: it doesn’t parse.": "Проверьте вставленный JSON: он не разбирается.",
-  "Set in your environment, values are not kept: {}": "Задайте в окружении, значения не сохраняются: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide не может добавить этот сервер в таком виде: он использует заголовки, SSE, собственный клиент OAuth или значение из окружения.",
   "Drop here to pin without changing status.": "Перетащите сюда, чтобы закрепить без смены статуса.",
   "Empty": "Пусто",
@@ -1745,5 +1744,17 @@
   "From export": "Из копии бота",
   "Import from another app…": "Импорт из другого приложения…",
   "1. Send your old bot this message": "1. Отправьте старому боту это сообщение",
-  "2. Add the folder it made": "2. Добавьте созданную им папку"
+  "2. Add the folder it made": "2. Добавьте созданную им папку",
+  "Server URL or start command": "URL сервера или команда запуска",
+  "Saved · type to replace it": "Сохранено · введите, чтобы заменить",
+  "From your environment": "Из вашего окружения",
+  "Variable name": "Имя переменной",
+  "Variables": "Переменные",
+  "Add variable": "Добавить переменную",
+  "A variable is named by letters, digits and _, once.": "Имя переменной состоит из букв, цифр и _ и не повторяется.",
+  "Save the changes to {}?": "Сохранить изменения в {}?",
+  "The saved values of these variables are lost: {}": "Сохранённые значения этих переменных будут потеряны: {}",
+  "Tools changed since this editor opened. Close and reopen it before saving.": "Инструменты изменились после открытия редактора. Закройте и откройте его снова перед сохранением.",
+  "there is no tool {} that a command starts": "нет инструмента {}, запускаемого командой",
+  "Set in your environment: {}": "Задайте в своём окружении: {}"
 }
