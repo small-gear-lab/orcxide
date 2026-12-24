@@ -1995,5 +1995,19 @@
   "Failed to delete model.": "모델을 삭제하지 못했습니다.",
   "Turn on to dictate with its shortcut in any pane.": "켜면 어느 창에서나 단축키로 받아쓸 수 있습니다.",
   "Auto starts and stops with a press, or records while the keys are held.": "자동은 누를 때마다 시작하고 멈추거나, 키를 누르고 있는 동안 녹음합니다.",
-  "The language you speak.": "말하는 언어입니다."
+  "The language you speak.": "말하는 언어입니다.",
+  "Share as artifact": "아티팩트로 공유",
+  "This publishes the current file at a link anyone with the URL can view.": "현재 파일이 URL을 아는 사람 누구나 볼 수 있는 링크에 게시됩니다.",
+  "Generate link": "링크 생성",
+  "Sharing…": "공유 중…",
+  "Artifact shared": "아티팩트를 공유했습니다",
+  "Artifact updated": "아티팩트가 업데이트되었습니다",
+  "Could not share artifact: {}": "아티팩트를 공유할 수 없습니다: {}",
+  "Copy link": "링크 복사",
+  "Update shared content": "공유 콘텐츠 업데이트",
+  "Unshare": "공유 취소",
+  "The link stops working.": "링크가 더 이상 작동하지 않습니다.",
+  "Save the file first.": "먼저 파일을 저장하세요.",
+  "Artifact unshared": "아티팩트 공유를 해제했습니다",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "아티팩트 공유가 설정되지 않았습니다. 설정에서 artifacts.url을 지정하세요."
 }

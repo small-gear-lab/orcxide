@@ -7610,3 +7610,50 @@ fn what_is_dictated_is_put_into_the_terminal(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("dictation-finish").is_none());
     let _ = std::fs::remove_dir_all(models);
 }
+
+#[gpui_kit::test]
+fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("artifact-view");
+    let (url, seen) = crate::artifacts::tests::service();
+    let page = root.join("page.md");
+    std::fs::write(&page, "# One\n").expect("page");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.set_artifact_records(root.join("shares.json"));
+            workbench.view_file(&page, window, cx);
+        });
+    });
+    let sent = || seen.lock().expect("seen").len();
+    let wait = |cx: &mut VisualTestContext, what: &'static str| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while cx.debug_bounds(what).is_none() {
+            assert!(Instant::now() < deadline, "{what} is not shown");
+            std::thread::sleep(Duration::from_millis(20));
+            cx.run_until_parked();
+        }
+    };
+    // Without a service nothing is asked and nothing is sent.
+    press("artifact-share", cx);
+    assert!(cx.debug_bounds("artifact-generate").is_none());
+    view.update(cx, |workbench, _| {
+        workbench.set_artifact_service(url.clone());
+    });
+    press("artifact-share", cx);
+    assert_eq!(sent(), 0);
+    press("artifact-generate", cx);
+    wait(cx, "artifact-copy");
+    assert_eq!(sent(), 1);
+    press("artifact-update", cx);
+    wait(cx, "artifact-unshare");
+    press("artifact-unshare", cx);
+    assert_eq!(sent(), 2);
+    press("artifact-unshare-confirm", cx);
+    wait(cx, "artifact-share");
+    assert_eq!(sent(), 3);
+    let _ = std::fs::remove_dir_all(root);
+}

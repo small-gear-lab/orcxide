@@ -1995,5 +1995,19 @@
   "Failed to delete model.": "No se pudo eliminar el modelo.",
   "Turn on to dictate with its shortcut in any pane.": "Actívalo para dictar con su atajo en cualquier panel.",
   "Auto starts and stops with a press, or records while the keys are held.": "Auto inicia y detiene con una pulsación, o graba mientras se mantienen las teclas.",
-  "The language you speak.": "El idioma que hablas."
+  "The language you speak.": "El idioma que hablas.",
+  "Share as artifact": "Compartir como artefacto",
+  "This publishes the current file at a link anyone with the URL can view.": "Esto publica el archivo actual en un enlace que cualquier persona con la URL puede ver.",
+  "Generate link": "Generar enlace",
+  "Sharing…": "Compartiendo…",
+  "Artifact shared": "Artefacto compartido",
+  "Artifact updated": "Artefacto actualizado",
+  "Could not share artifact: {}": "No se pudo compartir el artefacto: {}",
+  "Copy link": "Copiar enlace",
+  "Update shared content": "Actualizar el contenido compartido",
+  "Unshare": "Dejar de compartir",
+  "The link stops working.": "El enlace deja de funcionar.",
+  "Save the file first.": "Guarda primero el archivo.",
+  "Artifact unshared": "Artefacto ya no compartido",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "El uso compartido de artefactos no está configurado. Define artifacts.url en los ajustes."
 }

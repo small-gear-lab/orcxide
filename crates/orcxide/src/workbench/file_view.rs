@@ -1069,6 +1069,7 @@ impl Workbench {
         let path = file.path.clone();
         let bar = div()
             .flex()
+            .flex_wrap()
             .gap_2()
             .child(
                 div()
@@ -1108,6 +1109,7 @@ impl Workbench {
                         this.open_file(&path, None, window, cx);
                     })),
             )
+            .children(self.artifact_buttons(file, cx))
             .children(self.vim.is_some().then(|| match file.vim.mode {
                 _ if !file.vim.pending.is_empty() => file.vim.pending.clone(),
                 vim::Mode::Normal => "NORMAL".to_owned(),

@@ -2,6 +2,7 @@
 //! one instead of the shell.
 
 mod agent_hooks;
+mod artifacts;
 mod automations;
 mod backend;
 mod bot_package;
@@ -199,6 +200,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
         workbench.set_speech_models(places.registry.with_file_name("speech-models"));
+        workbench.set_artifact_records(places.registry.with_file_name("artifact-shares.json"));
         workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
@@ -382,6 +384,7 @@ fn apply(
     workbench.set_usage_history(config.usage_history);
     workbench.set_updates(config.updates, cx);
     workbench.set_voice(config.voice);
+    workbench.set_artifact_service(config.artifacts.url);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());

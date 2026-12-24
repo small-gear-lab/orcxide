@@ -1995,5 +1995,19 @@
   "Failed to delete model.": "Model silinemedi.",
   "Turn on to dictate with its shortcut in any pane.": "Herhangi bir bölmede kısayoluyla yazdırmak için açın.",
   "Auto starts and stops with a press, or records while the keys are held.": "Otomatik, basışla başlatıp durdurur veya tuşlar basılıyken kaydeder.",
-  "The language you speak.": "Konuştuğunuz dil."
+  "The language you speak.": "Konuştuğunuz dil.",
+  "Share as artifact": "Artifact olarak paylaş",
+  "This publishes the current file at a link anyone with the URL can view.": "Bu, geçerli dosyayı URL'ye sahip herkesin görüntüleyebileceği bir bağlantıda yayınlar.",
+  "Generate link": "Bağlantı oluştur",
+  "Sharing…": "Paylaşılıyor…",
+  "Artifact shared": "Artifact paylaşıldı",
+  "Artifact updated": "Artifact güncellendi",
+  "Could not share artifact: {}": "Yapıt paylaşılamadı: {}",
+  "Copy link": "Bağlantıyı kopyala",
+  "Update shared content": "Paylaşılan içeriği güncelle",
+  "Unshare": "Paylaşımdan kaldır",
+  "The link stops working.": "Bağlantı çalışmaz hale gelir.",
+  "Save the file first.": "Önce dosyayı kaydedin.",
+  "Artifact unshared": "Yapıt paylaşımı kaldırıldı",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Yapıt paylaşımı ayarlanmamış. Ayarlarda artifacts.url değerini belirleyin."
 }

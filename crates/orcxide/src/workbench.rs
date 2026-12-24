@@ -39,6 +39,7 @@ mod add_to_chat;
 mod admission;
 mod agents;
 mod annotate;
+mod artifacts;
 mod attention;
 mod automations;
 mod board;
@@ -333,6 +334,7 @@ pub struct Workbench {
     shown_file: Option<Id>,
     chat: Option<chat::Chat>,
     dictation: dictation::Dictation,
+    artifacts: artifacts::Artifacts,
     /// The past sessions, as the sidebar lists them.
     past: Option<past::Past>,
     /// What is being written into the terminal of an agent.
@@ -466,6 +468,7 @@ impl Workbench {
             shown_file: None,
             chat: None,
             dictation: dictation::Dictation::default(),
+            artifacts: artifacts::Artifacts::default(),
             past: None,
             writing: None,
             diff: diff::Review::default(),

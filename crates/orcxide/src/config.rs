@@ -22,6 +22,7 @@ pub struct Config {
     pub notifications: NotificationsConfig,
     pub window: WindowConfig,
     pub voice: VoiceConfig,
+    pub artifacts: ArtifactsConfig,
     pub updates: UpdatesConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
@@ -87,6 +88,14 @@ pub enum DictationMode {
     Auto,
     Hold,
     Toggle,
+}
+
+/// Sharing files by a link. There is no service unless one is named.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ArtifactsConfig {
+    /// The origin of a service that speaks the protocol of Orca's.
+    pub url: String,
 }
 
 /// The window of orcxide.

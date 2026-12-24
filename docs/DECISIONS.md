@@ -1648,3 +1648,17 @@ the program of the terminal.
 - The model is loaded for one dictation and freed after it, at most ten minutes of speech.
 - Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the dictionary, the removal
   of filler words, the choice and test of the microphone, the stop after silence, the GPU.
+
+## Sharing files by a link (#169)
+
+The bar of an HTML or Markdown file has "Share as artifact" as in Orca: after a yes, the file that is on the disk is
+published, and its link can then be copied, its content updated and the sharing ended, which asks first.
+
+- orcxide has no hosting service and no account, so nothing can be published until one is named: `artifacts.url`, an
+  origin that speaks the protocol of Orca's (`/v1/artifacts`). HTTPS only, or HTTP on this machine. A token, when the
+  service wants one, is read from the file `artifacts-token` beside the configuration.
+- The tests run against a stand-in on 127.0.0.1. It has not been tried against a real service: what one answers beyond
+  what Orca's client reads is not known.
+- The edit tokens are kept in `artifact-shares.json` in the data directory, readable by the user only. Requests are
+  sent with `curl`, which is given the tokens on its standard input.
+- Not built from Orca: the list of artifacts, the sign-in, the command line, the retry after a rate limit.

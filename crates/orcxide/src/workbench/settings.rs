@@ -502,6 +502,7 @@ const VALUES: &[&str] = &[
     "font.fallbacks",
     "plugin_theme",
     "voice.model",
+    "artifacts.url",
     "browser.program",
     "browser.profile",
     "font.size",
@@ -874,6 +875,7 @@ impl Workbench {
                 self.set_updates(config.updates, cx);
                 self.agents.follow(&config.agents);
                 self.set_voice(config.voice.clone());
+                self.set_artifact_service(config.artifacts.url.clone());
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;

@@ -1995,5 +1995,19 @@
   "Failed to delete model.": "Échec de la suppression du modèle.",
   "Turn on to dictate with its shortcut in any pane.": "Activez pour dicter avec son raccourci dans n'importe quel volet.",
   "Auto starts and stops with a press, or records while the keys are held.": "Auto démarre et arrête d'une pression, ou enregistre tant que les touches sont maintenues.",
-  "The language you speak.": "La langue que vous parlez."
+  "The language you speak.": "La langue que vous parlez.",
+  "Share as artifact": "Partager comme artifact",
+  "This publishes the current file at a link anyone with the URL can view.": "Ceci publie le fichier actuel à un lien consultable par toute personne disposant de l'URL.",
+  "Generate link": "Partager le lien public",
+  "Sharing…": "Partage…",
+  "Artifact shared": "Artifact partagé",
+  "Artifact updated": "Artifact mis à jour",
+  "Could not share artifact: {}": "Impossible de partager l'artefact : {}",
+  "Copy link": "Copier le lien",
+  "Update shared content": "Mettre à jour le contenu partagé",
+  "Unshare": "Ne plus partager",
+  "The link stops working.": "Le lien cessera de fonctionner.",
+  "Save the file first.": "Enregistrez d'abord le fichier.",
+  "Artifact unshared": "Artefact retiré du partage",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Le partage d'artefacts n'est pas configuré. Définissez artifacts.url dans les réglages."
 }

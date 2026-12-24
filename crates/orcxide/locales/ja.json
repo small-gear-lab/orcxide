@@ -1994,5 +1994,19 @@
   "Failed to delete model.": "モデルの削除に失敗しました。",
   "Turn on to dictate with its shortcut in any pane.": "オンにすると、どのペインでもショートカットで音声入力できます。",
   "Auto starts and stops with a press, or records while the keys are held.": "「自動」は、押すたびに開始と停止を切り替えるか、キーを押している間録音します。",
-  "The language you speak.": "話す言語です。"
+  "The language you speak.": "話す言語です。",
+  "Share as artifact": "アーティファクトとして共有",
+  "This publishes the current file at a link anyone with the URL can view.": "これにより、現在のファイルが URL を知っている誰でも閲覧できるリンクに公開されます。",
+  "Generate link": "リンクを生成",
+  "Sharing…": "共有中…",
+  "Artifact shared": "アーティファクトを共有しました",
+  "Artifact updated": "アーティファクトを更新しました",
+  "Could not share artifact: {}": "アーティファクトを共有できませんでした: {}",
+  "Copy link": "リンクをコピー",
+  "Update shared content": "共有コンテンツを更新する",
+  "Unshare": "共有を解除する",
+  "The link stops working.": "リンクは使えなくなります。",
+  "Save the file first.": "先にファイルを保存してください。",
+  "Artifact unshared": "アーティファクトの共有を解除しました",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "アーティファクトの共有は未設定です。設定で artifacts.url を指定してください。"
 }

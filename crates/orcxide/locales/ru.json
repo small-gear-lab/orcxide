@@ -1995,5 +1995,19 @@
   "Failed to delete model.": "Не удалось удалить модель.",
   "Turn on to dictate with its shortcut in any pane.": "Включите, чтобы диктовать по сочетанию клавиш в любой панели.",
   "Auto starts and stops with a press, or records while the keys are held.": "«Авто» начинает и останавливает по нажатию или записывает, пока клавиши удерживаются.",
-  "The language you speak.": "Язык, на котором вы говорите."
+  "The language you speak.": "Язык, на котором вы говорите.",
+  "Share as artifact": "Поделиться как артефактом",
+  "This publishes the current file at a link anyone with the URL can view.": "Текущий файл будет опубликован по ссылке, доступной любому, у кого есть URL.",
+  "Generate link": "Создать ссылку",
+  "Sharing…": "Публикация…",
+  "Artifact shared": "Артефакт опубликован",
+  "Artifact updated": "Артефакт обновлён",
+  "Could not share artifact: {}": "Не удалось поделиться артефактом: {}",
+  "Copy link": "Копировать ссылку",
+  "Update shared content": "Обновить опубликованное содержимое",
+  "Unshare": "Закрыть доступ",
+  "The link stops working.": "Ссылка перестанет работать.",
+  "Save the file first.": "Сначала сохраните файл.",
+  "Artifact unshared": "Доступ к артефакту закрыт",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "Публикация артефактов не настроена. Задайте artifacts.url в настройках."
 }

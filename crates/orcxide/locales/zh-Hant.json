@@ -1995,5 +1995,19 @@
   "Failed to delete model.": "刪除模型失敗。",
   "Turn on to dictate with its shortcut in any pane.": "開啟後可在任意窗格中用快速鍵聽寫。",
   "Auto starts and stops with a press, or records while the keys are held.": "「自動」可按一下開始和停止，或按住按鍵時錄音。",
-  "The language you speak.": "你說的語言。"
+  "The language you speak.": "你說的語言。",
+  "Share as artifact": "分享為成品",
+  "This publishes the current file at a link anyone with the URL can view.": "這會發布目前檔案，任何取得連結的人都能檢視。",
+  "Generate link": "產生連結",
+  "Sharing…": "正在分享…",
+  "Artifact shared": "成品已分享",
+  "Artifact updated": "成品已更新",
+  "Could not share artifact: {}": "無法分享成品：{}",
+  "Copy link": "複製連結",
+  "Update shared content": "更新分享內容",
+  "Unshare": "取消分享",
+  "The link stops working.": "連結將失效。",
+  "Save the file first.": "請先儲存檔案。",
+  "Artifact unshared": "已取消分享成品",
+  "Artifact sharing is not set up. Set artifacts.url in the settings.": "尚未設定成品分享。請在設定中指定 artifacts.url。"
 }
