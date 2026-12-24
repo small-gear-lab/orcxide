@@ -1,9 +1,10 @@
-//! Staging, committing and exchanging with the remote. Nothing here rewrites what was pushed.
+//! Staging, committing and exchanging with the remote. Nothing here rewrites what was pushed; `sync` has that.
 
 use std::path::Path;
 
 use crate::conflict::{Conflict, ConflictKind, Paused, paused};
 use crate::git::{self, Error};
+use crate::sync::rebase_base;
 
 /// Where a workspace stands.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub struct Source {
     pub paused: Option<Paused>,
     /// The local branches.
     pub branches: Vec<String>,
+    /// The branch of a remote that this one can be rebased onto.
+    pub base: Option<String>,
 }
 
 fn read(status: &str) -> Source {
@@ -91,6 +94,7 @@ pub fn source(directory: &Path) -> Result<Source, Error> {
         }
     }
     source.paused = paused(directory)?;
+    source.base = source.branch.as_ref().and_then(|_| rebase_base(directory));
     let branches = git::run(directory, &["branch", "--format=%(refname:short)"])?;
     source.branches = branches
         .lines()
@@ -271,15 +275,6 @@ pub fn push(directory: &Path) -> Result<(), Error> {
 /// When `git` fails.
 pub fn fetch(directory: &Path) -> Result<(), Error> {
     git::run(directory, &["fetch", "-q", "--prune"]).map(drop)
-}
-
-/// Take what is new on the upstream, when that needs no merge.
-///
-/// # Errors
-///
-/// When `git` fails, as it does when the branches have parted.
-pub fn pull(directory: &Path) -> Result<(), Error> {
-    git::run(directory, &["pull", "-q", "--ff-only"]).map(drop)
 }
 
 /// Check out a branch, made from where one is when `new`.

@@ -5,12 +5,14 @@ mod discard;
 mod history;
 mod notes;
 mod refresh;
+mod sync;
 #[cfg(test)]
 mod tests;
 mod view;
 
 pub(super) use notes::{Notes, Writing};
 pub(super) use refresh::{EVERY, after};
+use sync::Follow;
 pub(super) use view::mode as view_mode;
 
 use crate::i18n::tr;
@@ -24,8 +26,9 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    ChangedFile, DiffLine, LineKind, Operation, Resolution, Scope, Source, changed_files, commit,
-    fetch, proceed, pull, push, resolve, source, stage, stage_all, switch, unstage,
+    ChangedFile, DiffLine, LineKind, Operation, Overwrite, Rebase, Resolution, Scope, Source,
+    changed_files, commit, fetch, force_push, proceed, pull, pull_merging, push, rebase, resolve,
+    source, stage, stage_all, switch, sync, unstage,
 };
 
 use super::draft::Draft;
@@ -71,9 +74,17 @@ pub(super) enum Act {
     Commit {
         amend: bool,
     },
+    /// A commit, and then more when that went through.
+    CommitThen(Follow),
     Fetch,
     Push,
     Pull,
+    PullMerging,
+    Sync {
+        merging: bool,
+    },
+    ForcePush(Overwrite),
+    Rebase(Rebase),
     Switch {
         branch: String,
         new: bool,
@@ -264,13 +275,22 @@ impl Workbench {
             .fields
             .as_ref()
             .map_or_default(|f| f.message.read(cx).value().to_string());
-        let committing = matches!(act, Act::Commit { .. });
+        let committing = matches!(act, Act::Commit { .. } | Act::CommitThen(_));
+        let follow = match act {
+            Act::CommitThen(follow) => Some(follow),
+            _ => None,
+        };
         let acting = cx.background_spawn(async move {
             match act {
                 Act::Stage(path) => stage(&directory, &path),
                 Act::Unstage(path) => unstage(&directory, &path),
                 Act::StageAll => stage_all(&directory),
                 Act::Commit { amend } => commit(&directory, &message, amend),
+                Act::CommitThen(_) => commit(&directory, &message, false),
+                Act::PullMerging => pull_merging(&directory),
+                Act::Sync { merging } => sync(&directory, merging),
+                Act::ForcePush(plan) => force_push(&directory, &plan),
+                Act::Rebase(plan) => rebase(&directory, &plan),
                 Act::Fetch => fetch(&directory),
                 Act::Push => push(&directory),
                 Act::Pull => pull(&directory),
@@ -291,7 +311,11 @@ impl Workbench {
                         .message
                         .update(cx, |input, cx| input.set_value("", window, cx));
                 }
-                this.read_changes(window, cx);
+                match follow.filter(|_| done.is_ok()) {
+                    Some(Follow::Push) => this.act(Act::Push, window, cx),
+                    Some(Follow::Sync) => this.ask_pull(true, window, cx),
+                    None => this.read_changes(window, cx),
+                }
                 cx.notify();
             });
         })
@@ -417,17 +441,31 @@ impl Workbench {
             .flex_wrap()
             .justify_center()
             .gap_1()
-            .child(Self::act_button(
-                "amend",
-                tr("Amend"),
-                Act::Commit { amend: true },
-                cx,
-            ))
+            .child(
+                div()
+                    .id("amend")
+                    .debug_selector(|| "amend".to_owned())
+                    .px_2()
+                    .border_1()
+                    .rounded_md()
+                    .child(tr("Amend"))
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_amend(window, cx))),
+            )
             .child(Self::draft_button(Draft::Commit, tr("Draft message"), cx))
             .child(Self::draft_button(Draft::PullRequest, tr("Draft PR"), cx))
             .child(Self::act_button("fetch", tr("Fetch"), Act::Fetch, cx))
-            .child(Self::act_button("pull", tr("Pull"), Act::Pull, cx))
-            .child(Self::act_button("push", tr("Push"), Act::Push, cx));
+            .child(
+                div()
+                    .id("pull")
+                    .debug_selector(|| "pull".to_owned())
+                    .px_2()
+                    .border_1()
+                    .rounded_md()
+                    .child(tr("Pull"))
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_pull(false, window, cx))),
+            )
+            .child(Self::act_button("push", tr("Push"), Act::Push, cx))
+            .children(self.sync_buttons(cx));
         self.conflict_rows(cx)
             .into_iter()
             .chain([

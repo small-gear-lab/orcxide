@@ -1495,3 +1495,15 @@ be read, so nothing was made up.
 - As in Orca, a tab without changes takes the new text by itself, and one with changes keeps them and offers Compare,
   Reload from Disk, Overwrite and Keep My Edits; autosave waits for the answer. Undo brings back what a reload gave up.
 - A removed file keeps its tab and its text, its name struck through. Only saving it on purpose makes it again.
+
+## Sync, force push, rebase from the base (#437)
+
+- Pull takes what Orca takes: what the settings of git say, and a merge where they say nothing. Where `pull.ff` is
+  `only` and the branches have parted, Orca fails; here a merge is offered and asked about.
+- Force Push is `--force-with-lease` against the commit that was named in the question, after a fetch: what arrives
+  meanwhile is not overwritten.
+- Rebase is offered where the base is a branch of a remote. It does not start with changes that are not committed,
+  and does not move other branches along (`--no-update-refs`).
+- Amend now asks too, naming the commit it replaces.
+- The actions are buttons beside the ones there were, shown where they can do something, not a menu on the commit
+  button as in Orca.

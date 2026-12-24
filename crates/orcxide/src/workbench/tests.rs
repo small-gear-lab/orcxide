@@ -6902,3 +6902,100 @@ fn the_explorer_shows_files_that_are_made_and_removed_while_it_is_open(cx: &mut 
     assert_eq!(listed(cx), [] as [String; 0]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A repository whose `main` and that of its remote have each a commit of their own.
+fn parted(root: &Path) -> PathBuf {
+    let _ = std::fs::remove_dir_all(root);
+    std::fs::create_dir_all(root.join("seed")).expect("directory");
+    let seed = root.join("seed");
+    let written = |directory: &Path, name: &str| {
+        std::fs::write(directory.join(name), "x\n").expect("write");
+        git(directory, &["add", "-A"]);
+        git(directory, &["commit", "-qm", name]);
+    };
+    git(&seed, &["init", "-q", "-b", "main"]);
+    written(&seed, "first");
+    git(root, &["clone", "-q", "--bare", "seed", "remote.git"]);
+    git(root, &["clone", "-q", "remote.git", "work"]);
+    git(root, &["clone", "-q", "remote.git", "other"]);
+    let work = root.join("work");
+    for [name, value] in [
+        ["user.name", "t"],
+        ["user.email", "t@example.com"],
+        ["core.hooksPath", "none"],
+        ["commit.gpgsign", "false"],
+        ["pull.ff", "true"],
+        ["pull.rebase", "false"],
+    ] {
+        git(&work, &["config", name, value]);
+    }
+    written(&root.join("other"), "theirs-commit");
+    git(&root.join("other"), &["push", "-q"]);
+    written(&work, "mine-commit");
+    git(&work, &["fetch", "-q"]);
+    work
+}
+
+#[gpui_kit::test]
+fn what_overwrites_commits_is_asked_about_with_them_named(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-parted-{}", std::process::id()));
+    let work = parted(&root);
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(work.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.simulate_keystrokes("ctrl-shift-g");
+    cx.run_until_parked();
+    let asked = |cx: &VisualTestContext| cx.read_entity(&view, |workbench, _| workbench.asked());
+    let tip = |directory: &Path, of: &str| {
+        let found = std::process::Command::new("git")
+            .current_dir(directory)
+            .args(["rev-parse", "--verify", of])
+            .output()
+            .expect("git");
+        assert!(found.status.success());
+        found.stdout
+    };
+    let head = || tip(&work, "HEAD");
+    let remote = || tip(&root.join("remote.git"), "main");
+    let (mine, theirs) = (head(), remote());
+
+    press("force-push", cx);
+    let said = asked(cx).expect("asked");
+    assert!(said.contains("theirs-commit"), "{said}");
+    press("cancel", cx);
+    assert_eq!(remote(), theirs);
+
+    press("rebase-base", cx);
+    let said = asked(cx).expect("asked");
+    assert!(said.contains("mine-commit"), "{said}");
+    press("cancel", cx);
+    assert_eq!(head(), mine);
+
+    press("amend", cx);
+    let said = asked(cx).expect("asked");
+    assert!(said.contains("mine-commit"), "{said}");
+    press("cancel", cx);
+    assert_eq!(head(), mine);
+
+    press("force-push", cx);
+    press("force-push-yes", cx);
+    assert_eq!(remote(), mine);
+    let _ = std::fs::remove_dir_all(&root);
+}

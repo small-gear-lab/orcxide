@@ -46,6 +46,7 @@ mod skills;
 mod source;
 mod ssh;
 mod state;
+mod sync;
 mod usage;
 pub mod usage_history;
 mod worktree;
@@ -137,11 +138,15 @@ pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,
 };
 pub use source::{
-    Source, branch_change, commit, fetch, pull, push, source, stage, stage_all, staged_change,
-    switch, unstage,
+    Source, branch_change, commit, fetch, push, source, stage, stage_all, staged_change, switch,
+    unstage,
 };
 pub use ssh::ssh_hosts;
 pub use state::{State, state};
+pub use sync::{
+    Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_merging,
+    pull_plan, rebase, rebase_plan, sync,
+};
 pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches,
