@@ -2260,3 +2260,75 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The middle of a cell of the active pane, as a point of the window.
+fn cell_of(
+    view: &Entity<Workbench>,
+    row: u16,
+    column: u16,
+    cx: &VisualTestContext,
+) -> gpui_kit::Point<gpui_kit::Pixels> {
+    let pane = cx.read_entity(view, |workbench, _| {
+        workbench.active_view().expect("a pane").clone()
+    });
+    cx.read_entity(&pane, |pane, _| pane.cell_middle(row, column))
+        .expect("the pane was drawn")
+}
+
+#[gpui_kit::test]
+fn a_path_of_the_output_opens_in_the_editor_at_its_line(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-link-ui-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("src")).expect("created");
+    std::fs::write(root.join("src/a.rs"), "one\ntwo\nthree\nfour\n").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.simulate_input(&format!(
+        "cd {} && clear && echo src/a.rs:3:2",
+        root.display()
+    ));
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "src/a.rs:3:2", cx);
+    let at = cell_of(&view, 0, 2, cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let opened = loop {
+        cx.simulate_click(at, gpui_kit::Modifiers::control());
+        cx.run_until_parked();
+        let opened = cx.read_entity(&view, Workbench::cursor_in_file);
+        if opened.is_some() || Instant::now() > deadline {
+            break opened;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(opened, Some((root.join("src/a.rs"), 3, 2)));
+    std::fs::remove_dir_all(root).expect("removed");
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_pane_splits_and_closes_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let choose = |entry: usize, cx: &mut VisualTestContext| {
+        let at = cell_of(&view, 2, 2, cx);
+        cx.simulate_mouse_down(
+            at,
+            gpui_kit::MouseButton::Right,
+            gpui_kit::Modifiers::default(),
+        );
+        cx.simulate_mouse_up(
+            at,
+            gpui_kit::MouseButton::Right,
+            gpui_kit::Modifiers::default(),
+        );
+        cx.run_until_parked();
+        // Copy is not to be had without a selection, so the first is Paste.
+        for _ in 0..entry {
+            cx.simulate_keystrokes("down");
+        }
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    choose(2, cx);
+    assert_eq!(shape(&view, cx), (vec![2], 0));
+    choose(3, cx);
+    assert_eq!(shape(&view, cx), (vec![3], 0));
+    choose(4, cx);
+    assert_eq!(shape(&view, cx), (vec![2], 0));
+}

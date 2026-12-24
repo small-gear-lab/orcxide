@@ -1,4 +1,9 @@
 {
+  "Close Pane": "창 닫기",
+  "Copy": "복사",
+  "Paste": "붙여넣기",
+  "Split Terminal Down": "터미널을 아래로 분할",
+  "Split Terminal Right": "터미널 오른쪽 분할",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",
   "(detached)": "(detached)",
   "A PDF is shown with pdftoppm of poppler-utils, which is not installed": "PDF는 poppler-utils의 pdftoppm으로 표시하는데, 설치되어 있지 않습니다",

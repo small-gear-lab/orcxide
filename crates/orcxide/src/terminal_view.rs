@@ -1,18 +1,23 @@
 //! The terminal pane: draws the screen of a session, and passes keys and the input method to it.
 
 mod find;
+mod links;
+mod menu;
 mod pointer;
 
 use crate::i18n::{tr, trf};
 use std::io;
 use std::ops::Range;
+use std::path::PathBuf;
 
 use crate::config::FontConfig;
+use crate::layout::Direction;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
 use orcxide_terminal::{
-    Event, Modifiers as KeyModifiers, Running, Scheme, Session, Size as CellSize, Snapshot,
-    encode_key,
+    Event, Modifiers as KeyModifiers, Position, Running, Scheme, Session, Size as CellSize,
+    Snapshot, encode_key,
 };
 
 const CONTEXT: &str = "Terminal";
@@ -58,6 +63,15 @@ pub enum PaneEvent {
     Told(String),
     TitleChanged,
     Focused,
+    /// A file of the output was asked for.
+    OpenFile {
+        path: PathBuf,
+        line: Option<u32>,
+        column: Option<u32>,
+    },
+    /// The menu of the pane asked for one of these.
+    Split(Direction),
+    Close,
 }
 
 impl EventEmitter<PaneEvent> for TerminalView {}
@@ -97,6 +111,10 @@ pub struct TerminalView {
     selecting: bool,
     /// The row and column under the mouse.
     hovered: Option<(u16, u16)>,
+    /// The link under the mouse, which is underlined.
+    link: Option<links::Found>,
+    /// A press opened a link, so its release is not for the program.
+    opening: bool,
     _focus_events: [Subscription; 2],
     layout: Option<Layout>,
     /// What is left of a scroll that was less than a line.
@@ -166,6 +184,8 @@ impl TerminalView {
             find: None,
             selecting: false,
             hovered: None,
+            link: None,
+            opening: false,
             _focus_events: focus_events,
             layout: None,
             scrolled: 0.0,
@@ -212,6 +232,16 @@ impl TerminalView {
         if let Some(session) = &self.session {
             session.paste(text);
         }
+    }
+
+    /// The middle of a cell, as a point of the window.
+    #[cfg(test)]
+    pub fn cell_middle(&self, row: u16, column: u16) -> Option<Point<Pixels>> {
+        let layout = self.layout?;
+        Some(point(
+            layout.origin.x + layout.cell.width * (f32::from(column) + 0.5),
+            layout.origin.y + layout.cell.height * (f32::from(row) + 0.5),
+        ))
     }
 
     /// End the program, wherever it runs.
@@ -277,6 +307,24 @@ impl TerminalView {
         }
     }
 
+    /// Put what is selected on the clipboard.
+    fn copy(&self, cx: &Context<Self>) {
+        if let Some(text) = self.session.as_ref().and_then(Session::selected_text) {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
+    /// Enter the text of the clipboard into the program.
+    fn paste_clipboard(&self, cx: &mut Context<Self>) {
+        if let (Some(session), Some(text)) = (
+            &self.session,
+            cx.read_from_clipboard().and_then(|item| item.text()),
+        ) {
+            session.paste(&text);
+            cx.notify();
+        }
+    }
+
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let pressed = event.keystroke.modifiers;
@@ -298,16 +346,11 @@ impl TerminalView {
         if pressed.control && pressed.shift {
             let handled = match key {
                 "c" => {
-                    if let Some(text) = session.selected_text() {
-                        cx.write_to_clipboard(ClipboardItem::new_string(text));
-                    }
+                    self.copy(cx);
                     true
                 }
                 "v" => {
-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                        session.paste(&text);
-                        cx.notify();
-                    }
+                    self.paste_clipboard(cx);
                     true
                 }
                 _ => false,
@@ -370,6 +413,15 @@ impl TerminalView {
             cell_height: whole(cell.height / px(1.0)),
         });
         let snapshot = session.snapshot_in(scheme);
+        // Looked at with every frame: the screen may change under a pointer that stays.
+        self.link = self.hovered.and_then(|(row, column)| {
+            let position = Position {
+                row,
+                column,
+                right_half: false,
+            };
+            links::found_at(session, position)
+        });
         self.layout = Some(Layout {
             origin: bounds.origin,
             cell,
@@ -579,6 +631,27 @@ fn paint_screen(
     }
 }
 
+/// A line under each cell of the link that the mouse is on.
+fn underline(
+    cells: &[(u16, u16)],
+    origin: Point<Pixels>,
+    cell: gpui_kit::Size<Pixels>,
+    window: &mut Window,
+    cx: &App,
+) {
+    let color = rgb(scheme(cx).foreground().to_u32());
+    for &at in cells {
+        let at = cell_origin(origin, cell, at);
+        window.paint_quad(fill(
+            Bounds::new(
+                point(at.x, at.y + cell.height - px(2.0)),
+                size(cell.width, px(1.0)),
+            ),
+            color,
+        ));
+    }
+}
+
 impl Render for TerminalView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity();
@@ -597,8 +670,8 @@ impl Render for TerminalView {
         let line_height = self.line_height();
 
         let screen = canvas(
-            |_, _, _| {},
-            move |bounds, (), window, cx| {
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, hitbox, window, cx| {
                 let font_id = window.text_system().resolve_font(&style.font);
                 let width = window
                     .text_system()
@@ -607,17 +680,25 @@ impl Render for TerminalView {
                 let cell = size(width, line_height);
                 window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let scheme = scheme(cx);
-                let (snapshot, preedit) = view.update(cx, |this, _| {
-                    (this.prepare(bounds, cell, scheme), this.preedit.clone())
+                let (snapshot, preedit, link) = view.update(cx, |this, _| {
+                    let snapshot = this.prepare(bounds, cell, scheme);
+                    let link = this.link.as_ref().map(|link| link.cells.clone());
+                    (snapshot, this.preedit.clone(), link)
                 });
                 if let Some(snapshot) = snapshot {
                     paint_screen(&snapshot, &preedit, bounds.origin, cell, &style, window, cx);
+                }
+                if let Some(cells) = link {
+                    window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
+                    underline(&cells, bounds.origin, cell, window, cx);
                 }
             },
         )
         .size_full();
 
+        let menu_of = cx.entity();
         let terminal = div()
+            .id("terminal")
             .flex_1()
             .min_h_0()
             .p_1()
@@ -629,6 +710,11 @@ impl Render for TerminalView {
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::press))
             .on_mouse_move(cx.listener(Self::drag))
+            .on_hover(cx.listener(|this, over, _, cx| {
+                if !over && this.hovered.take().is_some() {
+                    cx.notify();
+                }
+            }))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::release))
             .on_mouse_up(MouseButton::Right, cx.listener(Self::release))
@@ -636,7 +722,9 @@ impl Render for TerminalView {
             .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
             .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
             .children(self.error.clone())
-            .child(screen);
+            .child(screen)
+            // A program that asks for the mouse keeps the right button, unless Shift is held.
+            .context_menu(move |menu, _, cx| Self::menu(&menu_of, menu, cx));
 
         div()
             .size_full()

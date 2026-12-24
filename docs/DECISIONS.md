@@ -378,3 +378,15 @@ starts with `-` is refused, and `git clone` is given `--`. Nobody can answer a q
 and `ssh` is run with `BatchMode=yes` unless the user says how it is run (`GIT_SSH_COMMAND`, `GIT_SSH`,
 `core.sshCommand`). Closing the dialog stops the clone, with what it started. The window does both itself and then asks
 for the repository to be added, so the protocol of the daemon stays as it is. Progress of a clone is not shown.
+
+## Links of the terminal and its menu (#276)
+
+A link is underlined under the pointer and opened with Ctrl+click, as in Orca, also when the program takes the
+mouse. A word is a link to a file only when that file is there: relative names are seen from the directory of the
+process that was started in the terminal, or from the root of its repository for the `a/` and `b/` of a diff.
+Absolute and `~/` names are opened too, as Orca does. The reading is a small part of Orca's: a name with spaces is
+found only between quotes, a path wrapped by the program itself (rather than by the terminal) is not put together,
+and a folder is not a link. The names of a host behind SSH are not asked there.
+
+A right click opens the menu unless the program asked for the mouse; with Shift it opens all the same, and Shift+F10
+opens it from the keyboard. It has what the issue names (copy, paste, split, close), not the rest of Orca's.

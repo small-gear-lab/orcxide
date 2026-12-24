@@ -887,6 +887,18 @@ impl Workbench {
         match event {
             PaneEvent::Exited => self.close_pane(id, window, cx),
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
+            PaneEvent::OpenFile { path, line, column } => {
+                self.view_file_at(&path, line, column, window, cx);
+            }
+            PaneEvent::Split(direction) => {
+                if let Some(tab) = self.tab_mut()
+                    && tab.layout.panes().contains(&id)
+                {
+                    tab.active = id;
+                    self.split(direction, window, cx);
+                }
+            }
+            PaneEvent::Close => self.request_close(vec![id], window, cx),
             PaneEvent::TitleChanged => {
                 self.name_window(window, cx);
                 cx.notify();

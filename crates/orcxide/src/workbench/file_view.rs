@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{Editor, EditorState, Undo};
+use gpui_kit::component::input::{Editor, EditorState, Position, Undo};
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 
@@ -220,6 +220,45 @@ impl Workbench {
         self.cleanup = None;
         self.check_file(cx);
         self.focus_active(window, cx);
+    }
+
+    /// Show a file with the cursor on a line of it, both counted from 1.
+    pub(super) fn view_file_at(
+        &mut self,
+        path: &Path,
+        line: Option<u32>,
+        column: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.view_file(path, window, cx);
+        let Some(line) = line else {
+            return;
+        };
+        // Another file with unsaved changes stays where it is.
+        let Some(file) = self.file.as_mut().filter(|file| file.path == path) else {
+            return;
+        };
+        let Content::Text { editor, .. } = &file.content else {
+            return;
+        };
+        let at = Position::new(
+            line.saturating_sub(1),
+            column.map_or(0, |c| c.saturating_sub(1)),
+        );
+        file.look = Look::Source;
+        editor.update(cx, |editor, cx| editor.set_cursor_position(at, window, cx));
+    }
+
+    /// The line and column of the cursor of the file that is open, counted from 1.
+    #[cfg(test)]
+    pub(super) fn cursor_in_file(&self, cx: &App) -> Option<(PathBuf, u32, u32)> {
+        let file = self.file.as_ref()?;
+        let Content::Text { editor, .. } = &file.content else {
+            return None;
+        };
+        let at = editor.read(cx).cursor_position();
+        Some((file.path.clone(), at.line + 1, at.character + 1))
     }
 
     fn load(path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> FileView {

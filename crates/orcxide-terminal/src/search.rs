@@ -1,5 +1,7 @@
 //! Finding text and links in the screen and its history.
 
+use std::ops::Range;
+
 use alacritty_terminal::Term;
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
@@ -7,6 +9,8 @@ use alacritty_terminal::index::{Boundary, Column, Direction, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::search::RegexSearch;
+
+use crate::links::Target;
 
 /// Which way a search goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,13 +65,20 @@ fn literal(text: &str) -> String {
     pattern
 }
 
-pub fn link_at<T>(term: &Term<T>, point: Point) -> Option<String> {
+/// What is at a cell, and the cells that show it, by line of the grid and column.
+pub fn links_at<T>(term: &Term<T>, point: Point) -> Vec<(Vec<Point>, Target)> {
     let grid = term.grid();
     if let Some(link) = grid[point].hyperlink() {
-        return Some(link.uri().to_owned());
+        let cells = hyperlink_cells(term, point, link.uri());
+        let address = Target::Address(link.uri().to_owned());
+        return crate::links::file_address(link.uri())
+            .into_iter()
+            .chain([address])
+            .map(|target| (cells.clone(), target))
+            .collect();
     }
 
-    // The line as the program wrote it: an address may wrap over several rows.
+    // The line as the program wrote it: a link may wrap over several rows.
     let wraps = |line: Line| {
         grid[line][term.last_column()]
             .flags
@@ -78,33 +89,64 @@ pub fn link_at<T>(term: &Term<T>, point: Point) -> Option<String> {
         first -= 1;
     }
     let mut characters = Vec::new();
+    let mut places: Vec<(usize, Point)> = Vec::new();
     let mut clicked = None;
     let mut line = first;
     loop {
         for column in 0..term.columns() {
             let cell = &grid[line][Column(column)];
-            if cell.flags.intersects(Flags::WIDE_CHAR_SPACER) {
-                // The right half of the character before.
-                if line == point.line && column == point.column.0 {
-                    clicked = characters.len().checked_sub(1);
-                }
+            let spacer = cell.flags.intersects(Flags::WIDE_CHAR_SPACER);
+            if !spacer {
+                characters.push(cell.c);
+            }
+            // The right half of a wide character belongs to the one before.
+            let Some(at) = characters.len().checked_sub(1) else {
                 continue;
+            };
+            let here = Point::new(line, Column(column));
+            if here == point {
+                clicked = Some(at);
             }
-            if line == point.line && column == point.column.0 {
-                clicked = Some(characters.len());
-            }
-            characters.push(cell.c);
+            places.push((at, here));
         }
         if line >= term.bottommost_line() || !wraps(line) {
             break;
         }
         line += 1;
     }
-    address_around(&characters, clicked?)
+    let Some(clicked) = clicked else {
+        return Vec::new();
+    };
+    crate::links::readings(&characters, clicked)
+        .into_iter()
+        .map(|(range, target)| {
+            let cells = places
+                .iter()
+                .filter(|(at, _)| range.contains(at))
+                .map(|&(_, place)| place)
+                .collect();
+            (cells, target)
+        })
+        .collect()
+}
+
+/// The cells around `point` that lead to the same place.
+fn hyperlink_cells<T>(term: &Term<T>, point: Point, uri: &str) -> Vec<Point> {
+    let grid = term.grid();
+    let same = |column: usize| {
+        grid[point.line][Column(column)]
+            .hyperlink()
+            .is_some_and(|link| link.uri() == uri)
+    };
+    let start = (0..point.column.0).rev().take_while(|&c| same(c)).last();
+    let end = (point.column.0..term.columns()).take_while(|&c| same(c));
+    (start.unwrap_or(point.column.0)..=end.last().unwrap_or(point.column.0))
+        .map(|column| Point::new(point.line, Column(column)))
+        .collect()
 }
 
 /// The web address that covers the character at `index`.
-fn address_around(characters: &[char], index: usize) -> Option<String> {
+pub fn address_range(characters: &[char], index: usize) -> Option<Range<usize>> {
     // Addresses are ASCII here: anything else, such as Japanese punctuation, ends them.
     let part = |c: &char| c.is_ascii_graphic() && !"<>\"'`{}|\\^".contains(*c);
     if !characters.get(index).is_some_and(part) {
@@ -139,7 +181,9 @@ fn address_around(characters: &[char], index: usize) -> Option<String> {
         }
         address = &address[..address.len() - 1];
     }
-    (index >= start + begins && index < start + begins + address.len()).then(|| address.to_owned())
+    // An address is ASCII, so its bytes are its characters.
+    let range = start + begins..start + begins + address.len();
+    range.contains(&index).then_some(range)
 }
 
 #[cfg(test)]
@@ -149,7 +193,7 @@ mod tests {
     fn around(text: &str, at: &str) -> Option<String> {
         let characters: Vec<char> = text.chars().collect();
         let index = text[..text.find(at).expect("present")].chars().count();
-        address_around(&characters, index)
+        address_range(&characters, index).map(|range| characters[range].iter().collect())
     }
 
     #[test]

@@ -1,4 +1,9 @@
 {
+  "Close Pane": "Cerrar panel",
+  "Copy": "Copiar",
+  "Paste": "Pegar",
+  "Split Terminal Down": "Dividir terminal hacia abajo",
+  "Split Terminal Right": "Dividir terminal a la derecha",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",
   "(detached)": "(detached)",
   "A PDF is shown with pdftoppm of poppler-utils, which is not installed": "Los PDF se muestran con pdftoppm de poppler-utils, que no está instalado",

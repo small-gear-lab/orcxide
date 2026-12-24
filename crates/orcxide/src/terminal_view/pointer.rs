@@ -1,4 +1,4 @@
-//! What the mouse does in the pane: selecting, pasting the primary selection, opening links.
+//! What the mouse does in the pane: selecting, pasting the primary selection, opening links, the menu.
 
 use gpui_kit::*;
 use orcxide_terminal::{
@@ -10,7 +10,7 @@ use super::TerminalView;
 
 impl TerminalView {
     /// The cell under a point of the window, and how far the point is above or below the screen.
-    fn position_at(&self, point: Point<Pixels>) -> Option<(Position, i32)> {
+    pub(super) fn position_at(&self, point: Point<Pixels>) -> Option<(Position, i32)> {
         let layout = self.layout?;
         let x = ((point.x - layout.origin.x) / layout.cell.width).max(0.0);
         let y = (point.y - layout.origin.y) / layout.cell.height;
@@ -63,12 +63,24 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.focus.focus(window, cx);
+        // Before the program hears of the press: a link is opened also when the program takes the mouse.
+        if event.button == MouseButton::Left
+            && event.modifiers.control
+            && self.open_link(event.position, cx)
+        {
+            self.opening = true;
+            return;
+        }
         if self.report(
             MouseAction::Press,
             Some(event.button),
             event.position,
             event.modifiers,
         ) {
+            // The program has the right button: no menu opens.
+            if event.button == MouseButton::Right {
+                cx.stop_propagation();
+            }
             return;
         }
         match event.button {
@@ -84,12 +96,6 @@ impl TerminalView {
         else {
             return;
         };
-        if event.modifiers.control
-            && let Some(link) = session.link_at(position)
-        {
-            cx.open_url(&link);
-            return;
-        }
         if event.modifiers.shift && session.selected_text().is_some() {
             session.update_selection(position);
         } else {
@@ -104,14 +110,18 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// The mouse moved over the pane, with a button held or not.
     pub(super) fn drag(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         if !self.selecting {
             // Programs are told when the mouse enters another cell, not at every pixel.
             let cell = self
                 .position_at(event.position)
+                .filter(|&(_, outside)| outside == 0)
                 .map(|(p, _)| (p.row, p.column));
             if cell != self.hovered {
                 self.hovered = cell;
+                // For the underline of a link.
+                cx.notify();
                 self.report(
                     MouseAction::Move,
                     event.pressed_button,
@@ -135,6 +145,9 @@ impl TerminalView {
     }
 
     pub(super) fn release(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.button == MouseButton::Left && std::mem::take(&mut self.opening) {
+            return;
+        }
         if !std::mem::take(&mut self.selecting) {
             self.report(
                 MouseAction::Release,

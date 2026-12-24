@@ -18,6 +18,7 @@ use alacritty_terminal::vte::ansi::Processor;
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 use crate::keys::{Modifiers, encode_key};
+use crate::links::{ScreenLink, Target};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Scheme;
 use crate::restore::{self, Restoring};
@@ -443,13 +444,11 @@ impl Session {
         self.process().map_or(Running::Unknown, running::running)
     }
 
-    /// Where the program that was started is now, to start another one beside it.
+    /// Where the program that was started is now, to start another one beside it, and to find the files it names.
+    /// A process that the daemon runs for us is on this machine too.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn working_directory(&self) -> Option<PathBuf> {
-        let Link::Local { .. } = &self.link else {
-            return None;
-        };
         std::fs::read_link(format!("/proc/{}/cwd", self.process()?)).ok()
     }
 
@@ -630,12 +629,37 @@ impl Session {
         self.with_term(|term| search::select_next(term, text, towards))
     }
 
-    /// The link at a cell: one that the program marked, or an address in the text.
+    /// The web address at a place of the screen.
     #[must_use]
     pub fn link_at(&self, position: Position) -> Option<String> {
+        self.links_at(position)
+            .into_iter()
+            .find_map(|link| match link.target {
+                Target::Address(address) => Some(address),
+                Target::File { .. } => None,
+            })
+    }
+
+    /// What may be opened at a place of the screen, the best reading first.
+    #[must_use]
+    pub fn links_at(&self, position: Position) -> Vec<ScreenLink> {
         self.with_term(|term| {
             let (point, _) = position.in_grid(term);
-            search::link_at(term, point)
+            let offset = i32::try_from(term.grid().display_offset()).unwrap_or(i32::MAX);
+            search::links_at(term, point)
+                .into_iter()
+                .map(|(cells, target)| ScreenLink {
+                    target,
+                    // Those that are scrolled out of sight are left out.
+                    cells: cells
+                        .into_iter()
+                        .filter_map(|cell| {
+                            let row = u16::try_from(cell.line.0.saturating_add(offset)).ok()?;
+                            Some((row, u16::try_from(cell.column.0).ok()?))
+                        })
+                        .collect(),
+                })
+                .collect()
         })
     }
 

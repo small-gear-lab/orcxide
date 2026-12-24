@@ -4,6 +4,7 @@
 //! the protocol between processes) does not depend on it.
 
 mod keys;
+mod links;
 mod mouse;
 mod palette;
 mod restore;
@@ -14,6 +15,7 @@ mod session;
 mod snapshot;
 
 pub use keys::{Modifiers, encode_key};
+pub use links::{ScreenLink, Target};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
 pub use palette::{Rgb, Scheme};
 pub use restore::Restoring;

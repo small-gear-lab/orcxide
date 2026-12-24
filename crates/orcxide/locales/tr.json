@@ -1,4 +1,9 @@
 {
+  "Close Pane": "Bölmeyi kapat",
+  "Copy": "Kopyala",
+  "Paste": "Yapıştır",
+  "Split Terminal Down": "Terminali Aşağı Böl",
+  "Split Terminal Right": "Terminali Sağa Böl",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",
   "(detached)": "(detached)",
   "A PDF is shown with pdftoppm of poppler-utils, which is not installed": "PDF, poppler-utils paketindeki pdftoppm ile gösterilir, ancak yüklü değil",

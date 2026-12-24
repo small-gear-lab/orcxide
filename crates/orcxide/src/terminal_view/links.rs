@@ -1,0 +1,129 @@
+//! The links of the screen: which of them lead somewhere, and opening them.
+
+use std::env;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::*;
+use orcxide_terminal::{Position, Session, Target};
+
+use super::{PaneEvent, TerminalView};
+
+/// Where a link of the screen leads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Destination {
+    Address(String),
+    File {
+        path: PathBuf,
+        line: Option<u32>,
+        column: Option<u32>,
+    },
+}
+
+/// A link that leads somewhere, and the cells that show it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Found {
+    pub cells: Vec<(u16, u16)>,
+    pub destination: Destination,
+}
+
+/// The link at a place of the screen: a web address, or a file that is there.
+pub(super) fn found_at(session: &Session, position: Position) -> Option<Found> {
+    let readings = session.links_at(position);
+    // Asked of the system only when there is something to look for.
+    let directory = readings
+        .iter()
+        .any(|link| matches!(link.target, Target::File { .. }))
+        .then(|| session.working_directory())
+        .flatten();
+    let home = env::var_os("HOME").map(PathBuf::from);
+    readings.into_iter().find_map(|link| {
+        let destination = match link.target {
+            Target::Address(address) => Destination::Address(address),
+            Target::File {
+                path,
+                line,
+                column,
+                from_root,
+            } => Destination::File {
+                path: file(&path, from_root, directory.as_deref(), home.as_deref())?,
+                line,
+                column,
+            },
+        };
+        Some(Found {
+            cells: link.cells,
+            destination,
+        })
+    })
+}
+
+/// The file that a written path names, seen from `directory`, when there is one.
+fn file(
+    written: &str,
+    from_root: bool,
+    directory: Option<&Path>,
+    home: Option<&Path>,
+) -> Option<PathBuf> {
+    let path = match written.strip_prefix("~/") {
+        Some(rest) => home?.join(rest),
+        None => PathBuf::from(written),
+    };
+    let path = if path.is_absolute() {
+        path
+    } else if from_root {
+        directory?
+            .ancestors()
+            .find(|at| at.join(".git").exists())?
+            .join(path)
+    } else {
+        directory?.join(path)
+    };
+    // Without the `.` of `./src`.
+    let path: PathBuf = path.components().collect();
+    path.is_file().then_some(path)
+}
+
+impl TerminalView {
+    /// Open what is under a point of the window, if that is a link.
+    pub(super) fn open_link(&self, point: Point<Pixels>, cx: &mut Context<Self>) -> bool {
+        let Some((position, 0)) = self.position_at(point) else {
+            return false;
+        };
+        let found = self
+            .session
+            .as_ref()
+            .and_then(|session| found_at(session, position));
+        match found.map(|found| found.destination) {
+            Some(Destination::Address(address)) => cx.open_url(&address),
+            Some(Destination::File { path, line, column }) => {
+                cx.emit(PaneEvent::OpenFile { path, line, column });
+            }
+            None => return false,
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+
+    use super::file;
+
+    #[test]
+    fn a_path_leads_somewhere_only_when_the_file_is_there() {
+        let root = env::temp_dir().join(format!("orcxide-link-{}", std::process::id()));
+        std::fs::create_dir_all(root.join(".git")).expect("created");
+        std::fs::create_dir_all(root.join("src")).expect("created");
+        std::fs::write(root.join("src/a.rs"), "").expect("written");
+        let there = Some(root.join("src/a.rs"));
+        let inside = root.join("src");
+        assert_eq!(file("./a.rs", false, Some(&inside), None), there);
+        assert_eq!(file("src/a.rs", true, Some(&inside), None), there);
+        assert_eq!(file("~/src/a.rs", false, None, Some(&root)), there);
+        assert_eq!(file("src", false, Some(&root), None), None);
+        assert_eq!(file("src/b.rs", false, Some(&root), None), None);
+        assert_eq!(file("src/a.rs", false, None, None), None);
+        std::fs::remove_dir_all(root).expect("removed");
+    }
+}

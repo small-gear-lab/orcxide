@@ -1,4 +1,9 @@
 {
+  "Close Pane": "关闭窗格",
+  "Copy": "复制",
+  "Paste": "粘贴",
+  "Split Terminal Down": "向下拆分终端",
+  "Split Terminal Right": "向右拆分终端",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",
   "(detached)": "(detached)",
   "A PDF is shown with pdftoppm of poppler-utils, which is not installed": "显示 PDF 需要 poppler-utils 的 pdftoppm，但尚未安装",

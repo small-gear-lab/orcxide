@@ -232,3 +232,68 @@ fn a_double_click_selects_the_word(cx: &mut TestAppContext) {
         Some("world".to_owned())
     );
 }
+
+#[gpui_kit::test]
+fn a_link_is_marked_under_the_pointer(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'see https://example.com/x now'; sleep 30", cx);
+    wait_for(&view, "see https://example.com/x now", cx);
+    let link = cell(&view, 0, 8.5, cx);
+    cx.simulate_mouse_move(link, None, Modifiers::default());
+    let marked = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |view, _| {
+            view.link.as_ref().map(|link| link.cells.clone())
+        })
+    };
+    let cells: Vec<(u16, u16)> = (4..25).map(|column| (0, column)).collect();
+    assert_eq!(marked(cx), Some(cells));
+    let away = cell(&view, 0, 1.5, cx);
+    cx.simulate_mouse_move(away, None, Modifiers::default());
+    assert_eq!(marked(cx), None);
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_right_click_copies_what_is_selected(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'hello world'; sleep 30", cx);
+    wait_for(&view, "hello world", cx);
+    let (from, to) = (cell(&view, 0, 6.1, cx), cell(&view, 0, 10.9, cx));
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_down(to, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(to, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    // The first entry.
+    cx.simulate_keystrokes("down enter");
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("world".to_owned())
+    );
+}
+
+#[gpui_kit::test]
+fn a_program_that_asks_for_the_mouse_keeps_the_right_button(cx: &mut TestAppContext) {
+    let (view, cx) = pane(
+        "stty raw -echo; printf '\\033[?1000h\\033[?1006h'; echo ready; head -c 18 | od -An -c -w18; sleep 30",
+        cx,
+    );
+    wait_for(&view, "ready", cx);
+    let at = cell(&view, 1, 2.5, cx);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    wait_for(
+        &view,
+        r"033   [   <   2   ;   3   ;   2   M 033   [   <   2   ;   3   ;   2   m",
+        cx,
+    );
+    // No menu took the keys: what is typed now is for the terminal.
+    let focused = cx.update(|window, cx| view.read(cx).focus.is_focused(window));
+    assert!(focused);
+    // With Shift the menu opens all the same.
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::shift());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::shift());
+    cx.run_until_parked();
+    let focused = cx.update(|window, cx| view.read(cx).focus.is_focused(window));
+    assert!(!focused);
+}
