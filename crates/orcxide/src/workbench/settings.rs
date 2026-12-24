@@ -78,12 +78,13 @@ pub(super) enum Section {
     Projects,
     McpServers,
     Accounts,
+    Browser,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
@@ -97,6 +98,7 @@ impl Section {
         Self::Projects,
         Self::McpServers,
         Self::Accounts,
+        Self::Browser,
         Self::Values,
     ];
 
@@ -115,6 +117,7 @@ impl Section {
             Self::Projects => "Projects",
             Self::McpServers => "MCP Servers",
             Self::Accounts => "Accounts",
+            Self::Browser => "Browser",
             Self::Values => "All values",
         }
     }
@@ -148,6 +151,7 @@ impl Section {
             Self::Projects => IconName::Folder,
             Self::McpServers => IconName::Plug,
             Self::Accounts => IconName::User,
+            Self::Browser => IconName::Globe,
             Self::Values => IconName::List,
         }
     }
@@ -614,6 +618,20 @@ const SETTINGS: &[Setting] = &[
         said: "Do not sleep while an agent works",
         control: Control::Switch(|c| c.notifications.keep_awake),
     },
+    Setting {
+        key: "browser.open_links_in_app",
+        section: Section::Browser,
+        title: "Link routing",
+        said: "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.",
+        control: Control::Switch(|c| c.browser.open_links_in_app),
+    },
+    Setting {
+        key: "browser.open_links_modifier_inverts",
+        section: Section::Browser,
+        title: "Hold Shift to open in Orcxide",
+        said: "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.",
+        control: Control::Switch(|c| c.browser.open_links_modifier_inverts),
+    },
 ];
 
 impl Setting {
@@ -646,6 +664,22 @@ impl Setting {
             self.control,
             Control::Sound | Control::Volume | Control::Test
         )
+    }
+
+    /// Its title and what is said of it: those of the two of the links follow each other, as in Orca.
+    fn words(&self, config: &Config) -> (&'static str, &'static str) {
+        let browser = &config.browser;
+        match self.key {
+            "browser.open_links_in_app" if browser.open_links_modifier_inverts => (
+                self.title,
+                "Open web links in Orcxide. Sign-in pages still use your system browser.",
+            ),
+            "browser.open_links_modifier_inverts" if browser.open_links_in_app => (
+                "Hold Shift to open in your web browser",
+                "Use ⇧+Ctrl+click to open a link in your system browser.",
+            ),
+            _ => (self.title, self.said),
+        }
     }
 
     fn matches(&self, sought: &str) -> bool {
@@ -1208,6 +1242,7 @@ impl Workbench {
             Control::Test => Self::test_control(cx),
         };
         let muted = cx.theme().muted_foreground;
+        let (title, said) = setting.words(config);
         div()
             .id(key)
             .debug_selector(move || format!("setting-{key}"))
@@ -1220,12 +1255,8 @@ impl Workbench {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(tr(setting.title)),
-                    )
-                    .child(div().text_color(muted).child(tr(setting.said)))
+                    .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+                    .child(div().text_color(muted).child(tr(said)))
                     .children(fixed.then(|| {
                         div()
                             .text_xs()

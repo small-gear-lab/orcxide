@@ -2174,5 +2174,12 @@
   "Inspect": "檢查",
   "Open browser devtools": "開啟瀏覽器開發工具",
   "Open Link In Orcxide Browser": "在 Orcxide 瀏覽器中開啟連結",
-  "Couldn't copy the image": "無法複製圖片"
+  "Couldn't copy the image": "無法複製圖片",
+  "Link routing": "連結路由",
+  "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "在 Orcxide 中開啟網頁連結。登入頁面和 ⇧+Ctrl+點擊使用系統瀏覽器。",
+  "Open web links in Orcxide. Sign-in pages still use your system browser.": "在 Orcxide 中開啟網頁連結。登入頁面仍使用系統瀏覽器。",
+  "Hold Shift to open in Orcxide": "按住 Shift 在 Orcxide 中開啟",
+  "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "使用 ⇧+Ctrl+點擊在 Orcxide（而非系統瀏覽器）中開啟連結。",
+  "Hold Shift to open in your web browser": "按住 Shift 在系統瀏覽器中開啟",
+  "Use ⇧+Ctrl+click to open a link in your system browser.": "使用 ⇧+Ctrl+點擊在系統瀏覽器中開啟連結。"
 }

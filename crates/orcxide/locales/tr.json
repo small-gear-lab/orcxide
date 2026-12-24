@@ -2174,5 +2174,12 @@
   "Inspect": "İncele",
   "Open browser devtools": "Tarayıcı devtools'unu aç",
   "Open Link In Orcxide Browser": "Bağlantıyı Orcxide Tarayıcıda aç",
-  "Couldn't copy the image": "Görsel kopyalanamadı"
+  "Couldn't copy the image": "Görsel kopyalanamadı",
+  "Link routing": "Bağlantı Yönlendirme",
+  "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Web bağlantılarını Orcxide'da aç. Oturum açma sayfaları ve ⇧+Ctrl+tıklama sistem tarayıcınızı kullanır.",
+  "Open web links in Orcxide. Sign-in pages still use your system browser.": "Web bağlantılarını Orcxide'da aç. Oturum açma sayfaları yine sistem tarayıcınızı kullanır.",
+  "Hold Shift to open in Orcxide": "Orcxide'da açmak için Shift'i basılı tut",
+  "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "Bağlantıyı sistem tarayıcısı yerine Orcxide'da açmak için ⇧+Ctrl+tıklayın.",
+  "Hold Shift to open in your web browser": "Web tarayıcınızda açmak için Shift tuşunu basılı tutun",
+  "Use ⇧+Ctrl+click to open a link in your system browser.": "Bağlantıyı sistem tarayıcınızda açmak için ⇧+Ctrl+tıklayın."
 }

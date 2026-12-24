@@ -2174,5 +2174,12 @@
   "Inspect": "Исследовать элемент",
   "Open browser devtools": "Открыть инструменты разработчика браузера",
   "Open Link In Orcxide Browser": "Открыть ссылку в браузере Orcxide",
-  "Couldn't copy the image": "Не удалось скопировать изображение"
+  "Couldn't copy the image": "Не удалось скопировать изображение",
+  "Link routing": "Маршрутизация ссылок",
+  "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Открывать веб-ссылки в Orcxide. Страницы входа и ⇧+Ctrl+щелчок используют системный браузер.",
+  "Open web links in Orcxide. Sign-in pages still use your system browser.": "Открывать веб-ссылки в Orcxide. Страницы входа по-прежнему используют системный браузер.",
+  "Hold Shift to open in Orcxide": "Удерживать Shift, чтобы открыть в Orcxide",
+  "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "⇧+Ctrl+щелчок открывает ссылку в Orcxide, а не в системном браузере.",
+  "Hold Shift to open in your web browser": "Удерживайте Shift для открытия в системном браузере",
+  "Use ⇧+Ctrl+click to open a link in your system browser.": "⇧+Ctrl+щелчок открывает ссылку в системном браузере."
 }

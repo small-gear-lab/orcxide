@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use gpui_kit::*;
 use orcxide_terminal::{Position, Session, Target};
 
-use super::{PaneEvent, TerminalView};
+use super::{PaneEvent, TerminalView, WebLinks};
+use crate::browser::links::web;
 
 /// Where a link of the screen leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,7 +86,12 @@ fn file(
 
 impl TerminalView {
     /// Open what is under a point of the window, if that is a link.
-    pub(super) fn open_link(&self, point: Point<Pixels>, cx: &mut Context<Self>) -> bool {
+    pub(super) fn open_link(
+        &self,
+        point: Point<Pixels>,
+        shift: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some((position, 0)) = self.position_at(point) else {
             return false;
         };
@@ -94,6 +100,10 @@ impl TerminalView {
             .as_ref()
             .and_then(|session| found_at(session, position));
         match found.map(|found| found.destination) {
+            // Which browser a web page opens in is a setting of the window.
+            Some(Destination::Address(url)) if self.web_links == WebLinks::Window && web(&url) => {
+                cx.emit(PaneEvent::OpenLink { url, shift });
+            }
             Some(Destination::Address(address)) => cx.open_url(&address),
             Some(Destination::File { path, line, column }) => {
                 cx.emit(PaneEvent::OpenFile { path, line, column });

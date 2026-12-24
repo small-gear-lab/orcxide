@@ -2174,5 +2174,12 @@
   "Inspect": "검사",
   "Open browser devtools": "브라우저 개발자 도구 열기",
   "Open Link In Orcxide Browser": "Orcxide 브라우저에서 링크 열기",
-  "Couldn't copy the image": "이미지를 복사할 수 없습니다"
+  "Couldn't copy the image": "이미지를 복사할 수 없습니다",
+  "Link routing": "링크 라우팅",
+  "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "웹 링크를 Orcxide에서 엽니다. 로그인 페이지와 ⇧+Ctrl+클릭은 시스템 브라우저를 사용합니다.",
+  "Open web links in Orcxide. Sign-in pages still use your system browser.": "웹 링크를 Orcxide에서 엽니다. 로그인 페이지는 계속 시스템 브라우저를 사용합니다.",
+  "Hold Shift to open in Orcxide": "Shift를 눌러 Orcxide에서 열기",
+  "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "⇧+Ctrl+클릭으로 링크를 시스템 브라우저 대신 Orcxide에서 엽니다.",
+  "Hold Shift to open in your web browser": "Shift를 누른 채 클릭하면 웹 브라우저에서 열기",
+  "Use ⇧+Ctrl+click to open a link in your system browser.": "⇧+Ctrl+클릭으로 링크를 시스템 브라우저에서 엽니다."
 }

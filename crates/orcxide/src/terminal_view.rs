@@ -95,6 +95,11 @@ pub enum PaneEvent {
         line: Option<u32>,
         column: Option<u32>,
     },
+    /// A web link of the output was pressed, with Shift or without.
+    OpenLink {
+        url: String,
+        shift: bool,
+    },
     /// The menu of the pane asked for one of these.
     Split(Direction),
     Close,
@@ -124,6 +129,16 @@ struct Layout {
     cursor: Option<(u16, u16)>,
 }
 
+/// Who opens the web links of a view.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WebLinks {
+    /// The browser of the system.
+    #[default]
+    System,
+    /// The window, which chooses a browser.
+    Window,
+}
+
 pub struct TerminalView {
     /// Absent when the program could not be started; `error` then says why.
     session: Option<Session>,
@@ -133,6 +148,7 @@ pub struct TerminalView {
     title: String,
     font: FontConfig,
     settings: TerminalConfig,
+    pub web_links: WebLinks,
     blink: cursor::Blink,
     zoom: zoom::Zoom,
     /// What the input method is composing.
@@ -231,6 +247,7 @@ impl TerminalView {
             title: String::new(),
             font,
             settings: TerminalConfig::default(),
+            web_links: WebLinks::default(),
             blink: cursor::Blink::default(),
             zoom: zoom::Zoom::default(),
             preedit: String::new(),

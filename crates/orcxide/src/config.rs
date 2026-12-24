@@ -222,6 +222,10 @@ pub struct BrowserConfig {
     pub program: Option<String>,
     /// The name of the profile that is used; `default` without this.
     pub profile: Option<String>,
+    /// Open the web links of terminals in the built-in browser.
+    pub open_links_in_app: bool,
+    /// Shift with Ctrl+click opens a link in the other of the two browsers, not always in that of the system.
+    pub open_links_modifier_inverts: bool,
 }
 
 /// Whether `orcxide computer` may see and use the desktop.

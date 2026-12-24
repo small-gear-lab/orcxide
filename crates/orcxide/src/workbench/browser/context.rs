@@ -14,6 +14,7 @@ use super::{Ask, At, Came};
 use crate::browser::Session;
 use crate::browser::context::Under;
 use crate::browser::downloads::{Download, State, save};
+use crate::browser::links::web;
 use crate::i18n::tr;
 use crate::workbench::Workbench;
 
@@ -51,10 +52,6 @@ enum Item {
     Forward,
     Reload,
     Inspect,
-}
-
-fn web(url: &str) -> bool {
-    url.starts_with("http://") || url.starts_with("https://")
 }
 
 /// The items of a menu, with their words.

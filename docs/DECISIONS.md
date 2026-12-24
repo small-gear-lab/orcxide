@@ -1968,3 +1968,11 @@ command.
 - "Save Image" writes what the page loaded and lists it with the downloads.
 - The developer tools are the front end that the browser serves itself, opened in a tab of the view that speaks to the
   browser's port. Orca docks them beside the page; that is not there.
+
+## Web links of terminals (#502)
+
+- "Link routing" in the settings (`browser.open_links_in_app`, off) has Ctrl+click on a web link open it in the view,
+  in a new tab unless the tab shown is empty. Shift as well leads to the system browser, or, with "Hold Shift to open
+  in Orcxide" (`browser.open_links_modifier_inverts`), to the other of the two. An address that asks to sign in for a
+  program (OAuth) always goes to the system browser. The links elsewhere in the window, Orca's "Open links as" and
+  "in the background", and its question at the first link are not there.

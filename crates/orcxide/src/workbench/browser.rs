@@ -29,6 +29,7 @@ use crate::browser::address::address;
 use crate::browser::context::Under;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
 use crate::browser::downloads::Download;
+use crate::browser::links::opens_in_app;
 use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
@@ -251,6 +252,8 @@ enum Ask {
     /// Open the pages of before the restart, when the browser does not have pages of its own.
     Restore(SavedBrowser),
     Open(String),
+    /// Open the page of a link: in a new tab, or in the one shown while that is empty.
+    Link(String),
     Reload,
     Back,
     Forward,
@@ -439,6 +442,14 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
             Err(problem) if problem.ends_with("net::ERR_ABORTED") => {}
             done => done?,
         },
+        Ask::Link(url) => {
+            if page.place()?.url != "about:blank" {
+                page.open_page()?;
+                make_ready(page, at)?;
+                at.listening.to(page, at.profile);
+            }
+            page.navigate(&url)?;
+        }
         Ask::Reload => page.reload()?,
         Ask::Back => page.go(-1)?,
         Ask::Forward => page.go(1)?,
@@ -505,7 +516,12 @@ fn ask(
     into: &Path,
     came: &mut Came,
 ) -> Result<Shown, String> {
-    let starts = |ask: &Ask| matches!(ask, Ask::Restore(_) | Ask::Open(_) | Ask::NewTab);
+    let starts = |ask: &Ask| {
+        matches!(
+            ask,
+            Ask::Restore(_) | Ask::Open(_) | Ask::Link(_) | Ask::NewTab
+        )
+    };
     let mut page: Session = if asked.iter().any(starts) {
         session(at.profile, program)?
     } else {
@@ -584,6 +600,25 @@ fn ask(
 }
 
 impl Workbench {
+    /// Open a web link of a terminal in the browser that the settings and Shift say.
+    pub(super) fn open_terminal_link(
+        &mut self,
+        url: String,
+        shift: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let config = Config::load().unwrap_or_default().browser;
+        let inverts = config.open_links_modifier_inverts;
+        if !opens_in_app(&url, shift, config.open_links_in_app, inverts) {
+            return cx.open_url(&url);
+        }
+        if self.overlay != Some(Overlay::Browser) {
+            self.toggle_browser(window, cx);
+        }
+        self.browse(Ask::Link(url), window, cx);
+    }
+
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Browser);
         self.cleanup = None;

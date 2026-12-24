@@ -2173,5 +2173,12 @@
   "Inspect": "検証",
   "Open browser devtools": "ブラウザの開発ツールを開く",
   "Open Link In Orcxide Browser": "Orcxide ブラウザでリンクを開く",
-  "Couldn't copy the image": "画像をコピーできませんでした"
+  "Couldn't copy the image": "画像をコピーできませんでした",
+  "Link routing": "リンクルーティング",
+  "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Web リンクを Orcxide で開きます。サインインページと ⇧+Ctrl+クリックはシステムのブラウザを使います。",
+  "Open web links in Orcxide. Sign-in pages still use your system browser.": "Web リンクを Orcxide で開きます。サインインページは引き続きシステムのブラウザを使います。",
+  "Hold Shift to open in Orcxide": "Shift を押しながら Orcxide で開く",
+  "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "⇧+Ctrl+クリックで、リンクをシステムのブラウザではなく Orcxide で開きます。",
+  "Hold Shift to open in your web browser": "Shift を押しながらクリックすると Web ブラウザで開きます",
+  "Use ⇧+Ctrl+click to open a link in your system browser.": "⇧+Ctrl+クリックで、リンクをシステムのブラウザで開きます。"
 }

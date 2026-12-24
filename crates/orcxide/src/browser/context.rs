@@ -114,7 +114,7 @@ impl Session {
 }
 
 /// The bytes that a text with `%xx` in it stands for.
-fn percent_decoded(text: &str) -> Vec<u8> {
+pub(super) fn percent_decoded(text: &str) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut rest = text.as_bytes();
     while let Some((&first, after)) = rest.split_first() {

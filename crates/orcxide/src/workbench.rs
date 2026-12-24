@@ -29,7 +29,7 @@ use crate::groups::{Groups, Item, Zone};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
-use crate::terminal_view::{Opened, PaneEvent, TerminalView};
+use crate::terminal_view::{Opened, PaneEvent, TerminalView, WebLinks};
 use orcxide_core::{Limit, Roots, SkillRoots};
 use orcxide_protocol::runtime_directory;
 
@@ -642,6 +642,7 @@ impl Workbench {
             view.configure(font, terminal, cx);
             view.menu_known = Some(Self::pane_facts(workbench.clone(), id));
             view.menu_extra = Some(Self::quick_pane_menu(workbench));
+            view.web_links = WebLinks::Window;
             view
         });
         let events = cx.subscribe_in(&view, window, move |this, _, event, window, cx| {
@@ -1243,6 +1244,9 @@ impl Workbench {
                 }
             }
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
+            PaneEvent::OpenLink { url, shift } => {
+                self.open_terminal_link(url, shift, window, cx);
+            }
             PaneEvent::OpenFile { path, line, column } => {
                 self.view_file_at(&path, line, column, window, cx);
             }

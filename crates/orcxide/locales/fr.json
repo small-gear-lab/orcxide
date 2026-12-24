@@ -2174,5 +2174,12 @@
   "Inspect": "Inspecter",
   "Open browser devtools": "Ouvrir les devtools du navigateur",
   "Open Link In Orcxide Browser": "Ouvrir le lien dans le navigateur Orcxide",
-  "Couldn't copy the image": "Impossible de copier l’image"
+  "Couldn't copy the image": "Impossible de copier l’image",
+  "Link routing": "Routage des liens",
+  "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Ouvrir les liens web dans Orcxide. Les pages de connexion et ⇧+Ctrl+clic utilisent votre navigateur système.",
+  "Open web links in Orcxide. Sign-in pages still use your system browser.": "Ouvrir les liens web dans Orcxide. Les pages de connexion utilisent toujours votre navigateur système.",
+  "Hold Shift to open in Orcxide": "Maintenir Maj pour ouvrir dans Orcxide",
+  "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "Utilisez ⇧+Ctrl+clic pour ouvrir un lien dans Orcxide au lieu du navigateur système.",
+  "Hold Shift to open in your web browser": "Maintenez Shift pour ouvrir dans votre navigateur web",
+  "Use ⇧+Ctrl+click to open a link in your system browser.": "Utilisez ⇧+Ctrl+clic pour ouvrir un lien dans votre navigateur système."
 }

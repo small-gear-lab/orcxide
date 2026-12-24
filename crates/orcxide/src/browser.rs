@@ -22,6 +22,7 @@ pub mod context;
 pub mod dialogs;
 pub mod downloads;
 pub mod history;
+pub mod links;
 pub mod zoom;
 
 /// How long the browser is waited for, to start or to load a page.

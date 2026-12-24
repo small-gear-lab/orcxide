@@ -70,7 +70,7 @@ impl TerminalView {
         // Before the program hears of the press: a link is opened also when the program takes the mouse.
         if event.button == MouseButton::Left
             && event.modifiers.control
-            && self.open_link(event.position, cx)
+            && self.open_link(event.position, event.modifiers.shift, cx)
         {
             self.opening = true;
             return;
