@@ -1511,5 +1511,9 @@
   "Set in your environment, values are not kept: {}": "In deiner Umgebung zu setzen, Werte werden nicht gespeichert: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide kann diesen Server so nicht hinzufügen: Er nutzt Header, SSE, einen eigenen OAuth-Client oder einen Wert aus der Umgebung.",
   "Drop here to pin without changing status.": "Hier ablegen, um anzuheften, ohne den Status zu ändern.",
-  "Empty": "Leer"
+  "Empty": "Leer",
+  "Find in page...": "Auf der Seite suchen …",
+  "{} of {}": "{} von {}",
+  "Find in PDF ({})": "Im PDF suchen ({})",
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "Zum Durchsuchen eines PDFs wird pdftotext aus poppler-utils benötigt, das nicht installiert ist"
 }

@@ -1511,5 +1511,9 @@
   "Set in your environment, values are not kept: {}": "請在環境中設定，不會保存值：{}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide 無法照原樣新增此伺服器：它使用標頭、SSE、自有的 OAuth 用戶端或從環境讀取的值。",
   "Drop here to pin without changing status.": "拖到此處即可釘選，且不變更狀態。",
-  "Empty": "空"
+  "Empty": "空",
+  "Find in page...": "在頁面中尋找...",
+  "{} of {}": "第 {} 個，共 {} 個",
+  "Find in PDF ({})": "在 PDF 中尋找 ({})",
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "搜尋 PDF 需要 poppler-utils 的 pdftotext，但尚未安裝"
 }

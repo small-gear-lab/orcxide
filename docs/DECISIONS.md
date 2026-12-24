@@ -1373,3 +1373,13 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
 - Orca also sets the order of the cards within a column by where a card is dropped. Workspaces have no order of their
   own here yet, so a column keeps the order of the sidebar.
 - The arrows on a card stay, for moving it without a pointer.
+
+## Find in a PDF (#421)
+
+- The bar, its wording and its keys are those of Orca: Ctrl+F or the button opens it, Enter and Shift+Enter step
+  through the matches, Escape closes it, and case does not matter.
+- Orca searches with pdf.js. Here the pages are pictures made by `pdftoppm`, so the words and their places come from
+  `pdftotext -bbox`, of the same poppler, and the matches are marked over the pictures.
+- A match inside a word is marked as if the characters of the word were equally wide, so the mark can be off by a
+  little. A match that goes on to another page is not found, and neither is anything in a page that is not shown (only
+  the first 20 are).

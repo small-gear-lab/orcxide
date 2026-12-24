@@ -1511,5 +1511,9 @@
   "Set in your environment, values are not kept: {}": "환경에 설정하세요. 값은 저장하지 않습니다: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide는 이 서버를 그대로 추가할 수 없습니다. 헤더, SSE, 자체 OAuth 클라이언트 또는 환경에서 읽는 값을 사용합니다.",
   "Drop here to pin without changing status.": "여기에 놓으면 상태를 바꾸지 않고 고정합니다.",
-  "Empty": "비어 있음"
+  "Empty": "비어 있음",
+  "Find in page...": "페이지에서 찾기...",
+  "{} of {}": "{}/{}",
+  "Find in PDF ({})": "PDF에서 찾기 ({})",
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "PDF 검색에는 poppler-utils의 pdftotext가 필요하지만 설치되어 있지 않습니다"
 }

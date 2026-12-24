@@ -3,6 +3,7 @@
 
 mod aids;
 mod edit;
+mod find;
 mod language;
 mod preview;
 mod reading;
@@ -82,6 +83,8 @@ pub(super) struct FileView {
     /// Of a Markdown file.
     reading: Option<Reading>,
     zoom: viewer::Zoom,
+    /// The bar that searches a PDF, while it is open.
+    find: Option<find::Find>,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
     vim: vim::Vim,
@@ -394,6 +397,7 @@ impl Workbench {
             look,
             reading,
             zoom: viewer::Zoom::default(),
+            find: None,
             blame: SharedString::default(),
             said: None,
             vim: vim::Vim::default(),
@@ -737,7 +741,8 @@ impl Workbench {
                 let pdf =
                     (What::of(&kind(&file.path)) == Some(What::Pdf)).then(|| tr("PDF preview"));
                 let about = (name(&file.path), more);
-                Self::pages_view(file.id, &file.zoom, pages, pdf, about, cx)
+                let find = file.find.as_ref();
+                Self::pages_view(file.id, &file.zoom, find, pages, pdf, about, cx)
             }
             (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
             (Content::Text { editor, .. }, Look::Source) => div()
@@ -949,7 +954,8 @@ impl Workbench {
             .into_any_element()
     }
 
-    /// Ctrl-F and Ctrl-H where there is no editor to take them: show the source and search it there.
+    /// Ctrl-F and Ctrl-H where there is no editor to take them: show the source and search it there. A PDF has a bar
+    /// of its own.
     fn find_in_source(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let held = stroke.modifiers;
         if !held.control || held.shift || held.alt || held.platform {
@@ -963,6 +969,12 @@ impl Workbench {
         let Some(file) = self.file_mut() else {
             return;
         };
+        let pdf = What::of(&kind(&file.path)) == Some(What::Pdf);
+        if !replace && pdf && matches!(file.content, Content::Pages(_)) {
+            self.open_pdf_find(window, cx);
+            cx.stop_propagation();
+            return;
+        }
         let Content::Text { editor, .. } = &file.content else {
             return;
         };

@@ -20,7 +20,8 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, ElementExt as _, S
 use gpui_kit::*;
 
 use super::super::Workbench;
-use crate::i18n::tr;
+use super::find::{self, Find};
+use crate::i18n::{tr, trf};
 use crate::layout::Id;
 
 const STEP: f32 = 1.25;
@@ -36,6 +37,30 @@ pub(super) struct Zoom {
     pub(super) scale: Option<f32>,
     /// The width and height of the place, as it was drawn last.
     room: Rc<Cell<(f32, f32)>>,
+    /// Where the place is scrolled to.
+    pub(super) scroll: ScrollHandle,
+}
+
+impl Zoom {
+    pub(super) fn room(&self) -> (f32, f32) {
+        self.room.get()
+    }
+
+    /// The scale that fits pages of these widths to the width of the place.
+    fn fitted_to_width(&self, widths: &[f32]) -> f32 {
+        let widest = widths.iter().copied().fold(0.0, f32::max);
+        let room = self.room.get().0;
+        if widest > 0.0 && room > PADDING * 2.0 {
+            PADDING.mul_add(-2.0, room) / widest
+        } else {
+            1.0
+        }
+    }
+
+    /// The scale that pages of these widths are shown at.
+    pub(super) fn scale_of(&self, widths: &[f32]) -> f32 {
+        self.scale.unwrap_or_else(|| self.fitted_to_width(widths))
+    }
 }
 
 /// A pixel count as a length. Pictures are far smaller than what this cannot hold.
@@ -140,6 +165,33 @@ fn stepped(scale: f32, larger: bool, fitted: f32, bounds: (f32, f32)) -> f32 {
 }
 
 /// A button of the bar under a picture.
+/// The picture of one page, with what is found on it marked.
+fn page_of(
+    number: usize,
+    (picture, natural): &(PathBuf, (f32, f32)),
+    scale: f32,
+    find: Option<&Find>,
+    cx: &Context<Workbench>,
+) -> Div {
+    let (width, height) = (px(natural.0 * scale), px(natural.1 * scale));
+    let found = find.into_iter().flat_map(|find| {
+        let here = find.hits.iter().enumerate();
+        here.filter(move |(_, hit)| hit.page == number)
+            .flat_map(|(at, hit)| {
+                let opacity = if at == find.at { 0.6 } else { 0.3 };
+                let color = cx.theme().warning.opacity(opacity);
+                hit.areas.iter().map(move |area| area.mark(scale, color))
+            })
+    });
+    div()
+        .relative()
+        .flex_none()
+        .w(width)
+        .h(height)
+        .child(img(picture.clone()).w(width).h(height))
+        .children(found)
+}
+
 fn button(
     id: &'static str,
     icon: IconName,
@@ -193,6 +245,7 @@ fn stage(
                 .id(("file-body", id))
                 .size_full()
                 .overflow_scroll()
+                .track_scroll(&zoom.scroll)
                 .child(content),
         )
 }
@@ -290,31 +343,29 @@ impl Workbench {
     pub(super) fn pages_view(
         id: Id,
         zoom: &Zoom,
+        find: Option<&Find>,
         pages: &[(PathBuf, (f32, f32))],
         kind: Option<&'static str>,
         about: (String, Option<SharedString>),
         cx: &Context<Self>,
     ) -> AnyElement {
-        let widest = pages.iter().map(|page| page.1.0).fold(0.0, f32::max);
+        let widths: Vec<f32> = pages.iter().map(|page| page.1.0).collect();
+        let widest = widths.iter().copied().fold(0.0, f32::max);
         let room = zoom.room.get().0;
-        let fitted = if widest > 0.0 && room > PADDING * 2.0 {
-            PADDING.mul_add(-2.0, room) / widest
-        } else {
-            1.0
-        };
+        let fitted = zoom.fitted_to_width(&widths);
         let scale = zoom.scale.unwrap_or(fitted);
         let column = div()
             .min_w(px((widest * scale).max(room)))
             .flex()
             .flex_col()
             .items_center()
-            .gap_2()
-            .children(pages.iter().map(|(page, natural)| {
-                img(page.clone())
-                    .flex_none()
-                    .w(px(natural.0 * scale))
-                    .h(px(natural.1 * scale))
-            }))
+            .gap(px(find::BETWEEN))
+            .children(
+                pages
+                    .iter()
+                    .enumerate()
+                    .map(|(number, page)| page_of(number, page, scale, find, cx)),
+            )
             .children(about.1);
         let smaller = stepped(scale, false, fitted, PAGE);
         let larger = stepped(scale, true, fitted, PAGE);
@@ -353,6 +404,14 @@ impl Workbench {
                         cx,
                     )),
             )
+            .children(kind.is_some().then(|| {
+                Button::new("pdf-find")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Search)
+                    .tooltip(trf("Find in PDF ({})", &["Ctrl+F"]))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_pdf_find(window, cx)))
+            }))
             .child(div().min_w_0().truncate().child(about.0))
             .children(kind);
         div()
@@ -360,7 +419,16 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(stage(id, zoom, scale, fitted, PAGE, column, cx))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(stage(id, zoom, scale, fitted, PAGE, column, cx))
+                    .children(Self::pdf_find_bar(find, cx)),
+            )
             .child(bar)
             .into_any_element()
     }

@@ -1510,5 +1510,9 @@
   "Set in your environment, values are not kept: {}": "環境に設定してください。値は保存しません: {}",
   "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide はこのサーバーを書かれたとおりには追加できません。ヘッダー、SSE、独自の OAuth クライアント、または環境から読む値を使っています。",
   "Drop here to pin without changing status.": "ここにドロップすると、状態を変えずにピン留めします。",
-  "Empty": "空"
+  "Empty": "空",
+  "Find in page...": "ページ内を検索...",
+  "{} of {}": "{} / {}",
+  "Find in PDF ({})": "PDF 内を検索 ({})",
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "PDF の検索には poppler-utils の pdftotext が必要ですが、入っていません"
 }
