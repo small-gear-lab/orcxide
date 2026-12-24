@@ -2,6 +2,7 @@
 //! COSMIC's own information about each.
 
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_output, wl_registry};
@@ -40,6 +41,8 @@ struct Said {
     place: Option<(u32, [i64; 4])>,
     focused: bool,
     pid: Option<u32>,
+    /// Whether COSMIC has said anything about its states, which it does for every window.
+    told: bool,
     closed: bool,
 }
 
@@ -48,6 +51,10 @@ struct Asked {
     said: Vec<Said>,
     handles: Vec<foreign::ExtForeignToplevelHandleV1>,
 }
+
+/// How often, and how far apart, the details of the windows are waited for before the list is given without them.
+const DETAIL_ROUNDS: u32 = 50;
+const DETAIL_PAUSE: Duration = Duration::from_millis(10);
 
 /// Whether the states of a window, numbers of 32 bits, include the one of the window that has the keyboard.
 fn is_active(states: &[u8]) -> bool {
@@ -169,7 +176,10 @@ impl Dispatch<handle_of::ZcosmicToplevelHandleV1, usize> for Asked {
             return;
         };
         match event {
-            handle_of::Event::State { state } => said.focused = is_active(&state),
+            handle_of::Event::State { state } => {
+                said.focused = is_active(&state);
+                said.told = true;
+            }
             handle_of::Event::Geometry {
                 output,
                 x,
@@ -212,7 +222,15 @@ pub fn list() -> Result<Vec<Window>, String> {
     for (index, toplevel) in asked.handles.iter().enumerate() {
         info.get_cosmic_toplevel(toplevel, &handle, index);
     }
-    queue.roundtrip(&mut asked).map_err(|error| said(&error))?;
+    // COSMIC does not answer the request itself: it sends the details when its event loop next looks over the
+    // windows, which can be after the answer to a roundtrip.
+    for _ in 0..DETAIL_ROUNDS {
+        queue.roundtrip(&mut asked).map_err(|error| said(&error))?;
+        if asked.said.iter().all(|window| window.told || window.closed) {
+            break;
+        }
+        std::thread::sleep(DETAIL_PAUSE);
+    }
     let outputs = outputs::list()?;
     let open = asked.said.into_iter().filter(|window| !window.closed);
     Ok(open.map(|said| window(said, &outputs)).collect())
