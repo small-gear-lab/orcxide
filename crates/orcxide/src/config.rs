@@ -9,6 +9,7 @@ use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use crate::ssh_target::SshTarget;
 use orcxide_core::{AGENTS, Permissions};
+use orcxide_terminal::{COLORS, Palette, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -303,6 +304,15 @@ pub struct TerminalConfig {
     pub cursor_opacity: f32,
     /// Between [`SCROLLBACK_ROWS`]; a number outside of it counts as the nearer end.
     pub scrollback_rows: u32,
+    /// A built-in theme of the dark mode; that of Orca for a name that is none.
+    pub theme_dark: String,
+    pub theme_light: String,
+    /// The light mode has the dark theme and its colors too.
+    pub match_dark_theme: bool,
+    /// Colors in place of those of the dark theme, by their names, as `#rrggbb`.
+    pub colors: BTreeMap<String, String>,
+    /// As `colors`, for the light theme.
+    pub colors_light: BTreeMap<String, String>,
 }
 
 /// The fewest and the most rows of history.
@@ -324,11 +334,54 @@ impl Default for TerminalConfig {
             cursor_blink: true,
             cursor_opacity: 1.0,
             scrollback_rows: 5_000,
+            theme_dark: Scheme::Dark.theme().to_owned(),
+            theme_light: Scheme::Light.theme().to_owned(),
+            match_dark_theme: false,
+            colors: BTreeMap::new(),
+            colors_light: BTreeMap::new(),
         }
     }
 }
 
 impl TerminalConfig {
+    /// Whose theme and colors a mode of the window has.
+    #[must_use]
+    pub const fn slot(&self, mode: Scheme) -> Scheme {
+        match mode {
+            Scheme::Light if !self.match_dark_theme => Scheme::Light,
+            _ => Scheme::Dark,
+        }
+    }
+
+    /// The theme that is chosen for a slot, and the colors that are changed in it.
+    #[must_use]
+    pub fn chosen(&self, slot: Scheme) -> (&str, &BTreeMap<String, String>) {
+        let (name, colors) = match slot {
+            Scheme::Dark => (&self.theme_dark, &self.colors),
+            Scheme::Light => (&self.theme_light, &self.colors_light),
+        };
+        let name = if Palette::theme(name).is_some() {
+            name
+        } else {
+            slot.theme()
+        };
+        (name, colors)
+    }
+
+    /// The colors of the terminal in a mode of the window.
+    #[must_use]
+    pub fn palette(&self, mode: Scheme) -> Palette {
+        let slot = self.slot(mode);
+        let (name, colors) = self.chosen(slot);
+        let mut palette = Palette::theme(name).unwrap_or_else(|| Palette::of(slot));
+        for (name, color) in colors {
+            if let Some(color) = Rgb::parse(color) {
+                palette.set(name, color);
+            }
+        }
+        palette
+    }
+
     #[must_use]
     pub fn rows(&self) -> u32 {
         self.scrollback_rows
@@ -454,6 +507,18 @@ impl Config {
         }
         if !(0.0..=1.0).contains(&config.terminal.cursor_opacity) {
             return Err(tr("terminal.cursor_opacity must be between 0 and 1").to_owned());
+        }
+        let terminal = &config.terminal;
+        if let Some((name, color)) = terminal
+            .colors
+            .iter()
+            .chain(&terminal.colors_light)
+            .find(|(name, color)| !COLORS.contains(&name.as_str()) || Rgb::parse(color).is_none())
+        {
+            return Err(trf(
+                "terminal colors: {} is no color of a theme, or {} is not #rrggbb",
+                &[name, &format!("{color:?}")],
+            ));
         }
         let repositories = config.cleanup.repositories.values();
         if config.cleanup.idle_days == 0 || repositories.filter_map(|r| r.idle_days).any(|d| d == 0)
@@ -586,6 +651,38 @@ mod tests {
         assert_eq!(config.terminal.rows(), 1_000);
         assert_eq!(config.terminal.cursor_style, CursorStyle::Bar);
         assert!(Config::parse("[terminal]\ncursor_opacity = 2").is_err());
+    }
+
+    #[test]
+    fn the_colors_are_those_of_the_theme_of_the_mode_with_what_is_changed() {
+        let config = Config::parse("").expect("valid");
+        assert_eq!(
+            config.terminal.palette(Scheme::Light),
+            Palette::of(Scheme::Light)
+        );
+        let config = Config::parse(
+            "[terminal]\ntheme_dark = \"Dracula\"\ntheme_light = \"Nothing\"\n[terminal.colors]\nred = \"#010203\"",
+        )
+        .expect("valid");
+        let dark = config.terminal.palette(Scheme::Dark);
+        assert_eq!(dark.get("red"), Rgb::parse("#010203"));
+        assert_eq!(
+            dark.background(),
+            Palette::theme("Dracula").expect("known").background()
+        );
+        // An unknown theme is that of Orca.
+        assert_eq!(
+            config.terminal.palette(Scheme::Light),
+            Palette::of(Scheme::Light)
+        );
+        let config = Config::parse("[terminal]\nmatch_dark_theme = true\ntheme_dark = \"Nord\"")
+            .expect("valid");
+        assert_eq!(
+            config.terminal.palette(Scheme::Light),
+            config.terminal.palette(Scheme::Dark)
+        );
+        assert!(Config::parse("[terminal.colors]\nred = \"red\"").is_err());
+        assert!(Config::parse("[terminal.colors_light]\npink = \"#ffffff\"").is_err());
     }
 
     #[test]

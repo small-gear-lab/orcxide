@@ -1,11 +1,11 @@
-//! The colors of the cells, dark or light.
+//! The colors of the cells: a built-in theme, dark or light, with what the user changed.
 //!
-//! The two sets are ported from Orca (<https://github.com/stablyai/orca>, commit 825c89df):
-//! src/shared/terminal-themes/defaults.ts, its "Ghostty Default Style Dark" and "Builtin Tango Light".
-//! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+//! The two default themes and the built-in ones are those of Orca: see [`crate::themes`].
 
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
+
+use crate::themes::THEMES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb {
@@ -25,6 +25,16 @@ impl Rgb {
     pub const fn to_u32(self) -> u32 {
         u32::from_be_bytes([0, self.r, self.g, self.b])
     }
+
+    /// The color that `#rrggbb` names.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let digits = text.strip_prefix('#')?;
+        if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        u32::from_str_radix(digits, 16).ok().map(Self::hex)
+    }
 }
 
 /// Which colors the terminal and the window around it have.
@@ -36,74 +46,137 @@ pub enum Scheme {
 }
 
 impl Scheme {
+    /// The theme of the scheme unless another is chosen.
     #[must_use]
-    pub const fn foreground(self) -> Rgb {
+    pub const fn theme(self) -> &'static str {
         match self {
-            Self::Dark => Rgb::hex(0x00ff_ffff),
-            Self::Light => Rgb::hex(0x002e_3434),
-        }
-    }
-
-    #[must_use]
-    pub const fn background(self) -> Rgb {
-        match self {
-            Self::Dark => Rgb::hex(0x0028_2c34),
-            Self::Light => Rgb::hex(0x00ff_ffff),
-        }
-    }
-
-    const fn ansi(self) -> &'static [u32; 16] {
-        match self {
-            Self::Dark => &ANSI,
-            Self::Light => &ANSI_LIGHT,
+            Self::Dark => "Ghostty Default Style Dark",
+            Self::Light => "Builtin Tango Light",
         }
     }
 }
 
-/// The 16 ANSI colors: black to white, then their bright forms.
-const ANSI: [u32; 16] = [
-    0x001d_1f21,
-    0x00cc_6666,
-    0x00b5_bd68,
-    0x00f0_c674,
-    0x0081_a2be,
-    0x00b2_94bb,
-    0x008a_beb7,
-    0x00c5_c8c6,
-    0x0066_6666,
-    0x00d5_4e53,
-    0x00b9_ca4a,
-    0x00e7_c547,
-    0x007a_a6da,
-    0x00c3_97d8,
-    0x0070_c0b1,
-    0x00ea_eaea,
+/// The names of the colors of a theme that can be changed.
+pub const COLORS: [&str; 22] = [
+    "background",
+    "foreground",
+    "cursor",
+    "cursor_accent",
+    "selection_background",
+    "selection_foreground",
+    "black",
+    "red",
+    "green",
+    "yellow",
+    "blue",
+    "magenta",
+    "cyan",
+    "white",
+    "bright_black",
+    "bright_red",
+    "bright_green",
+    "bright_yellow",
+    "bright_blue",
+    "bright_magenta",
+    "bright_cyan",
+    "bright_white",
 ];
 
-/// Darker, to be read on a light background; "white" is a grey for the same reason.
-const ANSI_LIGHT: [u32; 16] = [
-    0x002e_3436,
-    0x00cc_0000,
-    0x004e_9a06,
-    0x008e_7700,
-    0x0034_65a4,
-    0x0075_507b,
-    0x0005_727e,
-    0x006a_6a6a,
-    0x0055_5753,
-    0x00ef_2929,
-    0x001b_7a1b,
-    0x006d_5a00,
-    0x0020_4a87,
-    0x00ad_7fa8,
-    0x0003_4b50,
-    0x003d_3d3d,
-];
+/// The first of the 16 ANSI colors in [`COLORS`].
+const ANSI: usize = 6;
+
+/// The colors that a terminal is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Palette {
+    colors: [Rgb; COLORS.len()],
+}
+
+impl Default for Palette {
+    fn default() -> Self {
+        Self::of(Scheme::Dark)
+    }
+}
+
+impl Palette {
+    /// The built-in theme of this name.
+    #[must_use]
+    pub fn theme(name: &str) -> Option<Self> {
+        THEMES
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, colors)| Self {
+                colors: colors.map(Rgb::hex),
+            })
+    }
+
+    /// The names of the built-in themes.
+    pub fn themes() -> impl Iterator<Item = &'static str> {
+        THEMES.iter().map(|&(name, _)| name)
+    }
+
+    /// The theme of a scheme unless another is chosen.
+    #[must_use]
+    pub fn of(scheme: Scheme) -> Self {
+        // The test of the themes holds that both are there.
+        Self::theme(scheme.theme()).unwrap_or(Self {
+            colors: [Rgb::hex(0); COLORS.len()],
+        })
+    }
+
+    /// The color of this name of [`COLORS`].
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<Rgb> {
+        let at = COLORS.iter().position(|known| *known == name)?;
+        Some(self.colors[at])
+    }
+
+    /// Change the color of this name; nothing for a name that is none of [`COLORS`].
+    pub fn set(&mut self, name: &str, color: Rgb) {
+        if let Some(at) = COLORS.iter().position(|known| *known == name) {
+            self.colors[at] = color;
+        }
+    }
+
+    #[must_use]
+    pub const fn background(&self) -> Rgb {
+        self.colors[0]
+    }
+
+    #[must_use]
+    pub const fn foreground(&self) -> Rgb {
+        self.colors[1]
+    }
+
+    #[must_use]
+    pub const fn cursor(&self) -> Rgb {
+        self.colors[2]
+    }
+
+    /// The color of the character under a block cursor.
+    #[must_use]
+    pub const fn cursor_accent(&self) -> Rgb {
+        self.colors[3]
+    }
+
+    #[must_use]
+    pub const fn selection_background(&self) -> Rgb {
+        self.colors[4]
+    }
+
+    #[must_use]
+    pub const fn selection_foreground(&self) -> Rgb {
+        self.colors[5]
+    }
+
+    const fn ansi(&self, index: u8) -> Rgb {
+        self.colors[ANSI + index as usize]
+    }
+}
 
 /// The color of an index of the 256 color table.
-fn indexed(index: u8, scheme: Scheme) -> Rgb {
+fn indexed(index: u8, palette: &Palette) -> Rgb {
     match index {
-        0..=15 => Rgb::hex(scheme.ansi()[usize::from(index)]),
+        0..=15 => palette.ansi(index),
         16..=231 => {
             let i = index - 16;
             let level = |v: u8| if v == 0 { 0 } else { 55 + v * 40 };
@@ -121,7 +194,7 @@ fn indexed(index: u8, scheme: Scheme) -> Rgb {
 }
 
 /// The color of a cell. What the program redefined (OSC 4, 10, 11) wins over the theme.
-pub fn resolve(color: Color, overrides: &Colors, scheme: Scheme) -> Rgb {
+pub fn resolve(color: Color, overrides: &Colors, palette: &Palette) -> Rgb {
     let custom = |index: usize| {
         overrides[index].map(|c| Rgb {
             r: c.r,
@@ -135,20 +208,20 @@ pub fn resolve(color: Color, overrides: &Colors, scheme: Scheme) -> Rgb {
             g: c.g,
             b: c.b,
         },
-        Color::Indexed(i) => custom(usize::from(i)).unwrap_or_else(|| indexed(i, scheme)),
-        Color::Named(name) => custom(name as usize).unwrap_or_else(|| named(name, scheme)),
+        Color::Indexed(i) => custom(usize::from(i)).unwrap_or_else(|| indexed(i, palette)),
+        Color::Named(name) => custom(name as usize).unwrap_or_else(|| named(name, palette)),
     }
 }
 
-fn named(name: NamedColor, scheme: Scheme) -> Rgb {
+fn named(name: NamedColor, palette: &Palette) -> Rgb {
     let index = name as usize;
     match name {
-        NamedColor::Background => scheme.background(),
+        NamedColor::Background => palette.background(),
         // The dim colors are not told apart yet.
         _ => u8::try_from(index)
             .ok()
             .filter(|i| *i < 16)
-            .map_or_else(|| scheme.foreground(), |i| indexed(i, scheme)),
+            .map_or_else(|| palette.foreground(), |i| indexed(i, palette)),
     }
 }
 
@@ -159,20 +232,35 @@ mod tests {
     #[test]
     fn each_scheme_has_its_own_named_colors() {
         for scheme in [Scheme::Dark, Scheme::Light] {
+            let palette = Palette::theme(scheme.theme()).expect("a theme");
             let none = Colors::default();
-            let resolve = |color| resolve(color, &none, scheme);
+            let resolve = |color| resolve(color, &none, &palette);
             assert_eq!(
                 resolve(Color::Named(NamedColor::Background)),
-                scheme.background()
+                palette.background()
             );
             assert_eq!(
                 resolve(Color::Named(NamedColor::Foreground)),
-                scheme.foreground()
+                palette.foreground()
             );
-            assert_eq!(resolve(Color::Indexed(1)), Rgb::hex(scheme.ansi()[1]));
+            assert_eq!(resolve(Color::Indexed(1)), palette.get("red").expect("red"));
             // Past the sixteen, a number is the same colour in both.
             assert_eq!(resolve(Color::Indexed(232)), Rgb::hex(0x0008_0808));
         }
-        assert_ne!(Scheme::Dark.background(), Scheme::Light.background());
+        assert_ne!(
+            Palette::of(Scheme::Dark).background(),
+            Palette::of(Scheme::Light).background()
+        );
+    }
+
+    #[test]
+    fn a_color_is_changed_by_its_name() {
+        let mut palette = Palette::default();
+        let red = Rgb::parse("#FF0000").expect("a color");
+        palette.set("bright_white", red);
+        assert_eq!(palette.get("bright_white"), Some(red));
+        assert_eq!(Rgb::parse("#ff00"), None);
+        assert_eq!(Rgb::parse("#+f0000"), None);
+        assert_eq!(Rgb::parse("ff0000"), None);
     }
 }

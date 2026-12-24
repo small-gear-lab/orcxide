@@ -170,7 +170,11 @@ impl Workbench {
                     return body.child(self.settings_nav(cx)).child(page);
                 }
                 let panes = card
-                    .bg(rgb(crate::terminal_view::scheme(cx).background().to_u32()))
+                    .bg(rgb(self
+                        .terminal
+                        .palette(crate::terminal_view::scheme(cx))
+                        .background()
+                        .to_u32()))
                     .child(self.tab_bar(cx))
                     .child(div().flex_1().min_h_0().child(self.middle(shown, cx)));
                 body.children(self.sidebar(cx))

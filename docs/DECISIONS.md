@@ -710,3 +710,14 @@ and opened again the history can be shorter than the setting.
 Ctrl+=, Ctrl+- and Ctrl+0 step and reset the text size of the terminal that has the focus, between 8 and 32, as in
 Orca, and can be bound otherwise (`ZoomIn`, `ZoomOut`, `ResetSize`). The programs in a terminal therefore do not get
 these keys. The zoom is not kept when orcxide is closed. Orca's zoom of the whole window is not part of this.
+
+## Themes and colors of the terminal (#337)
+
+The 31 built-in themes are Orca's, ported into `crates/orcxide-terminal/src/themes.rs`, with one theme for the dark mode
+and one for the light mode (`theme_dark`, `theme_light`, `match_dark_theme` under `[terminal]`), and single colors in
+place of a theme's under `[terminal.colors]` and `[terminal.colors_light]`. As in Orca, choosing a theme drops the
+colors that were changed for that mode. The pane takes the background, the text, the cursor, the text under a block
+cursor, the selection and the 16 ANSI colors from them; what a program sets for itself wins.
+
+Left out of Orca's terminal appearance: themes imported from files or plugins, the preview of a theme, the color of the
+line between panes, "Bold text" (which Orca does not draw either) and the minimum contrast.

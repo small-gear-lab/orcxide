@@ -14,7 +14,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_terminal::{Found, MOST, Query, Towards};
+use orcxide_terminal::{Found, MOST, Query, Rgb, Towards};
 
 use super::TerminalView;
 use crate::i18n::tr;
@@ -27,6 +27,12 @@ const RECOUNT: Duration = Duration::from_millis(200);
 pub(super) const MATCH: u32 = 0x005c_4a00;
 pub(super) const CURRENT: u32 = 0x00c4_580e;
 pub(super) const CURRENT_EDGE: u32 = 0x00ff_cf6b;
+/// The characters on them, as those backgrounds are dark.
+pub(super) const TEXT: Rgb = Rgb {
+    r: 0xff,
+    g: 0xff,
+    b: 0xff,
+};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Status {

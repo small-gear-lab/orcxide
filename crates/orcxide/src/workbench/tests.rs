@@ -4280,3 +4280,66 @@ fn a_bot_is_deleted_only_once_agreed_and_its_folder_stays(cx: &mut TestAppContex
     assert!(cx.debug_bounds("first-bot").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_settings_of_the_terminal_are_written_and_given_to_the_panes(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-terminal-view-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
+    });
+    cx.simulate_keystrokes("ctrl-,");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.put_setting("font.size", Some(18_i64.into()), window, cx);
+            // The window of a test is light, so that slot is shown first.
+            workbench.show_slot(orcxide_terminal::Scheme::Dark, window, cx);
+            workbench.choose_theme("Dracula", window, cx);
+            workbench.change_color("red", "#010203", window, cx);
+        });
+    });
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(written.contains("theme_dark = \"Dracula\""), "{written}");
+    assert!(
+        written.contains("[terminal.colors]\nred = \"#010203\""),
+        "{written}"
+    );
+    cx.read_entity(&view, |workbench, _| {
+        assert!((workbench.font.size - 18.0).abs() < f32::EPSILON);
+        let palette = workbench.terminal.palette(orcxide_terminal::Scheme::Dark);
+        assert_eq!(palette.get("red"), orcxide_terminal::Rgb::parse("#010203"));
+    });
+    // Another theme takes the place of the changed colors, which would hide it.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_theme("Nord", window, cx);
+        });
+    });
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(!written.contains("#010203"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}

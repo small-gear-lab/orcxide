@@ -13,11 +13,12 @@ mod search;
 mod selection;
 mod session;
 mod snapshot;
+mod themes;
 
 pub use keys::{Modifiers, encode_key};
 pub use links::{ScreenLink, Target};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
-pub use palette::{Rgb, Scheme};
+pub use palette::{COLORS, Palette, Rgb, Scheme};
 pub use restore::Restoring;
 pub use running::Running;
 pub use search::{BadPattern, Found, MOST, Query, Towards};

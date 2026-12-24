@@ -21,8 +21,8 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
 use orcxide_terminal::Match;
 use orcxide_terminal::{
-    Event, Modifiers as KeyModifiers, Position, Running, Scheme, Session, Size as CellSize,
-    Snapshot, encode_key,
+    Event, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
+    Size as CellSize, Snapshot, encode_key,
 };
 
 pub use drop::DraggedFile;
@@ -43,14 +43,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", SendTab, Some(CONTEXT)),
         KeyBinding::new("shift-tab", SendBackTab, Some(CONTEXT)),
     ]);
-}
-
-/// The background of what is selected.
-const fn selection(scheme: Scheme) -> u32 {
-    match scheme {
-        Scheme::Dark => 0x003e_4a5e,
-        Scheme::Light => 0x00c9_d8f5,
-    }
 }
 
 /// The colors that go with the theme of the window.
@@ -232,6 +224,11 @@ impl TerminalView {
         (self.font, self.settings) = (font, settings);
         self.blink = cursor::Blink::default();
         cx.notify();
+    }
+
+    /// The colors of this terminal in the mode of the window.
+    fn palette(&self, cx: &App) -> Palette {
+        self.settings.palette(scheme(cx))
     }
 
     pub fn title(&self) -> &str {
@@ -469,7 +466,7 @@ impl TerminalView {
         &mut self,
         bounds: Bounds<Pixels>,
         cell: gpui_kit::Size<Pixels>,
-        scheme: Scheme,
+        palette: &Palette,
     ) -> Option<Snapshot> {
         let session = self.session.as_mut()?;
         // The scrollbar has a strip of its own, which no cell reaches.
@@ -480,7 +477,7 @@ impl TerminalView {
             cell_width: whole(cell.width / px(1.0)),
             cell_height: whole(cell.height / px(1.0)),
         });
-        let snapshot = session.snapshot_in(scheme);
+        let snapshot = session.snapshot_in(palette);
         // Looked at with every frame: the screen may change under a pointer that stays.
         self.link = self.hovered.and_then(|(row, column)| {
             let position = Position {
@@ -611,13 +608,15 @@ fn paint_separator(separator: Separator, cell: Bounds<Pixels>, color: Hsla, wind
 
 /// The colors behind the characters. The cell that a block cursor covers gets none.
 fn paint_backgrounds(
-    snapshot: &Snapshot,
+    frame: &Frame,
     covered: Option<(u16, u16)>,
     origin: Point<Pixels>,
     cell: gpui_kit::Size<Pixels>,
     window: &mut Window,
-    cx: &App,
 ) {
+    let Frame {
+        snapshot, palette, ..
+    } = frame;
     // Every background before any character: the icons of a Nerd Font are wider than their cell, and the
     // background of the next cell would cut them off.
     for c in &snapshot.cells {
@@ -644,9 +643,9 @@ fn paint_backgrounds(
         } else if c.selected && !under_cursor {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
-                rgb(selection(scheme(cx))),
+                rgb(palette.selection_background().to_u32()),
             ));
-        } else if c.background != scheme(cx).background() {
+        } else if c.background != palette.background() {
             window.paint_quad(fill(
                 Bounds::new(at, size(width, cell.height)),
                 rgb(c.background.to_u32()),
@@ -662,6 +661,7 @@ struct Frame {
     preedit: String,
     /// Absent in the dark half of a blink.
     caret: Option<cursor::Caret>,
+    palette: Palette,
 }
 
 fn paint_screen(
@@ -676,11 +676,12 @@ fn paint_screen(
         snapshot,
         preedit,
         caret,
+        palette,
     } = frame;
     let caret = *caret;
     // A filled block takes the place of the background, and the character on it is drawn in the color of that.
     let covered = caret.filter(|caret| caret.covers()).and(snapshot.cursor);
-    paint_backgrounds(snapshot, covered, origin, cell, window, cx);
+    paint_backgrounds(frame, covered, origin, cell, window);
     if let (Some(caret), Some(cursor), true) = (caret, snapshot.cursor, preedit.is_empty()) {
         let wide = snapshot
             .cells
@@ -690,17 +691,19 @@ fn paint_screen(
         let at = cell_origin(origin, cell, cursor);
         caret.paint(
             Bounds::new(at, size(width, cell.height)),
-            scheme(cx).foreground().to_u32(),
+            palette.cursor().to_u32(),
             window,
         );
     }
     for c in &snapshot.cells {
         let at = cell_origin(origin, cell, (c.row, c.column));
         let foreground = if covered == Some((c.row, c.column)) {
-            c.background
+            palette.cursor_accent()
         } else if c.found.is_some() {
             // The backgrounds of the matches are dark in both schemes.
-            Scheme::Dark.foreground()
+            find::TEXT
+        } else if c.selected {
+            palette.selection_foreground()
         } else {
             c.foreground
         };
@@ -737,14 +740,14 @@ fn paint_screen(
             preedit,
             style.size,
             style.font.clone(),
-            rgb(scheme(cx).foreground().to_u32()).into(),
+            rgb(palette.foreground().to_u32()).into(),
             true,
             false,
             window,
         );
         window.paint_quad(fill(
             Bounds::new(at, size(line.width, cell.height)),
-            rgb(scheme(cx).background().to_u32()),
+            rgb(palette.background().to_u32()),
         ));
         paint_text(&line, at, cell.height, window, cx);
     }
@@ -755,10 +758,10 @@ fn underline(
     cells: &[(u16, u16)],
     origin: Point<Pixels>,
     cell: gpui_kit::Size<Pixels>,
+    color: orcxide_terminal::Rgb,
     window: &mut Window,
-    cx: &App,
 ) {
-    let color = rgb(scheme(cx).foreground().to_u32());
+    let color = rgb(color.to_u32());
     for &at in cells {
         let at = cell_origin(origin, cell, at);
         window.paint_quad(fill(
@@ -790,10 +793,11 @@ impl TerminalView {
                     .unwrap_or_else(|_| style.size * 0.6);
                 let cell = size(width, line_height);
                 window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
-                let scheme = scheme(cx);
+                let palette = view.read(cx).palette(cx);
                 let focused = focus.is_focused(window);
                 let (frame, link, bar) = view.update(cx, |this, cx| {
-                    let frame = this.prepare(bounds, cell, scheme).map(|snapshot| Frame {
+                    let frame = this.prepare(bounds, cell, &palette).map(|snapshot| Frame {
+                        palette,
                         caret: this.caret(&snapshot, focused, cx),
                         preedit: this.preedit.clone(),
                         snapshot,
@@ -806,10 +810,10 @@ impl TerminalView {
                 }
                 if let Some(cells) = link {
                     window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
-                    underline(&cells, bounds.origin, cell, window, cx);
+                    underline(&cells, bounds.origin, cell, palette.foreground(), window);
                 }
                 if let Some(thumb) = bar {
-                    scrollbar::paint(thumb, scheme.foreground().to_u32(), window);
+                    scrollbar::paint(thumb, palette.foreground().to_u32(), window);
                 }
             },
         )
@@ -883,8 +887,8 @@ impl Render for TerminalView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(scheme(cx).background().to_u32()))
-            .text_color(rgb(scheme(cx).foreground().to_u32()))
+            .bg(rgb(self.palette(cx).background().to_u32()))
+            .text_color(rgb(self.palette(cx).foreground().to_u32()))
             .child(terminal)
             // Over the terminal and not inside it: its keys must not reach the program.
             .children(self.find_bar(cx))

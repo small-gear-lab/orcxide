@@ -11,6 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
 
+mod colors;
 mod terminal;
 
 use super::{Overlay, Workbench};
@@ -242,6 +243,11 @@ const VALUES: &[&str] = &[
     "font.line_height",
     "terminal.cursor_opacity",
     "terminal.scrollback_rows",
+    "terminal.theme_dark",
+    "terminal.theme_light",
+    "terminal.match_dark_theme",
+    "terminal.colors",
+    "terminal.colors_light",
     "external_editor",
     "formatters",
     "keybindings",
@@ -297,6 +303,7 @@ pub(super) struct Settings {
     values: Vec<(&'static str, Entity<InputState>, Subscription)>,
     /// The fields of the numbers of the terminal.
     numbers: Vec<terminal::Field>,
+    colors: colors::Colors,
     /// Another length of the history than the usual ones is being typed.
     custom_rows: bool,
     said: Option<SharedString>,
@@ -343,21 +350,17 @@ pub(super) fn save_document(file: &Path, document: &DocumentMut) -> Result<(), S
 /// read afterwards is not written.
 fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
     let mut document = read_document(file)?;
-    let (table, key) = match key.split_once('.') {
-        Some((table, key)) => {
-            let found = document
-                .entry(table)
-                .or_insert_with(|| Item::Table(Table::new()));
-            let found = found
-                .as_table_like_mut()
-                .ok_or_else(|| trf("{} is not a table", &[table]))?;
-            (found, key)
-        }
-        None => (
-            document.as_table_mut() as &mut dyn toml_edit::TableLike,
-            key,
-        ),
-    };
+    let mut tables: Vec<&str> = key.split('.').collect();
+    // A key has at least one part.
+    let key = tables.pop().unwrap_or(key);
+    let mut table = document.as_table_mut() as &mut dyn toml_edit::TableLike;
+    for name in tables {
+        table = table
+            .entry(name)
+            .or_insert_with(|| Item::Table(Table::new()))
+            .as_table_like_mut()
+            .ok_or_else(|| trf("{} is not a table", &[name]))?;
+    }
     match (new, table.get_mut(key)) {
         (None, _) => {
             table.remove(key);
@@ -396,6 +399,7 @@ impl Workbench {
         self.settings.values.clear();
         self.settings.numbers.clear();
         self.settings.custom_rows = false;
+        self.settings.colors = colors::Colors::opened(crate::terminal_view::scheme(cx));
         if self.overlay == Some(Overlay::Settings) {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
@@ -542,6 +546,7 @@ impl Workbench {
                     input.update(cx, |input, cx| input.set_value(value, window, cx));
                 }
                 self.refresh_numbers(&config, window, cx);
+                self.refresh_colors(&config, window, cx);
                 self.settings.said = None;
             }
             Err(error) => self.settings.said = Some(error.into()),
@@ -787,6 +792,11 @@ impl Workbench {
                     .gap_6()
                     .children(self.settings.said.clone())
                     .children(cards)
+                    .children(
+                        (!sought.is_empty() || self.settings.section == Section::Terminal)
+                            .then(|| self.colors_card(&config, &sought, cx))
+                            .flatten(),
+                    )
                     .child(
                         div()
                             .id("settings-file")
@@ -802,7 +812,43 @@ impl Workbench {
     }
 }
 
-/// One of a few values side by side, the chosen one marked.
+/// One of a few values side by side, the chosen one marked, each with what a press on it does.
+fn segments_of<T: Copy + PartialEq + 'static>(
+    values: &[(T, impl Into<SharedString> + Clone)],
+    chosen: T,
+    cx: &Context<Workbench>,
+    press: fn(&mut Workbench, T, &mut Window, &mut Context<Workbench>),
+) -> Div {
+    let segments = values.iter().enumerate().map(|(at, (value, said))| {
+        let (value, said) = (*value, said.clone().into());
+        div()
+            .id(("segment", at))
+            .px_2()
+            .py_0p5()
+            .rounded_md()
+            .when(value == chosen, |segment| {
+                segment
+                    .bg(cx.theme().secondary)
+                    .font_weight(FontWeight::MEDIUM)
+            })
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                press(this, value, window, cx);
+            }))
+            .child(said)
+    });
+    div()
+        .flex()
+        .gap_0p5()
+        .p_0p5()
+        .rounded_lg()
+        .border_1()
+        .border_color(cx.theme().border)
+        .children(segments)
+}
+
+/// The values of a setting side by side.
 fn segments(
     key: &'static str,
     values: &[(&'static str, &'static str)],

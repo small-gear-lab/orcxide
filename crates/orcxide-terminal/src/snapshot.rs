@@ -10,7 +10,7 @@ use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::CursorShape;
 
-use crate::palette::{self, Rgb, Scheme};
+use crate::palette::{self, Palette, Rgb};
 
 /// How a cell takes part in what is searched for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +67,7 @@ pub struct Snapshot {
 impl Snapshot {
     pub(crate) fn of<T: EventListener>(
         term: &Term<T>,
-        scheme: Scheme,
+        palette: &Palette,
         matches: &[RangeInclusive<Point>],
     ) -> Self {
         let content = term.renderable_content();
@@ -92,8 +92,8 @@ impl Snapshot {
             })
             .filter_map(|c| {
                 let (row, column) = position(c.point.line.0, c.point.column.0)?;
-                let mut foreground = palette::resolve(c.fg, content.colors, scheme);
-                let mut background = palette::resolve(c.bg, content.colors, scheme);
+                let mut foreground = palette::resolve(c.fg, content.colors, palette);
+                let mut background = palette::resolve(c.bg, content.colors, palette);
                 if c.flags.contains(Flags::INVERSE) {
                     std::mem::swap(&mut foreground, &mut background);
                 }
@@ -112,7 +112,7 @@ impl Snapshot {
                 });
                 let blank = c.c == ' ' || c.c == '\t' || c.flags.contains(Flags::HIDDEN);
                 if blank
-                    && background == scheme.background()
+                    && background == palette.background()
                     && !underline
                     && !strikeout
                     && !selected

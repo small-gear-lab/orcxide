@@ -21,7 +21,7 @@ use regex::Regex;
 use crate::keys::{Modifiers, encode_key};
 use crate::links::{ScreenLink, Target};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
-use crate::palette::Scheme;
+use crate::palette::Palette;
 use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
 use crate::search::{self, BadPattern, Found, Query, Towards};
@@ -794,14 +794,14 @@ impl Session {
 
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
-        self.snapshot_in(Scheme::Dark)
+        self.snapshot_in(&Palette::default())
     }
 
-    /// The screen in the colors of `scheme`.
+    /// The screen in the colors of `palette`.
     // The screen and what is searched for are one thing behind the lock.
     #[allow(clippy::significant_drop_tightening)]
     #[must_use]
-    pub fn snapshot_in(&self, scheme: Scheme) -> Snapshot {
+    pub fn snapshot_in(&self, palette: &Palette) -> Snapshot {
         let mut guard = locked(&self.emulator);
         let Emulator {
             term, highlight, ..
@@ -809,7 +809,7 @@ impl Session {
         let found = highlight
             .as_ref()
             .map_or_else(Vec::new, |regex| search::visible(term, regex));
-        Snapshot::of(term, scheme, &found)
+        Snapshot::of(term, palette, &found)
     }
 
     fn mode(&self) -> TermMode {
