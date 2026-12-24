@@ -1017,7 +1017,7 @@ impl Workbench {
         let to = around(at, step, terminals + files.len());
         match to.checked_sub(terminals).and_then(|file| files.get(file)) {
             Some(&id) => {
-                self.refresh_file(id, window, cx);
+                self.follow_file(id, true, window, cx);
                 self.show_file_tab(id, window, cx);
             }
             None => self.show_tab(to, window, cx),

@@ -373,6 +373,7 @@ impl Workbench {
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
                     this.open_asked(window, cx);
+                    this.follow_disk(window, cx);
                     this.save_when_quiet(cx);
                     this.check_file(cx);
                     this.follow_items(window, cx);

@@ -1765,5 +1765,12 @@
   "This page says": "此網頁顯示",
   "Answer": "回答",
   "OK": "確定",
-  "Leave this page? Changes you made may not be saved.": "要離開這個頁面嗎？系統可能不會儲存你所做的變更。"
+  "Leave this page? Changes you made may not be saved.": "要離開這個頁面嗎？系統可能不會儲存你所做的變更。",
+  "Compare": "比較",
+  "Reload from Disk": "從磁碟重新載入",
+  "Overwrite": "覆寫",
+  "Keep My Edits": "保留我的編輯",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "此檔案在磁碟上的內容已變更，但仍有未儲存的編輯。「覆寫」會取代磁碟上較新的內容。",
+  "Disk version on the left, your unsaved edits on the right.": "左側為磁碟版本，右側為你的未儲存編輯。",
+  "This file was deleted from disk. Saving it makes it again.": "此檔案已從磁碟刪除。儲存後會重新建立。"
 }

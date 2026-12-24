@@ -1765,5 +1765,12 @@
   "This page says": "Esta página diz",
   "Answer": "Resposta",
   "OK": "OK",
-  "Leave this page? Changes you made may not be saved.": "Sair desta página? As alterações feitas talvez não sejam salvas."
+  "Leave this page? Changes you made may not be saved.": "Sair desta página? As alterações feitas talvez não sejam salvas.",
+  "Compare": "Comparar",
+  "Reload from Disk": "Recarregar do Disco",
+  "Overwrite": "Sobrescrever",
+  "Keep My Edits": "Manter Minhas Edições",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "Este arquivo foi alterado no disco enquanto você tinha edições não salvas. Salvar vai sobrescrever o conteúdo mais novo do disco.",
+  "Disk version on the left, your unsaved edits on the right.": "Versão do disco à esquerda, suas edições não salvas à direita.",
+  "This file was deleted from disk. Saving it makes it again.": "Este arquivo foi excluído do disco. Salvá-lo o cria novamente."
 }

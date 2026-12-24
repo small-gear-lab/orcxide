@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::confirm::{Choice, Confirmation, Line};
-use super::file_view::FileView;
+use super::file_view::{FileView, Outside};
 use super::frame::pill;
 use super::removal::file_name;
 use super::{Overlay, Workbench};
@@ -68,7 +68,7 @@ impl Workbench {
             file.workspace = here;
             file.preview &= preview;
             let id = file.id;
-            self.refresh_file(id, window, cx);
+            self.follow_file(id, true, window, cx);
             self.show_file_tab(id, window, cx);
             return;
         }
@@ -259,6 +259,7 @@ impl Workbench {
         let id = file.id;
         let current = self.overlay == Some(Overlay::File) && self.shown_file == Some(id);
         let unsaved = file.unsaved(cx);
+        let deleted = file.outside == Outside::Deleted;
         let mut title = self.file_title(file);
         if unsaved {
             title.push_str(" •");
@@ -279,7 +280,7 @@ impl Workbench {
                 {
                     file.preview = false;
                 }
-                this.refresh_file(id, window, cx);
+                this.follow_file(id, true, window, cx);
                 this.show_file_tab(id, window, cx);
             }))
             .child(Icon::new(IconName::File).size_3p5().flex_none())
@@ -287,6 +288,7 @@ impl Workbench {
                 div()
                     .overflow_hidden()
                     .when(file.preview && !unsaved, Styled::italic)
+                    .when(deleted, Styled::line_through)
                     .child(title),
             )
             .child(

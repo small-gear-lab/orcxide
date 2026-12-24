@@ -10,6 +10,7 @@ mod tests;
 mod view;
 
 pub(super) use notes::{Notes, Writing};
+pub(super) use refresh::{EVERY, after};
 pub(super) use view::mode as view_mode;
 
 use crate::i18n::tr;

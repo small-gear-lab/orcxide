@@ -1765,5 +1765,12 @@
   "This page says": "Diese Seite meldet",
   "Answer": "Antwort",
   "OK": "OK",
-  "Leave this page? Changes you made may not be saved.": "Diese Seite verlassen? Deine Änderungen werden eventuell nicht gespeichert."
+  "Leave this page? Changes you made may not be saved.": "Diese Seite verlassen? Deine Änderungen werden eventuell nicht gespeichert.",
+  "Compare": "Vergleichen",
+  "Reload from Disk": "Vom Datenträger neu laden",
+  "Overwrite": "Überschreiben",
+  "Keep My Edits": "Eigene Änderungen beibehalten",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "Diese Datei wurde auf dem Datenträger geändert, während ungespeicherte Änderungen vorliegen. Beim Überschreiben wird der neuere Inhalt auf dem Datenträger ersetzt.",
+  "Disk version on the left, your unsaved edits on the right.": "Links die Version auf dem Datenträger, rechts die ungespeicherten Änderungen.",
+  "This file was deleted from disk. Saving it makes it again.": "Diese Datei wurde von der Festplatte gelöscht. Beim Speichern wird sie neu angelegt."
 }

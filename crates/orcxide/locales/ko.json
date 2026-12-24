@@ -1765,5 +1765,12 @@
   "This page says": "이 페이지 내용:",
   "Answer": "답변",
   "OK": "확인",
-  "Leave this page? Changes you made may not be saved.": "이 페이지를 벗어나시겠습니까? 변경사항이 저장되지 않을 수 있습니다."
+  "Leave this page? Changes you made may not be saved.": "이 페이지를 벗어나시겠습니까? 변경사항이 저장되지 않을 수 있습니다.",
+  "Compare": "비교",
+  "Reload from Disk": "디스크에서 다시 로드",
+  "Overwrite": "덮어쓰기",
+  "Keep My Edits": "편집 내용 유지",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "저장하지 않은 편집 내용이 있는 동안 디스크의 파일이 변경되었습니다. 덮어쓰면 디스크의 최신 내용이 대체됩니다.",
+  "Disk version on the left, your unsaved edits on the right.": "왼쪽이 디스크 버전, 오른쪽이 저장하지 않은 편집입니다.",
+  "This file was deleted from disk. Saving it makes it again.": "이 파일은 디스크에서 삭제되었습니다. 저장하면 다시 만듭니다."
 }

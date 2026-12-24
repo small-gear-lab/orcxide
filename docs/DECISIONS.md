@@ -1485,3 +1485,13 @@ bot.
 
 Missing: asking by a label. Orca's source for the desktop shows mentions only; what its cloud does with labels cannot
 be read, so nothing was made up.
+
+## Following what changes on disk (#436)
+
+- The files of the tabs are looked at once a second by their time, length and number, not watched: there are few of
+  them, and it works whatever replaces a file.
+- The explorer is read again every three seconds while it is shown, more seldom when that takes long, as the changes
+  are. A watch on every directory of a large tree costs more than the reading.
+- As in Orca, a tab without changes takes the new text by itself, and one with changes keeps them and offers Compare,
+  Reload from Disk, Overwrite and Keep My Edits; autosave waits for the answer. Undo brings back what a reload gave up.
+- A removed file keeps its tab and its text, its name struck through. Only saving it on purpose makes it again.

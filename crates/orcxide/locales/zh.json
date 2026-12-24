@@ -1765,5 +1765,12 @@
   "This page says": "此网页显示",
   "Answer": "回答",
   "OK": "确定",
-  "Leave this page? Changes you made may not be saved.": "离开此页面吗？系统可能不会保存您所做的更改。"
+  "Leave this page? Changes you made may not be saved.": "离开此页面吗？系统可能不会保存您所做的更改。",
+  "Compare": "比较",
+  "Reload from Disk": "从磁盘重新加载",
+  "Overwrite": "覆盖",
+  "Keep My Edits": "保留我的编辑",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "你有未保存的修改时，磁盘上的文件发生了更改，覆盖会替换磁盘上较新的内容",
+  "Disk version on the left, your unsaved edits on the right.": "左侧为磁盘版本，右侧为你的未保存编辑",
+  "This file was deleted from disk. Saving it makes it again.": "此文件已从磁盘删除。保存将重新创建它。"
 }

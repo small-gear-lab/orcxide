@@ -1764,5 +1764,12 @@
   "This page says": "このページの内容",
   "Answer": "回答",
   "OK": "OK",
-  "Leave this page? Changes you made may not be saved.": "このページを離れますか？変更内容が保存されない可能性があります。"
+  "Leave this page? Changes you made may not be saved.": "このページを離れますか？変更内容が保存されない可能性があります。",
+  "Compare": "比較",
+  "Reload from Disk": "ディスクから再読み込み",
+  "Overwrite": "上書き",
+  "Keep My Edits": "編集内容を保持",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "未保存の編集がある間に、ディスク上のファイルが変更されました。「上書き」を実行すると、ディスク上の最新の内容が上書きされます。",
+  "Disk version on the left, your unsaved edits on the right.": "左がディスク上の内容、右が未保存の編集です。",
+  "This file was deleted from disk. Saving it makes it again.": "このファイルはディスクから削除されました。保存すると作り直します。"
 }

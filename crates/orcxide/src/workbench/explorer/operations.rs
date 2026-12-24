@@ -499,7 +499,7 @@ impl Workbench {
                     }
                     Err(error) => this.explorer.problem = Some(error.to_string().into()),
                 }
-                this.read_tree(window, cx);
+                this.read_tree(window, cx).detach();
                 cx.notify();
             });
         })
@@ -530,7 +530,7 @@ impl Workbench {
                 if done.is_ok() {
                     then(this, window, cx);
                 }
-                this.read_tree(window, cx);
+                this.read_tree(window, cx).detach();
                 cx.notify();
             });
         })
@@ -642,7 +642,7 @@ impl Workbench {
                         if done.is_ok() {
                             this.gone(&full, window, cx);
                         } else {
-                            this.read_tree(window, cx);
+                            this.read_tree(window, cx).detach();
                             cx.notify();
                         }
                     });
@@ -670,7 +670,7 @@ impl Workbench {
         self.drop_files(|file| file.path.starts_with(full), cx);
         self.explorer.selected = None;
         self.explorer.problem = None;
-        self.read_tree(window, cx);
+        self.read_tree(window, cx).detach();
         if self.side == Some(Side::Files) && self.confirmation.is_none() {
             self.focus_explorer(window, cx);
         }

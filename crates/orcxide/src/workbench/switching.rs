@@ -113,7 +113,7 @@ impl Workbench {
         if let Some(index) = self.workspace().tabs.iter().position(|tab| tab.id == id) {
             self.show_tab(index, window, cx);
         } else if self.files_here().any(|file| file.id == id) {
-            self.refresh_file(id, window, cx);
+            self.follow_file(id, true, window, cx);
             self.show_file_tab(id, window, cx);
         }
     }

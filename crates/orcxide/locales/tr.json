@@ -1765,5 +1765,12 @@
   "This page says": "Bu sayfa diyor ki",
   "Answer": "Yanıt",
   "OK": "Tamam",
-  "Leave this page? Changes you made may not be saved.": "Bu sayfadan ayrılınsın mı? Yaptığınız değişiklikler kaydedilmeyebilir."
+  "Leave this page? Changes you made may not be saved.": "Bu sayfadan ayrılınsın mı? Yaptığınız değişiklikler kaydedilmeyebilir.",
+  "Compare": "Karşılaştır",
+  "Reload from Disk": "Diskten Yeniden Yükle",
+  "Overwrite": "Üzerine yaz",
+  "Keep My Edits": "Düzenlemelerimi Koru",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "Kaydedilmemiş düzenlemeleriniz varken bu dosya diskte değişti. Üzerine Yaz işlemi, diskteki daha yeni içeriği değiştirir.",
+  "Disk version on the left, your unsaved edits on the right.": "Disk sürümü solda, kaydedilmemiş düzenlemeleriniz sağda.",
+  "This file was deleted from disk. Saving it makes it again.": "Bu dosya diskten silindi. Kaydederseniz yeniden oluşturulur."
 }

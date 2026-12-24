@@ -13,13 +13,13 @@ use crate::workbench::side::Side;
 use crate::workbench::{Overlay, Workbench};
 
 /// The least time from the end of one read to the start of the next.
-pub(super) const EVERY: Duration = Duration::from_secs(3);
+pub(in crate::workbench) const EVERY: Duration = Duration::from_secs(3);
 /// The most, however long a read takes.
 const AT_MOST: Duration = Duration::from_mins(5);
 /// A slow read waits this many times its own length, so that `git` does not run without a break.
 const SPACING: u32 = 10;
 
-fn after(took: Duration) -> Duration {
+pub(in crate::workbench) fn after(took: Duration) -> Duration {
     (took * SPACING).clamp(EVERY, AT_MOST)
 }
 
@@ -54,6 +54,9 @@ impl Workbench {
         cx.observe_window_activation(window, |this, window, cx| {
             if this.changes_are_looked_at(window) {
                 this.read_changes(window, cx);
+            }
+            if window.is_window_active() {
+                this.list_again(window, cx);
             }
         })
     }

@@ -3,6 +3,7 @@
 
 mod aids;
 mod edit;
+mod external;
 mod find;
 mod language;
 mod preview;
@@ -14,6 +15,7 @@ use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests;
 use crate::vim;
+pub(in crate::workbench) use external::Outside;
 use preview::Preview;
 use reading::Reading;
 use std::fs;
@@ -24,6 +26,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{Editor, EditorState, Position, Undo};
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
@@ -87,6 +90,12 @@ pub(super) struct FileView {
     find: Option<find::Find>,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
+    /// The file on disk as it was looked at last.
+    stamp: Option<external::Stamp>,
+    /// What happened to it that the tab has not taken over.
+    pub(super) outside: Outside,
+    /// What is on disk beside what was typed, while that is asked for.
+    compare: Option<Entity<DiffState>>,
     vim: vim::Vim,
     /// The picture of a diagram, once it was asked for.
     diagram: Option<Result<Vec<PathBuf>, String>>,
@@ -345,6 +354,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> FileView {
         let kind = kind(&path);
+        // Before it is read, so that what is written meanwhile is seen.
+        let stamp = external::stamp(&path);
         // An SVG is text that is also a picture.
         let content = if is_image(&kind) && kind != "svg" {
             // It may have been drawn before, as it was then.
@@ -400,6 +411,9 @@ impl Workbench {
             find: None,
             blame: SharedString::default(),
             said: None,
+            stamp,
+            outside: Outside::default(),
+            compare: None,
             vim: vim::Vim::default(),
             diagram: None,
             problems: (String::new(), Vec::new()),
@@ -538,6 +552,12 @@ impl Workbench {
 
     /// Read the file of a tab again, throwing away what was typed there.
     pub(super) fn reload_file(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.reread_file(id, window, cx);
+        self.focus_active(window, cx);
+    }
+
+    /// The same, leaving the focus where it is.
+    fn reread_file(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
         let Some(at) = self.files.iter().position(|file| file.id == id) else {
             return;
         };
@@ -557,29 +577,7 @@ impl Workbench {
             blame: std::mem::take(&mut old.blame),
             ..read
         };
-        self.focus_active(window, cx);
-    }
-
-    /// Read a file again that has nothing typed in it and is not on disk as it was read.
-    pub(super) fn refresh_file(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(file) = self.files.iter().find(|file| file.id == id) else {
-            return;
-        };
-        let stale = match &file.content {
-            Content::Text { disk, .. } => {
-                !file.unsaved(cx)
-                    && read_text(&file.path)
-                        .map(|now| now.replace("\r\n", "\n"))
-                        .as_ref()
-                        != Ok(disk)
-            }
-            // Why it could not be shown may no longer hold.
-            Content::Other(_) => What::of(&kind(&file.path)).is_none(),
-            Content::Image { .. } | Content::Pages(_) => false,
-        };
-        if stale {
-            self.reload_file(id, window, cx);
-        }
+        cx.notify();
     }
 
     pub(super) fn save_file(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -598,7 +596,8 @@ impl Workbench {
         }
         let mut quiet_ones = Vec::new();
         for file in &mut self.files {
-            if !file.unsaved(cx) {
+            // What was written to disk meanwhile waits for an answer, and what was removed is not made again.
+            if !file.unsaved(cx) || file.outside != Outside::Same {
                 continue;
             }
             let Content::Text { editor, .. } = &file.content else {
@@ -629,7 +628,9 @@ impl Workbench {
         let text = editor.read(cx).value().to_string();
         // An agent may have written it in the meantime.
         let now = read_text(&file.path).map(|now| now.replace("\r\n", "\n"));
-        if now.as_ref() != Ok(disk) {
+        let gone = file.outside == Outside::Deleted && !file.path.exists();
+        if !gone && now.as_ref() != Ok(disk) {
+            file.outside = Outside::Changed;
             file.said =
                 Some(tr("Changed on disk since it was read: reload to see that, then save").into());
             cx.notify();
@@ -646,6 +647,8 @@ impl Workbench {
             return false;
         }
         *disk = text;
+        file.outside = Outside::Same;
+        file.compare = None;
         // A file that was changed is more than looked at.
         file.preview = false;
         file.said = Some(tr("Saved").into());
@@ -1029,11 +1032,9 @@ impl Workbench {
                         .on_click(cx.listener(move |this, _, _, cx| this.toggle_contents(id, cx)))
                 }),
             )
-            .child(
-                div().id("reload").px_2().child(tr("Reload")).on_click(
-                    cx.listener(move |this, _, window, cx| this.reload_file(id, window, cx)),
-                ),
-            )
+            .child(div().id("reload").px_2().child(tr("Reload")).on_click(
+                cx.listener(move |this, _, window, cx| this.reload_from_disk(id, window, cx)),
+            ))
             .child(
                 div()
                     .id("in-terminal")
@@ -1064,7 +1065,13 @@ impl Workbench {
             .gap_2()
             .text_sm()
             .child(bar)
-            .child(div().flex_1().min_h_0().child(Self::file_body(file, cx)))
+            .children(external::bar(file, cx))
+            .child(
+                div().flex_1().min_h_0().child(
+                    external::compared(file)
+                        .map_or_else(|| Self::file_body(file, cx), IntoElement::into_any_element),
+                ),
+            )
             .children(
                 file.problems
                     .1

@@ -1765,5 +1765,12 @@
   "This page says": "Эта страница сообщает",
   "Answer": "Ответ",
   "OK": "ОК",
-  "Leave this page? Changes you made may not be saved.": "Покинуть страницу? Внесенные изменения могут не сохраниться."
+  "Leave this page? Changes you made may not be saved.": "Покинуть страницу? Внесенные изменения могут не сохраниться.",
+  "Compare": "Сравнить",
+  "Reload from Disk": "Загрузить с диска",
+  "Overwrite": "Перезаписать",
+  "Keep My Edits": "Оставить мои правки",
+  "This file changed on disk while you have unsaved edits. Overwrite replaces the newer disk content.": "Файл изменился на диске, а у вас есть несохранённые правки. Перезапись заменит более новое содержимое на диске.",
+  "Disk version on the left, your unsaved edits on the right.": "Слева версия с диска, справа — ваши несохранённые правки.",
+  "This file was deleted from disk. Saving it makes it again.": "Этот файл удалён с диска. При сохранении он будет создан заново."
 }

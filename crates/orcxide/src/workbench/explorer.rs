@@ -1,5 +1,6 @@
 //! The files of a workspace as a tree, with what git says of them.
 
+mod follow;
 pub(super) mod operations;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -33,6 +34,8 @@ pub(super) struct Explorer {
     menu: Option<operations::Menu>,
     /// What went wrong last.
     problem: Option<SharedString>,
+    /// Reading the tree again while it is shown.
+    _following: Option<Task<()>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +117,16 @@ impl Explorer {
 }
 
 impl Workbench {
+    /// The paths of the rows, for tests.
+    #[cfg(test)]
+    pub(super) fn listed_rows(&self) -> Vec<String> {
+        self.explorer
+            .rows()
+            .into_iter()
+            .map(|row| row.path)
+            .collect()
+    }
+
     /// The chosen path and what went wrong last, for tests.
     #[cfg(test)]
     pub(super) fn explorer_state(&self) -> (Option<String>, Option<String>) {
@@ -134,14 +147,15 @@ impl Workbench {
         if self.explorer.root != root {
             self.explorer = Explorer {
                 root,
+                _following: Some(Self::keep_listing(window, cx)),
                 ..Explorer::default()
             };
         }
-        self.read_tree(window, cx);
+        self.read_tree(window, cx).detach();
         true
     }
 
-    fn read_tree(&self, window: &Window, cx: &Context<Self>) {
+    fn read_tree(&self, window: &Window, cx: &Context<Self>) -> Task<()> {
         let root = self.explorer.root.clone();
         let reading = cx.background_spawn({
             let root = root.clone();
@@ -168,14 +182,14 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let (paths, status) = reading.await;
             let _ = this.update(cx, |this, cx| {
-                if this.explorer.root == root {
+                let explorer = &this.explorer;
+                if explorer.root == root && (explorer.paths != paths || explorer.status != status) {
                     this.explorer.paths = paths;
                     this.explorer.status = status;
                     cx.notify();
                 }
             });
         })
-        .detach();
     }
 
     /// A file that is pressed once is looked at, one that is pressed twice stays open.
@@ -401,7 +415,7 @@ impl Workbench {
                     .text_color(cx.theme().muted_foreground)
                     .child(Icon::new(IconName::RefreshCw).size_3p5())
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.read_tree(window, cx);
+                        this.read_tree(window, cx).detach();
                     })),
             )
     }

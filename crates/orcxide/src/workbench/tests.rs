@@ -6799,3 +6799,106 @@ fn annotations_are_added_changed_copied_and_deleted(cx: &mut TestAppContext) {
         assert_eq!(this.browser.annotations.notes[&this.browser.shown], []);
     });
 }
+
+#[gpui_kit::test]
+fn what_is_written_to_disk_is_taken_over_unless_something_is_typed(cx: &mut TestAppContext) {
+    use super::file_view::Outside;
+
+    let root = std::env::temp_dir().join(format!("orcxide-follow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let file = root.join("a.txt");
+    let write = |text: &str| std::fs::write(&file, text).expect("written");
+    let read = || std::fs::read_to_string(&file).expect("read");
+    write("one\n");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    let follow = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        cx.read_entity(&view, Workbench::shown_text)
+    };
+    // Nothing is typed: what was written is shown by itself.
+    write("two\n");
+    assert_eq!(follow(cx), ("two\n".to_owned(), Outside::Same, false));
+
+    // Something is typed: it stays, and autosave does not write over what is on disk.
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.set_autosave(true)));
+    cx.simulate_input("mine ");
+    write("theirs\n");
+    for _ in 0..3 {
+        assert_eq!(
+            follow(cx),
+            ("mine two\n".to_owned(), Outside::Changed, false)
+        );
+    }
+    assert_eq!(read(), "theirs\n");
+    press("compare", cx);
+    assert!(follow(cx).2);
+    press("compare", cx);
+
+    // Keeping the edits lets the next save replace the file.
+    press("keep-edits", cx);
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(read(), "mine two\n");
+
+    // Reloading gives them up, and Undo brings them back.
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.set_autosave(false)));
+    cx.simulate_input("more ");
+    write("again\n");
+    assert_eq!(follow(cx).1, Outside::Changed);
+    press("reload-disk", cx);
+    assert_eq!(follow(cx), ("again\n".to_owned(), Outside::Same, false));
+    cx.simulate_keystrokes("ctrl-z");
+    assert!(follow(cx).0.contains("more "));
+
+    // Overwriting is what its button says.
+    write("newer\n");
+    assert_eq!(follow(cx).1, Outside::Changed);
+    press("overwrite", cx);
+    assert!(read().contains("more "), "{:?}", read());
+
+    // A file that is removed is not made again unless it is saved.
+    std::fs::remove_file(&file).expect("removed");
+    assert_eq!(follow(cx).1, Outside::Deleted);
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.set_autosave(true)));
+    cx.simulate_input("x");
+    follow(cx);
+    follow(cx);
+    assert!(!file.exists());
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert!(read().contains('x'));
+    assert_eq!(follow(cx).1, Outside::Same);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_explorer_shows_files_that_are_made_and_removed_while_it_is_open(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-listed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.toggle_side(super::side::Side::Files, window, cx);
+        });
+    });
+    let listed = |cx: &mut VisualTestContext| {
+        // The longest it waits: a slow read, as on a busy machine, puts the next one off.
+        cx.executor().advance_clock(Duration::from_mins(5));
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.listed_rows())
+    };
+    assert_eq!(listed(cx), [] as [String; 0]);
+    std::fs::write(root.join("made"), "").expect("written");
+    assert_eq!(listed(cx), ["made"]);
+    std::fs::remove_file(root.join("made")).expect("removed");
+    assert_eq!(listed(cx), [] as [String; 0]);
+    let _ = std::fs::remove_dir_all(&root);
+}

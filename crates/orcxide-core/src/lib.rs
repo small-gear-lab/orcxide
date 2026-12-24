@@ -114,7 +114,7 @@ pub use diff::{
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files};
-pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text};
+pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};

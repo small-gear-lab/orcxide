@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -144,4 +144,44 @@ fn output_of(directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
     Err(Error::Git(
         String::from_utf8_lossy(&output.stderr).trim().to_owned(),
     ))
+}
+
+/// The patch from what `file` holds to `text`, with `name` for both, empty when they are the same.
+///
+/// # Errors
+///
+/// When `git` cannot be run or cannot read the file.
+pub fn compare_with(file: &Path, name: &str, text: &str) -> Result<String, Error> {
+    let directory = file
+        .parent()
+        .ok_or_else(|| Error::Invalid("no directory".to_owned()))?;
+    let mut child = command(directory)
+        .args([
+            "diff",
+            "--no-index",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--",
+        ])
+        .arg(file)
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    if let Some(mut into) = child.stdin.take() {
+        into.write_all(text.as_bytes())?;
+    }
+    let output = child.wait_with_output()?;
+    // It ends with 1 when the two differ.
+    if !matches!(output.status.code(), Some(0 | 1)) {
+        return Err(Error::Git(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        ));
+    }
+    let patch = String::from_utf8_lossy(&output.stdout);
+    Ok(patch
+        .find("\n@@")
+        .map_or_default(|at| format!("--- a/{name}\n+++ b/{name}{}", &patch[at..])))
 }
