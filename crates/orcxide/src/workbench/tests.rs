@@ -2292,6 +2292,50 @@ fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Stands in for `gh`: answers each question about projects, and keeps the changes that are asked for.
+const GH: &str = r#"#!/bin/sh
+body=$(cat)
+case $body in
+*viewer*) echo '{"data":{"viewer":{"login":"me","projectsV2":{"nodes":[{"number":1,"title":"Road"}]},"organizations":{"nodes":[]}}}}' ;;
+*updateProjectV2ItemFieldValue*) printf '%s' "$body" > "$0.changed"; echo '{"data":{}}' ;;
+*"items(first"*) echo '{"data":{"node":{"items":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"I1","type":"ISSUE","content":{"title":"Fix it","number":4,"url":"https://github.com/me/x/issues/4"},"fieldValues":{"nodes":[{"optionId":"a","name":"Todo","field":{"id":"S"}}]}}]}}}}' ;;
+*) echo '{"data":{"user":{"projectV2":{"id":"P","title":"Road","url":"https://github.com/users/me/projects/1","views":{"nodes":[{"number":1,"name":"Table","layout":"TABLE_LAYOUT","filter":"","fields":{"nodes":[{"id":"T","name":"Title","dataType":"TITLE"},{"id":"S","name":"Status","dataType":"SINGLE_SELECT","options":[{"id":"a","name":"Todo"},{"id":"b","name":"Done"}]}]},"groupByFields":{"nodes":[]},"sortByFields":{"nodes":[]}}]}}}}}' ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn a_project_is_chosen_and_a_field_of_it_changed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-projects-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let script = root.join("gh");
+    std::fs::write(&script, GH).expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script.display().to_string()];
+            workbench.set_project_file(root.join("github-project"));
+            workbench.toggle_tasks(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    click_selector("mode-projects", cx);
+    cx.run_until_parked();
+    click_selector("project-0", cx);
+    cx.run_until_parked();
+    let kept = std::fs::read_to_string(root.join("github-project")).expect("kept");
+    assert_eq!(kept, "https://github.com/users/me/projects/1/views/1");
+    // Title, type and status.
+    click_selector("cell-1-2", cx);
+    cx.run_until_parked();
+    click_selector("project-choice-1", cx);
+    cx.run_until_parked();
+    let changed = std::fs::read_to_string(root.join("gh.changed")).expect("changed");
+    assert!(changed.contains(r#""value":"b""#), "{changed}");
+    assert!(changed.contains(r#""item":"I1""#), "{changed}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[gpui_kit::test]
 fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
     cx.executor().allow_parking();

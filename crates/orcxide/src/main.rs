@@ -189,6 +189,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
+        workbench.set_project_file(places.registry.with_file_name("github-project"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
     Workbench::show_in_tray(window, cx);

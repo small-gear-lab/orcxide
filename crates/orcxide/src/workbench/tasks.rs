@@ -580,6 +580,9 @@ impl Workbench {
         if let Some(shown) = &self.review.ticket {
             return self.ticket_view(shown, cx);
         }
+        if self.projects.shown {
+            return self.projects_view(cx);
+        }
         let rows = self
             .tasks
             .items
@@ -606,6 +609,7 @@ impl Workbench {
                 self.tasks.items.len() + self.tasks.tickets.len(),
                 cx,
             ))
+            .child(self.task_modes(cx))
             .children(self.filter_bar(cx))
             .child(self.new_buttons(cx))
             .children(self.review.said.clone())

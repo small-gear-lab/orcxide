@@ -36,6 +36,10 @@ impl Workbench {
 
     /// Show the page anew, which reads or asks for its list again.
     fn reload_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.overlay, Some(Overlay::Tasks)) && self.projects.shown {
+            self.refresh_projects(window, cx);
+            return;
+        }
         match self.overlay.take() {
             Some(Overlay::Tasks) => self.toggle_tasks(window, cx),
             Some(Overlay::Automations) => self.toggle_automations(window, cx),

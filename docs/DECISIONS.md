@@ -1403,3 +1403,18 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
   the front.
 - Not done: keeping the program in the tray when the window is closed, which Orca can be set to. The terminals are
   already kept by the daemon, but automations, bots and notifications run in the window and would stop with it.
+
+## GitHub Projects in the tasks (#424)
+
+The tasks have a second view, "Projects", beside the pull requests and issues, as in Orca. It asks GitHub's GraphQL
+API through `gh api graphql`, so it needs nothing but the `project` scope of the account that `gh` is signed in as.
+
+- Only table layouts are shown, which is what Orca shows too. Another layout says so and keeps its place among the
+  views.
+- The columns, the grouping and the order are those of the view; the order is applied here, because the API gives the
+  items in the order of the project. At most 500 items are read, and the view says when there are more.
+- Fields that the project itself keeps (single select, iteration, text, number, date) are changed by pressing them.
+  Title, assignees and labels belong to the issue or pull request, and are changed in its page, which the title opens.
+- The view that was shown last is kept in one file beside the registry of projects, and opened again.
+- Not built from Orca: pinned and recent projects, resizing and hiding columns, issue types and parent issues, and
+  adding items to a project.

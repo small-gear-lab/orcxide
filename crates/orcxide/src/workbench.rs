@@ -86,6 +86,7 @@ mod panel;
 mod past;
 mod presence;
 mod project_settings;
+mod projects;
 mod question;
 mod quick;
 mod rates;
@@ -261,6 +262,7 @@ pub struct Workbench {
     palette: Option<palette::Palette>,
     usage: usage::Usage,
     updates: updates::Updates,
+    projects: projects::Projects,
     tray: tray_icon::TrayIcon,
     /// The limits of the accounts, and the card that shows them.
     rates: rates::Rates,
@@ -401,6 +403,7 @@ impl Workbench {
             palette: None,
             usage: usage::Usage::default(),
             updates: updates::Updates::default(),
+            projects: projects::Projects::default(),
             tray: tray_icon::TrayIcon::default(),
             rates: rates::Rates::default(),
             stats: stats::Stats::default(),
