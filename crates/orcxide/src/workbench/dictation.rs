@@ -1,0 +1,446 @@
+// How dictation is started and ended, where its text goes, and its wording follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/shared/speech/dictation/dictation-shortcut-mode.ts
+//   src/renderer/src/components/dictation/DictationController.tsx
+//   src/renderer/src/components/dictation/DictationIndicator.tsx
+//   src/renderer/src/components/dictation/dictation-toasts.ts
+//   src/renderer/src/components/dictation/dictation-transcript-delivery.ts
+//   src/renderer/src/components/settings/voice/VoiceSpeechModelSection.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Voice dictation: speech from the microphone into the terminal or the message that is being written.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::settings::Section;
+use super::{Id, Overlay, Workbench};
+use crate::config::{DictationMode, VoiceConfig};
+use crate::i18n::{tr, trf};
+use crate::speech::{self, Model, Recording};
+
+/// A release of the key after this long ends what its press began, in the mode `auto`.
+const HELD: Duration = Duration::from_millis(400);
+
+type Recognize = dyn Fn(&Path, &[f32], &str) -> Result<String, String> + Send + Sync;
+
+/// Where the text goes: where the keys went when the dictation began.
+#[derive(Clone, Copy)]
+enum Target {
+    Message(Id),
+    Pane(Id),
+    Clipboard,
+}
+
+enum Phase {
+    Idle,
+    Listening {
+        recording: Recording,
+        since: Instant,
+        target: Target,
+    },
+    Transcribing,
+    /// Something to tell, and whether the settings help with it.
+    Said(String, bool),
+}
+
+pub(super) struct Dictation {
+    config: VoiceConfig,
+    /// Where the models are; none where there is no place for the data of the user.
+    models: Option<PathBuf>,
+    hub: String,
+    recorders: Vec<Vec<String>>,
+    recognize: Arc<Recognize>,
+    phase: Phase,
+    downloading: Option<&'static str>,
+    failed: Option<String>,
+    /// The key of the shortcut is still down, so that its repeats are not new presses.
+    pressed: bool,
+}
+
+impl Default for Dictation {
+    fn default() -> Self {
+        Self {
+            config: VoiceConfig::default(),
+            models: None,
+            hub: speech::HUB.to_owned(),
+            // Tests must not listen to the room they run in.
+            recorders: if cfg!(test) {
+                Vec::new()
+            } else {
+                speech::recorders()
+            },
+            recognize: Arc::new(speech::recognize),
+            phase: Phase::Idle,
+            downloading: None,
+            failed: None,
+            pressed: false,
+        }
+    }
+}
+
+impl Workbench {
+    pub fn set_voice(&mut self, config: VoiceConfig) {
+        self.dictation.config = config;
+    }
+
+    pub fn set_speech_models(&mut self, directory: PathBuf) {
+        self.dictation.models = Some(directory);
+    }
+
+    /// Stand-ins for the microphone and the engine.
+    #[cfg(test)]
+    pub(super) fn stand_in_for_speech(
+        &mut self,
+        recorder: &[&str],
+        recognize: impl Fn(&Path, &[f32], &str) -> Result<String, String> + Send + Sync + 'static,
+    ) {
+        self.dictation.recorders = vec![recorder.iter().map(|&s| s.to_owned()).collect()];
+        self.dictation.recognize = Arc::new(recognize);
+    }
+
+    /// The shortcut: begin, or end what is being heard. Without voice dictation the key is left to whoever else
+    /// takes it, as a terminal does.
+    pub(super) fn toggle_dictation(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if !self.dictation.config.enabled {
+            cx.propagate();
+            return;
+        }
+        if std::mem::replace(&mut self.dictation.pressed, true) {
+            return;
+        }
+        match self.dictation.phase {
+            Phase::Listening { .. } => self.finish_dictation(window, cx),
+            Phase::Transcribing => {}
+            Phase::Idle | Phase::Said(..) => self.start_dictation(cx),
+        }
+    }
+
+    /// A key was let go: the first one after the shortcut is its own, modifiers not being reported as keys.
+    pub(super) fn release_dictation(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.dictation.pressed) {
+            return;
+        }
+        let Phase::Listening { since, .. } = self.dictation.phase else {
+            return;
+        };
+        let ends = match self.dictation.config.mode {
+            DictationMode::Hold => true,
+            DictationMode::Auto => since.elapsed() >= HELD,
+            DictationMode::Toggle => false,
+        };
+        if ends {
+            self.finish_dictation(window, cx);
+        }
+    }
+
+    fn tell_dictation(&mut self, said: String, help: bool, cx: &mut Context<Self>) {
+        self.dictation.phase = Phase::Said(said, help);
+        cx.notify();
+    }
+
+    /// The chosen model, when its file is there.
+    fn speech_model(&self) -> Option<PathBuf> {
+        let directory = self.dictation.models.as_ref()?;
+        let model = speech::model(&self.dictation.config.model)?;
+        model.downloaded(directory).then(|| model.path(directory))
+    }
+
+    fn start_dictation(&mut self, cx: &mut Context<Self>) {
+        if self.speech_model().is_none() {
+            let said = tr("No speech model selected. Download one in Settings > Voice.");
+            self.tell_dictation(said.to_owned(), true, cx);
+            return;
+        }
+        let target = match (self.overlay, self.chat.as_ref()) {
+            (Some(Overlay::Chat), Some(chat)) => Target::Message(chat.pane),
+            (None, _) => self.active_pane().map_or(Target::Clipboard, Target::Pane),
+            _ => Target::Clipboard,
+        };
+        match Recording::start(&self.dictation.recorders) {
+            Ok(recording) => {
+                self.dictation.phase = Phase::Listening {
+                    recording,
+                    since: Instant::now(),
+                    target,
+                };
+                cx.notify();
+            }
+            Err(error) => {
+                let said = trf("Could not open the microphone. {}", &[&error]);
+                self.tell_dictation(said, false, cx);
+            }
+        }
+    }
+
+    fn cancel_dictation(&mut self, cx: &mut Context<Self>) {
+        self.dictation.phase = Phase::Idle;
+        cx.notify();
+    }
+
+    fn finish_dictation(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let phase = std::mem::replace(&mut self.dictation.phase, Phase::Transcribing);
+        let Phase::Listening {
+            recording, target, ..
+        } = phase
+        else {
+            self.dictation.phase = phase;
+            return;
+        };
+        cx.notify();
+        let Some(model) = self.speech_model() else {
+            let said = tr("Speech model not ready. Download it in Settings > Voice.");
+            self.tell_dictation(said.to_owned(), true, cx);
+            return;
+        };
+        let recognize = Arc::clone(&self.dictation.recognize);
+        let language = self.dictation.config.language.clone();
+        let heard = cx.background_spawn(async move {
+            let samples = recording.stop();
+            if samples.is_empty() {
+                return Ok(String::new());
+            }
+            recognize(&model, &samples, &language)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let heard = heard.await;
+            let _ = this.update_in(cx, |this, window, cx| match heard {
+                Ok(text) if text.is_empty() => {
+                    this.tell_dictation(tr("No speech detected.").to_owned(), false, cx);
+                }
+                Ok(text) => this.deliver(target, text, window, cx),
+                Err(error) => {
+                    this.tell_dictation(trf("Dictation failed: {}", &[&error]), false, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn deliver(
+        &mut self,
+        target: Target,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dictation.phase = Phase::Idle;
+        match target {
+            Target::Message(pane) => {
+                if let Some(chat) = self.chat.as_ref().filter(|chat| chat.pane == pane) {
+                    let input = chat.composer.input.clone();
+                    input.update(cx, |input, cx| input.insert(text.clone(), window, cx));
+                    cx.notify();
+                    return;
+                }
+            }
+            Target::Pane(pane) => {
+                if let Some(pane) = self.panes.get(&pane) {
+                    pane.view.read(cx).paste(&text);
+                    cx.notify();
+                    return;
+                }
+            }
+            Target::Clipboard => {}
+        }
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        let said = tr("No text field was focused, so dictation was copied to the clipboard.");
+        self.tell_dictation(said.to_owned(), false, cx);
+    }
+
+    /// What is shown over the window while dictating, and what went wrong.
+    pub(super) fn dictation_pill(&self, cx: &Context<Self>) -> Option<Div> {
+        let button = |id: &'static str, label: &'static str| {
+            Button::new(id)
+                .label(tr(label))
+                .debug_selector(move || id.to_owned())
+        };
+        let (said, buttons) = match &self.dictation.phase {
+            Phase::Idle => return None,
+            Phase::Listening { .. } => (
+                tr("Listening…").to_owned(),
+                vec![
+                    button("dictation-finish", "Finish")
+                        .primary()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.finish_dictation(window, cx);
+                        })),
+                    button("dictation-cancel", "Cancel")
+                        .ghost()
+                        .on_click(cx.listener(|this, _, _, cx| this.cancel_dictation(cx))),
+                ],
+            ),
+            Phase::Transcribing => (tr("Finishing…").to_owned(), Vec::new()),
+            Phase::Said(said, help) => {
+                let settings = help.then(|| {
+                    button("dictation-settings", "Open Settings")
+                        .primary()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.dictation.phase = Phase::Idle;
+                            this.open_settings_at(Section::Voice, window, cx);
+                        }))
+                });
+                let dismiss = button("dictation-dismiss", "Dismiss")
+                    .ghost()
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel_dictation(cx)));
+                (
+                    said.clone(),
+                    settings.into_iter().chain([dismiss]).collect(),
+                )
+            }
+        };
+        let pill = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_4()
+            .py_2()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .text_sm()
+            .child(said)
+            .children(buttons);
+        Some(
+            div()
+                .absolute()
+                .bottom_10()
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(pill),
+        )
+    }
+
+    fn download_speech_model(
+        &mut self,
+        model: &'static Model,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(directory) = self.dictation.models.clone() else {
+            return;
+        };
+        if self.dictation.downloading.is_some() {
+            return;
+        }
+        self.dictation.downloading = Some(model.id);
+        self.dictation.failed = None;
+        cx.notify();
+        let hub = self.dictation.hub.clone();
+        let fetched = cx.background_spawn(async move { model.download(&hub, &directory) });
+        cx.spawn_in(window, async move |this, cx| {
+            let fetched = fetched.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.dictation.downloading = None;
+                match fetched {
+                    // The first model that is there is the one that is used.
+                    Ok(()) if this.speech_model().is_none() => {
+                        this.use_speech_model(model, window, cx);
+                    }
+                    Ok(()) => {}
+                    Err(_) => this.dictation.failed = Some(tr("Failed to download model.").into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn use_speech_model(&mut self, model: &Model, window: &mut Window, cx: &mut Context<Self>) {
+        self.put_setting("voice.model", Some(model.id.into()), window, cx);
+    }
+
+    fn delete_speech_model(&mut self, model: &Model, cx: &mut Context<Self>) {
+        let deleted = self
+            .dictation
+            .models
+            .as_ref()
+            .map(|directory| model.delete(directory));
+        if matches!(deleted, Some(Err(_))) {
+            self.dictation.failed = Some(tr("Failed to delete model.").into());
+        }
+        cx.notify();
+    }
+
+    fn speech_model_row(&self, model: &'static Model, cx: &Context<Self>) -> Div {
+        let there = self
+            .dictation
+            .models
+            .as_ref()
+            .is_some_and(|directory| model.downloaded(directory));
+        let chosen = self.dictation.config.model == model.id;
+        let button = |action: &str, label: &'static str| {
+            let id = format!("speech-{action}-{}", model.id);
+            Button::new(SharedString::from(id.clone()))
+                .label(tr(label))
+                .debug_selector(move || id)
+        };
+        let mut controls = Vec::new();
+        if there {
+            if !chosen {
+                controls.push(button("use", "Use").primary().on_click(cx.listener(
+                    move |this, _, window, cx| this.use_speech_model(model, window, cx),
+                )));
+            }
+            controls.push(
+                button("delete", "Delete").ghost().on_click(
+                    cx.listener(move |this, _, _, cx| this.delete_speech_model(model, cx)),
+                ),
+            );
+        } else if self.dictation.downloading == Some(model.id) {
+            controls.push(button("wait", "Downloading…").disabled(true));
+        } else {
+            controls.push(button("download", "Download").on_click(cx.listener(
+                move |this, _, window, cx| this.download_speech_model(model, window, cx),
+            )));
+        }
+        let mut about = format!("{} MB · {}", model.size / 1_000_000, model.licence);
+        if chosen && there {
+            about = format!("{about} · {}", tr("Selected"));
+        }
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_4()
+            .py_3()
+            .child(
+                div()
+                    .flex_1()
+                    .child(model.label)
+                    .child(div().text_color(cx.theme().muted_foreground).child(about)),
+            )
+            .children(controls)
+    }
+
+    /// The models in the settings of Voice, under its switches.
+    pub(super) fn speech_model_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let heading = div()
+            .px_4()
+            .py_3()
+            .child(tr("Speech model"))
+            .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                "Download a local speech model to keep audio on this computer.",
+            )))
+            .when_some(self.dictation.failed.clone(), |line, failed| {
+                line.child(div().text_color(cx.theme().danger).child(failed))
+            });
+        std::iter::once(heading)
+            .chain(
+                speech::MODELS
+                    .iter()
+                    .map(|model| self.speech_model_row(model, cx)),
+            )
+            .map(IntoElement::into_any_element)
+            .collect()
+    }
+}

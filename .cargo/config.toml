@@ -1,3 +1,7 @@
 # Cargo runs every program it starts through this. Only tests are changed by it: see the script.
 [target.'cfg(unix)']
 runner = "scripts/run-isolated-tests.sh"
+
+# The speech engine would else be compiled for the processor of the machine that builds it (see docs/DECISIONS.md).
+[env]
+TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF"

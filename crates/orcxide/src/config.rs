@@ -21,6 +21,7 @@ pub struct Config {
     pub agents: AgentsConfig,
     pub notifications: NotificationsConfig,
     pub window: WindowConfig,
+    pub voice: VoiceConfig,
     pub updates: UpdatesConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
@@ -53,6 +54,39 @@ pub struct Config {
     pub quick_commands: Vec<QuickCommand>,
     /// The colors of an enabled plugin, as `plugin/theme`.
     pub plugin_theme: Option<String>,
+}
+
+/// Voice dictation, with the defaults of Orca.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VoiceConfig {
+    pub enabled: bool,
+    /// The speech model that is used, by its name in the settings; empty for none.
+    pub model: String,
+    /// `auto`, or the code of the language that is spoken.
+    pub language: String,
+    pub mode: DictationMode,
+}
+
+impl Default for VoiceConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            model: String::new(),
+            language: "auto".to_owned(),
+            mode: DictationMode::default(),
+        }
+    }
+}
+
+/// What the shortcut of dictation does: start and stop by presses, by holding it, or either.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DictationMode {
+    #[default]
+    Auto,
+    Hold,
+    Toggle,
 }
 
 /// The window of orcxide.

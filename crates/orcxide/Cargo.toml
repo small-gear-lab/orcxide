@@ -44,6 +44,9 @@ xkbcommon = "0.8"
 wayland-backend = "0.3"
 wayland-scanner = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+# Voice dictation: the engine Orca uses (transcribe.cpp, MIT), and the hash of a downloaded model.
+transcribe-cpp = { version = "0.6", default-features = false }
+sha2 = "0.11"
 
 [dev-dependencies]
 # A window without a display, to test the views.

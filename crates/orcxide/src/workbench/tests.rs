@@ -7550,3 +7550,63 @@ fn a_plugin_of_a_catalog_is_installed_after_a_yes(cx: &mut TestAppContext) {
     assert!(!installed.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_is_dictated_is_put_into_the_terminal(cx: &mut TestAppContext) {
+    let models = crate::speech::tests::tempfile_directory("dictation");
+    let model = crate::speech::model("whisper-tiny").expect("known");
+    let (view, cx) = workbench(cx);
+    let set = |cx: &mut VisualTestContext, enabled| {
+        view.update(cx, |workbench, _| {
+            workbench.set_speech_models(models.clone());
+            workbench.set_voice(crate::config::VoiceConfig {
+                enabled,
+                model: model.id.to_owned(),
+                ..Default::default()
+            });
+            // It writes two samples and then listens on, as a microphone does.
+            workbench.stand_in_for_speech(
+                &["sh", "-c", "printf abcd; exec sleep 30"],
+                |_, samples, _| Ok(format!("echo heard{}", samples.len())),
+            );
+        });
+    };
+    let release = |cx: &mut VisualTestContext| {
+        cx.simulate_event(gpui_kit::KeyUpEvent {
+            keystroke: gpui_kit::Keystroke::parse("ctrl-e").expect("a key"),
+        });
+        cx.run_until_parked();
+    };
+    // Without voice dictation nothing comes of the key.
+    set(cx, false);
+    cx.simulate_keystrokes("ctrl-e");
+    release(cx);
+    assert!(cx.debug_bounds("dictation-dismiss").is_none());
+    // Without a model it says where to get one.
+    set(cx, true);
+    cx.simulate_keystrokes("ctrl-e");
+    release(cx);
+    assert!(cx.debug_bounds("dictation-settings").is_some());
+    press("dictation-dismiss", cx);
+
+    std::fs::create_dir_all(models.join(model.id)).expect("directory");
+    std::fs::write(model.path(&models), "stand-in").expect("write");
+    cx.simulate_keystrokes("ctrl-e");
+    // The repeats of a key that stays down are one press.
+    cx.simulate_keystrokes("ctrl-e");
+    release(cx);
+    assert!(cx.debug_bounds("dictation-finish").is_some());
+    std::thread::sleep(Duration::from_millis(300));
+    cx.simulate_keystrokes("ctrl-e");
+    release(cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !view.read_with(cx, |workbench, cx| {
+        screen(workbench, cx).contains("echo heard2")
+    }) {
+        assert!(Instant::now() < deadline, "not put into the terminal");
+        cx.executor().run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(cx.debug_bounds("dictation-finish").is_none());
+    let _ = std::fs::remove_dir_all(models);
+}

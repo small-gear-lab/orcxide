@@ -113,6 +113,7 @@ pub(super) const DIGITS: [&str; 2] = ["SelectWorkspace", "SelectTab"];
 /// The default keys that came later than the others. One of them that the user gave to another action stays with
 /// that one, so that a file that was right before still is.
 const YIELDING: &[&str] = &[
+    "ToggleDictation",
     "NextPane",
     "PreviousPane",
     "PreviousWorkspace",
@@ -205,7 +206,7 @@ mod shortcut_names {
         ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
         PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
         ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown,
-        SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
+        SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleSidebar, ZoomPane,
     };
     pub(super) use super::file_view::Save;
     pub(super) use super::operations::{
@@ -225,6 +226,7 @@ shortcuts! {
         DeleteWorktree, "Delete Selected Workspace", CONTEXT, ["ctrl-shift-backspace"];
         OpenFile, "Go to File", CONTEXT, ["ctrl-p"];
         ShowSettings, "Open Settings", CONTEXT, ["ctrl-,"];
+        ToggleDictation, "Dictation", CONTEXT, ["ctrl-e"];
         JumpTo, "Search everything", CONTEXT, ["ctrl-k"];
         PreviousWorkspace, "Previous worktree", CONTEXT, ["ctrl-shift-up"];
         NextWorkspace, "Next worktree", CONTEXT, ["ctrl-shift-down"];

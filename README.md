@@ -8,6 +8,7 @@ Linux with Wayland is the first-class platform.
 Building needs the development files of fontconfig, FreeType, Wayland and xkbcommon (on Ubuntu: `libfontconfig-dev`,
 `libfreetype-dev`, `libwayland-dev`, `libxkbcommon-dev`,
 `libxkbcommon-x11-dev`, `libxcb1-dev`, `libxcb-xkb-dev`).
+It also needs CMake and a C++ compiler (`cmake`, `g++`), which build the speech engine of voice dictation.
 
 orcxide is an independent project and is not affiliated with or endorsed by the authors of Orca.
 

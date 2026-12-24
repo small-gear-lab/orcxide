@@ -376,6 +376,11 @@ mod tests {
         "Noto Sans CJK",
         "Symbols Nerd Font",
         "Noto Color Emoji",
+        // Names of speech models and of their licences.
+        "Parakeet ",
+        "Whisper ",
+        "NVIDIA Open Model License",
+        "FunASR Model License",
     ];
 
     #[test]

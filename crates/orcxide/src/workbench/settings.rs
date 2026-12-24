@@ -19,7 +19,8 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    Config, CursorStyle, Percentage, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+    Config, CursorStyle, DictationMode, Percentage, ShortcutPriority, Surface, ThemeChoice,
+    UnreadBadge,
 };
 
 /// How a setting is shown and changed.
@@ -61,6 +62,7 @@ pub(super) enum Section {
     Appearance,
     Terminal,
     Notifications,
+    Voice,
     Shortcuts,
     Plugins,
     /// "Stats & Usage".
@@ -74,11 +76,12 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
         Self::Notifications,
+        Self::Voice,
         Self::Shortcuts,
         Self::Plugins,
         Self::Usage,
@@ -95,6 +98,7 @@ impl Section {
             Self::Appearance => "Appearance",
             Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
+            Self::Voice => "Voice",
             Self::Shortcuts => "Shortcuts",
             Self::Plugins => "Plugins",
             Self::Usage => "Stats & Usage",
@@ -126,6 +130,7 @@ impl Section {
             Self::Appearance => IconName::Palette,
             Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
+            Self::Voice => IconName::Mic,
             Self::Shortcuts => IconName::Keyboard,
             Self::Plugins => IconName::Puzzle,
             Self::Usage => IconName::ChartColumn,
@@ -239,6 +244,44 @@ const SETTINGS: &[Setting] = &[
         title: "Minimize to tray on close",
         said: "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.",
         control: Control::Switch(|c| c.window.minimize_to_tray_on_close),
+    },
+    Setting {
+        key: "voice.enabled",
+        section: Section::Voice,
+        title: "Enable voice dictation",
+        said: "Turn on to dictate with its shortcut in any pane.",
+        control: Control::Switch(|c| c.voice.enabled),
+    },
+    Setting {
+        key: "voice.mode",
+        section: Section::Voice,
+        title: "Dictation Mode",
+        said: "Auto starts and stops with a press, or records while the keys are held.",
+        control: Control::Named(
+            &[("auto", "Auto"), ("hold", "Hold"), ("toggle", "Toggle")],
+            |c| match c.voice.mode {
+                DictationMode::Auto => "auto",
+                DictationMode::Hold => "hold",
+                DictationMode::Toggle => "toggle",
+            },
+        ),
+    },
+    Setting {
+        key: "voice.language",
+        section: Section::Voice,
+        title: "Language",
+        said: "The language you speak.",
+        control: Control::Choice(
+            &[
+                "auto", "en", "de", "es", "fr", "ja", "ko", "pt", "ru", "tr", "zh",
+            ],
+            |c| {
+                ["en", "de", "es", "fr", "ja", "ko", "pt", "ru", "tr", "zh"]
+                    .into_iter()
+                    .find(|code| *code == c.voice.language)
+                    .unwrap_or("auto")
+            },
+        ),
     },
     Setting {
         key: "usage.percentage",
@@ -458,6 +501,7 @@ const VALUES: &[&str] = &[
     "font.family",
     "font.fallbacks",
     "plugin_theme",
+    "voice.model",
     "browser.program",
     "browser.profile",
     "font.size",
@@ -829,6 +873,7 @@ impl Workbench {
                 self.set_usage_history(config.usage_history);
                 self.set_updates(config.updates, cx);
                 self.agents.follow(&config.agents);
+                self.set_voice(config.voice.clone());
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;
@@ -1059,6 +1104,15 @@ impl Workbench {
         }
     }
 
+    /// What stands under the settings of a section: the version of the program, or the speech models.
+    fn under_settings(&self, section: Section, cx: &Context<Self>) -> Vec<AnyElement> {
+        match section {
+            Section::General => vec![self.update_row(cx).into_any_element()],
+            Section::Voice => self.speech_model_rows(cx),
+            _ => Vec::new(),
+        }
+    }
+
     pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(files) = &self.settings.files else {
             return div().into_any_element();
@@ -1079,9 +1133,7 @@ impl Workbench {
             } else {
                 Vec::new()
             };
-            // The version and the check stand under the settings of General.
-            let update = (section == Section::General && sought.is_empty())
-                .then(|| self.update_row(cx));
+            let under = sought.is_empty().then(|| self.under_settings(section, cx));
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought))
@@ -1090,7 +1142,7 @@ impl Workbench {
                     self.setting_row(setting, &config, fixed, cx).into_any_element()
                 })
                 .chain(values.into_iter().map(IntoElement::into_any_element))
-                .chain(update)
+                .chain(under.into_iter().flatten())
                 .enumerate()
                 .map(|(at, row)| {
                     div()

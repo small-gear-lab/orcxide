@@ -1628,3 +1628,23 @@ registered), the window is minimized instead, as in Orca on Linux. X11 minimizes
   opening another would end what runs in it. The vendored platform layer (see "The patched Wayland platform layer")
   now implements `Platform::hide`: each toplevel is given no buffer, which unmaps it, and `activate` commits it anew
   and draws at the next configure.
+
+## Voice dictation (#172)
+
+Settings → Voice and `Ctrl+E` follow Orca: off by default; when on, the shortcut listens, and what was said is put
+into the terminal that had the keys or into the message of the chat view, and into the clipboard elsewhere. In the
+mode "Auto" a press starts and another ends it, or the keys are held. While voice dictation is off the key goes to
+the program of the terminal.
+
+- The engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT) through the crate
+  `transcribe-cpp`, which is what Orca runs its local models with. It is built from source with CMake and a C++
+  compiler and linked into the program. `.cargo/config.toml` turns `GGML_NATIVE` off, so that a build does not need the
+  processor of the machine that made it. `sha2` (MIT or Apache-2.0) checks a download.
+- The models are those of Orca's catalog that this engine runs, pinned by revision, size and SHA-256. One is fetched
+  from Hugging Face only when "Download" is pressed, with `curl` as the update check does, so the proxy applies. Each
+  has its own license, shown with it. No test downloads one.
+- The microphone is heard through `parec` (PulseAudio and PipeWire) or else `arecord` (ALSA) at 16 kHz mono; there is
+  no audio library in the program. The default input of the system is used.
+- The model is loaded for one dictation and freed after it, at most ten minutes of speech.
+- Not built from Orca: text while speaking, the cloud services, the clean-up by an agent, the dictionary, the removal
+  of filler words, the choice and test of the microphone, the stop after silence, the GPU.

@@ -1,0 +1,348 @@
+// The speech models with their pinned files, and how they are downloaded and checked, follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/main/speech/model-catalog.ts
+//   src/main/speech/speech-model-gguf-downloads.ts
+//   src/main/speech/model-manager.ts
+//   src/main/speech/speech-model-file-verification.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! What voice dictation needs beside the window: the models on this machine, the recording from the microphone, and
+//! the engine that turns it into text.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::thread::{self, JoinHandle};
+
+use sha2::{Digest as _, Sha256};
+use transcribe_cpp::{RunOptions, transcribe};
+
+/// Where the models are published.
+pub const HUB: &str = "https://huggingface.co";
+
+/// The samples of a second, which is what every model listens at.
+pub const RATE: usize = 16_000;
+
+/// A recording ends here at the latest.
+const LONGEST: usize = RATE * 2 * 60 * 10;
+
+/// A model that can be downloaded: one file, pinned by revision and hash.
+pub struct Model {
+    pub id: &'static str,
+    pub label: &'static str,
+    repository: &'static str,
+    revision: &'static str,
+    file: &'static str,
+    pub size: u64,
+    sha256: &'static str,
+    pub licence: &'static str,
+}
+
+macro_rules! models {
+    ($($id:literal $label:literal $repository:literal $revision:literal $file:literal $size:literal
+       $sha256:literal $licence:literal;)+) => {
+        /// The local models of Orca that transcribe.cpp runs.
+        pub const MODELS: &[Model] = &[$(Model {
+            id: $id,
+            label: $label,
+            repository: concat!("handy-computer/", $repository),
+            revision: $revision,
+            file: $file,
+            size: $size,
+            sha256: $sha256,
+            licence: $licence,
+        }),+];
+    };
+}
+
+models! {
+    "parakeet-tdt-0.6b-v3-int8" "Parakeet TDT v3" "parakeet-tdt-0.6b-v3-gguf"
+        "85ac09ea12fc4b1112fa76810059364bc6adc9de" "parakeet-tdt-0.6b-v3-Q8_0.gguf" 739_508_576
+        "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7" "CC-BY-4.0";
+    "parakeet-unified-en-0.6b" "Parakeet Unified EN" "parakeet-unified-en-0.6b-gguf"
+        "843b1b175ace04f5a89d379c79e2518c0d065b25" "parakeet-unified-en-0.6b-Q8_0.gguf" 731_357_568
+        "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795" "NVIDIA Open Model License";
+    "parakeet-tdt-0.6b-v2-int8" "Parakeet TDT v2" "parakeet-tdt-0.6b-v2-gguf"
+        "07cee0616125a08ef619729bb47f40ef747e4bc4" "parakeet-tdt-0.6b-v2-Q8_0.gguf" 729_574_912
+        "f0d0e99cebb6d3b83f1f7069b82b5d3c2e39a54545b0da039cb4bafd9c4e5caa" "CC-BY-4.0";
+    "whisper-tiny" "Whisper Tiny" "whisper-tiny-gguf"
+        "6687f30c99641ee265df421e582354adbc8848fc" "whisper-tiny-Q8_0.gguf" 45_981_088
+        "325b9c7997cd1eff81ef709d55766565e71be696130cc3a3d444713798706834" "Apache-2.0";
+    "whisper-large-v3-turbo" "Whisper Large v3 Turbo" "whisper-large-v3-turbo-gguf"
+        "5eaf945c7978e564bae5b28a5b1639dd93c2bfb1" "whisper-large-v3-turbo-Q8_0.gguf" 886_381_760
+        "b2e30cc286bc9f3aba4db9099fc7403543497c05ce7100d0d83091ddfd25a183" "MIT";
+    "sense-voice-zh-en-ja-ko-yue" "SenseVoice" "SenseVoiceSmall-gguf"
+        "4a08b8e900b38a977e32eb08d5d0697d6e72ba04" "SenseVoiceSmall-Q8_0.gguf" 252_684_608
+        "6c759ee4c9748c9b3f7a5a60ca74f0f7e685fb9d45d1378fce7cfd62f59adf29" "FunASR Model License";
+    "nemotron-3.5-asr-streaming-0.6b" "Nemotron 3.5" "nemotron-3.5-asr-streaming-0.6b-gguf"
+        "6d44e540bc31b0de1dbe174a3cea87f53a7f22fb" "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf" 751_094_240
+        "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c" "OpenMDW-1.1";
+}
+
+impl Model {
+    /// Where the file of the model is, when it was downloaded into `directory`.
+    pub fn path(&self, directory: &Path) -> PathBuf {
+        directory.join(self.id).join(self.file)
+    }
+
+    pub fn downloaded(&self, directory: &Path) -> bool {
+        self.path(directory).is_file()
+    }
+
+    /// Fetch the file from `hub` with curl, which follows the proxy that was set, and keep it only when it is the
+    /// pinned one.
+    pub fn download(&self, hub: &str, directory: &Path) -> Result<(), String> {
+        let target = self.path(directory);
+        let part = target.with_extension("part");
+        fs::create_dir_all(directory.join(self.id)).map_err(|error| error.to_string())?;
+        let url = format!(
+            "{hub}/{}/resolve/{}/{}?download=true",
+            self.repository, self.revision, self.file
+        );
+        let fetched = Command::new("curl")
+            .args(["--fail", "--silent", "--show-error", "--location"])
+            .args(["--max-filesize", &self.size.to_string(), "--output"])
+            .arg(&part)
+            .arg(url)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| format!("curl: {error}"))
+            .and_then(|done| {
+                if done.status.success() {
+                    Ok(())
+                } else {
+                    Err(String::from_utf8_lossy(&done.stderr).trim().to_owned())
+                }
+            })
+            .and_then(|()| self.verify(&part))
+            .and_then(|()| fs::rename(&part, &target).map_err(|error| error.to_string()));
+        if fetched.is_err() {
+            let _ = fs::remove_file(&part);
+        }
+        fetched
+    }
+
+    fn verify(&self, file: &Path) -> Result<(), String> {
+        let mut read = fs::File::open(file).map_err(|error| error.to_string())?;
+        let mut hash = Sha256::new();
+        let mut chunk = vec![0; 1 << 16];
+        let mut size = 0_u64;
+        loop {
+            let length = read.read(&mut chunk).map_err(|error| error.to_string())?;
+            if length == 0 {
+                break;
+            }
+            size += length as u64;
+            hash.update(&chunk[..length]);
+        }
+        let digest = hash
+            .finalize()
+            .iter()
+            .fold(String::new(), |mut digest, byte| {
+                // Writing into a string does not fail.
+                let _ = write!(digest, "{byte:02x}");
+                digest
+            });
+        if size == self.size && digest == self.sha256 {
+            Ok(())
+        } else {
+            Err(format!("{}: sha256", self.file))
+        }
+    }
+
+    pub fn delete(&self, directory: &Path) -> Result<(), String> {
+        fs::remove_dir_all(directory.join(self.id)).map_err(|error| error.to_string())
+    }
+}
+
+pub fn model(id: &str) -> Option<&'static Model> {
+    MODELS.iter().find(|model| model.id == id)
+}
+
+/// The commands that write what the microphone hears as 16 kHz mono PCM, the first that is there being used.
+pub fn recorders() -> Vec<Vec<String>> {
+    let command = |parts: &[&str]| parts.iter().map(|&part| part.to_owned()).collect();
+    vec![
+        // PulseAudio and PipeWire.
+        command(&[
+            "parec",
+            "--raw",
+            "--rate=16000",
+            "--channels=1",
+            "--format=s16le",
+        ]),
+        // ALSA.
+        command(&[
+            "arecord", "-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1",
+        ]),
+    ]
+}
+
+/// A recording that goes on until it is stopped or dropped.
+pub struct Recording {
+    program: Child,
+    heard: Option<JoinHandle<Vec<u8>>>,
+}
+
+impl Recording {
+    pub fn start(recorders: &[Vec<String>]) -> Result<Self, String> {
+        let mut failed = String::new();
+        for recorder in recorders {
+            let Some((program, arguments)) = recorder.split_first() else {
+                continue;
+            };
+            let spawned = Command::new(program)
+                .args(arguments)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn();
+            match spawned {
+                Ok(mut program) => {
+                    let output = program.stdout.take();
+                    let heard = thread::spawn(move || {
+                        let mut heard = Vec::new();
+                        if let Some(output) = output {
+                            // What was read before a failure is still what was said.
+                            let _ = output.take(LONGEST as u64).read_to_end(&mut heard);
+                        }
+                        heard
+                    });
+                    return Ok(Self {
+                        program,
+                        heard: Some(heard),
+                    });
+                }
+                Err(error) => failed = format!("{program}: {error}"),
+            }
+        }
+        Err(failed)
+    }
+
+    /// End the recording and give its samples.
+    pub fn stop(mut self) -> Vec<f32> {
+        let _ = self.program.kill();
+        let heard = self.heard.take().and_then(|heard| heard.join().ok());
+        samples(&heard.unwrap_or_default())
+    }
+}
+
+impl Drop for Recording {
+    fn drop(&mut self) {
+        let _ = self.program.kill();
+        let _ = self.program.wait();
+    }
+}
+
+fn samples(pcm: &[u8]) -> Vec<f32> {
+    let (pairs, _) = pcm.as_chunks::<2>();
+    pairs
+        .iter()
+        .map(|pair| f32::from(i16::from_le_bytes(*pair)) / 32_768.0)
+        .collect()
+}
+
+/// Turn samples into text with the model in the file. `language` is a code, or `auto`. The model is loaded for this
+/// one and freed again.
+pub fn recognize(model: &Path, samples: &[f32], language: &str) -> Result<String, String> {
+    let options = RunOptions {
+        language: (language != "auto").then(|| language.to_owned()),
+        ..RunOptions::default()
+    };
+    transcribe(model, samples, &options)
+        .map(|transcript| transcript.text.trim().to_owned())
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+pub mod tests {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::net::TcpListener;
+
+    use super::*;
+
+    /// Stands in for a model: its bytes are these.
+    pub const SMALL: Model = Model {
+        id: "small",
+        label: "Small",
+        repository: "owner/small",
+        revision: "0",
+        file: "small.gguf",
+        size: 5,
+        sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        licence: "MIT",
+    };
+
+    /// A hub on this machine that answers every request with `body`, and the paths it was asked for.
+    fn hub(body: &'static str) -> (String, std::sync::mpsc::Receiver<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
+        let address = format!("http://{}", listener.local_addr().expect("address"));
+        let (asked, paths) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut lines = BufReader::new(&stream).lines();
+                let request = lines.next().and_then(Result::ok).unwrap_or_default();
+                while lines
+                    .next()
+                    .and_then(Result::ok)
+                    .is_some_and(|l| !l.is_empty())
+                {}
+                let _ = asked.send(request);
+                let _ = write!(
+                    &stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (address, paths)
+    }
+
+    #[test]
+    fn only_the_pinned_file_is_kept() {
+        let directory = tempfile_directory("speech-download");
+        let (address, paths) = hub("hello");
+        SMALL.download(&address, &directory).expect("downloaded");
+        assert_eq!(
+            paths.recv().expect("asked"),
+            "GET /owner/small/resolve/0/small.gguf?download=true HTTP/1.1"
+        );
+        assert!(SMALL.downloaded(&directory));
+        SMALL.delete(&directory).expect("deleted");
+        assert!(!SMALL.downloaded(&directory));
+
+        let (address, _paths) = hub("other");
+        SMALL.download(&address, &directory).expect_err("refused");
+        assert!(!SMALL.downloaded(&directory));
+        assert_eq!(
+            fs::read_dir(directory.join("small"))
+                .expect("there")
+                .count(),
+            0
+        );
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn what_the_recorder_writes_is_heard() {
+        let recorder = ["printf", "\\000\\100\\000\\300"].map(str::to_owned);
+        let missing = vec!["/nonexistent/recorder".to_owned()];
+        let recording = Recording::start(&[missing, recorder.to_vec()]).expect("started");
+        // The stand-in ends by itself; a microphone goes on until it is stopped.
+        thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(recording.stop(), [0.5, -0.5]);
+        Recording::start(&[])
+            .map(drop)
+            .expect_err("nothing to record with");
+    }
+
+    /// An empty directory of this test alone.
+    pub fn tempfile_directory(name: &str) -> PathBuf {
+        let directory = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).expect("directory");
+        directory
+    }
+}

@@ -31,6 +31,7 @@ mod requests;
 mod said;
 mod saved;
 mod sounds;
+mod speech;
 mod ssh_target;
 #[cfg(test)]
 mod stand_in;
@@ -197,6 +198,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.welcome(seen, window, cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
+        workbench.set_speech_models(places.registry.with_file_name("speech-models"));
         workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
@@ -379,6 +381,7 @@ fn apply(
     workbench.set_usage(config.usage);
     workbench.set_usage_history(config.usage_history);
     workbench.set_updates(config.updates, cx);
+    workbench.set_voice(config.voice);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());

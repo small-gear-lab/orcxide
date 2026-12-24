@@ -71,6 +71,7 @@ mod confirm;
 mod design;
 mod details;
 mod dialog;
+mod dictation;
 mod diff;
 mod draft;
 mod explorer;
@@ -157,6 +158,7 @@ mod keys {
             PreviousChange,
             ShowActivity,
             ToggleChat,
+            ToggleDictation,
             ShowDiff,
             SearchText,
             ShowSkills,
@@ -178,7 +180,7 @@ use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
     PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
     ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight,
-    StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
+    StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleSidebar, ZoomPane,
 };
 
 /// Bind the usual shortcuts.
@@ -330,6 +332,7 @@ pub struct Workbench {
     files: Vec<file_view::FileView>,
     shown_file: Option<Id>,
     chat: Option<chat::Chat>,
+    dictation: dictation::Dictation,
     /// The past sessions, as the sidebar lists them.
     past: Option<past::Past>,
     /// What is being written into the terminal of an agent.
@@ -462,6 +465,7 @@ impl Workbench {
             files: Vec::new(),
             shown_file: None,
             chat: None,
+            dictation: dictation::Dictation::default(),
             past: None,
             writing: None,
             diff: diff::Review::default(),
@@ -1352,28 +1356,38 @@ impl Workbench {
     }
 
     /// The actions that show a view in place of the terminals.
+    fn dictation_actions(root: Div, cx: &Context<Self>) -> Div {
+        root.on_action(cx.listener(|this, _: &ToggleDictation, window, cx| {
+            this.toggle_dictation(window, cx);
+        }))
+        .on_key_up(cx.listener(|this, _: &KeyUpEvent, window, cx| {
+            this.release_dictation(window, cx);
+        }))
+    }
+
     fn view_actions(root: Div, cx: &Context<Self>) -> Div {
-        root.on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
-            this.toggle_tasks(window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
-            this.toggle_overlay(Overlay::Board);
-            this.cleanup = None;
-            this.focus_active(window, cx);
-            cx.notify();
-        }))
-        .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
-            this.toggle_settings(window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ShowAutomations, window, cx| {
-            this.toggle_automations(window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ShowBrowser, window, cx| {
-            this.toggle_browser(window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
-            this.toggle_skills(window, cx);
-        }))
+        Self::dictation_actions(root, cx)
+            .on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
+                this.toggle_tasks(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
+                this.toggle_overlay(Overlay::Board);
+                this.cleanup = None;
+                this.focus_active(window, cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
+                this.toggle_settings(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowAutomations, window, cx| {
+                this.toggle_automations(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowBrowser, window, cx| {
+                this.toggle_browser(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
+                this.toggle_skills(window, cx);
+            }))
     }
 }
 
@@ -1477,5 +1491,6 @@ impl Render for Workbench {
             .children(self.palette(cx))
             .children(self.switcher(cx))
             .children(self.update_card(cx))
+            .children(self.dictation_pill(cx))
     }
 }
