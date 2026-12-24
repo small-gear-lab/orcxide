@@ -78,6 +78,8 @@ pub(super) struct BotPage {
     pub(super) automations: Result<Vec<Row>, String>,
     /// The automation that is being written.
     pub(super) form: Option<Form>,
+    /// The command that calls the webhook that was just made.
+    pub(super) webhook: Option<String>,
     /// What went wrong with the last change.
     pub(super) problem: Option<String>,
     _events: Subscription,
@@ -191,6 +193,7 @@ impl Workbench {
             edit: None,
             automations: Ok(Vec::new()),
             form: None,
+            webhook: None,
             problem: None,
             _events: events,
         }
@@ -304,7 +307,7 @@ impl Workbench {
             return panel;
         };
         if let Some(form) = &page.form {
-            return Self::automation_form(bot, page, form, cx);
+            return panel.child(Self::automation_form(bot, page, form, cx));
         }
         match page.view {
             PageView::Home => {}
@@ -354,6 +357,7 @@ impl Workbench {
             .child(header)
             .child(div().line_clamp(4).text_color(muted).child(description))
             .child(Self::bot_automations_section(bot, page, cx))
+            .children(page.webhook.as_deref().map(|c| Self::webhook_note(c, cx)))
             .child(
                 div()
                     .flex()

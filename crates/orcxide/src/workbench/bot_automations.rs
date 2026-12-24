@@ -5,10 +5,11 @@
 //   src/renderer/src/components/automations/authoring/AutomationSchedulePicker.tsx
 //   src/renderer/src/components/automations/authoring/automation-draft-model.ts
 //   src/main/bots/bot-automations-removal.ts
+//   src/shared/automation-event-triggers.ts (at commit f1b33602821c, as is pausing from the row)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The automations of a bot, those that run in its home: listed with their next time, made from its page and removed
-//! with it.
+//! The automations of a bot, those that run in its home: listed with their next time, made, changed and paused from
+//! its page, started by time or by an event, and removed with it.
 
 use std::path::Path;
 
@@ -27,10 +28,13 @@ use super::Workbench;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
+use super::settings::switch;
 use super::sidebar::small;
 use crate::automations::{Automation, Outcome, Schedule, Store};
-use crate::cli::automation::add;
+use crate::cli::automation::{add, change};
+use crate::github::Trigger;
 use crate::i18n::{tr, trf};
+use crate::webhook;
 
 /// As many as the page lists before it points to the page of all automations.
 const SHOWN: usize = 5;
@@ -38,10 +42,7 @@ const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /// One automation, as the page says it.
 pub(super) struct Row {
-    name: String,
-    /// The schedule, or the event.
-    on: String,
-    prompt: String,
+    automation: Automation,
     /// When it runs next, or on what.
     when: String,
     /// Its last run did not happen.
@@ -78,8 +79,48 @@ impl Cadence {
     }
 }
 
+/// What starts an automation, as the form offers it.
+const STARTS: [(Option<Trigger>, &str); 5] = [
+    (None, "Schedule"),
+    (Some(Trigger::Issue), "Issue opened"),
+    (Some(Trigger::PullRequest), "Pull request opened"),
+    (Some(Trigger::ChecksFailed), "Checks failed"),
+    (Some(Trigger::Webhook), "Webhook"),
+];
+
+/// The cadence, day, time and minute that say these five fields; anything else is written as it is.
+fn said_by(cron: &str) -> (Cadence, usize, String, String) {
+    let custom = (Cadence::Custom, 1, "09:00".to_owned(), "0".to_owned());
+    let words: Vec<&str> = cron.split_whitespace().collect();
+    let [minute, hour, "*", "*", day] = words[..] else {
+        return custom;
+    };
+    let Ok(minute) = minute.parse::<u8>() else {
+        return custom;
+    };
+    if hour == "*" && day == "*" {
+        return (Cadence::Hourly, 1, "09:00".to_owned(), minute.to_string());
+    }
+    let Ok(hour) = hour.parse::<u8>() else {
+        return custom;
+    };
+    let time = format!("{hour:02}:{minute:02}");
+    let weekly = day.parse::<usize>().ok().filter(|&d| d < WEEKDAYS.len());
+    match (day, weekly) {
+        ("*", _) => (Cadence::Daily, 1, time, "0".to_owned()),
+        ("1-5", _) => (Cadence::Weekdays, 1, time, "0".to_owned()),
+        (_, Some(day)) => (Cadence::Weekly, day, time, "0".to_owned()),
+        _ => custom,
+    }
+}
+
 /// An automation that is being written.
 pub(super) struct Form {
+    /// The name of the one that is changed; none for a new one.
+    editing: Option<String>,
+    start: Option<Trigger>,
+    /// Events of people who cannot write to the repository count too.
+    anyone: bool,
     name: Entity<InputState>,
     prompt: Entity<TextareaState>,
     cadence: Cadence,
@@ -125,17 +166,17 @@ fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
         None => Schedule::parse(&automation.schedule)
             .ok()
             .and_then(|schedule| schedule.next(now, zone)),
-    };
+    }
+    .filter(|_| !automation.paused);
     let time = |at: i64| Timestamp::from_second(at).map(|at| zone.to_datetime(at));
     let when = match (&event, next.map(time).zip(Some(time(now)))) {
+        _ if automation.paused => tr("Paused").to_owned(),
         (Some(event), _) => trf("On {}", &[event]),
         (None, Some((Ok(at), Ok(now)))) => at_words(at, now),
         _ => tr("Never").to_owned(),
     };
     Row {
-        name: automation.name,
-        on: event.unwrap_or(automation.schedule),
-        prompt: automation.prompt,
+        automation,
         when,
         failed,
         next,
@@ -161,13 +202,112 @@ pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<R
             row(automation, failed, now, &zone)
         })
         .collect();
-    rows.sort_by_key(|row| (!row.failed, row.next.unwrap_or(i64::MAX)));
+    rows.sort_by_key(|row| {
+        (
+            row.automation.paused,
+            !row.failed,
+            row.next.unwrap_or(i64::MAX),
+        )
+    });
     Ok(rows)
 }
 
+/// What the form says.
+struct Written {
+    editing: Option<String>,
+    name: String,
+    prompt: String,
+    start: Option<Trigger>,
+    anyone: bool,
+    schedule: Option<String>,
+}
+
+impl Written {
+    /// Keep it as an automation of the bot; for a webhook, the command that calls it.
+    fn keep(self, store: Option<&Store>, bot: &Bot) -> Result<Option<String>, String> {
+        let Self {
+            editing,
+            name,
+            prompt,
+            start,
+            anyone,
+            schedule,
+        } = self;
+        if name.is_empty() {
+            return Err(tr("Give it a name.").to_owned());
+        }
+        // It is an argument of the agent: with a `-` in front it would be taken for an option.
+        if prompt.is_empty() || prompt.starts_with('-') {
+            return Err(tr("Write a prompt that does not start with a dash.").to_owned());
+        }
+        let from_github = start.is_some_and(|on| on != Trigger::Webhook);
+        if from_github && bot.settings.project.is_none() {
+            return Err(tr(
+                "Choose a project in the bot’s settings: events are those of its repository.",
+            )
+            .to_owned());
+        }
+        if start == Some(Trigger::Webhook)
+            && !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(tr("The name of a webhook is letters, digits, - and _.").to_owned());
+        }
+        let store = store.ok_or_else(|| tr("The automations cannot be kept here.").to_owned())?;
+        let all = store.automations()?;
+        if Some(&name) != editing.as_ref() && all.iter().any(|a| a.name == name) {
+            return Err(tr("Another automation already has that name.").to_owned());
+        }
+        // What runs is the bot, whatever is named here.
+        let agent = bot.settings.agent.split(':').next();
+        let agent = if agent == Some("codex") {
+            "codex"
+        } else {
+            "claude"
+        };
+        let mut options = vec!["--agent", agent, "--prompt", &prompt];
+        let schedule = if let Some(on) = start {
+            on.name().to_owned()
+        } else {
+            let schedule = schedule.ok_or_else(|| tr("Give a time as HH:MM.").to_owned())?;
+            Schedule::parse(&schedule)?;
+            schedule
+        };
+        let option = if start.is_some() {
+            "--on"
+        } else {
+            "--schedule"
+        };
+        options.extend([option, &schedule]);
+        if anyone && from_github {
+            options.push("--anyone");
+        }
+        match &editing {
+            Some(old) => change(store, &bot.home, old, &name, &options)?,
+            None => add(store, &bot.home, &name, &options)?,
+        }
+        let token = store.automations()?.into_iter().find(|a| a.name == name);
+        Ok(token.and_then(|a| a.token).map(|token| {
+            let port = webhook::port();
+            format!(
+                "curl -X POST -H 'Authorization: Bearer {token}' http://127.0.0.1:{port}/hooks/{name}"
+            )
+        }))
+    }
+}
+
 impl Workbench {
-    fn new_automation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let mut field = |value: &'static str, placeholder: &'static str| {
+    /// Open the form for a new automation, or with `was` to change that one.
+    fn write_automation(
+        &mut self,
+        was: Option<Automation>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let schedule = was.as_ref().map_or("0 9 * * 1-5", |a| a.schedule.as_str());
+        let (cadence, day, at, past) = said_by(schedule);
+        let mut field = |value: String, placeholder: &'static str| {
             let input = Self::enter_input(Self::create_automation, window, cx);
             input.update(cx, |input, cx| {
                 input.set_value(value, window, cx);
@@ -175,25 +315,40 @@ impl Workbench {
             });
             input
         };
-        let (name, time) = (field("", tr("Name")), field("09:00", "HH:MM"));
-        let (minute, custom) = (field("0", "0–59"), field("", "0 9 * * 1-5"));
+        let name = was.as_ref().map_or_default(|a| a.name.clone());
+        let custom = if cadence == Cadence::Custom {
+            schedule.to_owned()
+        } else {
+            String::new()
+        };
+        let name = field(name, tr("Name"));
+        let (time, minute) = (field(at, "HH:MM"), field(past, "0–59"));
+        let custom = field(custom, "0 9 * * 1-5");
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 8)
                 .placeholder(tr("Set up an automation that "))
         });
+        if let Some(was) = &was {
+            let said = was.prompt.clone();
+            prompt.update(cx, |input, cx| input.set_value(said, window, cx));
+        }
         name.update(cx, |input, cx| input.focus(window, cx));
         let form = Form {
+            start: was.as_ref().and_then(|a| a.on),
+            anyone: was.as_ref().is_some_and(|a| a.anyone),
+            editing: was.map(|a| a.name),
             name,
             prompt,
-            cadence: Cadence::Weekdays,
-            day: 1,
+            cadence,
+            day,
             time,
             minute,
             cron: custom,
         };
         if let Some(page) = self.page_mut() {
             page.form = Some(form);
+            page.webhook = None;
             page.problem = None;
         }
         cx.notify();
@@ -216,8 +371,6 @@ impl Workbench {
             return;
         };
         let value = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
-        let name = value(&form.name);
-        let prompt = form.prompt.read(cx).value().trim().to_owned();
         let schedule = cron(
             form.cadence,
             form.day,
@@ -225,10 +378,27 @@ impl Workbench {
             &value(&form.minute),
             &value(&form.cron),
         );
+        let written = Written {
+            editing: form.editing.clone(),
+            name: value(&form.name),
+            prompt: form.prompt.read(cx).value().trim().to_owned(),
+            start: form.start,
+            anyone: form.anyone,
+            schedule,
+        };
         let (bot, store) = (bot.clone(), self.bots.automations.as_ref());
-        let made = Self::make_automation(store, &bot, &name, &prompt, schedule);
-        match made {
-            Ok(()) => self.close_automation_form(window, cx),
+        let had_hook = written.editing.as_ref().is_some_and(|old| {
+            page.automations.iter().flatten().any(|row| {
+                row.automation.name == *old && row.automation.on == Some(Trigger::Webhook)
+            })
+        });
+        match written.keep(store, &bot) {
+            Ok(command) => {
+                self.close_automation_form(window, cx);
+                if let Some(page) = self.page_mut() {
+                    page.webhook = command.filter(|_| !had_hook);
+                }
+            }
             Err(problem) => {
                 if let Some(page) = self.page_mut() {
                     page.problem = Some(problem);
@@ -239,42 +409,15 @@ impl Workbench {
         cx.notify();
     }
 
-    fn make_automation(
-        store: Option<&Store>,
-        bot: &Bot,
-        name: &str,
-        prompt: &str,
-        schedule: Option<String>,
-    ) -> Result<(), String> {
-        if name.is_empty() {
-            return Err(tr("Give it a name.").to_owned());
+    fn pause_automation(&mut self, name: &str, paused: bool, cx: &mut Context<Self>) {
+        let now = Timestamp::now().as_second();
+        let kept = self.bots.automations.as_ref();
+        let kept = kept.map(|store| store.pause(name, paused, now));
+        self.read_bot_page(cx);
+        if let (Some(Err(error)), Some(page)) = (kept, self.page_mut()) {
+            page.problem = Some(error);
         }
-        // It is an argument of the agent: with a `-` in front it would be taken for an option.
-        if prompt.is_empty() || prompt.starts_with('-') {
-            return Err(tr("Write a prompt that does not start with a dash.").to_owned());
-        }
-        let schedule = schedule.ok_or_else(|| tr("Give a time as HH:MM.").to_owned())?;
-        Schedule::parse(&schedule)?;
-        let store = store.ok_or_else(|| tr("The automations cannot be kept here.").to_owned())?;
-        if store.automations()?.iter().any(|a| a.name == name) {
-            return Err(tr("Another automation already has that name.").to_owned());
-        }
-        // What runs is the bot, whatever is named here.
-        let agent = bot.settings.agent.split(':').next();
-        let agent = if agent == Some("codex") {
-            "codex"
-        } else {
-            "claude"
-        };
-        let options = [
-            "--schedule",
-            &schedule,
-            "--agent",
-            agent,
-            "--prompt",
-            prompt,
-        ];
-        add(store, &bot.home, name, &options)
+        cx.notify();
     }
 
     fn ask_automation_deletion(
@@ -316,7 +459,7 @@ impl Workbench {
                     .debug_selector(|| "new-automation".to_owned())
                     .tooltip(|window, cx| Tooltip::new(tr("New automation")).build(window, cx))
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.new_automation(window, cx);
+                        this.write_automation(None, window, cx);
                     })),
             );
         let section = div().flex().flex_col().gap_1().child(heading);
@@ -358,41 +501,201 @@ impl Workbench {
                 .text_color(muted)
                 .tooltip(move |window, cx| Tooltip::new(tr(said)).build(window, cx))
         };
-        let run = row.name.clone();
-        let (name, lines) = (row.name.clone(), [row.on.clone(), row.prompt.clone()]);
+        let automation = &row.automation;
+        let run = automation.name.clone();
+        let started = automation
+            .on
+            .map_or_else(|| automation.schedule.clone(), |on| on.name().to_owned());
+        let lines = [started, automation.prompt.clone()];
+        let (name, paused) = (automation.name.clone(), automation.paused);
+        let gone = automation.name.clone();
+        let was = automation.clone();
+        let said = div()
+            .id(("automation", at))
+            .debug_selector(move || format!("automation-{at}"))
+            .flex_1()
+            .min_w_0()
+            .cursor_pointer()
+            .child(div().truncate().child(automation.name.clone()))
+            .child(
+                div()
+                    .flex()
+                    .gap_1p5()
+                    .text_xs()
+                    .text_color(muted)
+                    .when(row.failed, |line| {
+                        line.child(div().text_color(cx.theme().danger).child(tr("Failed")))
+                    })
+                    .child(row.when.clone()),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.write_automation(Some(was.clone()), window, cx);
+            }));
+        let (icon, word) = if paused {
+            (IconName::CirclePlay, "Resume")
+        } else {
+            (IconName::Pause, "Pause")
+        };
         div()
             .flex()
             .items_center()
             .gap_1()
             .px_2()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().truncate().child(row.name.clone()))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1p5()
-                            .text_xs()
-                            .text_color(muted)
-                            .when(row.failed, |line| {
-                                line.child(div().text_color(cx.theme().danger).child(tr("Failed")))
-                            })
-                            .child(row.when.clone()),
-                    ),
-            )
+            .child(said)
             .child(
                 action("run-automation", IconName::Play, "Run now").on_click(cx.listener(
                     move |_, _, window, cx| Self::automation("run", run.clone(), window, cx),
                 )),
             )
+            .child(action("pause-automation", icon, word).on_click(
+                cx.listener(move |this, _, _, cx| this.pause_automation(&name, !paused, cx)),
+            ))
             .child(
                 action("delete-automation", IconName::Trash, "Delete").on_click(cx.listener(
                     move |this, _, window, cx| {
-                        this.ask_automation_deletion(name.clone(), lines.clone(), window, cx);
+                        this.ask_automation_deletion(gone.clone(), lines.clone(), window, cx);
                     },
                 )),
+            )
+    }
+
+    /// The command that calls a new webhook, which is shown only now.
+    pub(super) fn webhook_note(command: &str, cx: &Context<Self>) -> Div {
+        let copied = command.to_owned();
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_2()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
+            .debug_selector(|| "webhook-command".to_owned())
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr(
+                        "This calls it from this computer. It is shown only now.",
+                    )),
+            )
+            .child(div().text_xs().child(command.to_owned()))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_1()
+                    .child(
+                        button("copy-webhook", tr("Copy"), false, cx).on_click(cx.listener(
+                            move |_, _, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                            },
+                        )),
+                    )
+                    .child(
+                        button("close-webhook", tr("Done"), false, cx).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                if let Some(page) = this.page_mut() {
+                                    page.webhook = None;
+                                    cx.notify();
+                                }
+                            },
+                        )),
+                    ),
+            )
+    }
+
+    /// A choice of the form.
+    fn chip(
+        id: (&'static str, usize),
+        label: &'static str,
+        chosen: bool,
+        cx: &App,
+    ) -> Stateful<Div> {
+        div()
+            .id(id)
+            .debug_selector(move || format!("{}-{}", id.0, id.1))
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
+            .cursor_pointer()
+            .when(chosen, |chip| {
+                chip.bg(cx.theme().secondary).font_weight(FontWeight::BOLD)
+            })
+            .child(tr(label))
+    }
+
+    /// Change the form that is open.
+    fn set_form(&mut self, set: impl FnOnce(&mut Form), cx: &mut Context<Self>) {
+        if let Some(form) = self.page_mut().and_then(|page| page.form.as_mut()) {
+            set(form);
+        }
+        cx.notify();
+    }
+
+    /// When a scheduled one runs.
+    fn schedule_fields(form: &Form, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let cadences = Cadence::ALL.into_iter().enumerate().map(|(at, cadence)| {
+            let chosen = cadence == form.cadence;
+            Self::chip(("cadence", at), cadence.label(), chosen, cx).on_click(
+                cx.listener(move |this, _, _, cx| this.set_form(|form| form.cadence = cadence, cx)),
+            )
+        });
+        let days = (form.cadence == Cadence::Weekly).then(|| {
+            let days = WEEKDAYS.into_iter().enumerate().map(|(day, name)| {
+                Self::chip(("day", day), name, day == form.day, cx).on_click(
+                    cx.listener(move |this, _, _, cx| this.set_form(|form| form.day = day, cx)),
+                )
+            });
+            div().flex().flex_wrap().gap_1().children(days)
+        });
+        let (label, input) = match form.cadence {
+            Cadence::Hourly => (tr("Minute"), &form.minute),
+            Cadence::Custom => (tr("Custom cron"), &form.cron),
+            _ => (tr("Time"), &form.time),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().flex().flex_wrap().gap_1().children(cadences))
+            .children(days)
+            .child(div().text_xs().text_color(muted).child(label))
+            .child(Input::new(input).small())
+    }
+
+    /// Who may start one that waits for an event.
+    fn event_fields(form: &Form, trigger: Trigger, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let note = |text: &'static str| div().text_xs().text_color(muted).child(tr(text));
+        if trigger == Trigger::Webhook {
+            return div().child(note(
+                "Something on this computer calls it; what is sent along is not read.",
+            ));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(note(
+                "Events of the repository of the bot’s project, asked with gh.",
+            ))
+            .child(
+                div()
+                    .id("anyone")
+                    .debug_selector(|| "anyone".to_owned())
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .cursor_pointer()
+                    .child(tr("Also from people who cannot write to it"))
+                    .child(switch(form.anyone, cx))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.set_form(|form| form.anyone = !form.anyone, cx);
+                    })),
             )
     }
 
@@ -402,53 +705,22 @@ impl Workbench {
         page: &BotPage,
         form: &Form,
         cx: &Context<Self>,
-    ) -> Div {
+    ) -> Stateful<Div> {
         let muted = cx.theme().muted_foreground;
-        let chip = |id: (&'static str, usize), label: &'static str, chosen: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || format!("{}-{}", id.0, id.1))
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(cx.theme().border)
-                .cursor_pointer()
-                .when(chosen, |chip| {
-                    chip.bg(cx.theme().secondary).font_weight(FontWeight::BOLD)
-                })
-                .child(tr(label))
-        };
-        let cadences = Cadence::ALL.into_iter().enumerate().map(|(at, cadence)| {
-            chip(("cadence", at), cadence.label(), cadence == form.cadence).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    if let Some(form) = this.page_mut().and_then(|page| page.form.as_mut()) {
-                        form.cadence = cadence;
-                    }
-                    cx.notify();
-                },
-            ))
+        let starts = STARTS.into_iter().enumerate().map(|(at, (start, name))| {
+            Self::chip(("start", at), name, start == form.start, cx).on_click(
+                cx.listener(move |this, _, _, cx| this.set_form(|form| form.start = start, cx)),
+            )
         });
-        let days = (form.cadence == Cadence::Weekly).then(|| {
-            let days = WEEKDAYS.into_iter().enumerate().map(|(day, name)| {
-                chip(("day", day), name, day == form.day).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        if let Some(form) = this.page_mut().and_then(|page| page.form.as_mut()) {
-                            form.day = day;
-                        }
-                        cx.notify();
-                    },
-                ))
-            });
-            div().flex().flex_wrap().gap_1().children(days)
-        });
-        let (label, input) = match form.cadence {
-            Cadence::Hourly => (tr("Minute"), &form.minute),
-            Cadence::Custom => (tr("Custom cron"), &form.cron),
-            _ => (tr("Time"), &form.time),
-        };
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
+        let confirm = if form.editing.is_some() {
+            "Save"
+        } else {
+            "Create"
+        };
         div()
+            .id("automation-form")
+            .overflow_y_scroll()
             .size_full()
             .flex()
             .flex_col()
@@ -461,20 +733,23 @@ impl Workbench {
                     .gap_1()
                     .child(div().truncate().text_color(muted).child(bot.name.clone()))
                     .child(div().text_color(muted).child("/"))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(tr("New automation")),
-                    ),
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(
+                        if form.editing.is_some() {
+                            tr("Edit automation")
+                        } else {
+                            tr("New automation")
+                        },
+                    )),
             )
             .child(titled(tr("Name")))
             .child(Input::new(&form.name).small())
             .child(titled(tr("Prompt")))
             .child(Textarea::new(&form.prompt))
-            .child(div().flex().flex_wrap().gap_1().children(cadences))
-            .children(days)
-            .child(titled(label))
-            .child(Input::new(input).small())
+            .child(div().flex().flex_wrap().gap_1().children(starts))
+            .child(form.start.map_or_else(
+                || Self::schedule_fields(form, cx),
+                |trigger| Self::event_fields(form, trigger, cx),
+            ))
             .children(
                 page.problem
                     .clone()
@@ -493,7 +768,7 @@ impl Workbench {
                             })),
                     )
                     .child(
-                        button("create-automation", tr("Create"), true, cx)
+                        button("create-automation", tr(confirm), true, cx)
                             .debug_selector(|| "create-automation".to_owned())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.create_automation(window, cx);
@@ -524,7 +799,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cadence, cron};
+    use super::{Cadence, cron, said_by};
 
     #[test]
     fn the_cadence_says_the_five_fields() {
@@ -536,5 +811,22 @@ mod tests {
         assert_eq!(of(Cadence::Custom).as_deref(), Some("1 2 * * *"));
         assert_eq!(cron(Cadence::Daily, 0, "25:00", "0", ""), None);
         assert_eq!(cron(Cadence::Hourly, 0, "", "60", ""), None);
+    }
+
+    #[test]
+    fn a_kept_schedule_is_read_back_into_the_form() {
+        for (cadence, day) in [
+            (Cadence::Hourly, 1),
+            (Cadence::Daily, 1),
+            (Cadence::Weekdays, 1),
+            (Cadence::Weekly, 3),
+        ] {
+            let written = cron(cadence, day, "09:05", "30", "").expect("fields");
+            let (read, on, time, minute) = said_by(&written);
+            assert_eq!(cron(read, on, &time, &minute, ""), Some(written));
+            assert_eq!(read, cadence);
+        }
+        assert_eq!(said_by("*/5 * * * *").0, Cadence::Custom);
+        assert_eq!(said_by("0 9 1 * *").0, Cadence::Custom);
     }
 }

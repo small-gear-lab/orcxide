@@ -919,5 +919,21 @@
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Он убирается из чатов {} и не может быть туда возвращён. Записи агента остаются на этом компьютере.",
   "Unread": "Непрочитанные",
   "Search bots": "Поиск ботов",
-  "No matches": "Ничего не найдено"
+  "No matches": "Ничего не найдено",
+  "Schedule": "Расписание",
+  "Issue opened": "Задача создана",
+  "Pull request opened": "Пул-реквест открыт",
+  "Checks failed": "Проверки не пройдены",
+  "Webhook": "Вебхук",
+  "Pause": "Приостановить",
+  "Resume": "Возобновить",
+  "there is an automation {} already": "автоматизация {} уже есть",
+  "there is no automation {}": "автоматизации {} нет",
+  "Edit automation": "Изменить автоматизацию",
+  "This calls it from this computer. It is shown only now.": "Эта команда вызывает её с этого компьютера. Показывается только сейчас.",
+  "Something on this computer calls it; what is sent along is not read.": "Её вызывает что-то на этом компьютере; переданные данные не читаются.",
+  "Events of the repository of the bot’s project, asked with gh.": "События репозитория проекта бота, запрашиваются через gh.",
+  "Also from people who cannot write to it": "Также от тех, у кого нет прав на запись",
+  "Choose a project in the bot’s settings: events are those of its repository.": "Выберите проект в настройках бота: события берутся из его репозитория.",
+  "The name of a webhook is letters, digits, - and _.": "Имя вебхука состоит из букв, цифр, - и _."
 }

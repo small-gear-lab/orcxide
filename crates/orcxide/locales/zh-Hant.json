@@ -919,5 +919,21 @@
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "它將從 {} 的聊天中移除，且無法在那裡復原。代理的紀錄仍保留在本機。",
   "Unread": "未讀",
   "Search bots": "搜尋 bots",
-  "No matches": "沒有符合項目"
+  "No matches": "沒有符合項目",
+  "Schedule": "排程",
+  "Issue opened": "議題已建立",
+  "Pull request opened": "PR 已建立",
+  "Checks failed": "檢查失敗",
+  "Webhook": "Webhook",
+  "Pause": "暫停",
+  "Resume": "繼續",
+  "there is an automation {} already": "已有自動化 {}",
+  "there is no automation {}": "沒有自動化 {}",
+  "Edit automation": "編輯自動化",
+  "This calls it from this computer. It is shown only now.": "此命令從本機呼叫它，僅此次顯示。",
+  "Something on this computer calls it; what is sent along is not read.": "由本機上的程式呼叫；隨請求傳送的內容不會被讀取。",
+  "Events of the repository of the bot’s project, asked with gh.": "機器人專案儲存庫的事件，透過 gh 查詢。",
+  "Also from people who cannot write to it": "也包括沒有寫入權限的人",
+  "Choose a project in the bot’s settings: events are those of its repository.": "請在機器人設定中選擇專案：事件來自其儲存庫。",
+  "The name of a webhook is letters, digits, - and _.": "Webhook 名稱只能包含字母、數字、- 和 _。"
 }

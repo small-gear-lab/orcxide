@@ -919,5 +919,21 @@
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "它将从 {} 的聊天中移除，且无法在那里恢复。智能体的记录仍保留在本机。",
   "Unread": "未读",
   "Search bots": "搜索 bots",
-  "No matches": "没有匹配项"
+  "No matches": "没有匹配项",
+  "Schedule": "计划",
+  "Issue opened": "新议题",
+  "Pull request opened": "新 PR",
+  "Checks failed": "检查失败",
+  "Webhook": "Webhook",
+  "Pause": "暂停",
+  "Resume": "恢复",
+  "there is an automation {} already": "已有自动化 {}",
+  "there is no automation {}": "没有自动化 {}",
+  "Edit automation": "编辑自动化",
+  "This calls it from this computer. It is shown only now.": "此命令从本机调用它，仅此次显示。",
+  "Something on this computer calls it; what is sent along is not read.": "由本机上的程序调用；随请求发送的内容不会被读取。",
+  "Events of the repository of the bot’s project, asked with gh.": "机器人项目仓库的事件，通过 gh 查询。",
+  "Also from people who cannot write to it": "也包括没有写入权限的人",
+  "Choose a project in the bot’s settings: events are those of its repository.": "请在机器人设置中选择项目：事件来自其仓库。",
+  "The name of a webhook is letters, digits, - and _.": "Webhook 名称只能包含字母、数字、- 和 _。"
 }

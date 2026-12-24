@@ -919,5 +919,21 @@
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Se quita de los chats de {} y no se puede recuperar allí. Lo que registró el agente permanece en este equipo.",
   "Unread": "Sin leer",
   "Search bots": "Buscar bots",
-  "No matches": "Sin coincidencias"
+  "No matches": "Sin coincidencias",
+  "Schedule": "Programación",
+  "Issue opened": "Issue abierto",
+  "Pull request opened": "Pull request abierta",
+  "Checks failed": "Checks fallidos",
+  "Webhook": "Webhook",
+  "Pause": "Pausa",
+  "Resume": "Reanudar",
+  "there is an automation {} already": "ya existe una automatización {}",
+  "there is no automation {}": "no existe la automatización {}",
+  "Edit automation": "Editar automatización",
+  "This calls it from this computer. It is shown only now.": "Con esto se la llama desde este equipo. Solo se muestra ahora.",
+  "Something on this computer calls it; what is sent along is not read.": "Algo en este equipo la llama; lo que se envía no se lee.",
+  "Events of the repository of the bot’s project, asked with gh.": "Eventos del repositorio del proyecto del bot, consultados con gh.",
+  "Also from people who cannot write to it": "También de quienes no pueden escribir en él",
+  "Choose a project in the bot’s settings: events are those of its repository.": "Elige un proyecto en los ajustes del bot: los eventos son los de su repositorio.",
+  "The name of a webhook is letters, digits, - and _.": "El nombre de un webhook lleva letras, cifras, - y _."
 }

@@ -155,6 +155,9 @@ pub struct Automation {
     pub grace_minutes: u32,
     /// Give the prompt to the terminal of the last run when its agent is done.
     pub reuse: bool,
+    /// Nothing starts it but "run now".
+    #[serde(default)]
+    pub paused: bool,
     /// The event on GitHub that starts it; it has no schedule then.
     #[serde(default)]
     pub on: Option<Trigger>,
@@ -248,6 +251,45 @@ impl Store {
         self.read("automation-runs.json")
     }
 
+    /// Put `new` in the place of the automation `old`, with what is remembered of its runs.
+    pub fn replace(&self, old: &str, new: Automation) -> Result<(), String> {
+        let _held = self.lock()?;
+        let mut all = self.automations()?;
+        if new.name != old && all.iter().any(|a| a.name == new.name) {
+            return Err(trf("there is an automation {} already", &[&new.name]));
+        }
+        let at = all.iter().position(|a| a.name == old);
+        let at = at.ok_or_else(|| trf("there is no automation {}", &[old]))?;
+        let name = new.name.clone();
+        all[at] = new;
+        self.write("automations.json", &all)?;
+        if name == old {
+            return Ok(());
+        }
+        let mut history = self.history()?;
+        if let Some(runs) = history.runs.remove(old) {
+            history.runs.insert(name.clone(), runs);
+        }
+        if let Some(seen) = history.seen.remove(old) {
+            history.seen.insert(name, seen);
+        }
+        history.checked.remove(old);
+        self.write("automation-runs.json", &history)
+    }
+
+    /// Stop an automation from starting by itself, or let it again. What was due meanwhile is not run.
+    pub fn pause(&self, name: &str, paused: bool, now: i64) -> Result<(), String> {
+        self.change(|all| {
+            let found = all.iter_mut().find(|a| a.name == name);
+            let found = found.ok_or_else(|| trf("there is no automation {}", &[name]))?;
+            found.paused = paused;
+            if !paused {
+                found.since = now;
+            }
+            Ok(())
+        })
+    }
+
     /// Change the definitions.
     pub fn change(
         &self,
@@ -293,7 +335,7 @@ impl Store {
         let mut history = self.history()?;
         let mut due = Vec::new();
         let mut changed = false;
-        for automation in all.into_iter().filter(|a| a.on.is_none()) {
+        for automation in all.into_iter().filter(|a| a.on.is_none() && !a.paused) {
             let checked = history.checked.get(&automation.name);
             let after = checked.copied().unwrap_or(0).max(automation.since);
             let Some(at) = Schedule::parse(&automation.schedule)?.due(after, now, zone) else {
@@ -414,6 +456,7 @@ mod tests {
             precheck: None,
             grace_minutes,
             reuse: false,
+            paused: false,
             on: None,
             anyone: false,
             token: None,
@@ -442,6 +485,45 @@ mod tests {
         assert_eq!(new(vec![event("b")]), []);
         assert!(passes("true", Path::new("/")));
         assert!(!passes("false", Path::new("/")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_paused_one_is_not_due_and_one_renamed_keeps_its_runs() {
+        let root = std::env::temp_dir().join(format!("orcxide-pause-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let store = Store::new(root.clone());
+        let automation: Automation = serde_json::from_str(
+            r#"{"name":"a","schedule":"* * * * *","agent":"claude","directory":"/x","prompt":"p",
+                "precheck":null,"grace_minutes":60,"reuse":false,"since":0}"#,
+        )
+        .expect("an automation");
+        store
+            .change(|all| {
+                all.push(automation.clone());
+                Ok(())
+            })
+            .expect("added");
+        let zone = TimeZone::UTC;
+        store.pause("a", true, 0).expect("paused");
+        assert_eq!(store.take_due(3600, &zone).expect("none"), []);
+        store.pause("a", false, 7200).expect("resumed");
+        // What was due while it was paused is past.
+        assert_eq!(store.take_due(7200, &zone).expect("none"), []);
+        assert_eq!(store.take_due(7260, &zone).expect("due").len(), 1);
+        let run = Run {
+            at: 7260,
+            outcome: Outcome::Skipped,
+        };
+        store.record("a", run.clone()).expect("recorded");
+        let mut renamed = automation;
+        renamed.name = "b".to_owned();
+        store.replace("a", renamed).expect("renamed");
+        assert_eq!(
+            store.history().expect("history").runs.get("b"),
+            Some(&vec![run])
+        );
+        assert!(store.pause("a", true, 0).is_err());
         let _ = fs::remove_dir_all(&root);
     }
 }

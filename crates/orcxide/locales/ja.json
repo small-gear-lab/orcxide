@@ -918,5 +918,21 @@
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{} のチャット一覧から外れ、そこには戻せません。エージェントの記録はこのコンピューターに残ります。",
   "Unread": "未読",
   "Search bots": "ボットを検索",
-  "No matches": "一致なし"
+  "No matches": "一致なし",
+  "Schedule": "スケジュール",
+  "Issue opened": "Issue 作成",
+  "Pull request opened": "PR 作成",
+  "Checks failed": "チェックに失敗しました",
+  "Webhook": "Webhook",
+  "Pause": "一時停止",
+  "Resume": "再開",
+  "there is an automation {} already": "オートメーション {} はすでにあります",
+  "there is no automation {}": "オートメーション {} はありません",
+  "Edit automation": "オートメーションの編集",
+  "This calls it from this computer. It is shown only now.": "このコンピューターから呼び出すコマンドです。表示されるのは今だけです。",
+  "Something on this computer calls it; what is sent along is not read.": "このコンピューター上のものが呼び出します。送られた内容は読みません。",
+  "Events of the repository of the bot’s project, asked with gh.": "ボットのプロジェクトのリポジトリのイベントを gh で調べます。",
+  "Also from people who cannot write to it": "書き込み権限のない人のものも対象",
+  "Choose a project in the bot’s settings: events are those of its repository.": "ボットの設定でプロジェクトを選んでください。イベントはそのリポジトリのものです。",
+  "The name of a webhook is letters, digits, - and _.": "Webhook の名前に使えるのは英数字と - と _ です。"
 }

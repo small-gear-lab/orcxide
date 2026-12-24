@@ -107,7 +107,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
           [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse]
   orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
   orcxide automation add NAME --on webhook --prompt TEXT   prints how to call it
-  orcxide automation list|remove NAME|run NAME|runs NAME
+  orcxide automation list|remove NAME|run NAME|runs NAME|pause NAME|resume NAME
                                    the daemon runs them on time, while it lives
   orcxide orchestration create TITLE [--spec TEXT] [--after ID,ID]
   orcxide orchestration dispatch ID [--agent claude|codex] [--cwd DIR]

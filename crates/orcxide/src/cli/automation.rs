@@ -72,7 +72,7 @@ fn listen() -> bool {
         let found = |name: &str| {
             let all = store().and_then(|store| store.automations()).ok()?;
             all.into_iter()
-                .find(|a| a.name == name && a.on == Some(Trigger::Webhook))
+                .find(|a| a.name == name && a.on == Some(Trigger::Webhook) && !a.paused)
         };
         webhook::serve(&listener, &|name| found(name)?.token, &mut |name| {
             let done = found(name)
@@ -112,15 +112,22 @@ fn run_events(store: &Store) -> Result<(), String> {
         let Some(trigger) = automation.on else {
             continue;
         };
+        // A bot's home is no repository: its events are those of the project it is bound to.
+        let repository = bots_of_user()
+            .and_then(|bots| bots.of_home(&automation.directory))
+            .and_then(|bot| bot.settings.project)
+            .unwrap_or_else(|| automation.directory.clone());
         // One repository that cannot be asked about does not stop the others.
-        let events = match github::ask(trigger, &automation.directory, automation.anyone) {
+        let events = match github::ask(trigger, &repository, automation.anyone) {
             Ok(events) => events,
             Err(error) => {
                 complain(&format!("{}: {error}", automation.name));
                 continue;
             }
         };
-        for event in store.take_new(&automation.name, events)? {
+        // What happens while it is paused is remembered, and not run later.
+        let new = store.take_new(&automation.name, events)?;
+        for event in new.into_iter().filter(|_| !automation.paused) {
             let mut told = automation.clone();
             told.prompt = format!("{}\n\n{}", told.prompt, event.url);
             run_now(store, &told)?;
@@ -174,6 +181,33 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
         .map_err(|_| "the terminal has no number".to_owned())
 }
 
+/// Change the automation `old` to what the options describe; what they cannot say stays.
+pub fn change(
+    store: &Store,
+    here: &Path,
+    old: &str,
+    name: &str,
+    options: &[&str],
+) -> Result<(), String> {
+    let was = store.automations()?.into_iter().find(|a| a.name == old);
+    let was = was.ok_or_else(|| format!("there is no automation {old:?}"))?;
+    let new = checked(here, name, options)?;
+    let token = if new.on == Some(Trigger::Webhook) {
+        was.token.clone().or_else(|| new.token.clone())
+    } else {
+        None
+    };
+    let new = Automation {
+        precheck: was.precheck.clone(),
+        grace_minutes: was.grace_minutes,
+        reuse: was.reuse,
+        paused: was.paused,
+        token,
+        ..new
+    };
+    store.replace(old, new)
+}
+
 pub fn run(
     here: &Path,
     words: &[String],
@@ -194,6 +228,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         precheck: None,
         grace_minutes: GRACE,
         reuse: false,
+        paused: false,
         since: Timestamp::now().as_second(),
         on: None,
         anyone: false,
@@ -225,7 +260,8 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
     Ok(automation)
 }
 
-pub fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
+/// The automation that the options describe, when it is one that can run.
+fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = described(here, name, options)?;
     if automation.on.is_none() {
         Schedule::parse(&automation.schedule)?;
@@ -251,6 +287,11 @@ pub fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(
         }
         automation.token = Some(webhook::token().map_err(|error| error.to_string())?);
     }
+    Ok(automation)
+}
+
+pub fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
+    let automation = checked(here, name, options)?;
     store.change(|all| {
         if all.iter().any(|a| a.name == automation.name) {
             return Err(format!("there is an automation {name:?} already"));
@@ -312,6 +353,9 @@ fn act(
                 all.retain(|a| a.name != name);
                 Ok(())
             })
+        }
+        ["pause" | "resume", name] => {
+            store.pause(name, words[0] == "pause", Timestamp::now().as_second())
         }
         ["run", name] => {
             let automation = find(name)?;

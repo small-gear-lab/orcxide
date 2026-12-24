@@ -919,5 +919,21 @@
   "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{} sohbetlerinden çıkarılır ve oraya geri getirilemez. Ajanın kaydı bu bilgisayarda kalır.",
   "Unread": "Okunmadı",
   "Search bots": "Bots’ta ara",
-  "No matches": "Eşleşme yok"
+  "No matches": "Eşleşme yok",
+  "Schedule": "Zamanlama",
+  "Issue opened": "Sorun açıldı",
+  "Pull request opened": "Pull request açıldı",
+  "Checks failed": "Kontroller başarısız oldu",
+  "Webhook": "Webhook",
+  "Pause": "Duraklat",
+  "Resume": "Devam ettir",
+  "there is an automation {} already": "{} adlı bir otomasyon zaten var",
+  "there is no automation {}": "{} adlı bir otomasyon yok",
+  "Edit automation": "Otomasyonu düzenle",
+  "This calls it from this computer. It is shown only now.": "Bu, onu bu bilgisayardan çağırır. Yalnızca şimdi gösterilir.",
+  "Something on this computer calls it; what is sent along is not read.": "Bu bilgisayardaki bir şey onu çağırır; birlikte gönderilen okunmaz.",
+  "Events of the repository of the bot’s project, asked with gh.": "Botun projesindeki deponun olayları, gh ile sorulur.",
+  "Also from people who cannot write to it": "Yazma izni olmayanlardan da",
+  "Choose a project in the bot’s settings: events are those of its repository.": "Botun ayarlarından bir proje seçin: olaylar onun deposununkilerdir.",
+  "The name of a webhook is letters, digits, - and _.": "Webhook adı harf, rakam, - ve _ içerir."
 }

@@ -692,8 +692,14 @@ and a cadence (hourly, daily, weekdays at 09:00 unless changed, weekly, custom c
 them; when they cannot be read, the bot is not deleted. `orcxide bot remove` leaves them, and they then run in its
 folder without the bot.
 
+A row is paused or resumed by its button and changed by clicking it; pausing keeps "run now" working, and what was due
+or happened meanwhile is not run later. The form starts one by schedule, by an issue, a pull request or failed checks
+of the repository of the bot's project (#327; a bot's home is no repository), or by a webhook on 127.0.0.1 whose command
+with its token is shown once, when it is made (D11). Orca has these made and changed by talking to the bot ("Edit in
+chat"), with many more events; orcxide has no tool for the bot to do that, so there is a form.
+
 Which automations are a bot's is still told by their directory, so those of a bot that works elsewhere are the same as
-any other. Missing: pause and resume, editing, events and webhooks chosen on the page, Look around, Tidy memory, waits,
+any other. Missing: making one from the chat, Orca's other events and their filters, Look around, Tidy memory, waits,
 and Orca's automation record that names the bot.
 
 ## The scrollbar and the search of the terminal (#337)

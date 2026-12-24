@@ -5025,3 +5025,45 @@ fn claude_bot() -> orcxide_core::BotSettings {
         notifications: orcxide_core::BotNotifications::default(),
     }
 }
+
+#[gpui_kit::test]
+fn an_automation_is_paused_changed_and_started_by_an_event(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-events", cx);
+    let automations = crate::automations::Store::new(root.join("config"));
+    view.update(cx, |workbench, _| {
+        workbench.set_automations(crate::automations::Store::new(root.join("config")));
+    });
+    press("bot-banner", cx);
+    press("new-automation", cx);
+    cx.simulate_input("hook");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_automation_prompt("Look", window, cx);
+        });
+    });
+    // Events of GitHub need the project of the bot.
+    press("start-1", cx);
+    press("create-automation", cx);
+    assert_eq!(automations.automations().expect("read"), []);
+    press("start-4", cx);
+    press("create-automation", cx);
+    let made = automations.automations().expect("read");
+    assert_eq!(made[0].on, Some(crate::github::Trigger::Webhook));
+    assert!(cx.debug_bounds("webhook-command").is_some());
+
+    press("pause-automation-0", cx);
+    assert!(automations.automations().expect("read")[0].paused);
+    press("pause-automation-0", cx);
+    assert!(!automations.automations().expect("read")[0].paused);
+
+    // Changed into a scheduled one with the same name.
+    press("automation-0", cx);
+    press("start-0", cx);
+    press("cadence-1", cx);
+    press("create-automation", cx);
+    let changed = automations.automations().expect("read");
+    assert_eq!(changed.len(), 1);
+    assert_eq!((changed[0].on, changed[0].token.as_ref()), (None, None));
+    assert_eq!(changed[0].schedule, "0 9 * * *");
+    let _ = std::fs::remove_dir_all(&root);
+}
