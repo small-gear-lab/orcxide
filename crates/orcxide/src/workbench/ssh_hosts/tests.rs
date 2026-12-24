@@ -1,0 +1,309 @@
+//! Hosts in a window without a display, with a stand-in for `ssh` that runs what it is sent on this machine.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use orcxide_terminal::SpawnOptions;
+
+use super::super::settings::SettingsFiles;
+use super::super::{Workbench, bind_keys};
+use crate::backend::Backend;
+use crate::config::{Config, FontConfig};
+
+/// Drops the options and the host, and runs the command as `sshd` does; a shell without one.
+const STAND_IN: &str = r#"#!/bin/sh
+while [ "$1" != "--" ]; do shift; done
+shift 2
+[ $# -eq 0 ] && exec sh
+exec sh -c "$1"
+"#;
+
+struct Fixture {
+    root: PathBuf,
+    user: PathBuf,
+    repository: PathBuf,
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
+fn git(directory: &Path, arguments: &[&str]) {
+    let done = Command::new("git")
+        .arg("-C")
+        .arg(directory)
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=none",
+        ])
+        .args(arguments)
+        .output()
+        .expect("git");
+    assert!(done.status.success(), "{arguments:?}");
+}
+
+impl Fixture {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let repository = root.join("far side/tool");
+        fs::create_dir_all(&repository).expect("directories");
+        fs::create_dir_all(root.join("bin")).expect("directories");
+        let ssh = root.join("bin/ssh");
+        fs::write(&ssh, STAND_IN).expect("write");
+        fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("mode");
+        git(&repository, &["init", "-q", "-b", "trunk"]);
+        fs::write(repository.join("read.me"), "one\n").expect("write");
+        git(&repository, &["add", "read.me"]);
+        git(&repository, &["commit", "-qm", "one"]);
+        let user = root.join("config.toml");
+        fs::write(&user, "# mine\nautosave = true\n").expect("write");
+        Self {
+            root,
+            user,
+            repository,
+        }
+    }
+
+    fn window<'a>(
+        &self,
+        cx: &'a mut TestAppContext,
+    ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::terminal_view::bind_keys(cx);
+            bind_keys(cx);
+        });
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some("/".into()),
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            Workbench::new(
+                options,
+                Backend::Local(None),
+                FontConfig::default(),
+                window,
+                cx,
+            )
+        });
+        let files = SettingsFiles {
+            user: self.user.clone(),
+            managed: self.root.join("managed.toml"),
+        };
+        let path = format!("{}:/usr/bin:/bin", self.root.join("bin").display());
+        view.update(cx, |this, _| {
+            this.set_settings_files(Some(files));
+            this.agent_path = Some(path.into());
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+
+    fn written(&self) -> String {
+        fs::read_to_string(&self.user).expect("settings")
+    }
+
+    fn config(&self) -> Config {
+        Config::load_from(Some(&self.user), &self.root.join("managed.toml")).expect("read")
+    }
+}
+
+fn wait_until(view: &Entity<Workbench>, cx: &VisualTestContext, done: impl Fn(&Workbench) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.executor().run_until_parked();
+        if cx.read_entity(view, |this, _| done(this)) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "it did not happen");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn open(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    ask: impl FnOnce(&mut Workbench, &mut gpui_kit::Window, &mut gpui_kit::Context<Workbench>),
+) {
+    cx.update(|window, cx| view.update(cx, |this, cx| ask(this, window, cx)));
+    cx.run_until_parked();
+}
+
+fn typed_and_entered(cx: &mut VisualTestContext, text: &str) {
+    cx.simulate_input(text);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_host_and_its_project_are_added_and_removed_in_the_window(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("added-host");
+    let (view, cx) = fixture.window(cx);
+
+    // What `ssh` would take for an option is not saved.
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    typed_and_entered(cx, "-oProxyCommand=x");
+    assert!(view.read_with(cx, |this, _| this.hosts.form.is_some()));
+    assert_eq!(fixture.written(), "# mine\nautosave = true\n");
+    cx.simulate_keystrokes("escape");
+    assert!(view.read_with(cx, |this, _| this.hosts.form.is_none()));
+
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    typed_and_entered(cx, "me@box:2222");
+    assert!(view.read_with(cx, |this, _| this.hosts.form.is_none()));
+    let hosts = fixture.config().ssh_hosts;
+    assert_eq!(hosts.len(), 1);
+    assert_eq!(hosts[0].label, "me@box:2222");
+    assert_eq!((hosts[0].host.as_str(), hosts[0].port), ("box", 2222));
+    assert!(fixture.written().starts_with("# mine\nautosave = true\n"));
+
+    // The same machine is not added twice.
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    typed_and_entered(cx, "me@BOX:2222");
+    assert_eq!(fixture.config().ssh_hosts.len(), 1);
+    cx.simulate_keystrokes("escape");
+
+    // A path that is no repository is refused.
+    let label = "me@box:2222";
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_project(label, window, cx);
+    });
+    typed_and_entered(cx, &fixture.root.join("bin").display().to_string());
+    wait_until(&view, cx, |this| {
+        matches!(
+            &this.hosts.form,
+            Some(super::HostForm::Project {
+                error: Some(_),
+                waiting: None,
+                ..
+            })
+        )
+    });
+    cx.simulate_keystrokes("escape");
+
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_project(label, window, cx);
+    });
+    typed_and_entered(cx, &fixture.repository.display().to_string());
+    wait_until(&view, cx, |this| this.hosts.form.is_none());
+    let remotes = fixture.config().remotes;
+    assert_eq!(remotes.len(), 1);
+    assert_eq!(remotes[0].repository, fixture.repository);
+    wait_until(&view, cx, |this| this.hosts.listed.len() == 1);
+    let listed = view.read_with(cx, |this, _| {
+        this.hosts.listed[0].1.clone().expect("listed")
+    });
+    assert_eq!(listed[0].1.as_deref(), Some("trunk"));
+
+    // A terminal on the host.
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        let path = remote.repository.display().to_string();
+        this.open_on_host(&remote, &path, window, cx);
+    });
+    let tabs = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.workspace().tabs.len());
+    assert_eq!(tabs(cx), 2);
+
+    // Removing asks, and names what goes.
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_removal(label, window, cx);
+    });
+    let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
+    for wanted in [
+        "Remove SSH target",
+        label,
+        &fixture.repository.display().to_string(),
+        "Terminals and agents that will be closed: 1",
+    ] {
+        assert!(asked.contains(wanted), "{wanted:?} in {asked}");
+    }
+    // Cancel is chosen at the start: a key pressed by habit removes nothing.
+    cx.simulate_keystrokes("enter");
+    assert_eq!(fixture.config().ssh_hosts.len(), 1);
+    assert_eq!(tabs(cx), 2);
+
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_removal(label, window, cx);
+    });
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(fixture.written(), "# mine\nautosave = true\n");
+    assert_eq!(tabs(cx), 1);
+    assert!(view.read_with(cx, |this, _| this.hosts.targets.is_empty()
+        && this.remotes.is_empty()));
+    assert!(fixture.repository.join("read.me").exists());
+}
+
+#[gpui_kit::test]
+fn a_renamed_host_keeps_its_projects_and_the_other_entries_stay(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("renamed-host");
+    fs::write(
+        &fixture.user,
+        "remotes = [{ host = \"a\", repository = \"/r\", forward = [3000] }]\n\n\
+         # the first\n[[ssh_hosts]]\nlabel = \"a\"\nhost = \"a.example\"\n\n\
+         [[ssh_hosts]]\nlabel = \"b\"\nhost = \"b.example\"\n",
+    )
+    .expect("write");
+    let (view, cx) = fixture.window(cx);
+    let config = fixture.config();
+    view.update(cx, |this, _| {
+        this.set_hosts(config.ssh_hosts, config.remotes);
+    });
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(Some("a"), window, cx);
+        let Some(super::HostForm::Host { fields, .. }) = &this.hosts.form else {
+            panic!("no form");
+        };
+        let label = fields[0].1.clone();
+        label.update(cx, |input, cx| input.set_value("A", window, cx));
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let config = fixture.config();
+    let labels: Vec<_> = config.ssh_hosts.iter().map(|h| h.label.as_str()).collect();
+    assert_eq!(labels, ["A", "b"]);
+    assert_eq!(config.remotes[0].host, "A");
+    assert_eq!(config.remotes[0].forward, [3000]);
+    assert!(fixture.written().contains("# the first"));
+
+    // Removing a project leaves the host.
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        this.ask_project_removal(remote, window, cx);
+    });
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let config = fixture.config();
+    assert_eq!((config.ssh_hosts.len(), config.remotes.len()), (2, 0));
+
+    // What the administrator sets is not written over.
+    fs::write(fixture.root.join("managed.toml"), "ssh_hosts = []\n").expect("write");
+    let before = fixture.written();
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_removal("b", window, cx);
+    });
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(fixture.written(), before);
+}

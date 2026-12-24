@@ -111,6 +111,9 @@ impl Workbench {
                 cx,
             ));
         }
+        if let Some((title, content)) = self.host_form_view(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some((title, content)) = self.question(cx) {
             return Some(modal(title, content, cx));
         }
@@ -215,6 +218,10 @@ impl Workbench {
                                 )),
                             )
                         }))
+                        .children(
+                            matches!(field.question, Question::Repository)
+                                .then(|| Self::add_ssh_host(cx)),
+                        )
                         .child(button("cancel", tr("Cancel"), false, cx).on_click(
                             cx.listener(|this, _, window, cx| this.close_field(window, cx)),
                         ))
@@ -223,6 +230,16 @@ impl Workbench {
                         )),
                 );
         Some((title, content.into_any_element()))
+    }
+
+    /// The way from adding a project to adding a host, under which projects can be on it.
+    fn add_ssh_host(cx: &Context<Self>) -> Stateful<Div> {
+        button("add-ssh-host", tr("Add SSH host"), false, cx)
+            .debug_selector(|| "add-ssh-host".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.close_field(window, cx);
+                this.ask_host(None, window, cx);
+            }))
     }
 
     /// Which agent starts in the workspace that is made, if any.

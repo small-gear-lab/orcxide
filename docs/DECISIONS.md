@@ -604,3 +604,13 @@ change ignores `modifiers` until there is a keymap; the compositor sends both on
 - **To do:** drop the copy when a release of `gpui-kit` brings a platform layer without the unwrap. An update of
   `gpui-kit` that asks for another version of the crate leaves the patch unused, which Cargo warns about: check then.
 
+
+## SSH hosts added in the window (#319)
+
+A host is an `[[ssh_hosts]]` table of the settings with Orca's fields of a manual target (label, host, port, username,
+identity file, jump host, proxy command); `host` of a `[[remotes]]` table may name it by its label, or be what `ssh`
+takes, as before. The window writes only these two lists into the file of the user and leaves the rest as it was; it
+writes neither when an administrator sets them. A host, a user and a jump host take only the characters that such
+names have, as `ssh` hands some of them to a shell. `~/.ssh/config` is only read. Removing a host asks first, takes its
+repositories off the list and closes its terminals; nothing on the host is touched. Not of Orca: testing a connection,
+passphrase prompts, connection reuse, reconnecting at launch.

@@ -292,6 +292,7 @@ mod tests {
                 environment: Vec::new(),
                 mcp_servers: Vec::new(),
                 prompt: None,
+                host: None,
             }],
             // Stands in for this program, which the wrapper calls when the agent ends.
             program: "true".to_owned(),

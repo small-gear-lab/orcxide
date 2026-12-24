@@ -1435,7 +1435,7 @@ fn completions(typed: &str, home: Option<&Path>) -> Vec<String> {
 }
 
 /// A button of the size of a line.
-fn small(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
+pub(super) fn small(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
     div()
         .id(id)
         .size_5()

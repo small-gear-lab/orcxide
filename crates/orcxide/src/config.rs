@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
+use crate::ssh_target::SshTarget;
 use orcxide_core::{AGENTS, Permissions};
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +33,8 @@ pub struct Config {
     pub theme: ThemeChoice,
     pub language: Language,
     pub network: NetworkConfig,
+    /// The SSH hosts that were added, by the name `host` of a remote repository says.
+    pub ssh_hosts: Vec<SshTarget>,
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
@@ -401,6 +404,15 @@ impl Config {
             .mcp_servers
             .iter()
             .try_for_each(McpServer::check)?;
+        for (at, host) in config.ssh_hosts.iter().enumerate() {
+            let twice = config.ssh_hosts[..at].iter().any(|h| h.label == host.label);
+            let why = match host.check() {
+                Err((_, why)) => why,
+                Ok(()) if twice => tr("That SSH host is already in orcxide.").to_owned(),
+                Ok(()) => continue,
+            };
+            return Err(format!("ssh_hosts {:?}: {why}", host.label));
+        }
         config.remotes.iter().try_for_each(Remote::check)?;
         crate::workbench::check_keys(&config.keybindings)?;
         let accounts = &config.agents.accounts;

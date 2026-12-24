@@ -1,6 +1,7 @@
 //! Repositories on hosts that are reached with `ssh`: their worktrees, shells in them, and forwarded ports.
 
 use crate::i18n::trf;
+use crate::ssh_target::SshTarget;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -16,6 +17,69 @@ pub struct Remote {
     /// Ports of the host that are reached on this machine while a shell is open.
     #[serde(default)]
     pub forward: Vec<u16>,
+}
+
+/// How `ssh` is told to reach the host of a remote repository.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reach {
+    pub options: Vec<String>,
+    pub sshfs_options: Vec<String>,
+    /// What comes after the `--`.
+    pub destination: String,
+}
+
+impl Reach {
+    /// The host that was added under the name `name`, or else `name` as `ssh` takes it.
+    #[must_use]
+    pub fn of(name: &str, targets: &[SshTarget]) -> Self {
+        targets.iter().find(|t| t.label == name).map_or_else(
+            || Self {
+                destination: name.to_owned(),
+                ..Self::default()
+            },
+            |target| Self {
+                options: target.ssh_options(),
+                sshfs_options: target.sshfs_options(),
+                destination: target.host.clone(),
+            },
+        )
+    }
+
+    /// The arguments of `ssh` that end in the command `command` of the host.
+    fn arguments(&self, mut before: Vec<String>, command: String) -> Vec<String> {
+        before.extend(self.options.iter().cloned());
+        before.extend(["--".to_owned(), self.destination.clone(), command]);
+        before
+    }
+
+    /// Run `command` on the host without asking the user anything, and give what it printed.
+    ///
+    /// # Errors
+    ///
+    /// When `ssh` or the command fails, with what was said on standard error.
+    pub fn run(&self, ssh: &Path, command: &str) -> Result<Vec<u8>, String> {
+        let asked = self.arguments(
+            ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+                .map(str::to_owned)
+                .into(),
+            command.to_owned(),
+        );
+        let done = Command::new(ssh)
+            .args(asked)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| format!("ssh: {error}"))?;
+        if !done.status.success() {
+            let said = String::from_utf8_lossy(&done.stderr);
+            return Err(format!("{}: {}", self.destination, clean(said.trim())));
+        }
+        Ok(done.stdout)
+    }
+}
+
+/// What a host says is shown as text, without what would steer the terminal.
+pub fn clean(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect()
 }
 
 impl Remote {
@@ -45,7 +109,7 @@ impl Remote {
 
     /// The arguments of `ssh` for a shell in the repository, with its ports forwarded.
     #[must_use]
-    pub fn shell(&self) -> Vec<String> {
+    pub fn shell(&self, reach: &Reach) -> Vec<String> {
         let mut arguments = vec!["-t".to_owned()];
         for port in &self.forward {
             arguments.extend(["-L".to_owned(), format!("{port}:localhost:{port}")]);
@@ -54,13 +118,12 @@ impl Remote {
             "cd {} && exec \"${{SHELL:-/bin/sh}}\" -l",
             quoted(&self.repository.to_string_lossy())
         );
-        arguments.extend(["--".to_owned(), self.host.clone(), command]);
-        arguments
+        reach.arguments(arguments, command)
     }
 
     /// The arguments of `ssh` to run the agent `program` of the host in the repository.
     #[must_use]
-    pub fn agent(&self, program: &str, arguments: &[String]) -> Vec<String> {
+    pub fn agent(&self, reach: &Reach, program: &str, arguments: &[String]) -> Vec<String> {
         let command = format!(
             "cd {} && exec \"${{SHELL:-/bin/sh}}\" -lc {}",
             quoted(&self.repository.to_string_lossy()),
@@ -73,7 +136,7 @@ impl Remote {
                     })
             )
         );
-        ["-t", "--", &self.host, &command].map(str::to_owned).into()
+        reach.arguments(vec!["-t".to_owned()], command)
     }
 
     /// Where the repository is put on this machine, under `root`.
@@ -88,7 +151,7 @@ impl Remote {
     /// # Errors
     ///
     /// When the directory cannot be made, is not empty, or `sshfs` fails.
-    pub fn mount(&self, sshfs: &Path, root: &Path) -> Result<PathBuf, String> {
+    pub fn mount(&self, reach: &Reach, sshfs: &Path, root: &Path) -> Result<PathBuf, String> {
         let point = self.mount_point(root);
         let failed = |error: std::io::Error| format!("{}: {error}", point.display());
         std::fs::create_dir_all(&point).map_err(failed)?;
@@ -104,7 +167,12 @@ impl Remote {
                 "-o",
                 "reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,idmap=user",
             ])
-            .arg(format!("{}:{}", self.host, self.repository.display()))
+            .args(&reach.sshfs_options)
+            .arg(format!(
+                "{}:{}",
+                reach.destination,
+                self.repository.display()
+            ))
             .arg(&point)
             .status()
             .map_err(|error| format!("sshfs: {error}"))?;
@@ -119,25 +187,18 @@ impl Remote {
     /// # Errors
     ///
     /// When `ssh` or `git` there fails.
-    pub fn worktrees(&self, ssh: &Path) -> Result<Vec<(String, Option<String>)>, String> {
+    pub fn worktrees(
+        &self,
+        reach: &Reach,
+        ssh: &Path,
+    ) -> Result<Vec<(String, Option<String>)>, String> {
         let command = format!(
             "git -C {} worktree list --porcelain",
             quoted(&self.repository.to_string_lossy())
         );
-        let done = Command::new(ssh)
-            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--"])
-            .args([&self.host, &command])
-            .stdin(Stdio::null())
-            .output()
-            .map_err(|error| format!("ssh: {error}"))?;
-        // What a host says is shown as text, without what would steer the terminal.
-        let clean = |text: &str| text.chars().filter(|c| !c.is_control()).collect::<String>();
-        if !done.status.success() {
-            let said = String::from_utf8_lossy(&done.stderr);
-            return Err(format!("{}: {}", self.host, clean(said.trim())));
-        }
+        let said = reach.run(ssh, &command)?;
         let mut found: Vec<(String, Option<String>)> = Vec::new();
-        for line in String::from_utf8_lossy(&done.stdout).lines() {
+        for line in String::from_utf8_lossy(&said).lines() {
             if let Some(path) = line.strip_prefix("worktree ") {
                 found.push((clean(path), None));
             } else if let (Some(branch), Some(last)) =
@@ -151,7 +212,7 @@ impl Remote {
 }
 
 /// `text` as one word of a POSIX shell.
-fn quoted(text: &str) -> String {
+pub fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
@@ -191,13 +252,14 @@ mod tests {
             forward: vec![3000],
         };
         assert_eq!(remote.check(), Ok(()));
-        let found = remote.worktrees(&ssh).expect("worktrees");
+        let reach = Reach::of("box", &[]);
+        let found = remote.worktrees(&reach, &ssh).expect("worktrees");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].1.as_deref(), Some("trunk"));
-        let shell = remote.shell();
+        let shell = remote.shell(&reach);
         assert_eq!(shell[..5], ["-t", "-L", "3000:localhost:3000", "--", "box"]);
         assert!(shell[5].starts_with("cd '"), "{}", shell[5]);
-        let agent = remote.agent("claude", &[]);
+        let agent = remote.agent(&reach, "claude", &[]);
         assert_eq!(agent[..3], ["-t", "--", "box"]);
         assert!(agent[3].ends_with("-lc 'exec claude'"), "{}", agent[3]);
         // A mount that leaves what was asked of it where the files would be.
@@ -208,11 +270,32 @@ mod tests {
         )
         .expect("write");
         fs::set_permissions(&sshfs, fs::Permissions::from_mode(0o755)).expect("mode");
-        let point = remote.mount(&sshfs, &root.join("mounts")).expect("mounted");
+        let point = remote
+            .mount(&reach, &sshfs, &root.join("mounts"))
+            .expect("mounted");
         assert!(point.ends_with("box/a 'quoted' $(repo)"), "{point:?}");
         let asked = fs::read_to_string(point.join("asked")).expect("asked");
         assert_eq!(asked.trim(), format!("box:{}", repository.display()));
-        assert!(remote.mount(&sshfs, &root.join("mounts")).is_err());
+        assert!(remote.mount(&reach, &sshfs, &root.join("mounts")).is_err());
+        let added = SshTarget {
+            label: "box".to_owned(),
+            host: "10.0.0.1".to_owned(),
+            port: 2222,
+            ..SshTarget::default()
+        };
+        let shell = remote.shell(&Reach::of("box", &[added]));
+        assert_eq!(
+            shell[..7],
+            [
+                "-t",
+                "-L",
+                "3000:localhost:3000",
+                "-p",
+                "2222",
+                "--",
+                "10.0.0.1"
+            ]
+        );
         for host in ["", "-oProxyCommand=x", "a\nb"] {
             let bad = Remote {
                 host: host.to_owned(),

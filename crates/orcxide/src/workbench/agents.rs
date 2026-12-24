@@ -1,6 +1,7 @@
 //! Starting an agent in a tab.
 
 use crate::i18n::{tr, trf};
+use crate::remotes::Reach;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
@@ -11,7 +12,7 @@ use orcxide_core::{
     AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
 };
 
-use super::hosts::{hooks, kept_up};
+use super::hosts::{hooks, on_host};
 use super::{Workbench, presence};
 use crate::config::AgentsConfig;
 use crate::launch::{Launch, launches_of, terminal_command};
@@ -76,6 +77,7 @@ impl Workbench {
             environment: Vec::new(),
             mcp_servers: Vec::new(),
             prompt: None,
+            host: None,
         };
         let updates = AGENTS.iter().filter_map(|agent| {
             let program = agent.installed(&search)?;
@@ -98,10 +100,23 @@ impl Workbench {
                 vec!["-c".to_owned(), command.to_owned()],
             ))
         });
-        let hosts = self.ssh_home.iter().flat_map(|home| ssh_hosts(home));
+        // The hosts of `~/.ssh/config`, and those that were added.
+        let added = self.hosts.targets.iter().map(|target| target.label.clone());
+        let configured = self.ssh_home.iter().flat_map(|home| ssh_hosts(home));
+        let configured =
+            configured.filter(|host| self.hosts.targets.iter().all(|t| &t.label != host));
         let ssh = find_command("ssh", &search);
-        let terminals = hosts
-            .filter_map(|host| Some(kept_up(format!("SSH: {host}"), ssh.as_ref()?, vec![host])));
+        let terminals = added.chain(configured).filter_map(|host| {
+            let reach = Reach::of(&host, &self.hosts.targets);
+            let mut arguments = reach.options;
+            arguments.extend(["--".to_owned(), reach.destination]);
+            Some(on_host(
+                &host,
+                format!("SSH: {host}"),
+                ssh.as_ref()?,
+                arguments,
+            ))
+        });
         let repositories = self.remotes.iter().filter_map(|remote| {
             let forwarded = if remote.forward.is_empty() {
                 String::new()
@@ -113,18 +128,20 @@ impl Workbench {
                 remote.host,
                 remote.repository.display()
             );
-            Some(kept_up(name, ssh.as_ref()?, remote.shell()))
+            let shell = remote.shell(&Reach::of(&remote.host, &self.hosts.targets));
+            Some(on_host(&remote.host, name, ssh.as_ref()?, shell))
         });
         let agents = self.remotes.iter().flat_map(|remote| {
             let ssh = ssh.clone();
+            let reach = Reach::of(&remote.host, &self.hosts.targets);
             ["claude", "codex"].into_iter().filter_map(move |program| {
                 let name = format!(
                     "SSH: {program} on {}:{}",
                     remote.host,
                     remote.repository.display()
                 );
-                let arguments = remote.agent(program, &hooks(program));
-                Some(kept_up(name, ssh.as_ref()?, arguments))
+                let arguments = remote.agent(&reach, program, &hooks(program));
+                Some(on_host(&remote.host, name, ssh.as_ref()?, arguments))
             })
         });
         let chores = updates.chain(installs).chain(terminals);
@@ -268,6 +285,9 @@ impl Workbench {
         }
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
+        if let Some(tab) = self.tab_mut() {
+            tab.host = launch.host;
+        }
         // What is not on its command line is entered once it takes input.
         if let Some(prompt) = &launch.prompt
             && !prompt_is_argument(launch.id, prompt)

@@ -171,6 +171,7 @@ const VALUES: &[&str] = &[
     "keybindings",
     "network.proxy",
     "network.no_proxy",
+    "ssh_hosts",
     "remotes",
     "agents.permissions",
     "agents.hibernate_after_minutes",
@@ -223,7 +224,7 @@ pub(super) struct Settings {
 }
 
 /// Whether the file of an administrator fixes `key`.
-fn managed(file: &Path, key: &str) -> bool {
+pub(super) fn managed(file: &Path, key: &str) -> bool {
     let Ok(table) = fs::read_to_string(file)
         .unwrap_or_default()
         .parse::<toml::Table>()
@@ -238,15 +239,30 @@ fn managed(file: &Path, key: &str) -> bool {
         .is_some()
 }
 
-/// Set `key` in the file, or take it out, and leave the rest, comments too, as it was. A file that would not be
-/// read afterwards is not written.
-fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
+/// The file as it is, to be changed; empty when there is none.
+pub(super) fn read_document(file: &Path) -> Result<DocumentMut, String> {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => return Err(error.to_string()),
     };
-    let mut document: DocumentMut = text.parse().map_err(|error| format!("{error}"))?;
+    text.parse().map_err(|error| format!("{error}"))
+}
+
+/// Write the file, unless it would not be read afterwards.
+pub(super) fn save_document(file: &Path, document: &DocumentMut) -> Result<(), String> {
+    let written = document.to_string();
+    Config::parse(&written)?;
+    if let Some(directory) = file.parent() {
+        fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    }
+    fs::write(file, written).map_err(|error| error.to_string())
+}
+
+/// Set `key` in the file, or take it out, and leave the rest, comments too, as it was. A file that would not be
+/// read afterwards is not written.
+fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
+    let mut document = read_document(file)?;
     let (table, key) = match key.split_once('.') {
         Some((table, key)) => {
             let found = document
@@ -276,12 +292,7 @@ fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), St
             table.insert(key, value(new));
         }
     }
-    let written = document.to_string();
-    Config::parse(&written)?;
-    if let Some(directory) = file.parent() {
-        fs::create_dir_all(directory).map_err(|error| error.to_string())?;
-    }
-    fs::write(file, written).map_err(|error| error.to_string())
+    save_document(file, &document)
 }
 
 /// Give the window the colors of the choice.

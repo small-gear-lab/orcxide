@@ -69,6 +69,7 @@ mod side;
 mod sidebar;
 mod sidebar_menu;
 mod skills;
+mod ssh_hosts;
 mod tabs;
 mod tasks;
 #[cfg(test)]
@@ -143,6 +144,8 @@ struct Tab {
     name: Option<String>,
     /// What the user called it, shown before any other name.
     custom_title: Option<String>,
+    /// The SSH host its terminal is on, so that removing the host closes it.
+    host: Option<String>,
     layout: Node,
     /// The pane that has, or had last, the focus.
     active: Id,
@@ -257,8 +260,7 @@ pub struct Workbench {
     /// Where `.ssh/config` is looked for.
     ssh_home: Option<PathBuf>,
     remotes: Vec<crate::remotes::Remote>,
-    /// What the hosts told of their worktrees, in the order of `remotes`.
-    hosts: hosts::Listed,
+    hosts: hosts::Hosts,
     explorer: explorer::Explorer,
     explorer_focus: FocusHandle,
     /// How what is deleted in the explorer goes to the trash.
@@ -360,7 +362,7 @@ impl Workbench {
             side_by_side: false,
             vim: None,
             remotes: Vec::new(),
-            hosts: Vec::new(),
+            hosts: hosts::Hosts::default(),
             ssh_home: std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .filter(|_| !cfg!(test)),
@@ -629,6 +631,7 @@ impl Workbench {
             id: self.next_id(),
             name: saved.title.clone(),
             custom_title: saved.custom_title.clone(),
+            host: saved.host.clone(),
             status_file: saved.status_file.clone(),
             status: saved.status_file.as_deref().and_then(Status::read),
             unread: false,
@@ -664,6 +667,7 @@ impl Workbench {
                         Some(SavedTab {
                             title: tab.name.clone(),
                             custom_title: tab.custom_title.clone(),
+                            host: tab.host.clone(),
                             status_file: tab.status_file.clone(),
                             agent: tab.agent.clone(),
                             pane_status: tab
@@ -708,6 +712,7 @@ impl Workbench {
             idle_since: None,
             name: None,
             custom_title: None,
+            host: None,
             layout: Node::Pane(pane),
             active: pane,
             zoomed: false,
@@ -741,7 +746,12 @@ impl Workbench {
         self.formatters = formatters;
     }
 
-    pub fn set_remotes(&mut self, remotes: Vec<crate::remotes::Remote>) {
+    pub fn set_hosts(
+        &mut self,
+        targets: Vec<crate::ssh_target::SshTarget>,
+        remotes: Vec<crate::remotes::Remote>,
+    ) {
+        self.hosts.targets = targets;
         self.remotes = remotes;
     }
 
@@ -808,7 +818,10 @@ impl Workbench {
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
         // What is asked keeps the keys until it is answered.
-        if self.focus_confirmation(window, cx) || self.focus_review(window, cx) {
+        if self.focus_confirmation(window, cx)
+            || self.focus_review(window, cx)
+            || self.focus_host_form(window, cx)
+        {
         } else if let Some(chat) = self
             .chat
             .as_ref()

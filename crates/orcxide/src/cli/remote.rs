@@ -9,6 +9,7 @@ use serde_json::json;
 use super::usage;
 use crate::backend::Change;
 use crate::config::Config;
+use crate::remotes::Reach;
 
 /// A program of this machine, by its name.
 fn installed(name: &str) -> Result<PathBuf, String> {
@@ -25,7 +26,11 @@ fn mounts() -> Result<PathBuf, String> {
 }
 
 pub fn run(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {
-    let remotes = Config::load()?.remotes;
+    let Config {
+        remotes,
+        ssh_hosts: targets,
+        ..
+    } = Config::load()?;
     let said = |error: std::io::Error| error.to_string();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     match words[..] {
@@ -49,7 +54,8 @@ pub fn run(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), 
                 return Err(format!("there is no remote on {host} in the configuration"));
             }
             for remote in of_host {
-                for (path, branch) in remote.worktrees(&ssh)? {
+                let reach = Reach::of(&remote.host, &targets);
+                for (path, branch) in remote.worktrees(&reach, &ssh)? {
                     writeln!(out, "{path}\t{}", branch.unwrap_or_default()).map_err(said)?;
                 }
             }
@@ -64,7 +70,8 @@ pub fn run(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), 
             let root = mounts()?;
             for remote in of_host {
                 let point = if act == "mount" {
-                    let point = remote.mount(&installed("sshfs")?, &root)?;
+                    let reach = Reach::of(&remote.host, &targets);
+                    let point = remote.mount(&reach, &installed("sshfs")?, &root)?;
                     repositories.change(Change::Add(point.clone()))?;
                     point
                 } else {

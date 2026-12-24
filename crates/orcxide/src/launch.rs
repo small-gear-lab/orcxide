@@ -34,6 +34,8 @@ pub struct Launch {
     pub mcp_servers: Vec<McpServer>,
     /// What the agent is asked first.
     pub prompt: Option<String>,
+    /// The SSH host it runs on.
+    pub host: Option<String>,
 }
 
 /// The installed agents and the commands of the user.
@@ -59,6 +61,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             environment,
             mcp_servers: agents.mcp_servers.clone(),
             prompt: None,
+            host: None,
         })
     });
     let custom = agents.custom.iter().filter_map(|custom| {
@@ -73,6 +76,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             environment: Vec::new(),
             mcp_servers: Vec::new(),
             prompt: None,
+            host: None,
         })
     });
     let mut launches: Vec<Launch> = known.collect();

@@ -23,6 +23,9 @@ pub struct SavedTab {
     /// What the user called the tab.
     #[serde(default)]
     pub custom_title: Option<String>,
+    /// The SSH host its terminal is on.
+    #[serde(default)]
+    pub host: Option<String>,
     /// Where the agent of the tab reports.
     #[serde(default)]
     pub status_file: Option<PathBuf>,

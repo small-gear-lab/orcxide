@@ -1,25 +1,37 @@
 //! What is on SSH hosts: the worktrees of the repositories there, and the agents and shells started there.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use orcxide_core::find_command;
 
 use super::Workbench;
+use super::ssh_hosts::HostForm;
 use crate::i18n::tr;
 use crate::launch::Launch;
-use crate::remotes::Remote;
+use crate::remotes::{Reach, Remote};
+use crate::ssh_target::SshTarget;
 use crate::status::{claude_hooks, codex_hooks};
 
 /// Runs `ssh`, and offers to run it again when the connection is lost, which `ssh` tells with 255.
 const RECONNECT: &str = r#"ssh=$1; shift; while :; do "$ssh" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$@"; code=$?; [ $code -eq 255 ] || exit $code; printf '\nThe connection was lost. Press Enter to connect again, or Ctrl+D to stop. '; read -r _ || exit $code; done"#;
 
 /// The worktrees of each remote repository, or why they are not known.
-pub(super) type Listed = Vec<Result<Vec<(String, Option<String>)>, String>>;
+pub(super) type Listed = Vec<(Remote, Result<Vec<(String, Option<String>)>, String>)>;
+
+/// What the window knows of SSH hosts.
+#[derive(Default)]
+pub(super) struct Hosts {
+    /// The SSH hosts that were added.
+    pub(super) targets: Vec<SshTarget>,
+    /// What they told of their worktrees.
+    pub(super) listed: Listed,
+    pub(super) form: Option<HostForm>,
+}
 
 /// The `ssh` of `arguments`, kept up in one terminal.
-pub(super) fn kept_up(name: String, ssh: &std::path::Path, arguments: Vec<String>) -> Launch {
+pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launch {
     let mut all = vec![
         "-c".to_owned(),
         RECONNECT.to_owned(),
@@ -37,6 +49,15 @@ pub(super) fn kept_up(name: String, ssh: &std::path::Path, arguments: Vec<String
         environment: Vec::new(),
         mcp_servers: Vec::new(),
         prompt: None,
+        host: None,
+    }
+}
+
+/// [`kept_up`] for the terminal of a host that was added, or of a remote repository.
+pub(super) fn on_host(host: &str, name: String, ssh: &Path, arguments: Vec<String>) -> Launch {
+    Launch {
+        host: Some(host.to_owned()),
+        ..kept_up(name, ssh, arguments)
     }
 }
 
@@ -58,7 +79,7 @@ pub(super) fn hooks(program: &str) -> Vec<String> {
 }
 
 impl Workbench {
-    fn ssh(&self) -> Option<PathBuf> {
+    pub(super) fn ssh(&self) -> Option<PathBuf> {
         let search = self
             .agent_path
             .clone()
@@ -72,17 +93,24 @@ impl Workbench {
         let Some(ssh) = self.ssh().filter(|_| !self.remotes.is_empty()) else {
             return;
         };
-        let remotes = self.remotes.clone();
+        let remotes: Vec<(Remote, Reach)> = self
+            .remotes
+            .iter()
+            .map(|remote| (remote.clone(), Reach::of(&remote.host, &self.hosts.targets)))
+            .collect();
         let asked = cx.background_spawn(async move {
             remotes
-                .iter()
-                .map(|remote| remote.worktrees(&ssh))
+                .into_iter()
+                .map(|(remote, reach)| {
+                    let listed = remote.worktrees(&reach, &ssh);
+                    (remote, listed)
+                })
                 .collect()
         });
         cx.spawn_in(window, async move |this, cx| {
             let listed: Listed = asked.await;
             let _ = this.update(cx, |this, cx| {
-                this.hosts = listed;
+                this.hosts.listed = listed;
                 cx.notify();
             });
         })
@@ -90,7 +118,7 @@ impl Workbench {
     }
 
     /// A shell in the worktree `path` of a remote repository.
-    fn open_on_host(
+    pub(super) fn open_on_host(
         &mut self,
         remote: &Remote,
         path: &str,
@@ -105,24 +133,28 @@ impl Workbench {
             ..remote.clone()
         };
         let name = format!("{}:{path}", remote.host);
-        self.start_agent(kept_up(name, &ssh, there.shell()), window, cx);
+        let reach = Reach::of(&remote.host, &self.hosts.targets);
+        let launch = on_host(&remote.host, name, &ssh, there.shell(&reach));
+        self.start_agent(launch, window, cx);
     }
 
-    /// The repositories on hosts with their worktrees, under the projects of the sidebar.
+    /// The hosts that were added, and the repositories on hosts with their worktrees, under the projects of the
+    /// sidebar.
     pub(super) fn host_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        if self.hosts.targets.is_empty() && self.remotes.is_empty() {
+            return Vec::new();
+        }
         let muted = cx.theme().muted_foreground;
-        let mut rows = Vec::new();
+        let mut rows = vec![Self::hosts_heading(cx)];
+        rows.extend(
+            self.hosts
+                .targets
+                .iter()
+                .enumerate()
+                .map(|(number, target)| Self::host_row(number, target, cx)),
+        );
         for (number, remote) in self.remotes.iter().enumerate() {
-            let name = remote.repository.file_name().unwrap_or_default();
-            rows.push(
-                div()
-                    .px_3()
-                    .pt_2()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .truncate()
-                    .child(format!("{} · {}", name.to_string_lossy(), remote.host))
-                    .into_any_element(),
-            );
+            rows.push(Self::host_project_row(number, remote, cx));
             let note = |text: SharedString| {
                 div()
                     .px_4()
@@ -131,7 +163,8 @@ impl Workbench {
                     .child(text)
                     .into_any_element()
             };
-            match self.hosts.get(number) {
+            let listed = self.hosts.listed.iter().find(|(asked, _)| asked == remote);
+            match listed.map(|(_, listed)| listed) {
                 None => rows.push(note(tr("Working…").into())),
                 Some(Err(error)) => rows.push(note(error.clone().into())),
                 Some(Ok(worktrees)) => {
@@ -141,6 +174,7 @@ impl Workbench {
                         rows.push(
                             div()
                                 .id(("host-worktree", number * 1000 + place))
+                                .debug_selector(move || format!("host-worktree-{number}-{place}"))
                                 .mx_2()
                                 .px_2()
                                 .py_1()

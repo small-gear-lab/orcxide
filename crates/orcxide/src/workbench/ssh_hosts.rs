@@ -1,0 +1,793 @@
+// The form of a host, its operations and the wording follow Orca (https://github.com/stablyai/orca), commit
+// 5958ef38f8c1:
+//   src/renderer/src/components/settings/ssh/targets/SshTargetForm.tsx
+//   src/renderer/src/components/settings/ssh/targets/SshTargetDestructiveActions.tsx
+//   src/renderer/src/components/ssh-host-form/SshHostAdvancedFields.tsx
+//   src/renderer/src/components/sidebar/host-admission/ssh/AddRemoteHostSshConfigPicker.tsx
+//   src/renderer/src/components/sidebar/project-admission/dialog/AddRepoRemoteStep.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Adding, changing and removing SSH hosts and the repositories on them, in the window.
+//!
+//! They are written into the configuration of the user, and the rest of the file is left as it is. Nothing is
+//! written on a host, and `~/.ssh/config` is only read.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
+use gpui_kit::*;
+use orcxide_core::ssh_hosts;
+use serde::Serialize;
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
+
+use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line, listed};
+use super::dialog::button;
+use super::settings::{managed, read_document, save_document};
+use super::sidebar::small;
+use crate::config::Config;
+use crate::i18n::{tr, trf};
+use crate::remotes::{Reach, Remote, quoted};
+use crate::ssh_target::{Draft, Part, SshTarget};
+
+const HOSTS: &str = "ssh_hosts";
+const PROJECTS: &str = "remotes";
+
+/// What is typed into the dialog that is open.
+pub(super) enum HostForm {
+    Host {
+        /// The label of the host that is changed; a new one without.
+        editing: Option<String>,
+        fields: Vec<(Part, Entity<InputState>, Subscription)>,
+        /// The names of `~/.ssh/config`, to fill the form with.
+        configured: Vec<String>,
+        error: Option<String>,
+    },
+    Project {
+        host: String,
+        path: Entity<InputState>,
+        /// Set while the host is asked about the path.
+        waiting: Option<u64>,
+        error: Option<String>,
+        _events: Subscription,
+    },
+}
+
+/// The name of a field, and what stands in it while it is empty.
+fn words(part: Part) -> (&'static str, &'static str) {
+    match part {
+        Part::Label => (tr("Label"), tr("My server")),
+        Part::Host => (
+            tr("Host or alias *"),
+            tr("server, deploy@server:2222, ssh://server"),
+        ),
+        Part::Username => (tr("Username"), tr("deploy")),
+        Part::Port => (tr("Port"), "22"),
+        Part::IdentityFile => (
+            tr("Identity file"),
+            tr("~/.ssh/id_ed25519 (leave empty for SSH agent)"),
+        ),
+        Part::JumpHost => (tr("Jump Host"), tr("bastion.example.com")),
+        Part::ProxyCommand => (
+            tr("Proxy Command"),
+            tr("e.g. cloudflared access ssh --hostname %h"),
+        ),
+    }
+}
+
+const fn value_of(draft: &mut Draft, part: Part) -> &mut String {
+    match part {
+        Part::Label => &mut draft.label,
+        Part::Host => &mut draft.host,
+        Part::Port => &mut draft.port,
+        Part::Username => &mut draft.username,
+        Part::IdentityFile => &mut draft.identity_file,
+        Part::JumpHost => &mut draft.jump_host,
+        Part::ProxyCommand => &mut draft.proxy_command,
+    }
+}
+
+/// The list `key` of the file, made when it is not there.
+fn tables<'a>(document: &'a mut DocumentMut, key: &str) -> Result<&'a mut ArrayOfTables, String> {
+    let item = document
+        .as_table_mut()
+        .entry(key)
+        .or_insert_with(|| Item::ArrayOfTables(ArrayOfTables::new()));
+    // Written in one line, it is turned into tables.
+    if item.is_array() {
+        match std::mem::take(item).into_array_of_tables() {
+            Ok(tables) => *item = Item::ArrayOfTables(tables),
+            Err(other) => *item = other,
+        }
+    }
+    item.as_array_of_tables_mut()
+        .ok_or_else(|| trf("{} is not a list", &[key]))
+}
+
+fn table_of(value: &impl Serialize) -> Result<Table, String> {
+    let text = toml::to_string(value).map_err(|error| error.to_string())?;
+    let document: DocumentMut = text.parse().map_err(|error| format!("{error}"))?;
+    Ok(document.as_table().clone())
+}
+
+fn text<'a>(table: &'a Table, key: &str) -> Option<&'a str> {
+    table.get(key).and_then(Item::as_str)
+}
+
+fn is_project(table: &Table, remote: &Remote) -> bool {
+    text(table, "host") == Some(remote.host.as_str())
+        && text(table, "repository").map(Path::new) == Some(&remote.repository)
+}
+
+/// Take the entries out of the list `key` that `gone` says.
+fn drop_entries(
+    document: &mut DocumentMut,
+    key: &str,
+    gone: impl Fn(&Table) -> bool,
+) -> Result<(), String> {
+    let list = tables(document, key)?;
+    list.retain(|table| !gone(table));
+    if list.is_empty() {
+        document.remove(key);
+    }
+    Ok(())
+}
+
+/// Put `target` into the file, in place of the one labelled `editing`, whose repositories follow a new label.
+fn put_host(
+    document: &mut DocumentMut,
+    editing: Option<&str>,
+    target: &SshTarget,
+) -> Result<(), String> {
+    let new = table_of(target)?;
+    let list = tables(document, HOSTS)?;
+    let found = editing.and_then(|label| {
+        list.iter()
+            .position(|table| text(table, "label") == Some(label))
+    });
+    match found.and_then(|at| list.get_mut(at)) {
+        Some(table) => {
+            let mut new = new;
+            *new.decor_mut() = table.decor().clone();
+            new.set_position(table.position());
+            *table = new;
+        }
+        None => list.push(new),
+    }
+    if let Some(old) = editing.filter(|old| *old != target.label)
+        && document.contains_key(PROJECTS)
+    {
+        for table in tables(document, PROJECTS)?.iter_mut() {
+            if text(table, "host") == Some(old) {
+                table["host"] = toml_edit::value(target.label.as_str());
+            }
+        }
+    }
+    Ok(())
+}
+
+impl Workbench {
+    /// Open the form of a host: an empty one, or that of the host labelled `editing`.
+    pub(super) fn ask_host(
+        &mut self,
+        editing: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let target = editing.and_then(|label| self.hosts.targets.iter().find(|t| t.label == label));
+        let mut draft = target.map_or_else(Draft::new, Draft::of);
+        let fields: Vec<_> = Part::ALL
+            .into_iter()
+            .map(|part| {
+                let value = value_of(&mut draft, part).clone();
+                let input = cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder(words(part).1)
+                        .default_value(value)
+                });
+                let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
+                    if matches!(event, InputEvent::PressEnter { .. }) {
+                        this.save_host(window, cx);
+                    }
+                });
+                (part, input, events)
+            })
+            .collect();
+        let home = self.ssh_home.as_deref().filter(|_| editing.is_none());
+        let configured = home.map_or_else(Vec::new, ssh_hosts);
+        self.hosts.form = Some(HostForm::Host {
+            editing: target.map(|t| t.label.clone()),
+            fields,
+            configured,
+            error: None,
+        });
+        self.focus_host_form(window, cx);
+        cx.notify();
+    }
+
+    /// Ask for the path of a repository on the host labelled `host`.
+    pub(super) fn ask_host_project(
+        &mut self,
+        host: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let path = cx.new(|cx| InputState::new(window, cx).placeholder(tr("/home/user/project")));
+        let events = cx.subscribe_in(&path, window, |this, _, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.add_host_project(window, cx);
+            }
+        });
+        self.hosts.form = Some(HostForm::Project {
+            host: host.to_owned(),
+            path,
+            waiting: None,
+            error: None,
+            _events: events,
+        });
+        self.focus_host_form(window, cx);
+        cx.notify();
+    }
+
+    /// Give the keys to the dialog of a host, when there is one.
+    pub(super) fn focus_host_form(&self, window: &mut Window, cx: &mut App) -> bool {
+        let input = match &self.hosts.form {
+            // The host is what a new one needs.
+            Some(HostForm::Host { fields, .. }) => fields
+                .iter()
+                .find(|(part, ..)| *part == Part::Host)
+                .map(|(_, input, _)| input),
+            Some(HostForm::Project { path, .. }) => Some(path),
+            None => None,
+        };
+        let Some(input) = input.cloned() else {
+            return false;
+        };
+        input.update(cx, |input, cx| input.focus(window, cx));
+        true
+    }
+
+    fn close_host_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.hosts.form = None;
+        self.focus_active(window, cx);
+    }
+
+    /// Fill the form with a host of `~/.ssh/config`.
+    fn take_configured(&self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(HostForm::Host { fields, .. }) = &self.hosts.form else {
+            return;
+        };
+        for (part, input, _) in fields {
+            if matches!(part, Part::Label | Part::Host) {
+                input.update(cx, |input, cx| input.set_value(name.to_owned(), window, cx));
+            }
+        }
+    }
+
+    /// Change the hosts in the file of the user, and take what it says then.
+    fn change_hosts(
+        &mut self,
+        change: impl FnOnce(&mut DocumentMut) -> Result<(), String>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let files = self
+            .settings
+            .files
+            .clone()
+            .ok_or_else(|| tr("There is no settings file to write to").to_owned())?;
+        if managed(&files.managed, HOSTS) || managed(&files.managed, PROJECTS) {
+            return Err(tr("set by the administrator").to_owned());
+        }
+        let mut document = read_document(&files.user)?;
+        change(&mut document)?;
+        save_document(&files.user, &document)?;
+        let config = Config::load_from(Some(&files.user), &files.managed)?;
+        self.set_hosts(config.ssh_hosts, config.remotes);
+        self.read_hosts(window, cx);
+        cx.notify();
+        Ok(())
+    }
+
+    fn save_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(HostForm::Host {
+            editing, fields, ..
+        }) = &self.hosts.form
+        else {
+            return;
+        };
+        let editing = editing.clone();
+        let mut draft = Draft::new();
+        for (part, input, _) in fields {
+            *value_of(&mut draft, *part) = input.read(cx).value().to_string();
+        }
+        let saved = draft.target().map_err(|(_, why)| why).and_then(|target| {
+            let taken = self.hosts.targets.iter().any(|other| {
+                Some(&other.label) != editing.as_ref()
+                    && (other.label == target.label || other.same_endpoint(&target))
+            });
+            if taken {
+                return Err(tr("That SSH host is already in orcxide.").to_owned());
+            }
+            let renamed = (editing.clone(), target.label.clone());
+            self.change_hosts(
+                |document| put_host(document, editing.as_deref(), &target),
+                window,
+                cx,
+            )?;
+            // Terminals that are open on it stay with it.
+            if let (Some(old), new) = renamed {
+                let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
+                for tab in tabs.filter(|tab| tab.host.as_ref() == Some(&old)) {
+                    tab.host = Some(new.clone());
+                }
+            }
+            Ok(())
+        });
+        match saved {
+            Ok(()) => self.close_host_form(window, cx),
+            Err(why) => {
+                if let Some(HostForm::Host { error, .. }) = &mut self.hosts.form {
+                    *error = Some(why);
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    fn project_failed(&mut self, why: String, cx: &mut Context<Self>) {
+        if let Some(HostForm::Project { error, waiting, .. }) = &mut self.hosts.form {
+            *error = Some(why);
+            *waiting = None;
+        }
+        cx.notify();
+    }
+
+    /// Ask the host whether the typed path is in a repository, and list it then.
+    fn add_host_project(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let ticket = self.next_id();
+        let Some(HostForm::Project {
+            host,
+            path,
+            waiting: waiting @ None,
+            error,
+            ..
+        }) = &mut self.hosts.form
+        else {
+            return;
+        };
+        let host = host.clone();
+        let typed = PathBuf::from(path.read(cx).value().trim());
+        let asked = Remote {
+            host: host.clone(),
+            repository: typed.clone(),
+            forward: Vec::new(),
+        };
+        if let Err(why) = asked.check() {
+            *error = Some(why);
+            cx.notify();
+            return;
+        }
+        *error = None;
+        *waiting = Some(ticket);
+        cx.notify();
+        let Some(ssh) = self.ssh() else {
+            self.project_failed(tr("ssh is not installed").to_owned(), cx);
+            return;
+        };
+        let reach = Reach::of(&host, &self.hosts.targets);
+        let command = format!(
+            "git -C {} rev-parse --show-toplevel",
+            quoted(&typed.to_string_lossy())
+        );
+        let looking = cx.background_spawn(async move { reach.run(&ssh, &command) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = looking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Cancelled, or another dialog by now.
+                let still = matches!(
+                    &this.hosts.form,
+                    Some(HostForm::Project { waiting, .. }) if *waiting == Some(ticket)
+                );
+                if !still {
+                    return;
+                }
+                let added = found.and_then(|said| {
+                    let top = String::from_utf8(said)
+                        .map_err(|_| tr("The path is not UTF-8").to_owned())?;
+                    let remote = Remote {
+                        host: host.clone(),
+                        repository: top.strip_suffix('\n').unwrap_or(&top).into(),
+                        forward: Vec::new(),
+                    };
+                    remote.check()?;
+                    let listed = this
+                        .remotes
+                        .iter()
+                        .any(|r| r.host == remote.host && r.repository == remote.repository);
+                    if listed {
+                        return Err(tr("That project is already listed").to_owned());
+                    }
+                    let entry = table_of(&remote)?;
+                    this.change_hosts(
+                        |document| {
+                            tables(document, PROJECTS)?.push(entry);
+                            Ok(())
+                        },
+                        window,
+                        cx,
+                    )
+                });
+                match added {
+                    Ok(()) => this.close_host_form(window, cx),
+                    Err(why) => this.project_failed(why, cx),
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The terminals that are on the host labelled `host`, and the names of their tabs.
+    fn terminals_on(&self, host: &str, cx: &App) -> (Vec<crate::layout::Id>, Vec<String>) {
+        let mut panes = Vec::new();
+        let mut names = Vec::new();
+        for workspace in &self.workspaces {
+            for (index, tab) in workspace.tabs.iter().enumerate() {
+                if tab.host.as_deref() != Some(host) {
+                    continue;
+                }
+                let title = self.tab_title(tab, index, cx);
+                let of_tab = tab.layout.panes();
+                names.extend(of_tab.iter().map(|_| title.clone()));
+                panes.extend(of_tab);
+            }
+        }
+        (panes, names)
+    }
+
+    /// Ask before a host is removed, naming what goes with it.
+    pub(super) fn ask_host_removal(
+        &mut self,
+        label: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let projects: Vec<String> = self
+            .remotes
+            .iter()
+            .filter(|r| r.host == label)
+            .map(|r| r.repository.display().to_string())
+            .collect();
+        let (_, terminals) = self.terminals_on(label, cx);
+        let mut lines = vec![
+            Line::Text(label.to_owned()),
+            Line::Text(
+                tr("This will remove the target and end any active remote terminals.").to_owned(),
+            ),
+        ];
+        lines.extend(listed("Projects that leave the list: {}", &projects));
+        lines.extend(listed(
+            "Terminals and agents that will be closed: {}",
+            &terminals,
+        ));
+        lines.push(Line::Text(
+            tr("Files on the host and ~/.ssh/config stay as they are.").to_owned(),
+        ));
+        let label = label.to_owned();
+        let remove = Choice::new("remove", "Remove", true, move |this, window, cx| {
+            this.remove_host(&label, window, cx);
+        });
+        let ticket = self.next_id();
+        let title = tr("Remove SSH target").to_owned();
+        let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn remove_host(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (panes, _) = self.terminals_on(label, cx);
+        let removed = self.change_hosts(
+            |document| {
+                drop_entries(document, HOSTS, |table| text(table, "label") == Some(label))?;
+                drop_entries(document, PROJECTS, |table| {
+                    text(table, "host") == Some(label)
+                })
+            },
+            window,
+            cx,
+        );
+        if let Err(why) = removed {
+            self.sidebar.report(why);
+            return;
+        }
+        // The window would go with its last terminal.
+        let all = self.workspaces.iter().flat_map(|w| &w.tabs);
+        if !panes.is_empty()
+            && all
+                .flat_map(|tab| tab.layout.panes())
+                .all(|pane| panes.contains(&pane))
+        {
+            self.open_shell_tab(window, cx);
+        }
+        for pane in panes {
+            self.close_pane(pane, window, cx);
+        }
+    }
+
+    /// Ask before a repository of a host leaves the list.
+    fn ask_project_removal(&mut self, remote: Remote, window: &mut Window, cx: &mut Context<Self>) {
+        let name = remote.repository.display().to_string();
+        let lines = vec![
+            Line::Text(format!("{} · {name}", remote.host)),
+            Line::Text(tr("It leaves the list. Its files on the host stay.").to_owned()),
+        ];
+        let forget = Choice::new("remove", "Remove", true, move |this, window, cx| {
+            let removed = this.change_hosts(
+                |document| drop_entries(document, PROJECTS, |table| is_project(table, &remote)),
+                window,
+                cx,
+            );
+            if let Err(why) = removed {
+                this.sidebar.report(why);
+            }
+        });
+        let ticket = self.next_id();
+        let title = tr("Remove Project").to_owned();
+        let asked = Confirmation::new(title, lines, vec![forget], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    pub(super) fn hosts_heading(cx: &Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .px_4()
+            .pt_2()
+            .text_color(cx.theme().muted_foreground)
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("SSH hosts")),
+            )
+            .child(
+                small("add-host", IconName::Plus)
+                    .debug_selector(|| "add-host".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_host(None, window, cx))),
+            )
+            .into_any_element()
+    }
+
+    /// A host that was added: a right click changes or removes it.
+    pub(super) fn host_row(number: usize, target: &SshTarget, cx: &Context<Self>) -> AnyElement {
+        let workbench = cx.weak_entity();
+        let label = target.label.clone();
+        let (added, removed) = (label.clone(), label.clone());
+        div()
+            .id(("host", number))
+            .debug_selector(move || format!("host-{number}"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .mx_2()
+            .px_2()
+            .py_1()
+            .rounded_lg()
+            .hover(|row| row.bg(cx.theme().sidebar_accent))
+            .child(div().flex_1().truncate().child(target.label.clone()))
+            .child(
+                small(("host-project", number), IconName::Plus)
+                    .debug_selector(move || format!("host-project-{number}"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_host_project(&added, window, cx);
+                    })),
+            )
+            .child(
+                small(("host-remove", number), IconName::X)
+                    .debug_selector(move || format!("host-remove-{number}"))
+                    .text_color(cx.theme().muted_foreground)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_host_removal(&removed, window, cx);
+                    })),
+            )
+            .context_menu(move |menu, _, _| {
+                let entry = |name: &'static str,
+                             run: fn(&mut Self, &str, &mut Window, &mut Context<Self>)| {
+                    let (workbench, label) = (workbench.clone(), label.clone());
+                    PopupMenuItem::new(tr(name)).on_click(move |_, window, cx| {
+                        // The window may be gone by then.
+                        let _ = workbench.update(cx, |this, cx| run(this, &label, window, cx));
+                    })
+                };
+                menu.item(entry("Open project on SSH host", Self::ask_host_project))
+                    .item(entry("Edit…", |this, label, window, cx| {
+                        this.ask_host(Some(label), window, cx);
+                    }))
+                    .separator()
+                    .item(entry("Remove…", Self::ask_host_removal))
+            })
+            .into_any_element()
+    }
+
+    /// The heading of a repository on a host.
+    pub(super) fn host_project_row(
+        number: usize,
+        remote: &Remote,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let name = remote.repository.file_name().unwrap_or_default();
+        let gone = remote.clone();
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .px_3()
+            .pt_2()
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .truncate()
+                    .child(format!("{} · {}", name.to_string_lossy(), remote.host)),
+            )
+            .child(
+                small(("host-project-remove", number), IconName::X)
+                    .debug_selector(move || format!("host-project-remove-{number}"))
+                    .text_color(cx.theme().muted_foreground)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_project_removal(gone.clone(), window, cx);
+                    })),
+            )
+            .into_any_element()
+    }
+
+    /// The title of the dialog of a host, and its content.
+    pub(super) fn host_form_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
+        Some(match self.hosts.form.as_ref()? {
+            HostForm::Host {
+                editing,
+                fields,
+                configured,
+                error,
+            } => {
+                let title = if editing.is_some() {
+                    tr("Edit SSH host")
+                } else {
+                    tr("Add SSH host")
+                };
+                let content =
+                    Self::host_fields(editing.is_some(), fields, configured, error.as_ref(), cx);
+                (title, content)
+            }
+            HostForm::Project {
+                host,
+                path,
+                waiting,
+                error,
+                ..
+            } => {
+                let label = if waiting.is_some() {
+                    tr("Adding...")
+                } else {
+                    tr("Add SSH project")
+                };
+                let confirm = button("confirm", label, true, cx)
+                    .debug_selector(|| "host-project-save".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.add_host_project(window, cx);
+                    }));
+                let content = vec![
+                    dim(
+                        tr("Enter the path to a Git repository on the SSH host."),
+                        cx,
+                    ),
+                    div().font_weight(FontWeight::MEDIUM).child(host.clone()),
+                    dim(tr("Host path"), cx),
+                    div().child(Input::new(path)),
+                ];
+                let content = Self::host_dialog(content, error.as_ref(), confirm, cx);
+                (tr("Open project on SSH host"), content)
+            }
+        })
+    }
+
+    /// The content of a dialog of a host, closed by Escape, with what went wrong and its buttons.
+    fn host_dialog(
+        content: Vec<Div>,
+        error: Option<&String>,
+        confirm: Stateful<Div>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let cancel = button("cancel", tr("Cancel"), false, cx)
+            .on_click(cx.listener(|this, _, window, cx| this.close_host_form(window, cx)));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .min_h_0()
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.close_host_form(window, cx);
+                }
+            }))
+            .children(content)
+            .children(error.map(|error| div().text_color(cx.theme().danger).child(error.clone())))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(cancel)
+                    .child(confirm),
+            )
+            .into_any_element()
+    }
+
+    fn host_fields(
+        editing: bool,
+        fields: &[(Part, Entity<InputState>, Subscription)],
+        configured: &[String],
+        error: Option<&String>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let about = if editing {
+            tr("Update connection details for this machine. Changes apply on next connect.")
+        } else {
+            tr("Add a persistent machine you can log into over SSH.")
+        };
+        let mut content = vec![dim(about, cx)];
+        if !configured.is_empty() {
+            let names = configured.iter().enumerate().map(|(at, name)| {
+                let taken = name.clone();
+                button("configured", name.clone(), false, cx)
+                    .id(("configured", at))
+                    .debug_selector(move || format!("configured-{at}"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.take_configured(&taken, window, cx);
+                    }))
+            });
+            content.push(dim(tr("Choose from ~/.ssh/config"), cx));
+            content.push(
+                div().child(
+                    div()
+                        .id("configured-hosts")
+                        .flex()
+                        .flex_wrap()
+                        .gap_1()
+                        .max_h_24()
+                        .overflow_y_scroll()
+                        .children(names),
+                ),
+            );
+        }
+        content.extend(fields.iter().map(|(part, input, _)| {
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(div().w(px(120.)).flex_none().child(words(*part).0))
+                .child(div().flex_1().child(Input::new(input)))
+        }));
+        let label = if editing {
+            tr("Save changes")
+        } else {
+            tr("Add host")
+        };
+        let confirm = button("confirm", label, true, cx)
+            .debug_selector(|| "host-save".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.save_host(window, cx)));
+        Self::host_dialog(content, error, confirm, cx)
+    }
+}
+
+/// A line that explains.
+fn dim(text: &'static str, cx: &App) -> Div {
+    div().text_color(cx.theme().muted_foreground).child(text)
+}
+
+#[cfg(test)]
+mod tests;

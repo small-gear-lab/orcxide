@@ -21,6 +21,7 @@ mod plugins;
 mod remotes;
 mod requests;
 mod saved;
+mod ssh_target;
 mod status;
 mod terminal_view;
 mod title_status;
@@ -336,7 +337,7 @@ fn apply(
     workbench.set_vim(config.vim, window, cx);
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
-    workbench.set_remotes(config.remotes);
+    workbench.set_hosts(config.ssh_hosts, config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
         user,
         managed: config::MANAGED.into(),
