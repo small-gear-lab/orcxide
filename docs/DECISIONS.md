@@ -941,3 +941,20 @@ Unlike Orca, what would be deleted or written over asks for `--force` and is nam
 and `clear` on a field that holds something (a password is not shown), and `goto`, `back` and `reload` on a page where
 something was typed. `check`, `select` and `upload` change a choice and do not ask; what `eval`, `click` and `keypress`
 do on a page is the page's own, and is not looked into.
+
+## The Linear and Jira commands of Orca (#366)
+
+`orcxide linear` and `orcxide jira` have Orca's commands for issues. As for `orcxide tracker`, the key and the token
+are read from the environment (`ORCXIDE_LINEAR_API_KEY`, `ORCXIDE_JIRA_URL`, `ORCXIDE_JIRA_EMAIL`,
+`ORCXIDE_JIRA_API_TOKEN`) and kept nowhere, so there is one workspace and one site, `--workspace` and `--site` are not
+taken, and there is no `linear connect`. They are asked with `curl`, which is given the secret on its standard input.
+Jira's documents are read and written as plain text. These are tested against stand-ins on the loopback address only; no real service has answered them.
+
+Missing: `--current` (orcxide keeps no linked issue of a worktree), `--write-id` retries, `linear issue`'s
+`--children`, `--attachments`, `--relations` and `--activity`, the custom views, relations, `save-issue` and
+`list-issues` of Orca, `linear create --project` and `--parent-current`, and `jira create --user-field`.
+
+Unlike Orca, what deletes or writes over something asks for `--force` and names it in the refusal: `linear comment
+delete` (it prints the comment) and `edit`, the `clear` commands of both, and `label remove` and `label set` where a
+label would go. Setting a status, an assignee, a priority, an estimate or a due date is choosing another value: it does
+not ask, and says what was there before.

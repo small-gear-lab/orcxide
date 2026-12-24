@@ -30,7 +30,9 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 23] = [
+pub const COMMANDS: [&str; 25] = [
+    "jira",
+    "linear",
     "tracker",
     "help",
     "repo",
@@ -123,6 +125,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide github list              open pull requests and issues of the repository here, asked with `gh`
   orcxide github feedback NUMBER   failed checks and review comments of a pull request
   orcxide github approve NUMBER | merge NUMBER [--auto]
+  orcxide linear issue|list|search|create|...   as Orca has them; `orcxide help linear`
+  orcxide jira issue|list|search|create|...     as Orca has them; `orcxide help jira`
   orcxide tracker list             open issues of Linear and Jira assigned to you; tokens from the environment
   orcxide tracker states linear|jira KEY
   orcxide tracker move|comment|title linear|jira KEY TEXT

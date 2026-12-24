@@ -14,6 +14,8 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 mod browser;
+mod jira;
+mod linear;
 mod repo;
 mod terminal;
 mod worktree;
@@ -38,6 +40,9 @@ pub struct Spec {
     pub run: fn(&Call) -> Result<Reply, Failure>,
 }
 
+/// Between the values of a flag that was given more than once.
+const REPEATED: char = '\0';
+
 /// What every specification starts from.
 pub const SPEC: Spec = Spec {
     path: "",
@@ -54,6 +59,8 @@ pub const SPEC: Spec = Spec {
 
 const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
+    jira::SPECS,
+    linear::SPECS,
     repo::SPECS,
     terminal::SPECS,
     worktree::SPECS,
@@ -83,6 +90,12 @@ impl Call<'_> {
     pub fn required(&self, flag: &str) -> Result<&str, Failure> {
         self.optional(flag)
             .ok_or_else(|| Failure::argument(format!("Missing required --{flag}")))
+    }
+
+    /// Every value of a flag that may be repeated.
+    pub fn all(&self, flag: &str) -> Vec<&str> {
+        self.optional(flag)
+            .map_or_default(|values| values.split(REPEATED).collect())
     }
 
     pub fn positive(&self, flag: &str) -> Result<Option<u64>, Failure> {
@@ -156,6 +169,36 @@ fn test_call<'a>(command: &str, here: &'a Path, words: &[&str]) -> Call<'a> {
     call(spec, here, words).expect("flags")
 }
 
+/// The text of `--body`, or of the file that `--body-file` names; `-` is the standard input.
+fn body(call: &Call) -> Result<Option<String>, Failure> {
+    let file = match (call.optional("body"), call.optional("body-file")) {
+        (Some(_), Some(_)) => {
+            return Err(Failure::argument("Pass --body or --body-file, not both."));
+        }
+        (Some(body), None) => return Ok(Some(body.to_owned())),
+        (None, None) => return Ok(None),
+        (None, Some(file)) => file,
+    };
+    let read = if file == "-" {
+        std::io::read_to_string(std::io::stdin())
+    } else {
+        std::fs::read_to_string(call.here.join(file))
+    };
+    read.map(Some)
+        .map_err(|error| Failure::argument(format!("{file}: {error}")))
+}
+
+/// What a tracker says, without what would steer the terminal it is shown in.
+fn safe(text: &str) -> String {
+    text.chars()
+        .filter(|&c| !c.is_control() || c == '\n')
+        .collect()
+}
+
+fn environment(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
 fn specs() -> impl Iterator<Item = &'static Spec> {
     GROUPS.iter().flat_map(|group| group.iter())
 }
@@ -193,8 +236,16 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
         }
         let value = (!switch(spec, flag))
             .then(|| words.next_if(|next| !next.starts_with("--")))
-            .flatten();
-        flags.insert(flag.to_owned(), value.map(|value| (*value).to_owned()));
+            .flatten()
+            .map(|value| (*value).to_owned());
+        // A flag that is given more than once, as --label, keeps all of its values.
+        let value = match (flags.remove(flag), value) {
+            (Some(Some(before)), Some(value)) if flag == "label" => {
+                Some(format!("{before}{REPEATED}{value}"))
+            }
+            (_, value) => value,
+        };
+        flags.insert(flag.to_owned(), value);
     }
     (flags, positionals)
 }
@@ -378,15 +429,38 @@ fn flag_help(command: &str, flag: &str) -> String {
         "from" => "--from <ref|selector>  Element to drag from",
         "index" => "--index <n>            Tab index from tab list",
         "input" => "--input <text>         Text to type",
+        "key" if command.starts_with("jira") => "--key <key>            Jira issue key",
         "key" => "--key <name>           Key name",
         "load" => "--load <state>         Load state to wait for",
         "page" => "--page <id>            Browser tab page id",
         "selector" => "--selector <css|xpath> Element selector",
+        "state" if command.starts_with("linear") => "--state <name|id>      Workflow state",
         "state" => "--state <hidden|visible> Selector state",
         "timeout" => "--timeout <ms>         Maximum wait time",
-        "to" => "--to <ref|selector>    Element to drag to",
+        "to" if command.starts_with("browser") => "--to <ref|selector>    Element to drag to",
+        "to" => "--to <value>           New value",
         "url" => "--url <url>            Address",
         "value" => "--value <text>         Value",
+        "assignee" => "--assignee me|<userId> Who the issue is assigned to",
+        "body" => "--body <text>          Comment or issue body",
+        "body-file" => "--body-file <path|->   Read the body from a file or stdin",
+        "comments" => "--comments             Include the comments",
+        "due-date" => "--due-date <yyyy-mm-dd> Due date",
+        "estimate" => "--estimate <number>    Estimate",
+        "fields-json" => "--fields-json <json>   More fields of the issue, as a JSON object",
+        "filter" => "--filter <name>        Which issues to list",
+        "jql" => "--jql <jql>            Jira query",
+        "id" => "--id <id>              Linear issue key, id or URL",
+        "label" => "--label <name>         Label (repeatable)",
+        "me" => "--me                   Assign to you",
+        "parent" => "--parent <id>          Parent Linear issue key, id or URL",
+        "priority" => "--priority <level>     none, low, medium, high or urgent",
+        "project" => "--project <idOrKey>    Project",
+        "reply-to" => "--reply-to <id>        Comment id to reply to",
+        "team" => "--team <key|id>        Linear team",
+        "title" => "--title <text>         Title",
+        "to-id" => "--to-id <id>           Id of what to set",
+        "type" => "--type <id>            Jira issue type id",
         "workspace-status" => {
             "--workspace-status <id> Board status id (todo, in-progress, in-review, completed)"
         }

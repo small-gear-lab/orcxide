@@ -61,8 +61,8 @@ pub enum Change<'a> {
 }
 
 /// Where a tracker is, and the `Authorization` that goes only there.
-struct Service {
-    base: String,
+pub struct Service {
+    pub base: String,
     authorization: String,
 }
 
@@ -93,7 +93,7 @@ fn service(tracker: Tracker, env: Env) -> Option<Result<Service, String>> {
     }
 }
 
-fn configured(tracker: Tracker, env: Env) -> Result<Service, String> {
+pub fn configured(tracker: Tracker, env: Env) -> Result<Service, String> {
     service(tracker, env).unwrap_or_else(|| {
         Err(match tracker {
             Tracker::Linear => "Linear: set ORCXIDE_LINEAR_API_KEY",
@@ -106,7 +106,12 @@ fn configured(tracker: Tracker, env: Env) -> Result<Service, String> {
 }
 
 /// Ask with `method`; an empty answer, as of a change in Jira, is `null`.
-fn ask(service: &Service, method: &str, url: &str, body: Option<&Value>) -> Result<Value, String> {
+pub fn ask(
+    service: &Service,
+    method: &str,
+    url: &str,
+    body: Option<&Value>,
+) -> Result<Value, String> {
     let mut config = format!(
         "url = \"{}\"\nrequest = \"{method}\"\nheader = \"Authorization: {}\"\nheader = \"Accept: application/json\"\n",
         quoted(url)?,
@@ -147,7 +152,7 @@ fn ask(service: &Service, method: &str, url: &str, body: Option<&Value>) -> Resu
 }
 
 /// A question to Linear, and what it answers under `data`.
-fn graphql(service: &Service, query: &str, variables: &Value) -> Result<Value, String> {
+pub fn graphql(service: &Service, query: &str, variables: &Value) -> Result<Value, String> {
     let body = json!({ "query": query, "variables": variables });
     let mut answer = ask(service, "POST", &service.base, Some(&body))?;
     if let Some(error) = answer["errors"][0]["message"].as_str() {
@@ -347,20 +352,20 @@ pub fn change(tracker: Tracker, key: &str, change: Change, env: Env) -> Result<(
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::collections::HashMap;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
 
     use super::*;
 
-    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    pub fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         let all: HashMap<_, _> = pairs.iter().copied().collect();
         move |name| all.get(name).map(|&v| v.to_owned())
     }
 
     /// Answers one request with each of `bodies`, and gives back what was asked: the head, then the body.
-    fn answering(
+    pub fn answering(
         bodies: &'static [&'static str],
     ) -> (String, std::thread::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
