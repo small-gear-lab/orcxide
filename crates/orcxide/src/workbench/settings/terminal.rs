@@ -3,10 +3,12 @@
 //   src/renderer/src/components/settings/terminal/appearance/TerminalFontSizeSetting.tsx
 //   src/renderer/src/components/settings/terminal/appearance/TerminalCursorAppearanceSection.tsx
 //   src/renderer/src/components/settings/terminal/TerminalAdvancedSection.tsx
+//   src/renderer/src/components/settings/terminal/TerminalInteractionSection.tsx
+//   src/renderer/src/components/settings/terminal/appearance/TerminalWindowSection.tsx
 //   src/shared/terminal/replay/terminal-scrollback-policy.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The settings of the terminal that are numbers: the text size, the opacity of the cursor and the history.
+//! The settings of the terminal that are typed, numbers and texts.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -14,6 +16,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orcxide_terminal::Rgb;
 
 use super::Workbench;
 use crate::config::{Config, SCROLLBACK_ROWS};
@@ -74,10 +77,80 @@ impl Number {
     }
 }
 
-/// A field of one of the numbers, while the settings are shown.
+impl Number {
+    const fn of(get: fn(&Config) -> f64, range: (f64, f64), suffix: &'static str) -> Self {
+        Self { get, range, suffix }
+    }
+
+    pub(super) const FONT_WEIGHT: Self = Self::of(|c| f64::from(c.font.weight), (100.0, 900.0), "");
+    pub(super) const PADDING_X: Self =
+        Self::of(|c| f64::from(c.terminal.padding_x), (0.0, 512.0), "px");
+    pub(super) const PADDING_Y: Self =
+        Self::of(|c| f64::from(c.terminal.padding_y), (0.0, 512.0), "px");
+    pub(super) const PANE_OPACITY: Self = Self::of(
+        |c| f64::from(c.terminal.inactive_pane_opacity),
+        (0.0, 1.0),
+        "0-1",
+    );
+    pub(super) const DIVIDER: Self = Self::of(
+        |c| f64::from(c.terminal.divider_thickness),
+        (0.0, 100.0),
+        "px",
+    );
+    pub(super) const SCROLL: Self =
+        Self::of(|c| f64::from(c.terminal.scroll_speed), (0.01, 100.0), "x");
+    pub(super) const FAST_SCROLL: Self = Self::of(
+        |c| f64::from(c.terminal.fast_scroll_speed),
+        (0.01, 100.0),
+        "x",
+    );
+    pub(super) const TUI_SCROLL: Self = Self::of(
+        |c| f64::from(c.terminal.tui_scroll_speed),
+        (0.01, 100.0),
+        "x",
+    );
+}
+
+/// What was typed is no value of the setting.
+#[derive(Debug, PartialEq, Eq)]
+struct Refused;
+
+/// What a field of the settings holds.
+#[derive(Clone, Copy)]
+pub(super) enum Typed {
+    Number(Number),
+    Text(fn(&Config) -> String),
+    /// A color as `#rrggbb`.
+    Color(fn(&Config) -> String),
+}
+
+impl Typed {
+    /// The value as the field shows it.
+    fn said(self, config: &Config) -> String {
+        match self {
+            Self::Number(number) => number.said(config),
+            Self::Text(get) | Self::Color(get) => get(config),
+        }
+    }
+
+    /// What is written for `typed`; no value gives the usual one back.
+    fn taken(self, typed: &str) -> Result<Option<toml_edit::Value>, Refused> {
+        match self {
+            Self::Number(number) => number.taken(typed).map(Some).ok_or(Refused),
+            _ if typed.is_empty() => Ok(None),
+            // As typed: a space may be one of the characters.
+            Self::Text(_) => Ok(Some(typed.into())),
+            Self::Color(_) => Rgb::parse(typed.trim())
+                .map(|_| Some(typed.trim().into()))
+                .ok_or(Refused),
+        }
+    }
+}
+
+/// A field of one of the typed settings, while the settings are shown.
 pub(super) struct Field {
     pub(super) key: &'static str,
-    pub(super) number: Number,
+    typed: Typed,
     pub(super) input: Entity<InputState>,
     _events: Subscription,
 }
@@ -91,24 +164,26 @@ impl Workbench {
         super::SETTINGS
             .iter()
             .filter_map(|setting| match setting.control {
-                super::Control::Number(number) => Some((setting.key, number)),
-                super::Control::Rows => Some((setting.key, Number::ROWS)),
+                super::Control::Number(number) => Some((setting.key, Typed::Number(number))),
+                super::Control::Rows => Some((setting.key, Typed::Number(Number::ROWS))),
+                super::Control::Text(get) => Some((setting.key, Typed::Text(get))),
+                super::Control::Color(get) => Some((setting.key, Typed::Color(get))),
                 _ => None,
             })
-            .map(|(key, number)| {
+            .map(|(key, typed)| {
                 let input = cx.new(|cx| {
                     let mut input = InputState::new(window, cx);
-                    input.set_value(number.said(&config), window, cx);
+                    input.set_value(typed.said(&config), window, cx);
                     input
                 });
                 let entered = cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
                     if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
-                        this.enter_number(key, window, cx);
+                        this.enter_typed(key, window, cx);
                     }
                 });
                 Field {
                     key,
-                    number,
+                    typed,
                     input,
                     _events: entered,
                 }
@@ -116,8 +191,8 @@ impl Workbench {
             .collect()
     }
 
-    /// Write what is in the field of `key`, when it is another number than what is in use.
-    pub(super) fn enter_number(
+    /// Write what is in the field of `key`, when it is another value than what is in use.
+    pub(super) fn enter_typed(
         &mut self,
         key: &'static str,
         window: &mut Window,
@@ -130,14 +205,14 @@ impl Workbench {
             return;
         };
         let typed = field.input.read(cx).value().to_string();
-        let number = field.number;
+        let kind = field.typed;
         let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
-        let said = number.said(&config);
-        if typed.trim() == said {
+        let said = kind.said(&config);
+        if typed == said {
             return;
         }
-        if let Some(value) = number.taken(&typed) {
-            self.put_setting(key, Some(value), window, cx);
+        if let Ok(value) = kind.taken(&typed) {
+            self.put_setting(key, value, window, cx);
         } else {
             let input = field.input.clone();
             input.update(cx, |input, cx| input.set_value(said, window, cx));
@@ -195,6 +270,14 @@ impl Workbench {
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(number.suffix)),
             )
+    }
+
+    /// The field of a setting that is a text.
+    pub(super) fn text_control(&self, key: &str, fixed: bool) -> Div {
+        div().children(
+            self.input_of(key)
+                .map(|input| div().w(px(180.)).child(Input::new(input).disabled(fixed))),
+        )
     }
 
     /// The usual lengths of the history, and a field for another one.
@@ -268,7 +351,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         for field in &self.settings.numbers {
-            let said = field.number.said(config);
+            let said = field.typed.said(config);
             field
                 .input
                 .update(cx, |input, cx| input.set_value(said, window, cx));
@@ -278,7 +361,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::Number;
+    use super::{Number, Refused, Typed};
 
     #[test]
     fn a_typed_number_is_brought_into_its_range() {
@@ -288,5 +371,17 @@ mod tests {
         assert_eq!(taken(Number::FONT_SIZE, "16").as_deref(), Some("16"));
         assert_eq!(taken(Number::OPACITY, "0.5").as_deref(), Some("0.5"));
         assert_eq!(taken(Number::OPACITY, "much"), None);
+    }
+
+    #[test]
+    fn a_typed_text_is_kept_as_it_is_and_a_color_is_checked() {
+        let taken =
+            |kind: Typed, typed| kind.taken(typed).map(|value| value.map(|v| v.to_string()));
+        let text = Typed::Text(|_| String::new());
+        assert_eq!(taken(text, " ,"), Ok(Some("\" ,\"".to_owned())));
+        assert_eq!(taken(text, ""), Ok(None));
+        let color = Typed::Color(|_| String::new());
+        assert_eq!(taken(color, "#012345"), Ok(Some("\"#012345\"".to_owned())));
+        assert_eq!(taken(color, "red"), Err(Refused));
     }
 }

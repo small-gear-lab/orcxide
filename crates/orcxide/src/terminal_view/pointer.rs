@@ -89,6 +89,15 @@ impl TerminalView {
         }
         match event.button {
             MouseButton::Left => self.start_selecting(event, cx),
+            MouseButton::Right
+                if self.settings.right_click_to_paste && !event.modifiers.control =>
+            {
+                // No menu opens.
+                cx.stop_propagation();
+                if self.preedit.is_empty() {
+                    self.paste_clipboard(cx);
+                }
+            }
             MouseButton::Middle => self.paste_primary(cx),
             _ => {}
         }
@@ -167,13 +176,20 @@ impl TerminalView {
             );
             return;
         }
-        if let Some(text) = self
+        self.selection_made(cx);
+    }
+
+    /// Put what is selected where a selection goes.
+    pub(super) fn selection_made(&self, cx: &App) {
+        let selected = self
             .session
             .as_ref()
-            .and_then(orcxide_terminal::Session::selected_text)
-        {
-            write_primary(text, cx);
+            .and_then(orcxide_terminal::Session::selected_text);
+        let Some(text) = selected else { return };
+        if self.settings.copy_on_select {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
         }
+        write_primary(text, cx);
     }
 
     fn paste_primary(&self, cx: &mut Context<Self>) {
@@ -183,9 +199,27 @@ impl TerminalView {
         }
     }
 
+    /// The lines that a line of the wheel counts for.
+    fn scroll_speed(&self, modifiers: Modifiers) -> f32 {
+        let program = self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.wheel_for_program(modifiers.shift));
+        if program {
+            return self.settings.tui_scroll_speed;
+        }
+        let fast = if modifiers.alt {
+            self.settings.fast_scroll_speed
+        } else {
+            1.0
+        };
+        self.settings.scroll_speed * fast
+    }
+
     pub(super) fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let height = self.line_height();
-        self.scrolled += event.delta.pixel_delta(height).y / height;
+        let turned = event.delta.pixel_delta(height).y / height;
+        self.scrolled = turned.mul_add(self.scroll_speed(event.modifiers), self.scrolled);
         let lines = self.scrolled.trunc();
         self.scrolled -= lines;
         let position = self.position_at(event.position);

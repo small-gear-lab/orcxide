@@ -244,7 +244,7 @@ impl Workbench {
             self.launch_options(launch, directory)
         } else {
             let shell = SpawnOptions {
-                command: self.shell.clone(),
+                command: self.local_shell(),
                 working_directory: directory,
                 environment: Vec::new(),
             };

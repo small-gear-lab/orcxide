@@ -534,6 +534,8 @@ impl CleanupConfig {
 /// The cursor and the history of the terminal. The names and the defaults are those of Orca.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// The switches of the file are each on or off by themselves.
+#[allow(clippy::struct_excessive_bools)]
 pub struct TerminalConfig {
     pub cursor_style: CursorStyle,
     pub cursor_blink: bool,
@@ -550,6 +552,33 @@ pub struct TerminalConfig {
     pub colors: BTreeMap<String, String>,
     /// As `colors`, for the light theme.
     pub colors_light: BTreeMap<String, String>,
+    /// What is selected goes to the clipboard at once.
+    pub copy_on_select: bool,
+    /// The right button pastes; with Ctrl it opens the menu.
+    pub right_click_to_paste: bool,
+    /// Pixels left and right of the text.
+    pub padding_x: u16,
+    /// Pixels above and below the text.
+    pub padding_y: u16,
+    /// From 0 to 1, for the panes of a split that do not have the keys.
+    pub inactive_pane_opacity: f32,
+    /// The line between split panes in the dark mode, as `#rrggbb`.
+    pub divider_color_dark: String,
+    pub divider_color_light: String,
+    /// In pixels.
+    pub divider_thickness: u16,
+    /// The characters that end a word which a double click selects.
+    pub word_separators: String,
+    /// What a turn of the wheel is multiplied with in the history.
+    pub scroll_speed: f32,
+    /// A further multiplier while Alt is held.
+    pub fast_scroll_speed: f32,
+    /// As `scroll_speed`, for a program that takes the wheel.
+    pub tui_scroll_speed: f32,
+    pub hide_mouse_while_typing: bool,
+    pub focus_follows_mouse: bool,
+    /// The program of a new terminal; the login shell of the user when empty.
+    pub shell: String,
 }
 
 /// The fewest and the most rows of history.
@@ -576,6 +605,21 @@ impl Default for TerminalConfig {
             match_dark_theme: false,
             colors: BTreeMap::new(),
             colors_light: BTreeMap::new(),
+            copy_on_select: false,
+            right_click_to_paste: false,
+            padding_x: 4,
+            padding_y: 4,
+            inactive_pane_opacity: 0.9,
+            divider_color_dark: "#3f3f46".to_owned(),
+            divider_color_light: "#d4d4d8".to_owned(),
+            divider_thickness: 3,
+            word_separators: " ()[]{}',\"`".to_owned(),
+            scroll_speed: 1.15,
+            fast_scroll_speed: 5.0,
+            tui_scroll_speed: 1.0,
+            hide_mouse_while_typing: false,
+            focus_follows_mouse: false,
+            shell: String::new(),
         }
     }
 }
@@ -636,6 +680,8 @@ pub struct FontConfig {
     pub fallbacks: Vec<String>,
     /// In pixels.
     pub size: f32,
+    /// From 100, thin, to 900, black. Bold text is heavier than this by at least 200.
+    pub weight: u16,
     /// The height of a line, as a multiple of the size.
     pub line_height: f32,
 }
@@ -650,6 +696,7 @@ impl Default for FontConfig {
                 "Noto Color Emoji".to_owned(),
             ],
             size: 14.0,
+            weight: 500,
             line_height: 1.35,
         }
     }

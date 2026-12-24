@@ -281,9 +281,10 @@ fn the_history_and_the_cursor_are_as_chosen_until_a_program_asks_otherwise() {
         assert!(Instant::now() < deadline, "no title");
         std::thread::sleep(Duration::from_millis(10));
     }
-    session.configure(Options {
+    session.configure(&Options {
         scrollback: 30,
         cursor: Cursor::Bar,
+        word_separators: " ".to_owned(),
         blink: true,
     });
     // The title is not told again: it would be taken for news.

@@ -86,6 +86,8 @@ pub enum PaneEvent {
     Told(String),
     TitleChanged,
     Focused,
+    /// The mouse came over the pane.
+    Hovered,
     /// A file of the output was asked for.
     OpenFile {
         path: PathBuf,
@@ -171,7 +173,10 @@ impl TerminalView {
                 this.report_focus(true);
                 cx.emit(PaneEvent::Focused);
             }),
-            cx.on_blur(&focus, window, |this, _, _| this.report_focus(false)),
+            cx.on_blur(&focus, window, |this, _, cx| {
+                cx.set_cursor_hide_mode(CursorHideMode::default());
+                this.report_focus(false);
+            }),
         ];
         let (session, error) = match opened {
             Ok((session, events)) => {
@@ -252,7 +257,7 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         if let Some(session) = &self.session {
-            session.configure(cursor::options(&settings));
+            session.configure(&cursor::options(&settings));
         }
         (self.font, self.settings) = (font, settings);
         self.blink = cursor::Blink::default();
@@ -387,6 +392,10 @@ impl TerminalView {
         self.focus.focus(window, cx);
     }
 
+    pub fn is_focused(&self, window: &Window) -> bool {
+        self.focus.is_focused(window)
+    }
+
     fn report_focus(&self, focused: bool) {
         if let Some(session) = &self.session {
             session.report_focus(focused);
@@ -410,6 +419,7 @@ impl TerminalView {
     fn select_all(&self, cx: &mut Context<Self>) {
         if let Some(session) = &self.session {
             session.select_all();
+            self.selection_made(cx);
             cx.notify();
         }
     }
@@ -742,7 +752,8 @@ fn paint_screen(
         };
         let mut font = style.font.clone();
         if c.bold {
-            font.weight = FontWeight::BOLD;
+            // Bold stays apart from a text that is heavy already.
+            font.weight = FontWeight(FontWeight::BOLD.0.max(font.weight.0 + 200.0).min(900.0));
         }
         if c.italic {
             font.style = FontStyle::Italic;
@@ -855,7 +866,15 @@ impl TerminalView {
 }
 
 impl Render for TerminalView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // While the keys are here, typing hides the mouse only when the setting says so.
+        if self.focus.is_focused(window) {
+            cx.set_cursor_hide_mode(if self.settings.hide_mouse_while_typing {
+                CursorHideMode::OnTyping
+            } else {
+                CursorHideMode::Never
+            });
+        }
         let focus = self.focus.clone();
         let family = self
             .font
@@ -864,6 +883,7 @@ impl Render for TerminalView {
             .map_or_else(|| cx.theme().mono_font_family.clone(), SharedString::from);
         let mut font = font(family);
         font.fallbacks = Some(FontFallbacks::from_fonts(self.font.fallbacks.clone()));
+        font.weight = FontWeight(f32::from(self.font.weight.clamp(100, 900)));
         let style = CellFont {
             font,
             size: px(self.size()),
@@ -877,7 +897,8 @@ impl Render for TerminalView {
             .id("terminal")
             .flex_1()
             .min_h_0()
-            .p_1()
+            .px(px(f32::from(self.settings.padding_x.min(512))))
+            .py(px(f32::from(self.settings.padding_y.min(512))))
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
@@ -896,7 +917,9 @@ impl Render for TerminalView {
             .on_mouse_move(cx.listener(Self::drag))
             .on_hover(cx.listener(|this, over, _, cx| {
                 this.over = *over;
-                if !over {
+                if *over {
+                    cx.emit(PaneEvent::Hovered);
+                } else {
                     this.hovered = None;
                 }
                 cx.notify();

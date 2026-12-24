@@ -1825,3 +1825,22 @@ browser out.
   replay shows what was cleared again.
 - Select all has no default key: Orca's Ctrl+Shift+A starts an agent in orcxide.
 - A pane title is shown over its pane, and is not the title of the tab.
+
+## The settings of the terminal (#477)
+
+Names, ranges, defaults and wording are those of Orca, except where orcxide differs:
+
+- **Text weight** is 500, as in Orca. Bold is 700, or 200 above a heavier weight.
+- **Divider.** The line has room of its own before every pane but the first, so a thick one covers no text. Orca's
+  default of 3 pixels and its colors are used; the light color also follows "match the dark theme".
+- **Copy on select** is for terminals only; the chat has no selection to copy yet.
+- **Scroll speed** is three numbers, as in Orca: the history, a further factor with Alt, and programs that take the
+  wheel.
+- **Hide mouse while typing** is off, as in Orca, and counts while a terminal has the keys. Elsewhere the window hides
+  the mouse as it did.
+- **Focus follows mouse** moves the keys only from one terminal to another, so it never takes them from a field.
+- **Default shell** is Orca's Windows setting made for any system: empty runs the login shell. It is not used on an SSH
+  host, whose programs are not those of this machine.
+- **Import from Ghostty or Kitty** shows what would change before it changes anything, and names what has no setting
+  here. A theme that orcxide has is chosen by name; the colors of another Ghostty theme file are copied. Window opacity
+  and key bindings are not imported.

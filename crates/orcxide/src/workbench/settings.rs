@@ -14,6 +14,7 @@ use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
 
 mod colors;
+mod import;
 mod notifications;
 mod terminal;
 
@@ -22,6 +23,7 @@ use crate::config::{
     Config, CursorStyle, DictationMode, Percentage, ShortcutPriority, Surface, ThemeChoice,
     UnreadBadge,
 };
+use crate::terminal_import::Source;
 
 /// How a setting is shown and changed.
 enum Control {
@@ -38,6 +40,10 @@ enum Control {
     Number(terminal::Number),
     /// The length of the history.
     Rows,
+    /// A text that is typed.
+    Text(fn(&Config) -> String),
+    /// A color that is typed.
+    Color(fn(&Config) -> String),
     /// The sound of the notifications, from a menu.
     Sound,
     /// The volume of that sound.
@@ -396,6 +402,118 @@ const SETTINGS: &[Setting] = &[
         control: Control::Rows,
     },
     Setting {
+        key: "font.weight",
+        section: Section::Terminal,
+        title: "Font weight",
+        said: "Controls the terminal text font weight.",
+        control: Control::Number(terminal::Number::FONT_WEIGHT),
+    },
+    Setting {
+        key: "terminal.padding_x",
+        section: Section::Terminal,
+        title: "Horizontal padding",
+        said: "Space on each side of the terminal, in pixels.",
+        control: Control::Number(terminal::Number::PADDING_X),
+    },
+    Setting {
+        key: "terminal.padding_y",
+        section: Section::Terminal,
+        title: "Vertical padding",
+        said: "Space above and below the terminal, in pixels.",
+        control: Control::Number(terminal::Number::PADDING_Y),
+    },
+    Setting {
+        key: "terminal.inactive_pane_opacity",
+        section: Section::Terminal,
+        title: "Inactive pane opacity",
+        said: "Opacity of the panes of a split that do not have the keys.",
+        control: Control::Number(terminal::Number::PANE_OPACITY),
+    },
+    Setting {
+        key: "terminal.divider_color_dark",
+        section: Section::Terminal,
+        title: "Dark divider color",
+        said: "Controls the split divider line between panes in dark mode.",
+        control: Control::Color(|c| c.terminal.divider_color_dark.clone()),
+    },
+    Setting {
+        key: "terminal.divider_color_light",
+        section: Section::Terminal,
+        title: "Light divider color",
+        said: "Controls the split divider line between panes in light mode.",
+        control: Control::Color(|c| c.terminal.divider_color_light.clone()),
+    },
+    Setting {
+        key: "terminal.divider_thickness",
+        section: Section::Terminal,
+        title: "Divider thickness",
+        said: "Thickness of the line between split panes, in pixels.",
+        control: Control::Number(terminal::Number::DIVIDER),
+    },
+    Setting {
+        key: "terminal.scroll_speed",
+        section: Section::Terminal,
+        title: "Scroll speed",
+        said: "Scrollback wheel multiplier.",
+        control: Control::Number(terminal::Number::SCROLL),
+    },
+    Setting {
+        key: "terminal.fast_scroll_speed",
+        section: Section::Terminal,
+        title: "Fast scroll speed",
+        said: "Extra multiplier while scrolling with a modifier key.",
+        control: Control::Number(terminal::Number::FAST_SCROLL),
+    },
+    Setting {
+        key: "terminal.tui_scroll_speed",
+        section: Section::Terminal,
+        title: "TUI scroll speed",
+        said: "Discrete wheel reports for full-screen terminal apps.",
+        control: Control::Number(terminal::Number::TUI_SCROLL),
+    },
+    Setting {
+        key: "terminal.copy_on_select",
+        section: Section::Terminal,
+        title: "Copy on select",
+        said: "Copy selected text in terminals automatically.",
+        control: Control::Switch(|c| c.terminal.copy_on_select),
+    },
+    Setting {
+        key: "terminal.right_click_to_paste",
+        section: Section::Terminal,
+        title: "Right-click to paste",
+        said: "Right-click pastes. Ctrl+right-click opens the menu.",
+        control: Control::Switch(|c| c.terminal.right_click_to_paste),
+    },
+    Setting {
+        key: "terminal.focus_follows_mouse",
+        section: Section::Terminal,
+        title: "Focus follows mouse",
+        said: "Hovering a terminal pane activates it without needing to click.",
+        control: Control::Switch(|c| c.terminal.focus_follows_mouse),
+    },
+    Setting {
+        key: "terminal.hide_mouse_while_typing",
+        section: Section::Terminal,
+        title: "Hide mouse while typing",
+        said: "Hide the mouse cursor when typing in the terminal.",
+        control: Control::Switch(|c| c.terminal.hide_mouse_while_typing),
+    },
+    Setting {
+        key: "terminal.word_separators",
+        section: Section::Terminal,
+        title: "Word separators",
+        said: "These characters, including spaces, separate words when you double-click.",
+        control: Control::Text(|c| c.terminal.word_separators.clone()),
+    },
+    Setting {
+        key: "terminal.shell",
+        section: Section::Terminal,
+        title: "Default shell",
+        said: "Default shell for new terminal panes. Empty for your login shell.",
+        control: Control::Text(|c| c.terminal.shell.clone()),
+    },
+    Setting {
         key: "shortcut_priority",
         section: Section::Shortcuts,
         title: "Terminal shortcuts",
@@ -500,6 +618,8 @@ impl Setting {
             }
             Control::Number(_)
             | Control::Rows
+            | Control::Text(_)
+            | Control::Color(_)
             | Control::Sound
             | Control::Volume
             | Control::Test => None,
@@ -1053,6 +1173,7 @@ impl Workbench {
             }
             Control::Number(number) => self.number_control(key, number, config, fixed, cx),
             Control::Rows => self.rows_control(config, fixed, cx),
+            Control::Text(_) | Control::Color(_) => self.text_control(key, fixed),
             Control::Sound => Self::sound_control(config, fixed, cx),
             Control::Volume => Self::volume_control(config, fixed, cx),
             Control::Test => Self::test_control(cx),
@@ -1132,11 +1253,21 @@ impl Workbench {
         }
     }
 
-    /// What stands under the settings of a section: the version of the program, or the speech models.
-    fn under_settings(&self, section: Section, cx: &Context<Self>) -> Vec<AnyElement> {
+    /// What stands under the settings of a section.
+    fn under_settings(
+        &self,
+        section: Section,
+        sought: &str,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         match section {
+            _ if !sought.is_empty() => Vec::new(),
+            // The version and the check.
             Section::General => vec![self.update_row(cx).into_any_element()],
             Section::Voice => self.speech_model_rows(cx),
+            Section::Terminal => [Source::Ghostty, Source::Kitty]
+                .map(|source| Self::import_row(source, cx).into_any_element())
+                .into(),
             _ => Vec::new(),
         }
     }
@@ -1161,7 +1292,7 @@ impl Workbench {
             } else {
                 Vec::new()
             };
-            let under = sought.is_empty().then(|| self.under_settings(section, cx));
+            let under = self.under_settings(section, &sought, cx);
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought))
@@ -1170,7 +1301,7 @@ impl Workbench {
                     self.setting_row(setting, &config, fixed, cx).into_any_element()
                 })
                 .chain(values.into_iter().map(IntoElement::into_any_element))
-                .chain(under.into_iter().flatten())
+                .chain(under)
                 .enumerate()
                 .map(|(at, row)| {
                     div()

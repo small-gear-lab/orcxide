@@ -80,13 +80,15 @@ pub struct SpawnOptions {
 }
 
 /// What can be chosen about a terminal while it runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
     /// How many lines of history are kept.
     pub scrollback: usize,
     /// The cursor until a program asks for another one.
     pub cursor: Cursor,
     pub blink: bool,
+    /// The characters that end a word which is selected.
+    pub word_separators: String,
 }
 
 /// What happened in a session.
@@ -601,11 +603,13 @@ impl Session {
     /// How much history is kept and what the cursor looks like until a program says otherwise.
     // The flag and the emulator change together.
     #[allow(clippy::significant_drop_tightening)]
-    pub fn configure(&self, options: Options) {
+    pub fn configure(&self, options: &Options) {
         let mut guard = locked(&self.emulator);
         self.configuring.store(true, Ordering::Relaxed);
         guard.term.set_options(Config {
             scrolling_history: options.scrollback,
+            // A tab and the end of a line end a word whatever is chosen.
+            semantic_escape_chars: format!("{}\t\n", options.word_separators),
             default_cursor_style: CursorStyle {
                 shape: match options.cursor {
                     Cursor::Block => CursorShape::Block,
@@ -672,6 +676,15 @@ impl Session {
     /// The wheel turned by `lines`, positive away from the user. It goes to the program if it asked for the mouse, as
     /// arrow keys to a full-screen program that asked for that, and else moves through the history. With Shift it
     /// always moves through the history.
+    /// Whether a turn of the wheel goes to the program, not to the history.
+    #[must_use]
+    pub fn wheel_for_program(&self, shift: bool) -> bool {
+        let mode = self.mode();
+        !shift
+            && (mode.intersects(TermMode::MOUSE_MODE)
+                || mode.contains(TermMode::ALT_SCREEN | TermMode::ALTERNATE_SCROLL))
+    }
+
     pub fn wheel(&self, lines: i32, position: Position, modifiers: Modifiers) {
         let mode = self.mode();
         let steps = lines.unsigned_abs();

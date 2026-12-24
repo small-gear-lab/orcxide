@@ -90,6 +90,7 @@ mod new_ticket;
 mod new_workspace;
 mod page;
 mod palette;
+mod pane_look;
 mod pane_menu;
 mod panel;
 mod past;
@@ -572,7 +573,7 @@ impl Workbench {
         let nothing = self.workspace().tabs.is_empty() && self.files_here().next().is_none();
         if nothing || options.command.is_some() {
             // The first tab has the shell of the others: in tests, not that of whoever runs them.
-            let command = options.command.or_else(|| self.shell.clone());
+            let command = options.command.or_else(|| self.local_shell());
             self.open_tab(SpawnOptions { command, ..options }, None, window, cx);
         }
     }
@@ -883,9 +884,24 @@ impl Workbench {
         self.show_tab(index, window, cx);
     }
 
+    /// The program of a new terminal of this machine: the chosen shell, or else that of the user.
+    fn local_shell(&self) -> Option<(String, Vec<String>)> {
+        Some(self.terminal.shell.trim())
+            .filter(|shell| !shell.is_empty())
+            .map(|shell| (shell.to_owned(), Vec::new()))
+            .or_else(|| self.shell.clone())
+    }
+
     fn new_shell(&self) -> SpawnOptions {
+        // The chosen shell is a program of this machine.
+        let there = self.tab().is_some_and(|tab| tab.host.is_some());
+        let command = if there {
+            self.shell.clone()
+        } else {
+            self.local_shell()
+        };
         SpawnOptions {
-            command: self.shell.clone(),
+            command,
             ..SpawnOptions::default()
         }
     }
@@ -1223,6 +1239,7 @@ impl Workbench {
                 self.name_window(window, cx);
                 cx.notify();
             }
+            PaneEvent::Hovered => self.pane_hovered(id, window, cx),
             PaneEvent::Focused => {
                 if let Some(tab) = self.tab_mut()
                     && tab.layout.panes().contains(&id)
@@ -1240,6 +1257,9 @@ impl Workbench {
         match node {
             Node::Pane(id) => self
                 .pane_frame(*id, cx)
+                .when(self.dimmed(*id), |pane| {
+                    pane.opacity(self.terminal.inactive_pane_opacity.clamp(0.0, 1.0))
+                })
                 .child(self.pane_header(*id, cx))
                 .child(
                     div()
@@ -1255,10 +1275,13 @@ impl Workbench {
                 sizes,
             } => {
                 let split = *id;
+                let direction = *direction;
                 let group = match direction {
                     Direction::Right => h_resizable(("split", split)),
                     Direction::Down => v_resizable(("split", split)),
-                };
+                }
+                .with_handle_appearance(self.divider(direction, cx));
+                let line = pane_look::thickness(&self.terminal);
                 let workbench = cx.weak_entity();
                 group
                     .on_resize(move |state, _, cx| {
@@ -1273,7 +1296,11 @@ impl Workbench {
                         let _ = workbench.update(cx, |this, _| this.resized(split, &sizes));
                     })
                     .children(children.iter().enumerate().map(|(at, child)| {
-                        let panel = resizable_panel().child(self.tree(child, cx));
+                        // The line has room of its own before every panel but the first.
+                        let panel = resizable_panel()
+                            .when(at > 0 && direction == Direction::Right, |p| p.pl(line))
+                            .when(at > 0 && direction == Direction::Down, |p| p.pt(line))
+                            .child(self.tree(child, cx));
                         match sizes.get(at) {
                             #[allow(clippy::cast_precision_loss)]
                             Some(&size) => panel.size(px(size as f32)),

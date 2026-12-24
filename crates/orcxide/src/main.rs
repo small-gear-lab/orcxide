@@ -38,6 +38,7 @@ mod ssh_target;
 #[cfg(test)]
 mod stand_in;
 mod status;
+mod terminal_import;
 mod terminal_view;
 mod title_status;
 mod tray;

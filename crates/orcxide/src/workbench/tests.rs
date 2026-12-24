@@ -7885,3 +7885,90 @@ fn a_pane_gets_a_title_equal_shares_and_gives_its_conversation(cx: &mut TestAppC
     assert_eq!(title(cx), None);
     let _ = std::fs::remove_file(status.with_extension("session"));
 }
+
+#[gpui_kit::test]
+fn the_settings_of_ghostty_are_imported_once_agreed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-import-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("made");
+    let ghostty = root.join("ghostty");
+    std::fs::write(
+        &ghostty,
+        "font-size = 18\nbackground = #000000\nwindow-padding-x = 9\n",
+    )
+    .expect("write");
+    let user = root.join("config.toml");
+    std::fs::write(&user, "[terminal.colors]\nred = \"#ff0000\"\n").expect("write");
+    let files = super::SettingsFiles {
+        user: user.clone(),
+        managed: root.join("managed.toml"),
+    };
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.toggle_settings(window, cx);
+            let source = crate::terminal_import::Source::Ghostty;
+            workbench.offer_import(source, std::slice::from_ref(&ghostty), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let untouched = std::fs::read_to_string(&user).expect("there");
+    assert!(!untouched.contains("size"), "{untouched}");
+
+    // The second button is the import; the keys start on Cancel.
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let config =
+        crate::config::Config::load_from(Some(&user), &root.join("managed.toml")).expect("read");
+    assert_eq!(config.terminal.padding_x, 9);
+    assert!((config.font.size - 18.0).abs() < f32::EPSILON);
+    assert_eq!(config.terminal.colors["background"], "#000000");
+    assert_eq!(config.terminal.colors["red"], "#ff0000");
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.terminal.padding_x, 9);
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_new_terminal_runs_the_chosen_shell_and_the_mouse_can_move_the_keys(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let terminal = crate::config::TerminalConfig {
+        shell: "cat".to_owned(),
+        focus_follows_mouse: true,
+        ..crate::config::TerminalConfig::default()
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_terminal(FontConfig::default(), terminal, cx);
+            assert_eq!(
+                workbench.new_shell().command,
+                Some(("cat".to_owned(), Vec::new()))
+            );
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-d");
+    cx.run_until_parked();
+    let (first, second) = cx.read_entity(&view, |workbench, _| {
+        let tab = workbench.tab().expect("tab");
+        let panes = tab.layout.panes();
+        assert_eq!(tab.active, panes[1]);
+        assert!(workbench.dimmed(panes[0]));
+        assert!(!workbench.dimmed(panes[1]));
+        (panes[0], panes[1])
+    });
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        assert!(window.is_window_active());
+        view.update(cx, |workbench, cx| {
+            workbench.pane_hovered(first, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.tab().expect("tab").active, first);
+        assert!(workbench.dimmed(second));
+    });
+}
