@@ -1331,3 +1331,14 @@ shown when no workspace of a repository is chosen. These are tested against stan
 
 Missing: Orca's editing of the description, estimate, due date, project, sub-issues, relations, attachments, activity
 and "Copy prompt".
+
+## Creating an issue of Linear or Jira (#408)
+
+The list has "New Linear issue" and "New Jira issue" for the trackers that are set up. The form is a page, like that of
+a new issue of GitHub, and not Orca's dialog. It has Orca's choices: in Linear the team, status, priority, assignee,
+project and labels; in Jira the project, issue type, the assignee where the create screen takes one, and the fields that
+screen requires. Ctrl and Enter submits, and the new issue is opened. What was typed stays until it is created; the
+choices do not.
+
+Missing: creating a Linear project or a sub-issue, Jira's prompt templates and generated summary, and a picker of
+several people for a field that takes many users (their ids are typed, parted by commas).

@@ -61,6 +61,7 @@ impl Workbench {
         self.review.open = None;
         self.review.form = None;
         self.review.ticket = None;
+        self.review.new_ticket = None;
         self.cleanup = None;
         self.focus_active(window, cx);
         if self.overlay != Some(Overlay::Tasks) {
@@ -573,6 +574,9 @@ impl Workbench {
         if let Some(form) = &self.review.form {
             return self.form_view(form, cx);
         }
+        if let Some(new) = &self.review.new_ticket {
+            return self.new_ticket_view(new, cx);
+        }
         if let Some(shown) = &self.review.ticket {
             return self.ticket_view(shown, cx);
         }
@@ -603,7 +607,7 @@ impl Workbench {
                 cx,
             ))
             .children(self.filter_bar(cx))
-            .children(self.new_buttons(cx))
+            .child(self.new_buttons(cx))
             .children(self.review.said.clone())
             .children(self.tasks.said.clone().map(|said| {
                 if self.tasks.items.is_empty() {
@@ -627,26 +631,38 @@ impl Workbench {
             .into_any_element()
     }
 
-    /// A new issue or pull request, where the list is of GitHub.
-    fn new_buttons(&self, cx: &Context<Self>) -> Option<Div> {
+    /// A new issue or pull request where the list is of GitHub, and a new issue of each tracker that is set up.
+    fn new_buttons(&self, cx: &Context<Self>) -> Div {
         let elsewhere = |item: &Item| matches!(item.kind, Kind::MergeRequest | Kind::Review);
         let offered = self.tasks.repository.is_some() && !self.tasks.items.iter().any(elsewhere);
-        offered.then(|| {
-            div()
-                .flex()
-                .justify_end()
-                .gap_2()
-                .child(
-                    button("new-issue", tr("New issue"), false, cx).on_click(
-                        cx.listener(|this, _, window, cx| this.new_item(false, window, cx)),
-                    ),
+        let github = offered.then(|| {
+            [
+                button("new-issue", tr("New issue"), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.new_item(false, window, cx))),
+                button("new-pull", tr("New pull request"), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.new_item(true, window, cx))),
+            ]
+        });
+        let env = self.tracker_variables();
+        let trackers = [
+            (Tracker::Linear, "new-linear", tr("New Linear issue")),
+            (Tracker::Jira, "new-jira", tr("New Jira issue")),
+        ];
+        let trackers = trackers
+            .into_iter()
+            .filter(|(tracker, ..)| trackers::configured(*tracker, &env).is_ok())
+            .map(|(tracker, id, label)| {
+                button(id, label, false, cx).on_click(
+                    cx.listener(move |this, _, window, cx| this.new_ticket(tracker, window, cx)),
                 )
-                .child(
-                    button("new-pull", tr("New pull request"), false, cx).on_click(
-                        cx.listener(|this, _, window, cx| this.new_item(true, window, cx)),
-                    ),
-                )
-        })
+            });
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_end()
+            .gap_2()
+            .children(trackers)
+            .children(github.into_iter().flatten())
     }
 
     fn task_row(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {

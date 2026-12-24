@@ -6,6 +6,7 @@
 pub mod forges;
 pub mod item;
 pub mod items;
+pub mod new_ticket;
 pub mod query;
 pub mod tickets;
 pub mod trackers;

@@ -343,6 +343,8 @@ mod tests {
         "Write a git commit message",
         "Write a pull request title",
         "query($id",
+        "query { teams",
+        "mutation($input",
         "git -C {}",
         "not planned",
         "; code=$?",

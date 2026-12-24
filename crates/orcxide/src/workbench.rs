@@ -76,6 +76,7 @@ mod jump;
 mod listing;
 mod mcp_servers;
 mod new_project;
+mod new_ticket;
 mod new_workspace;
 mod page;
 mod palette;

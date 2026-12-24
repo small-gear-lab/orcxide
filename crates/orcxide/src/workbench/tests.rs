@@ -6444,3 +6444,50 @@ fn an_issue_of_a_tracker_is_shown_and_commented(cx: &mut TestAppContext) {
     let asked = served.join().expect("served");
     assert!(asked[2].contains(r#""body":"Looks good""#), "{}", asked[2]);
 }
+
+#[gpui_kit::test]
+fn a_new_issue_of_a_tracker_is_created_and_shown(cx: &mut TestAppContext) {
+    const CHOICES: &str =
+        r#"{"data":{"teams":{"nodes":[{"id":"t1","key":"EN","name":"Eng"}]},"team":{}}}"#;
+    const ISSUE: &str = r#"{"data":{"viewer":{"assignedIssues":{"nodes":[]}},"issue":{"id":"u-9",
+        "identifier":"EN-9","title":"A title","url":"https://linear.app/x/issue/EN-9"}}}"#;
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let (url, served) = crate::github::trackers::tests::answering(&[
+        CHOICES,
+        CHOICES,
+        r#"{"data":{"issueCreate":{"success":true,"issue":{"identifier":"EN-9"}}}}"#,
+        ISSUE,
+        ISSUE,
+    ]);
+    view.update_in(cx, |this, window, cx| {
+        this.review.variables = vec![
+            ("ORCXIDE_LINEAR_API_KEY".to_owned(), "k".to_owned()),
+            ("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone()),
+        ];
+        this.new_ticket(Tracker::Linear, window, cx);
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        let title = view.update(cx, |this, cx| {
+            this.line_field(Field::NewTicketTitle("linear"), window, cx)
+        });
+        title.update(cx, |input, cx| input.set_value("A title", window, cx));
+    });
+    type_into(&view, Field::NewTicketBody("linear"), "Words", cx);
+    view.update_in(cx, |this, window, cx| this.create_ticket(window, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        assert!(this.review.new_ticket.is_none());
+        assert_eq!(this.review.ticket.as_ref().expect("shown").key, "EN-9");
+    });
+    assert_eq!(said(&view, cx), "Created EN-9");
+    assert_eq!(typed(&view, &Field::NewTicketBody("linear"), cx), "");
+    let asked = served.join().expect("served");
+    assert!(
+        asked[2].contains(r#""teamId":"t1","title":"A title","priority":0,"description":"Words""#),
+        "{}",
+        asked[2]
+    );
+}

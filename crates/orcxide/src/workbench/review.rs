@@ -16,6 +16,7 @@ use gpui_kit::*;
 use super::Workbench;
 use super::dialog::button;
 use super::diff::{colour, shown};
+use super::new_ticket::NewTicket;
 use super::page::nothing;
 use super::ticket::Shown;
 use super::write::{Field, Form};
@@ -54,6 +55,8 @@ pub(super) struct Review {
     pub(super) form: Option<Form>,
     /// The issue of Linear or Jira that is shown.
     pub(super) ticket: Option<Shown>,
+    /// The new issue of Linear or Jira that is being written.
+    pub(super) new_ticket: Option<NewTicket>,
     /// What says where the trackers are, in place of the environment: tests set it.
     pub(super) variables: Vec<(String, String)>,
     /// The fields that are written in, by what for. They keep their text until it is sent.

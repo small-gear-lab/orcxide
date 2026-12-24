@@ -37,6 +37,10 @@ pub(super) enum Field {
     TicketTitle(String),
     TicketLabels(String),
     TicketComment(String),
+    /// Of a new issue of a tracker, by its name; a required field of Jira by its key.
+    NewTicketTitle(&'static str),
+    NewTicketBody(&'static str),
+    NewTicketExtra(String),
 }
 
 /// A new issue or pull request that is being written.
@@ -396,7 +400,10 @@ impl Workbench {
                 | Field::Base(..)
                 | Field::TicketTitle(_)
                 | Field::TicketLabels(_)
-                | Field::TicketComment(_) => true,
+                | Field::TicketComment(_)
+                | Field::NewTicketTitle(_)
+                | Field::NewTicketBody(_)
+                | Field::NewTicketExtra(_) => true,
             };
             if !goes {
                 continue;

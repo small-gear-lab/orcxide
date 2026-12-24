@@ -65,9 +65,9 @@ pub enum Edit {
 }
 
 /// The priorities of Linear, by the number it has for each.
-const PRIORITIES: [&str; 5] = ["No priority", "Urgent", "High", "Medium", "Low"];
+pub const PRIORITIES: [&str; 5] = ["No priority", "Urgent", "High", "Medium", "Low"];
 
-fn line(value: &Value) -> String {
+pub(super) fn line(value: &Value) -> String {
     clean(value.as_str().unwrap_or_default()).replace(['\n', '\t'], " ")
 }
 
@@ -75,11 +75,11 @@ fn prose(value: &Value) -> String {
     clean(value.as_str().unwrap_or_default())
 }
 
-fn list(value: &Value) -> &[Value] {
+pub(super) fn list(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
 }
 
-fn choices(value: &Value, id: &str, name: &str) -> Vec<Choice> {
+pub(super) fn choices(value: &Value, id: &str, name: &str) -> Vec<Choice> {
     list(value)
         .iter()
         .filter_map(|one| {
