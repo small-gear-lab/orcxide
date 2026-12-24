@@ -1233,5 +1233,20 @@
   "Enter": "Enter",
   "Insert": "Inserir",
   "The file of the settings changed; try again": "O arquivo de configurações mudou; tente novamente",
-  "Fixed by the administrator": "Fixado pelo administrador"
+  "Fixed by the administrator": "Fixado pelo administrador",
+  "No projects. Add one in the sidebar.": "Nenhum projeto. Adicione um na barra lateral.",
+  "Default worktree base": "Base padrão de worktree",
+  "Default base branch or ref when creating worktrees.": "Branch ou ref base padrão ao criar worktrees.",
+  "Worktree location": "Local dos worktrees",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Diretório do projeto para novos worktrees. Caminhos relativos partem da raiz do projeto.",
+  "Worktree hooks": "Hooks de worktree",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Executados ao criar ou arquivar worktrees. Scripts locais ficam neste computador. Um script do `orca.yaml` os substitui.",
+  "Setup script": "Script de preparação",
+  "Run when a worktree is created.": "Executado quando um worktree é criado.",
+  "Archive script": "Script de arquivamento",
+  "Run before a worktree is removed.": "Executado antes de um worktree ser removido.",
+  "Display name": "Nome de exibição",
+  "Project-specific display details for the sidebar and tabs.": "Detalhes de exibição do projeto na barra lateral e nas abas.",
+  "Files stay on disk, so you can add it again later.": "Os arquivos permanecem no disco, então você pode adicioná-lo de novo.",
+  "These settings of the project are forgotten:": "Estas configurações do projeto serão esquecidas:"
 }

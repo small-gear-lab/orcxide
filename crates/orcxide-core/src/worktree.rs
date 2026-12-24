@@ -227,7 +227,20 @@ pub fn slug(name: &str) -> String {
 /// When the names cannot be used, the directory is taken, or `git` refuses.
 pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Worktree, Error> {
     let repository_name = repository.file_name().unwrap_or_default();
-    let path = root.join(repository_name).join(named(wanted)?);
+    create_in(repository, wanted, &root.join(repository_name))
+}
+
+/// As [`create`], in `directory` itself.
+///
+/// # Errors
+///
+/// As [`create`].
+pub fn create_in(
+    repository: &Path,
+    wanted: &NewWorktree,
+    directory: &Path,
+) -> Result<Worktree, Error> {
+    let path = directory.join(named(wanted)?);
     if path.exists() {
         return Err(Error::Invalid(format!("{} exists already", path.display())));
     }

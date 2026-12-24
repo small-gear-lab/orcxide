@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{DefaultTab, RepositoryConfig};
 use crate::git::Error;
+use crate::registry::RepositorySettings;
 
 /// What applies to a worktree.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +57,16 @@ impl Hooks {
         match step {
             Step::Suspend => self.suspend.as_deref(),
             Step::Resume => self.resume.as_deref(),
+        }
+    }
+
+    /// Take the scripts of the settings where the repository brings none.
+    pub(crate) fn complete(&mut self, settings: &RepositorySettings) {
+        if self.setup.is_none() {
+            self.setup.clone_from(&settings.setup);
+        }
+        if self.archive.is_none() {
+            self.archive.clone_from(&settings.archive);
         }
     }
 

@@ -1233,5 +1233,20 @@
   "Enter": "Enter",
   "Insert": "Вставить",
   "The file of the settings changed; try again": "Файл настроек изменился; повторите попытку",
-  "Fixed by the administrator": "Задано администратором"
+  "Fixed by the administrator": "Задано администратором",
+  "No projects. Add one in the sidebar.": "Нет проектов. Добавьте проект на боковой панели.",
+  "Default worktree base": "База worktree по умолчанию",
+  "Default base branch or ref when creating worktrees.": "Базовая ветка или ref по умолчанию при создании worktree.",
+  "Worktree location": "Расположение worktree",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Каталог проекта для новых worktree. Относительные пути считаются от корня проекта.",
+  "Worktree hooks": "Хуки worktree",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Выполняются при создании и архивации worktree. Локальные скрипты остаются на этом компьютере. Скрипт из `orca.yaml` заменяет их.",
+  "Setup script": "Скрипт подготовки",
+  "Run when a worktree is created.": "Выполняется при создании worktree.",
+  "Archive script": "Скрипт архивации",
+  "Run before a worktree is removed.": "Выполняется перед удалением worktree.",
+  "Display name": "Отображаемое имя",
+  "Project-specific display details for the sidebar and tabs.": "Отображение проекта на боковой панели и во вкладках.",
+  "Files stay on disk, so you can add it again later.": "Файлы останутся на диске, проект можно добавить снова.",
+  "These settings of the project are forgotten:": "Эти настройки проекта будут забыты:"
 }

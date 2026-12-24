@@ -19,6 +19,40 @@ pub struct Repository {
     /// A plain directory, without git: it has no worktrees.
     #[serde(default)]
     pub folder: bool,
+    /// What the user set for this repository alone.
+    #[serde(default, skip_serializing_if = "RepositorySettings::is_usual")]
+    pub settings: RepositorySettings,
+}
+
+/// The settings of one repository. They stay on this computer; what a team shares is in `orca.yaml`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RepositorySettings {
+    /// The branch or ref new worktrees start from.
+    pub base: Option<String>,
+    /// Where its new worktrees are made; a relative path is from the primary checkout.
+    pub location: Option<PathBuf>,
+    /// Run when a worktree is made, and before one is removed, where `orca.yaml` has no such script.
+    pub setup: Option<String>,
+    pub archive: Option<String>,
+}
+
+impl RepositorySettings {
+    fn is_usual(&self) -> bool {
+        self == &Self::default()
+    }
+
+    /// Without blank texts.
+    fn tidied(self) -> Self {
+        let text =
+            |value: Option<String>| value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+        Self {
+            base: text(self.base),
+            location: self.location.filter(|path| !path.as_os_str().is_empty()),
+            setup: text(self.setup),
+            archive: text(self.archive),
+        }
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -91,7 +125,12 @@ impl Registry {
             || path.display().to_string(),
             |n| n.to_string_lossy().into_owned(),
         );
-        let repository = Repository { path, name, folder };
+        let repository = Repository {
+            path,
+            name,
+            folder,
+            settings: RepositorySettings::default(),
+        };
         self.data.repositories.push(repository.clone());
         self.save()?;
         Ok(repository)
@@ -113,6 +152,47 @@ impl Registry {
         } else {
             self.data.details.insert(path.to_owned(), details);
         }
+        self.save()
+    }
+
+    /// The settings of the repository at `path`, the usual ones when it is not listed.
+    #[must_use]
+    pub fn settings(&self, path: &Path) -> RepositorySettings {
+        let found = self.data.repositories.iter().find(|r| r.path == path);
+        found.map_or_default(|r| r.settings.clone())
+    }
+
+    /// Give a repository its settings and the name it is shown by; a blank name is the one of its directory.
+    ///
+    /// # Errors
+    ///
+    /// When it is not listed, the base could be taken for an option of git, or the file cannot be written.
+    pub fn configure(
+        &mut self,
+        path: &Path,
+        name: &str,
+        settings: RepositorySettings,
+    ) -> Result<(), Error> {
+        let settings = settings.tidied();
+        if let Some(base) = settings.base.as_deref().filter(|b| b.starts_with('-')) {
+            return Err(Error::Invalid(format!("{base:?} is not a start")));
+        }
+        let repository = self
+            .data
+            .repositories
+            .iter_mut()
+            .find(|r| r.path == path)
+            .ok_or_else(|| Error::Invalid(format!("{} is not listed", path.display())))?;
+        let name = name.trim();
+        repository.name = if name.is_empty() {
+            path.file_name().map_or_else(
+                || path.display().to_string(),
+                |n| n.to_string_lossy().into_owned(),
+            )
+        } else {
+            name.to_owned()
+        };
+        repository.settings = settings;
         self.save()
     }
 

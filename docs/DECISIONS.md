@@ -1128,3 +1128,12 @@ Orca keeps quick commands in its settings with an id each. orcxide keeps them as
 a file that changed meanwhile is not written over. Their scope is every project or one, named by the path of its
 primary checkout. Orca's search field in the menu of the tab bar and its filter by scope in the settings are not there
 yet. A command for a new tab is entered at once rather than when the shell says it is ready.
+
+## Settings of a repository (#384)
+
+The name, the base of new worktrees, their place and the setup and archive scripts of this computer are kept with the
+repository in the registry of the daemon, so that the window, the command line and automations make worktrees alike.
+This is protocol version 8. A script of `orca.yaml` is used in place of the one of the settings, as is Orca's default;
+only what the repository brings has to be accepted. Not there: Orca's icon and color, the policy of the command
+source, when setup runs, sparse presets, and the overrides that orcxide already has in `config.toml`
+(`cleanup.repositories`, `drafts.repositories`), which have no form here.

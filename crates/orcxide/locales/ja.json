@@ -1232,5 +1232,20 @@
   "Enter": "Enter",
   "Insert": "挿入",
   "The file of the settings changed; try again": "設定ファイルが変更されました。もう一度お試しください",
-  "Fixed by the administrator": "管理者によって固定されています"
+  "Fixed by the administrator": "管理者によって固定されています",
+  "No projects. Add one in the sidebar.": "プロジェクトはありません。サイドバーで追加してください。",
+  "Default worktree base": "ワークツリーの既定のベース",
+  "Default base branch or ref when creating worktrees.": "ワークツリー作成時の既定のベースブランチまたは ref。",
+  "Worktree location": "ワークツリーの場所",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "新しいワークツリーを置くプロジェクト専用のディレクトリ。相対パスはプロジェクトのルートから解決します。",
+  "Worktree hooks": "ワークツリーのフック",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "ワークツリーの作成時とアーカイブ時に実行します。ローカルのスクリプトはこのコンピュータに残ります。`orca.yaml` のスクリプトがあればそちらを使います。",
+  "Setup script": "セットアップスクリプト",
+  "Run when a worktree is created.": "ワークツリーの作成時に実行します。",
+  "Archive script": "アーカイブスクリプト",
+  "Run before a worktree is removed.": "ワークツリーを削除する前に実行します。",
+  "Display name": "表示名",
+  "Project-specific display details for the sidebar and tabs.": "サイドバーとタブに表示するプロジェクト固有の情報。",
+  "Files stay on disk, so you can add it again later.": "ファイルはディスクに残るので、後で追加し直せます。",
+  "These settings of the project are forgotten:": "次のプロジェクト設定は破棄されます:"
 }

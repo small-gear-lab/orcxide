@@ -479,7 +479,7 @@ pub(super) fn moved(
 mod tests {
     use std::collections::BTreeMap;
 
-    use orcxide_core::Repository;
+    use orcxide_core::{Repository, RepositorySettings};
 
     use super::*;
 
@@ -490,6 +490,7 @@ mod tests {
                 path: format!("/{name}").into(),
                 name: name.to_owned(),
                 folder: false,
+                settings: RepositorySettings::default(),
             },
             worktrees: branches
                 .iter()

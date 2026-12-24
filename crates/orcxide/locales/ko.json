@@ -1233,5 +1233,20 @@
   "Enter": "Enter",
   "Insert": "삽입",
   "The file of the settings changed; try again": "설정 파일이 변경되었습니다. 다시 시도하세요",
-  "Fixed by the administrator": "관리자가 고정한 설정입니다"
+  "Fixed by the administrator": "관리자가 고정한 설정입니다",
+  "No projects. Add one in the sidebar.": "프로젝트가 없습니다. 사이드바에서 추가하세요.",
+  "Default worktree base": "기본 워크트리 베이스",
+  "Default base branch or ref when creating worktrees.": "워크트리를 만들 때 기본이 되는 브랜치나 ref.",
+  "Worktree location": "워크트리 위치",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "새 워크트리를 둘 프로젝트 전용 디렉터리. 상대 경로는 프로젝트 루트 기준입니다.",
+  "Worktree hooks": "워크트리 훅",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "워크트리를 만들거나 보관할 때 실행됩니다. 로컬 스크립트는 이 컴퓨터에만 남습니다. `orca.yaml` 의 스크립트가 있으면 그것을 씁니다.",
+  "Setup script": "설정 스크립트",
+  "Run when a worktree is created.": "워크트리를 만들 때 실행됩니다.",
+  "Archive script": "보관 스크립트",
+  "Run before a worktree is removed.": "워크트리를 삭제하기 전에 실행됩니다.",
+  "Display name": "표시 이름",
+  "Project-specific display details for the sidebar and tabs.": "사이드바와 탭에 표시할 프로젝트별 정보.",
+  "Files stay on disk, so you can add it again later.": "파일은 디스크에 남으므로 나중에 다시 추가할 수 있습니다.",
+  "These settings of the project are forgotten:": "다음 프로젝트 설정은 삭제됩니다:"
 }

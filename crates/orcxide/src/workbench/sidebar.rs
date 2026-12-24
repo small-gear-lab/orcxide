@@ -100,6 +100,11 @@ pub(super) struct Sidebar {
 }
 
 impl Sidebar {
+    /// What went wrong last, for the other places that show it.
+    pub(super) fn problem_said(&self) -> Option<SharedString> {
+        self.problem.clone()
+    }
+
     /// Say what went wrong.
     pub(super) fn report(&mut self, problem: String) {
         self.problem = Some(problem.into());

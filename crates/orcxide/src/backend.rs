@@ -10,7 +10,9 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orcxide_core::{Details, Hooks, NewWorktree, Places, Project, Projects, Removal};
+use orcxide_core::{
+    Details, Hooks, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
+};
 use orcxide_protocol::{
     ClientMessage, ConnectError, RuntimeDirectory, SessionId, runtime_directory,
 };
@@ -43,6 +45,11 @@ pub enum Change {
         commands: String,
     },
     Forget(PathBuf),
+    Configure {
+        repository: PathBuf,
+        name: String,
+        settings: RepositorySettings,
+    },
     Create {
         repository: PathBuf,
         wanted: NewWorktree,
@@ -97,6 +104,13 @@ impl Repositories {
                         commands,
                     } => projects.accept(&repository, commands).map(|()| repository),
                     Change::Forget(repository) => projects.forget(&repository).map(|()| repository),
+                    Change::Configure {
+                        repository,
+                        name,
+                        settings,
+                    } => projects
+                        .configure(&repository, &name, settings)
+                        .map(|()| repository),
                     Change::Create { repository, wanted } => {
                         projects.create(&repository, &wanted).map(|w| w.path)
                     }
@@ -126,6 +140,16 @@ impl Repositories {
                 Change::Forget(repository) => ClientMessage::ForgetRepository {
                     request,
                     repository,
+                },
+                Change::Configure {
+                    repository,
+                    name,
+                    settings,
+                } => ClientMessage::ConfigureRepository {
+                    request,
+                    repository,
+                    name,
+                    settings,
                 },
                 Change::Create { repository, wanted } => ClientMessage::CreateWorktree {
                     request,

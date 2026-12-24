@@ -1233,5 +1233,20 @@
   "Enter": "回车",
   "Insert": "插入",
   "The file of the settings changed; try again": "设置文件已更改，请重试",
-  "Fixed by the administrator": "由管理员固定"
+  "Fixed by the administrator": "由管理员固定",
+  "No projects. Add one in the sidebar.": "没有项目。请在侧边栏添加。",
+  "Default worktree base": "默认工作树基点",
+  "Default base branch or ref when creating worktrees.": "创建工作树时默认的基础分支或引用。",
+  "Worktree location": "工作树位置",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "此项目新建工作树所在目录。相对路径以项目根目录为基准。",
+  "Worktree hooks": "工作树钩子",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "创建或归档工作树时运行。本地脚本只保存在此电脑上。`orca.yaml` 中的脚本优先。",
+  "Setup script": "初始化脚本",
+  "Run when a worktree is created.": "创建工作树时运行。",
+  "Archive script": "归档脚本",
+  "Run before a worktree is removed.": "删除工作树之前运行。",
+  "Display name": "显示名称",
+  "Project-specific display details for the sidebar and tabs.": "侧边栏和标签页中此项目的显示信息。",
+  "Files stay on disk, so you can add it again later.": "文件仍保留在磁盘上，之后可以重新添加。",
+  "These settings of the project are forgotten:": "以下项目设置将被丢弃："
 }

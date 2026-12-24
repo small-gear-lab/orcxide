@@ -1,0 +1,315 @@
+// The words and the settings of a project follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/settings/repository/RepositoryPane.tsx
+//   src/renderer/src/components/settings/repository/RepositoryRemoveProjectSection.tsx
+//   src/renderer/src/components/settings/repository/hooks/RepositoryHooksSection.tsx
+//   src/renderer/src/components/settings/repository/worktrees/RepositoryWorktreeDefaultsSection.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
+//! scripts of this computer.
+
+use std::path::PathBuf;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::*;
+use orcxide_core::{Project, RepositorySettings};
+
+use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
+use super::dialog::button;
+use crate::backend::Change;
+use crate::i18n::{tr, trf};
+
+/// The fields of the project that is edited.
+pub(super) struct Form {
+    pub(super) repository: PathBuf,
+    pub(super) name: Entity<InputState>,
+    pub(super) base: Entity<InputState>,
+    pub(super) location: Entity<InputState>,
+    pub(super) setup: Entity<TextareaState>,
+    pub(super) archive: Entity<TextareaState>,
+}
+
+/// The settings that were set, as the question before a removal names them.
+fn set(settings: &RepositorySettings) -> Vec<String> {
+    let location = settings.location.as_ref().map(|p| p.display().to_string());
+    [
+        ("Default worktree base", settings.base.clone()),
+        ("Worktree location", location),
+        ("Setup script", settings.setup.clone()),
+        ("Archive script", settings.archive.clone()),
+    ]
+    .into_iter()
+    .filter_map(|(title, value)| Some(format!("{}: {}", tr(title), value?)))
+    .collect()
+}
+
+impl Workbench {
+    pub(super) fn edit_project(
+        &mut self,
+        repository: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(project) = self.listed(&repository) else {
+            return;
+        };
+        let name = project.repository.name.clone();
+        let settings = project.repository.settings.clone();
+        let mut line = |value: String, placeholder: &'static str| {
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(placeholder)
+                    .default_value(value)
+            })
+        };
+        let name = line(name, "");
+        let base = line(settings.base.unwrap_or_default(), "origin/main");
+        let location = settings.location.map(|p| p.display().to_string());
+        let location = line(location.unwrap_or_default(), "");
+        let mut script = |value: Option<String>| {
+            cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .auto_grow(2, 6)
+                    .default_value(value.unwrap_or_default())
+            })
+        };
+        let setup = script(settings.setup);
+        let archive = script(settings.archive);
+        self.project_form = Some(Form {
+            repository,
+            name,
+            base,
+            location,
+            setup,
+            archive,
+        });
+        cx.notify();
+    }
+
+    fn listed(&self, repository: &PathBuf) -> Option<&Project> {
+        let projects = self.sidebar.projects.iter();
+        projects
+            .into_iter()
+            .find(|p| &p.repository.path == repository)
+    }
+
+    pub(super) fn save_project(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(form) = self.project_form.take() else {
+            return;
+        };
+        let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
+        let script = |input: &Entity<TextareaState>| {
+            let value = input.read(cx).value().trim().to_owned();
+            (!value.is_empty()).then_some(value)
+        };
+        let settings = RepositorySettings {
+            base: Some(text(&form.base)).filter(|base| !base.is_empty()),
+            location: Some(text(&form.location))
+                .filter(|location| !location.is_empty())
+                .map(PathBuf::from),
+            setup: script(&form.setup),
+            archive: script(&form.archive),
+        };
+        let change = Change::Configure {
+            repository: form.repository,
+            name: text(&form.name),
+            settings,
+        };
+        self.change(change, window, cx, |_, _, _, _| {});
+    }
+
+    /// Ask before a project leaves the list, naming what of it is forgotten.
+    pub(super) fn ask_to_remove_project(
+        &mut self,
+        repository: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(project) = self.listed(&repository) else {
+            return;
+        };
+        let title = trf("Remove {}?", &[&project.repository.name]);
+        let mut lines = vec![Line::Text(
+            tr("Files stay on disk, so you can add it again later.").to_owned(),
+        )];
+        let lost = set(&project.repository.settings);
+        if !lost.is_empty() {
+            lines.push(Line::Warning(
+                tr("These settings of the project are forgotten:").to_owned(),
+            ));
+            lines.extend(lost.into_iter().map(Line::Item));
+        }
+        let remove = Choice::new(
+            "confirm-remove-project",
+            "Remove",
+            true,
+            move |this, window, cx| {
+                this.forget_repository(repository.clone(), window, cx);
+            },
+        );
+        let asked = Confirmation::new(title, lines, vec![remove], 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// The section of the settings: a card for each project that has `sought`.
+    pub(super) fn project_cards(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
+        let heading_matches = tr("Projects").to_lowercase().contains(sought);
+        let cards: Vec<Div> = self
+            .sidebar
+            .projects
+            .iter()
+            .enumerate()
+            .filter(|(_, project)| {
+                sought.is_empty() || project.repository.name.to_lowercase().contains(sought)
+            })
+            .map(|(at, project)| self.project_card(at, project, cx))
+            .collect();
+        if cards.is_empty() && !heading_matches {
+            return None;
+        }
+        let empty = self
+            .sidebar
+            .projects
+            .is_empty()
+            .then(|| div().child(tr("No projects. Add one in the sidebar.")));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(tr("Projects")),
+                )
+                .children(self.sidebar.problem_said())
+                .children(cards)
+                .children(empty),
+        )
+    }
+
+    fn project_card(&self, at: usize, project: &Project, cx: &Context<Self>) -> Div {
+        let repository = project.repository.path.clone();
+        let form = self
+            .project_form
+            .as_ref()
+            .filter(|form| form.repository == repository);
+        let muted = cx.theme().muted_foreground;
+        let action = |id: &'static str, label: &'static str| {
+            div()
+                .id((id, at))
+                .debug_selector(move || format!("{id}-{at}"))
+                .px_1()
+                .cursor_pointer()
+                .child(tr(label))
+        };
+        let (edited, removed) = (repository.clone(), repository);
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_4()
+            .rounded_xl()
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(project.repository.name.clone())
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_color(muted)
+                                    .child(project.repository.path.display().to_string()),
+                            ),
+                    )
+                    .children(form.is_none().then(|| {
+                        action("project-edit", "Edit").on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.edit_project(edited.clone(), window, cx);
+                            },
+                        ))
+                    }))
+                    .child(action("project-remove", "Remove").on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.ask_to_remove_project(removed.clone(), window, cx);
+                        },
+                    ))),
+            )
+            .children(form.map(|form| Self::project_fields_of(form, project, cx)))
+    }
+
+    fn project_fields_of(form: &Form, project: &Project, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str, said: &'static str| {
+            div()
+                .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+                .child(div().text_color(muted).child(tr(said)))
+        };
+        // A folder has no worktrees to make.
+        let git = !project.repository.folder;
+        let worktrees = git.then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(titled(
+                    "Default worktree base",
+                    "Default base branch or ref when creating worktrees.",
+                ))
+                .child(Input::new(&form.base))
+                .child(titled(
+                    "Worktree location",
+                    "Project-specific directory for new worktrees. Relative paths resolve from this project root.",
+                ))
+                .child(Input::new(&form.location))
+                .child(titled(
+                    "Worktree hooks",
+                    "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.",
+                ))
+                .child(titled("Setup script", "Run when a worktree is created."))
+                .child(Textarea::new(&form.setup))
+                .child(titled("Archive script", "Run before a worktree is removed."))
+                .child(Textarea::new(&form.archive))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(titled(
+                "Display name",
+                "Project-specific display details for the sidebar and tabs.",
+            ))
+            .child(Input::new(&form.name))
+            .children(worktrees)
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        button("project-cancel", tr("Cancel"), false, cx).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.project_form = None;
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .child(
+                        button("project-save", tr("Save"), true, cx)
+                            .debug_selector(|| "project-save".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.save_project(window, cx);
+                            })),
+                    ),
+            )
+    }
+}

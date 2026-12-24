@@ -74,6 +74,7 @@ mod palette;
 mod panel;
 mod past;
 mod presence;
+mod project_settings;
 mod question;
 mod quick;
 mod rates;
@@ -287,6 +288,7 @@ pub struct Workbench {
     search: Option<search::Search>,
     skills: skills::Skills,
     quick: quick::Quick,
+    project_form: Option<project_settings::Form>,
     settings: settings::Settings,
     guide: guide::Guide,
     skill_roots: Option<SkillRoots>,
@@ -412,6 +414,7 @@ impl Workbench {
             search: None,
             skills: skills::Skills::default(),
             quick: quick::Quick::default(),
+            project_form: None,
             settings: settings::Settings::default(),
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),

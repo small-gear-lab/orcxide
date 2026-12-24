@@ -56,12 +56,13 @@ pub(super) enum Section {
     /// "Stats & Usage".
     Usage,
     QuickCommands,
+    Projects,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
@@ -69,6 +70,7 @@ impl Section {
         Self::Shortcuts,
         Self::Usage,
         Self::QuickCommands,
+        Self::Projects,
         Self::Values,
     ];
 
@@ -81,13 +83,17 @@ impl Section {
             Self::Shortcuts => "Shortcuts",
             Self::Usage => "Stats & Usage",
             Self::QuickCommands => "Quick Commands",
+            Self::Projects => "Projects",
             Self::Values => "All values",
         }
     }
 
     /// Whether it is more than a list of settings.
     const fn draws_itself(self) -> bool {
-        matches!(self, Self::Shortcuts | Self::Usage | Self::QuickCommands)
+        matches!(
+            self,
+            Self::Shortcuts | Self::Usage | Self::QuickCommands | Self::Projects
+        )
     }
 
     const fn icon(self) -> IconName {
@@ -99,6 +105,7 @@ impl Section {
             Self::Shortcuts => IconName::Keyboard,
             Self::Usage => IconName::ChartColumn,
             Self::QuickCommands => IconName::Zap,
+            Self::Projects => IconName::Folder,
             Self::Values => IconName::List,
         }
     }
@@ -509,6 +516,7 @@ impl Workbench {
         self.toggle_overlay(Overlay::Settings);
         self.cleanup = None;
         self.settings.said = None;
+        self.project_form = None;
         self.settings.values.clear();
         self.settings.numbers.clear();
         self.settings.custom_rows = false;
@@ -888,6 +896,7 @@ impl Workbench {
         match section {
             Section::Usage => Some(self.stats_view(cx)),
             Section::QuickCommands => self.quick_card(sought, cx),
+            Section::Projects => self.project_cards(sought, cx),
             _ => {
                 let priority = self.priority_row(files, config, sought, cx);
                 self.shortcut_list(files, config, sought, priority, cx)

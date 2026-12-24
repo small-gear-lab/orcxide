@@ -5694,3 +5694,58 @@ fn a_quick_command_is_saved_run_in_a_tab_and_deleted(cx: &mut TestAppContext) {
     assert!(!left.contains("Greet"), "{left}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_settings_of_a_project_are_saved_and_its_removal_names_them(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-projectui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folder = root.join("notes");
+    std::fs::create_dir_all(&folder).expect("directory");
+    let projects = Arc::new(
+        Projects::open(Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("workspaces"),
+        })
+        .expect("projects"),
+    );
+    let listed = projects.add(&folder).expect("add");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.backend = Backend::Local(Some(projects.clone()));
+            workbench.refresh(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.edit_project(listed.path.clone(), window, cx);
+            let form = workbench.project_form.as_ref().expect("the fields");
+            let (name, base) = (form.name.clone(), form.base.clone());
+            name.update(cx, |input, cx| input.set_value("Ideas", window, cx));
+            base.update(cx, |input, cx| input.set_value("origin/dev", window, cx));
+            workbench.save_project(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let kept = projects.list().remove(0).repository;
+    assert_eq!(kept.name, "Ideas");
+    assert_eq!(kept.settings.base.as_deref(), Some("origin/dev"));
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            // A terminal of the project would keep it in the list.
+            workbench
+                .workspaces
+                .retain(|w| w.path.as_ref() != Some(&listed.path));
+            workbench.ask_to_remove_project(listed.path.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(projects.list().len(), 1);
+    click_selector("confirm-remove-project", cx);
+    cx.run_until_parked();
+    assert_eq!(projects.list().len(), 0);
+    assert!(folder.is_dir());
+    let _ = std::fs::remove_dir_all(&root);
+}

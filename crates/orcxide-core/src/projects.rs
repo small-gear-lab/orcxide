@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::details::Details;
 use crate::git::Error;
 use crate::hooks::{self, Hooks, Trust};
-use crate::registry::{Registry, Repository};
+use crate::registry::{Registry, Repository, RepositorySettings};
 use crate::worktree::{self, NewWorktree, Removal, Removed, Worktree};
 
 /// Where things are kept.
@@ -152,9 +152,29 @@ impl Projects {
 
     /// # Errors
     ///
+    /// As [`Registry::configure`].
+    pub fn configure(
+        &self,
+        repository: &Path,
+        name: &str,
+        settings: RepositorySettings,
+    ) -> Result<(), Error> {
+        self.registry().configure(repository, name, settings)
+    }
+
+    /// Make a worktree, from the base and at the place the settings of the repository say.
+    ///
+    /// # Errors
+    ///
     /// As [`worktree::create`].
     pub fn create(&self, repository: &Path, wanted: &NewWorktree) -> Result<Worktree, Error> {
-        worktree::create(repository, wanted, &self.root)
+        let settings = self.registry().settings(repository);
+        let mut wanted = wanted.clone();
+        wanted.start = wanted.start.or(settings.base);
+        settings.location.map_or_else(
+            || worktree::create(repository, &wanted, &self.root),
+            |location| worktree::create_in(repository, &wanted, &repository.join(location)),
+        )
     }
 
     /// The commands for a worktree, and whether the user accepted them.
@@ -164,7 +184,11 @@ impl Projects {
     /// When an `orca.yaml` cannot be read.
     pub fn hooks(&self, repository: &Path, path: &Path) -> Result<Hooks, Error> {
         let mut hooks = Hooks::load(repository, path)?;
-        hooks.trusted = self.trusted().accepts(repository, &hooks.commands());
+        // What the repository brings has to be accepted, shown with what completes it; what the user wrote in the
+        // settings alone does not.
+        let none_brought = hooks.commands().is_empty();
+        hooks.complete(&self.registry().settings(repository));
+        hooks.trusted = none_brought || self.trusted().accepts(repository, &hooks.commands());
         Ok(hooks)
     }
 

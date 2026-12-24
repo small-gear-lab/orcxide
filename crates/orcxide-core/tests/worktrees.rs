@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, branches,
-    clone_repository, create, create_repository, list, loss, remove,
+    Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, RepositorySettings,
+    base_ref, branches, clone_repository, create, create_repository, list, loss, remove,
 };
 use std::sync::atomic::AtomicBool;
 
@@ -540,4 +540,70 @@ fn a_url_or_a_name_that_would_be_an_option_or_lead_elsewhere_is_refused() {
     assert!(!parent.exists() || fs::read_dir(&parent).expect("read").next().is_none());
     assert!(create_repository(&scratch.0, "repo").is_err());
     assert!(scratch.repository().join("first").exists());
+}
+
+#[test]
+fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made() {
+    let scratch = Scratch::new("settings");
+    let repository = scratch.repository();
+    git(&repository, &["branch", "older"]);
+    commit(&repository, "second");
+    let places = Places {
+        registry: scratch.0.join("data/registry.json"),
+        worktrees: scratch.0.join("workspaces"),
+    };
+    let projects = Projects::open(places.clone()).expect("open");
+    let listed = projects.add(&repository).expect("add");
+    let settings = RepositorySettings {
+        base: Some(" older ".to_owned()),
+        location: Some("../beside".into()),
+        setup: Some("make setup".to_owned()),
+        archive: Some("  ".to_owned()),
+    };
+    projects
+        .configure(&listed.path, "Shown", settings)
+        .expect("configure");
+    let refused = RepositorySettings {
+        base: Some("--upload-pack=x".to_owned()),
+        ..RepositorySettings::default()
+    };
+    assert!(projects.configure(&listed.path, "", refused).is_err());
+
+    // Read back from the file, without the blank text.
+    let projects = Projects::open(places).expect("again");
+    let kept = projects.list().remove(0).repository;
+    assert_eq!(kept.name, "Shown");
+    assert_eq!(kept.settings.base.as_deref(), Some("older"));
+    assert_eq!(kept.settings.archive, None);
+
+    let wanted = NewWorktree {
+        name: "work".to_owned(),
+        start: None,
+        branch: None,
+        sparse: Vec::new(),
+    };
+    let made = projects.create(&listed.path, &wanted).expect("create");
+    assert!(made.path.ends_with("beside/work"), "{:?}", made.path);
+    assert_eq!(
+        fs::read_dir(&made.path).expect("made").count(),
+        fs::read_dir(&repository).expect("there").count() - 1,
+        "it starts from the older branch, without the second file"
+    );
+    // A script of the settings needs no acceptance; one of the repository does, and takes its place.
+    let hooks = projects.hooks(&listed.path, &made.path).expect("hooks");
+    assert_eq!(hooks.setup.as_deref(), Some("make setup"));
+    assert!(hooks.trusted);
+    fs::write(made.path.join("orca.yaml"), "scripts:\n  setup: theirs\n").expect("write");
+    let hooks = projects.hooks(&listed.path, &made.path).expect("hooks");
+    assert_eq!(hooks.setup.as_deref(), Some("theirs"));
+    assert!(!hooks.trusted);
+    projects
+        .accept(&listed.path, hooks.commands())
+        .expect("accept");
+    assert!(
+        projects
+            .hooks(&listed.path, &made.path)
+            .expect("hooks")
+            .trusted
+    );
 }

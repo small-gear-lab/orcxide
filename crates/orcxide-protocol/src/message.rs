@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use orcxide_core::{Details, Hooks, NewWorktree, Project, Removal};
+use orcxide_core::{Details, Hooks, NewWorktree, Project, Removal, RepositorySettings};
 use serde::{Deserialize, Serialize};
 
 /// The number of a session, never used twice by one daemon.
@@ -82,6 +82,13 @@ pub enum ClientMessage {
     ForgetRepository {
         request: u64,
         repository: PathBuf,
+    },
+    /// The name a repository is shown by, and its settings.
+    ConfigureRepository {
+        request: u64,
+        repository: PathBuf,
+        name: String,
+        settings: RepositorySettings,
     },
     CreateWorktree {
         request: u64,

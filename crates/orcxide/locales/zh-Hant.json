@@ -1233,5 +1233,20 @@
   "Enter": "Enter",
   "Insert": "插入",
   "The file of the settings changed; try again": "設定檔已變更，請再試一次",
-  "Fixed by the administrator": "由管理員固定"
+  "Fixed by the administrator": "由管理員固定",
+  "No projects. Add one in the sidebar.": "沒有專案。請在側邊欄新增。",
+  "Default worktree base": "預設 worktree 基準",
+  "Default base branch or ref when creating worktrees.": "建立 worktree 時預設的基準分支或 ref。",
+  "Worktree location": "worktree 位置",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "此專案新 worktree 的目錄。相對路徑以專案根目錄為準。",
+  "Worktree hooks": "worktree 掛鉤",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "建立或封存 worktree 時執行。本機指令碼留在這台電腦上。`orca.yaml` 中的指令碼優先。",
+  "Setup script": "設定指令碼",
+  "Run when a worktree is created.": "建立 worktree 時執行。",
+  "Archive script": "封存指令碼",
+  "Run before a worktree is removed.": "移除 worktree 之前執行。",
+  "Display name": "顯示名稱",
+  "Project-specific display details for the sidebar and tabs.": "側邊欄與分頁中此專案的顯示資訊。",
+  "Files stay on disk, so you can add it again later.": "檔案仍保留在磁碟上，之後可以重新加入。",
+  "These settings of the project are forgotten:": "以下專案設定將被捨棄："
 }

@@ -90,7 +90,7 @@ pub use prompt::{add_prompt, clean_prompt, prompt_is_argument};
 pub use quick_commands::{COMMAND_LIMIT, LABEL_LIMIT, QuickAction, QuickCommand};
 pub use rank::rank;
 pub use redaction::redact_secrets;
-pub use registry::{Registry, Repository};
+pub use registry::{Registry, Repository, RepositorySettings};
 pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use search::{Hit, search};
 pub use sessions::{

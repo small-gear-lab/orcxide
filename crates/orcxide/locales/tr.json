@@ -1233,5 +1233,20 @@
   "Enter": "Enter",
   "Insert": "Ekle",
   "The file of the settings changed; try again": "Ayar dosyası değişti; yeniden deneyin",
-  "Fixed by the administrator": "Yönetici tarafından sabitlendi"
+  "Fixed by the administrator": "Yönetici tarafından sabitlendi",
+  "No projects. Add one in the sidebar.": "Proje yok. Kenar çubuğundan ekleyin.",
+  "Default worktree base": "Varsayılan worktree tabanı",
+  "Default base branch or ref when creating worktrees.": "Worktree oluştururken varsayılan temel dal veya ref.",
+  "Worktree location": "Worktree konumu",
+  "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Yeni worktree'ler için projeye özel dizin. Göreli yollar proje kökünden çözülür.",
+  "Worktree hooks": "Worktree kancaları",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Worktree oluşturulurken veya arşivlenirken çalışır. Yerel betikler bu bilgisayarda kalır. `orca.yaml` betiği onların yerine geçer.",
+  "Setup script": "Kurulum betiği",
+  "Run when a worktree is created.": "Bir worktree oluşturulduğunda çalışır.",
+  "Archive script": "Arşivleme betiği",
+  "Run before a worktree is removed.": "Bir worktree kaldırılmadan önce çalışır.",
+  "Display name": "Görünen ad",
+  "Project-specific display details for the sidebar and tabs.": "Kenar çubuğu ve sekmeler için projeye özel görünüm ayrıntıları.",
+  "Files stay on disk, so you can add it again later.": "Dosyalar diskte kalır, daha sonra yeniden ekleyebilirsiniz.",
+  "These settings of the project are forgotten:": "Projenin şu ayarları unutulur:"
 }
