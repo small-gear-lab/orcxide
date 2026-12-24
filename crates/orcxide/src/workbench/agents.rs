@@ -466,6 +466,9 @@ impl Workbench {
         for home in rested {
             self.note_memory_of(&home);
         }
+        if !looking && !calls.is_empty() {
+            self.mark_tray();
+        }
         for (tab, agent, path, status) in calls {
             self.call_for(tab, &agent, path.as_deref(), status, window, cx);
         }

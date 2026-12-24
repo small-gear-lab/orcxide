@@ -1525,5 +1525,8 @@
   "Check for Updates": "Nach Updates suchen",
   "Update available": "Update verfügbar",
   "Check for updates automatically": "Automatisch nach Updates suchen",
-  "Checks in the background and notifies you when an update is ready.": "Prüft im Hintergrund und benachrichtigt, wenn ein Update bereitsteht."
+  "Checks in the background and notifies you when an update is ready.": "Prüft im Hintergrund und benachrichtigt, wenn ein Update bereitsteht.",
+  "orcxide - activity waiting": "orcxide - Aktivität wartet",
+  "Open orcxide": "orcxide öffnen",
+  "Quit": "Beenden"
 }

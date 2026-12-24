@@ -31,6 +31,7 @@ mod ssh_target;
 mod status;
 mod terminal_view;
 mod title_status;
+mod tray;
 mod updates;
 mod vim;
 mod webhook;
@@ -190,6 +191,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
+    Workbench::show_in_tray(window, cx);
     match requests::socket().map(|socket| requests::listen(&socket)) {
         Some(Ok(listener)) => workbench.listen(listener),
         Some(Err(error)) => eprintln!("orcxide: window socket: {error}"),

@@ -1524,5 +1524,8 @@
   "Check for Updates": "アップデートを確認",
   "Update available": "アップデートがあります",
   "Check for updates automatically": "アップデートを自動で確認",
-  "Checks in the background and notifies you when an update is ready.": "バックグラウンドで確認し、アップデートがあれば知らせます。"
+  "Checks in the background and notifies you when an update is ready.": "バックグラウンドで確認し、アップデートがあれば知らせます。",
+  "orcxide - activity waiting": "orcxide - 対応待ちがあります",
+  "Open orcxide": "orcxide を開く",
+  "Quit": "終了"
 }

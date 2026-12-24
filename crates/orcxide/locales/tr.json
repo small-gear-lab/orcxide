@@ -1525,5 +1525,8 @@
   "Check for Updates": "Güncellemeleri denetle",
   "Update available": "Güncelleme var",
   "Check for updates automatically": "Güncellemeleri otomatik denetle",
-  "Checks in the background and notifies you when an update is ready.": "Arka planda denetler ve güncelleme hazır olunca bildirir."
+  "Checks in the background and notifies you when an update is ready.": "Arka planda denetler ve güncelleme hazır olunca bildirir.",
+  "orcxide - activity waiting": "orcxide - bekleyen etkinlik var",
+  "Open orcxide": "orcxide’i aç",
+  "Quit": "Çık"
 }

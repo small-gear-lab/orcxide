@@ -1525,5 +1525,8 @@
   "Check for Updates": "업데이트 확인",
   "Update available": "업데이트 있음",
   "Check for updates automatically": "업데이트 자동 확인",
-  "Checks in the background and notifies you when an update is ready.": "백그라운드에서 확인하고 업데이트가 준비되면 알려 줍니다."
+  "Checks in the background and notifies you when an update is ready.": "백그라운드에서 확인하고 업데이트가 준비되면 알려 줍니다.",
+  "orcxide - activity waiting": "orcxide - 대기 중인 활동이 있습니다",
+  "Open orcxide": "orcxide 열기",
+  "Quit": "종료"
 }

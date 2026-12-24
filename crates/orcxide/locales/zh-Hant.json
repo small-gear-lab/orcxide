@@ -1525,5 +1525,8 @@
   "Check for Updates": "檢查更新",
   "Update available": "有可用更新",
   "Check for updates automatically": "自動檢查更新",
-  "Checks in the background and notifies you when an update is ready.": "在背景檢查，有更新時通知你。"
+  "Checks in the background and notifies you when an update is ready.": "在背景檢查，有更新時通知你。",
+  "orcxide - activity waiting": "orcxide - 有待處理的活動",
+  "Open orcxide": "開啟 orcxide",
+  "Quit": "結束"
 }

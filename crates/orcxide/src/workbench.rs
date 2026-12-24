@@ -106,6 +106,7 @@ mod tasks;
 #[cfg(test)]
 mod tests;
 mod ticket;
+mod tray_icon;
 mod unsaved;
 mod updates;
 mod usage;
@@ -260,6 +261,7 @@ pub struct Workbench {
     palette: Option<palette::Palette>,
     usage: usage::Usage,
     updates: updates::Updates,
+    tray: tray_icon::TrayIcon,
     /// The limits of the accounts, and the card that shows them.
     rates: rates::Rates,
     stats: stats::Stats,
@@ -399,6 +401,7 @@ impl Workbench {
             palette: None,
             usage: usage::Usage::default(),
             updates: updates::Updates::default(),
+            tray: tray_icon::TrayIcon::default(),
             rates: rates::Rates::default(),
             stats: stats::Stats::default(),
             usage_focus: cx.focus_handle(),

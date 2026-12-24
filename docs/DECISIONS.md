@@ -1392,3 +1392,14 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
 - The releases of GitHub are asked with `curl`, which is already used for the usage limits.
   `ORCXIDE_RELEASE_FEED` names another address, to try the check without the real one.
 - A newer version brings a card once; which version's card was closed is kept beside the list of repositories.
+
+## The icon in the system tray (#423)
+
+- As in Orca on Linux, the menu has "Open" and "Quit", and the icon is marked when an agent wants the user while the
+  window is not the active one; looking at the window takes the mark away.
+- The icon is a `StatusNotifierItem` with a `com.canonical.dbusmenu`, spoken with `zbus`, which is already used. A
+  desktop without a tray shows nothing (GNOME needs an extension for one).
+- "Open" asks the compositor to activate the window. Wayland leaves it to the compositor whether the window comes to
+  the front.
+- Not done: keeping the program in the tray when the window is closed, which Orca can be set to. The terminals are
+  already kept by the daemon, but automations, bots and notifications run in the window and would stop with it.

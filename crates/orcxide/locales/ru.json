@@ -1525,5 +1525,8 @@
   "Check for Updates": "Проверить обновления",
   "Update available": "Доступно обновление",
   "Check for updates automatically": "Проверять обновления автоматически",
-  "Checks in the background and notifies you when an update is ready.": "Проверяет в фоне и сообщает, когда вышло обновление."
+  "Checks in the background and notifies you when an update is ready.": "Проверяет в фоне и сообщает, когда вышло обновление.",
+  "orcxide - activity waiting": "orcxide — есть ожидающие действия",
+  "Open orcxide": "Открыть orcxide",
+  "Quit": "Выход"
 }
