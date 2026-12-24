@@ -278,6 +278,11 @@ the wheel is the page's. What is asked while the browser works waits in order, a
 one turn (#312). Orca streams the frames of a page (`Page.startScreencast`); taking one picture after each input is
 less, but needs no connection that is held open.
 
+While the page has the keyboard (after a press on it), keys are sent to it as key events, Tab among them; the
+shortcuts of the window still come first. Alt with the arrows goes back and forward, Ctrl+L goes to the address, and
+Ctrl+V inserts the clipboard of the desktop. An input method does not compose over the picture: what needs one is
+written in the field over the page. Copying from the page is not done.
+
 ## Computer use on other desktops (#249)
 
 Where the compositor is not sway or Hyprland, `orcxide computer` goes through `xdg-desktop-portal`: the Screenshot

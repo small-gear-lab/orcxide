@@ -12,13 +12,85 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
-use crate::browser::{Place, Session, profile_directory, session};
+use crate::browser::{Key, Place, Session, profile_directory, session};
 use crate::config::Config;
 use crate::i18n::tr;
 use crate::pages;
 
 /// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
+
+/// The key context of the page: there Tab is the page's.
+const CONTEXT: &str = "BrowserPage";
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(browser, [PageTab, PageBackTab]);
+}
+use keys::{PageBackTab, PageTab};
+
+pub(super) fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("tab", PageTab, Some(CONTEXT)),
+        KeyBinding::new("shift-tab", PageBackTab, Some(CONTEXT)),
+    ]);
+}
+
+/// The key as the page is told it. None for what the page is not given.
+fn page_key(stroke: &Keystroke) -> Option<Key> {
+    let held = stroke.modifiers;
+    // Super belongs to the desktop.
+    if held.platform {
+        return None;
+    }
+    let modifiers = u32::from(held.alt) + 2 * u32::from(held.control) + 8 * u32::from(held.shift);
+    let named = |key: &str, code, text: Option<&str>| {
+        Some(Key {
+            name: key.to_owned(),
+            code,
+            text: text
+                .filter(|_| !held.control && !held.alt)
+                .map(str::to_owned),
+            modifiers,
+        })
+    };
+    match stroke.key.as_str() {
+        "enter" => named("Enter", 13, Some("\r")),
+        "backspace" => named("Backspace", 8, None),
+        "tab" => named("Tab", 9, None),
+        "escape" => named("Escape", 27, None),
+        "space" => named(" ", 32, Some(" ")),
+        "pageup" => named("PageUp", 33, None),
+        "pagedown" => named("PageDown", 34, None),
+        "end" => named("End", 35, None),
+        "home" => named("Home", 36, None),
+        "left" => named("ArrowLeft", 37, None),
+        "up" => named("ArrowUp", 38, None),
+        "right" => named("ArrowRight", 39, None),
+        "down" => named("ArrowDown", 40, None),
+        "delete" => named("Delete", 46, None),
+        name => {
+            // With Control or Alt a key is a command; without, it is what it types.
+            let typed = stroke
+                .key_char
+                .as_deref()
+                .filter(|_| !held.control && !held.alt);
+            let key = typed.unwrap_or(name);
+            let mut characters = key.chars();
+            let (first, None) = (characters.next()?, characters.next()) else {
+                // A longer name is a key that types nothing and is not listed above.
+                return typed.and_then(|text| named(text, 0, Some(text)));
+            };
+            let code = if first.is_ascii_alphanumeric() {
+                u32::from(first.to_ascii_uppercase())
+            } else {
+                0
+            };
+            named(key, code, typed)
+        }
+    }
+}
 
 /// How far a notch of a wheel scrolls, per line that it says.
 const LINE: Pixels = px(40.);
@@ -41,6 +113,8 @@ pub(super) struct Browser {
 struct Fields {
     address: Entity<InputState>,
     typed: Entity<InputState>,
+    /// Has the keyboard when the page is typed into.
+    page: FocusHandle,
     _events: [Subscription; 2],
 }
 
@@ -52,7 +126,13 @@ enum Ask {
     Back,
     Forward,
     Press(f32, f32),
-    Scroll { at: (f32, f32), by: (f32, f32) },
+    Scroll {
+        at: (f32, f32),
+        by: (f32, f32),
+    },
+    Key(Key),
+    /// Put a text into the page at once.
+    Insert(String),
     Enter(String),
     Pick(f32, f32),
 }
@@ -99,7 +179,7 @@ fn ask(
     };
     page.resize(size.0, size.1)?;
     let mut picked = None;
-    let mut scrolled = false;
+    let mut moved = false;
     for ask in asked {
         match ask {
             Ask::Open(url) => page.navigate(&url)?,
@@ -109,14 +189,22 @@ fn ask(
             Ask::Press(x, y) => page.press(x, y)?,
             Ask::Scroll { at, by } => {
                 page.scroll(at.0, at.1, by.0, by.1)?;
-                scrolled = true;
+                moved = true;
+            }
+            Ask::Key(key) => {
+                page.key(&key)?;
+                moved = true;
+            }
+            Ask::Insert(text) => {
+                page.insert(&text)?;
+                moved = true;
             }
             Ask::Enter(text) => page.enter(&text)?,
             Ask::Pick(x, y) => picked = Some(page.element_at(x, y)?),
         }
     }
-    // A wheel scrolls smoothly: the picture is taken where it ends.
-    if scrolled {
+    // A wheel scrolls smoothly and a key may open a page: the picture is taken where that ends.
+    if moved {
         page.settle()?;
     }
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
@@ -171,6 +259,7 @@ impl Workbench {
             self.browser.fields = Some(Fields {
                 address,
                 typed,
+                page: cx.focus_handle(),
                 _events: [opened, entered],
             });
         }
@@ -300,12 +389,58 @@ impl Workbench {
             .p_2()
             .child(bar)
             .child(Input::new(&fields.typed))
-            .child(self.browser_page(status, cx))
+            .child(self.browser_page(&fields.page, status, cx))
             .into_any_element()
     }
 
+    /// What a key does while the page has the keyboard. The shortcuts of the window are taken before it gets here.
+    fn key_on_page(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+        if self.browser.picture.is_none() {
+            return;
+        }
+        let held = stroke.modifiers;
+        let what = match stroke.key.as_str() {
+            "left" if held.alt => Ask::Back,
+            "right" if held.alt => Ask::Forward,
+            "l" if held.control && !held.shift && !held.alt => {
+                if let Some(fields) = &self.browser.fields {
+                    fields
+                        .address
+                        .update(cx, |input, cx| input.focus(window, cx));
+                }
+                return cx.stop_propagation();
+            }
+            // The clipboard of the desktop: the browser may have one of its own.
+            "v" if held.control && !held.alt => {
+                let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+                    return cx.stop_propagation();
+                };
+                Ask::Insert(text)
+            }
+            _ => match page_key(stroke) {
+                Some(key) => Ask::Key(key),
+                None => return,
+            },
+        };
+        cx.stop_propagation();
+        self.browse(what, window, cx);
+    }
+
     /// The picture of the page, in the room that gives the page its size.
-    fn browser_page(&self, status: Option<SharedString>, cx: &Context<Self>) -> Stateful<Div> {
+    fn browser_page(
+        &self,
+        focus: &FocusHandle,
+        status: Option<SharedString>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let tab = |shift: bool| {
+            let mut stroke = Keystroke {
+                key: "tab".to_owned(),
+                ..Keystroke::default()
+            };
+            stroke.modifiers.shift = shift;
+            stroke
+        };
         let area = self.browser.area.clone();
         let page = self.browser.picture.clone().map(|(picture, size)| {
             let pixels = |size: u32| px(f32::from(u16::try_from(size).unwrap_or(u16::MAX)));
@@ -328,6 +463,20 @@ impl Workbench {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
+            .track_focus(focus)
+            .key_context(CONTEXT)
+            .border_1()
+            .border_color(transparent_black())
+            .focus(|style| style.border_color(cx.theme().ring))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                this.key_on_page(&event.keystroke, window, cx);
+            }))
+            .on_action(cx.listener(move |this, _: &PageTab, window, cx| {
+                this.key_on_page(&tab(false), window, cx);
+            }))
+            .on_action(cx.listener(move |this, _: &PageBackTab, window, cx| {
+                this.key_on_page(&tab(true), window, cx);
+            }))
             .children(page)
             .child(
                 canvas(move |bounds, _, _| area.set(bounds), |_, (), _, _| {})
@@ -348,7 +497,8 @@ impl Workbench {
                     .child(said)
             }))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                if this.browser.picture.is_none() {
+                // Space and Enter click what has the keyboard: they are keys of the page, not presses on it.
+                if this.browser.picture.is_none() || matches!(event, ClickEvent::Keyboard(_)) {
                     return;
                 }
                 let (x, y) = on_page(this, event.position());
@@ -439,7 +589,10 @@ impl Workbench {
 mod tests {
     use std::collections::VecDeque;
 
-    use super::{Ask, queue};
+    use gpui_kit::Keystroke;
+
+    use super::{Ask, page_key, queue};
+    use crate::browser::Key;
 
     #[test]
     fn turns_of_a_wheel_that_wait_are_one_and_keep_their_place() {
@@ -460,5 +613,30 @@ mod tests {
             Vec::from(waiting),
             [turn(2., 80.), Ask::Press(3., 3.), turn(4., -40.)]
         );
+    }
+
+    #[test]
+    fn a_key_types_unless_it_is_a_command() {
+        let of = |text: &'static str, typed: Option<&str>| {
+            let mut stroke = Keystroke::parse(text).expect("a key");
+            stroke.key_char = typed.map(str::to_owned);
+            page_key(&stroke)
+        };
+        let key = |key: &str, code, text: Option<&str>, modifiers| {
+            Some(Key {
+                name: key.to_owned(),
+                code,
+                text: text.map(str::to_owned),
+                modifiers,
+            })
+        };
+        assert_eq!(of("a", Some("a")), key("a", 65, Some("a"), 0));
+        assert_eq!(of("shift-a", Some("A")), key("A", 65, Some("A"), 8));
+        assert_eq!(of("ctrl-a", Some("a")), key("a", 65, None, 2));
+        assert_eq!(of("/", Some("/")), key("/", 0, Some("/"), 0));
+        assert_eq!(of("enter", None), key("Enter", 13, Some("\r"), 0));
+        assert_eq!(of("shift-tab", None), key("Tab", 9, None, 8));
+        assert_eq!(of("super-a", None), None);
+        assert_eq!(of("f5", None), None);
     }
 }

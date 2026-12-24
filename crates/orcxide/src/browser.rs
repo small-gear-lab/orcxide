@@ -53,6 +53,19 @@ pub struct Place {
     pub forward: bool,
 }
 
+/// A key as the page is told it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Key {
+    /// What the page reads as the `key` of the event.
+    pub name: String,
+    /// The number Windows has for the key, which is what Chromium edits by. 0 for a key that has none.
+    pub code: u32,
+    /// What the key types, if it types.
+    pub text: Option<String>,
+    /// Alt 1, Control 2, Meta 4, Shift 8.
+    pub modifiers: u32,
+}
+
 /// A connection to the browser.
 pub struct Session {
     socket: WebSocket<TcpStream>,
@@ -317,6 +330,11 @@ impl Session {
         self.call(
             "Emulation.setDeviceMetricsOverride",
             &json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false }),
+        )?;
+        // The page is typed into while another window has the keyboard of the desktop.
+        self.call(
+            "Emulation.setFocusEmulationEnabled",
+            &json!({ "enabled": true }),
         )
         .map(drop)
     }
@@ -343,15 +361,41 @@ impl Session {
 
     /// Type where the page has the keyboard, then press Enter.
     pub fn enter(&mut self, text: &str) -> Result<(), String> {
-        self.call("Input.insertText", &json!({ "text": text }))?;
-        for kind in ["keyDown", "keyUp"] {
-            self.call(
-                "Input.dispatchKeyEvent",
-                &json!({ "type": kind, "key": "Enter", "code": "Enter", "text": "\r",
-                    "windowsVirtualKeyCode": 13 }),
-            )?;
-        }
+        self.insert(text)?;
+        self.key(&Key {
+            name: "Enter".to_owned(),
+            code: 13,
+            text: Some("\r".to_owned()),
+            modifiers: 0,
+        })?;
         self.settle()
+    }
+
+    /// Put `text` where the page has the keyboard, as a paste does.
+    pub fn insert(&mut self, text: &str) -> Result<(), String> {
+        self.call("Input.insertText", &json!({ "text": text }))
+            .map(drop)
+    }
+
+    /// Press and release a key.
+    pub fn key(&mut self, key: &Key) -> Result<(), String> {
+        let mut event = json!({ "key": key.name, "windowsVirtualKeyCode": key.code,
+            "modifiers": key.modifiers });
+        // A key that types nothing is "raw": Chromium does not wait for what it types.
+        event["type"] = json!(if key.text.is_some() {
+            "keyDown"
+        } else {
+            "rawKeyDown"
+        });
+        if let Some(text) = &key.text {
+            event["text"] = json!(text);
+        }
+        self.call("Input.dispatchKeyEvent", &event)?;
+        event["type"] = json!("keyUp");
+        if let Some(fields) = event.as_object_mut() {
+            fields.remove("text");
+        }
+        self.call("Input.dispatchKeyEvent", &event).map(drop)
     }
 
     /// What is at a point of the page, said for an agent: where it is and how it is written.
@@ -460,6 +504,41 @@ mod tests {
         let asked = browser.join().expect("the stand-in");
         assert_eq!(asked[1]["method"], "Page.navigateToHistoryEntry");
         assert_eq!(asked[1]["params"]["entryId"], 4);
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn only_a_key_that_types_carries_text_and_only_when_it_goes_down() {
+        let (profile, browser) = stand_in("key", vec![json!({}); 4]);
+        let mut session = Session::connect(&profile).expect("connect");
+        let a = |text: Option<&str>, modifiers| Key {
+            name: "a".to_owned(),
+            code: 65,
+            text: text.map(str::to_owned),
+            modifiers,
+        };
+        session.key(&a(Some("a"), 0)).expect("type");
+        session.key(&a(None, 2)).expect("control");
+        let asked = browser.join().expect("the stand-in");
+        let said: Vec<_> = asked
+            .iter()
+            .map(|request| {
+                (
+                    request["params"]["type"].clone(),
+                    request["params"]["text"].clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (json!("keyDown"), json!("a")),
+                (json!("keyUp"), Value::Null),
+                (json!("rawKeyDown"), Value::Null),
+                (json!("keyUp"), Value::Null),
+            ]
+        );
+        assert_eq!(asked[2]["params"]["modifiers"], 2);
         fs::remove_dir_all(&profile).expect("remove");
     }
 
