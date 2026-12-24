@@ -127,6 +127,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide github approve NUMBER | merge NUMBER [--auto]
   orcxide linear issue|list|search|create|...   as Orca has them; `orcxide help linear`
   orcxide jira issue|list|search|create|...     as Orca has them; `orcxide help jira`
+  orcxide computer click|scroll|drag|hotkey|... --app <app>, as Orca has them; `orcxide help computer`
   orcxide tracker list             open issues of Linear and Jira assigned to you; tokens from the environment
   orcxide tracker states linear|jira KEY
   orcxide tracker move|comment|title linear|jira KEY TEXT

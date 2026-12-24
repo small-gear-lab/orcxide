@@ -958,3 +958,16 @@ Unlike Orca, what deletes or writes over something asks for `--force` and names 
 delete` (it prints the comment) and `edit`, the `clear` commands of both, and `label remove` and `label set` where a
 label would go. Setting a status, an assignee, a priority, an estimate or a due date is choosing another value: it does
 not ask, and says what was there before.
+
+## The computer commands of Orca (#366)
+
+`orcxide computer` takes Orca's `capabilities`, `list-apps`, `list-windows`, `click`, `scroll`, `drag`, `type-text`,
+`press-key` and `hotkey` beside its own forms. Wayland gives a program no way to send input to one window, so these
+send it only while a window of `--app` has the focus, and refuse otherwise; `--restore-window` gives it the focus on
+sway and Hyprland. `--x` and `--y` are within the window. `scroll` and, on sway, `drag` need `wlrctl`: sway turns no
+press of a wheel button into a scroll and tells a window of no motion when its cursor is set. Drag is refused on Hyprland. Through the desktop portal,
+scroll and drag have not been tried on a real desktop.
+
+Missing: the accessibility tree (AT-SPI), and with it `get-app-state`, `wait`, `perform-secondary-action`,
+`set-value` and every `--element-index`; `paste-text`, `permissions`, `launch-app`, `--modifiers`, `--window-id` and
+screenshots of one window.

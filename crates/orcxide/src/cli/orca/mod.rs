@@ -59,6 +59,7 @@ pub const SPEC: Spec = Spec {
 
 const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
+    crate::cli::computer::specs::SPECS,
     jira::SPECS,
     linear::SPECS,
     repo::SPECS,
@@ -385,6 +386,29 @@ fn command_help(spec: &Spec) -> String {
     lines
 }
 
+/// The flags that only the computer commands take.
+fn computer_flag_help(flag: &str) -> Option<&'static str> {
+    Some(match flag {
+        "allow-system-shortcut" => {
+            "--allow-system-shortcut Send a combination the desktop may take for itself"
+        }
+        "app" => "--app <name|pid:N>     App to act on",
+        "click-count" => "--click-count <n>      Number of clicks",
+        "mouse-button" => "--mouse-button <left|right|middle> Button",
+        "pages" => "--pages <n>            Pages to scroll",
+        "restore-window" => "--restore-window       Give the window the focus first",
+        "text-stdin" => "--text-stdin           Read the text from stdin",
+        "window-index" => "--window-index <n>     Window of the app",
+        "x" => "--x <x>                Across, within the window",
+        "y" => "--y <y>                Down, within the window",
+        "from-x" => "--from-x <x>           Start across",
+        "from-y" => "--from-y <y>           Start down",
+        "to-x" => "--to-x <x>             End across",
+        "to-y" => "--to-y <y>             End down",
+        _ => return None,
+    })
+}
+
 fn flag_help(command: &str, flag: &str) -> String {
     let text = match flag {
         "all" => "--all                  Apply to every terminal of the workspace",
@@ -420,6 +444,9 @@ fn flag_help(command: &str, flag: &str) -> String {
         "text" => "--text <text>          Text payload to send or type",
         "timeout-ms" => "--timeout-ms <ms>     Maximum wait time before timing out",
         "amount" => "--amount <pixels>      Scroll distance in pixels",
+        "direction" if command.starts_with("computer") => {
+            "--direction <up|down|left|right> Scroll direction"
+        }
         "direction" => "--direction <up|down>  Scroll direction",
         "element" => "--element <ref|selector> Element ref from snapshot, or a selector",
         "expression" => "--expression <js>      JavaScript to evaluate",
@@ -467,7 +494,10 @@ fn flag_help(command: &str, flag: &str) -> String {
         "worktree" => {
             "--worktree <selector>  Worktree selector such as id:<repo-id>::<path>, path:<path>, branch:<branch>, name:<name>, active, or current"
         }
-        _ => return format!("--{flag} ({command})"),
+        _ => {
+            return computer_flag_help(flag)
+                .map_or_else(|| format!("--{flag} ({command})"), str::to_owned);
+        }
     };
     text.to_owned()
 }

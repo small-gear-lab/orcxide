@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 mod keymap;
 mod outputs;
 mod portal;
+pub(super) mod specs;
 mod toplevels;
 
 use crate::config::Config;
@@ -113,7 +114,7 @@ fn of_sway(node: &Value, found: &mut Vec<Window>) {
             title: node["name"].as_str().unwrap_or_default().to_owned(),
             at: [side("x"), side("y"), side("width"), side("height")],
             focused: node["focused"] == true,
-            pid: None,
+            pid: node["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok()),
         });
     }
     for children in ["nodes", "floating_nodes"] {
@@ -139,7 +140,9 @@ fn of_hyprland(clients: &Value) -> Vec<Window> {
                 number(&client["size"][1]),
             ],
             focused: client["focusHistoryID"] == 0,
-            pid: None,
+            pid: client["pid"]
+                .as_u64()
+                .and_then(|pid| u32::try_from(pid).ok()),
         })
         .collect()
 }
@@ -185,6 +188,20 @@ fn usage() -> String {
         .to_owned()
 }
 
+/// The desktop that this is run on.
+fn desktop() -> Result<Desktop, String> {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    if set("HYPRLAND_INSTANCE_SIGNATURE") {
+        Ok(Desktop::Hyprland)
+    } else if set("SWAYSOCK") {
+        Ok(Desktop::Sway)
+    } else if set("WAYLAND_DISPLAY") {
+        Ok(Desktop::Portal)
+    } else {
+        Err("computer use works on Wayland desktops only".to_owned())
+    }
+}
+
 pub fn run(
     here: &Path,
     words: &[String],
@@ -197,16 +214,7 @@ pub fn run(
                 .to_owned(),
         );
     }
-    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
-    let desktop = if set("HYPRLAND_INSTANCE_SIGNATURE") {
-        Desktop::Hyprland
-    } else if set("SWAYSOCK") {
-        Desktop::Sway
-    } else if set("WAYLAND_DISPLAY") {
-        Desktop::Portal
-    } else {
-        return Err("computer use works on Wayland desktops only".to_owned());
-    };
+    let desktop = desktop()?;
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if words == ["windows"] {
         let found = windows(desktop)?;

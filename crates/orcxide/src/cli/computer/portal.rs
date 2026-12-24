@@ -30,6 +30,8 @@ pub enum Input {
     Keycode(i32, bool),
     /// Move to this point of a picture of the screen.
     Move(u16, u16),
+    /// A step of the wheel: across or not, and which way.
+    Scroll(bool, i32),
     /// A button of the pointer, pressed or released.
     Button(i32, bool),
 }
@@ -344,6 +346,47 @@ pub fn send(inputs: &[Input], cosmic: bool) -> Result<(), String> {
     closed.map(drop).map_err(said)
 }
 
+/// Send each input of a session that was started.
+fn perform(
+    connection: &Connection,
+    session: &ObjectPath<'_>,
+    inputs: &[Input],
+    streams: &[Stream],
+    cosmic: bool,
+) -> Result<(), String> {
+    let options = HashMap::<&str, Value<'_>>::new();
+    for input in inputs {
+        let state = |pressed: bool| u32::from(pressed);
+        match *input {
+            Input::Keysym(key, pressed) => {
+                let body = (session, &options, key, state(pressed));
+                tell(connection, "NotifyKeyboardKeysym", &body)?;
+            }
+            Input::Keycode(key, pressed) => {
+                let body = (session, &options, key, state(pressed));
+                tell(connection, "NotifyKeyboardKeycode", &body)?;
+            }
+            Input::Button(button, pressed) => {
+                let body = (session, &options, button, state(pressed));
+                tell(connection, "NotifyPointerButton", &body)?;
+            }
+            Input::Scroll(across, steps) => {
+                let body = (session, &options, u32::from(across), steps);
+                tell(connection, "NotifyPointerAxisDiscrete", &body)?;
+            }
+            Input::Move(x, y) => {
+                let (node, across, down) =
+                    outputs::locate((x, y), &outputs::list()?, streams, cosmic)?;
+                let body = (session, &options, node, across, down);
+                tell(connection, "NotifyPointerMotionAbsolute", &body)?;
+                // So that the window under the pointer knows of it before a button is pressed.
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn in_session(
     portal: &mut Portal,
     session: &ObjectPath<'_>,
@@ -434,31 +477,7 @@ fn in_session(
             ));
         }
     }
-    for input in inputs {
-        let state = |pressed: bool| u32::from(pressed);
-        match *input {
-            Input::Keysym(key, pressed) => {
-                let body = (session, &options, key, state(pressed));
-                tell(connection, "NotifyKeyboardKeysym", &body)?;
-            }
-            Input::Keycode(key, pressed) => {
-                let body = (session, &options, key, state(pressed));
-                tell(connection, "NotifyKeyboardKeycode", &body)?;
-            }
-            Input::Button(button, pressed) => {
-                let body = (session, &options, button, state(pressed));
-                tell(connection, "NotifyPointerButton", &body)?;
-            }
-            Input::Move(x, y) => {
-                let (node, across, down) =
-                    outputs::locate((x, y), &outputs::list()?, &streams, cosmic)?;
-                let body = (session, &options, node, across, down);
-                tell(connection, "NotifyPointerMotionAbsolute", &body)?;
-                // So that the window under the pointer knows of it before a button is pressed.
-                thread::sleep(Duration::from_millis(50));
-            }
-        }
-    }
+    perform(connection, session, inputs, &streams, cosmic)?;
     // Closing the session drops what the desktop has not handled yet.
     thread::sleep(Duration::from_millis(200));
     Ok(())
