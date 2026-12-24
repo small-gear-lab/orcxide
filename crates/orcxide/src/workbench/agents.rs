@@ -14,11 +14,12 @@ use orcxide_core::{
 };
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
+use super::guide::CHAT_AGENTS;
 use super::hosts::{hooks, on_host};
 use super::presence::speaking;
 use super::side::Side;
-use super::{Workbench, bots, presence};
-use crate::config::AgentsConfig;
+use super::{Overlay, Workbench, bots, presence};
+use crate::config::{AgentsConfig, Surface};
 use crate::launch::{Launch, for_bot, launches_of, select_account, terminal_command};
 use crate::said::Said;
 use crate::saved::Asleep;
@@ -37,7 +38,40 @@ fn in_repository(remote: &Remote) -> OnHost {
     }
 }
 
+impl AgentsConfig {
+    /// Take over what may be changed while the window runs.
+    pub(super) fn follow(&mut self, config: &Self) {
+        self.permissions = config.permissions;
+        self.default.clone_from(&config.default);
+        self.default_surface = config.default_surface;
+    }
+}
+
 impl Workbench {
+    /// The name under which the default agent is offered, when one is chosen and installed.
+    pub(super) fn default_agent_name(&self) -> Option<String> {
+        let id = self.agents.default.as_str();
+        let launch = self.launches().into_iter().find(|l| l.id == Some(id))?;
+        Some(launch.name)
+    }
+
+    /// Show the agent that was just started as a chat, when that is where new agents open.
+    fn open_as_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let kind = self.tab().and_then(|tab| {
+            let agent = tab.agent.as_deref()?;
+            (tab.host.is_none()).then(|| agent.split(':').next().unwrap_or_default())
+        });
+        if self.agents.default_surface != Surface::Chat
+            || !kind.is_some_and(|kind| CHAT_AGENTS.contains(&kind))
+        {
+            return;
+        }
+        if self.overlay == Some(Overlay::Chat) {
+            self.overlay = None;
+        }
+        self.toggle_chat(window, cx);
+    }
+
     pub fn set_agents(&mut self, agents: AgentsConfig) {
         self.hibernate_after = (agents.hibernate_after_minutes > 0)
             .then(|| Duration::from_secs(u64::from(agents.hibernate_after_minutes) * 60));
@@ -343,6 +377,9 @@ impl Workbench {
             tab.name = Some(launch.name);
             tab.status_file = status;
             tab.agent = launch.key;
+        }
+        if !resumed {
+            self.open_as_chat(window, cx);
         }
         self.remember();
     }

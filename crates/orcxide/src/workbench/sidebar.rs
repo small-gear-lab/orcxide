@@ -496,6 +496,7 @@ impl Workbench {
             cx,
         );
         self.ask_work(repository, window, cx);
+        self.sidebar.agent = self.default_agent_name();
     }
 
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {

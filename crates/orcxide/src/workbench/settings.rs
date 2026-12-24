@@ -18,7 +18,9 @@ mod notifications;
 mod terminal;
 
 use super::{Overlay, Workbench};
-use crate::config::{Config, CursorStyle, Percentage, ShortcutPriority, ThemeChoice, UnreadBadge};
+use crate::config::{
+    Config, CursorStyle, Percentage, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+};
 
 /// How a setting is shown and changed.
 enum Control {
@@ -166,6 +168,19 @@ const SETTINGS: &[Setting] = &[
         title: "Enable bots",
         said: "Show bots in the sidebar. Turning this off hides them but keeps their files and memory",
         control: Control::Switch(|c| c.bots.enabled),
+    },
+    Setting {
+        key: "agents.default_surface",
+        section: Section::General,
+        title: "Open new agents in",
+        said: "Agents without a chat view open in a terminal",
+        control: Control::Named(
+            &[("terminal", "Terminal"), ("chat", "Chat UI")],
+            |c| match c.agents.default_surface {
+                Surface::Terminal => "terminal",
+                Surface::Chat => "chat",
+            },
+        ),
     },
     Setting {
         key: "usage.claude_checks",
@@ -450,6 +465,7 @@ const VALUES: &[&str] = &[
     "ssh_hosts",
     "remotes",
     "agents.permissions",
+    "agents.default",
     "agents.hibernate_after_minutes",
     "agents.settings",
     "agents.accounts",
@@ -798,6 +814,7 @@ impl Workbench {
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);
                 self.set_updates(config.updates, cx);
+                self.agents.follow(&config.agents);
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;

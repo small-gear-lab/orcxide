@@ -11,6 +11,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::settings::Section;
 use super::side::Side;
 use super::tabs::Dragged;
 use super::{
@@ -128,6 +129,7 @@ impl Workbench {
                 cx,
             ))
             .child(div().flex_1())
+            .child(Self::help_menu(cx))
             .child(entry(
                 "rail-settings",
                 IconName::Settings,
@@ -135,6 +137,36 @@ impl Workbench {
                 Box::new(ShowSettings),
                 cx,
             ))
+    }
+
+    /// The menu of help, as at the foot of Orca's sidebar.
+    fn help_menu(cx: &Context<Self>) -> impl IntoElement {
+        let workbench = cx.weak_entity();
+        gpui_kit::component::button::Button::new("rail-help")
+            .debug_selector(|| "rail-help".to_owned())
+            .icon(IconName::CircleQuestionMark)
+            .ghost()
+            .tooltip(crate::i18n::tr("Help"))
+            .dropdown_menu(move |menu, _, _| {
+                let shortcuts = workbench.clone();
+                let onboarding = workbench.clone();
+                menu.item(
+                    PopupMenuItem::new(crate::i18n::tr("Keyboard shortcuts")).on_click(
+                        move |_, window, cx| {
+                            let _ = shortcuts.update(cx, |this, cx| {
+                                this.open_settings_at(Section::Shortcuts, window, cx);
+                            });
+                        },
+                    ),
+                )
+                .item(PopupMenuItem::new(crate::i18n::tr("Onboarding")).on_click(
+                    move |_, window, cx| {
+                        let _ = onboarding.update(cx, |this, cx| {
+                            this.show_onboarding(window, cx);
+                        });
+                    },
+                ))
+            })
     }
 
     /// The rail, the sidebar, and the panes floating as a card on the color of the sidebar.

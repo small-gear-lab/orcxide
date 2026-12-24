@@ -10,7 +10,8 @@ The files that hold ported material say so at their start. JSON has no comments:
 of the slash commands (crates/orcxide-core/src/composer.rs) in crates/orcxide/locales are those of Orca's
 src/renderer/src/i18n/locales, at commit 5958ef38f8c1; so are those of the texts of the Bots section and of the bot
 dialogs and bot settings that Orca has, the later ones at commit f1b33602821c; and so are those of the headings and
-buttons of the dialogs of a page in the browser view.
+buttons of the dialogs of a page in the browser view. So are, at commit f1b33602821c, those of the texts of the first
+start, of plugin marketplaces, of voice dictation and of artifacts that Orca has.
 The sounds in crates/orcxide/assets/sounds are those of Orca's resources/notification-sounds, at commit
 f1b33602821c: a sound file has no comment to say so.
 

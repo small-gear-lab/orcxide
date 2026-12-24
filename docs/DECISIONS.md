@@ -1585,3 +1585,16 @@ be read, so nothing was made up.
 - An agent without a chat gets the quote pasted into its terminal, and only while its program marks pastes: else the
   line ends would send it.
 - What was not sent from the field of a chat is kept while its terminal or something else is shown.
+
+## The steps of the first start (#425)
+
+The first start leads through Orca's steps: where agents open (chat view or terminal), the default agent and whether
+agents ask, the look, GitHub (left out where `gh` is installed) and notifications. "Set up later", the confirmation
+before skipping, the progress bars and Ctrl+Enter are Orca's. The guide opens again from the help menu of the rail.
+
+- Each choice is written to the settings file: `agents.default_surface`, `agents.default`, `agents.permissions` and
+  `theme`, `notifications.sound`. How far the guide was taken is kept in the mark that was there before (`welcomed`).
+- The switch for agents that never ask shows the saved setting, which is off in orcxide, unlike Orca's default. It is
+  written only when it is flipped.
+- Not built from Orca: the gallery of looks and the import of Ghostty's settings, the previews of the two surfaces, the
+  language menu on the first page, the rows of Linear and the other task sources, and the Windows step.

@@ -295,12 +295,25 @@ impl Default for NotificationsConfig {
     }
 }
 
+/// Where a new agent opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Surface {
+    #[default]
+    Terminal,
+    /// The chat view, for the agents that have one.
+    Chat,
+}
+
 /// How the agents are started.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgentsConfig {
     /// What agents may do without asking, unless said otherwise for one.
     pub permissions: Permissions,
+    /// The agent chosen for a new workspace, by its id; `blank` for none. None is chosen without this.
+    pub default: String,
+    pub default_surface: Surface,
     /// Stop an agent that was done and not looked at for this long, to continue it when asked; never when 0.
     pub hibernate_after_minutes: u32,
     /// What differs for one agent, by its id.
@@ -322,6 +335,8 @@ impl Default for AgentsConfig {
     fn default() -> Self {
         Self {
             permissions: Permissions::default(),
+            default: String::new(),
+            default_surface: Surface::Terminal,
             hibernate_after_minutes: 0,
             settings: BTreeMap::new(),
             accounts: Vec::new(),

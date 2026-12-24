@@ -13,6 +13,7 @@ use orcxide_terminal::{Running, SpawnOptions};
 use super::design::Grabbed;
 use super::new_project::Kind;
 use super::review;
+use super::settings::SettingsFiles;
 use super::write::Field;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
@@ -2414,44 +2415,89 @@ fn a_project_is_chosen_and_a_field_of_it_changed(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
-    cx.executor().allow_parking();
-    cx.update(|cx| {
-        gpui_kit::init(cx);
-        bind_keys(cx);
-    });
     let root = std::env::temp_dir().join(format!("orcxide-guide-{}", std::process::id()));
-    let options = SpawnOptions {
-        environment: Vec::new(),
-        command: Some(("sh".to_owned(), Vec::new())),
-        ..SpawnOptions::default()
-    };
-    let (view, cx) = cx.add_window_view(|window, cx| {
-        Workbench::new(
-            options,
-            Backend::Local(None),
-            FontConfig::default(),
-            window,
-            cx,
-        )
-    });
+    let (view, cx) = workbench(cx);
     let seen = root.join("state/welcomed");
+    let welcome = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.welcome(seen.clone(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    // Set up later closes it for good.
+    welcome(cx);
+    let later = cx.debug_bounds("guide-later").expect("the guide");
+    cx.simulate_click(later.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    welcome(cx);
+    assert!(cx.debug_bounds("guide").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_steps_of_the_first_start_are_written_to_the_settings(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-steps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let programs = root.join("bin");
+    std::fs::create_dir_all(&programs).expect("bin");
+    // An agent, and no `gh`, so that the step of GitHub is there.
+    std::fs::write(programs.join("codex"), "#!/bin/sh\n").expect("codex");
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(programs.join("codex"), mode).expect("mode");
+    let user = root.join("config.toml");
+    let (view, cx) = workbench(cx);
+    let kept = root.join("state/welcomed");
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.welcome(seen.clone(), window, cx);
+            workbench.agent_path = Some(programs.clone().into_os_string());
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: user.clone(),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.welcome(kept.clone(), window, cx);
+        });
+    });
+    let click = |cx: &mut VisualTestContext, what: &'static str| {
+        cx.run_until_parked();
+        let found = cx.debug_bounds(what).expect(what);
+        cx.simulate_click(found.center(), gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+    };
+    // The chat is recommended, and kept when the step is left.
+    click(cx, "guide-next");
+    click(cx, "guide-yolo");
+    click(cx, "guide-next");
+    assert_eq!(std::fs::read_to_string(&kept).expect("kept"), "step:2");
+    click(cx, "guide-theme-Light");
+    click(cx, "guide-next");
+    assert!(cx.debug_bounds("guide-install-gh").is_some());
+    click(cx, "guide-next");
+    assert!(cx.debug_bounds("guide-test").is_some());
+    cx.simulate_keystrokes("escape");
+    click(cx, "guide-keep-going");
+    let written = std::fs::read_to_string(&user).expect("settings");
+    for line in [
+        r#"default_surface = "chat""#,
+        r#"default = "codex""#,
+        r#"permissions = "yolo""#,
+        r#"theme = "light""#,
+    ] {
+        assert!(written.contains(line), "{line}: {written}");
+    }
+    // It goes on where it was left, and Ctrl+Enter continues.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.welcome(kept.clone(), window, cx);
         });
     });
     cx.run_until_parked();
-    let done = cx.debug_bounds("guide-done").expect("the guide");
-    cx.simulate_click(done.center(), gpui_kit::Modifiers::default());
+    assert!(cx.debug_bounds("guide-test").is_some());
+    cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
-    assert!(seen.exists());
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.welcome(seen.clone(), window, cx);
-        });
-    });
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("guide-done").is_none());
+    assert!(cx.debug_bounds("guide").is_none());
+    assert_eq!(std::fs::read_to_string(&kept).expect("kept"), "");
     let _ = std::fs::remove_dir_all(&root);
 }
 

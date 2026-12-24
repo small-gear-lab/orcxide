@@ -136,8 +136,7 @@ impl Workbench {
         if let Some(form) = self.form(cx) {
             return Some(modal(tr("Edit workspace"), form, cx));
         }
-        (self.overlay == Some(Overlay::Guide))
-            .then(|| modal(tr("Welcome to orcxide"), self.guide_view(cx), cx))
+        (self.overlay == Some(Overlay::Guide)).then(|| self.guide_view(cx))
     }
 
     /// The path of a repository, or the name and the agent of a new workspace.
