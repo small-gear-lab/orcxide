@@ -2084,5 +2084,13 @@
   "Vertical padding": "垂直パディング",
   "Word separators": "単語の区切り文字",
   "{} colors": "{} 色",
-  "{}: too large to import": "{}: 大きすぎてインポートできません"
+  "{}: too large to import": "{}: 大きすぎてインポートできません",
+  "Ask before a pinned tab is closed.": "ピン留めしたタブを閉じる前に確認します。",
+  "Close All Editor Tabs": "すべてのエディターのタブを閉じる",
+  "Close pinned tab?": "ピン留めしたタブを閉じますか？",
+  "Confirm before closing pinned tabs": "ピン留めしたタブを閉じる前に確認",
+  "Don't ask again for pinned tabs": "ピン留めしたタブについて今後確認しない",
+  "Pin Tab": "タブを固定する",
+  "This tab is pinned. Are you sure you want to close it?": "このタブはピン留めされています。本当に閉じますか？",
+  "Unpin Tab": "タブの固定を解除する"
 }

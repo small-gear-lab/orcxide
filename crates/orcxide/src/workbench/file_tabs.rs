@@ -14,13 +14,14 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::confirm::{Choice, Confirmation, Line};
 use super::file_view::{FileView, Outside};
 use super::frame::pill;
+use super::pins::close_glyph;
 use super::removal::file_name;
 use super::tabs::Dragged;
 use super::{Overlay, Workbench};
@@ -128,7 +129,11 @@ impl Workbench {
             .shown_file
             .and_then(|id| here.iter().position(|&tab| tab == id));
         let before = self.files.len();
+        let pins = self.files.iter().filter(|file| file.pinned).count();
         self.files.retain(|file| !gone(file));
+        if pins != self.files.iter().filter(|file| file.pinned).count() {
+            self.remember();
+        }
         if self.files.len() == before {
             return;
         }
@@ -283,21 +288,38 @@ impl Workbench {
         let Some(this) = workbench.upgrade() else {
             return menu;
         };
-        let alone = this.read(cx).files_beside(id).len() < 2;
-        let item = |label: &'static str, which: fn(Id, Id) -> bool| {
+        let here = this.read(cx);
+        let pinned = here.files.iter().any(|file| file.id == id && file.pinned);
+        let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
+        // What closes many passes over the pinned ones.
+        let beside = here.files_beside(id);
+        let alone = (here.files.iter()).all(|f| f.id == id || f.pinned || !beside.contains(&f.id));
+        let one = |label: &'static str, run: fn(&mut Self, Id, &mut Window, &mut Context<Self>)| {
+            let workbench = workbench.clone();
+            PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                // The window is gone with its last tab.
+                let _ = workbench.update(cx, |this, cx| run(this, id, window, cx));
+            })
+        };
+        let many = |label: &'static str, which: fn(Id, Id) -> bool| {
             let workbench = workbench.clone();
             PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
                 // The window is gone with its last tab.
                 let _ = workbench.update(cx, |this, cx| {
                     let ids = this.files_beside(id).into_iter();
-                    let ids = ids.filter(|&other| which(id, other)).collect();
+                    let kept = |other: &Id| this.files.iter().any(|f| f.id == *other && f.pinned);
+                    let ids = ids
+                        .filter(|&other| which(id, other) && !kept(&other))
+                        .collect();
                     this.close_files(ids, window, cx);
                 });
             })
         };
-        menu.item(item("Close", |id, other| other == id))
-            .item(item("Close Others", |id, other| other != id).disabled(alone))
-            .item(item("Close All", |_, _| true))
+        menu.item(one(pin, |this, id, _, cx| this.toggle_file_pin(id, cx)))
+            .separator()
+            .item(one("Close", Self::request_close_file))
+            .item(many("Close Others", |id, other| other != id).disabled(alone))
+            .item(many("Close All Editor Tabs", |_, _| true))
     }
 
     /// The tab of a file.
@@ -317,12 +339,14 @@ impl Workbench {
             title.push_str(" •");
         }
         let workbench = cx.weak_entity();
+        let over = SharedString::from(format!("file-tab-{id}"));
         let dragged = Dragged {
             item: Item::File(id),
             title: title.clone().into(),
         };
         pill()
             .id(("file-tab", id))
+            .group(over.clone())
             .max_w_64()
             .overflow_hidden()
             .cursor_pointer()
@@ -354,10 +378,10 @@ impl Workbench {
                     .id(("close-file", id))
                     .flex_none()
                     .cursor_pointer()
-                    .child(Icon::new(IconName::X).xsmall())
+                    .child(close_glyph(file.pinned, over))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.close_files(vec![id], window, cx);
+                        this.request_close_file(id, window, cx);
                     })),
             )
             .context_menu(move |menu, window, cx| {

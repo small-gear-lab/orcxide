@@ -49,6 +49,8 @@ pub struct SavedTab {
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +81,8 @@ pub struct SavedFile {
     /// It gives its tab to the next file that is only looked at.
     #[serde(default)]
     pub preview: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
 }
 
 /// A tab of a group.

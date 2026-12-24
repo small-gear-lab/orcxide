@@ -2085,5 +2085,13 @@
   "Vertical padding": "Espaçamento Interno Vertical",
   "Word separators": "Separadores de Palavra",
   "{} colors": "{} cores",
-  "{}: too large to import": "{}: grande demais para importar"
+  "{}: too large to import": "{}: grande demais para importar",
+  "Ask before a pinned tab is closed.": "Perguntar antes de fechar uma aba fixada.",
+  "Close All Editor Tabs": "Fechar Todas as Abas do Editor",
+  "Close pinned tab?": "Fechar aba fixada?",
+  "Confirm before closing pinned tabs": "Confirmar antes de fechar abas fixadas",
+  "Don't ask again for pinned tabs": "Não perguntar novamente para abas fixadas",
+  "Pin Tab": "Fixar Aba",
+  "This tab is pinned. Are you sure you want to close it?": "Esta aba está fixada. Tem certeza de que quer fechá-la?",
+  "Unpin Tab": "Desafixar Aba"
 }

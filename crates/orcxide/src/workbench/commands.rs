@@ -34,6 +34,7 @@ impl Workbench {
         .on_action(cx.listener(|this, _: &CloseAllEditorTabs, window, cx| {
             let workspace = this.workspace().path.clone();
             let here = this.files.iter().filter(|f| f.workspace == workspace);
+            let here = here.filter(|f| !f.pinned);
             let ids: Vec<Id> = here.map(|file| file.id).collect();
             if !ids.is_empty() {
                 this.close_files(ids, window, cx);

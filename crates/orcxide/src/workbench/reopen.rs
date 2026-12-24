@@ -24,6 +24,7 @@ impl Workbench {
             .map(|file| SavedFile {
                 path: file.path.clone(),
                 preview: file.preview,
+                pinned: file.pinned,
             })
             .collect()
     }

@@ -21,6 +21,7 @@ use crate::config::{FontConfig, ShortcutPriority};
 use crate::github::item::Target;
 use crate::github::query::{Filter, State};
 use crate::github::trackers::Tracker;
+use crate::groups::Item;
 use crate::layout::Node;
 
 fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
@@ -3586,7 +3587,7 @@ fn a_tab_is_renamed_and_an_empty_name_gives_the_title_back(cx: &mut TestAppConte
     let (view, cx) = workbench(cx);
     let before = titles(&view, cx);
     let rename = |typed: &str, end: &str, cx: &mut VisualTestContext| {
-        choose_of_tab(&view, 0, 2, cx);
+        choose_of_tab(&view, 0, 3, cx);
         cx.simulate_input(typed);
         cx.simulate_keystrokes(end);
         cx.run_until_parked();
@@ -3610,7 +3611,7 @@ fn the_other_tabs_are_closed_and_brought_back_where_they_were(cx: &mut TestAppCo
     cx.simulate_keystrokes("ctrl-t ctrl-t ctrl-t");
     call_tabs(&view, &["a", "b", "c", "d"], cx);
     // Close, Close Others.
-    choose_of_tab(&view, 3, 2, cx);
+    choose_of_tab(&view, 3, 3, cx);
     assert_eq!(titles(&view, cx), ["d"]);
     cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t ctrl-shift-t ctrl-shift-t");
     cx.run_until_parked();
@@ -7971,4 +7972,83 @@ fn a_new_terminal_runs_the_chosen_shell_and_the_mouse_can_move_the_keys(cx: &mut
         assert_eq!(workbench.tab().expect("tab").active, first);
         assert!(workbench.dimmed(second));
     });
+}
+
+#[gpui_kit::test]
+fn a_pinned_tab_comes_first_stays_with_the_others_closed_and_is_asked_about(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t ctrl-t");
+    cx.run_until_parked();
+    let ids = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let tabs = this.workspace().tabs.iter().map(|tab| tab.id);
+            tabs.collect::<Vec<_>>()
+        })
+    };
+    let [first, second, third] = ids(cx)[..] else {
+        panic!("three tabs");
+    };
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.toggle_tab_pin(third, window, cx));
+    });
+    assert_eq!(ids(cx), [third, first, second]);
+    // Nothing is moved before it.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let group = this.workspace().groups.focused_id();
+            this.move_item(Item::Terminal(second), group, 0, window, cx);
+        });
+    });
+    assert_eq!(ids(cx), [third, second, first]);
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let panes = this.workspace().tabs[0].layout.panes();
+            this.request_close(panes, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(ids(cx).len(), 3, "it asks first");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(ids(cx), [second, first]);
+}
+
+#[gpui_kit::test]
+fn the_pin_of_a_file_is_kept_from_closing_all_editor_tabs(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-pin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("made");
+    let (kept, other) = (root.join("kept.txt"), root.join("other.txt"));
+    std::fs::write(&kept, "a\n").expect("write");
+    std::fs::write(&other, "b\n").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.view_file(&kept, window, cx);
+            let id = this.file().expect("shown").id;
+            this.toggle_file_pin(id, cx);
+            this.view_file(&other, window, cx);
+            let terminal = this.workspace().tabs[0].id;
+            // The pinned file is before the terminal that is not pinned.
+            this.sync_groups();
+            assert_eq!(
+                this.strip_items()[..2],
+                [Item::File(id), Item::Terminal(terminal)]
+            );
+        });
+    });
+    cx.dispatch_action(super::CloseAllEditorTabs);
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        let open: Vec<_> = this.files.iter().map(|file| file.path.clone()).collect();
+        assert_eq!(open, std::slice::from_ref(&kept));
+        let workspace = this.workspace().path.as_deref();
+        let saved = this.saved_files(workspace);
+        assert!(saved.len() == 1 && saved[0].pinned && saved[0].path == kept);
+    });
+    let _ = std::fs::remove_dir_all(&root);
 }

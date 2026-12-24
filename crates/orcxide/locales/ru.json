@@ -2085,5 +2085,13 @@
   "Vertical padding": "Вертикальные отступы",
   "Word separators": "Разделители слов",
   "{} colors": "Цветов: {}",
-  "{}: too large to import": "{}: слишком большой для импорта"
+  "{}: too large to import": "{}: слишком большой для импорта",
+  "Ask before a pinned tab is closed.": "Спрашивать перед закрытием закреплённой вкладки.",
+  "Close All Editor Tabs": "Закрыть все вкладки редактора",
+  "Close pinned tab?": "Закрыть закреплённую вкладку?",
+  "Confirm before closing pinned tabs": "Подтверждать закрытие закреплённых вкладок",
+  "Don't ask again for pinned tabs": "Больше не спрашивать для закреплённых вкладок",
+  "Pin Tab": "Закрепить вкладку",
+  "This tab is pinned. Are you sure you want to close it?": "Эта вкладка закреплена. Уверены, что хотите закрыть её?",
+  "Unpin Tab": "Открепить вкладку"
 }

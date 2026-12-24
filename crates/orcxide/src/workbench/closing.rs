@@ -30,6 +30,13 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The question about a pinned tab is in place of the one about what runs in it.
+        if self.closes_a_pinned_tab(&panes) {
+            self.confirm_pinned(window, cx, move |this, window, cx| {
+                this.close_panes(&panes, window, cx);
+            });
+            return;
+        }
         self.request_stop(&panes.clone(), window, cx, move |this, window, cx| {
             this.close_panes(&panes, window, cx);
         });

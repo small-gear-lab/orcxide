@@ -86,6 +86,8 @@ pub(super) struct FileView {
     pub(super) workspace: Option<PathBuf>,
     /// Gives its tab to the next file that is only looked at.
     pub(super) preview: bool,
+    /// Comes before the others and is not closed with them.
+    pub(super) pinned: bool,
     pub(super) path: PathBuf,
     content: Content,
     look: Look,
@@ -421,6 +423,7 @@ impl Workbench {
             id: self.next_id(),
             workspace: self.workspace().path.clone(),
             preview: false,
+            pinned: false,
             path,
             content,
             look,

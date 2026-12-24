@@ -1844,3 +1844,12 @@ Names, ranges, defaults and wording are those of Orca, except where orcxide diff
 - **Import from Ghostty or Kitty** shows what would change before it changes anything, and names what has no setting
   here. A theme that orcxide has is chosen by name; the colors of another Ghostty theme file are copied. Window opacity
   and key bindings are not imported.
+
+## Pinned tabs (#478)
+
+As in Orca, pinned tabs come first in the bar, the pinned terminals and then the pinned files; closing several tabs
+passes them over; and closing one asks first, which `tabs.confirm_close_pinned` turns off. The question takes the
+place of the one about what runs in the terminal. A program that ends by itself closes its tab, pinned or not.
+
+With tab groups, the pinned tabs come first in the strip of each group, and closing a split that holds one asks too.
+The pins of terminals and files are part of the remembered window.

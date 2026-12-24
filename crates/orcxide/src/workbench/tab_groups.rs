@@ -98,6 +98,7 @@ impl Workbench {
             let chat = self.overlay == Some(Overlay::Chat);
             self.workspaces[self.active].groups.show(front, chat);
         }
+        self.pins_first();
     }
 
     /// Make a tab the one that is in front, as far as no page covers it.
@@ -213,13 +214,14 @@ impl Workbench {
     }
 
     fn after_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pins_first();
         self.order_tabs();
         self.bring_focused_forward();
         self.focus_active(window, cx);
     }
 
     /// Keep the terminal tabs in the order of the strips, which is the order they come back in.
-    fn order_tabs(&mut self) {
+    pub(super) fn order_tabs(&mut self) {
         let workspace = &mut self.workspaces[self.active];
         let order: Vec<Item> = workspace
             .groups
@@ -238,6 +240,26 @@ impl Workbench {
 
     /// Close every tab of a group, asking as closing each would. A group goes with its last tab.
     pub(super) fn close_group(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if self.holds_a_pinned_tab(id) {
+            self.confirm_pinned(window, cx, move |this, window, cx| {
+                this.close_group_now(id, window, cx);
+            });
+        } else {
+            self.close_group_now(id, window, cx);
+        }
+    }
+
+    fn holds_a_pinned_tab(&self, id: Id) -> bool {
+        let workspace = self.workspace();
+        let items = workspace.groups.get(id).into_iter().flat_map(|g| &g.items);
+        items.into_iter().any(|&item| match item {
+            Item::Terminal(id) => workspace.tabs.iter().any(|t| t.id == id && t.pinned),
+            Item::File(id) => self.files.iter().any(|f| f.id == id && f.pinned),
+            Item::Diff | Item::Browser => false,
+        })
+    }
+
+    fn close_group_now(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
         let workspace = self.workspace();
         let Some(group) = workspace.groups.get(id) else {
             return;

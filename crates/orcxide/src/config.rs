@@ -25,6 +25,7 @@ pub struct Config {
     pub voice: VoiceConfig,
     pub artifacts: ArtifactsConfig,
     pub updates: UpdatesConfig,
+    pub tabs: TabsConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
     /// By extension: the command that formats a saved file, to which its path is added.
@@ -176,6 +177,22 @@ impl Default for UsageConfig {
             codex: true,
             claude_checks: true,
             percentage: Percentage::Used,
+        }
+    }
+}
+
+/// What is done with the tabs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TabsConfig {
+    /// Ask before a pinned tab is closed.
+    pub confirm_close_pinned: bool,
+}
+
+impl Default for TabsConfig {
+    fn default() -> Self {
+        Self {
+            confirm_close_pinned: true,
         }
     }
 }

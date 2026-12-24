@@ -72,6 +72,8 @@ pub(super) struct Switching {
     /// The tabs that were shown, the last first.
     recent: RefCell<Vec<Item>>,
     switcher: Option<Switcher>,
+    /// A pinned tab is closed without a question.
+    pub(super) close_pinned_unasked: bool,
 }
 
 impl Workbench {

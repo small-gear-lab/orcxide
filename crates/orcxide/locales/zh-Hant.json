@@ -2085,5 +2085,13 @@
   "Vertical padding": "垂直內距",
   "Word separators": "字詞分隔字元",
   "{} colors": "{} 種顏色",
-  "{}: too large to import": "{}：檔案過大，無法匯入"
+  "{}: too large to import": "{}：檔案過大，無法匯入",
+  "Ask before a pinned tab is closed.": "關閉已釘選的分頁前先詢問。",
+  "Close All Editor Tabs": "關閉所有編輯器分頁",
+  "Close pinned tab?": "關閉固定的分頁？",
+  "Confirm before closing pinned tabs": "關閉固定分頁前確認",
+  "Don't ask again for pinned tabs": "固定分頁不再詢問",
+  "Pin Tab": "固定分頁",
+  "This tab is pinned. Are you sure you want to close it?": "此分頁已固定。確定要關閉它嗎？",
+  "Unpin Tab": "取消固定分頁"
 }

@@ -36,6 +36,14 @@ fn strips(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
                         Item::Diff => "diff".to_owned(),
                         Item::Browser => "web".to_owned(),
                     };
+                    let pinned = match item {
+                        Item::Terminal(id) => workspace.tabs.iter().any(|t| t.id == id && t.pinned),
+                        Item::File(id) => workbench.files.iter().any(|f| f.id == id && f.pinned),
+                        Item::Diff | Item::Browser => false,
+                    };
+                    if pinned {
+                        name.push('!');
+                    }
                     if group.shown == Some(item) {
                         name.push('*');
                     }
@@ -344,6 +352,46 @@ fn what_was_not_saved_comes_back_also_without_a_layout(
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Pin the second terminal and the file of the first group, and the file of the second.
+fn pin(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let second = workbench.workspace().tabs[1].id;
+            workbench.toggle_tab_pin(second, window, cx);
+            for name in ["a-clean", "a-edited"] {
+                let mut files = workbench.files.iter();
+                let file = files.find(|file| file.path.ends_with(name)).expect("open");
+                let id = file.id;
+                workbench.toggle_file_pin(id, cx);
+            }
+        });
+    });
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn closing_a_split_with_a_pinned_tab_asks_first(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t ctrl-t");
+    move_front(&view, Side::Right, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let id = workbench.tab().expect("tab").id;
+            workbench.toggle_tab_pin(id, window, cx);
+            let group = workbench.workspace().groups.focused_id();
+            workbench.close_group(group, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(
+        asked(&view, cx)
+            .expect("asked")
+            .starts_with("Close pinned tab?")
+    );
+    cx.simulate_keystrokes("escape");
+    assert_eq!(strips(&view, cx), ["0 1*", ">2!*"]);
+}
+
 #[gpui_kit::test]
 fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &mut TestAppContext) {
     let path = std::env::temp_dir().join(format!("orcxide-groups-ui-{}", std::process::id()));
@@ -364,7 +412,7 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
         pages: vec!["https://example.com/".to_owned(), "about:blank".to_owned()],
         shown: 1,
     };
-    let strips_then = ["0 1 clean*", ">2 3 web diff edited*"];
+    let strips_then = ["0! clean!* 1", ">edited!* 2 3 web diff"];
     {
         let drafts = kept.clone();
         let (view, cx) = super::connected_with(&directory, first, |workbench| {
@@ -389,6 +437,8 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
         });
         assert_eq!(strips(&view, cx), [">0 1 clean*", "2 3 web diff edited*"]);
         click_selector("tab-group-1", cx);
+        assert_eq!(strips(&view, cx), ["0 1 clean*", ">2 3 web diff edited*"]);
+        pin(&view, cx);
         assert_eq!(strips(&view, cx), strips_then);
         tick(&view, cx);
         cx.update(|window, _| window.remove_window());

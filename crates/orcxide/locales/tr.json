@@ -2085,5 +2085,13 @@
   "Vertical padding": "Dikey Dolgu",
   "Word separators": "Kelime Ayırıcıları",
   "{} colors": "{} renk",
-  "{}: too large to import": "{}: içe aktarmak için çok büyük"
+  "{}: too large to import": "{}: içe aktarmak için çok büyük",
+  "Ask before a pinned tab is closed.": "Sabitlenmiş bir sekmeyi kapatmadan önce sorar.",
+  "Close All Editor Tabs": "Tüm Düzenleyici Sekmelerini Kapat",
+  "Close pinned tab?": "Sabitlenmiş sekme kapatılsın mı?",
+  "Confirm before closing pinned tabs": "Sabitlenmiş sekmeleri kapatmadan önce onayla",
+  "Don't ask again for pinned tabs": "Sabitlenmiş sekmeler için tekrar sorma",
+  "Pin Tab": "Sekmeyi Sabitle",
+  "This tab is pinned. Are you sure you want to close it?": "Bu sekme sabitlenmiş. Kapatmak istediğinizden emin misiniz?",
+  "Unpin Tab": "Sekme Sabitlemesini Kaldır"
 }

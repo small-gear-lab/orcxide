@@ -24,7 +24,7 @@ use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
-use crate::config::{FontConfig, TerminalConfig};
+use crate::config::{FontConfig, TabsConfig, TerminalConfig};
 use crate::groups::{Groups, Item, Zone};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
@@ -94,6 +94,7 @@ mod pane_look;
 mod pane_menu;
 mod panel;
 mod past;
+mod pins;
 mod plugin_market;
 mod presence;
 mod project_settings;
@@ -226,6 +227,8 @@ struct Tab {
     active: Id,
     /// Only the active pane is shown.
     zoomed: bool,
+    /// Comes before the others and is not closed with them.
+    pinned: bool,
 }
 
 struct Pane {
@@ -842,6 +845,7 @@ impl Workbench {
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
+                            pinned: tab.pinned,
                         })
                     })
                     .collect(),
@@ -879,6 +883,7 @@ impl Workbench {
             layout: Node::Pane(pane),
             active: pane,
             zoomed: false,
+            pinned: false,
         });
         let index = workspace.tabs.len() - 1;
         self.show_tab(index, window, cx);
@@ -934,6 +939,10 @@ impl Workbench {
         // What is read of a project that left the list goes with it.
         let listed = self.remotes.clone();
         self.close_host_view(|remote, _| !listed.contains(remote));
+    }
+
+    pub const fn set_tabs(&mut self, tabs: TabsConfig) {
+        self.switching.close_pinned_unasked = !tabs.confirm_close_pinned;
     }
 
     pub const fn set_autosave(&mut self, autosave: bool) {
@@ -1457,7 +1466,7 @@ impl Render for Workbench {
                 } else if this.overlay == Some(Overlay::File)
                     && let Some(id) = this.file().map(|file| file.id)
                 {
-                    this.close_files(vec![id], window, cx);
+                    this.request_close_file(id, window, cx);
                 } else if let Some(tab) = this.tab() {
                     this.request_close(vec![tab.active], window, cx);
                 }

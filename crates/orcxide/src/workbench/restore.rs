@@ -109,7 +109,11 @@ impl Workbench {
             let files: Vec<Id> = workspace
                 .files
                 .iter()
-                .map(|file| self.reopen_file(at, &file.path, file.preview, window, cx))
+                .map(|file| {
+                    let id = self.reopen_file(at, &file.path, file.preview, window, cx);
+                    self.restore_pin(id, file.pinned);
+                    id
+                })
                 .collect();
             if let Some(saved) = &workspace.groups {
                 self.restore_groups(at, saved, &back, &files);
@@ -203,6 +207,7 @@ impl Workbench {
             layout,
             active,
             zoomed: saved.zoomed,
+            pinned: saved.pinned,
         })
     }
 

@@ -2085,5 +2085,13 @@
   "Vertical padding": "垂直内边距",
   "Word separators": "单词分隔符",
   "{} colors": "{} 种颜色",
-  "{}: too large to import": "{}：文件过大，无法导入"
+  "{}: too large to import": "{}：文件过大，无法导入",
+  "Ask before a pinned tab is closed.": "关闭已固定的标签页前先询问。",
+  "Close All Editor Tabs": "关闭所有编辑器选项卡",
+  "Close pinned tab?": "关闭固定的标签页？",
+  "Confirm before closing pinned tabs": "关闭固定标签页前确认",
+  "Don't ask again for pinned tabs": "固定标签页不再询问",
+  "Pin Tab": "固定标签",
+  "This tab is pinned. Are you sure you want to close it?": "此标签页已固定，确定要关闭它吗？",
+  "Unpin Tab": "取消固定标签"
 }

@@ -2085,5 +2085,13 @@
   "Vertical padding": "Marge verticale",
   "Word separators": "Séparateurs de mots",
   "{} colors": "{} couleurs",
-  "{}: too large to import": "{} : trop volumineux pour l’import"
+  "{}: too large to import": "{} : trop volumineux pour l’import",
+  "Ask before a pinned tab is closed.": "Demander avant de fermer un onglet épinglé.",
+  "Close All Editor Tabs": "Fermer tous les onglets de l'éditeur",
+  "Close pinned tab?": "Fermer l'onglet épinglé ?",
+  "Confirm before closing pinned tabs": "Confirmer avant de fermer les onglets épinglés",
+  "Don't ask again for pinned tabs": "Ne plus demander pour les onglets épinglés",
+  "Pin Tab": "Épingler l'onglet",
+  "This tab is pinned. Are you sure you want to close it?": "Cet onglet est épinglé. Voulez-vous vraiment le fermer ?",
+  "Unpin Tab": "Détacher l'onglet"
 }

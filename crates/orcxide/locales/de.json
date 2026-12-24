@@ -2085,5 +2085,13 @@
   "Vertical padding": "Vertikaler Innenabstand",
   "Word separators": "Worttrennzeichen",
   "{} colors": "{} Farben",
-  "{}: too large to import": "{}: zu groß zum Importieren"
+  "{}: too large to import": "{}: zu groß zum Importieren",
+  "Ask before a pinned tab is closed.": "Vor dem Schließen eines angehefteten Tabs nachfragen.",
+  "Close All Editor Tabs": "Alle Editor-Tabs schließen",
+  "Close pinned tab?": "Angehefteten Tab schließen?",
+  "Confirm before closing pinned tabs": "Vor dem Schließen angehefteter Tabs nachfragen",
+  "Don't ask again for pinned tabs": "Bei angehefteten Tabs nicht erneut fragen",
+  "Pin Tab": "Tab anheften",
+  "This tab is pinned. Are you sure you want to close it?": "Dieser Tab ist angeheftet. Wirklich schließen?",
+  "Unpin Tab": "Tab lösen"
 }

@@ -2085,5 +2085,13 @@
   "Vertical padding": "Relleno vertical",
   "Word separators": "Separadores de palabras",
   "{} colors": "{} colores",
-  "{}: too large to import": "{}: demasiado grande para importar"
+  "{}: too large to import": "{}: demasiado grande para importar",
+  "Ask before a pinned tab is closed.": "Preguntar antes de cerrar una pestaña fijada.",
+  "Close All Editor Tabs": "Cerrar todas las pestañas del editor",
+  "Close pinned tab?": "¿Cerrar pestaña fijada?",
+  "Confirm before closing pinned tabs": "Confirmar antes de cerrar pestañas fijadas",
+  "Don't ask again for pinned tabs": "No volver a preguntar por pestañas fijadas",
+  "Pin Tab": "Fijar pestaña",
+  "This tab is pinned. Are you sure you want to close it?": "Esta pestaña está fijada. ¿Seguro que quieres cerrarla?",
+  "Unpin Tab": "Desanclar pestaña"
 }

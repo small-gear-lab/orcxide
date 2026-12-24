@@ -33,6 +33,7 @@ pub(super) struct Closed {
     custom_title: Option<String>,
     /// Where its shell was.
     directory: Option<PathBuf>,
+    pinned: bool,
 }
 
 /// What gets a name.
@@ -84,7 +85,9 @@ impl Workbench {
             return menu;
         };
         let this = this.read(cx);
-        let alone = this.tabs_beside(id).len() < 2;
+        let beside = this.tabs_beside(id);
+        let alone = (this.workspace().tabs.iter())
+            .all(|tab| tab.id == id || tab.pinned || !beside.contains(&tab.id));
         let none_closed = this.closed_to_reopen().is_none();
         let tab = this.workspace().tabs.iter().find(|tab| tab.id == id);
         let chats = tab.is_some_and(Self::can_chat);
@@ -98,7 +101,11 @@ impl Workbench {
                 let _ = workbench.update(cx, |this, cx| run(this, id, window, cx));
             })
         };
+        let pinned = tab.is_some_and(|tab| tab.pinned);
+        let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
         let menu = menu
+            .item(item(pin, Self::toggle_tab_pin))
+            .separator()
             .item(item("Close", Self::close_tab))
             .item(item("Close Others", Self::close_other_tabs).disabled(alone))
             .separator()
@@ -169,7 +176,7 @@ impl Workbench {
         };
         let panes = tabs
             .iter()
-            .filter(|tab| tab.id != id && beside.contains(&tab.id))
+            .filter(|tab| tab.id != id && !tab.pinned && beside.contains(&tab.id))
             .flat_map(|tab| tab.layout.panes())
             .collect();
         self.show_tab(kept, window, cx);
@@ -268,6 +275,7 @@ impl Workbench {
                         .and_then(|group| group.items.iter().position(|&i| i == item))
                         .unwrap_or(index),
                     custom_title: tab.custom_title.clone(),
+                    pinned: tab.pinned,
                     directory: self
                         .panes
                         .get(&tab.active)
@@ -331,6 +339,7 @@ impl Workbench {
         self.open_tab(options, None, window, cx);
         if let Some(id) = self.tab_mut().map(|tab| {
             tab.custom_title = closed.custom_title;
+            tab.pinned = closed.pinned;
             tab.id
         }) {
             let groups = &self.workspace().groups;

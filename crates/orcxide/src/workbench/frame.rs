@@ -11,6 +11,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::pins::close_glyph;
 use super::settings::Section;
 use super::side::Side;
 use super::tabs::{Dragged, Named, Rename};
@@ -418,8 +419,10 @@ impl Workbench {
             title: title.clone().into(),
         };
         let workbench = cx.weak_entity();
+        let over = SharedString::from(format!("tab-{id}"));
         pill()
             .id(("tab", tab.id))
+            .group(over.clone())
             .max_w_64()
             .overflow_hidden()
             .map(|pill| self.pill_look(pill, shown, group, cx))
@@ -456,7 +459,7 @@ impl Workbench {
                     .id(("close", tab.id))
                     .flex_none()
                     .cursor_pointer()
-                    .child(Icon::new(IconName::X).size_3())
+                    .child(close_glyph(tab.pinned, over))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.request_close(close.clone(), window, cx);

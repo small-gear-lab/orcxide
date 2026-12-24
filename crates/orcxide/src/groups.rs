@@ -351,6 +351,13 @@ impl Groups {
         }
     }
 
+    /// Move the tabs that `leads` names to the front of their strips; the rest keep their order.
+    pub fn first(&mut self, leads: impl Fn(Item) -> bool) {
+        for group in &mut self.list {
+            group.items.sort_by_key(|&item| !leads(item));
+        }
+    }
+
     /// Put `new` where the tab `old` is.
     pub fn replace(&mut self, old: Item, new: Item) {
         for group in &mut self.list {

@@ -2085,5 +2085,13 @@
   "Vertical padding": "수직 패딩",
   "Word separators": "단어 구분 기호",
   "{} colors": "색상 {}개",
-  "{}: too large to import": "{}: 너무 커서 가져올 수 없습니다"
+  "{}: too large to import": "{}: 너무 커서 가져올 수 없습니다",
+  "Ask before a pinned tab is closed.": "고정한 탭을 닫기 전에 묻습니다.",
+  "Close All Editor Tabs": "모든 편집기 탭 닫기",
+  "Close pinned tab?": "고정된 탭을 닫으시겠습니까?",
+  "Confirm before closing pinned tabs": "고정된 탭을 닫기 전에 확인",
+  "Don't ask again for pinned tabs": "고정된 탭에 대해 다시 묻지 않기",
+  "Pin Tab": "탭 고정",
+  "This tab is pinned. Are you sure you want to close it?": "이 탭은 고정되어 있습니다. 정말 닫으시겠습니까?",
+  "Unpin Tab": "탭 고정 해제"
 }

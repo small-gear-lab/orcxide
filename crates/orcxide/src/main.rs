@@ -397,6 +397,7 @@ fn apply(
     workbench.set_external_editor(config.external_editor);
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
+    workbench.set_tabs(config.tabs);
     workbench.set_vim(config.vim, window, cx);
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);

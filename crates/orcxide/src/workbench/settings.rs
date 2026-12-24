@@ -162,6 +162,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Choice(Language::CODES, |c| c.language.code()),
     },
     Setting {
+        key: "tabs.confirm_close_pinned",
+        section: Section::General,
+        title: "Confirm before closing pinned tabs",
+        said: "Ask before a pinned tab is closed.",
+        control: Control::Switch(|c| c.tabs.confirm_close_pinned),
+    },
+    Setting {
         key: "autosave",
         section: Section::General,
         title: "Autosave",
@@ -954,6 +961,20 @@ impl Workbench {
         }
     }
 
+    /// As chosen where a pinned tab is closed; kept in the file.
+    pub(super) fn stop_asking_about_pins(&mut self) {
+        const KEY: &str = "tabs.confirm_close_pinned";
+        if let Some(files) = &self.settings.files {
+            if managed(&files.managed, KEY) {
+                return;
+            }
+            if let Err(error) = write(&files.user, KEY, Some(false.into())) {
+                self.sidebar.report(error);
+            }
+        }
+        self.switching.close_pinned_unasked = true;
+    }
+
     /// Skip on the card of the first bot: the same switch as the one in the settings.
     pub(super) fn turn_off_bots(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(files) = self.settings.files.clone() {
@@ -1010,6 +1031,7 @@ impl Workbench {
                 crate::workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
+                self.set_tabs(config.tabs);
                 self.set_vim(config.vim, window, cx);
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
