@@ -508,5 +508,6 @@
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "이 폴더는 Git 저장소가 아닙니다. 편집기, 터미널, 검색은 사용할 수 있지만 Git 기반 기능은 사용할 수 없습니다.",
   "Repositories that could not be added: {} ({})": "추가하지 못한 저장소: {} ({})",
   "Default model": "기본 모델",
-  "Forward": "앞으로"
+  "Forward": "앞으로",
+  "the page did not close": "페이지가 닫히지 않았습니다"
 }

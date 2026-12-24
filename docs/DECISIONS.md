@@ -280,8 +280,13 @@ less, but needs no connection that is held open.
 
 While the page has the keyboard (after a press on it), keys are sent to it as key events, Tab among them; the
 shortcuts of the window still come first. Alt with the arrows goes back and forward, Ctrl+L goes to the address, and
-Ctrl+V inserts the clipboard of the desktop. An input method does not compose over the picture: what needs one is
+Ctrl+V inserts the clipboard of the desktop, Ctrl+T and Ctrl+W open and close a tab. An input method does not compose over the picture: what needs one is
 written in the field over the page. Copying from the page is not done.
+
+The tabs of the view are the tabs of the browser: one list for a profile, not one for each workspace as in Orca. The
+one shown is noted in the profile directory, and `orcxide browser` speaks to it. A tab that the shown page opens is
+shown; closing the last tab leaves an empty one, as the browser would end without any. A dialog of a page
+(`alert`) is not shown, and holds up the view until the call times out.
 
 ## Computer use on other desktops (#249)
 

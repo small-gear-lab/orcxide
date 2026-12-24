@@ -12,7 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
-use crate::browser::{Key, Place, Session, profile_directory, session};
+use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
 use crate::i18n::tr;
 use crate::pages;
@@ -103,6 +103,9 @@ pub(super) struct Browser {
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,
+    /// The tabs of the browser, in the order they are shown in, and the one that is shown.
+    tabs: Vec<BrowserTab>,
+    shown: String,
     picking: bool,
     busy: bool,
     said: Option<SharedString>,
@@ -125,6 +128,13 @@ enum Ask {
     Look,
     Back,
     Forward,
+    NewTab,
+    ShowTab(String),
+    /// Close a tab; `next` is shown if it was the one shown.
+    CloseTab {
+        id: String,
+        next: Option<String>,
+    },
     Press(f32, f32),
     Scroll {
         at: (f32, f32),
@@ -154,12 +164,43 @@ fn queue(waiting: &mut VecDeque<Ask>, what: Ask) {
     }
 }
 
+/// The tabs `listed` by the browser, in the order they had in `known`, the new ones after them.
+fn in_order(known: &[BrowserTab], mut listed: Vec<BrowserTab>) -> Vec<BrowserTab> {
+    listed.sort_by_key(|tab| {
+        let at = known.iter().position(|known| known.id == tab.id);
+        at.unwrap_or(known.len())
+    });
+    listed
+}
+
+/// What a tab is called, from what its page says of itself, which may be anything.
+fn tab_title(tab: &BrowserTab) -> String {
+    let said = if tab.title.is_empty() {
+        &tab.url
+    } else {
+        &tab.title
+    };
+    if said.is_empty() || said == "about:blank" {
+        return tr("New tab").to_owned();
+    }
+    said.chars().filter(|c| !c.is_control()).take(40).collect()
+}
+
 /// What the page is after something was asked of it.
 struct Shown {
     picked: Option<String>,
     picture: PathBuf,
     size: (u32, u32),
     place: Place,
+    tabs: Vec<BrowserTab>,
+    current: String,
+}
+
+/// Give the tab that was turned to its size, and bring it to the front: one behind draws no picture.
+fn make_ready(page: &mut Session, size: (u32, u32)) -> Result<(), String> {
+    page.resize(size.0, size.1)?;
+    page.call("Page.bringToFront", &serde_json::json!({}))
+        .map(drop)
 }
 
 /// Do what is asked, in order, and give what was picked and a picture of the page after it.
@@ -170,14 +211,16 @@ fn ask(
     program: Option<&str>,
     into: &std::path::Path,
 ) -> Result<Shown, String> {
-    let mut page: Session = if asked.iter().any(|ask| matches!(ask, Ask::Open(_))) {
+    let starts = |ask: &Ask| matches!(ask, Ask::Open(_) | Ask::NewTab);
+    let mut page: Session = if asked.iter().any(starts) {
         session(profile, program)?
     } else {
         let mut page = Session::connect(profile)?;
         page.attach()?;
         page
     };
-    page.resize(size.0, size.1)?;
+    make_ready(&mut page, size)?;
+    let before = page.pages()?;
     let mut picked = None;
     let mut moved = false;
     for ask in asked {
@@ -186,6 +229,18 @@ fn ask(
             Ask::Look => {}
             Ask::Back => page.go(-1)?,
             Ask::Forward => page.go(1)?,
+            Ask::NewTab => {
+                page.open_page()?;
+                make_ready(&mut page, size)?;
+            }
+            Ask::ShowTab(id) => {
+                page.show(&id)?;
+                make_ready(&mut page, size)?;
+            }
+            Ask::CloseTab { id, next } => {
+                page.close_page(&id, next.as_deref())?;
+                make_ready(&mut page, size)?;
+            }
             Ask::Press(x, y) => page.press(x, y)?,
             Ask::Scroll { at, by } => {
                 page.scroll(at.0, at.1, by.0, by.1)?;
@@ -207,6 +262,27 @@ fn ask(
     if moved {
         page.settle()?;
     }
+    // The page may have opened a tab, which is then the one to look at, or closed its own.
+    let mut tabs = page.pages()?;
+    let shown = page.shown();
+    let opened = tabs.iter().find(|tab| {
+        tab.opener.as_deref() == Some(&shown) && before.iter().all(|old| old.id != tab.id)
+    });
+    let closed = tabs.iter().all(|tab| tab.id != shown);
+    let to = opened.map(|tab| tab.id.clone()).or_else(|| {
+        let from = before.iter().find(|tab| tab.id == shown)?.opener.clone()?;
+        (closed && tabs.iter().any(|tab| tab.id == from)).then_some(from)
+    });
+    if let Some(to) = &to {
+        page.show(to)?;
+    } else if closed {
+        page.attach()?;
+    }
+    if to.is_some() || closed {
+        make_ready(&mut page, size)?;
+        page.wait_for_the_page()?;
+        tabs = page.pages()?;
+    }
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
     std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
@@ -215,6 +291,8 @@ fn ask(
         picture: file,
         size,
         place: page.place()?,
+        current: page.shown(),
+        tabs,
     })
 }
 
@@ -316,7 +394,10 @@ impl Workbench {
                 match done {
                     Ok(shown) => {
                         this.browser.picture = Some((shown.picture, shown.size));
-                        this.show_place(shown.place, window, cx);
+                        this.browser.tabs = in_order(&this.browser.tabs, shown.tabs);
+                        let other = this.browser.shown != shown.current;
+                        this.browser.shown = shown.current;
+                        this.show_place(shown.place, other, window, cx);
                         if let Some(element) = shown.picked {
                             this.hand_element(&element, window, cx);
                         }
@@ -334,10 +415,16 @@ impl Workbench {
         .detach();
     }
 
-    /// The address field follows the page: it is written when the page has moved, not while nothing happens to what
-    /// is being typed there.
-    fn show_place(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
-        if place.url != self.browser.place.url
+    /// The address field follows the page: it is written when the page has moved or another tab is shown, not while
+    /// nothing happens to what is being typed there.
+    fn show_place(
+        &mut self,
+        place: Place,
+        other: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if (other || place.url != self.browser.place.url)
             && let Some(fields) = &self.browser.fields
         {
             let url = if place.url == "about:blank" {
@@ -387,10 +474,73 @@ impl Workbench {
             .flex_col()
             .gap_2()
             .p_2()
+            .child(self.browser_tabs(cx))
             .child(bar)
             .child(Input::new(&fields.typed))
             .child(self.browser_page(&fields.page, status, cx))
             .into_any_element()
+    }
+
+    /// Open an empty tab, with the keyboard in the address.
+    fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(fields) = &self.browser.fields {
+            fields
+                .address
+                .update(cx, |input, cx| input.focus(window, cx));
+        }
+        self.browse(Ask::NewTab, window, cx);
+    }
+
+    fn close_browser_tab(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {
+        let tabs = &self.browser.tabs;
+        let next = tabs.iter().position(|tab| tab.id == id).and_then(|at| {
+            let beside = tabs.get(at + 1).or_else(|| tabs.get(at.checked_sub(1)?));
+            beside.map(|tab| tab.id.clone())
+        });
+        self.browse(Ask::CloseTab { id, next }, window, cx);
+    }
+
+    /// The row of the tabs, and the button that opens one.
+    fn browser_tabs(&self, cx: &Context<Self>) -> Div {
+        let tabs = self.browser.tabs.iter().enumerate().map(|(at, tab)| {
+            let (show, close) = (tab.id.clone(), tab.id.clone());
+            div()
+                .id(("browser-tab", at))
+                .flex()
+                .gap_1()
+                .px_2()
+                .cursor_pointer()
+                .when(tab.id == self.browser.shown, |shown| {
+                    shown.bg(cx.theme().accent)
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.browse(Ask::ShowTab(show.clone()), window, cx);
+                }))
+                .child(div().max_w(px(180.)).truncate().child(tab_title(tab)))
+                .child(
+                    div()
+                        .id(("browser-tab-close", at))
+                        .child("×")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.close_browser_tab(close.clone(), window, cx);
+                        })),
+                )
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_1()
+            .items_center()
+            .children(tabs)
+            .child(
+                div()
+                    .id("browser-new-tab")
+                    .px_2()
+                    .cursor_pointer()
+                    .child(tr("New tab"))
+                    .on_click(cx.listener(|this, _, window, cx| this.new_tab(window, cx))),
+            )
     }
 
     /// What a key does while the page has the keyboard. The shortcuts of the window are taken before it gets here.
@@ -404,10 +554,19 @@ impl Workbench {
             "right" if held.alt => Ask::Forward,
             "l" if held.control && !held.shift && !held.alt => {
                 if let Some(fields) = &self.browser.fields {
-                    fields
-                        .address
-                        .update(cx, |input, cx| input.focus(window, cx));
+                    fields.address.update(cx, |input, cx| {
+                        input.focus(window, cx);
+                        input.select_all(window, cx);
+                    });
                 }
+                return cx.stop_propagation();
+            }
+            "t" if held.control && !held.shift && !held.alt => {
+                self.new_tab(window, cx);
+                return cx.stop_propagation();
+            }
+            "w" if held.control && !held.shift && !held.alt => {
+                self.close_browser_tab(self.browser.shown.clone(), window, cx);
                 return cx.stop_propagation();
             }
             // The clipboard of the desktop: the browser may have one of its own.
@@ -591,8 +750,8 @@ mod tests {
 
     use gpui_kit::Keystroke;
 
-    use super::{Ask, page_key, queue};
-    use crate::browser::Key;
+    use super::{Ask, in_order, page_key, queue, tab_title};
+    use crate::browser::{BrowserTab, Key};
 
     #[test]
     fn turns_of_a_wheel_that_wait_are_one_and_keep_their_place() {
@@ -638,5 +797,25 @@ mod tests {
         assert_eq!(of("shift-tab", None), key("Tab", 9, None, 8));
         assert_eq!(of("super-a", None), None);
         assert_eq!(of("f5", None), None);
+    }
+
+    #[test]
+    fn tabs_keep_their_places_and_are_named_from_what_the_page_says() {
+        let tab = |id: &str, title: &str| BrowserTab {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            url: "about:blank".to_owned(),
+            opener: None,
+        };
+        let known = [tab("a", ""), tab("b", "")];
+        let listed = vec![tab("c", ""), tab("b", "B"), tab("a", "")];
+        let ids: Vec<String> = in_order(&known, listed)
+            .into_iter()
+            .map(|tab| tab.id)
+            .collect();
+        assert_eq!(ids, ["a", "b", "c"]);
+        assert_eq!(tab_title(&tab("a", "")), "New tab");
+        let long = format!("a\n{}", "x".repeat(100));
+        assert_eq!(tab_title(&tab("a", &long)), format!("a{}", "x".repeat(39)));
     }
 }

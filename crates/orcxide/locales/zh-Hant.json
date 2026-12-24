@@ -508,5 +508,6 @@
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "此資料夾不是 Git 儲存庫。可使用編輯器、終端機與搜尋，但無法使用 Git 相關功能。",
   "Repositories that could not be added: {} ({})": "無法新增的儲存庫：{}（{}）",
   "Default model": "預設模型",
-  "Forward": "向前"
+  "Forward": "向前",
+  "the page did not close": "頁面未關閉"
 }

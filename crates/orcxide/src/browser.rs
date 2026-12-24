@@ -66,10 +66,24 @@ pub struct Key {
     pub modifiers: u32,
 }
 
+/// The file of the profile that names the page the view shows: the one that is spoken to, also by `orcxide browser`.
+const SHOWN: &str = "orcxide-page";
+
+/// A tab of the browser. Its title and address are what the page says: they are shown and nothing else.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BrowserTab {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+    /// The tab whose page opened this one.
+    pub opener: Option<String>,
+}
+
 /// A connection to the browser.
 pub struct Session {
     socket: WebSocket<TcpStream>,
     last: u64,
+    profile: PathBuf,
     /// The page that is spoken to, once one is attached.
     page: Option<String>,
 }
@@ -90,6 +104,7 @@ impl Session {
         Ok(Self {
             socket,
             last: 0,
+            profile: profile.to_owned(),
             page: None,
         })
     }
@@ -120,24 +135,96 @@ impl Session {
         }
     }
 
-    /// Speak to the first page from here on.
-    pub fn attach(&mut self) -> Result<(), String> {
-        let targets = self.call("Target.getTargets", &json!({}))?;
-        let page = targets["targetInfos"]
+    /// Every tab there is, in no order that means anything.
+    pub fn pages(&mut self) -> Result<Vec<BrowserTab>, String> {
+        // It is the browser that is asked, not a page.
+        let page = self.page.take();
+        let targets = self.call("Target.getTargets", &json!({}));
+        self.page = page;
+        let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+        Ok(targets?["targetInfos"]
             .as_array()
-            .and_then(|all| all.iter().find(|target| target["type"] == "page"))
-            .map(|target| target["targetId"].clone());
-        let target = match page {
-            Some(target) => target,
-            None => self.call("Target.createTarget", &json!({ "url": "about:blank" }))?["targetId"]
-                .clone(),
-        };
+            .into_iter()
+            .flatten()
+            .filter(|target| target["type"] == "page")
+            .map(|target| BrowserTab {
+                id: said(&target["targetId"]),
+                title: said(&target["title"]),
+                url: said(&target["url"]),
+                opener: target["openerId"].as_str().map(str::to_owned),
+            })
+            .collect())
+    }
+
+    /// Speak to the page that is shown from here on: the first one when none has been chosen or it is gone.
+    pub fn attach(&mut self) -> Result<(), String> {
+        let pages = self.pages()?;
+        let shown = fs::read_to_string(self.profile.join(SHOWN)).unwrap_or_default();
+        let found = pages
+            .iter()
+            .find(|page| page.id == shown)
+            .or_else(|| pages.first());
+        match found {
+            Some(page) => {
+                let id = page.id.clone();
+                self.show(&id)
+            }
+            None => self.open_page(),
+        }
+    }
+
+    /// Speak to the page `id` from here on, and remember it as the one that is shown.
+    pub fn show(&mut self, id: &str) -> Result<(), String> {
+        self.page = None;
         let attached = self.call(
             "Target.attachToTarget",
-            &json!({ "targetId": target, "flatten": true }),
+            &json!({ "targetId": id, "flatten": true }),
         )?;
         self.page = attached["sessionId"].as_str().map(str::to_owned);
-        Ok(())
+        fs::write(self.profile.join(SHOWN), id).map_err(|error| error.to_string())
+    }
+
+    /// The page that is shown, as it was chosen last.
+    pub fn shown(&self) -> String {
+        fs::read_to_string(self.profile.join(SHOWN)).unwrap_or_default()
+    }
+
+    /// Open an empty tab and show it.
+    pub fn open_page(&mut self) -> Result<(), String> {
+        self.page = None;
+        let created = self.call("Target.createTarget", &json!({ "url": "about:blank" }))?;
+        self.show(created["targetId"].as_str().unwrap_or_default())
+    }
+
+    /// Close the tab `id`. When it is the one shown, `next` is shown instead, or another, or an empty one.
+    pub fn close_page(&mut self, id: &str, next: Option<&str>) -> Result<(), String> {
+        // Without any tab the browser ends.
+        if self.pages()?.iter().all(|page| page.id == id) {
+            self.open_page()?;
+        }
+        let shown = self.shown();
+        self.page = None;
+        self.call("Target.closeTarget", &json!({ "targetId": id }))?;
+        let deadline = Instant::now() + PATIENCE;
+        let pages = loop {
+            let pages = self.pages()?;
+            if pages.iter().all(|page| page.id != id) {
+                break pages;
+            }
+            if Instant::now() > deadline {
+                return Err(tr("the page did not close").to_owned());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let here = |wanted: &str| pages.iter().any(|page| page.id == wanted);
+        let to = [Some(shown.as_str()), next]
+            .into_iter()
+            .flatten()
+            .find(|wanted| here(wanted));
+        match to {
+            Some(to) => self.show(to),
+            None => self.attach(),
+        }
     }
 
     pub fn evaluate(&mut self, script: &str) -> Result<Value, String> {
@@ -158,7 +245,13 @@ impl Session {
                 Ok(state) if state == "complete" => return Ok(()),
                 // While one document gives way to another there is none to ask.
                 Ok(_) => {}
-                Err(error) if error.starts_with("Runtime.evaluate:") => {}
+                Err(error) if error.starts_with("Runtime.evaluate:") => {
+                    // A page may close itself: then there is nothing to wait for.
+                    let shown = self.shown();
+                    if !shown.is_empty() && self.pages()?.iter().all(|page| page.id != shown) {
+                        return Ok(());
+                    }
+                }
                 Err(error) => return Err(error),
             }
             if Instant::now() > deadline {
@@ -539,6 +632,43 @@ mod tests {
             ]
         );
         assert_eq!(asked[2]["params"]["modifiers"], 2);
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn the_last_tab_is_replaced_by_an_empty_one_when_it_is_closed() {
+        let targets = |ids: &[&str]| {
+            let infos: Vec<Value> = ids
+                .iter()
+                .map(|id| json!({ "targetId": id, "type": "page", "title": "", "url": "" }))
+                .collect();
+            json!({ "targetInfos": infos })
+        };
+        let attached = json!({ "sessionId": "s" });
+        let (profile, browser) = stand_in(
+            "close",
+            vec![
+                targets(&["old"]),
+                json!({ "targetId": "new" }),
+                attached.clone(),
+                json!({}),
+                targets(&["new"]),
+                attached,
+            ],
+        );
+        let mut session = Session::connect(&profile).expect("connect");
+        session.close_page("old", None).expect("close");
+        assert_eq!(session.shown(), "new");
+        let asked = browser.join().expect("the stand-in");
+        let methods: Vec<&str> = asked.iter().filter_map(|r| r["method"].as_str()).collect();
+        assert_eq!(
+            methods[1..4],
+            [
+                "Target.createTarget",
+                "Target.attachToTarget",
+                "Target.closeTarget"
+            ]
+        );
         fs::remove_dir_all(&profile).expect("remove");
     }
 

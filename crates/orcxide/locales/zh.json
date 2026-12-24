@@ -508,5 +508,6 @@
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "此文件夹不是 Git 仓库。可使用编辑器、终端和搜索，但无法使用基于 Git 的功能。",
   "Repositories that could not be added: {} ({})": "无法添加的仓库：{}（{}）",
   "Default model": "默认模型",
-  "Forward": "前进"
+  "Forward": "前进",
+  "the page did not close": "页面未关闭"
 }

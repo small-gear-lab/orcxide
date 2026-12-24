@@ -507,5 +507,6 @@
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "このフォルダーは Git リポジトリではありません。エディター、ターミナル、検索は使えますが、Git を使う機能は使えません。",
   "Repositories that could not be added: {} ({})": "追加できなかったリポジトリ: {} ({})",
   "Default model": "既定のモデル",
-  "Forward": "進む"
+  "Forward": "進む",
+  "the page did not close": "ページが閉じませんでした"
 }
