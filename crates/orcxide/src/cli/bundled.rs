@@ -1,0 +1,455 @@
+//! `orcxide skills`: the skills that this program brings for the agents.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/specs/skills.ts` and
+//! `src/cli/skills/`. The guides in `bundled/` say for themselves where they come from.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::{Reader, SkillRoots};
+use serde_json::{Value, json};
+
+use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
+
+/// A skill that this program brings.
+pub struct Bundled {
+    pub name: &'static str,
+    /// What `skills get` prints.
+    guide: &'static str,
+    /// What is written where an agent looks: a stub that loads the guide, or the guide itself.
+    installed: &'static str,
+    references: &'static [(&'static str, &'static str)],
+}
+
+pub const BUNDLED: [Bundled; 4] = [
+    Bundled {
+        name: "orcxide-cli",
+        guide: include_str!("SKILL.md"),
+        installed: include_str!("SKILL.md"),
+        references: &[],
+    },
+    Bundled {
+        name: "orchestration",
+        guide: include_str!("bundled/orchestration.md"),
+        installed: include_str!("bundled/orchestration-stub.md"),
+        references: &[
+            (
+                "coordinator-loop",
+                include_str!("bundled/coordinator-loop.md"),
+            ),
+            (
+                "messaging-and-gates",
+                include_str!("bundled/messaging-and-gates.md"),
+            ),
+            (
+                "recovery-and-cleanup",
+                include_str!("bundled/recovery-and-cleanup.md"),
+            ),
+        ],
+    },
+    Bundled {
+        name: "linear-tickets",
+        guide: include_str!("bundled/linear-tickets.md"),
+        installed: include_str!("bundled/linear-tickets.md"),
+        references: &[],
+    },
+    Bundled {
+        name: "jira-tickets",
+        guide: include_str!("bundled/jira-tickets.md"),
+        installed: include_str!("bundled/jira-tickets.md"),
+        references: &[],
+    },
+];
+
+/// Beside an installed skill: what was written there, to tell a change by hand from an older version.
+const RECORD: &str = ".orcxide-skill";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Install,
+    Update,
+    Current,
+    /// Changed by hand, or not written by this program.
+    Modified,
+    /// A link that someone made: never written through.
+    Linked,
+}
+
+impl Action {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Install => "install",
+            Self::Update => "update",
+            Self::Current => "up-to-date",
+            Self::Modified => "modified",
+            Self::Linked => "linked",
+        }
+    }
+}
+
+/// One skill in one directory, and what is to be done there.
+#[derive(Debug, Clone)]
+pub struct Place {
+    pub name: &'static str,
+    pub directory: PathBuf,
+    pub action: Action,
+    text: &'static str,
+}
+
+/// FNV-1a, which is the same in every build of this program.
+fn hash(text: &str) -> String {
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
+}
+
+fn looked_at(skill: &Bundled, skills: &Path) -> Place {
+    let directory = skills.join(skill.name);
+    let file = directory.join("SKILL.md");
+    let linked = directory.is_symlink() || file.is_symlink();
+    let action = match std::fs::read(&file) {
+        _ if linked => Action::Linked,
+        Ok(there) if there == skill.installed.as_bytes() => Action::Current,
+        Ok(there) => {
+            let written = std::fs::read_to_string(directory.join(RECORD)).ok();
+            let untouched = String::from_utf8(there)
+                .is_ok_and(|there| written.is_some_and(|written| written.trim() == hash(&there)));
+            if untouched {
+                Action::Update
+            } else {
+                Action::Modified
+            }
+        }
+        Err(_) if file.exists() => Action::Modified,
+        Err(_) => Action::Install,
+    };
+    Place {
+        name: skill.name,
+        directory,
+        action,
+        text: skill.installed,
+    }
+}
+
+/// What installing `skills` into each of the directories would do.
+pub fn plan(skills: &[&Bundled], directories: &[PathBuf]) -> Vec<Place> {
+    directories
+        .iter()
+        .flat_map(|directory| skills.iter().map(|skill| looked_at(skill, directory)))
+        .collect()
+}
+
+/// Write one of them. A link is left as it is.
+pub fn write(place: &Place) -> std::io::Result<()> {
+    if place.action == Action::Linked {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&place.directory)?;
+    std::fs::write(place.directory.join("SKILL.md"), place.text)?;
+    std::fs::write(place.directory.join(RECORD), hash(place.text))
+}
+
+fn named(name: &str) -> Result<&'static Bundled, Failure> {
+    BUNDLED
+        .iter()
+        .find(|skill| skill.name == name)
+        .ok_or_else(|| {
+            let known: Vec<&str> = BUNDLED.iter().map(|skill| skill.name).collect();
+            Failure::argument(format!(
+                "Unknown skill {name}. Bundled skills: {}.",
+                known.join(", ")
+            ))
+        })
+}
+
+fn names() -> Reply {
+    let names: Vec<&str> = BUNDLED.iter().map(|skill| skill.name).collect();
+    Reply {
+        result: json!({"skills": names}),
+        text: names.join("\n"),
+    }
+}
+
+/// The name of a reference, however the guide spells it.
+fn reference_name(given: &str) -> &str {
+    let name = given.strip_prefix("references/").unwrap_or(given);
+    name.strip_suffix(".md").unwrap_or(name)
+}
+
+fn get(call: &Call) -> Result<Reply, Failure> {
+    let skill = named(call.required("topic")?)?;
+    let references: Vec<&str> = skill.references.iter().map(|(name, _)| *name).collect();
+    let content = if call.has("references") {
+        references.join("\n")
+    } else if let Some(wanted) = call.optional("reference") {
+        let found = skill
+            .references
+            .iter()
+            .find(|(name, _)| *name == reference_name(wanted));
+        found.map(|(_, text)| (*text).to_owned()).ok_or_else(|| {
+            Failure::argument(format!(
+                "Unknown reference {wanted}. References of {}: {}.",
+                skill.name,
+                references.join(", ")
+            ))
+        })?
+    } else {
+        let mut guide = skill.guide.to_owned();
+        if call.has("full") {
+            for (name, text) in skill.references {
+                let _ = write!(guide, "\n---\n\nreferences/{name}.md\n\n{text}");
+            }
+        }
+        guide
+    };
+    Ok(Reply {
+        result: json!({"topic": skill.name, "content": content}),
+        text: content,
+    })
+}
+
+/// Where the skills go: of the user, or of the repository here.
+fn directories(roots: &SkillRoots, call: &Call) -> Result<Vec<PathBuf>, Failure> {
+    let asked: Vec<&str> = call
+        .all("agent")
+        .into_iter()
+        .flat_map(|names| names.split(','))
+        .collect();
+    let mut readers = Vec::new();
+    for agent in &asked {
+        readers.push(match *agent {
+            "claude" => Reader::Claude,
+            "codex" | "universal" => Reader::Shared,
+            other => {
+                return Err(Failure::argument(format!(
+                    "Unknown agent {other}. Use claude, codex or universal."
+                )));
+            }
+        });
+    }
+    let local = call.has("local");
+    if readers.is_empty() {
+        readers.push(Reader::Shared);
+        // A project is only linked into the folders it has.
+        if !local || call.here.join(".claude").is_dir() {
+            readers.push(Reader::Claude);
+        }
+    }
+    let mut found: Vec<PathBuf> = readers
+        .into_iter()
+        .map(|reader| {
+            if local {
+                call.here.join(reader.in_a_project())
+            } else {
+                roots.of(reader).to_path_buf()
+            }
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    Ok(found)
+}
+
+fn row(place: &Place) -> Value {
+    json!({"name": place.name, "path": place.directory, "action": place.action.name()})
+}
+
+fn install(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
+    let mut wanted: Vec<&Bundled> = Vec::new();
+    for name in call.all("skill") {
+        wanted.push(named(name)?);
+    }
+    if call.has("all") {
+        wanted = BUNDLED.iter().collect();
+    }
+    if wanted.is_empty() {
+        return Ok(names());
+    }
+    let places = plan(&wanted, &directories(roots, call)?);
+    let dry = call.has("dry-run");
+    let modified: Vec<String> = places
+        .iter()
+        .filter(|place| place.action == Action::Modified)
+        .map(|place| place.directory.join("SKILL.md").display().to_string())
+        .collect();
+    if !dry && !modified.is_empty() {
+        confirmed(
+            call,
+            &format!("the changes made by hand to {}", modified.join(", ")),
+        )?;
+    }
+    if !dry {
+        for place in places
+            .iter()
+            .filter(|place| place.action != Action::Current)
+        {
+            write(place).map_err(|error| {
+                Failure::runtime(format!("{}: {error}", place.directory.display()))
+            })?;
+        }
+    }
+    let lines: Vec<String> = places
+        .iter()
+        .map(|p| format!("{}  {}  {}", p.action.name(), p.name, p.directory.display()))
+        .collect();
+    Ok(Reply {
+        result: json!({"dryRun": dry, "skills": places.iter().map(row).collect::<Vec<_>>()}),
+        text: lines.join("\n"),
+    })
+}
+
+fn of_user() -> Result<SkillRoots, Failure> {
+    SkillRoots::of_user().ok_or_else(|| Failure::runtime("there is no home directory"))
+}
+
+pub const SPECS: &[Spec] = &[
+    Spec {
+        path: "skills list",
+        summary: "List the skills that orcxide brings",
+        usage: "skills list [--json]",
+        run: |_| Ok(names()),
+        ..SPEC
+    },
+    Spec {
+        path: "skills get",
+        aliases: &["skills show"],
+        summary: "Print a version-matched skill guide as Markdown",
+        usage: "skills get <topic> [--full | --reference <name> | --references] [--json]",
+        flags: "topic full reference references",
+        switches: "full references",
+        positional: &["topic"],
+        examples: &[
+            "orcxide skills get orchestration --full",
+            "orcxide skills get orchestration --reference recovery-and-cleanup",
+        ],
+        run: get,
+        ..SPEC
+    },
+    Spec {
+        path: "skills install",
+        summary: "Install the skills that orcxide brings for the agents",
+        usage: "skills install [--skill <name>]... [--all] [--agent <claude|codex|universal>] [--local] [--force] [--dry-run] [--json]",
+        flags: "skill all agent local force dry-run",
+        switches: "all local force dry-run",
+        notes: &[
+            "Writes into the skills of Claude Code and the shared .agents/skills; --local into those of this project.",
+            "A skill that was changed by hand is not replaced without --force.",
+        ],
+        examples: &["orcxide skills install --all"],
+        run: |call| install(&of_user()?, call),
+        ..SPEC
+    },
+];
+
+#[cfg(test)]
+mod tests {
+    use super::super::orca::test_call;
+    use super::*;
+
+    fn roots(name: &str) -> SkillRoots {
+        let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::create_dir_all(&root).expect("directory");
+        SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+        }
+    }
+
+    fn run(roots: &SkillRoots, command: &str, words: &[&str]) -> Result<Reply, Failure> {
+        let here = std::env::temp_dir();
+        let call = test_call(command, &here, words);
+        match command {
+            "skills get" => get(&call),
+            _ => install(roots, &call),
+        }
+    }
+
+    #[test]
+    fn the_guides_and_their_references_are_printed() {
+        // Another word would open the window.
+        assert!(crate::cli::COMMANDS.contains(&"skills"));
+        let roots = roots("guides");
+        for skill in &BUNDLED {
+            assert!(skill.installed.starts_with("---\nname: "), "{}", skill.name);
+            assert!(skill.installed.contains(&format!("name: {}\n", skill.name)));
+        }
+        let full = run(&roots, "skills get", &["orchestration", "--full"]).expect("full");
+        assert!(full.text.contains("references/recovery-and-cleanup.md"));
+        let words = [
+            "orchestration",
+            "--reference",
+            "references/coordinator-loop.md",
+        ];
+        let one = run(&roots, "skills get", &words).expect("one");
+        assert!(one.text.contains("# Coordinator loop"));
+        assert!(run(&roots, "skills get", &["nothing"]).is_err());
+    }
+
+    /// The commands that the guides give are commands of this program.
+    #[test]
+    fn the_guides_name_only_commands_that_exist() {
+        let paths: Vec<&str> = super::super::orchestration::SPECS
+            .iter()
+            .flat_map(|spec| std::iter::once(spec.path).chain(spec.aliases.iter().copied()))
+            .collect();
+        for skill in &BUNDLED {
+            let texts = skill.references.iter().map(|(_, text)| *text);
+            for text in texts.chain([skill.guide]) {
+                for (_, after) in text
+                    .match_indices("orchestration ")
+                    .map(|(at, word)| (at, &text[at + word.len()..]))
+                {
+                    let command: String = after
+                        .chars()
+                        .take_while(|c| c.is_ascii_lowercase() || *c == '-')
+                        .collect();
+                    let called = text.contains(&format!("orchestration {command} --"));
+                    assert!(
+                        !called || paths.contains(&format!("orchestration {command}").as_str()),
+                        "{command} in {}",
+                        skill.name
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_skill_changed_by_hand_is_not_replaced_without_force() {
+        let roots = roots("install");
+        let done = run(&roots, "skills install", &["--all"]).expect("install");
+        assert_eq!(done.result["skills"].as_array().expect("rows").len(), 8);
+        let file = roots.claude.join("orchestration/SKILL.md");
+        // An older version that this program wrote is brought up to date.
+        std::fs::write(&file, "older").expect("write");
+        std::fs::write(
+            roots.claude.join("orchestration").join(RECORD),
+            hash("older"),
+        )
+        .expect("record");
+        let words = ["--skill", "orchestration", "--agent", "claude"];
+        let done = run(&roots, "skills install", &words).expect("update");
+        assert_eq!(done.result["skills"][0]["action"], "update");
+
+        std::fs::write(&file, "mine").expect("write");
+        let other = roots.claude.join("jira-tickets/SKILL.md");
+        std::fs::remove_file(&other).expect("removed");
+        let refused = run(&roots, "skills install", &["--all"])
+            .err()
+            .expect("asks");
+        assert_eq!(refused.code, "confirmation_required");
+        assert!(refused.message.contains("orchestration/SKILL.md"));
+        assert!(!other.exists(), "nothing was written");
+        run(&roots, "skills install", &["--all", "--dry-run"]).expect("plan");
+        assert_eq!(std::fs::read_to_string(&file).expect("read"), "mine");
+        run(&roots, "skills install", &["--all", "--force"]).expect("forced");
+        assert_eq!(
+            std::fs::read_to_string(&file).expect("read"),
+            BUNDLED[1].installed
+        );
+    }
+}

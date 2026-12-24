@@ -2011,5 +2011,9 @@
   "Artifact unshared": "Yapıt paylaşımı kaldırıldı",
   "Artifact sharing is not set up. Set artifacts.url in the settings.": "Yapıt paylaşımı ayarlanmamış. Ayarlarda artifacts.url değerini belirleyin.",
   "--- session restored ---": "--- oturum geri yüklendi ---",
-  "--- previous session unavailable, started fresh ---": "--- önceki oturum kullanılamıyor, yeni oturum başlatıldı ---"
+  "--- previous session unavailable, started fresh ---": "--- önceki oturum kullanılamıyor, yeni oturum başlatıldı ---",
+  "Install orcxide skills": "orcxide becerilerini kur",
+  "These skills were changed by hand. Replacing them loses the changes.": "Bu beceriler elle değiştirilmiş. Değiştirirseniz bu değişiklikler kaybolur.",
+  "Replace the changed skills?": "Değiştirilen beceriler yenilensin mi?",
+  "The orcxide skills are installed.": "orcxide becerileri kuruldu."
 }

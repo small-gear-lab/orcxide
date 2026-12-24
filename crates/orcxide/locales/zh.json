@@ -2011,5 +2011,9 @@
   "Artifact unshared": "已取消分享制品",
   "Artifact sharing is not set up. Set artifacts.url in the settings.": "尚未设置制品分享。请在设置中指定 artifacts.url。",
   "--- session restored ---": "--- 会话已恢复 ---",
-  "--- previous session unavailable, started fresh ---": "--- 上一个会话不可用，已重新开始 ---"
+  "--- previous session unavailable, started fresh ---": "--- 上一个会话不可用，已重新开始 ---",
+  "Install orcxide skills": "安装 orcxide 技能",
+  "These skills were changed by hand. Replacing them loses the changes.": "这些技能已被手动修改。替换后修改内容将丢失。",
+  "Replace the changed skills?": "替换已修改的技能？",
+  "The orcxide skills are installed.": "orcxide 技能已安装。"
 }

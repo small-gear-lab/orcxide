@@ -6,6 +6,7 @@ mod app;
 pub mod automation;
 pub mod bot;
 mod browser;
+pub mod bundled;
 mod computer;
 mod github;
 mod inspect;
@@ -31,7 +32,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 25] = [
+pub const COMMANDS: [&str; 26] = [
     "jira",
     "linear",
     "tracker",
@@ -47,6 +48,7 @@ pub const COMMANDS: [&str; 25] = [
     "account",
     "diagnostics",
     "skill",
+    "skills",
     "mcp",
     "automation",
     "orchestration",
@@ -106,6 +108,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide account add claude|codex NAME DIRECTORY
   orcxide account remove claude|codex NAME
                                    only the configuration changes; signing in is the agent's own
+  orcxide skills list|get TOPIC|install the skills that orcxide brings for the agents
   orcxide skill list               the skills of the agents, and of the repository here
   orcxide skill add DIRECTORY [--for claude|codex|shared]
   orcxide skill remove NAME [--for claude|codex|shared]

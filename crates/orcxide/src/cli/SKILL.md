@@ -42,6 +42,8 @@ Do not answer a permission question of another agent for the user. `waiting` mea
 
 ## Coordinate several agents
 
+The guide is `orcxide skills get orchestration`.
+
 ```sh
 orcxide orchestration run-create --objective "Parser"
 orcxide orchestration task-create --spec "Write src/parse.rs and its tests" --json    # its id is task_…

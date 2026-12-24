@@ -2351,6 +2351,33 @@ fn a_skill_is_listed_and_deleted_once_the_question_is_answered(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn the_skills_of_orcxide_are_installed_and_a_changed_one_is_asked_about(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-ui-bundled-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let changed = root.join("claude/jira-tickets/SKILL.md");
+    std::fs::create_dir_all(changed.parent().expect("parent")).expect("directories");
+    std::fs::write(&changed, "mine").expect("write");
+    let (view, cx) = workbench(cx);
+    view.update(cx, |this, _| {
+        this.skill_roots = Some(orcxide_core::SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-l");
+    cx.run_until_parked();
+    click_selector("skills-bundled-0", cx);
+    cx.run_until_parked();
+    assert!(root.join("shared/orchestration/SKILL.md").is_file());
+    assert_eq!(std::fs::read_to_string(&changed).expect("read"), "mine");
+    click_selector("confirm-replace-skills", cx);
+    cx.run_until_parked();
+    assert_ne!(std::fs::read_to_string(&changed).expect("read"), "mine");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn what_stands_against_a_pull_request_is_handed_only_to_an_agent(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-shift-u");

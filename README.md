@@ -255,6 +255,10 @@ it is told of when it is idle. `worker-start` opens an agent for a task, also in
 two minutes after it reports unless it is kept open. Decision gates block a task until they are resolved. `orcxide help orchestration` lists
 the commands.
 
+`orcxide skills get orchestration` prints the guide for agents. `orcxide skills install --all`, or the button on the
+Skills page, puts the skills of orchestration, Linear, Jira and the command line where the agents look; one that was
+changed by hand is only replaced when that is asked for.
+
 ## GitHub
 
 `ctrl-shift-u` lists the open pull requests, with the state of their checks, and the open issues of the repository that

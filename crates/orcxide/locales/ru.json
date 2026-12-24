@@ -2011,5 +2011,9 @@
   "Artifact unshared": "Доступ к артефакту закрыт",
   "Artifact sharing is not set up. Set artifacts.url in the settings.": "Публикация артефактов не настроена. Задайте artifacts.url в настройках.",
   "--- session restored ---": "--- сеанс восстановлен ---",
-  "--- previous session unavailable, started fresh ---": "--- прежний сеанс недоступен, начат новый ---"
+  "--- previous session unavailable, started fresh ---": "--- прежний сеанс недоступен, начат новый ---",
+  "Install orcxide skills": "Установить навыки orcxide",
+  "These skills were changed by hand. Replacing them loses the changes.": "Эти навыки изменены вручную. При замене изменения будут потеряны.",
+  "Replace the changed skills?": "Заменить изменённые навыки?",
+  "The orcxide skills are installed.": "Навыки orcxide установлены."
 }

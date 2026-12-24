@@ -2011,5 +2011,9 @@
   "Artifact unshared": "아티팩트 공유를 해제했습니다",
   "Artifact sharing is not set up. Set artifacts.url in the settings.": "아티팩트 공유가 설정되지 않았습니다. 설정에서 artifacts.url을 지정하세요.",
   "--- session restored ---": "--- 세션을 복원했습니다 ---",
-  "--- previous session unavailable, started fresh ---": "--- 이전 세션을 사용할 수 없어 새로 시작했습니다 ---"
+  "--- previous session unavailable, started fresh ---": "--- 이전 세션을 사용할 수 없어 새로 시작했습니다 ---",
+  "Install orcxide skills": "orcxide 스킬 설치",
+  "These skills were changed by hand. Replacing them loses the changes.": "이 스킬들은 직접 수정되었습니다. 교체하면 수정 내용이 사라집니다.",
+  "Replace the changed skills?": "수정된 스킬을 교체할까요?",
+  "The orcxide skills are installed.": "orcxide 스킬을 설치했습니다."
 }

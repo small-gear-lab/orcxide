@@ -14,6 +14,7 @@ use std::path::PathBuf;
 
 use super::confirm::{Choice, Confirmation, Line};
 use super::page::nothing;
+use crate::cli::bundled::{self, Action, BUNDLED, Bundled, Place};
 use crate::i18n::{tr, trf};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -232,6 +233,59 @@ impl Workbench {
                     .map(|(input, _)| div().w_64().child(Input::new(input))),
             )
             .children(filters)
+            .child(
+                div().flex_1().flex().justify_end().child(
+                    text_button("skills-bundled", 0, "Install orcxide skills").on_click(
+                        cx.listener(|this, _, window, cx| this.install_bundled(window, cx)),
+                    ),
+                ),
+            )
+    }
+
+    /// Install the skills that orcxide brings; those changed by hand only when that is confirmed.
+    fn install_bundled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(roots) = &self.skill_roots else {
+            return;
+        };
+        let all: Vec<&Bundled> = BUNDLED.iter().collect();
+        let places = bundled::plan(&all, &[roots.shared.clone(), roots.claude.clone()]);
+        let (changed, others): (Vec<Place>, Vec<Place>) = places
+            .into_iter()
+            .partition(|place| place.action == Action::Modified);
+        self.write_bundled(&others, cx);
+        if changed.is_empty() {
+            return;
+        }
+        let mut lines = vec![Line::Text(
+            tr("These skills were changed by hand. Replacing them loses the changes.").into(),
+        )];
+        lines.extend(
+            changed
+                .iter()
+                .map(|place| Line::Warning(place.directory.join("SKILL.md").display().to_string())),
+        );
+        let replace = Choice::new(
+            "confirm-replace-skills",
+            "Replace",
+            true,
+            move |this, _, cx| this.write_bundled(&changed, cx),
+        );
+        let title = tr("Replace the changed skills?").to_owned();
+        let asked = Confirmation::new(title, lines, vec![replace], 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn write_bundled(&mut self, places: &[Place], cx: &mut Context<Self>) {
+        let failed = places
+            .iter()
+            .filter(|place| place.action != Action::Current)
+            .find_map(|place| bundled::write(place).err());
+        self.skills.said = Some(failed.map_or_else(
+            || tr("The orcxide skills are installed.").into(),
+            |error| error.to_string().into(),
+        ));
+        self.read_skills();
+        cx.notify();
     }
 
     /// One skill, with its details under it while they are open.

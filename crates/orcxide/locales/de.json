@@ -2011,5 +2011,9 @@
   "Artifact unshared": "Artefakt nicht mehr geteilt",
   "Artifact sharing is not set up. Set artifacts.url in the settings.": "Das Teilen von Artefakten ist nicht eingerichtet. Setze artifacts.url in den Einstellungen.",
   "--- session restored ---": "--- Sitzung wiederhergestellt ---",
-  "--- previous session unavailable, started fresh ---": "--- vorherige Sitzung nicht verfügbar, neu gestartet ---"
+  "--- previous session unavailable, started fresh ---": "--- vorherige Sitzung nicht verfügbar, neu gestartet ---",
+  "Install orcxide skills": "orcxide-Skills installieren",
+  "These skills were changed by hand. Replacing them loses the changes.": "Diese Skills wurden von Hand geändert. Beim Ersetzen gehen die Änderungen verloren.",
+  "Replace the changed skills?": "Geänderte Skills ersetzen?",
+  "The orcxide skills are installed.": "Die orcxide-Skills sind installiert."
 }

@@ -32,7 +32,8 @@ impl Reader {
         Self::ALL.into_iter().find(|r| r.name() == name)
     }
 
-    const fn in_a_project(self) -> &'static str {
+    #[must_use]
+    pub const fn in_a_project(self) -> &'static str {
         match self {
             Self::Claude => ".claude/skills",
             Self::Codex => ".codex/skills",

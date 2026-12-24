@@ -6,7 +6,7 @@ use std::path::Path;
 use orcxide_core::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 use serde_json::json;
 
-use super::usage;
+use super::{bundled, usage};
 
 pub fn run(
     here: &Path,
@@ -19,15 +19,14 @@ pub fn run(
     act(&roots, here, &words, as_json, out)
 }
 
-/// What an agent reads to learn the commands of this program.
-const OF_THIS_PROGRAM: &str = include_str!("SKILL.md");
-
 /// Write the skill of this program where `reader` looks; one that is there is brought up to date.
 fn install(roots: &SkillRoots, reader: Reader) -> std::io::Result<std::path::PathBuf> {
-    let directory = roots.of(reader).join("orcxide-cli");
-    std::fs::create_dir_all(&directory)?;
-    std::fs::write(directory.join("SKILL.md"), OF_THIS_PROGRAM)?;
-    Ok(directory)
+    let skill = [&bundled::BUNDLED[0]];
+    let places = bundled::plan(&skill, &[roots.of(reader).to_path_buf()]);
+    for place in &places {
+        bundled::write(place)?;
+    }
+    Ok(roots.of(reader).join(bundled::BUNDLED[0].name))
 }
 
 /// The reader named by `--for`.
@@ -103,6 +102,8 @@ fn act(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const OF_THIS_PROGRAM: &str = include_str!("SKILL.md");
 
     #[test]
     fn the_skill_of_this_program_is_installed_and_names_only_its_commands() {

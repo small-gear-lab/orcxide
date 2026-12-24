@@ -1733,3 +1733,16 @@ opens one, with the preamble and task as its first prompt. Where orcxide differs
 - `--timeout-ms` is accepted and does nothing: a start does not wait to see the agent take its task.
 - Not there: `--on`, `--setup`, `--item`, `--for`, `worker-read --cursor`, `worker-list --include-remote`, `approve`
   and `deny` (#470). `--model` is for Claude Code and Codex only.
+
+## Bundled skills (#469)
+
+`skills list`, `get` and `install` are Orca's. The skills are those of orchestration (with three of its references),
+linear-tickets, jira-tickets and `orcxide-cli`, rewritten to what orcxide has. Where orcxide differs:
+
+- `install` writes copies into the skills of Claude Code and into `.agents/skills`; Orca links one copy into each
+  agent's folder. `--agent` takes `claude`, `codex` and `universal`.
+- Beside each installed skill is a note of what was written there. A skill that differs from it was changed by hand, or
+  not written by orcxide, and is only replaced with `--force`, or once the window's question is answered. A link is
+  never written through.
+- There is no `skills update`: `install` brings an unchanged skill up to date. `--dry-run` prints no plan digest.
+- The window offers it with a button on the Skills page; nothing asks on its own.
