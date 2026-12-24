@@ -30,6 +30,7 @@ use orcxide_core::{
 use super::Workbench;
 use super::bot_automations::{Form, Row, automations_of};
 use super::bot_extras::{self, Extras};
+use super::bot_github::GitHubPage;
 use super::bot_memory::Edit;
 use super::bot_memory::Topic;
 use super::bot_soul;
@@ -57,6 +58,7 @@ pub(super) enum PageView {
     Permissions,
     Upkeep,
     Soul,
+    GitHub,
 }
 
 /// What is read for the page of one bot, and what is typed there.
@@ -76,6 +78,8 @@ pub(super) struct BotPage {
     pub(super) view: PageView,
     /// Its `SOUL.md` as it is edited in the settings.
     pub(super) soul: Option<bot_soul::SoulEdit>,
+    /// What it watches on GitHub.
+    pub(super) github: GitHubPage,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -216,6 +220,7 @@ impl Workbench {
             memory: Ok(String::new()),
             view: PageView::Home,
             soul: None,
+            github: Self::new_github_page(window, cx),
             name,
             add,
             edit: None,
@@ -255,6 +260,7 @@ impl Workbench {
         self.read_items();
         self.read_memory_record(&bot);
         self.read_tidy(&bot);
+        self.read_github(&bot);
         self.read_extras(&bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
@@ -353,7 +359,8 @@ impl Workbench {
             | PageView::Agent
             | PageView::Permissions
             | PageView::Upkeep
-            | PageView::Soul => {
+            | PageView::Soul
+            | PageView::GitHub => {
                 return panel.child(self.bot_settings_panel(bot, page, cx));
             }
         }

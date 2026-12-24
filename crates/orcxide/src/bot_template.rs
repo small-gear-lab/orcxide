@@ -61,6 +61,8 @@ fn furnish(bot: &Bot, automations: Option<&Store>, template: &Template) -> Resul
                 paused: true,
                 on: None,
                 anyone: false,
+                from: Vec::new(),
+                except_from: Vec::new(),
                 token: None,
                 since: now,
             });

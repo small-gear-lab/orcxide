@@ -44,6 +44,7 @@ mod bot_automations;
 mod bot_chats;
 mod bot_extras;
 mod bot_folders;
+mod bot_github;
 mod bot_groups;
 mod bot_items;
 mod bot_memory;

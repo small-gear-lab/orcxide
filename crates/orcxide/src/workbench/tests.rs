@@ -6300,3 +6300,41 @@ fn a_tidy_up_writes_what_the_agent_answered_and_is_undone_once_agreed(cx: &mut T
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn who_may_ask_a_bot_on_github_is_listed_and_removed_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-github", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    press("bot-settings-github", cx);
+    press("github-on", cx);
+    let record = || {
+        orcxide_core::Bots::new(root.join("bots"))
+            .github()
+            .get("scout")
+            .expect("record")
+    };
+    assert!(record().on);
+    // The field of the person takes the keys, and Add keeps what is in it.
+    let field = cx.debug_bounds("github-allow").expect("shown");
+    let left = gpui_kit::point(field.left() - gpui_kit::px(60.), field.center().y);
+    cx.simulate_click(left, gpui_kit::Modifiers::default());
+    cx.simulate_input("@kim");
+    press("github-allow", cx);
+    assert_eq!(record().people, ["kim"]);
+
+    press("github-person-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("@kim"), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(record().people, ["kim"]);
+    press("github-person-0", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(record().people, [] as [String; 0]);
+    let _ = std::fs::remove_dir_all(&root);
+}

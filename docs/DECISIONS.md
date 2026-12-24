@@ -1032,8 +1032,8 @@ does not stay in it (Orca keeps its preamble in no file).
 Orca is sent events as they happen; orcxide asks `gh` what is open and runs what it has not seen. So what is open at the
 first look is past, and it is so again when something else is asked: another repository (the bot was bound to another
 project), another kind of event, or a changed "anyone", and when an automation is removed and another one is made under
-its name. Without this, all that is open would start a run each. Missing: Orca's `from` and `except from` lists of
-people.
+its name. Without this, all that is open would start a run each. `from` and `except from` are in "Bots: GitHub as a place
+to ask a bot".
 
 ## Bots: items and what needs you (#330)
 
@@ -1270,3 +1270,22 @@ changed meanwhile, neither text is written until the user chooses one. The memor
 left.
 
 Missing: Orca's line in the chat about a tidy-up.
+
+## Bots: GitHub as a place to ask a bot (#333, rest of #327)
+
+Orca is told of comments by its cloud and its GitHub app. Here the daemon asks `gh`, every few minutes, for the new
+comments of the repositories that a bot was told to watch. A comment asks a bot with a line `/orcxide NAME ...`. It is
+not `@orcxide`: GitHub would take that for an account and notify it, and there is no app of orcxide to be mentioned.
+
+Only whoever `gh` is signed in as and the people on the bot's list may ask; a comment of anyone else starts nothing and
+nothing is posted for it. Lines in quotes or code ask nothing, and comments from before the watching are past. The
+comment is given to the bot as fenced content. The bot answers with `orcxide bot github reply`, which posts once, only
+for an ask that was recorded, only while its author may still ask, with secrets redacted and an unseen mark so that an
+answer never asks a bot. A bot cannot change who may ask it: the command refuses that in a bot's chat. The answer is
+posted with the owner's `gh`; a bot's own agent can run `gh` by itself, as far as its permissions let it.
+
+Event automations of a bot take `--from` and `--except-from` (two fields in the window). With `from`, only those logins
+start a run, whether or not they can write to the repository; `except from` wins. Changing the lists looks anew.
+
+Missing: asking by a label, comments on lines of a pull request's change, issue descriptions, and Orca's defaults for
+the bot that takes a mention without a name.

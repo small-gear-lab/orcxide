@@ -71,7 +71,7 @@ pub fn run(
 }
 
 /// The text of a file, or of standard input for `-`.
-fn read(here: &Path, file: &str) -> Result<String, String> {
+pub(super) fn read(here: &Path, file: &str) -> Result<String, String> {
     let mut text = String::new();
     let failed = |error: std::io::Error| format!("{file}: {error}");
     if file == "-" {

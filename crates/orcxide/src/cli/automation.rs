@@ -46,6 +46,7 @@ pub fn schedule() {
                 run_events(&store, &Gh::program(), project_of, |automation| {
                     run_now(&store, automation)
                 })?;
+                ask_bots()?;
             }
             Ok(())
         });
@@ -53,6 +54,25 @@ pub fn schedule() {
             complain(&error);
         }
     }
+}
+
+/// Start the bots that comments on GitHub ask.
+fn ask_bots() -> Result<(), String> {
+    let Some(bots) = bots_of_user() else {
+        return Ok(());
+    };
+    bot::github::poll(&Gh::program(), &bots, |owner, prompt| {
+        let context = Context::of_user()?;
+        let directory = owner.settings.directory.as_ref().unwrap_or(&owner.home);
+        bot::start_as(
+            &context,
+            &bots,
+            owner,
+            directory,
+            Some(prompt),
+            &mut Vec::new(),
+        )
+    })
 }
 
 /// Wait for webhooks, once there is an automation that takes them. Whether it does now.
@@ -133,7 +153,12 @@ fn run_events(
         if trigger == Trigger::Webhook {
             continue;
         }
-        let events = match github::ask(gh, trigger, &repository, automation.anyone) {
+        let askers = github::Askers {
+            anyone: automation.anyone,
+            from: &automation.from,
+            except_from: &automation.except_from,
+        };
+        let events = match github::ask(gh, trigger, &repository, askers) {
             Ok(events) => events,
             Err(error) => {
                 complain(&format!("{}: {error}", automation.name));
@@ -142,7 +167,12 @@ fn run_events(
         };
         // What happens while it is paused is remembered, and not run later.
         let anyone = automation.anyone;
-        let asked = format!("{} {anyone} {}", trigger.name(), repository.display());
+        let mut asked = format!("{} {anyone} {}", trigger.name(), repository.display());
+        // Other people who count are a new question: what is open now is past.
+        if !automation.from.is_empty() || !automation.except_from.is_empty() {
+            let lists = format!(" {:?} {:?}", automation.from, automation.except_from);
+            asked.push_str(&lists);
+        }
         let new = store.take_new(&automation.name, &asked, events)?;
         for event in new.into_iter().filter(|_| !automation.paused) {
             let mut told = automation.clone();
@@ -234,6 +264,16 @@ pub fn run(
     act(&store()?, Context::of_user, here, words, as_json, out)
 }
 
+/// The GitHub logins of a list with commas or spaces between them.
+pub fn logins(list: &str) -> Result<Vec<String>, String> {
+    list.split([',', ' '])
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            orcxide_core::github_login(word).ok_or_else(|| format!("{word:?} is no GitHub login"))
+        })
+        .collect()
+}
+
 /// The automation that the options of `add` describe.
 fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = Automation {
@@ -249,6 +289,8 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         since: Timestamp::now().as_second(),
         on: None,
         anyone: false,
+        from: Vec::new(),
+        except_from: Vec::new(),
         token: None,
     };
     let mut words = options.iter();
@@ -264,6 +306,8 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                         let trigger = Trigger::named(&value);
                         automation.on = Some(trigger.ok_or_else(usage)?);
                     }
+                    "--from" => automation.from = logins(&value)?,
+                    "--except-from" => automation.except_from = logins(&value)?,
                     "--agent" => automation.agent = value,
                     "--cwd" => automation.directory = here.join(value),
                     "--prompt" => automation.prompt = value,

@@ -29,6 +29,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::agents::Permissions;
+use crate::bot_github::GitHubRecords;
 use crate::bot_memory::MEMORY_LINES;
 use crate::bot_tidy::Tidies;
 
@@ -582,6 +583,12 @@ impl Bots {
     pub fn memory_history(&self, folder: &str) -> MemoryHistory {
         let records = self.root.with_extension("memory-history");
         MemoryHistory::new(records.join(format!("{folder}.json")))
+    }
+
+    /// What each bot watches on GitHub and who may ask it there.
+    #[must_use]
+    pub fn github(&self) -> GitHubRecords {
+        GitHubRecords::new(self.root.with_extension("github"))
     }
 
     /// When the memory of each bot is tidied, and what came of it.

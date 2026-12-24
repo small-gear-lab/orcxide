@@ -31,7 +31,7 @@ use super::dialog::button;
 use super::settings::switch;
 use super::sidebar::small;
 use crate::automations::{Automation, Outcome, Schedule, Store};
-use crate::cli::automation::{add, change};
+use crate::cli::automation::{add, change, logins};
 use crate::github::Trigger;
 use crate::i18n::{tr, trf};
 use crate::webhook;
@@ -121,6 +121,9 @@ pub(super) struct Form {
     start: Option<Trigger>,
     /// Events of people who cannot write to the repository count too.
     anyone: bool,
+    /// The logins that alone may start it, and those that never may.
+    from: Entity<InputState>,
+    except_from: Entity<InputState>,
     name: Entity<InputState>,
     prompt: Entity<TextareaState>,
     cadence: Cadence,
@@ -219,6 +222,8 @@ struct Written {
     prompt: String,
     start: Option<Trigger>,
     anyone: bool,
+    from: String,
+    except_from: String,
     schedule: Option<String>,
 }
 
@@ -231,6 +236,8 @@ impl Written {
             prompt,
             start,
             anyone,
+            from,
+            except_from,
             schedule,
         } = self;
         if name.is_empty() {
@@ -283,6 +290,12 @@ impl Written {
         if anyone && from_github {
             options.push("--anyone");
         }
+        if from_github {
+            let wrong = |_| tr("That is not a GitHub username.").to_owned();
+            logins(&from).map_err(wrong)?;
+            logins(&except_from).map_err(wrong)?;
+            options.extend(["--from", &from, "--except-from", &except_from]);
+        }
         match &editing {
             Some(old) => change(store, &bot.home, old, &name, &options)?,
             None => add(store, &bot.home, &name, &options)?,
@@ -324,6 +337,12 @@ impl Workbench {
         let name = field(name, tr("Name"));
         let (time, minute) = (field(at, "HH:MM"), field(past, "0–59"));
         let custom = field(custom, "0 9 * * 1-5");
+        let listed = |list: Option<&Vec<String>>| list.map_or_default(|list| list.join(", "));
+        let from = field(
+            listed(was.as_ref().map(|a| &a.from)),
+            tr("Anyone who can write"),
+        );
+        let except_from = field(listed(was.as_ref().map(|a| &a.except_from)), tr("Nobody"));
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 8)
@@ -335,6 +354,8 @@ impl Workbench {
         }
         name.update(cx, |input, cx| input.focus(window, cx));
         let form = Form {
+            from,
+            except_from,
             start: was.as_ref().and_then(|a| a.on),
             anyone: was.as_ref().is_some_and(|a| a.anyone),
             editing: was.map(|a| a.name),
@@ -384,6 +405,8 @@ impl Workbench {
             prompt: form.prompt.read(cx).value().trim().to_owned(),
             start: form.start,
             anyone: form.anyone,
+            from: value(&form.from),
+            except_from: value(&form.except_from),
             schedule,
         };
         let (bot, store) = (bot.clone(), self.bots.automations.as_ref());
@@ -697,6 +720,10 @@ impl Workbench {
                         this.set_form(|form| form.anyone = !form.anyone, cx);
                     })),
             )
+            .child(note("Only from (GitHub usernames)"))
+            .child(Input::new(&form.from).small())
+            .child(note("Never from (GitHub usernames)"))
+            .child(Input::new(&form.except_from).small())
     }
 
     /// The form of a new automation, in place of the home of the bot's page.

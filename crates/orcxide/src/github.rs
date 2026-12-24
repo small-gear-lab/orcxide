@@ -130,7 +130,7 @@ impl Trigger {
                 "--limit",
                 "50",
                 "--json",
-                "url,headRefOid,isCrossRepository,statusCheckRollup",
+                "url,headRefOid,isCrossRepository,statusCheckRollup,author",
             ],
         }
     }
@@ -143,8 +143,40 @@ pub struct Event {
     pub url: String,
 }
 
-/// The events in what `gh` answered. Unless `anyone`, only those of people who can write to the repository.
-pub fn events(trigger: Trigger, answer: &str, anyone: bool) -> Result<Vec<Event>, String> {
+/// Whose events count.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Askers<'a> {
+    /// People who cannot write to the repository count too.
+    pub anyone: bool,
+    /// Only these logins, when there are any; they count whether or not they can write.
+    pub from: &'a [String],
+    /// Never these.
+    pub except_from: &'a [String],
+}
+
+impl Askers<'_> {
+    /// Whether an event of `author` counts; `trusted` when they can write to the repository.
+    fn counts(&self, author: Option<&str>, trusted: bool) -> bool {
+        let listed = |list: &[String]| {
+            author.is_some_and(|author| list.iter().any(|one| one.eq_ignore_ascii_case(author)))
+        };
+        if listed(self.except_from) {
+            return false;
+        }
+        // Who it is by has to be known to be let past a list.
+        if !self.except_from.is_empty() && author.is_none() {
+            return false;
+        }
+        if self.from.is_empty() {
+            self.anyone || trusted
+        } else {
+            listed(self.from)
+        }
+    }
+}
+
+/// The events in what `gh` answered, of those who count.
+pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Event>, String> {
     let list: Vec<Value> = serde_json::from_str(answer).map_err(|error| error.to_string())?;
     Ok(list
         .iter()
@@ -158,7 +190,7 @@ pub fn events(trigger: Trigger, answer: &str, anyone: bool) -> Result<Vec<Event>
                 let ours = item["isCrossRepository"] == false;
                 let url = item["url"].as_str()?;
                 let head = item["headRefOid"].as_str()?;
-                (failed && (anyone || ours)).then(|| Event {
+                (failed && askers.counts(item["author"]["login"].as_str(), ours)).then(|| Event {
                     key: format!("{url}@{head}"),
                     url: url.to_owned(),
                 })
@@ -169,11 +201,11 @@ pub fn events(trigger: Trigger, answer: &str, anyone: bool) -> Result<Vec<Event>
                     Some("OWNER" | "MEMBER" | "COLLABORATOR")
                 );
                 let url = item["html_url"].as_str()?;
-                (is_pull == (trigger == Trigger::PullRequest) && (anyone || trusted)).then(|| {
-                    Event {
-                        key: url.to_owned(),
-                        url: url.to_owned(),
-                    }
+                let author = item["user"]["login"].as_str();
+                let kind = is_pull == (trigger == Trigger::PullRequest);
+                (kind && askers.counts(author, trusted)).then(|| Event {
+                    key: url.to_owned(),
+                    url: url.to_owned(),
                 })
             }
         })
@@ -185,14 +217,14 @@ pub fn ask(
     program: &[String],
     trigger: Trigger,
     directory: &Path,
-    anyone: bool,
+    askers: Askers,
 ) -> Result<Vec<Event>, String> {
     if trigger.question().is_empty() {
         return Ok(Vec::new());
     }
     let gh = Gh::new(program, directory.to_path_buf());
     let answer = gh.run(trigger.question(), None)?;
-    events(trigger, &String::from_utf8_lossy(&answer), anyone)
+    events(trigger, &String::from_utf8_lossy(&answer), askers)
 }
 
 #[cfg(test)]
@@ -207,7 +239,11 @@ mod tests {
             {"html_url":"u/3","author_association":"MEMBER","pull_request":{}}
         ]"#;
         let urls = |trigger, answer, anyone| -> Vec<String> {
-            events(trigger, answer, anyone)
+            let askers = Askers {
+                anyone,
+                ..Askers::default()
+            };
+            events(trigger, answer, askers)
                 .expect("json")
                 .into_iter()
                 .map(|e| e.url)
@@ -222,6 +258,30 @@ mod tests {
             {"url":"p/3","headRefOid":"c","isCrossRepository":false,"statusCheckRollup":[{"conclusion":"SUCCESS"}]}
         ]"#;
         assert_eq!(urls(Trigger::ChecksFailed, pulls, false), ["p/1"]);
-        assert!(events(Trigger::Issue, "not json", false).is_err());
+        assert!(events(Trigger::Issue, "not json", Askers::default()).is_err());
+    }
+
+    #[test]
+    fn listed_people_alone_count_and_excepted_ones_never_do() {
+        let issues = r#"[
+            {"html_url":"u/1","author_association":"OWNER","user":{"login":"me"}},
+            {"html_url":"u/2","author_association":"NONE","user":{"login":"Kim"}},
+            {"html_url":"u/3","author_association":"MEMBER","user":{"login":"bot"}},
+            {"html_url":"u/4","author_association":"MEMBER"}
+        ]"#;
+        let urls = |from: &[&str], except: &[&str]| -> Vec<String> {
+            let owned = |list: &[&str]| list.iter().map(|&w| w.to_owned()).collect::<Vec<_>>();
+            let (from, except_from) = (owned(from), owned(except));
+            let askers = Askers {
+                anyone: false,
+                from: &from,
+                except_from: &except_from,
+            };
+            let found = events(Trigger::Issue, issues, askers).expect("json");
+            found.into_iter().map(|e| e.url).collect()
+        };
+        assert_eq!(urls(&["kim"], &[]), ["u/2"]);
+        assert_eq!(urls(&[], &["bot"]), ["u/1"]);
+        assert_eq!(urls(&["kim", "bot"], &["kim"]), ["u/3"]);
     }
 }

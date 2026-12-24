@@ -4,7 +4,7 @@ mod accounts;
 mod agent;
 mod app;
 pub mod automation;
-mod bot;
+pub mod bot;
 mod browser;
 mod computer;
 mod github;
@@ -142,6 +142,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot item set ID --status needs-you --ask QUESTION --option CHOICE...
   orcxide bot item list|show ID|comment ID --text TEXT|done ID|cancel ID --reason TEXT|link ID REF
   orcxide bot group list|show ID|reply ID --body TEXT      the group chats of bots
+  orcxide bot github show|on|off NAME, watch|unwatch NAME OWNER/REPO, allow|deny NAME LOGIN, reply ID --body TEXT
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
   orcxide remote mount|unmount HOST      work on their files here, with sshfs
   orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]

@@ -164,6 +164,12 @@ pub struct Automation {
     /// Events of people who cannot write to the repository count too.
     #[serde(default)]
     pub anyone: bool,
+    /// Only the events of these logins, when there are any.
+    #[serde(default)]
+    pub from: Vec<String>,
+    /// Never the events of these.
+    #[serde(default)]
+    pub except_from: Vec<String>,
     /// The secret that a webhook has to show.
     #[serde(default)]
     pub token: Option<String>,
@@ -490,6 +496,8 @@ mod tests {
             paused: false,
             on: None,
             anyone: false,
+            from: Vec::new(),
+            except_from: Vec::new(),
             token: None,
             since: MONDAY - 3600,
         };

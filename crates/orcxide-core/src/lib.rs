@@ -4,6 +4,7 @@ mod agents;
 mod ask;
 mod bot_chats;
 mod bot_folders;
+mod bot_github;
 mod bot_groups;
 mod bot_history;
 mod bot_items;
@@ -56,6 +57,10 @@ pub use bot_chats::ChatNotes;
 pub use bot_folders::{
     BotFolder, BotSort, FOLDER_ICON, FOLDER_NAME_MAX_LENGTH, FolderLayout, FolderPlace, FolderRow,
     Folders,
+};
+pub use bot_github::{
+    BotGitHub, GITHUB_ASK, GITHUB_ASKED, GITHUB_REPLY_MARK, GitHubAsk, GitHubRecords, asked_of,
+    github_login, github_prompt, github_repository,
 };
 pub use bot_groups::{
     GROUP_HANDOFFS, GROUP_MEMBERS, Group, GroupError, GroupMessage, Groups, Member, ReplyMode,

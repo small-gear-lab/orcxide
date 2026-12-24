@@ -584,6 +584,11 @@ impl Workbench {
                 eprintln!("orcxide: the group chats of {}: {error}", bot.name);
             }
             if removed.is_ok()
+                && let Err(error) = store.github().remove(&bot.folder)
+            {
+                eprintln!("orcxide: GitHub of {}: {error}", bot.name);
+            }
+            if removed.is_ok()
                 && let Err(error) = store.tidies().remove(&bot.folder)
             {
                 eprintln!("orcxide: the tidy-up of {}: {error}", bot.name);

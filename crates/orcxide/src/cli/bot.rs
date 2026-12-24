@@ -1,5 +1,6 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
+pub mod github;
 mod group;
 mod item;
 mod tools;
@@ -131,6 +132,11 @@ fn act(
             as_json,
             out,
         ),
+        ["github", ref rest @ ..] => {
+            let caller = item::Caller::here(bots, here).bot;
+            let gh = crate::github::Gh::program();
+            github::act(bots, &gh, caller.as_ref(), here, rest, as_json, out)
+        }
         ["group", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here).bot;
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
@@ -190,6 +196,10 @@ fn act(
             let now = jiff::Timestamp::now().as_second();
             bots.items().cancel_all(&folder, now)?;
             bots.groups().remove_bot(&folder)?;
+            bots.github().remove(&folder)?;
+            bots.tidies()
+                .remove(&folder)
+                .map_err(|error| error.to_string())?;
             writeln!(out, "its folder stays at {}", kept.display()).map_err(failed)
         }
         _ => Err(usage()),

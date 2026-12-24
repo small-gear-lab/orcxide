@@ -421,6 +421,7 @@ impl Workbench {
             PageView::Permissions => Self::permissions_page(bot, cx),
             PageView::Upkeep => self.upkeep_page(bot, page, cx),
             PageView::Soul => Self::soul_page(bot, page, cx),
+            PageView::GitHub => Self::github_page(bot, page, cx),
             _ => self.settings_root(bot, page, cx),
         };
         div()
@@ -433,6 +434,17 @@ impl Workbench {
                     .text_color(cx.theme().danger)
                     .child(problem)
             })))
+    }
+
+    /// Where else than here it can be asked.
+    fn places_group(cx: &Context<Self>) -> Div {
+        group(Some("Places to ask it"), cx).child(
+            row("bot-settings-github", "GitHub", None, cx).on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.show_page(PageView::GitHub, window, cx);
+                },
+            )),
+        )
     }
 
     /// The pages of its soul and its memory.
@@ -537,6 +549,7 @@ impl Workbench {
             .child(card)
             .child(agent)
             .child(Self::soul_group(cx))
+            .child(Self::places_group(cx))
             .child(Self::bot_tools_group(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)

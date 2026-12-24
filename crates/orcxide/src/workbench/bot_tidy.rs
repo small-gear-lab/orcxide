@@ -20,9 +20,9 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Bot, Roots, TIDY_CHATS, TIDY_FIRST_LOOKBACK, Tidy, TidyChat, TidyEvery, TidySummary,
-    conversation, find_command, model_arguments, read_memory, session_cache, session_file_of,
-    sessions_where, tidy_apply, tidy_offset, tidy_prompt,
+    Bot, GITHUB_ASKED, Roots, TIDY_CHATS, TIDY_FIRST_LOOKBACK, Tidy, TidyChat, TidyEvery,
+    TidySummary, conversation, find_command, model_arguments, read_memory, session_cache,
+    session_file_of, sessions_where, tidy_apply, tidy_offset, tidy_prompt,
 };
 
 use super::Workbench;
@@ -116,7 +116,8 @@ fn ask(
 
 /// Whether orcxide or an automation typed this, and not the owner.
 fn scripted(text: &str, automations: &[String]) -> bool {
-    (text.contains(".groups/") && text.contains("answer in the group chat"))
+    text.contains(GITHUB_ASKED)
+        || (text.contains(".groups/") && text.contains("answer in the group chat"))
         || automations
             .iter()
             .any(|prompt| !prompt.is_empty() && text.contains(prompt.as_str()))
