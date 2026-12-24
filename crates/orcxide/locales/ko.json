@@ -475,5 +475,7 @@
   "Side by side": "나란히",
   "{} more files are too long to be shown here": "나머지 파일 {}개는 너무 길어 여기에 표시할 수 없습니다",
   "Side by side diffs": "나란히 비교",
-  "Show the changes of a file in two columns": "파일의 변경 사항을 두 열로 표시"
+  "Show the changes of a file in two columns": "파일의 변경 사항을 두 열로 표시",
+  "Agent status hooks": "에이전트 상태 훅",
+  "Let agents say what they do, through hooks in their own settings": "에이전트 자체 설정의 훅을 통해 무엇을 하는지 알리게 합니다"
 }

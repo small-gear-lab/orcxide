@@ -255,13 +255,14 @@ mod tests {
     /// The window shows what these files say; the command line and the daemon stay English.
     #[test]
     fn what_the_window_says_has_a_translation() {
-        // What matches the words agents write is not shown.
-        const ELSEWHERE: [&str; 6] = [
+        // The hooks of the agents say what goes wrong on standard error only, and match what agents write.
+        const ELSEWHERE: [&str; 7] = [
             "cli",
             "i18n.rs",
             "mcp.rs",
             "daemon.rs",
             "main.rs",
+            "agent_hooks",
             "hook_events.rs",
         ];
         let mut directories = vec![std::path::PathBuf::from(concat!(

@@ -147,7 +147,7 @@ impl Default for NotificationsConfig {
 }
 
 /// How the agents are started.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AgentsConfig {
     /// What agents may do without asking, unless said otherwise for one.
@@ -162,6 +162,23 @@ pub struct AgentsConfig {
     pub custom: Vec<CustomAgent>,
     /// MCP servers that are handed to the agents when they are started.
     pub mcp_servers: Vec<McpServer>,
+    /// Put hooks into the own settings of the installed agents, so that they say what they do; taken out again
+    /// when false.
+    pub status_hooks: bool,
+}
+
+impl Default for AgentsConfig {
+    fn default() -> Self {
+        Self {
+            permissions: Permissions::default(),
+            hibernate_after_minutes: 0,
+            settings: BTreeMap::new(),
+            accounts: Vec::new(),
+            custom: Vec::new(),
+            mcp_servers: Vec::new(),
+            status_hooks: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

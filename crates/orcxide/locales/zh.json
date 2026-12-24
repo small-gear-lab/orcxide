@@ -475,5 +475,7 @@
   "Side by side": "并排",
   "{} more files are too long to be shown here": "另有 {} 个文件过长，无法在此显示",
   "Side by side diffs": "并排差异",
-  "Show the changes of a file in two columns": "以两栏显示文件的更改"
+  "Show the changes of a file in two columns": "以两栏显示文件的更改",
+  "Agent status hooks": "代理状态钩子",
+  "Let agents say what they do, through hooks in their own settings": "让代理通过其自身设置中的钩子报告正在做什么"
 }

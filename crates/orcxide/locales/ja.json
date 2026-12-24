@@ -474,5 +474,7 @@
   "Side by side": "左右に並べる",
   "{} more files are too long to be shown here": "ほかの {} 件のファイルは長すぎるため、ここには表示できません",
   "Side by side diffs": "差分を左右に並べる",
-  "Show the changes of a file in two columns": "ファイルの変更を 2 列で表示する"
+  "Show the changes of a file in two columns": "ファイルの変更を 2 列で表示する",
+  "Agent status hooks": "エージェントの状態フック",
+  "Let agents say what they do, through hooks in their own settings": "エージェント自身の設定に入れたフックで、何をしているかを知らせる"
 }

@@ -1,6 +1,7 @@
 //! orcxide: for now a window of terminals in tabs and splits. `orcxide PROGRAM ARGS...` runs that program in the first
 //! one instead of the shell.
 
+mod agent_hooks;
 mod automations;
 mod backend;
 mod browser;

@@ -10,12 +10,12 @@ use crate::config::{Account, AgentsConfig};
 use crate::mcp::{self, McpServer};
 use crate::opencode;
 use crate::status::{
-    FILE_VARIABLE, claude_settings, codex_hook_overrides, codex_notify, codex_notify_override,
-    status_line,
+    AGENT_VARIABLE, FILE_VARIABLE, claude_settings, codex_hook_overrides, codex_notify,
+    codex_notify_override, status_line,
 };
 
 /// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
-const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; exec $shell"#;
+const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; unset ORCXIDE_AGENT ORCXIDE_HOOKS_GIVEN; exec $shell"#;
 
 /// An agent as it would be started now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,6 +141,14 @@ pub fn terminal_command(
         .collect();
     // For an agent that is told to write how far it is: `"$ORCXIDE_CLI" worktree set --comment ...`.
     arguments.push(format!("ORCXIDE_CLI={program}"));
+    // What the installed hooks of another agent report from in here is not about this one.
+    if let Some(agent) = launch.id {
+        arguments.push(format!("{AGENT_VARIABLE}={agent}"));
+    }
+    // It gets its hooks on the command line.
+    if launch.id == Some("claude") {
+        arguments.push(format!("{}=1", crate::agent_hooks::GIVEN_VARIABLE));
+    }
     if let Some(file) = status {
         arguments.push(format!("{FILE_VARIABLE}={}", file.display()));
     }

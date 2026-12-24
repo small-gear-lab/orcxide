@@ -77,11 +77,26 @@ The catalog and the flags of the permission modes are ported from Orca. orcxide 
 until the settings say `auto` or `yolo`, and leaves out the flags of Orca's commands that skip a trust prompt
 (`--trust`, `--trust-workspace`): giving up a question of the agent is for the user to choose.
 
-## D10: the files of the agents are read, not written
+## D10: the files of the agents are written only for their status hooks
 
-MCP servers and hooks are handed to an agent on its command line, and what its own files hold is only listed or printed
-as configuration of orcxide. A tool that edits those files can break them for every other use of the agent. Skills are
-the exception: they are directories of their own, added and removed only when asked, and never written over.
+MCP servers are handed to an agent on its command line, and what its own files hold is only listed or printed as
+configuration of orcxide. A tool that edits those files can break them for every other use of the agent. Skills are
+directories of their own, added and removed only when asked, and never written over.
+
+The other exception is the hooks that report what an agent does. An agent typed into a shell gets no command line from
+orcxide, and many agents take hooks from their files alone, so orcxide does as Orca does: at the start of the window
+it adds hooks to the files of the agents found on `PATH`. `[agents] status_hooks`, on unless said otherwise, turns it
+off, which takes them out again.
+
+- Every hook runs one script, which does nothing without `ORCXIDE_STATUS` and never fails or decides anything.
+- Only entries that run that script are changed. A file that cannot be read or parsed, or has something else where the
+  hooks belong, is left as it is, and so is a plugin of the same name that does not say orcxide manages it.
+- A file is replaced in one step, keeps its permissions and symbolic link, and its old content is kept in `<file>.bak`.
+  It is not written when nothing changes, or when it changed since it was read.
+- YAML is edited as text and checked to say nothing else than before.
+- Codex asks the user to trust the hooks of `hooks.json` with `/hooks`; orcxide does not write that trust.
+- A Claude Code started from orcxide has its hooks on the command line and sets `ORCXIDE_HOOKS_GIVEN`, so that the
+  installed ones are silent. `ORCXIDE_AGENT` keeps an agent that another one runs as a tool from reporting.
 
 ## D11: automations run in the daemon, and take only little from outside
 

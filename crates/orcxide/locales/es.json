@@ -475,5 +475,7 @@
   "Side by side": "Lado a lado",
   "{} more files are too long to be shown here": "{} archivos más son demasiado largos para mostrarse aquí",
   "Side by side diffs": "Diferencias lado a lado",
-  "Show the changes of a file in two columns": "Mostrar los cambios de un archivo en dos columnas"
+  "Show the changes of a file in two columns": "Mostrar los cambios de un archivo en dos columnas",
+  "Agent status hooks": "Hooks de estado de los agentes",
+  "Let agents say what they do, through hooks in their own settings": "Permitir que los agentes digan qué hacen mediante hooks en su propia configuración"
 }

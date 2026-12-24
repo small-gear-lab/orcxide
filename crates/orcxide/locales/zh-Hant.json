@@ -475,5 +475,7 @@
   "Side by side": "並排",
   "{} more files are too long to be shown here": "另有 {} 個檔案太長，無法在此顯示",
   "Side by side diffs": "並排差異",
-  "Show the changes of a file in two columns": "以兩欄顯示檔案的變更"
+  "Show the changes of a file in two columns": "以兩欄顯示檔案的變更",
+  "Agent status hooks": "代理狀態掛鉤",
+  "Let agents say what they do, through hooks in their own settings": "讓代理透過其自身設定中的掛鉤回報正在做什麼"
 }

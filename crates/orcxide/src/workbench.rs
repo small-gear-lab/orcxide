@@ -205,6 +205,8 @@ pub struct Workbench {
     /// Where agents are looked for; `PATH` when absent.
     agent_path: Option<OsString>,
     /// Where agents report, one file each; absent without a runtime directory.
+    /// Where the settings of the agents are, which get the hooks.
+    hook_places: Option<crate::agent_hooks::Places>,
     status_directory: Option<PathBuf>,
     requests: Option<std::os::unix::net::UnixListener>,
     /// What hooks run to report: orcxide itself.
@@ -313,6 +315,8 @@ impl Workbench {
             agents: AgentsConfig::default(),
             agent_path: None,
             requests: None,
+            // Tests must not change the settings of the agents of whoever runs them.
+            hook_places: crate::agent_hooks::Places::of_user().filter(|_| !cfg!(test)),
             status_directory: runtime_directory()
                 .filter(|_| !cfg!(test))
                 .map(|runtime| runtime.path().join("status")),

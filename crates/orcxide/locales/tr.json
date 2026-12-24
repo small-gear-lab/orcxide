@@ -475,5 +475,7 @@
   "Side by side": "Yan yana",
   "{} more files are too long to be shown here": "{} dosya daha burada gösterilemeyecek kadar uzun",
   "Side by side diffs": "Yan yana farklar",
-  "Show the changes of a file in two columns": "Bir dosyanın değişikliklerini iki sütunda göster"
+  "Show the changes of a file in two columns": "Bir dosyanın değişikliklerini iki sütunda göster",
+  "Agent status hooks": "Ajan durum kancaları",
+  "Let agents say what they do, through hooks in their own settings": "Ajanların ne yaptığını kendi ayarlarındaki kancalarla bildirmesine izin ver"
 }

@@ -28,6 +28,25 @@ impl Workbench {
         self.hibernate_after = (agents.hibernate_after_minutes > 0)
             .then(|| Duration::from_secs(u64::from(agents.hibernate_after_minutes) * 60));
         self.agents = agents;
+        self.install_hooks();
+    }
+
+    /// Put the hooks of the installed agents into their settings, or take them out, as the setting says.
+    pub(super) fn install_hooks(&self) {
+        let Some(places) = self.hook_places.clone() else {
+            return;
+        };
+        let search = self
+            .agent_path
+            .clone()
+            .or_else(|| std::env::var_os("PATH"))
+            .unwrap_or_default();
+        let on = self.agents.status_hooks;
+        std::thread::spawn(move || {
+            for error in crate::agent_hooks::install(&places, &search, on) {
+                eprintln!("orcxide: hooks: {error}");
+            }
+        });
     }
 
     /// The installed agents and the commands of the user.

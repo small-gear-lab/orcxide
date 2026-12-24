@@ -475,5 +475,7 @@
   "Side by side": "Рядом",
   "{} more files are too long to be shown here": "Ещё файлов слишком длинных для показа здесь: {}",
   "Side by side diffs": "Сравнение в две колонки",
-  "Show the changes of a file in two columns": "Показывать изменения файла в две колонки"
+  "Show the changes of a file in two columns": "Показывать изменения файла в две колонки",
+  "Agent status hooks": "Хуки состояния агентов",
+  "Let agents say what they do, through hooks in their own settings": "Агенты сообщают, что делают, через хуки в своих настройках"
 }

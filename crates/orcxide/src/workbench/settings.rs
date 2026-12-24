@@ -105,6 +105,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.computer.enabled),
     },
     Setting {
+        key: "agents.status_hooks",
+        section: Section::General,
+        title: "Agent status hooks",
+        said: "Let agents say what they do, through hooks in their own settings",
+        control: Control::Switch(|c| c.agents.status_hooks),
+    },
+    Setting {
         key: "theme",
         section: Section::Appearance,
         title: "Theme",
@@ -413,6 +420,10 @@ impl Workbench {
                 self.set_vim(config.vim, window, cx);
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
+                if self.agents.status_hooks != config.agents.status_hooks {
+                    self.agents.status_hooks = config.agents.status_hooks;
+                    self.install_hooks();
+                }
                 for (key, input, _) in &self.settings.values {
                     let value = shown(&config, key);
                     input.update(cx, |input, cx| input.set_value(value, window, cx));
