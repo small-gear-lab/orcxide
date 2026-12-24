@@ -989,6 +989,82 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn every_failure_of_a_batch_removal_is_still_said_at_its_end(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-batch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let made = |name: &str| {
+        let wanted = orcxide_core::NewWorktree {
+            name: name.to_owned(),
+            ..orcxide_core::NewWorktree::default()
+        };
+        projects.create(&repository, &wanted).expect("create").path
+    };
+    let (first, between, last) = (made("first"), made("between"), made("last"));
+    // git refuses to remove a locked worktree.
+    for locked in [&first, &last] {
+        let locked = locked.to_str().expect("path");
+        git(&repository, &["worktree", "lock", locked]);
+    }
+
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_cleanup(window, cx));
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            for path in [&first, &between, &last] {
+                workbench.choose_candidate(path, cx);
+            }
+            workbench.ask_chosen(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+
+    assert!(first.exists() && !between.exists() && last.exists());
+    let said = cx.read_entity(&view, |workbench, _| {
+        workbench.sidebar.problem().map(str::to_owned)
+    });
+    let said = said.expect("said");
+    for failed in [&first, &last] {
+        let wanted = format!("{}: ", failed.display());
+        assert!(said.contains(&wanted), "no {wanted:?} in {said:?}");
+    }
+    assert!(!said.contains(&between.display().to_string()), "{said}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     use std::os::unix::fs::PermissionsExt as _;
 

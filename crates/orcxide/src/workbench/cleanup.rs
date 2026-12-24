@@ -245,7 +245,7 @@ impl Workbench {
                 .filter(|candidate| this.matches(candidate, true, cx))
                 .map(|c| (c.repository.clone(), c.path.clone()))
                 .collect();
-            this.remove_queued(queue, true, window, cx);
+            this.remove_queued(queue, true, Vec::new(), window, cx);
         });
     }
 
@@ -386,22 +386,28 @@ impl Workbench {
         };
         let queue = std::mem::take(&mut cleanup.asked);
         cleanup.chosen.clear();
-        self.remove_queued(queue, false, window, cx);
+        self.remove_queued(queue, false, Vec::new(), window, cx);
     }
 
+    /// Remove the queued ones from the last on, and then say all that failed: each change forgets the problem of
+    /// the one before.
     fn remove_queued(
         &mut self,
         mut queue: Vec<(PathBuf, PathBuf)>,
         by_rules: bool,
+        mut failures: Vec<String>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
         let Some((repository, path)) = queue.pop() else {
+            if !failures.is_empty() {
+                self.sidebar.report(failures.join("\n"));
+            }
             return;
         };
         // The ones before may have taken long, and someone may have started to use it since.
         if by_rules && self.in_use(&path, cx) {
-            self.remove_queued(queue, by_rules, window, cx);
+            self.remove_queued(queue, by_rules, failures, window, cx);
             return;
         }
         let how = Removal {
@@ -416,16 +422,19 @@ impl Workbench {
             how,
         };
         self.change(change, window, cx, move |this, result, window, cx| {
-            if result.is_ok() {
-                if by_rules {
-                    this.write_log(&path);
+            match result {
+                Ok(_) => {
+                    if by_rules {
+                        this.write_log(&path);
+                    }
+                    if let Some(cleanup) = &mut this.cleanup {
+                        cleanup.candidates.retain(|c| c.path != path);
+                    }
+                    this.drop_workspace(&path, window, cx);
                 }
-                if let Some(cleanup) = &mut this.cleanup {
-                    cleanup.candidates.retain(|c| c.path != path);
-                }
-                this.drop_workspace(&path, window, cx);
+                Err(problem) => failures.push(format!("{}: {problem}", path.display())),
             }
-            this.remove_queued(queue, by_rules, window, cx);
+            this.remove_queued(queue, by_rules, failures, window, cx);
         });
     }
 

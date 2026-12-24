@@ -95,6 +95,12 @@ impl Sidebar {
         self.problem = Some(problem.into());
     }
 
+    /// What went wrong last.
+    #[cfg(test)]
+    pub(super) fn problem(&self) -> Option<&str> {
+        self.problem.as_deref()
+    }
+
     /// Bring the row of the workspace that is shown into view again.
     pub(super) fn reveal(&mut self) {
         *self.revealed.get_mut() = None;
