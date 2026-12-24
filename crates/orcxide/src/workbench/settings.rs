@@ -464,6 +464,33 @@ impl Workbench {
         self.settings.files = files;
     }
 
+    /// The pages and the settings, for the list to jump with: what each is called and the page it is on.
+    pub(super) fn settings_places() -> Vec<(String, String, Section)> {
+        let pages = Section::ALL.into_iter().map(|section| {
+            let name = tr(section.name()).to_owned();
+            (name.clone(), name, section)
+        });
+        let settings = SETTINGS.iter().map(|setting| {
+            let page = tr(setting.section.name()).to_owned();
+            (tr(setting.title).to_owned(), page, setting.section)
+        });
+        pages.chain(settings).collect()
+    }
+
+    pub(super) fn open_settings_at(
+        &mut self,
+        section: Section,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay != Some(Overlay::Settings) {
+            self.toggle_settings(window, cx);
+        }
+        self.settings.section = section;
+        self.focus_settings(window, cx);
+        cx.notify();
+    }
+
     pub(super) fn toggle_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Settings);
         self.cleanup = None;

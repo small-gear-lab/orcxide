@@ -129,6 +129,7 @@ impl Cards {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Pull {
     number: u64,
+    title: String,
     url: String,
     group: PrGroup,
     /// What it is, when it is not simply open.
@@ -159,6 +160,7 @@ fn pulls(answer: &Value) -> HashMap<String, Pull> {
         let open = |pull: &Pull| matches!(pull.group, PrGroup::InReview | PrGroup::InProgress);
         let pull = Pull {
             number,
+            title: item["title"].as_str().unwrap_or_default().to_owned(),
             url: url.to_owned(),
             group,
             state,
@@ -196,6 +198,12 @@ impl Workbench {
         found.map_or(PrGroup::InProgress, |pull| pull.group)
     }
 
+    /// The number and the title of the pull request of a branch.
+    pub(super) fn pull_title(&self, repository: &Path, worktree: &Worktree) -> Option<String> {
+        let pull = self.pulls.get(repository, worktree)?;
+        Some(format!("#{} {}", pull.number, pull.title))
+    }
+
     /// Ask GitHub about the pull requests of the repositories, when the list shows them.
     pub(super) fn look_up_pulls(&mut self, cx: &Context<Self>) {
         let view = &self.kept.view;
@@ -230,7 +238,7 @@ impl Workbench {
                     "--limit",
                     "100",
                     "--json",
-                    "number,state,isDraft,headRefName,url,isCrossRepository",
+                    "number,title,state,isDraft,headRefName,url,isCrossRepository",
                 ])
             });
             cx.spawn(async move |this, cx| {

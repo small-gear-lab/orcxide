@@ -65,6 +65,7 @@ mod file_view;
 mod frame;
 mod guide;
 mod hosts;
+mod jump;
 mod listing;
 mod new_project;
 mod new_workspace;

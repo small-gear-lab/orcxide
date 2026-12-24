@@ -5581,3 +5581,59 @@ fn a_card_says_the_pull_request_of_its_branch_and_lanes_follow_it(cx: &mut TestA
     assert!(cx.debug_bounds("pull-1").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_list_to_jump_with_finds_by_notes_and_does_what_is_named(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-jumpto-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repository = root.join("demo");
+    std::fs::create_dir_all(&repository).expect("directory");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "start"],
+    );
+    let second = root.join("second");
+    let shown = second.to_str().expect("a path").to_owned();
+    git(
+        &repository,
+        &["worktree", "add", "-q", "-b", "second", &shown],
+    );
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("worktrees"),
+    };
+    let projects = Arc::new(Projects::open(places).expect("registry"));
+    projects.add(&repository).expect("added");
+    let second = second.canonicalize().expect("canonical");
+    let details = orcxide_core::Details {
+        comment: Some("the login form".to_owned()),
+        ..orcxide_core::Details::default()
+    };
+    projects.set_details(&second, details).expect("noted");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1280.), px(800.)));
+    view.update_in(cx, |this, window, cx| {
+        this.backend = Backend::Local(Some(projects));
+        this.refresh(window, cx);
+    });
+    cx.run_until_parked();
+    let jump = |query: &str, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-k");
+        cx.simulate_input(query);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    jump("login", cx);
+    assert_eq!(active_path(&view, cx), Some(second));
+    let tabs =
+        |cx: &VisualTestContext| cx.read_entity(&view, |this, _| this.workspace().tabs.len());
+    let before = tabs(cx);
+    jump("new terminal", cx);
+    assert_eq!(tabs(cx), before + 1);
+    jump("notifications", cx);
+    assert!(cx.read_entity(&view, |this, _| this.overlay
+        == Some(super::Overlay::Settings)));
+    let _ = std::fs::remove_dir_all(&root);
+}

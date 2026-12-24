@@ -34,6 +34,13 @@ impl Usage {
             .sum()
     }
 
+    /// The ports listened to in a workspace, as `:3000 :5173`.
+    pub(super) fn ports_of(&self, path: &PathBuf) -> Option<String> {
+        let ports = &self.running.get(path)?.ports;
+        let listed: Vec<String> = ports.iter().map(|p| format!(":{p}")).collect();
+        (!listed.is_empty()).then(|| listed.join(" "))
+    }
+
     /// Whether a program was seen running in a workspace.
     pub(super) fn is_running(&self, path: &PathBuf) -> bool {
         self.running.contains_key(path)

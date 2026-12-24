@@ -482,6 +482,17 @@ impl Workbench {
     }
 
     /// Open an empty tab, with the keyboard in the address.
+    /// Show the browser with a page more; the first one comes with showing it.
+    pub(super) fn open_browser_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let had = self.browser.fields.is_some();
+        if self.overlay != Some(Overlay::Browser) {
+            self.toggle_browser(window, cx);
+        }
+        if had {
+            self.new_tab(window, cx);
+        }
+    }
+
     fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(fields) = &self.browser.fields {
             fields

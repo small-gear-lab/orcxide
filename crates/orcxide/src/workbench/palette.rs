@@ -4,6 +4,7 @@ use crate::i18n::{tr, trf};
 use crate::plugins::{self, Action};
 use std::path::{Path, PathBuf};
 
+use crate::remotes::Remote;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -12,8 +13,9 @@ use orcxide_core::{Session, files, rank};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
-use super::details::name_of;
+use super::jump::{Entry, Found, Part, find};
 use super::past::time_ago;
+use super::settings::Section;
 
 /// How many past sessions are listed.
 pub(super) const SESSIONS: usize = 200;
@@ -63,7 +65,7 @@ fn location(query: &str) -> (&str, Option<u32>, Option<u32>) {
 const ROWS: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Target {
+pub(super) enum Target {
     Workspace(PathBuf),
     Tab {
         workspace: usize,
@@ -81,6 +83,19 @@ enum Target {
     },
     PluginCommand(Action),
     PluginPanel(Action),
+    Host {
+        remote: Remote,
+        path: PathBuf,
+    },
+    Bot(String),
+    Settings(Section),
+    NewTab,
+    NewPage,
+    AskWorktree(PathBuf),
+    Remove {
+        repository: PathBuf,
+        path: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,8 +112,10 @@ pub(super) struct Palette {
     /// What can be chosen, with the words that are searched.
     targets: Vec<Target>,
     labels: Vec<String>,
+    /// What the list to jump with searches, in place of the two above.
+    entries: Vec<Entry>,
     /// What fits the query, best first.
-    shown: Vec<(String, Target)>,
+    shown: Vec<Found>,
     selected: usize,
     /// The line and column that were asked for with the name of a file.
     at: (Option<u32>, Option<u32>),
@@ -117,7 +134,7 @@ impl Workbench {
             return;
         }
         let placeholder = match kind {
-            Kind::Jump => tr("Jump to a workspace or a tab"),
+            Kind::Jump => tr("Jump to..."),
             Kind::Files => tr("Open a file"),
             Kind::Agents => tr("Start an agent"),
             Kind::Sessions => tr("Resume a session"),
@@ -129,13 +146,8 @@ impl Workbench {
             _ => {}
         });
         input.update(cx, |input, cx| input.focus(window, cx));
-        let entries = match kind {
-            Kind::Jump => self
-                .places(cx)
-                .into_iter()
-                .chain(plugin_actions())
-                .collect(),
-            Kind::Files | Kind::Sessions => Vec::new(),
+        let listed: Vec<(String, Target)> = match kind {
+            Kind::Jump | Kind::Files | Kind::Sessions => Vec::new(),
             Kind::Agents => self
                 .launches()
                 .into_iter()
@@ -143,12 +155,19 @@ impl Workbench {
                 .map(|launch| (launch.name.clone(), Target::Agent(Box::new(launch))))
                 .collect(),
         };
-        let (labels, targets) = entries.into_iter().unzip();
+        let (labels, targets) = listed.into_iter().unzip();
+        let entries = if kind == Kind::Jump {
+            self.read_purposes();
+            self.jump_entries(cx)
+        } else {
+            Vec::new()
+        };
         self.palette = Some(Palette {
             kind,
             input,
             targets,
             labels,
+            entries,
             shown: Vec::new(),
             selected: 0,
             at: (None, None),
@@ -160,53 +179,6 @@ impl Workbench {
             Kind::Sessions => self.read_sessions(window, cx),
             Kind::Jump | Kind::Agents => {}
         }
-    }
-
-    /// The workspaces, the one used last first, and then the tabs.
-    fn places(&self, cx: &App) -> Vec<(String, Target)> {
-        let mut workspaces: Vec<(usize, String, PathBuf)> = Vec::new();
-        for project in &self.sidebar.projects {
-            for worktree in &project.worktrees {
-                let name = &project.repository.name;
-                let shown = name_of(project, worktree);
-                let label = if shown == *name {
-                    shown
-                } else {
-                    format!("{name}/{shown}")
-                };
-                let age = self
-                    .recent
-                    .iter()
-                    .position(|path| *path == worktree.path)
-                    .unwrap_or(usize::MAX);
-                workspaces.push((age, label, worktree.path.clone()));
-            }
-        }
-        // The one that is shown is not somewhere to go.
-        workspaces.retain(|(_, _, path)| Some(path) != self.workspace().path.as_ref());
-        workspaces.sort_by_key(|(age, ..)| *age);
-        let mut places: Vec<_> = workspaces
-            .into_iter()
-            .map(|(_, label, path)| (label, Target::Workspace(path)))
-            .collect();
-        for (at, workspace) in self.workspaces.iter().enumerate() {
-            let location = workspace
-                .path
-                .as_ref()
-                .and_then(|path| path.file_name())
-                .map_or_default(|name| format!(" — {}", name.to_string_lossy()));
-            for (index, tab) in workspace.tabs.iter().enumerate() {
-                let title = self.tab_title(tab, index, cx);
-                places.push((
-                    format!("{title}{location}"),
-                    Target::Tab {
-                        workspace: at,
-                        tab: index,
-                    },
-                ));
-            }
-        }
-        places
     }
 
     fn read_files(&self, window: &Window, cx: &Context<Self>) {
@@ -271,33 +243,44 @@ impl Workbench {
             palette.at = (line, column);
             name.to_owned().clone_into(&mut query);
         }
-        let mut order = rank(&query, &palette.labels);
-        // Sessions are also found by what was said in them, after those found by their title.
-        if palette.kind == Kind::Sessions && !query.is_empty() {
-            let wanted = query.to_lowercase();
-            let said = palette.targets.iter().enumerate().filter(|(at, target)| {
-                !order.contains(at)
-                    && matches!(target, Target::Session { session, .. } if session.text.contains(&wanted))
-            });
-            let said: Vec<usize> = said.map(|(at, _)| at).collect();
-            order.extend(said);
-        }
-        palette.shown = order
-            .into_iter()
-            .take(100)
-            .map(|at| (palette.labels[at].clone(), palette.targets[at].clone()))
-            .collect();
+        palette.shown = if palette.kind == Kind::Jump {
+            find(&palette.entries, &query)
+        } else {
+            let mut order = rank(&query, &palette.labels);
+            // Sessions are also found by what was said in them, after those found by their title.
+            if palette.kind == Kind::Sessions && !query.is_empty() {
+                let wanted = query.to_lowercase();
+                let said = palette.targets.iter().enumerate().filter(|(at, target)| {
+                    !order.contains(at)
+                        && matches!(target, Target::Session { session, .. } if session.text.contains(&wanted))
+                });
+                let said: Vec<usize> = said.map(|(at, _)| at).collect();
+                order.extend(said);
+            }
+            order
+                .into_iter()
+                .take(100)
+                .map(|at| Found {
+                    part: None,
+                    title: palette.labels[at].clone(),
+                    why: None,
+                    target: palette.targets[at].clone(),
+                })
+                .collect()
+        };
         if palette.kind == Kind::Jump
             && !query.is_empty()
             && let Some(repository) = repository
         {
-            palette.shown.push((
-                trf("Create worktree “{}”", &[&query]),
-                Target::NewWorktree {
+            palette.shown.push(Found {
+                part: None,
+                title: trf("Create worktree “{}”", &[&query]),
+                why: None,
+                target: Target::NewWorktree {
                     repository,
                     name: query,
                 },
-            ));
+            });
         }
         palette.selected = 0;
         cx.notify();
@@ -318,7 +301,7 @@ impl Workbench {
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((at, (_, target))) = self
+        let Some((at, Found { target, .. })) = self
             .palette
             .as_ref()
             .and_then(|p| Some((p.at, p.shown.get(p.selected).cloned()?)))
@@ -348,6 +331,7 @@ impl Workbench {
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }
+            action => self.jump_action(action, window, cx),
         }
     }
 
@@ -379,57 +363,76 @@ impl Workbench {
         self.remember();
     }
 
+    fn part_heading(part: Part, typed: bool, cx: &Context<Self>) -> AnyElement {
+        div()
+            .flex_none()
+            .px_2()
+            .pt_2()
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(cx.theme().muted_foreground)
+            .child(tr(part.heading(typed)))
+            .into_any_element()
+    }
+
+    fn found_row(index: usize, found: &Found, selected: bool, cx: &Context<Self>) -> AnyElement {
+        // A past session also says when it was and what was said last.
+        let past = match &found.target {
+            Target::Session { session, .. } => Some(session),
+            _ => None,
+        };
+        let title = found.title.clone();
+        let row = div()
+            .id(("choice", index))
+            .debug_selector(move || format!("choice-{index}"))
+            .flex_none()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .cursor_pointer()
+            .when(selected, |row| row.bg(cx.theme().accent));
+        let small = |text: String| div().truncate().text_xs().opacity(0.6).child(text);
+        match past {
+            None => row.child(title).children(found.why.clone().map(small)),
+            Some(session) => row
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().truncate().child(title))
+                        .child(
+                            div()
+                                .flex_none()
+                                .opacity(0.6)
+                                .child(time_ago(session.modified, super::now())),
+                        ),
+                )
+                .child(small(session.preview.clone())),
+        }
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if let Some(palette) = &mut this.palette {
+                palette.selected = index;
+            }
+            this.choose(window, cx);
+        }))
+        .into_any_element()
+    }
+
     pub(super) fn palette(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let palette = self.palette.as_ref()?;
         let first = palette.selected.saturating_sub(ROWS - 1);
-        let rows = palette.shown.iter().enumerate().skip(first).take(ROWS).map(
-            |(index, (label, target))| {
-                // A past session also says when it was and what was said last.
-                let past = match target {
-                    Target::Session { session, .. } => Some(session),
-                    _ => None,
-                };
-                div()
-                    .id(("choice", index))
-                    .flex_none()
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .cursor_pointer()
-                    .when(index == palette.selected, |row| row.bg(cx.theme().accent))
-                    .map(|row| match past {
-                        None => row.child(label.clone()),
-                        Some(session) => row
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap_2()
-                                    .child(div().flex_1().min_w_0().truncate().child(label.clone()))
-                                    .child(
-                                        div()
-                                            .flex_none()
-                                            .opacity(0.6)
-                                            .child(time_ago(session.modified, super::now())),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_xs()
-                                    .opacity(0.6)
-                                    .child(session.preview.clone()),
-                            ),
-                    })
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if let Some(palette) = &mut this.palette {
-                            palette.selected = index;
-                        }
-                        this.choose(window, cx);
-                    }))
-            },
-        );
+        let typed = !palette.input.read(cx).value().trim().is_empty();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        let mut under = None;
+        for (index, found) in palette.shown.iter().enumerate().skip(first).take(ROWS) {
+            if found.part != under {
+                under = found.part;
+                rows.extend(under.map(|part| Self::part_heading(part, typed, cx)));
+            }
+            rows.push(Self::found_row(index, found, index == palette.selected, cx));
+        }
         Some(
             div()
                 .absolute()
@@ -464,7 +467,7 @@ impl Workbench {
     }
 }
 /// What the enabled plugins can be asked for, as the palette lists it.
-fn plugin_actions() -> Vec<(String, Target)> {
+pub(super) fn plugin_actions() -> Vec<(String, Target)> {
     let mut listed = Vec::new();
     for plugin in plugins::enabled() {
         let label = |title: &str| format!("{}: {title}", plugin.name);

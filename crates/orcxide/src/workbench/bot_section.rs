@@ -39,16 +39,7 @@ impl Workbench {
             cx.notify();
             return;
         }
-        // What a bot is for is read once for the search.
-        self.bots.purposes = self
-            .bots
-            .list
-            .iter()
-            .filter_map(|bot| {
-                let soul = std::fs::read_to_string(bot.home.join("SOUL.md")).ok()?;
-                Some((bot.folder.clone(), soul_description(&soul)?.to_lowercase()))
-            })
-            .collect();
+        self.read_purposes();
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search bots")));
         cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::Change => cx.notify(),
@@ -67,6 +58,19 @@ impl Workbench {
         input.update(cx, |input, cx| input.focus(window, cx));
         self.bots.search = Some(input);
         cx.notify();
+    }
+
+    /// What each bot is for, read once for a search.
+    pub(super) fn read_purposes(&mut self) {
+        self.bots.purposes = self
+            .bots
+            .list
+            .iter()
+            .filter_map(|bot| {
+                let soul = std::fs::read_to_string(bot.home.join("SOUL.md")).ok()?;
+                Some((bot.folder.clone(), soul_description(&soul)?.to_lowercase()))
+            })
+            .collect();
     }
 
     /// The words that are searched for, in lower case.

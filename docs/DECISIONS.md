@@ -1112,3 +1112,11 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
 - "Automation" and "Host" are not under "Show properties": automations make no worktrees here, and the workspaces on
   SSH hosts are listed apart. The notes are shown as their text, and the line of processes and size, which Orca has
   elsewhere, stays on the detailed card.
+
+## The list to jump with (#390)
+
+- As in Orca, "Jump to..." searches workspaces (name, branch, repository, notes, pull request, issue, ports), those
+  on SSH hosts, open tabs, bots (name and purpose), projects (from two letters) and actions and settings, in
+  sections; a row found by something else than its title says by what. Before anything is typed it lists up to six
+  recent tabs, five recent workspaces (ten together) and three bots.
+- Orca's filter chips, its issues-and-tasks results, browser history and simulator results are not there.
