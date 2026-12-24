@@ -70,6 +70,11 @@ repository off the list once its terminals are closed. A folder without git can 
 without worktrees. The list is kept in
 `~/.local/share/orcxide/registry.json`.
 
+A right click on a workspace offers to put it to sleep (its terminals close, and the conversations of its agents can be
+continued), to mark it read or unread, mute it, delete it, edit, pin or move it to a status, open it elsewhere and copy
+its path or name. A right click on a repository offers to make a workspace, open or copy its path, and remove it from
+the list, which is asked about first.
+
 A repository can say what its worktrees need, in the files Orca reads:
 
 - `orca.yaml`: `scripts.setup` runs in a tab of each new worktree and `scripts.archive` before one is removed;

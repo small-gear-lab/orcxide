@@ -540,3 +540,10 @@ An agent for which Orca has no hooks (such as Aider, Goose or Crush) is heard th
 it gives one a sign: a spinner or one of Gemini CLI's glyphs, or "action required", "working" or "ready" beside its
 name. Its turn is done when the title is at rest after that. An agent with hooks is never judged by its title.
 
+## Menus of the sidebar (#310)
+
+The entries of a right click and their order are Orca's, for what orcxide has: not its windows, project groups,
+lineage, bots, project icons or hidden projects. "Sleep" closes the terminals of the workspace, asking first as closing
+them does when something runs in them, and keeps each agent's session to continue it from the list of agents. "Remove
+Project" is asked about with Orca's wording; unlike Orca, whose removal closes the terminals, a repository with open
+terminals is still refused.

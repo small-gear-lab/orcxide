@@ -3615,3 +3615,158 @@ fn wait_for_rows(view: &Entity<Workbench>, cx: &mut VisualTestContext, rows: usi
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+/// Right-click the element marked `selector`, and press `keys` in its menu.
+fn menu_of(selector: &'static str, keys: &str, cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let at = cx.debug_bounds(selector);
+    let at = at
+        .unwrap_or_else(|| panic!("{selector} is not shown"))
+        .center();
+    let held = gpui_kit::MouseButton::Right;
+    cx.simulate_mouse_down(at, held, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_up(at, held, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    cx.simulate_keystrokes(keys);
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_right_click_on_a_row_offers_its_actions(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-row-menu-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let made = root.join("made");
+    git(
+        &repository,
+        &["worktree", "add", "-q", "-b", "made", "../made"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("added");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        environment: Vec::new(),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let details = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let projects = workbench.repositories().list();
+            projects[0].details.get(&made).cloned().unwrap_or_default()
+        })
+    };
+    let copied = |cx: &mut VisualTestContext| cx.read_from_clipboard().and_then(|item| item.text());
+    // Without a terminal: Mute, Delete, Edit Details, Pin, Move to Status, Open in, Copy.
+    menu_of("workspace-0-1", "down down down down enter", cx);
+    assert!(details(cx).pinned);
+    menu_of("workspace-0-1", "down enter", cx);
+    assert!(details(cx).muted);
+    menu_of(
+        "workspace-0-1",
+        "down down down down down right down down enter",
+        cx,
+    );
+    assert_eq!(details(cx).status, orcxide_core::Status::InReview);
+    menu_of("workspace-0-1", "up right enter", cx);
+    assert_eq!(copied(cx), Some(made.display().to_string()));
+    menu_of("workspace-0-1", "down down enter", cx);
+    assert!(asked(&view, cx).is_some_and(|said| said.starts_with("Remove made?")));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(made.exists());
+
+    // Forgetting the project is asked about, and only then done. New Workspace, File Manager, Copy Path, Remove.
+    menu_of("project-0", "down down down enter", cx);
+    assert_eq!(copied(cx), Some(repository.display().to_string()));
+    menu_of("project-0", "up enter", cx);
+    assert!(asked(&view, cx).is_some_and(|said| said.starts_with("Remove repo?")));
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_entity(&view, |workbench, _| workbench.sidebar.listed()),
+        0
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_workspace_is_put_to_sleep_and_keeps_its_conversation(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-row-sleep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("folder")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let folder = root.join("folder");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&folder).expect("added");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        environment: Vec::new(),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(folder.clone()), window, cx);
+        });
+    });
+    let status = root.join("status");
+    std::fs::write(crate::status::session_file(&status), "s-1").expect("written");
+    view.update(cx, |workbench, _| {
+        let tab = &mut workbench.workspace_mut().tabs[0];
+        tab.agent = Some("claude".to_owned());
+        tab.status_file = Some(status.clone());
+    });
+    // Sleep is the first entry.
+    menu_of("workspace-0-0", "down enter", cx);
+    if asked(&view, cx).is_some() {
+        cx.simulate_keystrokes("tab enter");
+        cx.run_until_parked();
+    }
+    let kept = cx.read_entity(&view, |workbench, _| {
+        let workspace = workbench
+            .workspaces
+            .iter()
+            .find(|w| w.path.as_ref() == Some(&folder))
+            .expect("kept");
+        let sessions = workspace.asleep.iter().map(|a| a.session.clone());
+        (workspace.tabs.len(), sessions.collect::<Vec<_>>())
+    });
+    assert_eq!(kept, (0, vec!["s-1".to_owned()]));
+    assert_eq!(active_path(&view, cx), None);
+    let _ = std::fs::remove_dir_all(&root);
+}

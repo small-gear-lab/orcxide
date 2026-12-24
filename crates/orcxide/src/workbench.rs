@@ -66,6 +66,7 @@ mod settings;
 mod shortcuts;
 mod side;
 mod sidebar;
+mod sidebar_menu;
 mod skills;
 mod tabs;
 mod tasks;

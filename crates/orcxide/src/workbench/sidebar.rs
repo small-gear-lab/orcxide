@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -849,13 +850,8 @@ impl Workbench {
         });
     }
 
-    /// Take a repository off the list. Its terminals would be lost from sight, so they have to be closed first.
-    pub(super) fn forget_repository(
-        &mut self,
-        repository: PathBuf,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Whether a terminal is open in one of the workspaces of a repository.
+    pub(super) fn has_terminals(&self, repository: &Path) -> bool {
         let worktrees: Vec<&PathBuf> = self
             .sidebar
             .projects
@@ -863,14 +859,23 @@ impl Workbench {
             .filter(|project| project.repository.path == repository)
             .flat_map(|project| project.worktrees.iter().map(|w| &w.path))
             .collect();
-        let open = self.workspaces.iter().any(|workspace| {
+        self.workspaces.iter().any(|workspace| {
             !workspace.tabs.is_empty()
                 && workspace
                     .path
                     .as_ref()
                     .is_some_and(|path| worktrees.contains(&path))
-        });
-        if open {
+        })
+    }
+
+    /// Take a repository off the list. Its terminals would be lost from sight, so they have to be closed first.
+    pub(super) fn forget_repository(
+        &mut self,
+        repository: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_terminals(&repository) {
             self.sidebar.problem = Some(tr("Close the terminals of the repository first").into());
             cx.notify();
             return;
@@ -973,6 +978,7 @@ impl Workbench {
                 rows.push(
                     div()
                         .id(("worktree", number * 1000 + place))
+                        .debug_selector(move || format!("workspace-{number}-{place}"))
                         .flex()
                         .items_center()
                         .gap_1()
@@ -1027,26 +1033,45 @@ impl Workbench {
                         )
                         // The primary checkout cannot be removed.
                         .when(place > 0, |row| {
-                            row.child(
-                                small(("remove", number * 1000 + place), IconName::X)
-                                    .text_color(muted)
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.ask_removal(
-                                            repository.clone(),
-                                            removed.clone(),
-                                            Removal::default(),
-                                            window,
-                                            cx,
-                                        );
-                                    })),
-                            )
+                            let id = number * 1000 + place;
+                            row.child(Self::remove_button(id, repository, removed, cx))
                         })
+                        .context_menu(Self::row_menu(worktree.path.clone(), cx))
                         .into_any_element(),
                 );
             }
         }
         (rows, shown_at)
+    }
+
+    /// The button of a row that removes its workspace.
+    fn remove_button(
+        id: usize,
+        repository: PathBuf,
+        path: PathBuf,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        small(("remove", id), IconName::X)
+            .text_color(cx.theme().muted_foreground)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.ask_removal(
+                    repository.clone(),
+                    path.clone(),
+                    Removal::default(),
+                    window,
+                    cx,
+                );
+            }))
+    }
+
+    /// What a right click on the row of a workspace offers.
+    fn row_menu(
+        path: PathBuf,
+        cx: &Context<Self>,
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+        let workbench = cx.weak_entity();
+        move |menu, window, cx| Self::workspace_menu(&workbench, &path, menu, window, cx)
     }
 
     pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
@@ -1294,7 +1319,11 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .children(new_worktree)
             .child(forget);
+        let workbench = cx.weak_entity();
+        let (path, folder) = (project.repository.path.clone(), project.repository.folder);
         div()
+            .id(("project", number))
+            .debug_selector(move || format!("project-{number}"))
             .flex()
             .flex_col()
             .flex_none()
@@ -1317,6 +1346,7 @@ impl Workbench {
                     .child(buttons),
             )
             .children(project.problem.clone())
+            .context_menu(move |menu, _, _| Self::project_menu(&workbench, &path, folder, menu))
             .into_any_element()
     }
 

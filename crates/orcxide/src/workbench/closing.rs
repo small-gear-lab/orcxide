@@ -30,12 +30,26 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.request_stop(&panes.clone(), window, cx, move |this, window, cx| {
+            this.close_panes(&panes, window, cx);
+        });
+    }
+
+    /// Do `then`, which stops what runs in the panes: at once when only idle shells are in them, else once the user
+    /// agreed.
+    pub(super) fn request_stop(
+        &mut self,
+        panes: &[Id],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) {
         let busy: Vec<Busy> = panes
             .iter()
             .filter_map(|&pane| self.busy(pane, cx))
             .collect();
         if busy.is_empty() {
-            self.close_panes(&panes, window, cx);
+            then(self, window, cx);
             return;
         }
         let agent = busy.iter().any(|b| matches!(b, Busy::Agent(_)));
@@ -65,9 +79,7 @@ impl Workbench {
                 tr("Stop the running command?").to_owned()
             }
         };
-        let stop = Choice::new("stop", label, true, move |this, window, cx| {
-            this.close_panes(&panes, window, cx);
-        });
+        let stop = Choice::new("stop", label, true, then);
         let ticket = self.next_id();
         let confirmation = Confirmation::new(title, lines, vec![stop], ticket, cx);
         self.ask_confirmation(confirmation, window, cx);
