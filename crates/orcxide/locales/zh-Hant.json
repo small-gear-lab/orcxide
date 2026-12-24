@@ -841,5 +841,14 @@
   "Failed to load file preview": "無法載入檔案預覽",
   "PDF preview": "PDF 預覽",
   "Message": "訊息",
-  "Fetch": "擷取"
+  "Fetch": "擷取",
+  "Recent commits": "最近提交",
+  "Commits on this branch": "此分支上的提交",
+  "Filter commits": "篩選提交",
+  "Loading commits…": "正在載入提交…",
+  "No matching commits": "沒有相符的提交",
+  "No commits on this branch yet": "此分支上還沒有提交",
+  "No commits yet": "還沒有提交",
+  "Couldn't load commits.": "無法載入提交。",
+  "Retry": "重試"
 }

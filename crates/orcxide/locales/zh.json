@@ -841,5 +841,14 @@
   "Failed to load file preview": "无法加载文件预览",
   "PDF preview": "PDF预览",
   "Message": "信息",
-  "Fetch": "获取"
+  "Fetch": "获取",
+  "Recent commits": "最近提交",
+  "Commits on this branch": "此分支上的提交",
+  "Filter commits": "筛选提交",
+  "Loading commits…": "正在加载提交…",
+  "No matching commits": "没有匹配的提交",
+  "No commits on this branch yet": "此分支上还没有提交",
+  "No commits yet": "还没有提交",
+  "Couldn't load commits.": "无法加载提交",
+  "Retry": "重试"
 }

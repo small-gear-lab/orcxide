@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use orcxide_core::Scope;
 use orcxide_terminal::SpawnOptions;
 
 use super::refresh::EVERY;
@@ -134,5 +135,45 @@ fn what_changes_outside_the_window_shows_up(cx: &mut TestAppContext) {
     std::fs::write(root.join("b"), "new\n").expect("write");
     cx.executor().advance_clock(EVERY * 3);
     assert_eq!(files(cx), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_commit_of_the_history_is_picked_and_left_when_it_is_gone(cx: &mut TestAppContext) {
+    let root = scratch("picked");
+    repository(&root);
+    std::fs::write(root.join("b"), "new\n").expect("write");
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "two"]);
+    let (view, cx) = window(&root, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_history(window, cx));
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let history = workbench.diff.log.read.clone().expect("read");
+            let commit = history.expect("listed").commits[0].clone();
+            assert_eq!(commit.subject, "two");
+            let scope = Scope::Commit(commit.id);
+            workbench.pick_scope(scope, Some(commit), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read(|cx| {
+            let review = &view.read(cx).diff;
+            let paths = review.files.iter().map(|f| f.path.clone());
+            (review.scope, paths.collect::<Vec<_>>())
+        })
+    };
+    assert_eq!(shown(cx).1, ["b"]);
+    // Rewritten outside, the commit is no longer one of the branch.
+    git(&root, &["reset", "-q", "--hard", "HEAD^"]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.read_changes(window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(cx), (Scope::Uncommitted, Vec::new()));
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -840,5 +840,14 @@
   "Failed to load file preview": "ファイルプレビューのロードに失敗しました",
   "PDF preview": "PDF プレビュー",
   "Message": "メッセージ",
-  "Fetch": "フェッチ"
+  "Fetch": "フェッチ",
+  "Recent commits": "最近のコミット",
+  "Commits on this branch": "このブランチのコミット",
+  "Filter commits": "コミットを絞り込む",
+  "Loading commits…": "コミットを読み込み中…",
+  "No matching commits": "一致するコミットはありません",
+  "No commits on this branch yet": "このブランチにはまだコミットがありません",
+  "No commits yet": "まだコミットがありません",
+  "Couldn't load commits.": "コミットを読み込めませんでした。",
+  "Retry": "再試行"
 }

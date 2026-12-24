@@ -1,6 +1,7 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
 mod discard;
+mod history;
 mod refresh;
 #[cfg(test)]
 mod tests;
@@ -49,6 +50,7 @@ pub(super) struct Review {
     /// Reads again while the view is shown.
     watching: Option<Task<()>>,
     pub(super) source: Source,
+    pub(super) log: history::Log,
     /// The field of the commit message, and of the name of a new branch.
     fields: Option<Fields>,
     /// The note that is being written.
@@ -83,7 +85,9 @@ struct Fields {
     /// Of several lines, as tall as what is in it, up to twelve.
     message: Entity<TextareaState>,
     branch: Entity<InputState>,
-    _events: [Subscription; 3],
+    /// Filters the commits of the history.
+    filter: Entity<InputState>,
+    _events: [Subscription; 4],
 }
 
 pub(super) struct Writing {
@@ -147,7 +151,11 @@ impl Workbench {
         if self.diff.directory != directory || self.diff.fields.is_none() {
             self.diff = Review {
                 directory,
-                scope: self.diff.scope,
+                // A commit is of the directory it was picked in.
+                scope: match self.diff.scope {
+                    Scope::Commit(_) => Scope::Uncommitted,
+                    other => other,
+                },
                 ..Review::default()
             };
             let message = cx.new(|cx| {
@@ -176,10 +184,14 @@ impl Workbench {
                     }
                 }
             });
+            let filter = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter commits")));
+            let filtering = cx.subscribe(&filter, |_, _, _: &InputEvent, cx| cx.notify());
+            let returning = Self::read_on_return(window, cx);
             self.diff.fields = Some(Fields {
                 message,
                 branch,
-                _events: [events, committing, Self::read_on_return(window, cx)],
+                filter,
+                _events: [events, committing, returning, filtering],
             });
         }
         self.read_changes(window, cx);
@@ -201,6 +213,7 @@ impl Workbench {
         let (directory, scope) = (self.diff.directory.clone(), self.diff.scope);
         let (chosen, all) = (self.diff.chosen.clone(), self.diff.all);
         let requested = chosen.clone();
+        let listing = self.diff.log.wanted();
         let reading = cx.background_spawn({
             let directory = directory.clone();
             async move {
@@ -215,12 +228,16 @@ impl Workbench {
                     file.map_or_else(Default::default, std::slice::from_ref)
                 };
                 let read = view::read(&directory, scope, wanted)?;
-                Ok::<_, orcxide_core::Error>((files, chosen, read, source(&directory)?))
+                let listed = listing.then(|| {
+                    orcxide_core::history(&directory)
+                        .map_err(|error| SharedString::from(error.to_string()))
+                });
+                Ok::<_, orcxide_core::Error>((files, chosen, read, source(&directory)?, listed))
             }
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 // What is wanted may have been changed while git was asked.
                 if this.diff.directory != directory
                     || this.diff.scope != scope
@@ -231,12 +248,15 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok((files, chosen, read, source)) => {
+                    Ok((files, chosen, read, source, listed)) => {
                         this.diff.source = source;
                         this.diff.files = files;
                         this.diff.chosen = chosen;
                         this.diff.unreadable = None;
                         this.show_diffs(read, cx);
+                        if let Some(listed) = listed {
+                            this.take_history(listed, window, cx);
+                        }
                     }
                     Err(error) => this.diff.unreadable = Some(error.to_string().into()),
                 }
@@ -492,20 +512,6 @@ impl Workbench {
         rows.chain([send]).collect()
     }
 
-    fn scope_button(&self, scope: Scope, name: &'static str, cx: &Context<Self>) -> AnyElement {
-        div()
-            .id(name)
-            .px_2()
-            .opacity(if self.diff.scope == scope { 1.0 } else { 0.5 })
-            .child(name)
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.diff.scope = scope;
-                this.read_changes(window, cx);
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-
     /// The changes in the right sidebar: what is done with them, and the files.
     pub(super) fn changes_panel(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let muted = cx.theme().muted_foreground;
@@ -532,21 +538,23 @@ impl Workbench {
                 .cursor_pointer()
                 .when(shown, |row| row.bg(cx.theme().sidebar_accent))
                 .hover(|row| row.bg(cx.theme().sidebar_accent))
-                .child(if self.diff.source.staged.contains(&file.path) {
-                    Self::act_icon(
-                        ("unstage", index),
-                        IconName::Minus,
-                        Act::Unstage(file.path.clone()),
-                        cx,
-                    )
-                } else {
-                    Self::act_icon(
-                        ("stage", index),
-                        IconName::Plus,
-                        Act::Stage(file.path.clone()),
-                        cx,
-                    )
-                })
+                .children((!matches!(self.diff.scope, Scope::Commit(_))).then(|| {
+                    if self.diff.source.staged.contains(&file.path) {
+                        Self::act_icon(
+                            ("unstage", index),
+                            IconName::Minus,
+                            Act::Unstage(file.path.clone()),
+                            cx,
+                        )
+                    } else {
+                        Self::act_icon(
+                            ("stage", index),
+                            IconName::Plus,
+                            Act::Stage(file.path.clone()),
+                            cx,
+                        )
+                    }
+                }))
                 .child(
                     div()
                         .flex_1()
@@ -579,24 +587,7 @@ impl Workbench {
             .p_2()
             .overflow_y_scroll()
             .children(self.source_rows(cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .child(self.scope_button(Scope::Uncommitted, tr("Uncommitted"), cx))
-                    .child(self.scope_button(Scope::Branch, tr("Branch"), cx))
-                    .child(div().flex_1())
-                    .child(
-                        div()
-                            .id("refresh-changes")
-                            .cursor_pointer()
-                            .text_color(muted)
-                            .child(Icon::new(IconName::RefreshCw).size_3p5())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.read_changes(window, cx);
-                            })),
-                    ),
-            )
+            .child(self.scope_menu(cx))
             .children(self.diff.problem.clone())
             .children(self.diff.unreadable.clone())
             .children(

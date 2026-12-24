@@ -11,6 +11,7 @@ mod diff;
 mod discard;
 mod files;
 mod git;
+mod history;
 mod hooks;
 mod limits;
 mod models;
@@ -58,6 +59,7 @@ pub use diff::{
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files};
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text};
+pub use history::{Commit, CommitId, HISTORY_LIMIT, History, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use models::{Model, model_arguments, models, names_a_model};

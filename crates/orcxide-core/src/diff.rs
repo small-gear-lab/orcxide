@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::git::{Error, Git, Local};
+use crate::history::CommitId;
 
 /// The tree without files, to compare with where there is no commit yet.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -20,6 +21,8 @@ pub enum Scope {
     Uncommitted,
     /// Where the branch left the one it was made from.
     Branch,
+    /// What one commit changed, without what is in the files now.
+    Commit(CommitId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,21 +107,42 @@ pub fn comparison_base(directory: &Path) -> Result<String, Error> {
     base_branch(&Local, &top(&Local, directory)?)
 }
 
-fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<String, Error> {
+/// The revisions `git diff` is given: one to compare the files with, or the two ends of a commit.
+fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error> {
+    if let Scope::Commit(commit) = scope {
+        let commit = commit.as_str();
+        let parent = format!("{commit}^");
+        let parent = git.run(top, &["rev-parse", "--verify", "--quiet", &parent]);
+        // The first commit has none.
+        let parent = parent.map_or_else(|_| EMPTY_TREE.to_owned(), |p| p.trim().to_owned());
+        return Ok(vec![parent, commit.to_owned()]);
+    }
     if git
         .run(top, &["rev-parse", "--verify", "--quiet", "HEAD"])
         .is_err()
     {
-        return Ok(EMPTY_TREE.to_owned());
+        return Ok(vec![EMPTY_TREE.to_owned()]);
     }
     match scope {
-        Scope::Uncommitted => Ok("HEAD".to_owned()),
+        Scope::Uncommitted | Scope::Commit(_) => Ok(vec!["HEAD".to_owned()]),
         Scope::Branch => {
             let base = base_branch(git, top)?;
             let left = git.run(top, &["merge-base", &base, "HEAD"])?;
-            Ok(left.trim().to_owned())
+            Ok(vec![left.trim().to_owned()])
         }
     }
+}
+
+/// `git diff` of `paths` between `ends`.
+fn between(
+    git: &dyn Git,
+    top: &Path,
+    options: &[&str],
+    ends: &[String],
+    paths: &[&str],
+) -> Result<String, Error> {
+    let ends: Vec<&str> = ends.iter().map(String::as_str).collect();
+    diff(git, top, &[options, &ends, &["--"], paths].concat())
 }
 
 /// Run `git diff` without the programs a repository may set up to show differences.
@@ -157,8 +181,8 @@ pub fn changed_files_with(
 ) -> Result<Vec<ChangedFile>, Error> {
     let top = top(git, directory)?;
     let base = against(git, &top, scope)?;
-    let statuses = diff(git, &top, &["--name-status", "-z", &base, "--"])?;
-    let counts = diff(git, &top, &["--numstat", "-z", &base, "--"])?;
+    let statuses = between(git, &top, &["--name-status", "-z"], &base, &[])?;
+    let counts = between(git, &top, &["--numstat", "-z"], &base, &[])?;
     let lines_of = |path: &str| {
         counts.split('\0').find_map(|record| {
             let mut fields = record.splitn(3, '\t');
@@ -175,7 +199,11 @@ pub fn changed_files_with(
             lines: lines_of(path),
         });
     }
-    let new = git.run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let new = if matches!(scope, Scope::Commit(_)) {
+        String::new()
+    } else {
+        git.run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?
+    };
     for path in new.split('\0').filter(|p| !p.is_empty()) {
         let text = if git.counts_new_files() {
             git.text(&top.join(path))?
@@ -218,11 +246,8 @@ pub fn file_diff(
     }
     let base = against(git, &top, scope)?;
     let path = format!(":(literal){}", file.path);
-    Ok(parse(&diff(
-        git,
-        &top,
-        &["--unified=3", &base, "--", &path],
-    )?))
+    let options = ["--unified=3"];
+    Ok(parse(&between(git, &top, &options, &base, &[&path])?))
 }
 
 /// The patches of `files`, in their order.
@@ -263,7 +288,7 @@ pub fn file_patches_with(
             new_patch(git, &top, &file.path)?
         } else {
             let path = format!(":(literal){}", file.path);
-            let around = |context| diff(git, &top, &[context, &base, "--", &path]);
+            let around = |context| between(git, &top, &[context], &base, &[&path]);
             let whole = around("--unified=100000")?;
             if whole.lines().count() <= LINES {
                 whole

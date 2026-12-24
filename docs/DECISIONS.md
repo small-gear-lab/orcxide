@@ -842,3 +842,13 @@ of a checkout, `node_modules` and `target` included.
 - A read that takes long makes the next one wait ten times as long, at most 5 minutes.
 - `git status` and `git diff` run with `--no-optional-locks`, so that reading never takes the lock of the index away
   from whoever else works in the repository.
+
+## The history in the source control view (#356)
+
+As in Orca the history is in the menu of what is compared: under the fixed comparisons come the commits, at most 50,
+those of the branch where the base leaves some out, else the latest ones. Choosing one shows what it changed against
+its first parent. A commit that a whole list no longer holds (rewritten, or reset away) is left for the uncommitted
+changes.
+
+Not built: Orca's "All changes" (the uncommitted and the committed changes of a branch in one list), its Git Graph tab
+for older history, and the menu of a commit.

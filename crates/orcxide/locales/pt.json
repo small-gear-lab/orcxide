@@ -841,5 +841,14 @@
   "Failed to load file preview": "Falha ao carregar a pré-visualização do arquivo",
   "PDF preview": "Pré-visualização de PDF",
   "Message": "Mensagem",
-  "Fetch": "Buscar"
+  "Fetch": "Buscar",
+  "Recent commits": "Commits recentes",
+  "Commits on this branch": "Commits nesta branch",
+  "Filter commits": "Filtrar commits",
+  "Loading commits…": "Carregando commits…",
+  "No matching commits": "Nenhum commit correspondente",
+  "No commits on this branch yet": "Ainda não há commits nesta branch",
+  "No commits yet": "Ainda não há commits",
+  "Couldn't load commits.": "Não foi possível carregar os commits.",
+  "Retry": "Tentar novamente"
 }

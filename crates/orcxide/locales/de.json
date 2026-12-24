@@ -841,5 +841,14 @@
   "Failed to load file preview": "Dateivorschau konnte nicht geladen werden",
   "PDF preview": "PDF-Vorschau",
   "Message": "Nachricht",
-  "Fetch": "Fetchen"
+  "Fetch": "Fetchen",
+  "Recent commits": "Letzte Commits",
+  "Commits on this branch": "Commits auf diesem Branch",
+  "Filter commits": "Commits filtern",
+  "Loading commits…": "Commits werden geladen…",
+  "No matching commits": "Keine passenden Commits",
+  "No commits on this branch yet": "Noch keine Commits auf diesem Branch",
+  "No commits yet": "Noch keine Commits",
+  "Couldn't load commits.": "Commits konnten nicht geladen werden.",
+  "Retry": "Erneut versuchen"
 }

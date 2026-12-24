@@ -841,5 +841,14 @@
   "Failed to load file preview": "Не удалось загрузить предпросмотр файла",
   "PDF preview": "Предпросмотр PDF",
   "Message": "Сообщение",
-  "Fetch": "Получить изменения"
+  "Fetch": "Получить изменения",
+  "Recent commits": "Последние коммиты",
+  "Commits on this branch": "Коммиты в этой ветке",
+  "Filter commits": "Фильтр коммитов",
+  "Loading commits…": "Загрузка коммитов…",
+  "No matching commits": "Нет подходящих коммитов",
+  "No commits on this branch yet": "В этой ветке пока нет коммитов",
+  "No commits yet": "Пока нет коммитов",
+  "Couldn't load commits.": "Не удалось загрузить коммиты.",
+  "Retry": "Повторить"
 }

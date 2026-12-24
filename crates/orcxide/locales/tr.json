@@ -841,5 +841,14 @@
   "Failed to load file preview": "Dosya önizlemesi yüklenemedi",
   "PDF preview": "PDF önizlemesi",
   "Message": "Mesaj",
-  "Fetch": "Getir"
+  "Fetch": "Getir",
+  "Recent commits": "Son commitler",
+  "Commits on this branch": "Bu daldaki commitler",
+  "Filter commits": "Commitleri filtrele",
+  "Loading commits…": "Commitler yükleniyor…",
+  "No matching commits": "Eşleşen commit yok",
+  "No commits on this branch yet": "Bu dalda henüz commit yok",
+  "No commits yet": "Henüz commit yok",
+  "Couldn't load commits.": "Commitler yüklenemedi.",
+  "Retry": "Yeniden dene"
 }
