@@ -98,7 +98,12 @@ impl Workbench {
             .collect()
     }
 
-    fn close_panes(&mut self, panes: &[Id], window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_panes(
+        &mut self,
+        panes: &[Id],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // With the last terminals the window would go, and what is not saved with it.
         let last = self
             .workspaces

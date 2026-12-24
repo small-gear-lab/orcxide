@@ -1,0 +1,185 @@
+// The menu of a chat of a bot and what deleting one asks follow Orca (https://github.com/stablyai/orca), commit
+// f1b33602821c:
+//   src/renderer/src/components/bots/BotChatRowMenu.tsx
+//   src/renderer/src/lib/agent-session/chat-deletion/orca-chat-delete.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! What a right click on a chat of a bot offers: to open it, to name it and to delete it from the list.
+
+use std::fs;
+
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::*;
+use orcxide_core::{ChatNotes, Session};
+
+use super::Workbench;
+use super::bot_page::chat_title;
+use super::confirm::{Choice, Confirmation, Line, listed};
+use super::sidebar::Question;
+use super::sidebar_menu::entry;
+use crate::i18n::{tr, trf};
+use crate::status::session_file;
+
+const TAKEN_OFF: &str = "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.";
+
+impl Workbench {
+    /// The row of a chat with its menu; one that has said nothing has no record to name or delete.
+    pub(super) fn with_chat_menu(
+        row: Stateful<Div>,
+        id: Option<String>,
+        tab: Option<usize>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Some(id) = id else {
+            return row.into_any_element();
+        };
+        let workbench = cx.weak_entity();
+        row.context_menu(move |menu, _, _| {
+            let opened = id.clone();
+            let open = entry(&workbench, "Open", move |this, window, cx| {
+                this.open_bot_chat(&opened, tab, window, cx);
+            });
+            let named = id.clone();
+            let rename = entry(&workbench, "Rename", move |this, window, cx| {
+                this.ask_chat_name(&named, window, cx);
+            });
+            let gone = id.clone();
+            let delete = entry(&workbench, "Delete chat", move |this, window, cx| {
+                this.ask_chat_deletion(&gone, window, cx);
+            });
+            menu.item(open).item(rename).separator().item(delete)
+        })
+        .into_any_element()
+    }
+
+    /// The record of the chat of the shown bot with this id.
+    fn chat_found(&self, id: &str) -> Option<(Option<String>, Session)> {
+        let (_, page) = self.page_here()?;
+        let chats = page.chats.as_ref()?;
+        chats.iter().find(|(_, session)| session.id == id).cloned()
+    }
+
+    /// The tab in which the chat runs.
+    fn chat_tab(&self, id: &str) -> Option<usize> {
+        self.workspace().tabs.iter().position(|tab| {
+            let file = tab.status_file.as_deref();
+            let said = file.and_then(|f| fs::read_to_string(session_file(f)).ok());
+            said.is_some_and(|said| said.trim() == id)
+        })
+    }
+
+    fn open_bot_chat(
+        &mut self,
+        id: &str,
+        tab: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(tab) = tab {
+            self.show_tab(tab, window, cx);
+        } else if let Some((account, session)) = self.chat_found(id) {
+            self.resume_session(account.as_deref(), &session, window, cx);
+        }
+    }
+
+    fn ask_chat_name(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let Some((_, session)) = self.chat_found(id) else {
+            return;
+        };
+        let notes = ChatNotes::read(&bot.home).unwrap_or_default();
+        let name = chat_title(Some(&session), &notes, &bot.home);
+        self.ask(Question::RenameChat(id.to_owned()), tr("Name"), window, cx);
+        if let Some(field) = &self.sidebar.field {
+            field
+                .input
+                .update(cx, |input, cx| input.set_value(name, window, cx));
+        }
+    }
+
+    /// Take the name that the dialog of a chat says.
+    pub(super) fn rename_chat(
+        &mut self,
+        id: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(home) = self.bot_here().map(|bot| bot.home.clone()) else {
+            self.close_field(window, cx);
+            return;
+        };
+        match ChatNotes::rename(&home, id, name) {
+            Ok(()) => {
+                // Its tab goes by the same name.
+                if let Some(at) = self.chat_tab(id) {
+                    let name = name.trim();
+                    self.workspace_mut().tabs[at].custom_title =
+                        (!name.is_empty()).then(|| name.to_owned());
+                }
+                self.close_field(window, cx);
+                self.read_bot_page(cx);
+            }
+            Err(error) => {
+                if let Some(field) = &mut self.sidebar.field {
+                    field.error = Some(format!("chats.toml: {error}").into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ask before a chat is deleted: what goes, what stays and what would be stopped.
+    fn ask_chat_deletion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let Some((_, session)) = self.chat_found(id) else {
+            return;
+        };
+        let notes = ChatNotes::read(&bot.home).unwrap_or_default();
+        let mut lines = vec![
+            Line::Heading(chat_title(Some(&session), &notes, &bot.home)),
+            Line::Text(trf(TAKEN_OFF, &[&bot.name])),
+        ];
+        let panes = self
+            .chat_tab(id)
+            .map_or_default(|at| self.workspace().tabs[at].layout.panes());
+        lines.extend(listed(
+            "Running programs that will be stopped: {}",
+            &self.running_in(&panes, cx),
+        ));
+        let id = id.to_owned();
+        let delete = Choice::new("delete-chat", "Delete", true, move |this, window, cx| {
+            this.delete_chat(&id, window, cx);
+        });
+        let ticket = self.next_id();
+        let title = tr("Delete this chat?").to_owned();
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn delete_chat(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(home) = self.bot_here().map(|bot| bot.home.clone()) else {
+            return;
+        };
+        let panes = self
+            .chat_tab(id)
+            .map_or_default(|at| self.workspace().tabs[at].layout.panes());
+        let removed = ChatNotes::remove(&home, id);
+        match removed {
+            Ok(()) => {
+                self.close_panes(&panes, window, cx);
+                self.read_bot_page(cx);
+            }
+            Err(error) => {
+                if let Some(page) = self.page_mut() {
+                    page.problem = Some(format!("chats.toml: {error}"));
+                }
+            }
+        }
+        cx.notify();
+    }
+}

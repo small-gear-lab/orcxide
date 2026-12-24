@@ -913,5 +913,9 @@
   "Applies to new chats and automations.": "Действует для новых чатов и автоматизаций.",
   "Paused": "Приостановлен",
   "That image is over 10 MB.": "Это изображение больше 10 МБ.",
-  "That image can’t be read. Try PNG or JPEG.": "Не удаётся прочитать изображение. Попробуйте PNG или JPEG."
+  "That image can’t be read. Try PNG or JPEG.": "Не удаётся прочитать изображение. Попробуйте PNG или JPEG.",
+  "Delete chat": "Удалить чат",
+  "Delete this chat?": "Удалить этот чат?",
+  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Он убирается из чатов {} и не может быть туда возвращён. Записи агента остаются на этом компьютере.",
+  "Unread": "Непрочитанные"
 }

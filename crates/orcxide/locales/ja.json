@@ -912,5 +912,9 @@
   "Applies to new chats and automations.": "新しいチャットと自動化に適用されます。",
   "Paused": "一時停止中",
   "That image is over 10 MB.": "この画像は 10 MB を超えています。",
-  "That image can’t be read. Try PNG or JPEG.": "画像を読めません。PNG か JPEG を試してください。"
+  "That image can’t be read. Try PNG or JPEG.": "画像を読めません。PNG か JPEG を試してください。",
+  "Delete chat": "チャットを削除",
+  "Delete this chat?": "このチャットを削除しますか？",
+  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{} のチャット一覧から外れ、そこには戻せません。エージェントの記録はこのコンピューターに残ります。",
+  "Unread": "未読"
 }

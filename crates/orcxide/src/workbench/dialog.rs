@@ -137,7 +137,7 @@ impl Workbench {
                 (tr("Add a project"), confirm, None)
             }
             Question::Bot => (tr("New bot"), tr("Create"), None),
-            Question::RenameBot(_) => (tr("Rename"), tr("Save"), None),
+            Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),

@@ -4930,3 +4930,43 @@ fn what_is_searched_in_a_file_is_replaced_and_not_over_what_changed_on_disk(
     assert_eq!(file_tabs(&view, cx), ["a.md*+"]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_chat_of_a_bot_is_named_and_taken_off_the_list_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-chat-names", cx);
+    let project = root.join("sessions/claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    let line = serde_json::json!({
+        "type": "user", "cwd": root.join("bots/scout"),
+        "message": {"role": "user", "content": "look at the build"},
+    });
+    let record = project.join("of-scout.jsonl");
+    std::fs::write(&record, format!("{line}\n")).expect("record");
+    press("bot-banner", cx);
+    press("side-chats", cx);
+    cx.run_until_parked();
+    // Open, Rename, Delete chat.
+    menu_of("bot-chat-1", "down down enter", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Triage");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let home = root.join("bots/scout");
+    let notes = || orcxide_core::ChatNotes::read(&home).expect("notes");
+    assert_eq!(notes().name("of-scout"), Some("Triage"));
+
+    menu_of("bot-chat-1", "down down down enter", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!notes().removed("of-scout"));
+    assert!(cx.debug_bounds("bot-chat-1").is_some());
+    menu_of("bot-chat-1", "down down down enter", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(notes().removed("of-scout"));
+    assert!(cx.debug_bounds("bot-chat-1").is_none());
+    // The record of the agent stays.
+    assert!(record.is_file());
+    assert_eq!(shape(&view, cx).0, [1]);
+    let _ = std::fs::remove_dir_all(&root);
+}

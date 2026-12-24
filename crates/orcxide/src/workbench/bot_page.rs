@@ -23,8 +23,8 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Bot, is_bot_opening, memory_facts, models, read_memory, session_cache, sessions_where,
-    soul_description,
+    Bot, ChatNotes, Session, is_bot_opening, memory_facts, models, read_memory, session_cache,
+    sessions_where, soul_description,
 };
 
 use super::Workbench;
@@ -61,7 +61,9 @@ pub(super) struct BotPage {
     /// Its agent and model, as they are named.
     pub(super) agent: String,
     /// Absent while they are read.
-    chats: Option<Vec<Found>>,
+    pub(super) chats: Option<Vec<Found>>,
+    /// The names given to chats and those taken off the list, or why they cannot be read.
+    notes: ChatNotes,
     filter: Entity<InputState>,
     steps: usize,
     /// Its memory, or why it cannot be read.
@@ -88,6 +90,8 @@ struct Chat<'a> {
     /// Its record; a chat that has said nothing has none yet.
     found: Option<&'a Found>,
     status: Option<Status>,
+    /// Its agent wanted the user, who has not looked since.
+    unread: bool,
 }
 
 fn described(home: &Path) -> Option<String> {
@@ -95,6 +99,19 @@ fn described(home: &Path) -> Option<String> {
     let file = fs::File::open(home.join("SOUL.md")).ok()?;
     file.take(SOUL_BYTES).read_to_end(&mut soul).ok()?;
     soul_description(&String::from_utf8_lossy(&soul))
+}
+
+/// What a chat is called: as the user named it, else by how it began.
+pub(super) fn chat_title(session: Option<&Session>, notes: &ChatNotes, home: &Path) -> String {
+    let named = |session: &Session| {
+        notes
+            .name(&session.id)
+            .map(str::to_owned)
+            .or_else(|| (!is_bot_opening(&session.title, home)).then(|| session.title.clone()))
+    };
+    session
+        .and_then(named)
+        .unwrap_or_else(|| tr("New chat").to_owned())
 }
 
 impl Workbench {
@@ -164,6 +181,7 @@ impl Workbench {
             description: None,
             agent: String::new(),
             chats: None,
+            notes: ChatNotes::default(),
             filter,
             steps: 0,
             memory: Ok(String::new()),
@@ -205,6 +223,10 @@ impl Workbench {
         page.memory = read_memory(&bot.home).map_err(|error| error.to_string());
         page.agent = agent;
         page.automations = automations;
+        match ChatNotes::read(&bot.home) {
+            Ok(notes) => page.notes = notes,
+            Err(error) => page.problem = Some(format!("chats.toml: {error}")),
+        }
         cx.notify();
         if self.side != Some(Side::BotChats) {
             return;
@@ -403,8 +425,8 @@ impl Workbench {
     }
 
     /// The chats of the bot: those that are open and have no record yet, and then the recorded ones.
-    fn bot_chats<'a>(&self, bot: &Bot, found: &'a [Found]) -> Vec<Chat<'a>> {
-        let open: Vec<(usize, Option<String>, Option<Status>)> = self
+    fn bot_chats<'a>(&self, bot: &Bot, found: &'a [Found], notes: &ChatNotes) -> Vec<Chat<'a>> {
+        let open: Vec<(usize, Option<String>, Option<Status>, bool)> = self
             .workspace()
             .tabs
             .iter()
@@ -416,31 +438,37 @@ impl Workbench {
                 let file = tab.status_file.as_deref();
                 let session = file.and_then(|f| fs::read_to_string(session_file(f)).ok());
                 let session = session.map(|id| id.trim().to_owned());
-                (index, session, file.and_then(Status::read))
+                (index, session, file.and_then(Status::read), tab.unread)
             })
             .collect();
-        let of = |id: &str| open.iter().find(|(_, s, _)| s.as_deref() == Some(id));
+        let of = |id: &str| open.iter().find(|(_, s, ..)| s.as_deref() == Some(id));
         let unrecorded = open
             .iter()
-            .filter(|(_, session, _)| {
+            .filter(|(_, session, ..)| {
                 !found
                     .iter()
                     .any(|(_, f)| session.as_deref() == Some(f.id.as_str()))
             })
-            .map(|&(tab, _, status)| Chat {
+            .map(|&(tab, _, status, unread)| Chat {
                 tab: Some(tab),
                 found: None,
                 status,
+                unread,
             });
         let recorded = found.iter().map(|found| {
             let live = of(&found.1.id);
             Chat {
-                tab: live.map(|(tab, _, _)| *tab),
+                tab: live.map(|(tab, ..)| *tab),
                 found: Some(found),
-                status: live.and_then(|(_, _, status)| *status),
+                status: live.and_then(|(_, _, status, _)| *status),
+                unread: live.is_some_and(|(.., unread)| *unread),
             }
         });
-        unrecorded.chain(recorded).collect()
+        let listed = recorded.filter(|chat| {
+            chat.found
+                .is_none_or(|(_, session)| !notes.removed(&session.id))
+        });
+        unrecorded.chain(listed).collect()
     }
 
     pub(super) fn bot_chats_panel(&self, cx: &Context<Self>) -> Div {
@@ -451,14 +479,18 @@ impl Workbench {
         let muted = cx.theme().muted_foreground;
         let query = page.filter.read(cx).value().to_string();
         let searching = !query.trim().is_empty();
-        let chats = self.bot_chats(bot, page.chats.as_deref().unwrap_or_default());
+        let found = page.chats.as_deref().unwrap_or_default();
+        let chats = self.bot_chats(bot, found, &page.notes);
         let matched: Vec<&Chat> = chats
             .iter()
             .filter(|chat| {
                 !searching
-                    || chat
-                        .found
-                        .is_some_and(|(_, session)| matches(session, &query))
+                    || chat.found.is_some_and(|(_, session)| {
+                        matches(session, &query)
+                            || page.notes.name(&session.id).is_some_and(|name| {
+                                name.to_lowercase().contains(&query.trim().to_lowercase())
+                            })
+                    })
             })
             .collect();
         let shown = if searching {
@@ -480,7 +512,7 @@ impl Workbench {
             .iter()
             .take(shown)
             .enumerate()
-            .map(|(at, chat)| self.bot_chat_row(at, bot, chat, cx));
+            .map(|(at, chat)| self.bot_chat_row(at, bot, chat, &page.notes, cx));
         panel
             .child(
                 div()
@@ -544,13 +576,17 @@ impl Workbench {
             .children(fewer)
     }
 
-    fn bot_chat_row(&self, at: usize, bot: &Bot, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
+    fn bot_chat_row(
+        &self,
+        at: usize,
+        bot: &Bot,
+        chat: &Chat,
+        notes: &ChatNotes,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let session = chat.found.map(|(_, session)| session);
-        let title = session
-            .map(|session| session.title.as_str())
-            .filter(|title| !is_bot_opening(title, &bot.home))
-            .map_or_else(|| tr("New chat").to_owned(), str::to_owned);
+        let title = chat_title(session, notes, &bot.home);
         let said = session.map(|s| s.preview.clone()).filter(|p| !p.is_empty());
         let line = match chat.status {
             Some(Status::Working) => tr("Replying…").to_owned(),
@@ -560,7 +596,7 @@ impl Workbench {
         let age = session.map(|session| time_ago(session.modified, super::now()));
         let tab = chat.tab;
         let resumed = chat.found.cloned();
-        div()
+        let row = div()
             .id(("bot-chat", at))
             .debug_selector(move || format!("bot-chat-{at}"))
             .flex()
@@ -583,9 +619,24 @@ impl Workbench {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(if chat.unread {
+                                FontWeight::BOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
                             .child(title),
                     )
+                    .children(chat.unread.then(|| {
+                        div()
+                            .id(("chat-unread", at))
+                            .debug_selector(move || format!("chat-unread-{at}"))
+                            .flex_none()
+                            .self_center()
+                            .size(px(7.))
+                            .rounded_full()
+                            .bg(cx.theme().primary)
+                            .tooltip(|window, cx| Tooltip::new(tr("Unread")).build(window, cx))
+                    }))
                     .children(chat.status.map(|s| crate::look::status_icon(s, cx)))
                     .children(
                         age.map(|age| div().flex_none().text_xs().text_color(muted).child(age)),
@@ -599,6 +650,7 @@ impl Workbench {
                 } else if let Some((account, session)) = &resumed {
                     this.resume_session(account.as_deref(), session, window, cx);
                 }
-            }))
+            }));
+        Self::with_chat_menu(row, chat.found.map(|(_, s)| s.id.clone()), tab, cx)
     }
 }

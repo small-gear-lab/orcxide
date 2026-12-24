@@ -913,5 +913,9 @@
   "Applies to new chats and automations.": "S’applique aux nouveaux chats et aux automatisations.",
   "Paused": "En pause",
   "That image is over 10 MB.": "Cette image dépasse 10 Mo.",
-  "That image can’t be read. Try PNG or JPEG.": "Impossible de lire l’image. Essayez PNG ou JPEG."
+  "That image can’t be read. Try PNG or JPEG.": "Impossible de lire l’image. Essayez PNG ou JPEG.",
+  "Delete chat": "Supprimer le chat",
+  "Delete this chat?": "Supprimer ce chat ?",
+  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Il est retiré des chats de {} et ne peut pas y être rétabli. L’enregistrement de l’agent reste sur cet ordinateur.",
+  "Unread": "Non lu"
 }

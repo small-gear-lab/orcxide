@@ -764,8 +764,13 @@ agent; the bot's model is given only to its own agent.
 Orca keeps a record of each chat of a bot. orcxide lists the sessions that the agents recorded in the home, and the
 open tabs that have no record yet. A chat that is open is shown, one that is not goes on in a new tab, told the
 preamble again. So an agent whose sessions orcxide does not read lists nothing, the chats of a bot that was made with
-`--cwd` are not listed once they are closed, and Orca's home chat, its workers under a chat, renaming and deleting a
-chat, and what was not seen of one are missing.
+`--cwd` are not listed once they are closed, and Orca's home chat and its workers under a chat are missing.
+
+A right click on a recorded chat offers Open, Rename and Delete chat; Orca has Open and Delete chat there and takes a
+chat's name from its tab. Orca deletes its own record of the chat. orcxide has none but the agent's, which other tools
+read too, so deleting takes the chat off the bot's list, closes its terminal after naming what runs there, and leaves
+the record; the question says so. Names and what was taken off are in `chats.toml` of the home. An open chat whose
+agent wanted the user unseen is marked; a closed one is not, as nothing says what was seen of it.
 
 ## Bots: memory in the window (#328)
 

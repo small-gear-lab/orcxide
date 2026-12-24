@@ -2,6 +2,7 @@
 
 mod agents;
 mod ask;
+mod bot_chats;
 mod bot_memory;
 mod bots;
 mod composer;
@@ -37,6 +38,7 @@ pub use ask::{
     Answer, Question, Stroke, claude_strokes, codex_questions_in, codex_strokes, is_answered,
     questions_of,
 };
+pub use bot_chats::ChatNotes;
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_memory,

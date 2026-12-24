@@ -913,5 +913,9 @@
   "Applies to new chats and automations.": "適用於新聊天和自動化。",
   "Paused": "已暫停",
   "That image is over 10 MB.": "該圖片超過 10 MB。",
-  "That image can’t be read. Try PNG or JPEG.": "無法讀取該圖片。請嘗試 PNG 或 JPEG。"
+  "That image can’t be read. Try PNG or JPEG.": "無法讀取該圖片。請嘗試 PNG 或 JPEG。",
+  "Delete chat": "刪除聊天",
+  "Delete this chat?": "要刪除此聊天嗎？",
+  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "它將從 {} 的聊天中移除，且無法在那裡復原。代理的紀錄仍保留在本機。",
+  "Unread": "未讀"
 }

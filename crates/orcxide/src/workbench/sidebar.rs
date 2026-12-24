@@ -33,6 +33,8 @@ pub(super) enum Question {
     Bot,
     /// The new name of the bot of this folder.
     RenameBot(String),
+    /// The name of the chat of the shown bot with this id.
+    RenameChat(String),
 }
 
 pub(super) struct Field {
@@ -532,10 +534,14 @@ impl Workbench {
         if field.waiting {
             return;
         }
-        if matches!(field.question, Question::Bot | Question::RenameBot(_)) {
+        if matches!(
+            field.question,
+            Question::Bot | Question::RenameBot(_) | Question::RenameChat(_)
+        ) {
             // After what the field still tells of the key: a change of its text would take the error away.
             let (name, question) = (answer.to_owned(), field.question.clone());
             cx.defer_in(window, move |this, window, cx| match question {
+                Question::RenameChat(id) => this.rename_chat(&id, &name, window, cx),
                 Question::RenameBot(folder) => {
                     this.change_bot(&folder, &name, window, cx);
                 }
@@ -544,7 +550,9 @@ impl Workbench {
             return;
         }
         let change = match &field.question {
-            Question::Filter | Question::Bot | Question::RenameBot(_) => return,
+            Question::Filter | Question::Bot | Question::RenameBot(_) | Question::RenameChat(_) => {
+                return;
+            }
             Question::Repository if answer.is_empty() => return,
             Question::Repository
                 if field
