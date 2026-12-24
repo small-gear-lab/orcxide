@@ -1458,5 +1458,10 @@
   "What they need to set up, if anything": "Varsa karşı tarafın kurması gerekenler",
   "not set: {}": "ayarlanmadı: {}",
   "{} cannot be read.": "{} okunamıyor.",
-  "{} in {}, line {}": "{}: {}, satır {}"
+  "{} in {}, line {}": "{}: {}, satır {}",
+  "A name is for one tool.": "Ad yalnızca tek bir araç içindir.",
+  "Check the mcp add command: a name and a URL or command.": "mcp add komutunu kontrol edin: bir ad ve bir URL ya da komut.",
+  "Check the pasted JSON: it doesn’t parse.": "Yapıştırılan JSON'u kontrol edin: ayrıştırılamıyor.",
+  "Set in your environment, values are not kept: {}": "Ortamınızda ayarlayın, değerler saklanmaz: {}",
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide bu sunucuyu yazıldığı gibi ekleyemez: başlıklar, SSE, kendi OAuth istemcisini veya ortamdan okunan bir değeri kullanıyor."
 }

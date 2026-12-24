@@ -1458,5 +1458,10 @@
   "What they need to set up, if anything": "Was die andere Person einrichten muss, falls etwas",
   "not set: {}": "nicht gesetzt: {}",
   "{} cannot be read.": "{} kann nicht gelesen werden.",
-  "{} in {}, line {}": "{} in {}, Zeile {}"
+  "{} in {}, line {}": "{} in {}, Zeile {}",
+  "A name is for one tool.": "Ein Name gilt für ein Werkzeug.",
+  "Check the mcp add command: a name and a URL or command.": "Prüfe den Befehl mcp add: ein Name und eine URL oder ein Befehl.",
+  "Check the pasted JSON: it doesn’t parse.": "Prüfe das eingefügte JSON: Es lässt sich nicht lesen.",
+  "Set in your environment, values are not kept: {}": "In deiner Umgebung zu setzen, Werte werden nicht gespeichert: {}",
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide kann diesen Server so nicht hinzufügen: Er nutzt Header, SSE, einen eigenen OAuth-Client oder einen Wert aus der Umgebung."
 }

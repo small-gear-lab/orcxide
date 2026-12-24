@@ -6383,3 +6383,24 @@ fn a_copy_of_a_bot_is_saved_over_a_file_only_once_agreed_and_makes_a_bot_once_re
     assert!(bots.list().iter().any(|bot| bot.name == "Scout 2"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_pasted_tool_tells_which_values_were_not_kept(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-paste", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    let field = cx.debug_bounds("add-tool").expect("shown");
+    let left = gpui_kit::point(field.left() - gpui_kit::px(60.), field.center().y);
+    cx.simulate_click(left, gpui_kit::Modifiers::default());
+    cx.simulate_input("TOKEN=hidden npx db-server");
+    press("add-tool", cx);
+    let home = root.join("bots/scout");
+    let tools = crate::bot_tools::read(&home).expect("kept");
+    assert_eq!(tools[0].env_vars, ["TOKEN"]);
+    let said = view.update(cx, |workbench, _| workbench.tool_said());
+    assert!(said.expect("told").contains("TOKEN"));
+    let _ = std::fs::remove_dir_all(&root);
+}

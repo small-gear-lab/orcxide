@@ -8,7 +8,7 @@ use std::io::Write;
 use orcxide_core::Bots;
 use serde_json::json;
 
-use crate::bot_tools;
+use crate::{bot_tool_paste, bot_tools};
 
 /// `words` follow `bot tools`; the bot is `--bot`, else the one `caller` that runs this.
 pub fn run(
@@ -54,10 +54,20 @@ pub fn run(
                 .map_err(failed)
         }
         "add" => {
-            let source =
-                source.ok_or("Give the server with --source: a URL or a start command.")?;
-            let tool = bot_tools::add(&bot.home, source, name, &[])?;
-            writeln!(out, "Added {}.", tool.name).map_err(failed)
+            let source = source.ok_or(
+                "Give the server with --source: a URL, a start command, JSON or an mcp add line.",
+            )?;
+            let added = bot_tool_paste::add(&bot.home, source, name, &[])?;
+            writeln!(out, "Added {}.", added.names.join(", ")).map_err(failed)?;
+            if added.variables.is_empty() {
+                return Ok(());
+            }
+            let variables = added.variables.join(", ");
+            writeln!(
+                out,
+                "Set in your environment, values are not kept: {variables}"
+            )
+            .map_err(failed)
         }
         "rm" => {
             let name = name.ok_or("Name the tool with --name.")?;

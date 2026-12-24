@@ -18,9 +18,9 @@ use orcxide_core::{Bot, Skill};
 use super::Workbench;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line};
-use crate::bot_tools;
 use crate::i18n::{tr, trf};
 use crate::mcp::McpServer;
+use crate::{bot_tool_paste, bot_tools};
 
 /// What the settings of a bot show of its tools and skills.
 pub(super) struct Extras {
@@ -31,6 +31,8 @@ pub(super) struct Extras {
     projects: Vec<(PathBuf, Vec<Skill>)>,
     /// Whether the projects that can be linked are listed.
     picking: bool,
+    /// What the last paste of a tool came to, beside the field.
+    said: Option<String>,
 }
 
 impl Default for Extras {
@@ -40,6 +42,7 @@ impl Default for Extras {
             skills: Vec::new(),
             projects: Vec::new(),
             picking: false,
+            said: None,
         }
     }
 }
@@ -164,11 +167,26 @@ impl Workbench {
         }
         let roots = self.session_roots.as_ref();
         let taken = roots.map_or_default(|r| codex_commands(&r.codex.join("config.toml")));
-        let added = bot_tools::add(&bot.home, &source, None, &taken);
+        let added = bot_tool_paste::add(&bot.home, &source, None, &taken);
+        let said = match &added {
+            Ok(added) if added.variables.is_empty() => None,
+            Ok(added) => Some(trf(
+                "Set in your environment, values are not kept: {}",
+                &[&added.variables.join(", ")],
+            )),
+            Err(why) => Some(why.clone()),
+        };
         if added.is_ok() {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
         self.after_extras(&bot, added.map(|_| ()), cx);
+        if let Some(page) = self.page_mut() {
+            // Beside the field, where it is seen; the foot of the page is far down.
+            if page.problem == said {
+                page.problem = None;
+            }
+            page.extras.said = said;
+        }
     }
 
     fn ask_taking(&mut self, taken: Taken, window: &mut Window, cx: &mut Context<Self>) {
@@ -265,6 +283,7 @@ impl Workbench {
                     .child(div().flex_1().child(Input::new(&page.tool_input).small()))
                     .child(add),
             )
+            .children(page.extras.said.clone().map(|said| small(said, cx)))
     }
 
     pub(super) fn bot_skills_group(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
@@ -357,4 +376,11 @@ pub(super) fn tool_field(window: &mut Window, cx: &mut Context<Workbench>) -> En
         input.set_placeholder(tr("https://… or npx …"), window, cx);
     });
     input
+}
+
+#[cfg(test)]
+impl Workbench {
+    pub(super) fn tool_said(&mut self) -> Option<String> {
+        self.page_mut().and_then(|page| page.extras.said.clone())
+    }
 }

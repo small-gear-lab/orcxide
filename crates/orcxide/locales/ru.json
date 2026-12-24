@@ -1458,5 +1458,10 @@
   "What they need to set up, if anything": "Что нужно настроить получателю, если нужно",
   "not set: {}": "не задано: {}",
   "{} cannot be read.": "Не удаётся прочитать {}.",
-  "{} in {}, line {}": "{} в {}, строка {}"
+  "{} in {}, line {}": "{} в {}, строка {}",
+  "A name is for one tool.": "Имя задаётся только для одного инструмента.",
+  "Check the mcp add command: a name and a URL or command.": "Проверьте команду mcp add: имя и URL или команда.",
+  "Check the pasted JSON: it doesn’t parse.": "Проверьте вставленный JSON: он не разбирается.",
+  "Set in your environment, values are not kept: {}": "Задайте в окружении, значения не сохраняются: {}",
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide не может добавить этот сервер в таком виде: он использует заголовки, SSE, собственный клиент OAuth или значение из окружения."
 }

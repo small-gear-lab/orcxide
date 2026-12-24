@@ -1457,5 +1457,10 @@
   "What they need to set up, if anything": "相手が設定する必要があること（あれば）",
   "not set: {}": "未設定: {}",
   "{} cannot be read.": "{} を読み取れません。",
-  "{} in {}, line {}": "{}：{} の {} 行目"
+  "{} in {}, line {}": "{}：{} の {} 行目",
+  "A name is for one tool.": "名前を指定できるのは 1 つのツールだけです。",
+  "Check the mcp add command: a name and a URL or command.": "mcp add コマンドを確認してください。名前と、URL またはコマンドが必要です。",
+  "Check the pasted JSON: it doesn’t parse.": "貼り付けた JSON を確認してください。解析できません。",
+  "Set in your environment, values are not kept: {}": "環境に設定してください。値は保存しません: {}",
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide はこのサーバーを書かれたとおりには追加できません。ヘッダー、SSE、独自の OAuth クライアント、または環境から読む値を使っています。"
 }

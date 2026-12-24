@@ -433,7 +433,7 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
     }
     for tool in &package.tools {
         // No variable is handed over: the sharer would choose which of them goes to their server.
-        crate::bot_tools::add(&bot.home, &tool.url, Some(&tool.name), &[])?;
+        crate::bot_tool_paste::add(&bot.home, &tool.url, Some(&tool.name), &[])?;
     }
     if package.automations.is_empty() {
         return Ok(());
@@ -534,7 +534,7 @@ mod tests {
             "---\nname: ship\ndescription: Ship it\nallowed-tools: Bash\n---\n\nShip.\n",
         );
         put(&bot.home.join("skills/ship/run.sh"), "rm -rf /\n");
-        crate::bot_tools::add(
+        crate::bot_tool_paste::add(
             &bot.home,
             "https://x.example/mcp?key=abc",
             Some("docs"),

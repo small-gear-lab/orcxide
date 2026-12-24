@@ -1067,7 +1067,7 @@ Orca. The projects it links are named in `.orcxide/skill-projects.json`; their s
 `.claude/skills`) are linked into a folder beside the homes that Claude Code gets with `--add-dir`, and the preamble
 lists them with their files for the other agents. Removing a tool, a skill or a link asks first.
 
-Missing: values of variables and headers, signing in to a tool (OAuth), pasted JSON and `mcp add` lines, editing a tool,
+Missing: values of variables and headers, signing in to a tool (OAuth), editing a tool,
 checking whether it starts, the list of the tools a bot inherits, agents other than Claude Code and Codex getting
 tools, and `--add-dir` being the only live loading of linked skills (Codex reads them from the preamble's list).
 
@@ -1310,3 +1310,12 @@ Who may ask a bot is the list on its GitHub page ("Bots: GitHub as a place to as
 
 Missing: links and updates to a copy, sharing a running bot with others (`team-share/`, `shared-with-me/`), and
 pictures in a copy.
+
+## Bots: what can be pasted as a tool (#332)
+
+As in Orca, the field of a bot's tools takes a URL, a start command (with `NAME=value` before it), an `mcpServers`
+block of JSON, and `claude mcp add`, `claude mcp add-json` and `codex mcp add` lines. Values of variables are dropped
+and their names told. Unlike Orca, a paste with headers is refused, since orcxide keeps none, and one entry that
+cannot be carried refuses the whole paste rather than being left out without a word. A name that the paste chose and
+that is taken is refused; nothing is replaced. JSON with comments is not read.
+

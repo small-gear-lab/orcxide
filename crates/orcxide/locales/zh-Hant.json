@@ -1458,5 +1458,10 @@
   "What they need to set up, if anything": "對方需要設定的內容（如有）",
   "not set: {}": "未設定：{}",
   "{} cannot be read.": "無法讀取 {}。",
-  "{} in {}, line {}": "{}：{} 第 {} 行"
+  "{} in {}, line {}": "{}：{} 第 {} 行",
+  "A name is for one tool.": "名稱只能用於一個工具。",
+  "Check the mcp add command: a name and a URL or command.": "請檢查 mcp add 指令：需要名稱和 URL 或指令。",
+  "Check the pasted JSON: it doesn’t parse.": "請檢查貼上的 JSON：無法解析。",
+  "Set in your environment, values are not kept: {}": "請在環境中設定，不會保存值：{}",
+  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide 無法照原樣新增此伺服器：它使用標頭、SSE、自有的 OAuth 用戶端或從環境讀取的值。"
 }

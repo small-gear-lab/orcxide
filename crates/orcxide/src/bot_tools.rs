@@ -50,41 +50,41 @@ fn write(home: &Path, servers: Vec<McpServer>) -> Result<(), String> {
     fs::write(&file, text).map_err(failed)
 }
 
-/// Add the server that `source` names, a URL or a command that starts it, as `name` or one made up from it. A name
-/// that is taken, by a tool of the bot or one in `taken`, gets a number.
-pub fn add(
+/// Add `added`, all of them or none, and tell their names. A name that was chosen must be free, by a tool of the bot
+/// or one in `taken`; one that was made up gets a number.
+pub fn add_all(
     home: &Path,
-    source: &str,
-    name: Option<&str>,
+    added: Vec<(McpServer, bool)>,
     taken: &[String],
-) -> Result<McpServer, String> {
+) -> Result<Vec<String>, String> {
     let mut servers = read(home)?;
-    let mut server = from_source(source)?;
-    let is_taken = |name: &str| {
-        servers.iter().any(|server| server.name == name) || taken.iter().any(|one| one == name)
-    };
-    if let Some(name) = name {
-        if is_taken(name) {
-            return Err(trf(
-                "A tool named {} already exists. Choose another name.",
-                &[name],
-            ));
+    let mut names = Vec::new();
+    for (mut server, chosen) in added {
+        let is_taken = |name: &str| {
+            servers.iter().any(|server| server.name == name) || taken.iter().any(|one| one == name)
+        };
+        if is_taken(&server.name) {
+            if chosen {
+                return Err(trf(
+                    "A tool named {} already exists. Choose another name.",
+                    &[&server.name],
+                ));
+            }
+            let base = server.name.clone();
+            server.name = (2..=servers.len() + taken.len() + 2)
+                .map(|n| format!("{base}-{n}"))
+                .find(|name| !is_taken(name))
+                .unwrap_or(base);
         }
-        name.clone_into(&mut server.name);
-    } else if is_taken(&server.name) {
-        let base = server.name.clone();
-        server.name = (2..=servers.len() + taken.len() + 2)
-            .map(|n| format!("{base}-{n}"))
-            .find(|name| !is_taken(name))
-            .unwrap_or(base);
+        if server.name.len() > NAME_LENGTH {
+            return Err(tr("Enter a valid server name and URL or executable.").to_owned());
+        }
+        server.check()?;
+        names.push(server.name.clone());
+        servers.push(server);
     }
-    if server.name.len() > NAME_LENGTH {
-        return Err(tr("Enter a valid server name and URL or executable.").to_owned());
-    }
-    server.check()?;
-    servers.push(server.clone());
     write(home, servers)?;
-    Ok(server)
+    Ok(names)
 }
 
 /// Remove the tool named `name`; whether there was one.
@@ -107,7 +107,7 @@ pub fn detail(server: &McpServer) -> String {
     })
 }
 
-fn from_source(source: &str) -> Result<McpServer, String> {
+pub fn from_source(source: &str) -> Result<McpServer, String> {
     let source = source.trim();
     if source.contains("://") {
         let rest = source
@@ -146,7 +146,7 @@ fn from_source(source: &str) -> Result<McpServer, String> {
 }
 
 /// The words of a command as a shell splits them, and nothing when a shell would do more than that.
-fn words(line: &str) -> Option<Vec<String>> {
+pub fn words(line: &str) -> Option<Vec<String>> {
     let mut words = Vec::new();
     let mut word: Option<String> = None;
     let mut quote = None;
@@ -190,7 +190,7 @@ fn plain_name(name: &str) -> String {
 }
 
 /// The package's own name, else its scope (`@sentry/mcp-server` → sentry); never its version.
-fn name_of_command(command: &str, args: &[String]) -> String {
+pub fn name_of_command(command: &str, args: &[String]) -> String {
     let package = args
         .iter()
         .find(|arg| !arg.starts_with('-'))
@@ -245,6 +245,19 @@ mod tests {
         ] {
             assert!(from_source(refused).is_err(), "{refused}");
         }
+    }
+
+    /// Add one, as pasted.
+    fn add(
+        home: &Path,
+        source: &str,
+        name: Option<&str>,
+        taken: &[String],
+    ) -> Result<McpServer, String> {
+        let added = crate::bot_tool_paste::add(home, source, name, taken)?;
+        let servers = read(home)?;
+        let found = servers.into_iter().find(|s| added.names.contains(&s.name));
+        found.ok_or_else(|| "not kept".to_owned())
     }
 
     #[test]
