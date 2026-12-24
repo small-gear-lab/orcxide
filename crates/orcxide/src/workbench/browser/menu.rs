@@ -43,12 +43,15 @@ impl Workbench {
                     })
                     .disabled(fixed)
                 };
+                let history = entry(&workbench, tr("History"), Self::show_history);
                 menu.item(entry(&workbench, tr("Find on page"), Self::open_find))
                     .separator()
                     .label(trf("Zoom {}%", &[&percent.to_string()]))
                     .item(zoom("Zoom In", Step::In))
                     .item(zoom("Zoom Out", Step::Out))
                     .item(zoom("Reset zoom", Step::Reset))
+                    .separator()
+                    .item(history)
             })
     }
 }

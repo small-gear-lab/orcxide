@@ -2149,5 +2149,12 @@
   "Find on page": "在頁面中尋找",
   "Zoom {}%": "縮放 {}%",
   "Reset zoom": "重設縮放比例",
-  "Find in Browser": "在瀏覽器中尋找"
+  "Find in Browser": "在瀏覽器中尋找",
+  "Search history": "搜尋歷史記錄",
+  "Show more ({} remaining)": "顯示更多（剩餘 {} 筆）",
+  "Pages you visit will show up here": "造訪過的頁面會顯示在這裡",
+  "No pages match your search": "沒有符合搜尋條件的頁面",
+  "Clear history from": "清除以下時段的記錄",
+  "Last hour": "過去一小時",
+  "Show Browser History": "顯示瀏覽器歷史記錄"
 }

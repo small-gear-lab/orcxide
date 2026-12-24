@@ -2148,5 +2148,12 @@
   "Find on page": "ページ内を検索",
   "Zoom {}%": "ズーム {}%",
   "Reset zoom": "ズームをリセット",
-  "Find in Browser": "ブラウザ内を検索"
+  "Find in Browser": "ブラウザ内を検索",
+  "Search history": "履歴を検索",
+  "Show more ({} remaining)": "さらに表示（残り {} 件）",
+  "Pages you visit will show up here": "アクセスしたページがここに表示されます",
+  "No pages match your search": "検索に一致するページはありません",
+  "Clear history from": "履歴を消去する期間",
+  "Last hour": "過去 1 時間",
+  "Show Browser History": "ブラウザ履歴を表示"
 }

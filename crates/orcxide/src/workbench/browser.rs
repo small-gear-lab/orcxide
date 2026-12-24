@@ -17,9 +17,11 @@ use super::annotate::Annotations;
 use super::design::Grabbed;
 use super::{Overlay, Workbench};
 mod find;
+mod history;
 mod menu;
 
 use find::Find;
+use history::Visits;
 
 use crate::browser::address::address;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
@@ -51,11 +53,14 @@ mod keys {
             FindInBrowser,
             BrowserZoomIn,
             BrowserZoomOut,
-            BrowserZoomReset
+            BrowserZoomReset,
+            ShowBrowserHistory
         ]
     );
 }
-pub(super) use keys::{BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser};
+pub(super) use keys::{
+    BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser, ShowBrowserHistory,
+};
 use keys::{PageBackTab, PageTab};
 
 pub(super) fn bind_keys(cx: &mut App) {
@@ -131,6 +136,7 @@ pub(super) struct Browser {
     /// The zoom of that picture, in percent; 0 before there is one.
     zoom: u16,
     find: Find,
+    visits: Visits,
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,
@@ -218,11 +224,13 @@ struct Fields {
     answer: Entity<InputState>,
     /// What is looked for in the page.
     find: Entity<InputState>,
+    /// What is looked for in the history.
+    sought_visit: Entity<InputState>,
     /// Has the keyboard while a dialog is open.
     dialog: FocusHandle,
     /// Has the keyboard when the page is typed into.
     page: FocusHandle,
-    _events: [Subscription; 4],
+    _events: [Subscription; 6],
 }
 
 /// What is asked of the page.
@@ -584,6 +592,7 @@ impl Workbench {
                 (input, events)
             };
         let (address, opened) = field(tr("Address"), |this, url, window, cx| {
+            this.drop_suggestions(cx);
             this.browse(Ask::Open(address(&url)), window, cx);
         });
         let (typed, entered) = field(
@@ -595,16 +604,25 @@ impl Workbench {
         let (answer, answered) = field(tr("Answer"), |this, _, window, cx| {
             this.answer_dialog(true, window, cx);
         });
+        // Only what is typed is said to have changed, not what is written into the field.
+        let typing = cx.subscribe_in(&address, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.suggest_visits(cx);
+            }
+        });
         let (find, sought) = find::field(window, cx);
+        let (sought_visit, listed) = history::field(window, cx);
+        self.browser.visits.history = history::kept();
         self.listen_for_dialogs(window, cx);
         self.browser.fields = Some(Fields {
             address,
             typed,
             answer,
             find,
+            sought_visit,
             dialog: cx.focus_handle(),
             page: cx.focus_handle(),
-            _events: [opened, entered, answered, sought],
+            _events: [opened, typing, entered, answered, sought, listed],
         });
         if let Some(kept) = self.browser.kept.clone() {
             self.browse(Ask::Restore(kept), window, cx);
@@ -823,6 +841,13 @@ impl Workbench {
                         this.browser.tabs = in_order(&this.browser.tabs, shown.tabs);
                         let other = this.browser.shown != shown.current;
                         this.browser.shown = shown.current;
+                        let title = this
+                            .browser
+                            .tabs
+                            .iter()
+                            .find(|tab| tab.id == this.browser.shown);
+                        let title = title.map_or_else(String::new, |tab| tab.title.clone());
+                        this.visited(&shown.place.url, &title, cx);
                         this.show_place(shown.place, other, window, cx);
                         if let Some((element, picture)) = shown.picked {
                             if this.browser.annotations.on {
@@ -897,6 +922,9 @@ impl Workbench {
             .on_action(cx.listener(|this, _: &FindInBrowser, window, cx| {
                 this.open_find(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &ShowBrowserHistory, window, cx| {
+                this.show_history(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &BrowserZoomIn, window, cx| {
                 this.browse(Ask::Zoom(Step::In), window, cx);
             }))
@@ -931,6 +959,8 @@ impl Workbench {
                     )
                     .children(self.annotations_over_page(cx))
                     .children(self.find_bar(cx))
+                    .children(self.suggestion_list(cx))
+                    .children(self.history_view(cx))
                     // What is typed into a dialog is not typed into the page.
                     .children(self.dialog_view(cx)),
             )
@@ -1225,12 +1255,7 @@ impl Workbench {
                         this.browse(Ask::Forward, window, cx);
                     })),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(200.))
-                    .child(Input::new(&fields.address)),
-            )
+            .child(Self::address_bar(fields, cx))
             .child(
                 button("browser-reload", tr("Reload"), false).on_click(
                     cx.listener(|this, _, window, cx| this.browse(Ask::Reload, window, cx)),

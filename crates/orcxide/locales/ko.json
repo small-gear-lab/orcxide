@@ -2149,5 +2149,12 @@
   "Find on page": "페이지에서 찾기",
   "Zoom {}%": "확대/축소 {}%",
   "Reset zoom": "확대/축소 재설정",
-  "Find in Browser": "브라우저에서 찾기"
+  "Find in Browser": "브라우저에서 찾기",
+  "Search history": "기록 검색",
+  "Show more ({} remaining)": "더 보기 ({}개 남음)",
+  "Pages you visit will show up here": "방문한 페이지가 여기에 표시됩니다",
+  "No pages match your search": "검색어와 일치하는 페이지가 없습니다",
+  "Clear history from": "삭제할 기간",
+  "Last hour": "지난 1시간",
+  "Show Browser History": "브라우저 기록 보기"
 }

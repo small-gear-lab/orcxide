@@ -194,7 +194,7 @@ fn bindings(name: &str, key: &str, cx: &App) -> Vec<KeyBinding> {
 /// The actions under the names that the configuration uses.
 mod shortcut_names {
     pub(super) use super::super::browser::{
-        BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser,
+        BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser, ShowBrowserHistory,
     };
     pub(super) use super::super::switching::{
         HistoryBack, HistoryForward, NextTabSameType, NextTerminalTab, NextWorkspace,
@@ -306,6 +306,7 @@ shortcuts! {
     }
     "Browser" {
         FindInBrowser, "Find in Browser", browser::VIEW, ["ctrl-f"];
+        ShowBrowserHistory, "Show Browser History", browser::VIEW, ["ctrl-h"];
         BrowserZoomIn, "Zoom In", browser::VIEW, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
         BrowserZoomOut, "Zoom Out", browser::VIEW, ["ctrl--"];
         BrowserZoomReset, "Reset Size", browser::VIEW, ["ctrl-0"];

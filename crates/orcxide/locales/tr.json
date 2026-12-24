@@ -2149,5 +2149,12 @@
   "Find on page": "Sayfada bul",
   "Zoom {}%": "Yakınlaştırma %{}",
   "Reset zoom": "Yakınlaştırmayı sıfırla",
-  "Find in Browser": "Tarayıcıda bul"
+  "Find in Browser": "Tarayıcıda bul",
+  "Search history": "Geçmişte ara",
+  "Show more ({} remaining)": "Daha fazla göster ({} kaldı)",
+  "Pages you visit will show up here": "Ziyaret ettiğiniz sayfalar burada görünür",
+  "No pages match your search": "Aramanızla eşleşen sayfa yok",
+  "Clear history from": "Temizlenecek zaman aralığı",
+  "Last hour": "Son saat",
+  "Show Browser History": "Tarayıcı geçmişini göster"
 }

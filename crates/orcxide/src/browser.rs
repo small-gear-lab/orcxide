@@ -19,6 +19,7 @@ use crate::i18n::{tr, trf};
 
 pub mod address;
 pub mod dialogs;
+pub mod history;
 pub mod zoom;
 
 /// How long the browser is waited for, to start or to load a page.

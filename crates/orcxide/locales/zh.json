@@ -2149,5 +2149,12 @@
   "Find on page": "在页面中查找",
   "Zoom {}%": "缩放 {}%",
   "Reset zoom": "重置缩放",
-  "Find in Browser": "在浏览器中查找"
+  "Find in Browser": "在浏览器中查找",
+  "Search history": "搜索历史记录",
+  "Show more ({} remaining)": "显示更多（剩余 {} 条）",
+  "Pages you visit will show up here": "你访问的页面将显示在这里",
+  "No pages match your search": "没有页面与你的搜索匹配",
+  "Clear history from": "清除以下时间之后的历史记录",
+  "Last hour": "过去一小时",
+  "Show Browser History": "显示浏览器历史记录"
 }

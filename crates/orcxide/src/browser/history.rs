@@ -1,0 +1,361 @@
+//! The pages that were visited, and what the address bar suggests of them.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
+//! `src/shared/workspace-session/workspace-session-browser-history.ts`,
+//! `src/renderer/src/store/slices/browser/history/browser-history-actions.ts`,
+//! `src/renderer/src/lib/browser/history/browser-history-match.ts`,
+//! `src/renderer/src/components/browser-pane/assemble-chrome/address-bar/browser-address-bar-suggestions.ts` and
+//! `src/renderer/src/components/browser-pane/history/browser-history-view-rows.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::address::address;
+
+/// How many pages are kept.
+const KEPT: usize = 1000;
+/// How many rows the address bar suggests.
+pub const SUGGESTED: usize = 8;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Visit {
+    pub url: String,
+    pub title: String,
+    /// Milliseconds since 1970.
+    pub last_visited_at: i64,
+    pub count: u32,
+}
+
+/// A row under the address bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suggestion {
+    pub url: String,
+    pub title: String,
+    /// The address, for a page that was visited; nothing for what is typed.
+    pub subtitle: String,
+    pub visited: bool,
+}
+
+/// What is taken away by "Clear history".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Since {
+    All,
+    /// Visits at or after this moment, in milliseconds since 1970.
+    Moment(i64),
+}
+
+/// The visited pages, the last one first.
+#[derive(Debug, Default)]
+pub struct History {
+    visits: Vec<Visit>,
+    /// Where they are kept; nowhere without it.
+    file: Option<PathBuf>,
+}
+
+/// Two addresses of one page are the same text here.
+fn normalized(url: &str) -> String {
+    let lowered = match url.split_once("://") {
+        Some((scheme, rest)) => {
+            let at = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+            let (host, path) = rest.split_at(at);
+            format!(
+                "{}://{}{path}",
+                scheme.to_ascii_lowercase(),
+                host.to_ascii_lowercase()
+            )
+        }
+        None => url.to_owned(),
+    };
+    lowered
+        .strip_suffix('/')
+        .map_or_else(|| lowered.clone(), str::to_owned)
+}
+
+/// Whether a page is one to remember: not an empty one, nor what only the browser itself can show again.
+fn remembered(url: &str) -> bool {
+    let passing = ["about:", "data:", "blob:", "devtools:", "chrome:"];
+    !url.is_empty()
+        && !passing.iter().any(|scheme| url.starts_with(scheme))
+        && !url.contains("/devtools/devtools_app.html?")
+}
+
+impl History {
+    /// What is kept in `file`, which need not be there.
+    pub fn read(file: Option<PathBuf>) -> Self {
+        let mut visits: Vec<Visit> = file
+            .as_deref()
+            .and_then(|file| fs::read(file).ok())
+            .and_then(|read| serde_json::from_slice(&read).ok())
+            .unwrap_or_default();
+        visits.sort_by_key(|visit| std::cmp::Reverse(visit.last_visited_at));
+        visits.truncate(KEPT);
+        Self { visits, file }
+    }
+
+    fn write(&self) -> Result<(), String> {
+        let Some(file) = &self.file else {
+            return Ok(());
+        };
+        let said = |error: std::io::Error| format!("{}: {error}", file.display());
+        fs::create_dir_all(file.parent().unwrap_or_else(|| Path::new("."))).map_err(said)?;
+        let written = serde_json::to_vec(&self.visits).map_err(|error| error.to_string())?;
+        // Never half a file: what was there stays until the new one is whole.
+        let beside = file.with_extension("new");
+        fs::write(&beside, written).map_err(said)?;
+        fs::rename(&beside, file).map_err(said)
+    }
+
+    /// The page at `url` was gone to at `now`.
+    pub fn visit(&mut self, url: &str, title: &str, now: i64) -> Result<(), String> {
+        if !remembered(url) {
+            return Ok(());
+        }
+        let same = normalized(url);
+        let at = self.visits.iter().position(|v| normalized(&v.url) == same);
+        let mut visit = at.map_or_else(
+            || Visit {
+                url: url.to_owned(),
+                title: String::new(),
+                last_visited_at: now,
+                count: 0,
+            },
+            |at| self.visits.remove(at),
+        );
+        title.clone_into(&mut visit.title);
+        visit.last_visited_at = now;
+        visit.count = visit.count.saturating_add(1);
+        self.visits.insert(0, visit);
+        self.visits.truncate(KEPT);
+        self.write()
+    }
+
+    /// A page that was visited says its title, as it does after it has loaded.
+    pub fn retitle(&mut self, url: &str, title: &str) -> Result<(), String> {
+        let same = normalized(url);
+        let visit = self.visits.iter_mut().find(|v| normalized(&v.url) == same);
+        match visit {
+            Some(visit) if visit.title != title => {
+                title.clone_into(&mut visit.title);
+                self.write()
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub fn remove(&mut self, url: &str) -> Result<(), String> {
+        let same = normalized(url);
+        self.visits.retain(|v| normalized(&v.url) != same);
+        self.write()
+    }
+
+    pub fn clear(&mut self, since: Since) -> Result<(), String> {
+        match since {
+            Since::All => self.visits.clear(),
+            Since::Moment(moment) => self.visits.retain(|v| v.last_visited_at < moment),
+        }
+        self.write()
+    }
+
+    /// The pages that have every word of `sought` in their title or address, the last one first.
+    pub fn rows(&self, sought: &str) -> Vec<&Visit> {
+        let sought = sought.to_lowercase();
+        let words: Vec<&str> = sought.split_whitespace().collect();
+        self.visits
+            .iter()
+            .filter(|visit| {
+                let text = format!("{}\n{}", visit.title, visit.url).to_lowercase();
+                words.iter().all(|word| text.contains(word))
+            })
+            .collect()
+    }
+
+    /// The visits that fit what is typed, the best first. How well one fits comes before how often and how lately
+    /// it was visited.
+    fn matches(&self, typed: &str, now: i64) -> Vec<&Visit> {
+        let sought = typed.to_lowercase();
+        let with_www = sought.starts_with("www.");
+        let mut found: Vec<(u8, i64, &Visit)> = self
+            .visits
+            .iter()
+            .filter_map(|visit| {
+                let url = visit.url.to_lowercase();
+                let host = url
+                    .split_once("://")
+                    .and_then(|(_, rest)| rest.split(['/', '?', '#']).next())
+                    .unwrap_or_default();
+                // With `www.` typed the host is taken as it is, else without it.
+                let host = if with_www {
+                    host
+                } else {
+                    host.strip_prefix("www.").unwrap_or(host)
+                };
+                let tier = if (!host.is_empty() && host.starts_with(&sought))
+                    || url.starts_with(&sought)
+                {
+                    0
+                } else if host.contains(&sought) {
+                    1
+                } else if visit.title.to_lowercase().contains(&sought) {
+                    2
+                } else if url.contains(&sought) {
+                    3
+                } else {
+                    return None;
+                };
+                Some((tier, score(visit, now), visit))
+            })
+            .collect();
+        found.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then(b.1.cmp(&a.1))
+                .then(b.2.last_visited_at.cmp(&a.2.last_visited_at))
+                .then(a.2.url.cmp(&b.2.url))
+        });
+        found.into_iter().map(|(_, _, visit)| visit).collect()
+    }
+
+    /// The rows under an address bar that holds `value`. The first is what Enter does with it.
+    pub fn suggestions(&self, value: &str, now: i64) -> Vec<Suggestion> {
+        let visited = |visit: &Visit| Suggestion {
+            url: visit.url.clone(),
+            title: if visit.title.is_empty() {
+                visit.url.clone()
+            } else {
+                visit.title.clone()
+            },
+            subtitle: visit.url.clone(),
+            visited: true,
+        };
+        let typed = value.trim();
+        if typed.is_empty() || typed == "about:blank" || typed.starts_with("data:") {
+            return self.visits.iter().take(SUGGESTED).map(visited).collect();
+        }
+        let url = address(typed);
+        let same = normalized(&url);
+        let mut found = self.matches(typed, now);
+        let at = found.iter().position(|v| normalized(&v.url) == same);
+        let mut first = at.map_or_else(
+            || Suggestion {
+                url,
+                title: String::new(),
+                subtitle: String::new(),
+                visited: false,
+            },
+            |at| visited(found.remove(at)),
+        );
+        typed.clone_into(&mut first.title);
+        first.subtitle = String::new();
+        std::iter::once(first)
+            .chain(found.into_iter().take(SUGGESTED - 1).map(visited))
+            .collect()
+    }
+}
+
+/// How often and how lately, in thousandths so that hours count in parts.
+fn score(visit: &Visit, now: i64) -> i64 {
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 24 * HOUR;
+    let often = i64::from(visit.count.min(50));
+    let age = (now - visit.last_visited_at).clamp(0, DAY);
+    often * 1000 + (DAY - age) * 1000 / HOUR
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOUR: i64 = 3_600_000;
+
+    fn history(visits: &[(&str, &str, i64)]) -> History {
+        let mut history = History::default();
+        for &(url, title, at) in visits {
+            history.visit(url, title, at).expect("kept");
+        }
+        history
+    }
+
+    fn urls(rows: &[Suggestion]) -> Vec<&str> {
+        rows.iter().map(|row| row.url.as_str()).collect()
+    }
+
+    #[test]
+    fn a_page_is_kept_once_and_empty_ones_are_not() {
+        let history = history(&[
+            ("http://A.test/x/", "one", 1),
+            ("about:blank", "", 2),
+            ("data:text/html,x", "", 3),
+            ("http://b.test", "two", 4),
+            ("HTTP://a.test/x", "three", 5),
+        ]);
+        let rows = history.rows("");
+        assert_eq!(rows.len(), 2);
+        assert_eq!((rows[0].title.as_str(), rows[0].count), ("three", 2));
+        assert_eq!(rows[1].url, "http://b.test");
+    }
+
+    #[test]
+    fn the_host_that_was_meant_comes_before_one_that_only_holds_the_text() {
+        let history = history(&[
+            ("https://www.docs.test/a", "Guide", HOUR),
+            ("https://other.test/docs", "Else", 2 * HOUR),
+            ("https://mydocs.test/", "Mine", 3 * HOUR),
+            ("https://title.test/", "The docs", 4 * HOUR),
+        ]);
+        let rows = history.suggestions("docs", 5 * HOUR);
+        assert_eq!(
+            urls(&rows),
+            [
+                "https://docs",
+                "https://www.docs.test/a",
+                "https://mydocs.test/",
+                "https://title.test/",
+                "https://other.test/docs",
+            ]
+        );
+        assert!(!rows[0].visited && rows[1].visited);
+    }
+
+    #[test]
+    fn what_is_typed_is_the_first_row_and_nothing_typed_lists_the_last_ones() {
+        let visits: Vec<(String, i64)> = (0..12)
+            .map(|n| (format!("http://localhost:{}/", 8000 + n), n * HOUR))
+            .collect();
+        let mut history = History::default();
+        for (url, at) in &visits {
+            history.visit(url, "", *at).expect("kept");
+        }
+        let recent = history.suggestions(" ", 12 * HOUR);
+        assert_eq!(recent.len(), SUGGESTED);
+        assert_eq!(recent[0].url, "http://localhost:8011/");
+        let typed = history.suggestions("localhost:8003", 12 * HOUR);
+        assert_eq!(urls(&typed), ["http://localhost:8003/"]);
+        assert_eq!(typed[0].title, "localhost:8003");
+        assert_eq!(history.suggestions("localhost", 12 * HOUR).len(), SUGGESTED);
+    }
+
+    #[test]
+    fn visits_are_kept_in_their_file_until_removed_or_cleared() {
+        let directory =
+            std::env::temp_dir().join(format!("orcxide-history-{}", std::process::id()));
+        let file = directory.join("history.json");
+        let mut history = History::read(Some(file.clone()));
+        history.visit("http://a.test", "a", 10).expect("kept");
+        history.visit("http://b.test", "b", 20).expect("kept");
+        history.visit("http://c.test", "c", 30).expect("kept");
+        history.retitle("http://a.test", "A").expect("kept");
+        history.remove("http://b.test/").expect("removed");
+        let read = History::read(Some(file.clone()));
+        let titles: Vec<&str> = read.rows("").iter().map(|v| v.title.as_str()).collect();
+        assert_eq!(titles, ["c", "A"]);
+        assert_eq!(read.rows("A.TEST a").len(), 1);
+        let mut read = read;
+        read.clear(Since::Moment(30)).expect("cleared");
+        assert_eq!(History::read(Some(file.clone())).rows("").len(), 1);
+        read.clear(Since::All).expect("cleared");
+        assert_eq!(History::read(Some(file)).rows("").len(), 0);
+        fs::remove_dir_all(&directory).expect("remove");
+    }
+}

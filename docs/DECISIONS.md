@@ -1940,3 +1940,11 @@ command.
   in `orcxide-zoom.json` of the profile. Orca's default zoom in its settings is not there.
 - The keys are those of the context `Browser` in the shortcuts, so that they can be changed and do not meet those of
   the terminal. The menu of the toolbar (`…`) holds what Orca's browser menu holds of what there is.
+
+## History of the browser view (#498)
+
+- The visited pages are kept in `browser-history.json` beside `projects.json`: 1 000 at most, the last one first. A
+  visit is counted when the view finds a tab at another address than before, so what a page does while nothing is asked
+  of it, and what `orcxide browser` does while the view is closed, are not seen.
+- The suggestions are ranked as in Orca. Orca's completion of the host inside the bar, its search rows, the previewed
+  documents, "Switch to tab", favicons and the Undo of "Clear history" are not there.

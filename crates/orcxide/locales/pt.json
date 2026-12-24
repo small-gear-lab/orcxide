@@ -2149,5 +2149,12 @@
   "Find on page": "Localizar na página",
   "Zoom {}%": "Zoom {}%",
   "Reset zoom": "Redefinir zoom",
-  "Find in Browser": "Localizar no navegador"
+  "Find in Browser": "Localizar no navegador",
+  "Search history": "Pesquisar histórico",
+  "Show more ({} remaining)": "Mostrar mais (a exibir: {})",
+  "Pages you visit will show up here": "As páginas visitadas aparecerão aqui",
+  "No pages match your search": "Nenhuma página corresponde à sua pesquisa",
+  "Clear history from": "Limpar histórico a partir de",
+  "Last hour": "Última hora",
+  "Show Browser History": "Mostrar histórico do navegador"
 }
