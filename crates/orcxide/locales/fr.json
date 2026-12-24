@@ -1791,5 +1791,13 @@
   "Amend the last commit?": "Amender le dernier commit ?",
   "Force Push": "Forcer le push",
   "Commit & Push": "Valider et pousser",
-  "Commit & Sync": "Valider et synchroniser"
+  "Commit & Sync": "Valider et synchroniser",
+  "files to include": "fichiers à inclure",
+  "files to exclude": "fichiers à exclure",
+  "Match Case": "Respecter la casse",
+  "Match Whole Word": "Mot entier uniquement",
+  "Use Regular Expression": "Utiliser une expression régulière",
+  "Toggle search details": "Afficher ou masquer les détails de recherche",
+  "Results: {} · Files: {}": "Résultats : {} · Fichiers : {}",
+  "Only the first {} are shown": "Seuls les {} premiers sont affichés"
 }

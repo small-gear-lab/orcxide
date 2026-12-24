@@ -1507,3 +1507,12 @@ be read, so nothing was made up.
 - Amend now asks too, naming the commit it replaces.
 - The actions are buttons beside the ones there were, shown where they can do something, not a menu on the commit
   button as in Orca.
+
+## Options of the project search (#438)
+
+- `git grep` does the searching, as in the fallback of Orca; no ripgrep is bundled. Expressions are Perl's where git
+  has them, else the extended ones. The match is marked with our own expression; where the two differ, the line is
+  shown unmarked.
+- `{a,b}` in a pattern to include or exclude is spread out, as git does not read it.
+- The search stays in the middle of the window, not in the right sidebar as in Orca. It runs when the typing rests
+  for 300 ms, or at Return, and a match is opened with the cursor where it starts.

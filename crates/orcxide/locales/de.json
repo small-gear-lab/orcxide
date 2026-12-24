@@ -1791,5 +1791,13 @@
   "Already on the remote, to be overwritten there by the next push: {}": "Bereits auf dem Remote und beim nächsten Push dort überschrieben: {}",
   "Commits that will be replaced: {}": "Commits, die ersetzt werden: {}",
   "It is on the remote already: pushing will then overwrite it there.": "Er ist bereits auf dem Remote: Ein Push überschreibt ihn dann dort.",
-  "Amend the last commit?": "Den letzten Commit ändern?"
+  "Amend the last commit?": "Den letzten Commit ändern?",
+  "files to include": "einzuschließende Dateien",
+  "files to exclude": "auszuschließende Dateien",
+  "Match Case": "Groß-/Kleinschreibung beachten",
+  "Match Whole Word": "Nur ganze Wörter suchen",
+  "Use Regular Expression": "Regulären Ausdruck verwenden",
+  "Toggle search details": "Suchdetails ein-/ausblenden",
+  "Results: {} · Files: {}": "Treffer: {} · Dateien: {}",
+  "Only the first {} are shown": "Nur die ersten {} werden angezeigt"
 }

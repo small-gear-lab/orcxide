@@ -1791,5 +1791,13 @@
   "Already on the remote, to be overwritten there by the next push: {}": "已在远程、下次推送会覆盖的提交数：{}",
   "Commits that will be replaced: {}": "将被替换的提交：{}",
   "It is on the remote already: pushing will then overwrite it there.": "它已在远程：之后推送会覆盖远程上的它。",
-  "Amend the last commit?": "修改最后一次提交？"
+  "Amend the last commit?": "修改最后一次提交？",
+  "files to include": "要包含的文件",
+  "files to exclude": "要排除的文件",
+  "Match Case": "区分大小写",
+  "Match Whole Word": "匹配整个单词",
+  "Use Regular Expression": "使用正则表达式",
+  "Toggle search details": "切换搜索详细信息",
+  "Results: {} · Files: {}": "结果：{} · 文件：{}",
+  "Only the first {} are shown": "仅显示前 {} 条"
 }

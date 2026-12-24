@@ -1791,5 +1791,13 @@
   "Already on the remote, to be overwritten there by the next push: {}": "Уже на сервере и будут перезаписаны там при следующей отправке: {}",
   "Commits that will be replaced: {}": "Будут заменены коммиты: {}",
   "It is on the remote already: pushing will then overwrite it there.": "Он уже на сервере: при отправке он будет там перезаписан.",
-  "Amend the last commit?": "Изменить последний коммит?"
+  "Amend the last commit?": "Изменить последний коммит?",
+  "files to include": "включаемые файлы",
+  "files to exclude": "исключаемые файлы",
+  "Match Case": "Учитывать регистр",
+  "Match Whole Word": "Слово целиком",
+  "Use Regular Expression": "Регулярное выражение",
+  "Toggle search details": "Показать или скрыть параметры поиска",
+  "Results: {} · Files: {}": "Результаты: {} · Файлы: {}",
+  "Only the first {} are shown": "Показаны только первые {}"
 }

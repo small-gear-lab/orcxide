@@ -1791,5 +1791,13 @@
   "Commits that will be replaced: {}": "Değiştirilecek commit'ler: {}",
   "It is on the remote already: pushing will then overwrite it there.": "Zaten uzakta: gönderince oradakinin üzerine yazılacak.",
   "Amend the last commit?": "Son commit değiştirilsin mi?",
-  "Force Push": "Zorla Gönder"
+  "Force Push": "Zorla Gönder",
+  "files to include": "dahil edilecek dosyalar",
+  "files to exclude": "hariç tutulacak dosyalar",
+  "Match Case": "Büyük/Küçük Harf Eşleştir",
+  "Match Whole Word": "Tam Kelime Eşleştir",
+  "Use Regular Expression": "Düzenli İfade Kullan",
+  "Toggle search details": "Arama ayrıntılarını aç/kapat",
+  "Results: {} · Files: {}": "Sonuç: {} · Dosya: {}",
+  "Only the first {} are shown": "Yalnızca ilk {} tanesi gösteriliyor"
 }

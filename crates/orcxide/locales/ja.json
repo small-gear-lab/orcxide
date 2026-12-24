@@ -1790,5 +1790,13 @@
   "Already on the remote, to be overwritten there by the next push: {}": "プッシュ済みで、次のプッシュがリモート側を上書きするコミット数: {}",
   "Commits that will be replaced: {}": "置き換えられるコミット: {}",
   "It is on the remote already: pushing will then overwrite it there.": "このコミットはプッシュ済みです。次のプッシュはリモート側を上書きします。",
-  "Amend the last commit?": "直前のコミットを修正しますか?"
+  "Amend the last commit?": "直前のコミットを修正しますか?",
+  "files to include": "含めるファイル",
+  "files to exclude": "除外するファイル",
+  "Match Case": "大文字と小文字を区別する",
+  "Match Whole Word": "単語全体に一致",
+  "Use Regular Expression": "正規表現を使用する",
+  "Toggle search details": "検索の詳細を切り替え",
+  "Results: {} · Files: {}": "結果: {} · ファイル: {}",
+  "Only the first {} are shown": "最初の {} 件のみ表示"
 }

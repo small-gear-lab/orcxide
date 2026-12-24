@@ -1791,5 +1791,13 @@
   "Commits that will be replaced: {}": "Commits que serão substituídos: {}",
   "It is on the remote already: pushing will then overwrite it there.": "Ele já está no remoto: o push o sobrescreverá lá.",
   "Amend the last commit?": "Emendar o último commit?",
-  "Force Push": "Forçar push"
+  "Force Push": "Forçar push",
+  "files to include": "arquivos a incluir",
+  "files to exclude": "arquivos a excluir",
+  "Match Case": "Diferenciar Maiúsculas/Minúsculas",
+  "Match Whole Word": "Corresponder Palavra Completa",
+  "Use Regular Expression": "Usar Expressão Regular",
+  "Toggle search details": "Mostrar ou ocultar detalhes da busca",
+  "Results: {} · Files: {}": "Resultados: {} · Arquivos: {}",
+  "Only the first {} are shown": "Somente os primeiros {} são mostrados"
 }

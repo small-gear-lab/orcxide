@@ -1791,5 +1791,13 @@
   "Already on the remote, to be overwritten there by the next push: {}": "이미 원격에 있어 다음 푸시에서 덮어쓰는 커밋 수: {}",
   "Commits that will be replaced: {}": "대체되는 커밋: {}",
   "It is on the remote already: pushing will then overwrite it there.": "이미 원격에 있습니다. 푸시하면 원격의 커밋을 덮어씁니다.",
-  "Amend the last commit?": "마지막 커밋을 수정할까요?"
+  "Amend the last commit?": "마지막 커밋을 수정할까요?",
+  "files to include": "포함할 파일",
+  "files to exclude": "제외할 파일",
+  "Match Case": "대소문자 구분",
+  "Match Whole Word": "전체 단어 일치",
+  "Use Regular Expression": "정규식 사용",
+  "Toggle search details": "검색 세부 정보 전환",
+  "Results: {} · Files: {}": "결과: {} · 파일: {}",
+  "Only the first {} are shown": "처음 {}개만 표시"
 }

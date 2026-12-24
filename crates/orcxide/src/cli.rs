@@ -24,7 +24,7 @@ pub use orchestration::workers_of;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{NewWorktree, Places, Projects, Removal, Status, running, search};
+use orcxide_core::{NewWorktree, Places, Projects, Query, Removal, Status, running, search};
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::json;
 
@@ -363,7 +363,11 @@ fn found(here: &Path, words: &[String], as_json: bool, out: &mut impl Write) -> 
     let [query] = words else {
         return Err(usage());
     };
-    let hits = search(here, query).map_err(|error| error.to_string())?;
+    let query = Query {
+        text: query.clone(),
+        ..Query::default()
+    };
+    let hits = search(here, &query).map_err(|error| error.to_string())?;
     if as_json {
         let list: Vec<_> = hits
             .iter()

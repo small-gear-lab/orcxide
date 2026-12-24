@@ -2012,7 +2012,8 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     });
     cx.run_until_parked();
     let at = cx.read_entity(&view, Workbench::cursor_in_file);
-    assert_eq!(at, Some((root.join("a"), 2, 1)));
+    // The cursor is where the match starts.
+    assert_eq!(at, Some((root.join("a"), 2, 5)));
     // The same file is found in the tree and opened from there.
     cx.simulate_keystrokes("ctrl-shift-e");
     cx.run_until_parked();
@@ -2040,7 +2041,7 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let written = std::fs::read_to_string(&file).expect("read");
-    assert_eq!(written, "first\nnew the needle\nformatted\n");
+    assert_eq!(written, "first\nthe new needle\nformatted\n");
     // What someone else wrote in the meantime is not overwritten.
     std::fs::write(&file, "theirs\n").expect("write");
     cx.simulate_input("mine ");
@@ -6997,5 +6998,37 @@ fn what_overwrites_commits_is_asked_about_with_them_named(cx: &mut TestAppContex
     press("force-push", cx);
     press("force-push-yes", cx);
     assert_eq!(remote(), mine);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_search_follows_its_options_as_they_are_pressed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-options-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    std::fs::write(root.join("a"), "Needle needles\nneedle\n").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-s");
+    cx.run_until_parked();
+    cx.simulate_input("needle");
+    // It is searched for once the typing rests.
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    let lines = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let hits = &workbench.search.as_ref().expect("search").hits;
+            hits.iter().map(|h| (h.line, h.column)).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(lines(cx), [(1, 1), (2, 1)]);
+    press("match-case", cx);
+    assert_eq!(lines(cx), [(1, 8), (2, 1)]);
+    press("match-word", cx);
+    assert_eq!(lines(cx), [(2, 1)]);
     let _ = std::fs::remove_dir_all(&root);
 }
