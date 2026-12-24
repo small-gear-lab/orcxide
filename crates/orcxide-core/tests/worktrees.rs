@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, create,
-    list, loss, remove,
+    Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, branches,
+    create, list, loss, remove,
 };
 
 struct Scratch(PathBuf);
@@ -409,4 +409,85 @@ fn what_a_removal_would_throw_away_is_said() {
     };
     remove(&repository, &made.path, how).expect("remove");
     assert!(!made.path.exists());
+}
+
+/// The output of `git`, without the end of the line.
+fn said(directory: &Path, arguments: &[&str]) -> String {
+    let output = Command::new("git")
+        .args(arguments)
+        .current_dir(directory)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .output()
+        .expect("git");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+#[test]
+fn a_branch_of_a_remote_is_listed_checked_out_and_followed() {
+    let scratch = Scratch::new("remote");
+    let repository = scratch.repository();
+    git(&scratch.0, &["clone", "-q", "repo", "copy"]);
+    git(&repository, &["switch", "-q", "-c", "feature/login"]);
+    commit(&repository, "login");
+    git(&repository, &["switch", "-q", "main"]);
+    let copy = scratch.0.join("copy");
+    git(&copy, &["fetch", "-q"]);
+
+    let found = branches(&copy).expect("branches");
+    let of = |name: &str| found.iter().find(|b| b.name == name);
+    assert!(of("main").is_some_and(|b| b.checked_out && b.of_remote.is_none()));
+    let remote = of("origin/feature/login").expect("listed");
+    assert_eq!(remote.of_remote.as_deref(), Some("feature/login"));
+    assert!(of("origin/HEAD").is_none() && of("origin").is_none());
+
+    let wanted = NewWorktree {
+        name: "feature/login".to_owned(),
+        branch: Some("feature/login".to_owned()),
+        start: Some("origin/feature/login".to_owned()),
+        ..NewWorktree::default()
+    };
+    let made = create(&copy, &wanted, &scratch.root()).expect("create");
+    assert_eq!(made.branch.as_deref(), Some("feature/login"));
+    assert_eq!(made.path, scratch.root().join("copy/feature-login"));
+    assert!(made.path.join("login").exists());
+    assert_eq!(
+        said(&made.path, &["rev-parse", "--abbrev-ref", "@{upstream}"]),
+        "origin/feature/login"
+    );
+    // A new branch from the base of another name follows nothing.
+    let wanted = NewWorktree {
+        start: Some("origin/feature/login".to_owned()),
+        ..named("other")
+    };
+    let made = create(&copy, &wanted, &scratch.root()).expect("create");
+    assert!(made.path.join("login").exists());
+    assert_eq!(
+        said(&made.path, &["config", "--get", "branch.other.merge"]),
+        ""
+    );
+}
+
+#[test]
+fn a_branch_or_a_start_that_would_be_an_option_is_refused() {
+    let scratch = Scratch::new("options");
+    let repository = scratch.repository();
+    for (branch, start) in [
+        (Some("-f"), None),
+        (Some("--orphan"), None),
+        (Some("@{-1}"), None),
+        (None, Some("--orphan")),
+    ] {
+        let wanted = NewWorktree {
+            branch: branch.map(ToOwned::to_owned),
+            start: start.map(ToOwned::to_owned),
+            ..named("work")
+        };
+        assert!(
+            create(&repository, &wanted, &scratch.root()).is_err(),
+            "{wanted:?}"
+        );
+    }
+    assert_eq!(list(&repository).expect("list").len(), 1);
 }

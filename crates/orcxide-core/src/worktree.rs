@@ -79,6 +79,59 @@ pub fn base_ref(repository: &Path) -> Result<String, Error> {
     Ok(found.trim().to_owned())
 }
 
+/// A branch that work can start from or go on in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Branch {
+    /// As `git` takes it: `fix`, or `origin/fix` for one of a remote.
+    pub name: String,
+    /// For one of a remote, the name without the remote.
+    pub of_remote: Option<String>,
+    /// A worktree holds it, so that no other can check it out.
+    pub checked_out: bool,
+}
+
+/// The local and the remote-tracking branches, the last committed to first.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn branches(repository: &Path) -> Result<Vec<Branch>, Error> {
+    let output = git::run(
+        repository,
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            // A name of a ref holds no tab.
+            "--format=%(refname)%09%(symref)%09%(refname:lstrip=3)%09%(worktreepath)",
+            "refs/heads",
+            "refs/remotes",
+        ],
+    )?;
+    let branches = output.lines().filter_map(|line| {
+        let mut fields = line.splitn(4, '\t');
+        let (full, symref, short, worktree) = (
+            fields.next()?,
+            fields.next()?,
+            fields.next()?,
+            fields.next()?,
+        );
+        // `origin/HEAD` only names another one.
+        if !symref.is_empty() {
+            return None;
+        }
+        let (name, of_remote) = match full.strip_prefix("refs/heads/") {
+            Some(name) => (name, None),
+            None => (full.strip_prefix("refs/remotes/")?, Some(short.to_owned())),
+        };
+        Some(Branch {
+            name: name.to_owned(),
+            of_remote,
+            checked_out: !worktree.is_empty(),
+        })
+    });
+    Ok(branches.collect())
+}
+
 /// A worktree to make.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewWorktree {
@@ -94,7 +147,8 @@ pub struct NewWorktree {
 }
 
 /// The name of the work as it can be part of a branch and a directory.
-fn slug(name: &str) -> String {
+#[must_use]
+pub fn slug(name: &str) -> String {
     let mut slug = String::new();
     for character in name.trim().chars() {
         if character.is_alphanumeric() || matches!(character, '_' | '.') {
@@ -110,8 +164,10 @@ fn slug(name: &str) -> String {
     slug.trim_matches(['-', '.']).to_owned()
 }
 
-/// Make a worktree under `root`, in a directory named after the repository and the work. A branch that exists is
-/// checked out as it is.
+/// Make a worktree under `root`, in a directory named after the repository and the work.
+///
+/// A branch that exists is checked out as it is. A new branch that starts from the branch of a remote of the same name
+/// follows it.
 ///
 /// # Errors
 ///
@@ -125,6 +181,10 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
         .branch
         .clone()
         .unwrap_or_else(|| directory_name.clone());
+    // It is an argument of commands below, and `@{-1}` would stand for another branch.
+    if branch.starts_with('-') || branch.contains("@{") {
+        return Err(Error::Invalid(format!("{branch:?} is not a branch")));
+    }
     git::run(repository, &["check-ref-format", "--branch", &branch])?;
 
     let repository_name = repository.file_name().unwrap_or_default();
@@ -167,8 +227,12 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
         if let Some(("origin", name)) = start.split_once('/') {
             let _ = git::run(repository, &["fetch", "--quiet", "origin", "--", name]);
         }
+        let tracked = format!("refs/remotes/{start}");
+        let follows = start.ends_with(&format!("/{branch}"))
+            && git::run(repository, &["show-ref", "--verify", "--quiet", &tracked]).is_ok();
+        let track = if follows { "--track" } else { "--no-track" };
         let add = [
-            &["worktree", "add", "--no-track", "-b", &branch],
+            &["worktree", "add", track, "-b", &branch],
             checkout,
             &["--", path_text, &start],
         ]
