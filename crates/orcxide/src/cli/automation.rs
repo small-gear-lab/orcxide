@@ -298,6 +298,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         match option {
             "--reuse" => automation.reuse = true,
             "--anyone" => automation.anyone = true,
+            "--disabled" => automation.paused = true,
             _ => {
                 let value = (*words.next().ok_or_else(usage)?).to_owned();
                 match option {

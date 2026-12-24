@@ -338,11 +338,27 @@ impl Workbench {
         Textarea::new(&work.prompt)
     }
 
+    /// Type `draft` into the chat that is shown once it takes input, and leave it for the user to send.
+    pub(super) fn draft_when_ready(&self, draft: String, window: &Window, cx: &Context<Self>) {
+        self.enter_when_ready(draft, String::new(), false, window, cx);
+    }
+
     /// Enter a prompt into the agent of the tab just opened, once it takes input and has stopped drawing.
     pub(super) fn paste_when_ready(
         &self,
         prompt: String,
         agent: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.enter_when_ready(prompt, agent, true, window, cx);
+    }
+
+    fn enter_when_ready(
+        &self,
+        prompt: String,
+        agent: String,
+        send: bool,
         window: &Window,
         cx: &Context<Self>,
     ) {
@@ -368,6 +384,9 @@ impl Workbench {
                     continue;
                 }
                 let _ = view.update(cx, |view, _| view.enter_text(&prompt));
+                if !send {
+                    return;
+                }
                 // Some do not take a return that arrives with the paste.
                 cx.background_executor().timer(LOOK).await;
                 let _ = view.update(cx, |view, _| view.send_key(b"\r"));

@@ -1430,3 +1430,18 @@ translated with Orca's translations; what goes into the bot stays English.
 
 Missing: the pictures of the templates (mascots), Orca's link "From a link" (a copy is a file here, taken from the
 dialog of a new bot), and the templates in the jump palette.
+
+## Bots: taking one over from another app (#331)
+
+As in Orca, "Import from another app…" in the + of the section lists the bots that OpenClaw, Hermes and OpenBot keep on
+this computer (by folder names and the name line of an `IDENTITY.md`; no configuration or database is opened), or takes
+an export that the old bot made after a message that the dialog copies. Nothing is copied by orcxide: the new bot's
+first chat reads Orca's guide, written to `import/bot-import.md` of its home, reads the old files with
+`orcxide bot import read` (key and login files are refused, lines that look like secrets left out), shows a plan, and
+after a yes writes its soul, memory, skills, automations (added with `--disabled`) and tools. The folder of the old bot
+is only read. A bot that was already brought over is offered "Update", which types the request into its chat and leaves
+sending it to the owner.
+
+Orca shows the plan and the summary as cards in its chat; a chat is a terminal here, so the two commands print the
+lines and the bot repeats them. Orca saves what the old bot wrote back as it is; orcxide leaves out the lines that look
+like secrets. Missing: the nudge before the first bot, and connecting the old bot's channels (there are no connectors).

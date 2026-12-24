@@ -63,6 +63,10 @@ pub(super) struct Roster {
     pub(super) skills_off: Vec<&'static str>,
     /// The list of templates, while it is open.
     pub(super) browser: Option<super::bot_templates::Browser>,
+    /// The home under which other apps keep their bots; `None` under test.
+    pub(super) apps_home: Option<std::path::PathBuf>,
+    /// What the dialog of an import has chosen.
+    pub(super) import: Option<super::bot_import::ImportAsk>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
     /// The items of all bots, the last changed first.
@@ -102,6 +106,8 @@ impl Default for Roster {
             template: None,
             skills_off: Vec::new(),
             browser: None,
+            apps_home: std::env::home_dir().filter(|_| !cfg!(test)),
+            import: None,
             permissions: None,
             items: Vec::new(),
             layout: orcxide_core::FolderLayout::default(),

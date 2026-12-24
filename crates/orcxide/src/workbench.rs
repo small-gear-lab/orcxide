@@ -47,6 +47,7 @@ mod bot_extras;
 mod bot_folders;
 mod bot_github;
 mod bot_groups;
+mod bot_import;
 mod bot_items;
 mod bot_memory;
 mod bot_page;

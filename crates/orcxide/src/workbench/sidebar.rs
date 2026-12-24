@@ -31,6 +31,8 @@ pub(super) enum Question {
     Repository,
     Worktree(PathBuf),
     Bot,
+    /// A bot that takes one over from another app.
+    Import,
     /// The new name of the bot of this folder.
     RenameBot(String),
     /// The name of the chat of the shown bot with this id.
@@ -515,6 +517,7 @@ impl Workbench {
                 | Question::RenameChat(_)
                 | Question::Folder(_)
                 | Question::Group(_)
+                | Question::Import
         ) {
             // After what the field still tells of the key: a change of its text would take the error away.
             let (name, question) = (answer.to_owned(), field.question.clone());
@@ -525,6 +528,7 @@ impl Workbench {
                 }
                 Question::Folder(ask) => this.answer_folder(&ask, &name, window, cx),
                 Question::Group(id) => this.answer_group(id, &name, window, cx),
+                Question::Import => this.create_import(&name, window, cx),
                 _ => this.create_bot(&name, window, cx),
             });
             return;
@@ -534,7 +538,8 @@ impl Workbench {
             | Question::RenameBot(_)
             | Question::RenameChat(_)
             | Question::Folder(_)
-            | Question::Group(_) => {
+            | Question::Group(_)
+            | Question::Import => {
                 return;
             }
             Question::Repository if answer.is_empty() => return,

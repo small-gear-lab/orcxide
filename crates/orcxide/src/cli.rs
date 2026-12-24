@@ -111,7 +111,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide mcp list                 MCP servers of orcxide, of the agents and of the repository here
   orcxide mcp import NAME          print one of an agent as configuration of orcxide
   orcxide automation add NAME --schedule \"M H D M W\" --prompt TEXT
-          [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse]
+          [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse] [--disabled]
   orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
   orcxide automation add NAME --on webhook --prompt TEXT   prints how to call it
   orcxide automation list|remove NAME|run NAME|runs NAME|pause NAME|resume NAME
@@ -143,6 +143,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot item list|show ID|comment ID --text TEXT|done ID|cancel ID --reason TEXT|link ID REF
   orcxide bot share NAME --out FILE [--memory] [--note TEXT] [--force]    a copy to give away
   orcxide bot import FILE [--agent ID]     a bot from a copy; its automations are off
+  orcxide bot import sources|read PATH|plan --file F|done --file F
+                                   for a bot that takes one over from OpenClaw, Hermes or OpenBot
   orcxide bot group list|show ID|reply ID --body TEXT      the group chats of bots
   orcxide bot github show|on|off NAME, watch|unwatch NAME OWNER/REPO, allow|deny NAME LOGIN, reply ID --body TEXT
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration

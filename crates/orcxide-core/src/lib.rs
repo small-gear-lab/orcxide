@@ -7,6 +7,7 @@ mod bot_folders;
 mod bot_github;
 mod bot_groups;
 mod bot_history;
+mod bot_import;
 mod bot_items;
 mod bot_memory;
 mod bot_mentions;
@@ -68,6 +69,11 @@ pub use bot_groups::{
     group_turn,
 };
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
+pub use bot_import::{
+    EXPORT_PROMPT, FROM_FILE, GUIDE_FILE, ImportApp, ImportCandidate, ImportedFrom, REPLY_MAX,
+    filtered_for_import, import_read_refusal, import_sources, name_from_export, name_from_id,
+    read_for_import, redact_import_text,
+};
 pub use bot_items::{
     Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items,
 };

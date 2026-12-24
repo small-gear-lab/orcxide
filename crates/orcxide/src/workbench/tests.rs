@@ -5602,6 +5602,62 @@ fn the_templates_are_searched_and_one_makes_a_bot_without_the_skill_left_out(
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_bot_is_taken_over_from_another_app_without_changing_its_folder(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-import", cx);
+    let old = root.join("apps/.openclaw/workspace");
+    std::fs::create_dir_all(&old).expect("directory");
+    let identity = "- **Name:** Molty\n";
+    std::fs::write(old.join("IDENTITY.md"), identity).expect("written");
+    let apps = root.join("apps");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.bots.apps_home = Some(apps);
+            workbench.ask_import(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("import-from-export").is_some());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.confirm_field(window, cx));
+    });
+    let said = told(&root, "take over", cx);
+    assert!(said.contains("take over \"Molty\" from OpenClaw"), "{said}");
+    let home = root.join("bots/molty");
+    let guide = std::fs::read_to_string(home.join("import/bot-import.md")).expect("guide");
+    assert!(guide.contains("Read only."));
+    assert_eq!(std::fs::read_dir(&old).expect("there").count(), 1);
+    let kept = std::fs::read_to_string(old.join("IDENTITY.md")).expect("kept");
+    assert_eq!(kept, identity);
+    // A second time it offers to update the bot that came from it.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.ask_import(window, cx));
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("import-update").is_some());
+    // An export is brought over under the name of the folder that the old bot made.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, _| workbench.bots.apps_home = None);
+        view.update(cx, |workbench, cx| workbench.ask_import(window, cx));
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("export-steps").is_some());
+    let export = root.join("sage-export");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.take_export_folder(export, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.confirm_field(window, cx));
+    });
+    let said = told(&root, "from another app", cx);
+    assert!(said.contains("take over \"Sage\""), "{said}");
+    assert!(root.join("bots/sage/import/from.json").is_file());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Drag from the middle of the element of `selector` by `across` pixels.
 fn drag_across(selector: &'static str, across: f32, cx: &mut VisualTestContext) {
     let from = cx.debug_bounds(selector).expect("shown").center();

@@ -149,6 +149,7 @@ impl Workbench {
                 (tr("Add a project"), confirm, None)
             }
             Question::Bot => (tr("New bot"), tr("Create"), None),
+            Question::Import => (tr("Import from another app"), tr("Import"), None),
             Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
             Question::Folder(ask) => {
                 let (title, confirm) = Self::folder_words(ask);
@@ -162,8 +163,9 @@ impl Workbench {
                 repository.file_name().map(Path::new),
             ),
         };
-        let agents = (project.is_some() || matches!(field.question, Question::Bot))
-            .then(|| self.agent_choice(cx));
+        let agents = (project.is_some()
+            || matches!(field.question, Question::Bot | Question::Import))
+        .then(|| self.agent_choice(cx));
         let confirm = if field.waiting {
             Self::project_words(field).1
         } else {
@@ -254,6 +256,7 @@ impl Workbench {
             Question::Folder(FolderAsk::New(_) | FolderAsk::Icon(_)) => Some(self.folder_look(cx)),
             Question::Folder(FolderAsk::Add(id)) => Some(self.folder_members(id, cx)),
             Question::Group(_) => Some(self.group_choice(cx)),
+            Question::Import => self.import_choice(cx),
             _ => None,
         }
     }
@@ -299,7 +302,7 @@ impl Workbench {
         let bot = matches!(
             self.sidebar.field,
             Some(Field {
-                question: Question::Bot,
+                question: Question::Bot | Question::Import,
                 ..
             })
         );

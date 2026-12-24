@@ -459,6 +459,11 @@ impl Workbench {
                     .item(folder)
                     .separator()
                     .item(templates)
+                    .item(entry(
+                        &workbench,
+                        "Import from another app…",
+                        Self::ask_import,
+                    ))
             })
     }
 

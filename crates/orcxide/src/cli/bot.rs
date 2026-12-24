@@ -2,6 +2,7 @@
 
 pub mod github;
 mod group;
+mod import;
 mod item;
 mod share;
 mod tools;
@@ -150,6 +151,15 @@ fn act(
         ["share", name, ref options @ ..] => {
             let bot = find(name)?;
             share::share(&bot, &super::automation::store()?, here, options, out)
+        }
+        [
+            "import",
+            verb @ ("sources" | "read" | "plan" | "done"),
+            ref rest @ ..,
+        ] => {
+            let caller = item::Caller::here(bots, here).bot;
+            let words: Vec<&str> = std::iter::once(verb).chain(rest.iter().copied()).collect();
+            import::run(bots, caller.as_ref(), here, &words, as_json, out)
         }
         ["import", file, ref options @ ..] => {
             let automations = super::automation::store()?;
