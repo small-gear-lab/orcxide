@@ -121,6 +121,9 @@ impl Workbench {
         if let Some(templates) = self.templates_view(cx) {
             return Some(templates);
         }
+        if let Some((title, content)) = self.plugin_question(cx) {
+            return Some(modal(&title, content, cx));
+        }
         if let Some((title, content)) = self.mcp_form_view(cx) {
             return Some(modal(title, content, cx));
         }

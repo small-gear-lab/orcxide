@@ -90,6 +90,7 @@ mod page;
 mod palette;
 mod panel;
 mod past;
+mod plugin_market;
 mod presence;
 mod project_settings;
 mod projects;
@@ -273,6 +274,13 @@ enum Overlay {
     Group,
 }
 
+/// The script that opens a file of a terminal in the editor of the user.
+const EDITOR: &str = if cfg!(test) {
+    r#"echo "at line $2"; cat "$1"; exec sh"#
+} else {
+    r#"exec ${VISUAL:-${EDITOR:-vi}} ${2:++$2} "$1""#
+};
+
 pub struct Workbench {
     side: Option<side::Side>,
     workspaces: Vec<Workspace>,
@@ -333,6 +341,7 @@ pub struct Workbench {
     project_form: Option<project_settings::Form>,
     settings: settings::Settings,
     guide: guide::Guide,
+    plugin_market: plugin_market::PluginMarket,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
     review: review::Review,
@@ -462,6 +471,7 @@ impl Workbench {
             project_form: None,
             settings: settings::Settings::default(),
             guide: guide::Guide::default(),
+            plugin_market: plugin_market::PluginMarket::default(),
             tasks: tasks::Tasks::default(),
             review: review::Review::default(),
             gh_program: crate::github::Gh::program(),
@@ -487,11 +497,7 @@ impl Workbench {
             cleanup_log: None,
             overlay_focus: cx.focus_handle(),
             recent: Vec::new(),
-            editor: if cfg!(test) {
-                r#"echo "at line $2"; cat "$1"; exec sh"#
-            } else {
-                r#"exec ${VISUAL:-${EDITOR:-vi}} ${2:++$2} "$1""#
-            },
+            editor: EDITOR,
             panes: HashMap::new(),
             closed: Vec::new(),
             switching: switching::Switching::default(),

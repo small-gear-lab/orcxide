@@ -62,6 +62,7 @@ pub(super) enum Section {
     Terminal,
     Notifications,
     Shortcuts,
+    Plugins,
     /// "Stats & Usage".
     Usage,
     QuickCommands,
@@ -73,12 +74,13 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
         Self::Notifications,
         Self::Shortcuts,
+        Self::Plugins,
         Self::Usage,
         Self::QuickCommands,
         Self::Projects,
@@ -94,6 +96,7 @@ impl Section {
             Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
             Self::Shortcuts => "Shortcuts",
+            Self::Plugins => "Plugins",
             Self::Usage => "Stats & Usage",
             Self::QuickCommands => "Quick Commands",
             Self::Projects => "Projects",
@@ -108,6 +111,7 @@ impl Section {
         matches!(
             self,
             Self::Shortcuts
+                | Self::Plugins
                 | Self::Usage
                 | Self::QuickCommands
                 | Self::Projects
@@ -123,6 +127,7 @@ impl Section {
             Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
             Self::Shortcuts => IconName::Keyboard,
+            Self::Plugins => IconName::Puzzle,
             Self::Usage => IconName::ChartColumn,
             Self::QuickCommands => IconName::Zap,
             Self::Projects => IconName::Folder,
@@ -661,6 +666,7 @@ impl Workbench {
             self.settings.search = Some((input, typed));
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
+            self.open_plugin_market(window, cx);
             if self.settings.section == Section::Usage {
                 self.refresh_stats(cx);
             }
@@ -1036,6 +1042,7 @@ impl Workbench {
             Section::QuickCommands => self.quick_card(sought, cx),
             Section::Projects => self.project_cards(sought, cx),
             Section::McpServers => self.mcp_card(sought, cx),
+            Section::Plugins => self.plugin_cards(sought, cx),
             Section::Accounts => self.account_cards(sought, cx),
             _ => {
                 let priority = self.priority_row(files, config, sought, cx);

@@ -13,7 +13,7 @@ use orcxide_terminal::{Running, SpawnOptions};
 use super::design::Grabbed;
 use super::new_project::Kind;
 use super::review;
-use super::settings::SettingsFiles;
+use super::settings::{Section, SettingsFiles};
 use super::write::Field;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
@@ -7508,5 +7508,45 @@ fn the_explorer_hides_narrows_and_folds_what_it_lists(cx: &mut TestAppContext) {
         hits.iter().map(|h| h.path.clone()).collect::<Vec<_>>()
     });
     assert_eq!(found, ["src/main.rs"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_plugin_of_a_catalog_is_installed_after_a_yes(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-catalog-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let source = crate::marketplace::tests::catalog(&root);
+    let market = crate::marketplace::Market::new(root.join("config"));
+    market.refresh(&source).expect("add");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(SettingsFiles {
+                user: root.join("config/config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.open_settings_at(Section::Plugins, window, cx);
+        });
+    });
+    let click = |cx: &mut VisualTestContext, what: &'static str| {
+        cx.run_until_parked();
+        let found = cx.debug_bounds(what).expect(what);
+        cx.simulate_click(found.center(), gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+    };
+    let installed = market.plugins().join("t.say");
+    // No is no.
+    click(cx, "plugin-install-t.say");
+    click(cx, "plugin-cancel");
+    assert!(!installed.exists());
+    click(cx, "plugin-install-t.say");
+    assert!(!installed.exists());
+    click(cx, "plugin-confirm");
+    assert!(installed.join("plugin.toml").exists());
+    // Removing asks first.
+    click(cx, "plugin-remove-t.say");
+    assert!(installed.exists());
+    click(cx, "plugin-confirm");
+    assert!(!installed.exists());
     let _ = std::fs::remove_dir_all(&root);
 }

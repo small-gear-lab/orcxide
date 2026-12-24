@@ -20,6 +20,7 @@ mod launch;
 mod launcher_badge;
 mod layout;
 mod look;
+mod marketplace;
 mod mcp;
 mod opencode;
 mod pages;
