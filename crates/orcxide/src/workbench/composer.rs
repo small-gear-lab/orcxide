@@ -509,8 +509,24 @@ impl Workbench {
             .collect()
     }
 
+    fn stop_button(cx: &Context<Self>) -> Button {
+        Button::new("stop-agent")
+            .debug_selector(|| "stop-agent".to_owned())
+            .outline()
+            .small()
+            .icon(IconName::Square)
+            .tooltip(tr("Stop the agent"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.stop_agent(cx);
+            }))
+    }
+
     /// The list of names, the attached files and the field with its buttons.
-    pub(super) fn composer_view(composer: &Composer, cx: &Context<Self>) -> Div {
+    pub(super) fn composer_view(composer: &Composer, working: bool, cx: &Context<Self>) -> Div {
+        // What is written is sent with Return while the agent works; Stop stands there only while nothing is.
+        let stops = working
+            && composer.attached.is_empty()
+            && composer.input.read(cx).value().trim().is_empty();
         let pasted = cx.weak_entity();
         div()
             .flex_none()
@@ -537,8 +553,9 @@ impl Workbench {
                     cx.stop_propagation();
                 }
             }))
+            // As in Orca, Escape closes the list of names, and else stops an agent that works.
             .capture_action(cx.listener(|this, _: &Escape, _, cx| {
-                if this.dismiss_offers(cx) {
+                if this.dismiss_offers(cx) || this.stop_agent(cx) {
                     cx.stop_propagation();
                 }
             }))
@@ -575,7 +592,8 @@ impl Workbench {
                             .on_click(cx.listener(|_, _, window, cx| {
                                 Self::browse_attachments(window, cx);
                             })),
-                    ),
+                    )
+                    .children(stops.then(|| Self::stop_button(cx))),
             )
     }
 }

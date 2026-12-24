@@ -11,7 +11,7 @@ use orcxide_terminal::SpawnOptions;
 use super::{Pane, Tab, Workbench};
 use crate::layout::Id;
 use crate::saved::SavedTab;
-use crate::status::{AGENT_VARIABLE, FILE_VARIABLE, Status, refused};
+use crate::status::{AGENT_VARIABLE, FILE_VARIABLE, Status, interrupted, refused};
 use crate::title_status::{Titled, titled};
 
 /// The most demanding pane of a tab speaks for it: its status, the agent typed there and where it reports.
@@ -104,6 +104,9 @@ fn settle(pane: &mut Pane, launched: Option<&str>, seen: bool) {
         found = Some(Status::Running);
     }
     if found == Some(Status::Waiting) && refused(file) && fs::write(file, "done").is_ok() {
+        found = Some(Status::Done);
+    }
+    if found == Some(Status::Working) && interrupted(file) && fs::write(file, "done").is_ok() {
         found = Some(Status::Done);
     }
     pane.status = found;

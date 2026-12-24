@@ -3804,6 +3804,34 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_working_agent_is_stopped_from_its_chat(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-chat-stop-{}", std::process::id()));
+    // Shows the byte of the one key it reads.
+    let script =
+        "#!/bin/bash\necho started\nread -rsn1 key\nprintf 'got %q\\n' \"$key\"\nread -r\n";
+    let (view, cx) = chatting(&root, script, cx);
+    wait_for(&view, "started", cx);
+    assert_eq!(cx.debug_bounds("stop-agent"), None);
+    let told = |status: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let chat = workbench.chat.as_ref().expect("chat");
+                std::fs::write(&chat.status_file, status).expect("write");
+                workbench.read_statuses(window, cx);
+                cx.notify();
+            });
+        });
+        cx.run_until_parked();
+    };
+    told("working", cx);
+    press("stop-agent", cx);
+    wait_for(&view, "got $'\\E'", cx);
+    told("done", cx);
+    assert_eq!(cx.debug_bounds("stop-agent"), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A window whose agent is the script `script`, which runs in `root/work` and is shown as a chat.
 fn chatting<'a>(
     root: &Path,

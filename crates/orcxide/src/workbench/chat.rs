@@ -1,3 +1,8 @@
+// Stopping a working agent from its chat follows Orca (https://github.com/stablyai/orca), commit f1b336028:
+//   src/renderer/src/components/native-chat/composer/controls/NativeChatComposerActions.tsx
+//   src/renderer/src/components/native-chat/composer/submit/use-native-chat-composer-interrupt.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
 use crate::i18n::tr;
@@ -149,6 +154,23 @@ impl Workbench {
             && Status::read(&chat.status_file) == Some(Status::Waiting)
     }
 
+    /// Whether the agent of the chat is busy with a turn.
+    fn works(chat: &Chat) -> bool {
+        Status::read(&chat.status_file) == Some(Status::Working)
+    }
+
+    /// Interrupt the turn of the agent with the key its own interface takes; false when it does not work.
+    pub(super) fn stop_agent(&self, cx: &App) -> bool {
+        let Some(chat) = self.chat.as_ref().filter(|c| Self::works(c)) else {
+            return false;
+        };
+        let Some(pane) = self.panes.get(&chat.pane) else {
+            return false;
+        };
+        pane.view.read(cx).send_key(b"\x1b");
+        true
+    }
+
     /// Answer the permission prompt with the keys it takes: its first choice allows once, Escape refuses.
     pub(super) fn answer_permission(&self, allow: bool, cx: &App) {
         let Some(chat) = self.chat.as_ref().filter(|c| Self::asks_permission(c)) else {
@@ -265,7 +287,7 @@ impl Workbench {
             )))
             .children(permission.then(|| Self::permission_bar(cx)))
             .children(question)
-            .child(Self::composer_view(&chat.composer, cx))
+            .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
             .into_any_element()
     }
 }

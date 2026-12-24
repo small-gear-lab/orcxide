@@ -1853,5 +1853,6 @@
   "Clack": "カタカタ",
   "Beep": "ビープ",
   "Custom file": "指定のファイル",
-  "Count": "件数"
+  "Count": "件数",
+  "Stop the agent": "Agent を停止"
 }

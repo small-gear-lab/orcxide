@@ -1545,3 +1545,10 @@ be read, so nothing was made up.
   once a desktop file of that name is installed. It is off by default, as in Orca.
 - Orca can also mute single hosts and hidden workspaces. Neither is taken over yet: orcxide has no notifications of
   other hosts.
+
+## Stopping an agent from its chat (#446)
+
+- Stop writes Escape into the terminal of the agent, as Orca does, and Escape in the field does the same while the
+  agent works.
+- Claude Code runs no hook when its turn is interrupted. The window reads the note of the interruption from the end of
+  the conversation, when the conversation was written after the status. Codex tells it with its `Interrupt` hook.

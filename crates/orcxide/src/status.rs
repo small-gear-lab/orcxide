@@ -138,6 +138,33 @@ pub fn refused(file: &Path) -> bool {
     })
 }
 
+/// Whether the user interrupted the turn that the status file still tells as running. Claude Code runs no hook then:
+/// the conversation, written after the status, ends with the note of the interruption.
+pub fn interrupted(file: &Path) -> bool {
+    let modified = |file: &Path| fs::metadata(file).and_then(|m| m.modified());
+    let Ok(path) = fs::read_to_string(file.with_extension("transcript")) else {
+        return false;
+    };
+    let path = Path::new(path.trim());
+    let later = matches!((modified(path), modified(file)), (Ok(said), Ok(told)) if said > told);
+    later && crate::said::transcript_end(path).is_ok_and(|text| ends_interrupted(&text))
+}
+
+/// Whether the last message of a conversation of Claude Code is its note of an interruption.
+fn ends_interrupted(transcript: &str) -> bool {
+    let last = transcript.lines().rev().find_map(|line| {
+        let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+        matches!(entry.get("type")?.as_str()?, "user" | "assistant").then_some(entry)
+    });
+    let Some(content) = last.as_ref().and_then(|e| e.get("message")?.get("content")) else {
+        return false;
+    };
+    let text = content
+        .as_str()
+        .or_else(|| content.get(0)?.get("text")?.as_str());
+    text.is_some_and(|text| text.starts_with("[Request interrupted by user"))
+}
+
 /// The same from what Codex tells its `notify` command.
 pub fn report_thread(file: &Path, payload: &str) -> io::Result<()> {
     keep_session(file, payload, "thread-id")
@@ -382,5 +409,17 @@ mod tests {
             settings.contains(r"'/a'\\''b/orcxide' hook waiting"),
             "{settings}"
         );
+    }
+
+    #[test]
+    fn an_interruption_that_no_hook_tells_is_read_from_the_conversation() {
+        let note = r#"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#;
+        let asked = r#"{"type":"user","message":{"content":"go on"}}"#;
+        let about = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"It says [Request interrupted by user]"}]}}"#;
+        let other = r#"{"type":"system"}"#;
+        assert!(ends_interrupted(&format!("{asked}\n{note}\n{other}\n")));
+        assert!(!ends_interrupted(&format!("{note}\n{asked}\n")));
+        assert!(!ends_interrupted(about));
+        assert!(!ends_interrupted(""));
     }
 }

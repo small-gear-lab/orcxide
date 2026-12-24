@@ -1854,5 +1854,6 @@
   "Clack": "Clack",
   "Beep": "Beep",
   "Custom file": "Eigene Datei",
-  "Count": "Zählen"
+  "Count": "Zählen",
+  "Stop the agent": "Agenten stoppen"
 }
