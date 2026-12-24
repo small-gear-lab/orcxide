@@ -131,6 +131,13 @@ fn run_events(store: &Store) -> Result<(), String> {
 
 /// Run one now.
 fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Outcome, String> {
+    let directory = &automation.directory;
+    // One that runs in the home of a bot is the bot's.
+    let owner = bots_of_user().and_then(|bots| Some((bots.of_home(directory)?, bots)));
+    // A bot that is off runs none of them.
+    if owner.as_ref().is_some_and(|(bot, _)| bot.settings.paused) {
+        return Ok(Outcome::Skipped);
+    }
     let precheck = automation.precheck.as_deref();
     if precheck.is_some_and(|check| !passes(check, &automation.directory)) {
         return Ok(Outcome::Skipped);
@@ -152,9 +159,7 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
         }
     }
     let mut out = Vec::new();
-    let directory = &automation.directory;
-    // One that runs in the home of a bot is the bot's: with its agent and model, its soul and its memory.
-    let owner = bots_of_user().and_then(|bots| Some((bots.of_home(directory)?, bots)));
+    // With the agent and model, the soul and the memory of its bot.
     if let Some((owner, bots)) = owner {
         let task = Some(automation.prompt.clone());
         bot::start_as(context, &bots, &owner, directory, task, &mut out)?;

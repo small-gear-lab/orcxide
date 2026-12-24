@@ -4138,6 +4138,10 @@ fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
                 model: Some("gpt-5.5".to_owned()),
                 directory: None,
                 permissions: None,
+                project: None,
+                paused: false,
+                muted: false,
+                notifications: orcxide_core::BotNotifications::default(),
             };
             store.create("Rex", settings).expect("made");
             workbench.read_bots();
@@ -4204,26 +4208,82 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
             store.change("scout", "", settings).expect("changed");
         });
     });
+    // Its settings are a view beside its terminals; a switch there leaves the rest as it was.
     menu_of("bot-0", "down down down enter", cx);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    // Saving without a choice keeps what the dialog could not offer.
+    press("bot-active", cx);
+    assert!(bot(cx).settings.paused);
     assert_eq!(
         bot(cx).settings.model.as_deref(),
         Some("a-model-of-its-own")
     );
-    menu_of("bot-0", "down down down enter", cx);
-    cx.update(|_, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.sidebar.agent = Some("Codex".to_owned());
-            workbench.sidebar.model = None;
-            cx.notify();
-        });
-    });
-    cx.simulate_keystrokes("enter");
+    press("bot-mute", cx);
+    press("bot-task-complete", cx);
+    let said = bot(cx).settings;
+    assert!(said.muted && !said.notifications.task_complete && said.notifications.needs_permission);
+    press("bot-permissions", cx);
+    press("bot-permission-1", cx);
+    assert_eq!(
+        bot(cx).settings.permissions,
+        Some(orcxide_core::Permissions::Manual)
+    );
+    press("bot-back", cx);
+
+    // Another agent is asked about first.
+    press("bot-agent", cx);
+    press("bot-agent-choice-1", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(bot(cx).settings.agent, "claude");
+    press("bot-agent-choice-1", cx);
+    cx.simulate_keystrokes("tab enter");
     cx.run_until_parked();
     let settings = bot(cx).settings;
     assert_eq!((settings.agent.as_str(), settings.model), ("codex", None));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-picture", cx);
+    press("first-bot", cx);
+    cx.simulate_input("Scout");
+    cx.simulate_keystrokes("enter");
+    told(&root, "you were just created", cx);
+    menu_of("bot-0", "down down down enter", cx);
+    press("bot-name", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Ranger");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(bot_names(&view, cx), ["Ranger"]);
+
+    let source = root.join("face.png");
+    std::fs::write(&source, b"\x89PNG\r\n\x1a\n").expect("written");
+    let pick = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.picture_picked(source.clone(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let picture = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.bots.list[0].picture.clone())
+    };
+    pick(cx);
+    let first = picture(cx).expect("a picture");
+    pick(cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(picture(cx), Some(first.clone()));
+    pick(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(picture(cx) != Some(first.clone()) && !first.exists());
+    press("bot-delete", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(bot_names(&view, cx), ["Ranger"]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -4566,6 +4626,10 @@ fn in_the_home_of_scout<'a>(
                 model: Some("opus".to_owned()),
                 directory: None,
                 permissions: None,
+                project: None,
+                paused: false,
+                muted: false,
+                notifications: orcxide_core::BotNotifications::default(),
             };
             store.create("Scout", settings).expect("made");
             workbench.read_bots();

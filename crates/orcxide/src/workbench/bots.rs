@@ -23,14 +23,14 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotSettings, Bots, Permissions,
-    bot_kickoff, models,
+    bot_kickoff,
 };
 
 use super::Workbench;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
-use super::sidebar::{Question, badge, small};
+use super::sidebar::{Question, avatar, small};
 use super::sidebar_menu::entry;
 use crate::automations::Store;
 use crate::cli::automation::store;
@@ -86,6 +86,8 @@ pub(super) fn said(error: &BotError) -> String {
         ),
         BotError::NameHasControls => tr("Bot names cannot contain control characters").to_owned(),
         BotError::NoSuchBot(name) => trf("There is no bot {}", &[name]),
+        BotError::PictureTooBig => tr("That image is over 10 MB.").to_owned(),
+        BotError::PictureUnreadable => tr("That image can’t be read. Try PNG or JPEG.").to_owned(),
         BotError::File(error) => error.clone(),
     }
 }
@@ -206,6 +208,10 @@ impl Workbench {
                 model: self.sidebar.model.map(str::to_owned),
                 directory: None,
                 permissions: self.bots.permissions,
+                project: None,
+                paused: false,
+                muted: false,
+                notifications: orcxide_core::BotNotifications::default(),
             };
             store.create_for(name, settings, &purpose)
         });
@@ -280,7 +286,7 @@ impl Workbench {
             if unread { "Mark Read" } else { "Mark Unread" },
             move |this, _, cx| this.mark_unread(&at, !unread, cx),
         );
-        let settings = entry(workbench, "Bot settings…", of(Self::ask_bot_settings));
+        let settings = entry(workbench, "Bot settings…", of(Self::open_bot_settings));
         let copy = entry(workbench, "Copy Path", move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(home.display().to_string()));
         });
@@ -318,33 +324,7 @@ impl Workbench {
         self.ask_of_bot(question, folder, window, cx);
     }
 
-    pub(super) fn ask_bot_settings(
-        &mut self,
-        folder: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let question = Question::BotSettings(folder.to_owned());
-        let Some(bot) = self.ask_of_bot(question, folder, window, cx) else {
-            return;
-        };
-        let launch = self.bot_launches().into_iter().find(|launch| {
-            launch.key.as_deref() == Some(bot.settings.agent.as_str())
-                || launch.name == bot.settings.agent
-        });
-        self.sidebar.model = launch.as_ref().and_then(|launch| {
-            let known = models(launch.id?);
-            let model = known
-                .iter()
-                .find(|model| Some(model.id) == bot.settings.model.as_deref());
-            model.map(|model| model.id)
-        });
-        self.sidebar.agent = launch.map(|launch| launch.name);
-        self.bots.permissions = bot.settings.permissions;
-        self.bots.purpose = None;
-    }
-
-    /// Take what the dialog of a bot says. What it could not offer is kept.
+    /// Take the name that the dialog of a bot says.
     pub(super) fn change_bot(
         &mut self,
         folder: &str,
@@ -360,33 +340,7 @@ impl Workbench {
             self.close_field(window, cx);
             return;
         };
-        let mut settings = bot.settings;
-        let choosing = matches!(
-            self.sidebar.field.as_ref().map(|field| &field.question),
-            Some(Question::BotSettings(_))
-        );
-        let chosen = self
-            .bot_launches()
-            .into_iter()
-            .find(|launch| Some(&launch.name) == self.sidebar.agent.as_ref());
-        if choosing {
-            settings.permissions = self.bots.permissions;
-        }
-        if let Some(launch) = chosen.filter(|_| choosing) {
-            let agent = launch.key.clone().unwrap_or_default();
-            let same = agent == settings.agent || launch.name == settings.agent;
-            let offered = launch.id.map_or_default(models);
-            let own = settings
-                .model
-                .as_deref()
-                .is_some_and(|model| !offered.iter().any(|m| m.id == model));
-            // A model the dialog has no button for stays while the agent does.
-            if !same || self.sidebar.model.is_some() || !own {
-                settings.model = self.sidebar.model.map(str::to_owned);
-            }
-            settings.agent = agent;
-        }
-        match store.change(folder, name, settings) {
+        match store.change(folder, name, bot.settings) {
             Ok(_) => {
                 self.close_field(window, cx);
                 self.read_bots();
@@ -402,7 +356,12 @@ impl Workbench {
     }
 
     /// Ask before a bot is deleted: what goes, what stays and what would be stopped.
-    fn ask_bot_deletion(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_bot_deletion(
+        &mut self,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(bot) = self.bots.shown().and_then(|store| store.get(folder).ok()) else {
             return;
         };
@@ -606,7 +565,7 @@ impl Workbench {
             .cursor_pointer()
             .when(shown, |row| row.bg(cx.theme().sidebar_accent))
             .on_click(cx.listener(move |this, _, window, cx| this.open_bot(&folder, window, cx)))
-            .child(badge(&bot.name))
+            .child(avatar(bot))
             .child(
                 div()
                     .flex_1()

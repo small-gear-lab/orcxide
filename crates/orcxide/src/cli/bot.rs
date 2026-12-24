@@ -16,6 +16,10 @@ fn create(bots: &Bots, here: &Path, name: &str, options: &[&str]) -> Result<Bot,
         model: None,
         directory: None,
         permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
     };
     for pair in options.chunks(2) {
         match *pair {

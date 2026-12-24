@@ -1,0 +1,696 @@
+// The settings of a bot as a view of its own follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/bots/settings-view/BotSettingsView.tsx
+//   src/renderer/src/components/bots/settings-view/BotSettingsRoot.tsx
+//   src/renderer/src/components/bots/settings-view/BotProjectBindingGroup.tsx
+//   src/renderer/src/components/bots/bot-home-agent-switch-confirm.tsx
+//   src/renderer/src/components/settings/bots/BotGeneralSettings.tsx
+//   src/renderer/src/components/settings/bots/use-bot-notification-toggles.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The settings of one bot, in place of its home in the right sidebar: who it is, what it runs on, its project, its
+//! soul and memory, what it says on the desktop, and deleting it.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{Bot, BotSettings, Permissions, models};
+
+use super::Workbench;
+use super::bot_page::{BotPage, PageView};
+use super::bots::said;
+use super::confirm::{Choice, Confirmation, Line};
+use super::settings::switch;
+use super::side::Side;
+use super::sidebar::{avatar, small};
+use crate::i18n::{tr, trf};
+
+/// What a switch of the notifications reads and sets.
+type Toggle = (
+    &'static str,
+    &'static str,
+    fn(&mut BotSettings) -> &mut bool,
+);
+
+const NOTIFICATIONS: [Toggle; 4] = [
+    ("bot-mute", "Mute notifications", |s| &mut s.muted),
+    ("bot-needs-permission", "Needs permission", |s| {
+        &mut s.notifications.needs_permission
+    }),
+    ("bot-task-complete", "Task complete", |s| {
+        &mut s.notifications.task_complete
+    }),
+    ("bot-could-not-finish", "Couldn’t finish", |s| {
+        &mut s.notifications.could_not_finish
+    }),
+];
+
+const MUTE_NOTE: &str = "Stop sending system notifications. Unread indicators still appear.";
+
+const PERMISSIONS: [(Option<Permissions>, &str, &str); 4] = [
+    (
+        None,
+        "As in Settings",
+        "Follows what the settings say for its agent",
+    ),
+    (
+        Some(Permissions::Manual),
+        "Ask",
+        "Asks before commands and changes",
+    ),
+    (
+        Some(Permissions::Auto),
+        "Auto",
+        "Lets the agent decide what needs asking",
+    ),
+    (
+        Some(Permissions::Yolo),
+        "Never ask",
+        "Runs everything without asking",
+    ),
+];
+
+fn permissions_name(permissions: Option<Permissions>) -> &'static str {
+    PERMISSIONS
+        .iter()
+        .find(|(level, _, _)| *level == permissions)
+        .map_or("As in Settings", |(_, name, _)| name)
+}
+
+fn group(title: Option<&'static str>, cx: &App) -> Div {
+    let muted = cx.theme().muted_foreground;
+    div().flex().flex_col().children(title.map(|title| {
+        div()
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(muted)
+            .child(tr(title))
+    }))
+}
+
+/// A row of the settings; `value` is what it is set to.
+fn row(
+    id: &'static str,
+    title: impl IntoElement,
+    value: Option<String>,
+    cx: &App,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .flex()
+        .items_center()
+        .gap_2()
+        .min_h(px(30.))
+        .px_2()
+        .rounded_md()
+        .cursor_pointer()
+        .hover(|row| row.bg(cx.theme().sidebar_accent))
+        .child(div().flex_1().min_w_0().child(title))
+        .children(value.map(|value| {
+            div()
+                .max_w(px(180.))
+                .truncate()
+                .text_color(cx.theme().muted_foreground)
+                .child(value)
+        }))
+}
+
+/// A choice of one of a list, with a check at the chosen one.
+fn choice(
+    id: (&'static str, usize),
+    title: impl IntoElement,
+    detail: Option<&'static str>,
+    chosen: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || format!("{}-{}", id.0, id.1))
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .cursor_pointer()
+        .hover(|row| row.bg(cx.theme().sidebar_accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                .children(detail.map(|detail| {
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(detail))
+                })),
+        )
+        .children(chosen.then(|| Icon::new(IconName::Check).size_4()))
+}
+
+impl Workbench {
+    /// Show the settings of a bot: its home, with them at the right.
+    pub(super) fn open_bot_settings(
+        &mut self,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(bot) = self
+            .bots
+            .store
+            .as_ref()
+            .and_then(|store| store.get(folder).ok())
+        else {
+            return;
+        };
+        if self.workspace().path.as_ref() != Some(&bot.home) {
+            self.enter_workspace(Some(bot.home));
+            self.focus_active(window, cx);
+        }
+        self.side = Some(Side::BotHome);
+        self.overlay = None;
+        self.refresh_side(window, cx);
+        self.show_page(PageView::Settings, window, cx);
+    }
+
+    /// Show this of the page of the bot.
+    pub(super) fn show_page(
+        &mut self,
+        view: PageView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(name) = self.bot_here().map(|bot| bot.name.clone()) else {
+            return;
+        };
+        let Some(page) = self.page_mut() else {
+            return;
+        };
+        page.view = view;
+        page.problem = None;
+        if view == PageView::Settings {
+            page.name
+                .update(cx, |input, cx| input.set_value(name, window, cx));
+        }
+        self.read_bot_page(cx);
+    }
+
+    /// Take what became of a change to the bot that is shown.
+    fn bot_changed<T>(
+        &mut self,
+        changed: Result<T, orcxide_core::BotError>,
+        cx: &mut Context<Self>,
+    ) {
+        let problem = changed.err().map(|error| said(&error));
+        self.read_bots();
+        if let Some(page) = self.page_mut() {
+            page.problem = problem;
+        }
+        self.read_bot_page(cx);
+        cx.notify();
+    }
+
+    /// Change what the bot that is shown is set to.
+    pub(super) fn set_of_bot(
+        &mut self,
+        set: impl FnOnce(&mut BotSettings),
+        cx: &mut Context<Self>,
+    ) {
+        let Some((store, folder)) = self
+            .bots
+            .store
+            .clone()
+            .zip(self.bot_here().map(|bot| bot.folder.clone()))
+        else {
+            return;
+        };
+        let changed = store.get(&folder).and_then(|bot| {
+            let mut settings = bot.settings;
+            set(&mut settings);
+            store.change(&folder, "", settings)
+        });
+        self.bot_changed(changed, cx);
+    }
+
+    /// Return in the field of the name.
+    pub(super) fn rename_from_settings(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        let Some((store, bot)) = self.bots.store.clone().zip(self.bot_here().cloned()) else {
+            return;
+        };
+        let Some(name) = self
+            .page_here()
+            .map(|(_, page)| page.name.read(cx).value().to_string())
+        else {
+            return;
+        };
+        let changed = store.change(&bot.folder, &name, bot.settings);
+        self.bot_changed(changed, cx);
+    }
+
+    /// Choose another agent, or another model of the same. Another agent is asked about first.
+    fn choose_agent(
+        &mut self,
+        agent: &str,
+        label: &str,
+        model: Option<&'static str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(bot) = self.bot_here() else {
+            return;
+        };
+        if bot.settings.agent == agent {
+            self.set_of_bot(|settings| settings.model = model.map(str::to_owned), cx);
+            return;
+        }
+        let title = trf("Switch {} to {}?", &[&bot.name, label]);
+        let lines = vec![Line::Text(trf(
+            "New chats and automations will use {}. Open chats won’t change.",
+            &[label],
+        ))];
+        let agent = agent.to_owned();
+        let switch = Choice::new("switch-agent", "Switch", false, move |this, _, cx| {
+            let agent = agent.clone();
+            this.set_of_bot(
+                |settings| {
+                    settings.agent = agent;
+                    settings.model = model.map(str::to_owned);
+                },
+                cx,
+            );
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![switch], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// Ask the desktop for a picture of the bot.
+    fn upload_picture(window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(tr("Upload").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = picked.await;
+            let _ = this.update_in(cx, |this, window, cx| match picked {
+                Ok(Ok(Some(paths))) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        this.picture_picked(path, window, cx);
+                    }
+                }
+                Ok(Ok(None)) | Err(_) => {}
+                Ok(Err(error)) => {
+                    if let Some(page) = this.page_mut() {
+                        page.problem = Some(error.to_string());
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Take the chosen picture; the one that is there is only replaced once agreed.
+    pub(super) fn picture_picked(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        if bot.picture.is_none() {
+            self.set_picture(&bot.folder, &path, cx);
+            return;
+        }
+        let title = trf("Replace the picture of {}?", &[&bot.name]);
+        let lines = vec![Line::Warning(
+            tr("The picture it has now is deleted.").to_owned(),
+        )];
+        let replace = Choice::new("replace-picture", "Replace", true, move |this, _, cx| {
+            this.set_picture(&bot.folder, &path, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![replace], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn set_picture(&mut self, folder: &str, path: &Path, cx: &mut Context<Self>) {
+        let Some(store) = self.bots.store.clone() else {
+            return;
+        };
+        let changed = store.set_picture(folder, path);
+        self.bot_changed(changed, cx);
+    }
+
+    fn ask_picture_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let title = trf("Remove the picture of {}?", &[&bot.name]);
+        let lines = vec![Line::Warning(
+            tr("The picture it has now is deleted.").to_owned(),
+        )];
+        let remove = Choice::new("remove-picture", "Remove", true, move |this, _, cx| {
+            if let Some(store) = this.bots.store.clone() {
+                let changed = store.remove_picture(&bot.folder);
+                this.bot_changed(changed, cx);
+            }
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// The line above the settings: back, and where one is.
+    fn crumb(bot: &Bot, page: Option<&'static str>, cx: &Context<Self>) -> Div {
+        let back = if page.is_some() {
+            "Back to Settings"
+        } else {
+            "Back to Home"
+        };
+        let to = if page.is_some() {
+            PageView::Settings
+        } else {
+            PageView::Home
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                small("bot-back", IconName::ChevronLeft)
+                    .debug_selector(|| "bot-back".to_owned())
+                    .tooltip(move |window, cx| Tooltip::new(tr(back)).build(window, cx))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.show_page(to, window, cx)),
+                    ),
+            )
+            .child(div().min_w_0().truncate().child(bot.name.clone()))
+            .child("/")
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr(page.unwrap_or("Settings"))),
+            )
+    }
+
+    pub(super) fn bot_settings_panel(
+        &self,
+        bot: &Bot,
+        page: &BotPage,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let content = match page.view {
+            PageView::Agent => self.agent_page(bot, cx),
+            PageView::Permissions => Self::permissions_page(bot, cx),
+            _ => self.settings_root(bot, page, cx),
+        };
+        div()
+            .id("bot-settings")
+            .size_full()
+            .overflow_y_scroll()
+            .child(content.children(page.problem.clone().map(|problem| {
+                div()
+                    .debug_selector(|| "bot-problem".to_owned())
+                    .text_color(cx.theme().danger)
+                    .child(problem)
+            })))
+    }
+
+    fn settings_root(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+        let card = Self::picture_card(bot, page, cx);
+        let agent = group(Some("Agent"), cx)
+            .child(
+                row(
+                    "bot-agent",
+                    tr("Agent and model"),
+                    Some(page.agent.clone()),
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.show_page(PageView::Agent, window, cx);
+                })),
+            )
+            .child(
+                row(
+                    "bot-permissions",
+                    tr("Permissions"),
+                    Some(tr(permissions_name(bot.settings.permissions)).to_owned()),
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.show_page(PageView::Permissions, window, cx);
+                })),
+            )
+            .child(
+                row("bot-active", tr("Active"), None, cx)
+                    .child(switch(!bot.settings.paused, cx))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.set_of_bot(|settings| settings.paused = !settings.paused, cx);
+                    })),
+            )
+            .child(self.bot_project_row(bot, cx));
+        let home = bot.home.join("SOUL.md");
+        let soul = group(Some("Soul and memory"), cx)
+            .child(
+                row("bot-settings-soul", tr("Soul"), None, cx).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.view_file(&home, window, cx);
+                    },
+                )),
+            )
+            .child(
+                row("bot-settings-memory", tr("Memory"), None, cx).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.show_page(PageView::Memory, window, cx);
+                    },
+                )),
+            );
+        let notifications =
+            group(Some("Notifications"), cx).children(NOTIFICATIONS.iter().enumerate().map(
+                |(at, &(id, title, of))| {
+                    let mut now = bot.settings.clone();
+                    let on = *of(&mut now);
+                    let title = div().child(tr(title)).when(at == 0, |title| {
+                        title.child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(tr(MUTE_NOTE)),
+                        )
+                    });
+                    row(id, title, None, cx)
+                        .child(switch(on, cx))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.set_of_bot(
+                                |settings| {
+                                    let value = of(settings);
+                                    *value = !*value;
+                                },
+                                cx,
+                            );
+                        }))
+                },
+            ));
+        let folder = bot.folder.clone();
+        let delete = row("bot-delete", tr("Delete bot…"), None, cx)
+            .text_color(cx.theme().danger)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.ask_bot_deletion(&folder, window, cx);
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .px_3()
+            .pt_2()
+            .pb_4()
+            .child(Self::crumb(bot, None, cx))
+            .child(card)
+            .child(agent)
+            .child(soul)
+            .child(notifications)
+            .child(delete)
+    }
+
+    /// The picture and the name of the bot.
+    fn picture_card(bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+        let workbench = cx.weak_entity();
+        let has_picture = bot.picture.is_some();
+        let edit = gpui_kit::component::button::Button::new("bot-picture")
+            .debug_selector(|| "bot-picture".to_owned())
+            .icon(IconName::Pencil)
+            .xsmall()
+            .compact()
+            .tooltip(tr("Change picture"))
+            .dropdown_menu(move |menu, _, _| {
+                let upload = workbench.clone();
+                let menu = menu.item(PopupMenuItem::new(tr("Upload picture")).on_click(
+                    move |_, window, cx| {
+                        let _ = upload.update(cx, |_, cx| Self::upload_picture(window, cx));
+                    },
+                ));
+                let remove = workbench.clone();
+                menu.item(
+                    PopupMenuItem::new(tr("Remove picture"))
+                        .disabled(!has_picture)
+                        .on_click(move |_, window, cx| {
+                            let _ =
+                                remove.update(cx, |this, cx| this.ask_picture_removal(window, cx));
+                        }),
+                )
+            });
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .p_2()
+            .rounded_lg()
+            .bg(cx.theme().secondary)
+            .child(avatar(bot).size_9().text_size(px(16.)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .debug_selector(|| "bot-name".to_owned())
+                    .child(Input::new(&page.name).small()),
+            )
+            .child(edit)
+    }
+
+    /// The project the bot takes as its repository: one of the list, or none.
+    fn bot_project_row(&self, bot: &Bot, cx: &Context<Self>) -> Div {
+        let workbench = cx.weak_entity();
+        let projects: Vec<PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .map(|project| project.repository.path.clone())
+            .collect();
+        let bound = bot.settings.project.clone();
+        let named = |path: &Path| {
+            path.file_name()
+                .map_or_default(|name| name.to_string_lossy().into_owned())
+        };
+        let shown = bound
+            .as_deref()
+            .map_or_else(|| tr("None (standalone)").to_owned(), named);
+        let choose = gpui_kit::component::button::Button::new("bot-project")
+            .debug_selector(|| "bot-project".to_owned())
+            .label(shown)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let none = std::iter::once(None);
+                let all = none.chain(projects.iter().cloned().map(Some));
+                all.fold(menu, |menu, project| {
+                    let workbench = workbench.clone();
+                    let label = project
+                        .as_deref()
+                        .map_or_else(|| tr("None (standalone)").to_owned(), named);
+                    let item = PopupMenuItem::new(label).checked(project == bound);
+                    menu.item(item.on_click(move |_, _, cx| {
+                        let project = project.clone();
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.set_of_bot(|settings| settings.project = project, cx);
+                        });
+                    }))
+                })
+            });
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .min_h(px(30.))
+            .px_2()
+            .child(tr("Project"))
+            .child(choose)
+    }
+
+    fn agent_page(&self, bot: &Bot, cx: &Context<Self>) -> Div {
+        let mut at = 0;
+        let agents =
+            self.bot_launches().into_iter().flat_map(|launch| {
+                let key = launch.key.clone().unwrap_or_default();
+                let chosen = key == bot.settings.agent || launch.name == bot.settings.agent;
+                // The models of the chosen one are offered under it.
+                let offered = launch.id.filter(|_| chosen).map_or_default(models);
+                let own = (!offered.is_empty()).then_some((None, tr("Default model")));
+                let offered = own
+                    .into_iter()
+                    .chain(offered.iter().map(|m| (Some(m.id), m.name)));
+                let name = launch.name.clone();
+                let mut rows = Vec::new();
+                let pick = |key: String, label: String, model: Option<&'static str>| {
+                    cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.choose_agent(&key, &label, model, window, cx);
+                    })
+                };
+                let model = bot.settings.model.as_deref().filter(|_| chosen);
+                rows.push(
+                    choice(("bot-agent-choice", at), name.clone(), None, chosen, cx)
+                        .on_click(pick(key.clone(), name.clone(), None)),
+                );
+                at += 1;
+                rows.extend(offered.enumerate().map(|(index, (id, label))| {
+                    choice(("bot-model", index), label, None, model == id, cx)
+                        .ml_4()
+                        .on_click(pick(key.clone(), name.clone(), id))
+                }));
+                rows
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .px_3()
+            .pt_2()
+            .child(Self::crumb(bot, Some("Agent and model"), cx))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Applies to new chats and automations.")),
+            )
+            .child(div().flex().flex_col().children(agents.collect::<Vec<_>>()))
+    }
+
+    fn permissions_page(bot: &Bot, cx: &Context<Self>) -> Div {
+        let choices = PERMISSIONS
+            .iter()
+            .enumerate()
+            .map(|(at, &(level, name, detail))| {
+                let chosen = bot.settings.permissions == level;
+                choice(("bot-permission", at), tr(name), Some(detail), chosen, cx).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.set_of_bot(|settings| settings.permissions = level, cx);
+                    }),
+                )
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .px_3()
+            .pt_2()
+            .child(Self::crumb(bot, Some("Permissions"), cx))
+            .child(div().flex().flex_col().children(choices))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Applies to new chats and automations.")),
+            )
+    }
+}

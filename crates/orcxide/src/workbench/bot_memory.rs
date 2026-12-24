@@ -21,7 +21,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
-use super::bot_page::BotPage;
+use super::bot_page::{BotPage, PageView};
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::sidebar::small;
@@ -181,7 +181,9 @@ impl Workbench {
                 small("memory-back", IconName::ChevronLeft)
                     .debug_selector(|| "memory-back".to_owned())
                     .tooltip(|window, cx| Tooltip::new(tr("Back to Home")).build(window, cx))
-                    .on_click(cx.listener(|this, _, _, cx| this.show_memory(false, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.show_page(PageView::Home, window, cx);
+                    })),
             )
             .child(div().truncate().text_color(muted).child(bot.name.clone()))
             .child(div().text_color(muted).child("/"))

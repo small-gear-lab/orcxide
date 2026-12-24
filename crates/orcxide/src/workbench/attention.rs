@@ -7,6 +7,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 
 use gpui_kit::{Context, Window};
+use orcxide_core::BotSettings;
 
 use super::{Id, Workbench};
 use crate::config::NotificationsConfig;
@@ -83,6 +84,18 @@ fn notify(program: &Path, title: &str, body: &str) -> io::Result<bool> {
     Ok(output.stdout.trim_ascii() == b"default")
 }
 
+/// Whether the switches of a bot let this be said.
+const fn says(bot: &BotSettings, status: Status) -> bool {
+    let of = bot.notifications;
+    !bot.muted
+        && match status {
+            Status::Waiting => of.needs_permission,
+            Status::Done => of.task_complete,
+            Status::Failed => of.could_not_finish,
+            Status::Running | Status::Working => true,
+        }
+}
+
 /// What to say about a new status, if it wants the user.
 const fn wants_the_user(status: Status) -> Option<&'static str> {
     match status {
@@ -111,13 +124,15 @@ impl Workbench {
         let Some(said) = wants_the_user(status).map(tr) else {
             return;
         };
+        let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
+        let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
         let muted = workspace.is_some_and(|path| {
             self.sidebar
                 .projects
                 .iter()
                 .any(|project| project.details.get(path).is_some_and(|d| d.muted))
         });
-        if muted || !self.notifications.enabled {
+        if muted || unwanted || !self.notifications.enabled {
             return;
         }
         let place = workspace
@@ -188,7 +203,8 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::notify;
+    use super::{BotSettings, Status, notify, says};
+    use orcxide_core::BotNotifications;
     use std::os::unix::fs::PermissionsExt as _;
 
     #[test]
@@ -214,5 +230,25 @@ mod tests {
         let said = std::fs::read_to_string(said).expect("said");
         assert_eq!(said, "--app-name=orcxide -- a b\n");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_switches_of_a_bot_choose_what_is_said() {
+        let mut bot = BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: BotNotifications::default(),
+        };
+        assert!(says(&bot, Status::Waiting) && says(&bot, Status::Done));
+        assert!(says(&bot, Status::Failed));
+        bot.notifications.task_complete = false;
+        assert!(says(&bot, Status::Waiting) && !says(&bot, Status::Done));
+        bot.muted = true;
+        assert!(!says(&bot, Status::Waiting) && !says(&bot, Status::Failed));
     }
 }

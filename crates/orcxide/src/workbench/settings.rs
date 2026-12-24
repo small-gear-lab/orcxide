@@ -932,7 +932,7 @@ fn segments(
 }
 
 /// The picture of a switch; the row it is in takes the press.
-fn switch(on: bool, cx: &App) -> Div {
+pub(super) fn switch(on: bool, cx: &App) -> Div {
     div()
         .w(px(32.))
         .h(px(18.))

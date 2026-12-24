@@ -33,7 +33,7 @@ use super::bot_memory::Edit;
 use super::palette::SESSIONS;
 use super::past::{Found, matches, time_ago};
 use super::side::Side;
-use super::sidebar::{badge, small};
+use super::sidebar::{avatar, small};
 use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
 use crate::status::{Status, session_file};
@@ -43,20 +43,32 @@ const STEP: usize = 8;
 /// How much of `SOUL.md` is read for the line that says what a bot is for.
 const SOUL_BYTES: u64 = 16 * 1024;
 
+/// Which part of the page is shown in place of the home.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PageView {
+    Home,
+    Memory,
+    Settings,
+    /// Parts of the settings.
+    Agent,
+    Permissions,
+}
+
 /// What is read for the page of one bot, and what is typed there.
 pub(super) struct BotPage {
     /// The first paragraph of its soul.
     description: Option<String>,
     /// Its agent and model, as they are named.
-    agent: String,
+    pub(super) agent: String,
     /// Absent while they are read.
     chats: Option<Vec<Found>>,
     filter: Entity<InputState>,
     steps: usize,
     /// Its memory, or why it cannot be read.
     pub(super) memory: Result<String, String>,
-    /// Whether the memory is shown in place of the home.
-    memory_shown: bool,
+    pub(super) view: PageView,
+    /// The field of its name in the settings.
+    pub(super) name: Entity<InputState>,
     /// The field of a new fact.
     pub(super) add: Entity<InputState>,
     pub(super) edit: Option<Edit>,
@@ -147,6 +159,7 @@ impl Workbench {
         add.update(cx, |input, cx| {
             input.set_placeholder(tr("Remember something new…"), window, cx);
         });
+        let name = Self::enter_input(Self::rename_from_settings, window, cx);
         BotPage {
             description: None,
             agent: String::new(),
@@ -154,7 +167,8 @@ impl Workbench {
             filter,
             steps: 0,
             memory: Ok(String::new()),
-            memory_shown: false,
+            view: PageView::Home,
+            name,
             add,
             edit: None,
             automations: Ok(Vec::new()),
@@ -175,17 +189,6 @@ impl Workbench {
             .or_insert_with(|| Self::new_page(window, cx));
         self.read_bot_page(cx);
         true
-    }
-
-    /// The memory in place of the home of the page, or the home again.
-    pub(super) fn show_memory(&mut self, shown: bool, cx: &mut Context<Self>) {
-        let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) else {
-            return;
-        };
-        if let Some(page) = self.bots.pages.get_mut(&folder) {
-            page.memory_shown = shown;
-        }
-        self.read_bot_page(cx);
     }
 
     /// Read the soul, the memory and, when they are listed, the chats again.
@@ -261,7 +264,7 @@ impl Workbench {
                 .border_color(cx.theme().border)
                 .cursor_pointer()
                 .font_weight(FontWeight::MEDIUM)
-                .child(badge(&bot.name))
+                .child(avatar(bot))
                 .child(div().max_w(px(140.)).truncate().child(bot.name.clone()))
                 .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -281,8 +284,12 @@ impl Workbench {
         if let Some(form) = &page.form {
             return Self::automation_form(bot, page, form, cx);
         }
-        if page.memory_shown {
-            return Self::bot_memory_panel(bot, page, cx);
+        match page.view {
+            PageView::Home => {}
+            PageView::Memory => return Self::bot_memory_panel(bot, page, cx),
+            PageView::Settings | PageView::Agent | PageView::Permissions => {
+                return panel.child(self.bot_settings_panel(bot, page, cx));
+            }
         }
         let muted = cx.theme().muted_foreground;
         let description = page.description.clone().unwrap_or_else(|| {
@@ -291,39 +298,7 @@ impl Workbench {
                 &[&bot.name],
             )
         });
-        let folder = bot.folder.clone();
-        let header = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(badge(&bot.name).size_9().text_size(px(16.)))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(bot.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(page.agent.clone()),
-                    ),
-            )
-            .child(
-                small("bot-gear", IconName::Settings)
-                    .debug_selector(|| "bot-gear".to_owned())
-                    .tooltip(|window, cx| Tooltip::new(tr("Bot settings…")).build(window, cx))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ask_bot_settings(&folder, window, cx);
-                    })),
-            )
-            .child(Self::bot_more(&bot.home, cx));
+        let header = Self::bot_header(bot, page, cx);
         let line = |id: &'static str| {
             div()
                 .id(id)
@@ -350,7 +325,9 @@ impl Workbench {
         let memory = line("bot-memory")
             .child(tr("Memory"))
             .child(div().text_color(muted).child(facts.to_string()))
-            .on_click(cx.listener(|this, _, _, cx| this.show_memory(true, cx)));
+            .on_click(
+                cx.listener(|this, _, window, cx| this.show_page(PageView::Memory, window, cx)),
+            );
         panel
             .child(header)
             .child(div().line_clamp(4).text_color(muted).child(description))
@@ -369,6 +346,44 @@ impl Workbench {
                     .child(soul)
                     .child(memory),
             )
+    }
+
+    /// The picture, name and agent of the bot, with the way to its settings.
+    fn bot_header(bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let folder = bot.folder.clone();
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(avatar(bot).size_9().text_size(px(16.)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(bot.name.clone()),
+                    )
+                    .child(div().truncate().text_xs().text_color(muted).child(
+                        if bot.settings.paused {
+                            format!("{} · {}", page.agent, tr("Paused"))
+                        } else {
+                            page.agent.clone()
+                        },
+                    )),
+            )
+            .child(
+                small("bot-gear", IconName::Settings)
+                    .debug_selector(|| "bot-gear".to_owned())
+                    .tooltip(|window, cx| Tooltip::new(tr("Bot settings…")).build(window, cx))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_bot_settings(&folder, window, cx);
+                    })),
+            )
+            .child(Self::bot_more(&bot.home, cx))
     }
 
     fn bot_more(home: &Path, cx: &Context<Self>) -> impl IntoElement + use<> {

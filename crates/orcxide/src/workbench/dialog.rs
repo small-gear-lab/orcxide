@@ -138,16 +138,14 @@ impl Workbench {
             }
             Question::Bot => (tr("New bot"), tr("Create"), None),
             Question::RenameBot(_) => (tr("Rename"), tr("Save"), None),
-            Question::BotSettings(_) => (tr("Bot settings"), tr("Save"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
                 repository.file_name().map(Path::new),
             ),
         };
-        let agents = (project.is_some()
-            || matches!(field.question, Question::Bot | Question::BotSettings(_)))
-        .then(|| self.agent_choice(cx));
+        let agents = (project.is_some() || matches!(field.question, Question::Bot))
+            .then(|| self.agent_choice(cx));
         let confirm = if field.waiting {
             Self::project_words(field).1
         } else {
@@ -256,7 +254,7 @@ impl Workbench {
         let bot = matches!(
             self.sidebar.field,
             Some(Field {
-                question: Question::Bot | Question::BotSettings(_),
+                question: Question::Bot,
                 ..
             })
         );
@@ -300,9 +298,9 @@ impl Workbench {
             .children(self.model_choice(cx))
     }
 
-    /// What a bot may do, and for a new one what it is for.
+    /// What a new bot may do, and what it is for.
     fn bot_choice(&self, question: &Question, cx: &Context<Self>) -> Option<Div> {
-        if !matches!(question, Question::Bot | Question::BotSettings(_)) {
+        if !matches!(question, Question::Bot) {
             return None;
         }
         let muted = cx.theme().muted_foreground;
@@ -338,11 +336,7 @@ impl Workbench {
                         cx.notify();
                     }))
             });
-        let identity = self
-            .bots
-            .purpose
-            .as_ref()
-            .filter(|_| matches!(question, Question::Bot));
+        let identity = self.bots.purpose.as_ref();
         Some(
             div()
                 .flex()

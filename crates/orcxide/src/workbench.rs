@@ -41,6 +41,7 @@ mod board;
 mod bot_automations;
 mod bot_memory;
 mod bot_page;
+mod bot_settings;
 mod bots;
 mod browser;
 mod chat;

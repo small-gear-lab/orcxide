@@ -33,8 +33,6 @@ pub(super) enum Question {
     Bot,
     /// The new name of the bot of this folder.
     RenameBot(String),
-    /// The name, agent and model of the bot of this folder.
-    BotSettings(String),
 }
 
 pub(super) struct Field {
@@ -534,14 +532,11 @@ impl Workbench {
         if field.waiting {
             return;
         }
-        if matches!(
-            field.question,
-            Question::Bot | Question::RenameBot(_) | Question::BotSettings(_)
-        ) {
+        if matches!(field.question, Question::Bot | Question::RenameBot(_)) {
             // After what the field still tells of the key: a change of its text would take the error away.
             let (name, question) = (answer.to_owned(), field.question.clone());
             cx.defer_in(window, move |this, window, cx| match question {
-                Question::RenameBot(folder) | Question::BotSettings(folder) => {
+                Question::RenameBot(folder) => {
                     this.change_bot(&folder, &name, window, cx);
                 }
                 _ => this.create_bot(&name, window, cx),
@@ -549,10 +544,7 @@ impl Workbench {
             return;
         }
         let change = match &field.question {
-            Question::Filter
-            | Question::Bot
-            | Question::RenameBot(_)
-            | Question::BotSettings(_) => return,
+            Question::Filter | Question::Bot | Question::RenameBot(_) => return,
             Question::Repository if answer.is_empty() => return,
             Question::Repository
                 if field
@@ -1491,6 +1483,19 @@ pub(super) fn badge(name: &str) -> Div {
         .bg(hsla(hue, 0.6, 0.88, 1.))
         .text_color(hsla(hue, 0.6, 0.28, 1.))
         .child(letters)
+}
+
+/// The picture of a bot, or else the badge of its name.
+pub(super) fn avatar(bot: &orcxide_core::Bot) -> Div {
+    let Some(picture) = bot.picture.clone() else {
+        return badge(&bot.name);
+    };
+    div()
+        .size_4()
+        .flex_none()
+        .rounded_sm()
+        .overflow_hidden()
+        .child(img(picture).size_full().object_fit(ObjectFit::Cover))
 }
 
 /// `name`, or `name: directory directory` for a sparse checkout.

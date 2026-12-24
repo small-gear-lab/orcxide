@@ -663,17 +663,15 @@ home and starts a chat only when it has none. A new bot is made with a name, an 
 its first chat starts Orca's first run: it greets, asks, and writes `SOUL.md` from the answer. Orca sends the rules of
 the first run with every turn until the first answer; orcxide gives them once, in the first prompt.
 
-Missing from Orca's section: dragging its height, pictures, search, and reaching
-bots with the keys of the previous and next workspace. Its dialog also takes a purpose, permissions, a picture and a
-project.
+Missing from Orca's section: dragging its height, search, and reaching bots with the keys of the previous and next
+workspace. Its New bot dialog also takes a picture and a project, which orcxide sets afterwards, in the settings.
 
 Whether the section is folded is kept as a file beside the homes of the bots, so it lasts over a restart.
 
 ## Bots: the menu of a row (#167)
 
 As in Orca, a right click on a bot offers Rename, Mark Read or Unread, Bot settings…, Copy Path and Delete bot.
-Renaming and settings change `bot.toml`; the folder keeps its name. The settings are a dialog with the name, the agent
-and the model, not Orca's page; saving keeps a model that the dialog has no button for while the agent stays.
+Renaming and settings change `bot.toml`; the folder keeps its name.
 
 Delete asks first, says where the folder stays and names what runs in the bot's chats, which is stopped. It removes
 only `bot.toml`, so the soul, the memory and the files stay. It is refused while a file of the home has unsaved changes.
@@ -789,7 +787,22 @@ says otherwise. The dialog and Bot settings also say what the bot may do without
 agent (the default), ask, auto or never ask. It is kept as `permissions` in `bot.toml` and takes the place of what the
 settings allow in every chat of the bot, its automations included.
 
-Missing: Orca's picture and project of a bot, its templates, and its settings as a page of their own.
+## Bots: the settings of a bot (#323)
+
+As in Orca's panel, the settings of a bot are a view of their own in the right sidebar of its home, opened from the
+menu of its row and the gear of its page; Orca's second place, Settings → Bots, is not copied. Every change is written
+at once. It has the picture and the name, the agent and model (another agent is asked about first), permissions, the
+Active switch, the project, soul and memory, the notifications and Delete bot.
+
+A bot that is not active runs no automation, by time, by event or by hand; a run is noted as skipped. "Mute
+notifications" and the three switches, on for a new bot, are about the desktop notifications of the agents in its home;
+marks of what was not seen stay. The bound project is one of the projects of the sidebar, and every chat is told its
+name and folder, with Orca's words; Orca also gives such a bot the project's instructions file and secrets, which
+orcxide projects do not have. The picture is a PNG or JPEG of at most 10 MB, copied into the home; replacing or
+removing it asks first, as the copy is deleted.
+
+Missing: Orca's generated faces, its rows for the computer, sharing, Look around, memory upkeep, items, connectors,
+who can ask, tools and skills, the Soul editor, and its templates.
 
 ## The languages that color a file (#352)
 
