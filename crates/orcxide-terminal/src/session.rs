@@ -473,6 +473,12 @@ impl Session {
         self.send(bytes.into_owned());
     }
 
+    /// The program asked for pastes to be marked, as one does that reads a prompt.
+    #[must_use]
+    pub fn takes_paste(&self) -> bool {
+        self.mode().contains(TermMode::BRACKETED_PASTE)
+    }
+
     /// Send pasted text, marked as pasted when the program asked for that.
     pub fn paste(&self, text: &str) {
         if self.mode().contains(TermMode::BRACKETED_PASTE) {

@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "Descartar alterações em \"{}\"?",
   "Left as they are: {}": "Ficam como estão: {}",
   "Files that will be deleted: {}": "Arquivos que serão excluídos: {}",
-  "This cannot be undone.": "Isso não pode ser desfeito."
+  "This cannot be undone.": "Isso não pode ser desfeito.",
+  "First prompt (Ctrl+Enter creates)": "Primeiro pedido (Ctrl+Enter cria)",
+  "Branch to check out": "Branch a usar",
+  "Base branch (default: {})": "Branch base (padrão: {})",
+  "Existing branch": "Branch existente",
+  "There is no branch {}": "Não existe o branch {}",
+  "The branch {} exists already": "O branch {} já existe",
+  "The prompt was not sent: {} did not get ready for it": "O pedido não foi enviado: {} não ficou pronto para recebê-lo"
 }

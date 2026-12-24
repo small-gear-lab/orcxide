@@ -482,6 +482,74 @@ fn a_dialog_keeps_what_was_typed_when_adding_fails(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_workspace_is_made_of_an_existing_branch_with_a_first_prompt(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-existing-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    git(&repository, &["branch", "feature/login"]);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("added");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_branch_kind(true, window, cx);
+        });
+    });
+    // Only what no worktree holds is offered; the arrow and return take it, and return again creates.
+    let offered = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench
+                .sidebar
+                .field
+                .as_ref()
+                .map(|field| field.completions.clone())
+        })
+    };
+    assert_eq!(offered(cx), Some(vec!["feature/login".to_owned()]));
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(offered(cx), Some(Vec::new()));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(offered(cx), None);
+    let made = root.join("workspaces/repo/feature-login");
+    assert_eq!(active_path(&view, cx), Some(made));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

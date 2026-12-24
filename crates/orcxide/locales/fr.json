@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "Abandonner les modifications de « {} » ?",
   "Left as they are: {}": "Laissés tels quels : {}",
   "Files that will be deleted: {}": "Fichiers qui seront supprimés : {}",
-  "This cannot be undone.": "Cette action est irréversible."
+  "This cannot be undone.": "Cette action est irréversible.",
+  "First prompt (Ctrl+Enter creates)": "Première consigne (Ctrl+Entrée crée)",
+  "Branch to check out": "Branche à extraire",
+  "Base branch (default: {})": "Branche de base (par défaut : {})",
+  "Existing branch": "Branche existante",
+  "There is no branch {}": "La branche {} n’existe pas",
+  "The branch {} exists already": "La branche {} existe déjà",
+  "The prompt was not sent: {} did not get ready for it": "La consigne n’a pas été envoyée : {} n’était pas prêt à la recevoir"
 }

@@ -14,6 +14,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::details::{Sort, arrange, name_of};
 use super::dialog::button;
+use super::new_workspace::Work;
 use super::{Overlay, Workbench};
 use crate::backend::Change;
 use crate::launch::Launch;
@@ -33,6 +34,8 @@ pub(super) struct Field {
     pub(super) completions: Vec<String>,
     /// The one of them the arrow keys are on.
     pub(super) chosen: Option<usize>,
+    /// What else is asked for a new workspace.
+    pub(super) work: Option<Work>,
     /// Why what was asked for could not be done.
     pub(super) error: Option<SharedString>,
     /// What was asked for is being done.
@@ -240,6 +243,7 @@ impl Workbench {
             input,
             completions: Vec::new(),
             chosen: None,
+            work: None,
             error: None,
             waiting: false,
             _events: events,
@@ -274,12 +278,19 @@ impl Workbench {
         let Some(path) = field.completions.get(index).cloned() else {
             return;
         };
-        let input = field.input.clone();
+        // For a new workspace it is the branch that is offered.
+        let branch = field.work.as_ref().map(|work| work.branch.clone());
+        let of_branch = branch.is_some();
+        let input = branch.unwrap_or_else(|| field.input.clone());
         input.update(cx, |input, cx| {
             input.set_value(path, window, cx);
             input.focus(window, cx);
         });
-        self.complete_path(cx);
+        if of_branch {
+            self.offer_branches(cx);
+        } else {
+            self.complete_path(cx);
+        }
     }
 
     /// Move the choice among the offered directories down or up, around the ends.
@@ -369,7 +380,13 @@ impl Workbench {
             _ => None,
         };
         let agent = self.sidebar.agent.clone();
-        let launch = agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
+        let mut launch =
+            agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
+        if asking.is_some()
+            && let Some(launch) = &mut launch
+        {
+            launch.prompt = self.first_prompt(cx);
+        }
         self.change(change, window, cx, move |this, result, window, cx| {
             // It may have been put away meanwhile, and another one opened.
             let asked = this
@@ -416,11 +433,12 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.ask(
-            Question::Worktree(repository),
+            Question::Worktree(repository.clone()),
             tr("Name of the work (: directories)"),
             window,
             cx,
         );
+        self.ask_work(repository, window, cx);
     }
 
     pub(super) fn ask_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -450,16 +468,27 @@ impl Workbench {
             self.close_field(window, cx);
             return;
         }
-        if answer.is_empty() || field.waiting {
+        if field.waiting {
             return;
         }
         let change = match &field.question {
             Question::Filter => return,
+            Question::Repository if answer.is_empty() => return,
             Question::Repository => Change::Add(expanded(answer)),
-            Question::Worktree(repository) => Change::Create {
-                repository: repository.clone(),
-                wanted: wanted(answer),
-            },
+            Question::Worktree(repository) => {
+                let repository = repository.clone();
+                match self.wanted_workspace(answer, cx) {
+                    Some(Ok(wanted)) => Change::Create { repository, wanted },
+                    Some(Err(problem)) => {
+                        if let Some(field) = &mut self.sidebar.field {
+                            field.error = Some(problem.into());
+                        }
+                        cx.notify();
+                        return;
+                    }
+                    None => return,
+                }
+            }
         };
         self.submit(change, window, cx);
     }
@@ -1315,7 +1344,7 @@ fn badge(name: &str) -> Div {
 }
 
 /// `name`, or `name: directory directory` for a sparse checkout.
-fn wanted(answer: &str) -> NewWorktree {
+pub(super) fn wanted(answer: &str) -> NewWorktree {
     let (name, directories) = answer.split_once(':').unwrap_or((answer, ""));
     NewWorktree {
         name: name.trim().to_owned(),

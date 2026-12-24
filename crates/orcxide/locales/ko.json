@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "'{}'의 변경 사항을 버리시겠습니까?",
   "Left as they are: {}": "그대로 두는 항목: {}",
   "Files that will be deleted: {}": "삭제될 파일: {}",
-  "This cannot be undone.": "이 작업은 취소할 수 없습니다."
+  "This cannot be undone.": "이 작업은 취소할 수 없습니다.",
+  "First prompt (Ctrl+Enter creates)": "첫 프롬프트 (Ctrl+Enter로 만들기)",
+  "Branch to check out": "체크아웃할 브랜치",
+  "Base branch (default: {})": "기준 브랜치 (기본값: {})",
+  "Existing branch": "기존 브랜치",
+  "There is no branch {}": "{} 브랜치가 없습니다",
+  "The branch {} exists already": "{} 브랜치가 이미 있습니다",
+  "The prompt was not sent: {} did not get ready for it": "프롬프트를 보내지 않았습니다: {}이(가) 받을 준비가 되지 않았습니다"
 }

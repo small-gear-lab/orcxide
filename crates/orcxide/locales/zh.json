@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "放弃对“{}”的更改？",
   "Left as they are: {}": "保持原样：{}",
   "Files that will be deleted: {}": "将删除的文件：{}",
-  "This cannot be undone.": "此操作无法撤销"
+  "This cannot be undone.": "此操作无法撤销",
+  "First prompt (Ctrl+Enter creates)": "第一个提示（Ctrl+Enter 创建）",
+  "Branch to check out": "要检出的分支",
+  "Base branch (default: {})": "基础分支（默认：{}）",
+  "Existing branch": "现有分支",
+  "There is no branch {}": "没有分支 {}",
+  "The branch {} exists already": "分支 {} 已存在",
+  "The prompt was not sent: {} did not get ready for it": "提示未发送：{} 未能准备好接收"
 }

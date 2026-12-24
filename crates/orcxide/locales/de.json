@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "Änderungen an „{}“ verwerfen?",
   "Left as they are: {}": "Unverändert gelassen: {}",
   "Files that will be deleted: {}": "Dateien, die gelöscht werden: {}",
-  "This cannot be undone.": "Dies kann nicht rückgängig gemacht werden."
+  "This cannot be undone.": "Dies kann nicht rückgängig gemacht werden.",
+  "First prompt (Ctrl+Enter creates)": "Erste Eingabe (Strg+Eingabe erstellt)",
+  "Branch to check out": "Auszucheckender Branch",
+  "Base branch (default: {})": "Basis-Branch (Standard: {})",
+  "Existing branch": "Vorhandener Branch",
+  "There is no branch {}": "Es gibt keinen Branch {}",
+  "The branch {} exists already": "Der Branch {} existiert bereits",
+  "The prompt was not sent: {} did not get ready for it": "Die Eingabe wurde nicht gesendet: {} war nicht dafür bereit"
 }

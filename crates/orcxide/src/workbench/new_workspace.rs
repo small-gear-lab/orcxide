@@ -1,0 +1,457 @@
+//! What a new workspace is made from, and what its agent is asked first.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{Branch, NewWorktree, base_ref, branches, clean_prompt, slug};
+
+use super::Workbench;
+use super::sidebar::wanted;
+use crate::i18n::{tr, trf};
+
+/// How many branches are offered at most: the list is under the field, in a dialog.
+const OFFERED: usize = 6;
+
+/// How often an agent that has to be pasted to is looked at.
+const LOOK: Duration = Duration::from_millis(200);
+/// For how many looks its screen has to stay as it is: it has drawn its input by then.
+const SETTLED: u32 = 7;
+/// How many looks are waited for that.
+const LOOKS: u32 = 150;
+
+/// The fields of a new workspace besides its name and its agent.
+pub(super) struct Work {
+    /// An existing branch is checked out, rather than a new one made.
+    pub(super) existing: bool,
+    /// The branch to start from, or to check out.
+    pub(super) branch: Entity<InputState>,
+    pub(super) prompt: Entity<TextareaState>,
+    pub(super) branches: Vec<Branch>,
+    /// What an empty base stands for.
+    base: String,
+    _events: [Subscription; 2],
+}
+
+/// The names that what is typed of a branch can go on to.
+fn offered(branches: &[Branch], existing: bool, typed: &str) -> Vec<String> {
+    let typed = typed.to_lowercase();
+    let local = |name: &str| {
+        branches
+            .iter()
+            .any(|b| b.of_remote.is_none() && b.name == name)
+    };
+    branches
+        .iter()
+        // To check out, what can be: not one that a worktree holds, nor one of a remote that is here too.
+        .filter(|b| !existing || !(b.checked_out || b.of_remote.as_deref().is_some_and(local)))
+        .filter(|b| b.name.to_lowercase().contains(&typed))
+        .take(OFFERED)
+        .map(|b| b.name.clone())
+        .collect()
+}
+
+/// The branch to check out and where it comes from, for what was typed of an existing branch.
+fn existing_branch(branches: &[Branch], typed: &str) -> Option<(String, String)> {
+    let local = |name: &str| {
+        branches
+            .iter()
+            .any(|b| b.of_remote.is_none() && b.name == name)
+    };
+    if local(typed) {
+        return Some((typed.to_owned(), typed.to_owned()));
+    }
+    // `origin/fix`, or `fix` when only a remote has it, `origin` before the others.
+    let remote = branches
+        .iter()
+        .find(|b| b.of_remote.is_some() && b.name == typed)
+        .or_else(|| {
+            let mut named = branches
+                .iter()
+                .filter(|b| b.of_remote.as_deref() == Some(typed));
+            let first = named.next()?;
+            Some(
+                std::iter::once(first)
+                    .chain(named)
+                    .find(|b| b.name.starts_with("origin/"))
+                    .unwrap_or(first),
+            )
+        })?;
+    let branch = remote.of_remote.clone()?;
+    let start = if local(&branch) {
+        branch.clone()
+    } else {
+        remote.name.clone()
+    };
+    Some((branch, start))
+}
+
+/// The workspace to make from the name and the branch that were typed, or why there is none; nothing while something
+/// that is needed is still empty.
+fn asked(
+    name: &str,
+    existing: bool,
+    branch: &str,
+    branches: &[Branch],
+) -> Option<Result<NewWorktree, String>> {
+    let mut wanted = wanted(name);
+    if existing {
+        if branch.is_empty() {
+            return None;
+        }
+        let Some((branch, start)) = existing_branch(branches, branch) else {
+            return Some(Err(trf("There is no branch {}", &[branch])));
+        };
+        if wanted.name.is_empty() {
+            wanted.name.clone_from(&branch);
+        }
+        wanted.branch = Some(branch);
+        wanted.start = Some(start);
+    } else {
+        if wanted.name.is_empty() {
+            return None;
+        }
+        if !branch.is_empty() {
+            // It would be checked out as it is, and the base left aside.
+            let made = slug(&wanted.name);
+            if branch != made
+                && branches
+                    .iter()
+                    .any(|b| b.of_remote.is_none() && b.name == made)
+            {
+                return Some(Err(trf("The branch {} exists already", &[&made])));
+            }
+            wanted.start = Some(branch.to_owned());
+        }
+    }
+    Some(Ok(wanted))
+}
+
+impl Workbench {
+    /// Add the fields of a new workspace to the dialog that asks for its name.
+    pub(super) fn ask_work(
+        &mut self,
+        repository: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let branch = cx.new(|cx| InputState::new(window, cx));
+        let prompt = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(2, 6)
+                .placeholder(tr("First prompt (Ctrl+Enter creates)"))
+        });
+        let branch_events =
+            cx.subscribe_in(
+                &branch,
+                window,
+                |this, input, event, window, cx| match event {
+                    InputEvent::Focus => this.offer_branches(cx),
+                    InputEvent::Change => {
+                        if let Some(field) = &mut this.sidebar.field {
+                            field.error = None;
+                        }
+                        if input.read(cx).focus_handle(cx).is_focused(window) {
+                            this.offer_branches(cx);
+                        }
+                    }
+                    InputEvent::PressEnter { .. } => {
+                        let chosen = this.sidebar.field.as_ref().and_then(|field| field.chosen);
+                        match chosen {
+                            Some(chosen) => this.take_completion(chosen, window, cx),
+                            None => this.confirm_field(window, cx),
+                        }
+                    }
+                    InputEvent::Blur => {}
+                },
+            );
+        let prompt_events = cx.subscribe_in(&prompt, window, |this, _, event, window, cx| {
+            match event {
+                InputEvent::Focus => this.offer_nothing(cx),
+                // Return alone starts a new line.
+                InputEvent::PressEnter {
+                    secondary: true, ..
+                } => this.confirm_field(window, cx),
+                _ => {}
+            }
+        });
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
+        let name = field.input.clone();
+        field.work = Some(Work {
+            existing: false,
+            branch,
+            prompt,
+            branches: Vec::new(),
+            base: String::new(),
+            _events: [branch_events, prompt_events],
+        });
+        cx.subscribe(&name, |this, _, event, cx| {
+            if matches!(event, InputEvent::Focus) {
+                this.offer_nothing(cx);
+            }
+        })
+        .detach();
+        self.show_base(window, cx);
+
+        let reading = cx.background_spawn(async move {
+            (
+                branches(&repository).unwrap_or_default(),
+                base_ref(&repository).unwrap_or_default(),
+            )
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (branches, base) = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                // The dialog may have been put away meanwhile, and another one opened.
+                let Some(work) = this
+                    .sidebar
+                    .field
+                    .as_mut()
+                    .filter(|field| field.input == name)
+                    .and_then(|field| field.work.as_mut())
+                else {
+                    return;
+                };
+                work.branches = branches;
+                work.base = base;
+                this.show_base(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Say in the empty field of the branch what it is for.
+    fn show_base(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(work) = self.sidebar.field.as_ref().and_then(|f| f.work.as_ref()) else {
+            return;
+        };
+        let hint = if work.existing {
+            tr("Branch to check out").to_owned()
+        } else {
+            trf("Base branch (default: {})", &[&work.base])
+        };
+        work.branch
+            .update(cx, |input, cx| input.set_placeholder(hint, window, cx));
+    }
+
+    fn offer_nothing(&mut self, cx: &mut Context<Self>) {
+        if let Some(field) = &mut self.sidebar.field {
+            field.completions.clear();
+            field.chosen = None;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn offer_branches(&mut self, cx: &mut Context<Self>) {
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
+        let Some(work) = &field.work else {
+            return;
+        };
+        let typed = work.branch.read(cx).value();
+        field.completions = offered(&work.branches, work.existing, typed.trim());
+        // Nothing is left to choose once the only one is written out.
+        if field.completions.len() == 1 && field.completions[0] == typed.trim() {
+            field.completions.clear();
+        }
+        field.chosen = None;
+        cx.notify();
+    }
+
+    /// Choose between a new branch and an existing one.
+    pub(super) fn choose_branch_kind(
+        &mut self,
+        existing: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
+        let Some(work) = &mut field.work else {
+            return;
+        };
+        work.existing = existing;
+        field.error = None;
+        let branch = work.branch.clone();
+        branch.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+        self.show_base(window, cx);
+        self.offer_branches(cx);
+    }
+
+    /// See [`asked`].
+    pub(super) fn wanted_workspace(
+        &self,
+        name: &str,
+        cx: &App,
+    ) -> Option<Result<NewWorktree, String>> {
+        let work = self.sidebar.field.as_ref()?.work.as_ref()?;
+        let branch = work.branch.read(cx).value();
+        asked(name, work.existing, branch.trim(), &work.branches)
+    }
+
+    pub(super) fn first_prompt(&self, cx: &App) -> Option<String> {
+        let work = self.sidebar.field.as_ref()?.work.as_ref()?;
+        Some(clean_prompt(&work.prompt.read(cx).value())).filter(|prompt| !prompt.is_empty())
+    }
+
+    pub(super) fn branch_choice(work: &Work, cx: &Context<Self>) -> Div {
+        let kinds = [(false, tr("New branch")), (true, tr("Existing branch"))];
+        let choices = kinds.into_iter().map(|(existing, label)| {
+            div()
+                .id(("branch-kind", usize::from(existing)))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().border)
+                .cursor_pointer()
+                .when(work.existing == existing, |choice| {
+                    choice
+                        .bg(cx.theme().secondary)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.choose_branch_kind(existing, window, cx);
+                }))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().flex().gap_1().children(choices))
+            .child(Input::new(&work.branch))
+    }
+
+    pub(super) fn prompt_field(work: &Work) -> impl IntoElement {
+        Textarea::new(&work.prompt)
+    }
+
+    /// Enter a prompt into the agent of the tab just opened, once it takes input and has stopped drawing.
+    pub(super) fn paste_when_ready(
+        &self,
+        prompt: String,
+        agent: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let Some(view) = self.active_view().cloned() else {
+            return;
+        };
+        let view = view.downgrade();
+        cx.spawn_in(window, async move |this, cx| {
+            let (mut screen, mut still) = (None, 0);
+            for _ in 0..LOOKS {
+                cx.background_executor().timer(LOOK).await;
+                // The terminal was closed.
+                let Ok(now) = view.read_with(cx, |view, _| view.prompting()) else {
+                    return;
+                };
+                still = if now.is_some() && now == screen {
+                    still + 1
+                } else {
+                    0
+                };
+                screen = now;
+                if still < SETTLED {
+                    continue;
+                }
+                let _ = view.update(cx, |view, _| view.enter_text(&prompt));
+                // Some do not take a return that arrives with the paste.
+                cx.background_executor().timer(LOOK).await;
+                let _ = view.update(cx, |view, _| view.send_key(b"\r"));
+                return;
+            }
+            let _ = this.update(cx, |this, cx| {
+                let said = trf(
+                    "The prompt was not sent: {} did not get ready for it",
+                    &[&agent],
+                );
+                this.sidebar.report(said);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Branch, asked, existing_branch, offered};
+
+    fn branch(name: &str, of_remote: Option<&str>, checked_out: bool) -> Branch {
+        Branch {
+            name: name.to_owned(),
+            of_remote: of_remote.map(ToOwned::to_owned),
+            checked_out,
+        }
+    }
+
+    fn listed() -> Vec<Branch> {
+        vec![
+            branch("main", None, true),
+            branch("feature/login", None, false),
+            branch("origin/feature/login", Some("feature/login"), false),
+            branch("upstream/fix", Some("fix"), false),
+            branch("origin/fix", Some("fix"), false),
+            branch("origin/main", Some("main"), false),
+        ]
+    }
+
+    #[test]
+    fn only_what_can_be_checked_out_is_offered_for_an_existing_branch() {
+        assert_eq!(
+            offered(&listed(), true, ""),
+            ["feature/login", "upstream/fix", "origin/fix"]
+        );
+        assert_eq!(offered(&listed(), false, "MAIN"), ["main", "origin/main"]);
+    }
+
+    #[test]
+    fn an_existing_branch_is_found_here_and_at_a_remote() {
+        let found = |typed| existing_branch(&listed(), typed);
+        let pair = |a: &str, b: &str| Some((a.to_owned(), b.to_owned()));
+        assert_eq!(
+            found("feature/login"),
+            pair("feature/login", "feature/login")
+        );
+        assert_eq!(
+            found("origin/feature/login"),
+            pair("feature/login", "feature/login")
+        );
+        assert_eq!(found("fix"), pair("fix", "origin/fix"));
+        assert_eq!(found("upstream/fix"), pair("fix", "upstream/fix"));
+        assert_eq!(found("nothing"), None);
+    }
+
+    #[test]
+    fn what_was_typed_becomes_the_workspace_to_make() {
+        let branches = listed();
+        let made = |name, existing, branch| asked(name, existing, branch, &branches);
+        let wanted = made("", true, "fix").expect("asked").expect("made");
+        assert_eq!(
+            (wanted.name.as_str(), wanted.branch, wanted.start),
+            ("fix", Some("fix".to_owned()), Some("origin/fix".to_owned()))
+        );
+        let wanted = made("work", false, "origin/fix")
+            .expect("asked")
+            .expect("made");
+        assert_eq!(wanted.branch, None);
+        assert_eq!(wanted.start.as_deref(), Some("origin/fix"));
+        assert_eq!(made("", false, "main"), None);
+        assert_eq!(made("work", true, ""), None);
+        assert!(made("", true, "-x").expect("asked").is_err());
+        assert!(made("main", false, "origin/fix").expect("asked").is_err());
+    }
+}

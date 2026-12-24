@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Roots, add_resume_arguments, claude_limits, find_command, ssh_hosts};
+use orcxide_core::{
+    AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
+};
 
 use super::Workbench;
 use super::hosts::{hooks, kept_up};
@@ -54,6 +56,7 @@ impl Workbench {
             arguments,
             environment: Vec::new(),
             mcp_servers: Vec::new(),
+            prompt: None,
         };
         let updates = AGENTS.iter().filter_map(|agent| {
             let program = agent.installed(&search)?;
@@ -237,6 +240,12 @@ impl Workbench {
         );
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
+        // What is not on its command line is entered once it takes input.
+        if let Some(prompt) = &launch.prompt
+            && !prompt_is_argument(launch.id, prompt)
+        {
+            self.paste_when_ready(prompt.clone(), launch.name.clone(), window, cx);
+        }
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);
             tab.status_file = status;

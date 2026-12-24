@@ -193,6 +193,27 @@ impl TerminalView {
             .collect()
     }
 
+    /// The screen, when a program runs that takes pasted text: not the shell that is left when it ends.
+    pub fn prompting(&self) -> Option<String> {
+        let session = self.session.as_ref()?;
+        if !session.takes_paste() || !matches!(session.running(), Running::Program(_)) {
+            return None;
+        }
+        let snapshot = session.snapshot();
+        Some(
+            (0..session.size().rows)
+                .map(|row| snapshot.row_text(row) + "\n")
+                .collect(),
+        )
+    }
+
+    /// Paste a text, without entering it.
+    pub fn enter_text(&self, text: &str) {
+        if let Some(session) = &self.session {
+            session.paste(text);
+        }
+    }
+
     /// End the program, wherever it runs.
     pub fn close(&mut self) {
         if let Some(session) = &mut self.session {

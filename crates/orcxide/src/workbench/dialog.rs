@@ -157,9 +157,15 @@ impl Workbench {
                     this.choose_completion(false, cx);
                 }))
                 .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
-                    let chosen = this.sidebar.field.as_ref().and_then(|field| field.chosen);
-                    cx.stop_propagation();
-                    this.take_completion(chosen.unwrap_or(0), window, cx);
+                    let Some(field) = &this.sidebar.field else {
+                        return;
+                    };
+                    // With nothing offered the key is left to the field.
+                    if !field.completions.is_empty() {
+                        let chosen = field.chosen.unwrap_or(0);
+                        cx.stop_propagation();
+                        this.take_completion(chosen, window, cx);
+                    }
                 }))
                 .children(project.map(|project| {
                     div()
@@ -167,8 +173,21 @@ impl Workbench {
                         .child(project.display().to_string())
                 }))
                 .child(Input::new(&field.input))
+                .children(
+                    field
+                        .work
+                        .as_ref()
+                        .map(|work| Self::branch_choice(work, cx)),
+                )
                 .children(completion_list(field, cx))
                 .children(agents)
+                .children(
+                    field
+                        .work
+                        .as_ref()
+                        .filter(|_| self.sidebar.agent.is_some())
+                        .map(Self::prompt_field),
+                )
                 .children(
                     field
                         .error

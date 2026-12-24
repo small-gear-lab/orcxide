@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "¿Descartar cambios en \"{}\"?",
   "Left as they are: {}": "Se dejan como están: {}",
   "Files that will be deleted: {}": "Archivos que se eliminarán: {}",
-  "This cannot be undone.": "Esto no se puede deshacer."
+  "This cannot be undone.": "Esto no se puede deshacer.",
+  "First prompt (Ctrl+Enter creates)": "Primer mensaje (Ctrl+Intro crea)",
+  "Branch to check out": "Rama que se va a extraer",
+  "Base branch (default: {})": "Rama base (predeterminada: {})",
+  "Existing branch": "Rama existente",
+  "There is no branch {}": "No existe la rama {}",
+  "The branch {} exists already": "La rama {} ya existe",
+  "The prompt was not sent: {} did not get ready for it": "No se envió el mensaje: {} no estuvo listo para recibirlo"
 }

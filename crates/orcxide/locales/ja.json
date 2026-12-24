@@ -286,5 +286,12 @@
   "Discard changes to “{}”?": "「{}」への変更を破棄しますか?",
   "Left as they are: {}": "そのまま残すもの: {}",
   "Files that will be deleted: {}": "削除されるファイル: {}",
-  "This cannot be undone.": "これを元に戻すことはできません。"
+  "This cannot be undone.": "これを元に戻すことはできません。",
+  "First prompt (Ctrl+Enter creates)": "最初の指示（Ctrl+Enter で作成）",
+  "Branch to check out": "チェックアウトするブランチ",
+  "Base branch (default: {})": "ベースブランチ（既定: {}）",
+  "Existing branch": "既存のブランチ",
+  "There is no branch {}": "ブランチ {} はありません",
+  "The branch {} exists already": "ブランチ {} はすでにあります",
+  "The prompt was not sent: {} did not get ready for it": "指示は送っていません: {} が受け付ける状態になりませんでした"
 }

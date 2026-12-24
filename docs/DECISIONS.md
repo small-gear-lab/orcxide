@@ -353,3 +353,18 @@ comparison of a branch.
   replace a directory or a file that is not named is refused.
 - Deleted files are not moved to the trash: they are deleted by `git clean` and `git rm`, as in Orca. Ignored files
   are not touched.
+
+## The base, the branch and the first prompt of a new workspace (#280)
+
+The dialog has "New branch" and "Existing branch". A new one starts from the base that is typed, else from the default
+branch. An existing one is checked out as it is; one that only a remote has is made here and follows it, as Orca does.
+The offered branches to check out leave aside those that a worktree already holds. A typed base is refused when the
+name of the work is a branch that exists, as that branch would be checked out and the base left aside. Orca's one field
+that searches branches, pull requests and issues at once is not built. The branches are read by the window itself, so
+that the protocol of the daemon stays as it is.
+
+The prompt goes to the agent as Orca gives it: on its command line where the agent takes it there, else pasted into it.
+It is pasted once the program in front has asked for marked pastes and its screen has stayed the same for a while, and
+never into the shell that is left when the agent ends; after half a minute the window says that it was not sent. Orca
+reads signs of each agent's input box for this, which is not built. A prompt that starts with `-` is pasted to the
+agents that would read it as an option. Ctrl+Enter in the prompt creates the workspace; Enter starts a new line.

@@ -36,6 +36,7 @@ pub(super) fn kept_up(name: String, ssh: &std::path::Path, arguments: Vec<String
         arguments: all,
         environment: Vec::new(),
         mcp_servers: Vec::new(),
+        prompt: None,
     }
 }
 

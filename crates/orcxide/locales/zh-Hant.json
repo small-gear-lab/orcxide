@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "放棄對「{}」的變更？",
   "Left as they are: {}": "保持原狀：{}",
   "Files that will be deleted: {}": "將刪除的檔案：{}",
-  "This cannot be undone.": "此操作無法復原。"
+  "This cannot be undone.": "此操作無法復原。",
+  "First prompt (Ctrl+Enter creates)": "第一個提示（Ctrl+Enter 建立）",
+  "Branch to check out": "要簽出的分支",
+  "Base branch (default: {})": "基礎分支（預設：{}）",
+  "Existing branch": "現有分支",
+  "There is no branch {}": "沒有分支 {}",
+  "The branch {} exists already": "分支 {} 已存在",
+  "The prompt was not sent: {} did not get ready for it": "提示未傳送：{} 未能準備好接收"
 }

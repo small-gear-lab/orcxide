@@ -3,7 +3,7 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{AGENTS, Roots, find_command};
+use orcxide_core::{AGENTS, Roots, add_prompt, find_command};
 use orcxide_terminal::SpawnOptions;
 
 use crate::config::{Account, AgentsConfig};
@@ -32,6 +32,8 @@ pub struct Launch {
     pub environment: Vec<(String, String)>,
     /// The MCP servers for this agent, of which its workspace decides.
     pub mcp_servers: Vec<McpServer>,
+    /// What the agent is asked first.
+    pub prompt: Option<String>,
 }
 
 /// The installed agents and the commands of the user.
@@ -56,6 +58,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             arguments,
             environment,
             mcp_servers: agents.mcp_servers.clone(),
+            prompt: None,
         })
     });
     let custom = agents.custom.iter().filter_map(|custom| {
@@ -69,6 +72,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             arguments: arguments.to_vec(),
             environment: Vec::new(),
             mcp_servers: Vec::new(),
+            prompt: None,
         })
     });
     let mut launches: Vec<Launch> = known.collect();
@@ -171,6 +175,10 @@ pub fn terminal_command(
         ));
     }
     arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
+    // The last, as `--` ends the options.
+    if let Some(prompt) = &launch.prompt {
+        add_prompt(launch.id, &mut arguments, prompt);
+    }
     SpawnOptions {
         command: Some(("env".to_owned(), arguments)),
         working_directory: directory,

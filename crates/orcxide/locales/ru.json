@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "Отменить изменения в «{}»?",
   "Left as they are: {}": "Останутся без изменений: {}",
   "Files that will be deleted: {}": "Файлы, которые будут удалены: {}",
-  "This cannot be undone.": "Это действие нельзя отменить."
+  "This cannot be undone.": "Это действие нельзя отменить.",
+  "First prompt (Ctrl+Enter creates)": "Первый запрос (Ctrl+Enter — создать)",
+  "Branch to check out": "Ветка для переключения",
+  "Base branch (default: {})": "Базовая ветка (по умолчанию: {})",
+  "Existing branch": "Существующая ветка",
+  "There is no branch {}": "Ветки {} нет",
+  "The branch {} exists already": "Ветка {} уже существует",
+  "The prompt was not sent: {} did not get ready for it": "Запрос не отправлен: {} не был готов его принять"
 }

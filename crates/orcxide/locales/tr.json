@@ -287,5 +287,12 @@
   "Discard changes to “{}”?": "\"{}\" üzerindeki değişiklikler geri alınsın mı?",
   "Left as they are: {}": "Olduğu gibi bırakılanlar: {}",
   "Files that will be deleted: {}": "Silinecek dosyalar: {}",
-  "This cannot be undone.": "Bu geri alınamaz."
+  "This cannot be undone.": "Bu geri alınamaz.",
+  "First prompt (Ctrl+Enter creates)": "İlk istem (Ctrl+Enter oluşturur)",
+  "Branch to check out": "Alınacak dal",
+  "Base branch (default: {})": "Temel dal (varsayılan: {})",
+  "Existing branch": "Mevcut dal",
+  "There is no branch {}": "{} diye bir dal yok",
+  "The branch {} exists already": "{} dalı zaten var",
+  "The prompt was not sent: {} did not get ready for it": "İstem gönderilmedi: {} almaya hazır olmadı"
 }
