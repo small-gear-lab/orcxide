@@ -28,6 +28,8 @@ mod remotes;
 mod requests;
 mod saved;
 mod ssh_target;
+#[cfg(test)]
+mod stand_in;
 mod status;
 mod terminal_view;
 mod title_status;

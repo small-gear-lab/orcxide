@@ -1,7 +1,6 @@
 //! Hosts in a window without a display, with a stand-in for `ssh` that runs what it is sent on this machine.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -64,8 +63,7 @@ impl Fixture {
         fs::create_dir_all(&repository).expect("directories");
         fs::create_dir_all(root.join("bin")).expect("directories");
         let ssh = root.join("bin/ssh");
-        fs::write(&ssh, STAND_IN).expect("write");
-        fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("mode");
+        crate::stand_in::write(&ssh, STAND_IN);
         git(&repository, &["init", "-q", "-b", "trunk"]);
         fs::write(repository.join("read.me"), "one\n").expect("write");
         git(&repository, &["add", "read.me"]);

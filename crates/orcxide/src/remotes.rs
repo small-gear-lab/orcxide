@@ -260,8 +260,6 @@ mod tests {
     use super::*;
 
     use std::fs;
-    use std::os::unix::fs::PermissionsExt as _;
-
     #[test]
     fn a_host_is_asked_and_gets_the_path_as_one_word() {
         let root = std::env::temp_dir().join(format!("orcxide-remote-{}", std::process::id()));
@@ -279,12 +277,10 @@ mod tests {
         git(&["init", "-q", "-b", "trunk"]);
         // A host that runs what it is sent with its shell, as sshd does.
         let ssh = root.join("ssh");
-        fs::write(
+        crate::stand_in::write(
             &ssh,
             "#!/bin/sh\nfor last; do :; done\nexec sh -c \"$last\"\n",
-        )
-        .expect("write");
-        fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("mode");
+        );
         let remote = Remote {
             host: "box".to_owned(),
             repository: repository.clone(),
@@ -303,12 +299,10 @@ mod tests {
         assert!(agent[3].ends_with("-lc 'exec claude'"), "{}", agent[3]);
         // A mount that leaves what was asked of it where the files would be.
         let sshfs = root.join("sshfs");
-        fs::write(
+        crate::stand_in::write(
             &sshfs,
             "#!/bin/sh\nfor last; do :; done\necho \"$3\" > \"$last/asked\"\n",
-        )
-        .expect("write");
-        fs::set_permissions(&sshfs, fs::Permissions::from_mode(0o755)).expect("mode");
+        );
         let point = remote
             .mount(&reach, &sshfs, &root.join("mounts"))
             .expect("mounted");

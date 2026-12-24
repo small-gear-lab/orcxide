@@ -195,16 +195,12 @@ fn a_restored_tab_has_its_agent_only_while_the_terminal_of_the_agent_runs(
     first: &mut TestAppContext,
     second: &mut TestAppContext,
 ) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     let root = std::env::temp_dir().join(format!("orcxide-kept-{}", std::process::id()));
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).expect("directory");
     // Says which process its terminal is of, and stays.
     let script = "#!/bin/sh\necho $PPID > \"$ORCXIDE_STATUS.terminal\"\necho started\nexec cat\n";
-    std::fs::write(bin.join("claude"), script).expect("write");
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
-        .expect("mode");
+    crate::stand_in::write(bin.join("claude"), script);
     let directory = RuntimeDirectory::new(root.join("runtime"));
     let served = directory.clone();
     let places = Places {
@@ -648,7 +644,6 @@ fn a_workspace_is_made_of_an_existing_branch_with_a_first_prompt(cx: &mut TestAp
 
 #[gpui_kit::test]
 fn the_agent_of_a_new_workspace_starts_with_the_chosen_model(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -667,9 +662,7 @@ fn the_agent_of_a_new_workspace_starts_with_the_chosen_model(cx: &mut TestAppCon
     );
     let told = root.join("arguments");
     let script = format!("#!/bin/sh\necho \"$*\" > {}\n", told.display());
-    std::fs::write(root.join("claude"), script).expect("written");
-    std::fs::set_permissions(root.join("claude"), std::fs::Permissions::from_mode(0o755))
-        .expect("executable");
+    crate::stand_in::write(root.join("claude"), &script);
     let projects = Projects::open(Places {
         registry: root.join("registry.json"),
         worktrees: root.join("workspaces"),
@@ -1366,8 +1359,6 @@ fn shell_in_the_root() -> SpawnOptions {
 
 #[gpui_kit::test]
 fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1377,23 +1368,19 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-agent-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let program = root.join("claude");
-    std::fs::write(
+    crate::stand_in::write(
         &program,
         "#!/bin/sh\necho \"agent got: $1 $EXTRA\"\nread answer\nexit 3\n",
-    )
-    .expect("write");
+    );
     // Stands in for `orcxide hook`.
     let hook = root.join("hook");
-    std::fs::write(&hook, "#!/bin/sh\necho \"$2 $3\" > \"$ORCXIDE_STATUS\"\n").expect("write");
-    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("mode");
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    crate::stand_in::write(&hook, "#!/bin/sh\necho \"$2 $3\" > \"$ORCXIDE_STATUS\"\n");
 
     // Stands in for `notify-send`.
     let notify = root.join("notify");
     let said = root.join("said");
     let script = format!("#!/bin/sh\necho \"$4\" >> '{}'\n", said.display());
-    std::fs::write(&notify, script).expect("write");
-    std::fs::set_permissions(&notify, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    crate::stand_in::write(&notify, &script);
     let options = shell_in_the_root();
     let (view, cx) = cx.add_window_view(|window, cx| {
         Workbench::new(
@@ -1476,8 +1463,6 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1494,16 +1479,10 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
     std::fs::write(project.join("abc-1.jsonl"), lines).expect("write");
     let program = root.join("claude-bin");
     std::fs::create_dir_all(&program).expect("directory");
-    std::fs::write(
+    crate::stand_in::write(
         program.join("claude"),
         "#!/bin/sh\necho \"resumed $1 $2 in $(pwd)\"\n",
-    )
-    .expect("write");
-    std::fs::set_permissions(
-        program.join("claude"),
-        std::fs::Permissions::from_mode(0o755),
-    )
-    .expect("mode");
+    );
 
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -1536,18 +1515,14 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
 
 #[gpui_kit::test]
 fn a_session_of_opencode_2_is_resumed_by_the_program_named_opencode(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-oc2-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let program = root.join("opencode");
-    std::fs::write(
+    crate::stand_in::write(
         &program,
         "#!/bin/sh\n[ \"$1\" = --version ] && echo 2.6.7 && exit\necho \"resumed $*\"\n",
-    )
-    .expect("write");
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    );
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -1561,8 +1536,6 @@ fn a_session_of_opencode_2_is_resumed_by_the_program_named_opencode(cx: &mut Tes
 
 #[gpui_kit::test]
 fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1573,12 +1546,10 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
     std::fs::create_dir_all(&root).expect("directory");
     let program = root.join("claude");
     // Says that it is done, as its hook would, and stays.
-    std::fs::write(
+    crate::stand_in::write(
         &program,
         "#!/bin/sh\nif [ \"$1\" = --resume ]; then echo \"resumed $2\"; else echo started; fi\nprintf s-1 > \"${ORCXIDE_STATUS}.session\"\necho done > \"$ORCXIDE_STATUS\"\nexec cat\n",
-    )
-    .expect("write");
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    );
     let options = SpawnOptions {
         environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
@@ -1676,8 +1647,6 @@ fn what_is_not_installed_is_offered_to_be_installed(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1696,9 +1665,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     // `claude` is the directory of its sessions here, so the program has a directory of its own.
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).expect("directory");
-    std::fs::write(bin.join("claude"), script).expect("write");
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
-        .expect("mode");
+    crate::stand_in::write(bin.join("claude"), script);
     let options = SpawnOptions {
         environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
@@ -1744,8 +1711,6 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
 
 #[gpui_kit::test]
 fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1757,9 +1722,7 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     std::fs::create_dir_all(&bin).expect("directory");
     // Says that it asks, then reads one key.
     let script = "#!/bin/sh\necho waiting > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\necho started\nkey=$(dd bs=1 count=1 2>/dev/null)\necho \"pressed $key\"\nexec cat\n";
-    std::fs::write(bin.join("claude"), script).expect("write");
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
-        .expect("mode");
+    crate::stand_in::write(bin.join("claude"), script);
     let options = SpawnOptions {
         environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
@@ -3634,7 +3597,6 @@ fn press(selector: &'static str, cx: &mut VisualTestContext) {
 fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_to_it(
     cx: &mut TestAppContext,
 ) {
-    use std::os::unix::fs::PermissionsExt as _;
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -3646,8 +3608,7 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
     std::fs::create_dir_all(&bin).expect("directory");
     let executable = |name: &str, script: &str| {
         let file = bin.join(name);
-        std::fs::write(&file, script).expect("write");
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        crate::stand_in::write(&file, script);
         file
     };
     executable("claude", "#!/bin/sh\necho started\nexec cat\n");
@@ -3736,8 +3697,6 @@ fn chatting<'a>(
     script: &str,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -3747,9 +3706,7 @@ fn chatting<'a>(
     let (bin, work) = (root.join("bin"), root.join("work"));
     std::fs::create_dir_all(&bin).expect("directory");
     std::fs::create_dir_all(&work).expect("directory");
-    std::fs::write(bin.join("claude"), script).expect("write");
-    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
-        .expect("mode");
+    crate::stand_in::write(bin.join("claude"), script);
     let options = SpawnOptions {
         environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
@@ -3935,8 +3892,6 @@ fn a_question_of_the_agent_is_answered_in_the_chat(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -3962,12 +3917,7 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
         "other words",
         "about Yaks",
     );
-    std::fs::write(program.join("claude"), "#!/bin/sh\necho \"resumed $2\"\n").expect("write");
-    std::fs::set_permissions(
-        program.join("claude"),
-        std::fs::Permissions::from_mode(0o755),
-    )
-    .expect("mode");
+    crate::stand_in::write(program.join("claude"), "#!/bin/sh\necho \"resumed $2\"\n");
 
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -4187,7 +4137,6 @@ fn with_bots<'a>(
     name: &str,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Workbench>, &'a mut VisualTestContext, PathBuf) {
-    use std::os::unix::fs::PermissionsExt as _;
     let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("bin")).expect("directory");
@@ -4198,9 +4147,7 @@ fn with_bots<'a>(
             root.join("told").display()
         );
         let file = root.join("bin").join(agent);
-        std::fs::write(&file, script).expect("written");
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755))
-            .expect("executable");
+        crate::stand_in::write(&file, &script);
     }
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {
@@ -6119,9 +6066,7 @@ fn an_account_is_added_signed_in_used_and_removed_once_told(cx: &mut TestAppCont
     std::fs::create_dir_all(&root).expect("directory");
     // A stand-in for Claude Code, found in the search path.
     let program = root.join("claude");
-    std::fs::write(&program, "#!/bin/sh\n").expect("write");
-    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-    std::fs::set_permissions(&program, mode).expect("mode");
+    crate::stand_in::write(&program, "#!/bin/sh\n");
     let files = super::SettingsFiles {
         user: root.join("config.toml"),
         managed: root.join("managed.toml"),
@@ -6504,7 +6449,6 @@ fn the_soul_is_saved_when_left_and_a_change_under_it_is_asked_about(cx: &mut Tes
 
 #[gpui_kit::test]
 fn a_tidy_up_writes_what_the_agent_answered_and_is_undone_once_agreed(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
     cx.executor().allow_parking();
     let (view, cx, root) = in_the_home_of_scout("bot-tidy", cx);
     let memory = root.join("bots/scout/MEMORY.md");
@@ -6512,12 +6456,10 @@ fn a_tidy_up_writes_what_the_agent_answered_and_is_undone_once_agreed(cx: &mut T
     std::fs::write(&memory, before).expect("memory");
     let answer = "BEGIN MEMORY.md\\n- 2026-01-04 Ships on Fridays\\n- 2026-01-06 Reviews go to Kim\\nEND MEMORY.md";
     let stand_in = root.join("bin/claude");
-    std::fs::write(
+    crate::stand_in::write(
         &stand_in,
-        format!("#!/bin/sh\ncat >/dev/null\nprintf '{answer}\\n'\n"),
-    )
-    .expect("written");
-    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        &format!("#!/bin/sh\ncat >/dev/null\nprintf '{answer}\\n'\n"),
+    );
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.open_bot_settings("scout", window, cx);

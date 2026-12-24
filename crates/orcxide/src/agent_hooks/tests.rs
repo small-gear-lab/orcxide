@@ -188,8 +188,8 @@ fn dsh_is_left_alone_while_a_profile_lacks_what_the_hooks_need() {
 fn the_script_reports_only_from_a_terminal_of_orcxide_and_answers_who_waits() {
     let home = Home::new("script");
     let script = home.write("hook.sh", SCRIPT_TEXT);
-    let program = home.write("cli", "#!/bin/sh\necho \"$*\" > \"$0.said\"\nexit 2\n");
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("mode");
+    let program = home.0.home.join("cli");
+    crate::stand_in::write(&program, "#!/bin/sh\necho \"$*\" > \"$0.said\"\nexit 2\n");
     let run = |agent: &str, event: &str, variables: &[(&str, &Path)]| {
         let mut child = Command::new("/bin/sh")
             .arg(&script)
@@ -250,8 +250,8 @@ fn the_command_runs_the_script_and_does_nothing_when_it_is_gone() {
 fn only_the_files_of_installed_agents_are_made() {
     let home = Home::new("installed");
     let bin = home.0.home.join("bin");
-    let program = home.write("bin/gemini", "#!/bin/sh\n");
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("mode");
+    let program = home.write("bin/gemini", "");
+    crate::stand_in::write(&program, "#!/bin/sh\n");
     assert_eq!(
         install(&home.0, bin.as_os_str(), true),
         Vec::<String>::new()

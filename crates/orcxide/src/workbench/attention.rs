@@ -205,17 +205,12 @@ impl Workbench {
 mod tests {
     use super::{BotSettings, Status, notify, says};
     use orcxide_core::BotNotifications;
-    use std::os::unix::fs::PermissionsExt as _;
-
     #[test]
     fn a_click_is_told_and_a_program_without_actions_still_notifies() {
         let root = std::env::temp_dir().join(format!("orcxide-notify-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("directory");
         let file = root.join("notify");
-        let stand_in = |script: &str| {
-            std::fs::write(&file, script).expect("write");
-            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).expect("mode");
-        };
+        let stand_in = |script: &str| crate::stand_in::write(&file, script);
         stand_in("#!/bin/sh\necho default\n");
         assert!(notify(&file, "a", "b").expect("run"));
         // Closed without a click.

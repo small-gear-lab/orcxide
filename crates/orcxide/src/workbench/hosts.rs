@@ -268,9 +268,7 @@ mod tests {
             "#!/bin/sh\necho ran >> {0}/runs; [ $(wc -l < {0}/runs) -gt 1 ] && exit 3; exit 255\n",
             root.display()
         );
-        std::fs::write(&ssh, script).unwrap();
-        std::fs::set_permissions(&ssh, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-            .unwrap();
+        crate::stand_in::write(&ssh, &script);
         let launch = kept_up("x".to_owned(), &ssh, Vec::new());
         let run = |answers: &str| {
             let _ = std::fs::remove_file(root.join("runs"));
