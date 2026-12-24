@@ -12,14 +12,16 @@ use orcxide_core::Places;
 use serde_json::json;
 
 use super::agent::{self, Context};
-use super::{bot, usage};
-use crate::automations::{Automation, GRACE, Outcome, Run, Schedule, Store, passes};
+use super::{bot, terminal, usage};
+use crate::automations::{Automation, Cause, Ended, GRACE, Outcome, Run, Schedule, Store, passes};
 use crate::github::{self, Gh, Trigger};
 use crate::launch::bots_of_user;
 use crate::webhook;
 
 /// How often the daemon looks for what is due.
 const TICK: Duration = Duration::from_secs(20);
+/// How many lines of a terminal are kept of a run, as Orca reads them.
+const OUTPUT_LINES: usize = 2000;
 /// Every this many ticks GitHub is asked, so as not to use up what it allows.
 const ASK_EVERY: u32 = 9;
 
@@ -41,10 +43,12 @@ pub fn schedule() {
         listening = listening || listen();
         tick = (tick + 1) % ASK_EVERY;
         let done = store().and_then(|store| {
+            // Before new runs, whose agents have not taken their prompts yet.
+            collect(&store)?;
             run_due(&store)?;
             if tick == 0 {
                 run_events(&store, &Gh::program(), project_of, |automation| {
-                    run_now(&store, automation)
+                    run_now(&store, automation, Cause::Event)
                 })?;
                 ask_bots()?;
             }
@@ -99,7 +103,7 @@ fn listen() -> bool {
         webhook::serve(&listener, &|name| found(name)?.token, &mut |name| {
             let done = found(name)
                 .ok_or_else(|| "it is gone".to_owned())
-                .and_then(|automation| run_now(&store()?, &automation));
+                .and_then(|automation| run_now(&store()?, &automation, Cause::Event));
             if let Err(error) = done {
                 complain(&format!("{name}: {error}"));
             }
@@ -113,18 +117,89 @@ fn complain(error: &str) {
     let _ = writeln!(std::io::stderr(), "orcxide: automations: {error}");
 }
 
-fn run_now(store: &Store, automation: &Automation) -> Result<(), String> {
-    let outcome = Context::of_user()
-        .and_then(|context| start(&context, store, automation))
+fn run_now(store: &Store, automation: &Automation, cause: Cause) -> Result<(), String> {
+    let context = Context::of_user();
+    let outcome = context
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|context| start(context, store, automation))
         .unwrap_or_else(Outcome::Failed);
+    record(
+        store,
+        context.ok().as_ref(),
+        &automation.name,
+        outcome,
+        cause,
+    )
+}
+
+/// Write down a run; one that started in a terminal is followed until its agent is done.
+fn record(
+    store: &Store,
+    context: Option<&Context>,
+    name: &str,
+    outcome: Outcome,
+    cause: Cause,
+) -> Result<(), String> {
     let at = Timestamp::now().as_second();
-    store.record(&automation.name, Run { at, outcome })
+    let mut run = Run::new(at, outcome, cause);
+    if matches!(run.outcome, Outcome::Started(_)) {
+        run.daemon = context.map(|context| context.daemon().to_string());
+    }
+    store.record(name, run)
+}
+
+/// Keep what the terminals of the runs that go on show now, and how those that are over ended.
+fn collect(store: &Store) -> Result<(), String> {
+    if store.unfinished()?.is_empty() {
+        return Ok(());
+    }
+    collect_with(&Context::of_user()?, store)
+}
+
+fn collect_with(context: &Context, store: &Store) -> Result<(), String> {
+    let sessions = context
+        .client
+        .sessions()
+        .map_err(|error| error.to_string())?;
+    let daemon = context.daemon().to_string();
+    for (name, run) in store.unfinished()? {
+        let Outcome::Started(id) = run.outcome else {
+            continue;
+        };
+        // The numbers of another daemon are of other terminals.
+        if run.daemon.as_ref() != Some(&daemon) {
+            store.finish(&name, &run.id, Ended::Closed)?;
+            continue;
+        }
+        let state = agent::state_of(context, id);
+        let alive = sessions.contains(&id);
+        if alive && let Ok((session, _events)) = context.client.attach(id, terminal::SIZE) {
+            store.keep_output(&name, &run.id, &last_lines(session.lines()))?;
+        }
+        match state.as_deref() {
+            Some("done") => store.finish(&name, &run.id, Ended::Completed)?,
+            Some("failed") => store.finish(&name, &run.id, Ended::Failed)?,
+            _ if !alive => store.finish(&name, &run.id, Ended::Closed)?,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// The text of the newest lines of a terminal, without the empty ones at its end.
+fn last_lines(mut lines: Vec<String>) -> String {
+    while lines.last().is_some_and(|line| line.trim().is_empty()) {
+        lines.pop();
+    }
+    let first = lines.len().saturating_sub(OUTPUT_LINES);
+    lines[first..].join("\n")
 }
 
 fn run_due(store: &Store) -> Result<(), String> {
     let now = Timestamp::now().as_second();
     for automation in store.take_due(now, &TimeZone::system())? {
-        run_now(store, &automation)?;
+        run_now(store, &automation, Cause::Scheduled)?;
     }
     Ok(())
 }
@@ -421,10 +496,10 @@ fn act(
         }
         ["run", name] => {
             let automation = find(name)?;
-            let outcome = start(&context()?, store, &automation)?;
-            let at = Timestamp::now().as_second();
+            let context = context()?;
+            let outcome = start(&context, store, &automation)?;
             writeln!(out, "{}", json!(outcome)).map_err(|error| error.to_string())?;
-            store.record(name, Run { at, outcome })
+            record(store, Some(&context), name, outcome, Cause::Manual)
         }
         ["runs", name] => {
             find(name)?;
@@ -450,7 +525,14 @@ fn act(
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
+    use orcxide_protocol::{ClientMessage, ConnectError, Frame, RuntimeDirectory, write_frame};
+
     use super::*;
+    use crate::backend::Client;
+    use crate::config::AgentsConfig;
+    use crate::launch::Launch;
 
     #[test]
     fn an_automation_is_added_listed_and_removed() {
@@ -589,5 +671,90 @@ mod tests {
         .expect("looked");
         assert_eq!(started, 1);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn what_a_run_prints_is_kept_until_its_agent_is_done() {
+        let path = std::env::temp_dir().join(format!("orcxide-collect-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let directory = RuntimeDirectory::new(path.clone());
+        let places = Places {
+            registry: path.join("registry.json"),
+            worktrees: path.join("worktrees"),
+        };
+        let served = directory.clone();
+        let daemon = thread::spawn(move || orcxide_daemon::serve(&served, places));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let client = loop {
+            match Client::connect(&directory) {
+                Ok(client) => break client,
+                Err(ConnectError::Absent(_)) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let context = Context {
+            client,
+            directory: directory.clone(),
+            agents: AgentsConfig::default(),
+            launches: vec![Launch {
+                directory: None,
+                id: None,
+                key: None,
+                name: "talker".to_owned(),
+                program: PathBuf::from("sh"),
+                arguments: vec!["-c".to_owned(), "echo said this; sleep 60".to_owned()],
+                environment: Vec::new(),
+                mcp_servers: Vec::new(),
+                prompt: None,
+                host: None,
+            }],
+            program: "true".to_owned(),
+            roots: None,
+        };
+        let store = Store::new(path.join("store"));
+        let mut out = Vec::new();
+        agent::start_in(&context, Path::new("/"), &["talker"], |_| Ok(()), &mut out)
+            .expect("started");
+        let id: u64 = String::from_utf8_lossy(&out)
+            .trim()
+            .parse()
+            .expect("number");
+        record(
+            &store,
+            Some(&context),
+            "a",
+            Outcome::Started(id),
+            Cause::Manual,
+        )
+        .expect("recorded");
+        let run = || store.history().expect("history").runs["a"][0].clone();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !store
+            .output(&run().id)
+            .is_some_and(|said| said.contains("said this"))
+        {
+            assert!(Instant::now() < deadline, "nothing was kept");
+            thread::sleep(Duration::from_millis(20));
+            collect_with(&context, &store).expect("collected");
+        }
+        assert_eq!(run().ended, None);
+        // The terminal is closed before the agent says it is done: what it printed stays.
+        let (mut session, _events) = context.client.attach(id, terminal::SIZE).expect("attached");
+        session.close();
+        while context.client.sessions().expect("sessions").contains(&id) {
+            assert!(Instant::now() < deadline, "not closed");
+            thread::sleep(Duration::from_millis(20));
+        }
+        collect_with(&context, &store).expect("collected");
+        assert_eq!(run().ended, Some(Ended::Closed));
+        assert!(store.output(&run().id).expect("kept").contains("said this"));
+        assert_eq!(store.unfinished().expect("runs"), []);
+
+        let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+        write_frame(&mut stream, &Frame::message(&ClientMessage::Stop)).expect("stop");
+        daemon.join().expect("thread").expect("serve");
+        let _ = std::fs::remove_dir_all(&path);
     }
 }

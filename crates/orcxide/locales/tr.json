@@ -2109,5 +2109,15 @@
   "Failed to open commit in browser": "Commit tarayıcıda açılamadı",
   "Original": "Orijinal",
   "No preview": "Önizleme yok",
-  "Too large to show": "Gösterilemeyecek kadar büyük"
+  "Too large to show": "Gösterilemeyecek kadar büyük",
+  "Runs": "Çalıştırmalar",
+  "Launched": "Başlatıldı",
+  "Skipped": "Atlandı",
+  "Missed": "Kaçırıldı",
+  "Scheduled": "Zamanlandı",
+  "Event": "Olay",
+  "No output.": "Çıktı yok.",
+  "No runs yet": "Henüz çalıştırma yok",
+  "{} runs · {} completed": "{} çalıştırma · {} tamamlandı",
+  "Run failed. {}": "Çalıştırma başarısız oldu. {}"
 }

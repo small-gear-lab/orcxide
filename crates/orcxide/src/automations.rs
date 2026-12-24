@@ -1,7 +1,10 @@
 //! Prompts that are given to an agent on a schedule.
 //!
 //! The definitions are written by the command line, the runs by whoever starts them: the daemon on time, or the
-//! command line when asked. Each has a file of its own.
+//! command line when asked. Each has a file of its own, and so has what each run printed.
+
+mod runs;
+pub use runs::{Cause, Ended, Run};
 
 use crate::i18n::trf;
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,8 +23,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::github::{Event, Trigger};
 
-/// How many runs are remembered of one automation.
-const HISTORY: usize = 50;
 /// How long a check before a run may take.
 const PRECHECK: Duration = Duration::from_secs(60);
 /// How late a run may start unless said otherwise, in minutes.
@@ -188,12 +189,6 @@ pub enum Outcome {
     Failed(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Run {
-    pub at: i64,
-    pub outcome: Outcome,
-}
-
 /// What was done, by the name of the automation.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct History {
@@ -324,17 +319,10 @@ impl Store {
         for name in gone {
             history.seen.remove(name);
             history.asked.remove(name);
+            history.checked.remove(name);
+            let runs = history.runs.remove(name).unwrap_or_default();
+            self.forget_output(&runs);
         }
-        self.write("automation-runs.json", &history)
-    }
-
-    pub fn record(&self, name: &str, run: Run) -> Result<(), String> {
-        let _held = self.lock()?;
-        let mut history = self.history()?;
-        let runs = history.runs.entry(name.to_owned()).or_default();
-        runs.push(run);
-        let extra = runs.len().saturating_sub(HISTORY);
-        runs.drain(..extra);
         self.write("automation-runs.json", &history)
     }
 
@@ -381,15 +369,8 @@ impl Store {
             changed = true;
             history.checked.insert(automation.name.clone(), now);
             if now - at > i64::from(automation.grace_minutes) * 60 {
-                let missed = Run {
-                    at,
-                    outcome: Outcome::Missed,
-                };
-                history
-                    .runs
-                    .entry(automation.name.clone())
-                    .or_default()
-                    .push(missed);
+                let missed = Run::new(at, Outcome::Missed, Cause::Scheduled);
+                self.add(&mut history, &automation.name, missed);
             } else {
                 due.push(automation);
             }
@@ -568,10 +549,7 @@ mod tests {
         // What was due while it was paused is past.
         assert_eq!(store.take_due(7200, &zone).expect("none"), []);
         assert_eq!(store.take_due(7260, &zone).expect("due").len(), 1);
-        let run = Run {
-            at: 7260,
-            outcome: Outcome::Skipped,
-        };
+        let run = Run::new(7260, Outcome::Skipped, Cause::Manual);
         store.record("a", run.clone()).expect("recorded");
         let mut renamed = automation;
         renamed.name = "b".to_owned();

@@ -2109,5 +2109,15 @@
   "Failed to open commit in browser": "브라우저에서 커밋을 열지 못했습니다",
   "Original": "원본",
   "No preview": "미리보기 없음",
-  "Too large to show": "너무 커서 표시할 수 없습니다"
+  "Too large to show": "너무 커서 표시할 수 없습니다",
+  "Runs": "실행",
+  "Launched": "시작됨",
+  "Skipped": "건너뜀",
+  "Missed": "실행 놓침",
+  "Scheduled": "예약됨",
+  "Event": "이벤트",
+  "No output.": "출력이 없습니다.",
+  "No runs yet": "아직 실행이 없습니다",
+  "{} runs · {} completed": "실행 {}회 · 완료 {}회",
+  "Run failed. {}": "실행에 실패했습니다. {}"
 }

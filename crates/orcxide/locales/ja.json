@@ -2108,5 +2108,15 @@
   "Failed to open commit in browser": "コミットをブラウザで開けませんでした",
   "Original": "オリジナル",
   "No preview": "プレビューなし",
-  "Too large to show": "大きすぎるため表示できません"
+  "Too large to show": "大きすぎるため表示できません",
+  "Runs": "実行履歴",
+  "Launched": "起動済み",
+  "Skipped": "スキップ済み",
+  "Missed": "実行できず",
+  "Scheduled": "スケジュール実行",
+  "Event": "イベント",
+  "No output.": "出力はありません。",
+  "No runs yet": "実行はまだありません",
+  "{} runs · {} completed": "{} 回実行 · {} 回完了",
+  "Run failed. {}": "実行に失敗しました。{}"
 }

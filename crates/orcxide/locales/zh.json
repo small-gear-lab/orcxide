@@ -2109,5 +2109,15 @@
   "Failed to open commit in browser": "无法在浏览器中打开提交",
   "Original": "原始",
   "No preview": "无预览",
-  "Too large to show": "文件过大，无法显示"
+  "Too large to show": "文件过大，无法显示",
+  "Runs": "执行",
+  "Launched": "已启动",
+  "Skipped": "已跳过",
+  "Missed": "已错过",
+  "Scheduled": "按计划",
+  "Event": "事件",
+  "No output.": "没有输出",
+  "No runs yet": "尚无运行",
+  "{} runs · {} completed": "运行 {} 次 · 已完成 {} 次",
+  "Run failed. {}": "运行失败。{}"
 }

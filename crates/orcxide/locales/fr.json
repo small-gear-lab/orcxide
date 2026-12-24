@@ -2109,5 +2109,15 @@
   "Failed to open commit in browser": "Échec de l'ouverture du commit dans le navigateur",
   "Original": "Original",
   "No preview": "Aucun aperçu",
-  "Too large to show": "Trop volumineux pour être affiché"
+  "Too large to show": "Trop volumineux pour être affiché",
+  "Runs": "Exécutions",
+  "Launched": "Lancée",
+  "Skipped": "Ignoré",
+  "Missed": "Manquée",
+  "Scheduled": "Planifiée",
+  "Event": "Événement",
+  "No output.": "Aucune sortie.",
+  "No runs yet": "Aucune course pour l'instant",
+  "{} runs · {} completed": "{} exécutions · terminées : {}",
+  "Run failed. {}": "L’exécution a échoué. {}"
 }

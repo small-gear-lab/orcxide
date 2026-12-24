@@ -50,7 +50,7 @@ impl Context {
     }
 
     /// Terminals are numbered anew by every daemon; this tells one daemon from the next.
-    fn daemon(&self) -> u128 {
+    pub(super) fn daemon(&self) -> u128 {
         fs::metadata(self.directory.socket())
             .and_then(|m| m.modified())
             .ok()

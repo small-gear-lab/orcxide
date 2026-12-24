@@ -2109,5 +2109,15 @@
   "Failed to open commit in browser": "無法在瀏覽器中開啟提交",
   "Original": "原來的",
   "No preview": "無預覽",
-  "Too large to show": "檔案過大，無法顯示"
+  "Too large to show": "檔案過大，無法顯示",
+  "Runs": "執行",
+  "Launched": "已啟動",
+  "Skipped": "已略過",
+  "Missed": "已錯過",
+  "Scheduled": "排程",
+  "Event": "事件",
+  "No output.": "沒有輸出。",
+  "No runs yet": "還沒有執行",
+  "{} runs · {} completed": "執行 {} 次 · 已完成 {} 次",
+  "Run failed. {}": "執行失敗。{}"
 }

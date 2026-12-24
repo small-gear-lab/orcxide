@@ -1891,3 +1891,17 @@ is not followed. An SVG that is text keeps the diff of its lines.
 
 Not built from Orca: the zoom in each side, pictures among the diffs of all files, the preview of a changed PDF, and
 pictures kept by Git LFS.
+
+## The runs of an automation (#494)
+
+"Runs" on the page of the automations lists the runs of one, the newest first, and a run opens to what it printed, as
+in Orca. The newest 100 runs of each are kept, and of each the last 2,000 lines of its terminal in at most 256 KiB, in
+files the user alone can read. Removing an automation removes them.
+
+- The daemon keeps what the terminal of a run shows, every 20 seconds, until its agent says it is done or the terminal
+  goes away. What was printed in the last seconds before a terminal was closed can be missing, and nothing is read
+  while no daemon runs.
+- A run is told apart from the terminals of a later daemon, whose numbers start anew: it is "Closed" then.
+
+Not built from Orca: the agent's own answer in place of the screen, the spend and the workspace of a run, running a
+past run again, and the list of the runs of all automations.
