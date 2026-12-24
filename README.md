@@ -88,9 +88,9 @@ merged. Removing the chosen ones asks first and names what goes with each of the
 uncommitted changes cannot be chosen, and commits that are not merged keep their branch.
 
 Rules can do this unasked; they are off unless the settings turn them on. They remove only worktrees without
-uncommitted changes, unmerged commits or ignored files, that are not pinned, have no terminals or programs running and
-no unsaved file, and were idle for `idle_days`. With `delete_ignored = true` they also remove worktrees that hold ignored
-files, which are deleted with them. What they remove is written to `~/.local/share/orcxide/cleanup.log`.
+uncommitted changes or unmerged commits, that are not pinned, have no terminals or programs running and
+no unsaved file, and were idle for `idle_days`. Ignored files, as `.env` or build output, are deleted with a worktree;
+with `delete_ignored = false` the rules leave such a worktree. What they remove is written to `~/.local/share/orcxide/cleanup.log`.
 "Choose what the rules match" shows it beforehand.
 
 ## Agents
@@ -404,7 +404,7 @@ line_height = 1.35
 [cleanup]
 enabled = false
 idle_days = 30
-delete_ignored = false   # whether the rules may delete ignored files, as `.env` or build output
+delete_ignored = true    # whether the rules may delete ignored files, as `.env` or build output
 
 # For one repository only.
 [cleanup.repositories."/path/to/repository"]

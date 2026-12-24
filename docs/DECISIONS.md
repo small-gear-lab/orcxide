@@ -306,10 +306,12 @@ the list was read is said to be kept, and `git worktree remove` is never given `
 
 The rules run unasked, so they leave every workspace from which something would be lost: uncommitted or untracked files
 (also those that `status.showUntrackedFiles=no` hides from git's own check), commits on no branch, open or sleeping
-terminals and agents, running programs, an unsaved file of the editor. Ignored files count as lost too, since they can
-be the only copy of an `.env` or of local data. Turning the rules on does not choose to lose them;
-`cleanup.delete_ignored`, off by default and also per repository, does. Without it, a repository where builds leave
-ignored directories has little for the rules to remove; the list still removes those after naming them.
+terminals and agents, running programs, an unsaved file of the editor.
+
+Ignored files are the exception: the rules delete them with the workspace, because builds leave ignored directories in
+most repositories and the rules would otherwise find little to remove. A file that exists only there, as an `.env` or
+local data, is lost with them. `cleanup.delete_ignored = false`, also per repository, keeps such workspaces. The list
+names ignored files before it removes anything.
 
 ## Asking before a running terminal is closed (#264)
 
