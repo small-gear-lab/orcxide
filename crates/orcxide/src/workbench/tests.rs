@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
-use orcxide_core::{Places, Projects};
+use orcxide_core::{Places, Projects, Removal};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::SpawnOptions;
 
@@ -197,6 +197,23 @@ fn git(directory: &Path, arguments: &[&str]) {
     assert!(status.success(), "git {arguments:?}");
 }
 
+/// The dialog that edits a workspace is left with escape.
+fn escape_leaves_the_edit_dialog(
+    view: &Entity<Workbench>,
+    workspace: std::path::PathBuf,
+    cx: &mut VisualTestContext,
+) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.edit_details(workspace, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.read_entity(view, |workbench, _| workbench.form.is_none()));
+}
+
 #[gpui_kit::test]
 fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -258,20 +275,17 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
     wait_for(&view, "end", cx);
     wait_for(&view, "new-work", cx);
 
-    // The dialog that edits a workspace is left with escape.
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.edit_details(made.clone(), window, cx);
-        });
-    });
-    cx.run_until_parked();
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert!(cx.read_entity(&view, |workbench, _| workbench.form.is_none()));
+    escape_leaves_the_edit_dialog(&view, made.clone(), cx);
 
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.remove_worktree(repository.clone(), made.clone(), false, window, cx);
+            workbench.remove_worktree(
+                repository.clone(),
+                made.clone(),
+                Removal::default(),
+                window,
+                cx,
+            );
         });
     });
     cx.run_until_parked();
@@ -542,7 +556,13 @@ fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) 
     let two = root.join("workspaces/repo/two");
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.remove_worktree(repository.clone(), two.clone(), false, window, cx);
+            workbench.remove_worktree(
+                repository.clone(),
+                two.clone(),
+                Removal::default(),
+                window,
+                cx,
+            );
         });
     });
     cx.run_until_parked();
@@ -1662,4 +1682,96 @@ fn the_shortcuts_work_over_a_panel(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-shift-k");
     cx.run_until_parked();
     assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
+}
+
+#[gpui_kit::test]
+fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-removal-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    std::fs::write(repository.join(".gitignore"), "*.log\n").expect("write");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(&repository, &["add", ".gitignore"]);
+    git(&repository, &["commit", "-q", "-m", "first"]);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_worktree(repository.clone(), "work".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/work");
+    std::fs::write(made.join(".gitignore"), "*.log\n*.tmp\n").expect("write");
+    std::fs::write(made.join("draft"), "draft").expect("write");
+    std::fs::write(made.join("run.log"), "log").expect("write");
+
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let how = Removal::default();
+                workbench.ask_removal(repository.clone(), made.clone(), how, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.asked())
+    };
+    let kept = |cx: &VisualTestContext| {
+        assert!(made.join("draft").exists() && made.join("run.log").exists());
+        assert_eq!(shape(&view, cx), (vec![1], 0));
+        assert_eq!(active_path(&view, cx), Some(made.clone()));
+        assert_eq!(
+            cx.read_entity(&view, |workbench, _| workbench.asked()),
+            None
+        );
+    };
+
+    let said = ask(cx).expect("asked");
+    for wanted in [
+        "Remove work?",
+        "Uncommitted changes that will be lost: 1\n.gitignore",
+        "Untracked files that will be lost: 1\ndraft",
+        "Ignored files that will be deleted: 1\nrun.log",
+        "Terminals and agents that will be closed: 1\n",
+    ] {
+        assert!(said.contains(wanted), "no {wanted:?} in {said:?}");
+    }
+    // The shortcuts of the window wait.
+    cx.simulate_keystrokes("ctrl-shift-w ctrl-shift-t");
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    cx.simulate_keystrokes("escape");
+    kept(cx);
+    // Cancel is what Return presses, unless another button was chosen.
+    ask(cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    kept(cx);
+
+    ask(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!made.exists());
+    assert_ne!(active_path(&view, cx), Some(made.clone()));
+    let _ = std::fs::remove_dir_all(&root);
 }

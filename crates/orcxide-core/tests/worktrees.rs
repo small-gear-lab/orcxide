@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, create, list, remove,
+    Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, base_ref, create,
+    list, loss, remove,
 };
 
 struct Scratch(PathBuf);
@@ -89,6 +90,7 @@ fn a_worktree_is_made_listed_and_removed_with_its_branch() {
         force: false,
         delete_branch: true,
         skip_archive: false,
+        changes: Changes::Keep,
     };
     assert_eq!(
         remove(&repository, &made.path, how).expect("remove"),
@@ -108,6 +110,7 @@ fn work_that_is_not_committed_or_merged_is_not_thrown_away() {
         force: false,
         delete_branch: true,
         skip_archive: false,
+        changes: Changes::Keep,
     };
     assert!(remove(&repository, &made.path, how).is_err());
     assert!(made.path.join("draft").exists());
@@ -363,4 +366,47 @@ fn a_sparse_worktree_has_only_the_asked_directories() {
     wanted.sparse = vec!["../x".to_owned()];
     assert!(create(&repository, &wanted, &scratch.root()).is_err());
     assert_eq!(list(&repository).expect("list").len(), 2);
+}
+
+#[test]
+fn what_a_removal_would_throw_away_is_said() {
+    let scratch = Scratch::new("loss");
+    let repository = scratch.repository();
+    commit(&repository, "moved");
+    fs::write(repository.join(".gitignore"), "*.log\nbuilt/\n").expect("write");
+    git(&repository, &["add", ".gitignore"]);
+    git(
+        &repository,
+        &["commit", "-q", "-m", "ignore", "--no-verify"],
+    );
+    let made = create(&repository, &named("work"), &scratch.root()).expect("create");
+    assert_eq!(loss(&made.path).expect("loss"), Loss::default());
+
+    fs::write(made.path.join("first"), "other").expect("write");
+    git(&made.path, &["mv", "moved", "new name"]);
+    fs::create_dir(made.path.join("notes")).expect("directory");
+    fs::write(made.path.join("notes/one"), "one").expect("write");
+    fs::write(made.path.join("run.log"), "log").expect("write");
+    fs::create_dir(made.path.join("built")).expect("directory");
+    fs::write(made.path.join("built/output"), "output").expect("write");
+
+    let mut found = loss(&made.path).expect("loss");
+    found.changed.sort();
+    found.ignored.sort();
+    assert_eq!(found.changed, ["first", "new name"]);
+    assert_eq!(found.untracked, ["notes/"]);
+    assert_eq!(found.ignored, ["built/", "run.log"]);
+    assert_eq!(found.commits, 0);
+
+    // Commits of a detached head are held by nothing else.
+    git(&made.path, &["checkout", "-q", "--detach"]);
+    git(&made.path, &["commit", "-q", "-m", "alone", "--no-verify"]);
+    assert_eq!(loss(&made.path).expect("loss").commits, 1);
+
+    let how = Removal {
+        changes: Changes::Discard,
+        ..Removal::default()
+    };
+    remove(&repository, &made.path, how).expect("remove");
+    assert!(!made.path.exists());
 }

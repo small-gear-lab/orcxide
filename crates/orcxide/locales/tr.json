@@ -243,5 +243,18 @@
   "Tasks": "Görevler",
   "Automations": "Otomasyonlar",
   "Skills": "Beceriler",
-  "Running and finished agents appear here": "Çalışan ve biten ajanlar burada görünür"
+  "Running and finished agents appear here": "Çalışan ve biten ajanlar burada görünür",
+  "Remove {}?": "{} kaldırılsın mı?",
+  "Checking for changes…": "Değişiklikler kontrol ediliyor…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "Bu çalışma alanını diskten siler. Birleştirilmiş dallar da silinir.",
+  "Changes could not be checked": "Değişiklikler kontrol edilemedi",
+  "No uncommitted, untracked or ignored files": "Commit edilmemiş, izlenmeyen veya yok sayılan dosya yok",
+  "Uncommitted changes that will be lost: {}": "Kaybolacak commit edilmemiş değişiklikler: {}",
+  "Untracked files that will be lost: {}": "Kaybolacak izlenmeyen dosyalar: {}",
+  "Ignored files that will be deleted: {}": "Silinecek yok sayılan dosyalar: {}",
+  "Commits on no branch that will be lost: {}": "Kaybolacak, hiçbir dalda olmayan commit'ler: {}",
+  "and {} more": "ve {} tane daha",
+  "{} (agent)": "{} (ajan)",
+  "Terminals and agents that will be closed: {}": "Kapatılacak terminaller ve ajanlar: {}",
+  "Unsaved changes of {} will be lost": "{} dosyasındaki kaydedilmemiş değişiklikler kaybolacak"
 }

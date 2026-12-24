@@ -100,6 +100,9 @@ fn modal(title: &str, content: AnyElement, cx: &App) -> Div {
 impl Workbench {
     /// The dialog that is waited for, when there is one.
     pub(super) fn dialog(&self, cx: &Context<Self>) -> Option<Div> {
+        if let Some((title, content)) = self.confirmation_view(cx) {
+            return Some(modal(&title, content, cx));
+        }
         if let Some(prompt) = self.prompt(cx) {
             return Some(modal(
                 tr("Run the commands of this repository?"),

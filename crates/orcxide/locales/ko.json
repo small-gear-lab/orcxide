@@ -243,5 +243,18 @@
   "Tasks": "작업",
   "Automations": "자동화",
   "Skills": "스킬",
-  "Running and finished agents appear here": "실행 중이거나 끝난 에이전트가 여기에 표시됩니다"
+  "Running and finished agents appear here": "실행 중이거나 끝난 에이전트가 여기에 표시됩니다",
+  "Remove {}?": "{}을(를) 삭제할까요?",
+  "Checking for changes…": "변경 사항 확인 중…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "이 워크스페이스를 디스크에서 삭제합니다. 병합된 브랜치도 함께 삭제됩니다.",
+  "Changes could not be checked": "변경 사항을 확인할 수 없습니다",
+  "No uncommitted, untracked or ignored files": "커밋되지 않았거나 추적되지 않거나 무시된 파일이 없습니다",
+  "Uncommitted changes that will be lost: {}": "사라질 커밋되지 않은 변경 사항: {}",
+  "Untracked files that will be lost: {}": "사라질 추적되지 않는 파일: {}",
+  "Ignored files that will be deleted: {}": "삭제될 무시된 파일: {}",
+  "Commits on no branch that will be lost: {}": "사라질, 어느 브랜치에도 없는 커밋: {}",
+  "and {} more": "외 {}개",
+  "{} (agent)": "{} (에이전트)",
+  "Terminals and agents that will be closed: {}": "닫힐 터미널과 에이전트: {}",
+  "Unsaved changes of {} will be lost": "{}의 저장되지 않은 변경 사항이 사라집니다"
 }

@@ -243,5 +243,18 @@
   "Tasks": "任务",
   "Automations": "自动化",
   "Skills": "技能",
-  "Running and finished agents appear here": "运行中和已完成的智能体会显示在这里"
+  "Running and finished agents appear here": "运行中和已完成的智能体会显示在这里",
+  "Remove {}?": "要移除 {} 吗？",
+  "Checking for changes…": "正在检查更改…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "从磁盘删除此工作区。已合并的分支也会一并删除。",
+  "Changes could not be checked": "无法检查更改",
+  "No uncommitted, untracked or ignored files": "没有未提交、未跟踪或被忽略的文件",
+  "Uncommitted changes that will be lost: {}": "将丢失的未提交更改：{}",
+  "Untracked files that will be lost: {}": "将丢失的未跟踪文件：{}",
+  "Ignored files that will be deleted: {}": "将删除的忽略文件：{}",
+  "Commits on no branch that will be lost: {}": "将丢失的不在任何分支上的提交：{}",
+  "and {} more": "以及另外 {} 项",
+  "{} (agent)": "{}（智能体）",
+  "Terminals and agents that will be closed: {}": "将关闭的终端和智能体：{}",
+  "Unsaved changes of {} will be lost": "{} 的未保存更改将丢失"
 }

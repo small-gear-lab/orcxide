@@ -203,6 +203,76 @@ fn check_out(worktree: &Path, directories: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
+/// What removing a worktree would throw away, by the paths inside it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Loss {
+    /// Files that git follows, with changes that are not committed.
+    pub changed: Vec<String>,
+    /// Files that git does not know; a directory of only such files is named once.
+    pub untracked: Vec<String>,
+    /// Files that git was told to leave out, which `git worktree remove` deletes without a word.
+    pub ignored: Vec<String>,
+    /// Commits that no branch or tag holds, as on a detached `HEAD`.
+    pub commits: usize,
+}
+
+/// What removing the worktree at `path` would throw away.
+///
+/// # Errors
+///
+/// When `git` cannot say, as for a directory that is gone.
+pub fn loss(path: &Path) -> Result<Loss, Error> {
+    let status = git::run_lossy(
+        path,
+        &[
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--ignored=traditional",
+        ],
+    )?;
+    let mut loss = parse_status(&status);
+    let alone = git::run(
+        path,
+        &[
+            "rev-list",
+            "--count",
+            "HEAD",
+            "--not",
+            "--branches",
+            "--tags",
+            "--remotes",
+        ],
+    )?;
+    loss.commits = alone.trim().parse().unwrap_or_default();
+    Ok(loss)
+}
+
+/// Read `git status --porcelain=v1 -z`.
+fn parse_status(output: &str) -> Loss {
+    let mut loss = Loss::default();
+    let mut entries = output.split('\0');
+    while let Some(entry) = entries.next() {
+        let Some((code, path)) = entry.split_at_checked(3) else {
+            continue;
+        };
+        match code.trim_end() {
+            "??" => loss.untracked.push(path.to_owned()),
+            "!!" => loss.ignored.push(path.to_owned()),
+            _ => {
+                loss.changed.push(path.to_owned());
+                // Where a renamed or copied file was comes next.
+                if code.contains(['R', 'C']) {
+                    entries.next();
+                }
+            }
+        }
+    }
+    loss
+}
+
 /// How to remove a worktree.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Removal {
@@ -212,6 +282,17 @@ pub struct Removal {
     pub delete_branch: bool,
     /// Do not run the archive script.
     pub skip_archive: bool,
+    #[serde(default)]
+    pub changes: Changes,
+}
+
+/// What a removal does with changes that are not committed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Changes {
+    #[default]
+    Keep,
+    /// Throw them away: the user was told of them. Unlike `force`, the archive script still has to succeed.
+    Discard,
 }
 
 /// What became of the branch.
@@ -242,7 +323,7 @@ pub fn remove(repository: &Path, path: &Path, how: Removal) -> Result<Removed, E
         return Err(Error::Invalid("the path is not UTF-8".to_owned()));
     };
     let mut arguments = vec!["worktree", "remove"];
-    if how.force {
+    if how.force || how.changes == Changes::Discard {
         arguments.push("--force");
     }
     arguments.extend(["--", path_text]);

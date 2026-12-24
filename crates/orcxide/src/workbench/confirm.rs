@@ -1,0 +1,268 @@
+//! The question asked before something is thrown away: what would be lost, and what can be done. Cancel comes first
+//! and is chosen at the start, so that no key pressed by habit destroys anything.
+
+use std::rc::Rc;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::Workbench;
+use crate::i18n::{tr, trf};
+
+const CONTEXT: &str = "Confirm";
+
+/// How many of a list are named; the rest are counted.
+const NAMED: usize = 5;
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(confirm, [Dismiss, Press, Following, Preceding]);
+}
+use keys::{Dismiss, Following, Preceding, Press};
+
+/// Escape cancels, Tab and the arrows move between the buttons, Return and Space press the chosen one.
+pub(super) fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("escape", Dismiss, Some(CONTEXT)),
+        KeyBinding::new("enter", Press, Some(CONTEXT)),
+        KeyBinding::new("space", Press, Some(CONTEXT)),
+        KeyBinding::new("tab", Following, Some(CONTEXT)),
+        KeyBinding::new("right", Following, Some(CONTEXT)),
+        KeyBinding::new("shift-tab", Preceding, Some(CONTEXT)),
+        KeyBinding::new("left", Preceding, Some(CONTEXT)),
+    ]);
+}
+
+type Run = Rc<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
+
+/// An answer other than to cancel.
+#[derive(Clone)]
+pub(super) struct Choice {
+    id: &'static str,
+    label: &'static str,
+    /// Something is lost by it.
+    destructive: bool,
+    run: Run,
+}
+
+impl Choice {
+    pub(super) fn new(
+        id: &'static str,
+        label: &'static str,
+        destructive: bool,
+        run: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
+    ) -> Self {
+        Self {
+            id,
+            label,
+            destructive,
+            run: Rc::new(run),
+        }
+    }
+}
+
+/// A line of the question.
+#[derive(Debug, Clone)]
+pub(super) enum Line {
+    Text(String),
+    /// Of what is lost.
+    Warning(String),
+    /// One of a list under the line before.
+    Item(String),
+}
+
+/// The lines for a list of what is lost: how many under `heading`, which has a `{}` for that, and the first of them.
+pub(super) fn listed(heading: &'static str, items: &[String]) -> Vec<Line> {
+    if items.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![Line::Warning(trf(heading, &[&items.len().to_string()]))];
+    lines.extend(items.iter().take(NAMED).cloned().map(Line::Item));
+    if items.len() > NAMED {
+        lines.push(Line::Item(trf(
+            "and {} more",
+            &[&(items.len() - NAMED).to_string()],
+        )));
+    }
+    lines
+}
+
+/// What is waiting for an answer.
+pub(super) struct Confirmation {
+    title: String,
+    pub(super) lines: Vec<Line>,
+    choices: Vec<Choice>,
+    /// The choices wait until it is known what they would lose.
+    pub(super) waiting: bool,
+    /// Tells it apart from one asked before it.
+    pub(super) ticket: u64,
+    /// The chosen button; 0 is to cancel.
+    chosen: usize,
+    focus: FocusHandle,
+}
+
+impl Confirmation {
+    pub(super) fn new(
+        title: String,
+        lines: Vec<Line>,
+        choices: Vec<Choice>,
+        ticket: u64,
+        cx: &Context<Workbench>,
+    ) -> Self {
+        Self {
+            title,
+            lines,
+            choices,
+            waiting: false,
+            ticket,
+            chosen: 0,
+            focus: cx.focus_handle(),
+        }
+    }
+}
+
+impl Workbench {
+    /// Ask it over the window, in place of what was asked before.
+    pub(super) fn ask_confirmation(
+        &mut self,
+        confirmation: Confirmation,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.confirmation = Some(confirmation);
+        self.focus_active(window, cx);
+    }
+
+    /// Give the keys to the question, when there is one.
+    pub(super) fn focus_confirmation(&self, window: &mut Window, cx: &mut App) -> bool {
+        let Some(confirmation) = &self.confirmation else {
+            return false;
+        };
+        confirmation.focus.focus(window, cx);
+        true
+    }
+
+    fn cancel_confirmation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirmation = None;
+        self.focus_active(window, cx);
+    }
+
+    /// Do what the button at `at` says; 0 is to cancel.
+    fn answer_confirmation(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(confirmation) = &self.confirmation else {
+            return;
+        };
+        if at == 0 {
+            self.cancel_confirmation(window, cx);
+            return;
+        }
+        if confirmation.waiting {
+            return;
+        }
+        let Some(choice) = confirmation.choices.get(at - 1) else {
+            return;
+        };
+        let run = choice.run.clone();
+        self.cancel_confirmation(window, cx);
+        run(self, window, cx);
+    }
+
+    fn step_choice(&mut self, step: usize, cx: &mut Context<Self>) {
+        if let Some(confirmation) = &mut self.confirmation {
+            let buttons = confirmation.choices.len() + 1;
+            confirmation.chosen = (confirmation.chosen + step) % buttons;
+            cx.notify();
+        }
+    }
+
+    /// The title of the question, and its content.
+    pub(super) fn confirmation_view(&self, cx: &Context<Self>) -> Option<(String, AnyElement)> {
+        let confirmation = self.confirmation.as_ref()?;
+        let theme = cx.theme();
+        let lines = confirmation.lines.iter().map(|line| match line {
+            Line::Text(text) => div().child(text.clone()),
+            Line::Warning(text) => div().text_color(theme.danger).child(text.clone()),
+            Line::Item(text) => div()
+                .pl_3()
+                .text_color(theme.muted_foreground)
+                .child(text.clone()),
+        });
+        let button = |at: usize, id: &'static str, label: &'static str, destructive: bool| {
+            let waiting = at > 0 && confirmation.waiting;
+            div()
+                .id(id)
+                .px_3()
+                .py_1()
+                .rounded_md()
+                .border_2()
+                .cursor_pointer()
+                .font_weight(FontWeight::MEDIUM)
+                .border_color(theme.border)
+                .when(destructive, |button| {
+                    button.bg(theme.danger).text_color(theme.danger_foreground)
+                })
+                .when(confirmation.chosen == at, |button| {
+                    button.border_color(theme.foreground)
+                })
+                .when(waiting, |button| button.opacity(0.4))
+                .child(tr(label))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.answer_confirmation(at, window, cx);
+                }))
+        };
+        let buttons = std::iter::once(button(0, "cancel", "Cancel", false)).chain(
+            confirmation
+                .choices
+                .iter()
+                .enumerate()
+                .map(|(at, c)| button(at + 1, c.id, c.label, c.destructive)),
+        );
+        let content = div()
+            .key_context(CONTEXT)
+            .track_focus(&confirmation.focus)
+            .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                this.cancel_confirmation(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Press, window, cx| {
+                let at = this.confirmation.as_ref().map_or(0, |c| c.chosen);
+                this.answer_confirmation(at, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &Following, _, cx| this.step_choice(1, cx)))
+            .on_action(cx.listener(|this, _: &Preceding, _, cx| {
+                let count = this.confirmation.as_ref().map_or(0, |c| c.choices.len());
+                this.step_choice(count, cx);
+            }))
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .gap_3()
+            .child(
+                div()
+                    .id("confirmation-lines")
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .max_h_96()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(lines),
+            )
+            .child(div().flex().justify_end().gap_2().children(buttons));
+        Some((confirmation.title.clone(), content.into_any_element()))
+    }
+
+    /// What the question says, for tests.
+    #[cfg(test)]
+    pub(super) fn asked(&self) -> Option<String> {
+        let confirmation = self.confirmation.as_ref()?;
+        let lines = confirmation.lines.iter().map(|line| match line {
+            Line::Text(text) | Line::Warning(text) | Line::Item(text) => text.as_str(),
+        });
+        let said: Vec<&str> = std::iter::once(confirmation.title.as_str())
+            .chain(lines)
+            .collect();
+        Some(said.join("\n"))
+    }
+}

@@ -243,5 +243,18 @@
   "Tasks": "Задачи",
   "Automations": "Автоматизации",
   "Skills": "Навыки",
-  "Running and finished agents appear here": "Здесь появляются работающие и завершившие работу агенты"
+  "Running and finished agents appear here": "Здесь появляются работающие и завершившие работу агенты",
+  "Remove {}?": "Удалить {}?",
+  "Checking for changes…": "Проверка изменений…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "Удаляет это рабочее пространство с диска. Слитые ветки также удаляются.",
+  "Changes could not be checked": "Не удалось проверить изменения",
+  "No uncommitted, untracked or ignored files": "Нет незафиксированных, неотслеживаемых или игнорируемых файлов",
+  "Uncommitted changes that will be lost: {}": "Незафиксированные изменения, которые будут потеряны: {}",
+  "Untracked files that will be lost: {}": "Неотслеживаемые файлы, которые будут потеряны: {}",
+  "Ignored files that will be deleted: {}": "Игнорируемые файлы, которые будут удалены: {}",
+  "Commits on no branch that will be lost: {}": "Коммиты вне веток, которые будут потеряны: {}",
+  "and {} more": "и ещё {}",
+  "{} (agent)": "{} (агент)",
+  "Terminals and agents that will be closed: {}": "Терминалы и агенты, которые будут закрыты: {}",
+  "Unsaved changes of {} will be lost": "Несохранённые изменения в {} будут потеряны"
 }

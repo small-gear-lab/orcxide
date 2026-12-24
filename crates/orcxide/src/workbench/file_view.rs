@@ -186,6 +186,12 @@ impl Workbench {
         })
     }
 
+    /// The file whose changes are not on disk.
+    pub(super) fn unsaved_file(&self, cx: &App) -> Option<&Path> {
+        let file = self.file.as_ref()?;
+        self.unsaved(cx).then_some(file.path.as_path())
+    }
+
     /// Take what the command line asks of this window from `listener`.
     pub fn listen(&mut self, listener: UnixListener) {
         self.requests = Some(listener);

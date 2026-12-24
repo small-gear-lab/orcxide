@@ -243,5 +243,18 @@
   "Tasks": "Tâches",
   "Automations": "Automatisations",
   "Skills": "Compétences",
-  "Running and finished agents appear here": "Les agents en cours et terminés apparaissent ici"
+  "Running and finished agents appear here": "Les agents en cours et terminés apparaissent ici",
+  "Remove {}?": "Supprimer {} ?",
+  "Checking for changes…": "Recherche de modifications…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "Supprime cet espace de travail du disque. Les branches fusionnées sont également supprimées.",
+  "Changes could not be checked": "Impossible de vérifier les modifications",
+  "No uncommitted, untracked or ignored files": "Aucun fichier non validé, non suivi ou ignoré",
+  "Uncommitted changes that will be lost: {}": "Modifications non validées qui seront perdues : {}",
+  "Untracked files that will be lost: {}": "Fichiers non suivis qui seront perdus : {}",
+  "Ignored files that will be deleted: {}": "Fichiers ignorés qui seront supprimés : {}",
+  "Commits on no branch that will be lost: {}": "Commits sans branche qui seront perdus : {}",
+  "and {} more": "et {} de plus",
+  "{} (agent)": "{} (agent)",
+  "Terminals and agents that will be closed: {}": "Terminaux et agents qui seront fermés : {}",
+  "Unsaved changes of {} will be lost": "Les modifications non enregistrées de {} seront perdues"
 }

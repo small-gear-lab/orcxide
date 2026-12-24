@@ -242,5 +242,18 @@
   "Tasks": "タスク",
   "Automations": "自動化",
   "Skills": "スキル",
-  "Running and finished agents appear here": "実行中と完了したエージェントがここに表示されます"
+  "Running and finished agents appear here": "実行中と完了したエージェントがここに表示されます",
+  "Remove {}?": "{} を削除しますか?",
+  "Checking for changes…": "変更を確認中…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "このワークスペースをディスクから削除します。マージ済みブランチも削除されます。",
+  "Changes could not be checked": "変更を確認できませんでした",
+  "No uncommitted, untracked or ignored files": "未コミット、未追跡、無視されているファイルはありません",
+  "Uncommitted changes that will be lost: {}": "失われる未コミットの変更: {}",
+  "Untracked files that will be lost: {}": "失われる未追跡ファイル: {}",
+  "Ignored files that will be deleted: {}": "削除される無視ファイル: {}",
+  "Commits on no branch that will be lost: {}": "失われる、どのブランチにもないコミット: {}",
+  "and {} more": "ほか {} 件",
+  "{} (agent)": "{} (エージェント)",
+  "Terminals and agents that will be closed: {}": "閉じられるターミナルとエージェント: {}",
+  "Unsaved changes of {} will be lost": "{} の未保存の変更は失われます"
 }

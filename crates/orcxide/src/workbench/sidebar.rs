@@ -12,9 +12,9 @@ use gpui_kit::*;
 use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, Step, environment};
 use orcxide_terminal::SpawnOptions;
 
-use super::Workbench;
 use super::details::{Sort, arrange, name_of};
 use super::dialog::button;
+use super::{Overlay, Workbench};
 use crate::backend::Change;
 use crate::launch::Launch;
 
@@ -46,9 +46,7 @@ enum Purpose {
     /// Run them in a new worktree.
     Start,
     /// Run the archive script and remove the worktree.
-    Removal {
-        force: bool,
-    },
+    Removal(Removal),
     Environment(Step),
 }
 
@@ -683,8 +681,12 @@ impl Workbench {
             purpose,
         } = prompt;
         if !run {
-            if let Purpose::Removal { force } = purpose {
-                self.remove_now(repository, path, force, true, window, cx);
+            if let Purpose::Removal(how) = purpose {
+                let how = Removal {
+                    skip_archive: true,
+                    ..how
+                };
+                self.remove_now(repository, path, how, window, cx);
             }
             return;
         }
@@ -701,19 +703,20 @@ impl Workbench {
                 Purpose::Environment(step) => {
                     this.run_step(&repository, path, step, &hooks, window, cx);
                 }
-                Purpose::Removal { force } => {
-                    this.remove_now(repository, path, force, false, window, cx);
+                Purpose::Removal(how) => {
+                    this.remove_now(repository, path, how, window, cx);
                 }
             }
         });
     }
 
-    /// Close the terminals of a worktree and remove it. Without `force`, one with uncommitted changes stays.
+    /// Close the terminals of a worktree and remove it, once the user agreed. Without `force` or `discard`, one with
+    /// uncommitted changes stays.
     pub(super) fn remove_worktree(
         &self,
         repository: PathBuf,
         path: PathBuf,
-        force: bool,
+        how: Removal,
         window: &Window,
         cx: &Context<Self>,
     ) {
@@ -728,11 +731,11 @@ impl Workbench {
                         repository,
                         path,
                         hooks,
-                        purpose: Purpose::Removal { force },
+                        purpose: Purpose::Removal(how),
                     });
                 }
                 // When they cannot be read, the removal says why.
-                _ => this.remove_now(repository, path, force, false, window, cx),
+                _ => this.remove_now(repository, path, how, window, cx),
             },
         );
     }
@@ -741,15 +744,13 @@ impl Workbench {
         &mut self,
         repository: PathBuf,
         path: PathBuf,
-        force: bool,
-        skip_archive: bool,
+        how: Removal,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
         let how = Removal {
-            force,
             delete_branch: true,
-            skip_archive,
+            ..how
         };
         let change = Change::Remove {
             repository: repository.clone(),
@@ -759,8 +760,8 @@ impl Workbench {
         self.change(change, window, cx, move |this, result, window, cx| {
             if result.is_ok() {
                 this.drop_workspace(&path, window, cx);
-            } else if !force {
-                this.sidebar.refused = Some((repository, path, skip_archive));
+            } else if !how.force {
+                this.sidebar.refused = Some((repository, path, how.skip_archive));
             }
         });
     }
@@ -830,6 +831,13 @@ impl Workbench {
             self.close_pane(pane, window, cx);
         }
         self.workspaces.remove(at);
+        // A file of it that was open is gone with it.
+        if self.file.as_ref().is_some_and(|f| f.path.starts_with(path)) {
+            self.file = None;
+            if self.overlay == Some(Overlay::File) {
+                self.overlay = None;
+            }
+        }
         if self.active > at {
             self.active -= 1;
         }
@@ -940,10 +948,10 @@ impl Workbench {
                                     .text_color(muted)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         cx.stop_propagation();
-                                        this.remove_worktree(
+                                        this.ask_removal(
                                             repository.clone(),
                                             removed.clone(),
-                                            false,
+                                            Removal::default(),
                                             window,
                                             cx,
                                         );
@@ -1022,11 +1030,15 @@ impl Workbench {
                                 .px_2()
                                 .child(tr("Remove anyway, losing what is not committed"))
                                 .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.remove_now(
+                                    let how = Removal {
+                                        force: true,
+                                        skip_archive: skip,
+                                        ..Removal::default()
+                                    };
+                                    this.ask_removal(
                                         repository.clone(),
                                         path.clone(),
-                                        true,
-                                        skip,
+                                        how,
                                         window,
                                         cx,
                                     );
@@ -1101,7 +1113,7 @@ impl Workbench {
         let prompt = self.sidebar.prompt.as_ref()?;
         let (run, skip) = match prompt.purpose {
             Purpose::Start | Purpose::Environment(_) => (tr("Run"), tr("Do not run")),
-            Purpose::Removal { .. } => (tr("Run and remove"), tr("Remove without running")),
+            Purpose::Removal(_) => (tr("Run and remove"), tr("Remove without running")),
         };
         Some(
             div()

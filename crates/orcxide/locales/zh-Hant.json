@@ -243,5 +243,18 @@
   "Tasks": "任務",
   "Automations": "自動化",
   "Skills": "技能",
-  "Running and finished agents appear here": "執行中和已完成的代理會顯示在這裡"
+  "Running and finished agents appear here": "執行中和已完成的代理會顯示在這裡",
+  "Remove {}?": "要移除 {} 嗎？",
+  "Checking for changes…": "正在檢查變更…",
+  "Deletes this workspace from disk. Merged branches are deleted too.": "從磁碟刪除此工作區。已合併的分支也會一併刪除。",
+  "Changes could not be checked": "無法檢查變更",
+  "No uncommitted, untracked or ignored files": "沒有未提交、未追蹤或被忽略的檔案",
+  "Uncommitted changes that will be lost: {}": "將遺失的未提交變更：{}",
+  "Untracked files that will be lost: {}": "將遺失的未追蹤檔案：{}",
+  "Ignored files that will be deleted: {}": "將刪除的忽略檔案：{}",
+  "Commits on no branch that will be lost: {}": "將遺失的不在任何分支上的提交：{}",
+  "and {} more": "以及另外 {} 項",
+  "{} (agent)": "{}（代理程式）",
+  "Terminals and agents that will be closed: {}": "將關閉的終端機與代理程式：{}",
+  "Unsaved changes of {} will be lost": "{} 的未儲存變更將遺失"
 }

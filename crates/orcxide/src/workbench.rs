@@ -15,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
@@ -36,6 +37,7 @@ mod board;
 mod browser;
 mod chat;
 mod cleanup;
+mod confirm;
 mod details;
 mod dialog;
 mod diff;
@@ -48,6 +50,7 @@ mod hosts;
 mod page;
 mod palette;
 mod panel;
+mod removal;
 mod search;
 mod settings;
 mod shortcuts;
@@ -174,6 +177,10 @@ pub struct Workbench {
     palette: Option<palette::Palette>,
     usage: usage::Usage,
     form: Option<details::Form>,
+    /// What is asked before something is thrown away.
+    confirmation: Option<confirm::Confirmation>,
+    /// What the removal that is asked about does with uncommitted changes, which the question names.
+    discards: orcxide_core::Changes,
     /// What is shown instead of the terminals.
     overlay: Option<Overlay>,
     cleanup: Option<cleanup::Cleanup>,
@@ -263,6 +270,8 @@ impl Workbench {
             palette: None,
             usage: usage::Usage::default(),
             form: None,
+            confirmation: None,
+            discards: orcxide_core::Changes::Keep,
             overlay: None,
             side: None,
             cleanup: None,
@@ -707,7 +716,9 @@ impl Workbench {
     }
 
     fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(chat) = self
+        // What is asked keeps the keys until it is answered.
+        if self.focus_confirmation(window, cx) {
+        } else if let Some(chat) = self
             .chat
             .as_ref()
             .filter(|_| self.overlay == Some(Overlay::Chat))
@@ -1016,7 +1027,10 @@ impl Render for Workbench {
             .flex()
             .bg(cx.theme().sidebar)
             .text_color(cx.theme().foreground)
-            .key_context(CONTEXT)
+            // The shortcuts of the window wait while something is asked.
+            .when(self.confirmation.is_none(), |root| {
+                root.key_context(CONTEXT)
+            })
             .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
                 if let Some(tab) = this.tab() {

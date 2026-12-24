@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Removal, State, base_ref, state};
+use orcxide_core::{Changes, Removal, State, base_ref, state};
 
 use super::Workbench;
 use super::details::name_of;
@@ -286,6 +286,7 @@ impl Workbench {
             force: false,
             delete_branch: true,
             skip_archive: false,
+            changes: Changes::Keep,
         };
         let change = Change::Remove {
             repository,

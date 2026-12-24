@@ -283,3 +283,18 @@ terminal, panels that show what a command prints as Markdown, and colors for the
 (`plugin_theme = "plugin/theme"`, read at start). Commands and panels are in the jump palette. `orcxide plugin enable`
 shows the file and records it; a changed file counts as not enabled. There is no code that runs inside orcxide, and
 plugins of Orca are not run: they are web pages, which need a web view.
+
+## Asking before a workspace is removed (#263)
+
+One dialog asks before something is thrown away. It names what goes, Escape and a button cancel it, and Cancel is the
+button that Return presses until another one is chosen. While it is open, the shortcuts of the window do nothing.
+
+Removing a workspace lists, from `git status` and the window: uncommitted, untracked and ignored files, commits that
+no branch holds (a detached `HEAD`), the terminals and agents that are closed, and an unsaved file of the editor. The
+button that removes waits until `git` has answered. As in Orca, agreeing also covers the uncommitted and untracked
+files that were named, so `git worktree remove` is given `--force` then. It is `Removal::changes`, not
+`Removal::force`, so that a failing archive script still stops the removal. A daemon from before this ignores the
+field and refuses, after which "Remove anyway" asks again.
+
+Orca's "Don't ask again" is not built. The list of worktrees to clean up does not ask: it removes only what is chosen
+there and has no uncommitted changes, but the ignored files of those are deleted without being named.
