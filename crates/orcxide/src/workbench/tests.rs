@@ -4549,3 +4549,102 @@ fn a_terminal_that_comes_first_gets_the_keys_of_the_window(cx: &mut TestAppConte
     cx.run_until_parked();
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));
 }
+
+/// A bot "Scout" on Claude Code with a model of its own, whose home is shown.
+fn in_the_home_of_scout<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext, PathBuf) {
+    let (view, cx, root) = with_bots(name, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root.join("sessions")));
+            let store = workbench.bots.store.clone().expect("store");
+            let settings = orcxide_core::BotSettings {
+                agent: "claude".to_owned(),
+                model: Some("opus".to_owned()),
+                directory: None,
+            };
+            store.create("Scout", settings).expect("made");
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    press("bot-0", cx);
+    told(&root, "--append-system-prompt-file", cx);
+    (view, cx, root)
+}
+
+#[gpui_kit::test]
+fn the_home_of_a_bot_says_who_it_is_and_opens_its_soul(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-page", cx);
+    let soul = root.join("bots/scout/SOUL.md");
+    std::fs::write(&soul, "# Scout\n\nWatches the build.\n").expect("soul");
+    press("bot-banner", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-gear").is_some());
+    cx.read_entity(&view, |workbench, cx| {
+        assert_eq!(
+            workbench.bot_page_says(cx),
+            ("Watches the build.", "Claude · Opus")
+        );
+    });
+    press("bot-soul", cx);
+    cx.run_until_parked();
+    let open = cx.read_entity(&view, |workbench, _| {
+        workbench
+            .files
+            .iter()
+            .map(|f| f.path.clone())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(open, [soul]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_past_chat_of_a_bot_goes_on_as_that_bot(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-chats", cx);
+    let project = root.join("sessions/claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    let record = |id: &str, directory: &Path, said: &str| {
+        let line = serde_json::json!({
+            "type": "user", "cwd": directory, "message": {"role": "user", "content": said},
+        });
+        std::fs::write(project.join(format!("{id}.jsonl")), format!("{line}\n")).expect("record");
+    };
+    record("of-scout", &root.join("bots/scout"), "look at the build");
+    record("elsewhere", &root, "something else");
+    press("bot-banner", cx);
+    press("side-chats", cx);
+    cx.run_until_parked();
+    // The open chat has no record yet; the one of another directory is not the bot's.
+    assert!(cx.debug_bounds("bot-chat-1").is_some());
+    assert!(cx.debug_bounds("bot-chat-2").is_none());
+    std::fs::write(root.join("told"), "").expect("emptied");
+    press("bot-chat-1", cx);
+    let said = told(&root, "--resume of-scout", cx);
+    assert!(said.contains("--append-system-prompt-file"), "{said}");
+    assert!(!said.contains("--model"), "{said}");
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    // It is one row from then on, and a click on an open chat only shows it.
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-chat-2").is_none());
+    press("bot-chat-1", cx);
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx).0, [1, 1]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_side_chat_with_another_agent_is_the_bot_with_that_agents_model(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-side", cx);
+    std::fs::write(root.join("told"), "").expect("emptied");
+    press("new-tab", cx);
+    // New Terminal, and under the name of the side chats Claude and Codex.
+    cx.simulate_keystrokes("down down down enter");
+    let said = told(&root, "developer_instructions=", cx);
+    assert!(!said.contains("opus"), "{said}");
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    let _ = std::fs::remove_dir_all(&root);
+}

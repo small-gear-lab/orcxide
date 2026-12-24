@@ -14,6 +14,7 @@ use orcxide_core::{
 };
 
 use super::hosts::{hooks, on_host};
+use super::side::Side;
 use super::{Workbench, bots, presence};
 use crate::config::AgentsConfig;
 use crate::launch::{Launch, for_bot, launches_of, terminal_command};
@@ -198,6 +199,10 @@ impl Workbench {
             launch.directory = Some(directory);
         }
         self.start_launch(launch, true, window, cx);
+        // Which conversation it goes on with is known before the agent says so.
+        if let Some(file) = self.tab().and_then(|tab| tab.status_file.as_deref()) {
+            let _ = fs::write(session_file(file), session);
+        }
         true
     }
 
@@ -368,6 +373,9 @@ impl Workbench {
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
                         this.refresh(window, cx);
+                        if matches!(this.side, Some(Side::BotHome | Side::BotChats)) {
+                            this.read_bot_page(cx);
+                        }
                     }
                     // Hosts are asked much less often: each question is a connection.
                     if tick % ASK_HOSTS == 1 {

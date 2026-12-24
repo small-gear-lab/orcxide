@@ -121,7 +121,10 @@ pub fn bots_of_user() -> Option<Bots> {
 
 /// Give a launch in the home of `bot` what the bot is told in every chat, and to a new chat the model of the bot.
 pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Result<(), BotError> {
+    // Its model is one of its own agent; a side chat with another takes that one's choice.
+    let own = launch.key.as_ref() == Some(&bot.settings.agent) || launch.name == bot.settings.agent;
     if !resumed
+        && own
         && let (Some(agent), Some(model)) = (launch.id, &bot.settings.model)
         && !names_a_model(agent, &launch.arguments)
     {

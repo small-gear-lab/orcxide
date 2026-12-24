@@ -36,7 +36,8 @@ pub use ask::{
 };
 pub use bots::{
     BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, UNNAMED_BOT_NAME, bot_first_prompt,
-    bot_folder_name, bot_instructions, bot_kickoff, bot_preamble, soul_description, starter_soul,
+    bot_folder_name, bot_instructions, bot_kickoff, bot_preamble, is_bot_opening, soul_description,
+    starter_soul,
 };
 pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,
@@ -63,7 +64,7 @@ pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use search::{Hit, search};
 pub use sessions::{
     Message, Roots, Session, add_resume_arguments, conversation, resume_arguments, session_cache,
-    session_file_of, sessions,
+    session_file_of, sessions, sessions_where,
 };
 pub use skills::{Reader, Skill, SkillRoots, add_skill, remove_skill, skills};
 pub use source::{

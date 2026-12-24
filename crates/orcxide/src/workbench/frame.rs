@@ -408,8 +408,20 @@ impl Workbench {
                     let _ = terminal.update(cx, |this, cx| this.open_shell_tab(window, cx));
                 }),
         );
-        let agents = this.read(cx).launches();
-        let menu = agents.into_iter().fold(menu.separator(), |menu, launch| {
+        // In the home of a bot, its side chats are offered in place of every agent.
+        let (agents, bot) = {
+            let this = this.read(cx);
+            this.bot_here().map_or_else(
+                || (this.launches(), None),
+                |bot| (this.bot_launches(), Some(bot.name.clone())),
+            )
+        };
+        let menu = menu.separator();
+        let menu = match bot {
+            Some(name) => menu.label(crate::i18n::trf("{} · Side chats", &[&name])),
+            None => menu,
+        };
+        let menu = agents.into_iter().fold(menu, |menu, launch| {
             let workbench = workbench.clone();
             let name = launch.name.clone();
             menu.item(PopupMenuItem::new(name).on_click(move |_, window, cx| {
@@ -478,6 +490,7 @@ impl Workbench {
             .text_sm()
             .border_b_1()
             .border_color(cx.theme().border)
+            .children(self.bot_banner(cx))
             .child(
                 div()
                     .id("tab-strip")

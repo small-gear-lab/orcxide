@@ -524,6 +524,17 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
 /// left out. What was read is kept in the file `cache`, to read only what changed.
 #[must_use]
 pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Session> {
+    sessions_where(roots, limit, cache, |_| true)
+}
+
+/// Those of [`sessions`] that `wanted` keeps: the older ones are read until there are `limit` of them.
+#[must_use]
+pub fn sessions_where(
+    roots: &Roots,
+    limit: usize,
+    cache: Option<&Path>,
+    wanted: impl Fn(&Session) -> bool,
+) -> Vec<Session> {
     let mut files = Vec::new();
     // One directory for each project; deeper are the files of subagents.
     add(&mut files, "claude", &roots.claude.join("projects"), 1);
@@ -557,7 +568,11 @@ pub fn sessions(roots: &Roots, limit: usize, cache: Option<&Path>) -> Vec<Sessio
     let mut found = Vec::new();
     // In batches, newest first, until there are enough: some files hold nothing the user said.
     for batch in files.chunks(limit.max(1)) {
-        found.extend(listed(batch, &mut known, workers));
+        found.extend(
+            listed(batch, &mut known, workers)
+                .into_iter()
+                .filter(&wanted),
+        );
         if found.len() >= limit {
             break;
         }

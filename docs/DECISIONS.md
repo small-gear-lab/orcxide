@@ -746,3 +746,17 @@ a terminal and the keys of the file explorer for paths and deleting can be chang
 fields cannot.
 
 Missing: double presses of a modifier, and the actions of Orca that orcxide does not have.
+
+## Bots: the page of a bot and its chats (#325)
+
+As in Orca, the home of a bot names the bot above its terminals; a click there opens its page in the right sidebar.
+The page has two tabs beside the files and the changes, shown only in a home: Home, with the name, the agent and model,
+what the first paragraph of `SOUL.md` says, the settings, Copy Path, and `SOUL.md` and `MEMORY.md`; and Chats, with the
+past chats of the bot, a search and eight more at a step. The + menu of a home offers its side chats, one for each
+agent; the bot's model is given only to its own agent.
+
+Orca keeps a record of each chat of a bot. orcxide lists the sessions that the agents recorded in the home, and the
+open tabs that have no record yet. A chat that is open is shown, one that is not goes on in a new tab, told the
+preamble again. So an agent whose sessions orcxide does not read lists nothing, the chats of a bot that was made with
+`--cwd` are not listed once they are closed, and Orca's home chat, its workers under a chat, renaming and deleting a
+chat, and what was not seen of one are missing.

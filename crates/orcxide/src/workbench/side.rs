@@ -14,14 +14,25 @@ pub(super) enum Side {
     Files,
     Changes,
     Sessions,
+    /// The page of the bot whose home is shown, and its chats.
+    BotHome,
+    BotChats,
 }
 
 impl Workbench {
+    /// What the right sidebar shows here: the page of a bot is only in its home, the files are elsewhere.
+    fn shown_side(&self) -> Option<Side> {
+        match self.side? {
+            Side::BotHome | Side::BotChats if self.bot_here().is_none() => Some(Side::Files),
+            side => Some(side),
+        }
+    }
+
     /// Show this in the right sidebar, or put the sidebar away when it shows it already.
     pub(super) fn toggle_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
         self.cleanup = None;
         let beside = |o| matches!(o, Overlay::Diff | Overlay::Chat);
-        if self.side == Some(side) && self.overlay.is_none_or(beside) {
+        if self.shown_side() == Some(side) && self.overlay.is_none_or(beside) {
             self.side = None;
         } else {
             self.side = Some(side);
@@ -36,13 +47,14 @@ impl Workbench {
 
     /// Read what the sidebar shows for the workspace that is shown now.
     pub(super) fn refresh_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let found = match self.side {
+        let found = match self.shown_side() {
             Some(Side::Files) => self.open_files(window, cx),
             Some(Side::Changes) => self.open_changes(window, cx),
             Some(Side::Sessions) => {
                 self.open_past(window, cx);
                 true
             }
+            Some(Side::BotHome | Side::BotChats) => self.open_bot_page(window, cx),
             None => true,
         };
         if !found {
@@ -51,7 +63,8 @@ impl Workbench {
     }
 
     pub(super) fn side_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let side = self.side?;
+        let side = self.shown_side()?;
+        let bot = self.bot_here().is_some();
         let tab = |id: &'static str, icon: IconName, wanted: Side| {
             div()
                 .id(id)
@@ -67,7 +80,7 @@ impl Workbench {
                 })
                 .child(Icon::new(icon).size_4())
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    if this.side != Some(wanted) {
+                    if this.shown_side() != Some(wanted) {
                         this.toggle_side(wanted, window, cx);
                     }
                 }))
@@ -76,7 +89,25 @@ impl Workbench {
             Side::Files => self.explorer_view(cx).into_any_element(),
             Side::Changes => self.changes_panel(cx).into_any_element(),
             Side::Sessions => self.past_panel(cx).into_any_element(),
+            Side::BotHome => self.bot_home_panel(cx).into_any_element(),
+            Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
         };
+        let named = |id: &'static str, icon, wanted, name: &'static str| {
+            tab(id, icon, wanted)
+                .debug_selector(move || id.to_owned())
+                .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
+        };
+        let pages = bot.then(|| {
+            [
+                named("side-home", IconName::House, Side::BotHome, "Home"),
+                named(
+                    "side-chats",
+                    IconName::MessagesSquare,
+                    Side::BotChats,
+                    "Chats",
+                ),
+            ]
+        });
         Some(
             div()
                 .w(px(340.))
@@ -97,6 +128,7 @@ impl Workbench {
                         .border_b_1()
                         .border_color(cx.theme().sidebar_border)
                         .child(tab("side-files", IconName::Files, Side::Files))
+                        .children(pages.into_iter().flatten())
                         .child(tab("side-changes", IconName::GitBranch, Side::Changes))
                         .child(
                             tab("side-sessions", IconName::RotateCcwClock, Side::Sessions)

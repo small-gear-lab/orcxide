@@ -21,6 +21,7 @@ use gpui_kit::*;
 use orcxide_core::{BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, bot_kickoff, models};
 
 use super::Workbench;
+use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
 use super::sidebar::{Question, badge, small};
@@ -39,6 +40,8 @@ pub(super) struct Roster {
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
     folded: bool,
+    /// What is read for the page of the bot that is shown.
+    pub(super) page: Option<BotPage>,
 }
 
 impl Default for Roster {
@@ -50,6 +53,7 @@ impl Default for Roster {
             list: Vec::new(),
             enabled: true,
             folded: false,
+            page: None,
         }
     }
 }
@@ -268,7 +272,12 @@ impl Workbench {
         self.ask_of_bot(question, folder, window, cx);
     }
 
-    fn ask_bot_settings(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_bot_settings(
+        &mut self,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let question = Question::BotSettings(folder.to_owned());
         let Some(bot) = self.ask_of_bot(question, folder, window, cx) else {
             return;
@@ -330,6 +339,7 @@ impl Workbench {
             Ok(_) => {
                 self.close_field(window, cx);
                 self.read_bots();
+                self.read_bot_page(cx);
             }
             Err(error) => {
                 if let Some(field) = &mut self.sidebar.field {

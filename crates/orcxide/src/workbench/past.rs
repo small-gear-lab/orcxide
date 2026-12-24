@@ -63,7 +63,7 @@ fn date(then: u64) -> String {
 }
 
 /// Whether every word of `query` is in the title, the directory or what was said.
-fn matches(session: &Session, query: &str) -> bool {
+pub(super) fn matches(session: &Session, query: &str) -> bool {
     let place = session
         .directory
         .as_ref()

@@ -38,6 +38,7 @@ mod agents;
 mod attention;
 mod automations;
 mod board;
+mod bot_page;
 mod bots;
 mod browser;
 mod chat;

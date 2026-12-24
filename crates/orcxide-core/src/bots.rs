@@ -326,6 +326,15 @@ pub fn bot_kickoff() -> String {
         .to_owned()
 }
 
+/// Whether the title of a chat is only what orcxide itself asked first: the first run of a new bot, or to read the
+/// preamble in `home`. A title may have been cut short.
+#[must_use]
+pub fn is_bot_opening(title: &str, home: &Path) -> bool {
+    let read = format!("Read {}", home.join(PREAMBLE).display());
+    title.starts_with("orcxide: you were just created")
+        || (title.starts_with("Read ") && (title.starts_with(&read) || read.starts_with(title)))
+}
+
 /// The bots whose homes are in one folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bots {
@@ -571,6 +580,19 @@ fn write_guides(home: &Path, name: &str) -> Result<(), BotError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_orcxide_asked_first_is_no_title_of_a_chat() {
+        let home = Path::new("/bots/scout");
+        assert!(!is_bot_opening("Read my mail", home));
+        assert!(is_bot_opening(&bot_kickoff(), home));
+        assert!(is_bot_opening(
+            "Read /bots/scout/.preamble.md before anything",
+            home
+        ));
+        // A title that was cut short within the path.
+        assert!(is_bot_opening("Read /bots/sc", home));
+    }
 
     fn bots(name: &str) -> (Bots, PathBuf) {
         let root =
