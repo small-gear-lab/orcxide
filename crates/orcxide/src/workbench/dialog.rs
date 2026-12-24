@@ -130,6 +130,11 @@ impl Workbench {
             ),
         };
         let agents = project.is_some().then(|| self.agent_choice(cx));
+        let confirm = if field.waiting {
+            tr("Working…")
+        } else {
+            confirm
+        };
         let content =
             div()
                 .flex()
@@ -161,6 +166,12 @@ impl Workbench {
                 .child(Input::new(&field.input))
                 .children(completion_list(field, cx))
                 .children(agents)
+                .children(
+                    field
+                        .error
+                        .clone()
+                        .map(|error| div().text_color(cx.theme().danger).child(error)),
+                )
                 .child(
                     div()
                         .flex()

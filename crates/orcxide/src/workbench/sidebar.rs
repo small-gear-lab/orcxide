@@ -33,6 +33,10 @@ pub(super) struct Field {
     pub(super) completions: Vec<String>,
     /// The one of them the arrow keys are on.
     pub(super) chosen: Option<usize>,
+    /// Why what was asked for could not be done.
+    pub(super) error: Option<SharedString>,
+    /// What was asked for is being done.
+    pub(super) waiting: bool,
     _events: Subscription,
 }
 
@@ -215,6 +219,11 @@ impl Workbench {
                 cx.notify();
             }
             if matches!(event, InputEvent::Change) {
+                // What went wrong was about what had been typed before.
+                if let Some(field) = &mut this.sidebar.field {
+                    field.error = None;
+                    cx.notify();
+                }
                 this.complete_path(cx);
             }
             if matches!(event, InputEvent::PressEnter { .. }) {
@@ -233,6 +242,8 @@ impl Workbench {
             input,
             completions: Vec::new(),
             chosen: None,
+            error: None,
+            waiting: false,
             _events: events,
         });
         cx.notify();
@@ -310,8 +321,13 @@ impl Workbench {
                 // Closed without a choice: the field stays, to type into.
                 Ok(Ok(None)) | Err(_) => {}
                 Ok(Err(error)) => {
-                    this.close_field(window, cx);
-                    this.sidebar.problem = Some(error.to_string().into());
+                    let problem = Some(error.to_string().into());
+                    match &mut this.sidebar.field {
+                        Some(field) if matches!(field.question, Question::Repository) => {
+                            field.error = problem;
+                        }
+                        _ => this.sidebar.problem = problem,
+                    }
                     cx.notify();
                 }
             });
@@ -319,12 +335,69 @@ impl Workbench {
         .detach();
     }
 
+    /// Add a folder that was chosen apart from the field, which shows it in case it cannot be added.
     fn add_repository(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_field(window, cx);
-        self.sidebar.agent = None;
-        self.change(Change::Add(path), window, cx, |this, result, window, cx| {
-            if let Ok(path) = result {
-                this.show_workspace(Some(path), window, cx);
+        if let Some(field) = &self.sidebar.field
+            && matches!(field.question, Question::Repository)
+        {
+            if field.waiting {
+                return;
+            }
+            let shown = path.to_string_lossy().into_owned();
+            field
+                .input
+                .update(cx, |input, cx| input.set_value(shown, window, cx));
+        }
+        self.submit(Change::Add(path), window, cx);
+    }
+
+    /// Make what a dialog asks for. The dialog stays, with what was typed, until that is done.
+    fn submit(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
+        // The dialog that asks for it, when that is still open.
+        let asking = self.sidebar.field.as_mut().and_then(|field| {
+            matches!(
+                (&field.question, &change),
+                (Question::Repository, Change::Add(_))
+                    | (Question::Worktree(_), Change::Create { .. })
+            )
+            .then(|| {
+                field.waiting = true;
+                field.error = None;
+                field.input.clone()
+            })
+        });
+        let created = match &change {
+            Change::Create { repository, .. } => Some(repository.clone()),
+            _ => None,
+        };
+        let agent = self.sidebar.agent.clone();
+        let launch = agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
+        self.change(change, window, cx, move |this, result, window, cx| {
+            // It may have been put away meanwhile, and another one opened.
+            let asked = this
+                .sidebar
+                .field
+                .as_mut()
+                .filter(|field| Some(&field.input) == asking.as_ref());
+            let path = match result {
+                Ok(path) => path,
+                Err(problem) => {
+                    // Said where it can be put right, or else at the foot of the sidebar.
+                    if let Some(field) = asked {
+                        field.waiting = false;
+                        field.error = Some(problem.into());
+                        this.sidebar.problem = None;
+                    }
+                    return;
+                }
+            };
+            if asked.is_some() {
+                this.sidebar.agent = None;
+                this.close_field(window, cx);
+            }
+            match created {
+                Some(repository) => this.start_worktree(repository, path, launch, window, cx),
+                None => this.show_workspace(Some(path), window, cx),
             }
         });
     }
@@ -379,7 +452,7 @@ impl Workbench {
             self.close_field(window, cx);
             return;
         }
-        if answer.is_empty() {
+        if answer.is_empty() || field.waiting {
             return;
         }
         let change = match &field.question {
@@ -390,22 +463,7 @@ impl Workbench {
                 wanted: wanted(answer),
             },
         };
-        let created = match &change {
-            Change::Create { repository, .. } => Some(repository.clone()),
-            _ => None,
-        };
-        self.close_field(window, cx);
-        let agent = self.sidebar.agent.take();
-        let launch = agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
-        self.change(change, window, cx, |this, result, window, cx| {
-            let Ok(path) = result else {
-                return;
-            };
-            match created {
-                Some(repository) => this.start_worktree(repository, path, launch, window, cx),
-                None => this.show_workspace(Some(path), window, cx),
-            }
-        });
+        self.submit(change, window, cx);
     }
 
     pub(super) fn create_worktree(

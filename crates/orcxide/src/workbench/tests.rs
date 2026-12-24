@@ -377,6 +377,89 @@ fn the_list_of_workspaces_scrolls_to_the_one_that_is_shown(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn a_dialog_keeps_what_was_typed_when_adding_fails(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-retry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    std::fs::create_dir_all(root.join("workspaces/repo/taken")).expect("directory");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+
+    // What the dialog has in its field, and what it says went wrong.
+    let dialog = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, cx| {
+            workbench.sidebar.field.as_ref().map(|field| {
+                assert!(!field.waiting);
+                let typed = field.input.read(cx).value().to_string();
+                (typed, field.error.as_ref().map(ToString::to_string))
+            })
+        })
+    };
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.ask_repository(window, cx));
+    });
+    let wrong = format!("{}/rep", root.display());
+    cx.simulate_input(&wrong);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let (typed, error) = dialog(cx).expect("still open");
+    assert_eq!(typed, wrong);
+    assert!(error.is_some());
+    // Put right where it is: the error goes, and the project is added.
+    cx.simulate_input("o");
+    assert_eq!(dialog(cx), Some((format!("{wrong}o"), None)));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(dialog(cx), None);
+    assert_eq!(active_path(&view, cx), Some(repository.clone()));
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.simulate_input("taken");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let (typed, error) = dialog(cx).expect("still open");
+    assert_eq!(typed, "taken");
+    assert!(error.expect("an error").ends_with("exists already"));
+    cx.simulate_input(" 2");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(dialog(cx), None);
+    let made = root.join("workspaces/repo/taken-2");
+    assert_eq!(active_path(&view, cx), Some(made));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
