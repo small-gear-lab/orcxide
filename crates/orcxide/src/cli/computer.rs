@@ -13,7 +13,6 @@ mod outputs;
 mod portal;
 mod toplevels;
 
-use super::usage;
 use crate::config::Config;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,6 +178,11 @@ fn windows(desktop: Desktop) -> Result<Vec<Window>, String> {
         Desktop::Hyprland => of_hyprland(&value),
         Desktop::Portal => Vec::new(),
     })
+}
+
+fn usage() -> String {
+    "usage: orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]"
+        .to_owned()
 }
 
 pub fn run(

@@ -129,7 +129,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide remote list|worktrees HOST     repositories on SSH hosts, from the configuration
   orcxide remote mount|unmount HOST      work on their files here, with sshfs
   orcxide computer windows|screenshot FILE|type TEXT|key KEY|click X Y [left|middle|right]
-                                   the desktop, on sway and Hyprland, once [computer] enabled = true
+                                   the desktop, on Wayland, once [computer] enabled = true
   orcxide browser open URL|snapshot|click N|fill N TEXT|screenshot FILE|stop
                                    a Chromium with its own profile; N is a number of the snapshot
   orcxide plugin list|show NAME|enable NAME|disable NAME

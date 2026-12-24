@@ -67,7 +67,7 @@
   "Jump to a workspace or a tab": "Bir çalışma alanına veya sekmeye geç",
   "Keep awake": "Uyanık tut",
   "Language": "Dil",
-  "Let agents see the screen and use keys and the pointer, on sway and Hyprland": "Ajanların sway ve Hyprland'de ekranı görmesine, tuşları ve imleci kullanmasına izin ver",
+  "Let agents see the screen and use keys and the pointer, on Wayland": "Ajanların Wayland'de ekranı görmesine, tuşları ve imleci kullanmasına izin ver",
   "Limits": "Sınırlar",
   "Linear did not make the change": "Linear değişikliği yapmadı",
   "Loading…": "Yükleniyor…",

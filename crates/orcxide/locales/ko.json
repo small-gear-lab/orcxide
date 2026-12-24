@@ -67,7 +67,7 @@
   "Jump to a workspace or a tab": "워크스페이스나 탭으로 이동",
   "Keep awake": "절전 방지",
   "Language": "언어",
-  "Let agents see the screen and use keys and the pointer, on sway and Hyprland": "sway와 Hyprland에서 에이전트가 화면을 보고 키와 포인터를 사용하도록 허용",
+  "Let agents see the screen and use keys and the pointer, on Wayland": "Wayland에서 에이전트가 화면을 보고 키와 포인터를 사용하도록 허용",
   "Limits": "사용 한도",
   "Linear did not make the change": "Linear가 변경을 수행하지 않았습니다",
   "Loading…": "불러오는 중…",

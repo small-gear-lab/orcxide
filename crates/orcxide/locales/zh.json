@@ -67,7 +67,7 @@
   "Jump to a workspace or a tab": "跳转到工作区或标签页",
   "Keep awake": "保持唤醒",
   "Language": "语言",
-  "Let agents see the screen and use keys and the pointer, on sway and Hyprland": "允许智能体在 sway 和 Hyprland 上查看屏幕并使用键盘和指针",
+  "Let agents see the screen and use keys and the pointer, on Wayland": "允许智能体在 Wayland 上查看屏幕并使用键盘和指针",
   "Limits": "用量限制",
   "Linear did not make the change": "Linear 未做出更改",
   "Loading…": "加载中…",

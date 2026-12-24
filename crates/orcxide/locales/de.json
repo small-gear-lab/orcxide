@@ -67,7 +67,7 @@
   "Jump to a workspace or a tab": "Zu einem Arbeitsbereich oder Tab springen",
   "Keep awake": "Wach halten",
   "Language": "Sprache",
-  "Let agents see the screen and use keys and the pointer, on sway and Hyprland": "Agenten erlauben, den Bildschirm zu sehen und Tastatur und Zeiger zu benutzen (sway und Hyprland)",
+  "Let agents see the screen and use keys and the pointer, on Wayland": "Agenten erlauben, den Bildschirm zu sehen und Tastatur und Zeiger zu benutzen (Wayland)",
   "Limits": "Limits",
   "Linear did not make the change": "Linear hat die Änderung nicht vorgenommen",
   "Loading…": "Wird geladen…",

@@ -94,7 +94,7 @@ const SETTINGS: &[Setting] = &[
         key: "computer.enabled",
         section: Section::General,
         title: "Computer use",
-        said: "Let agents see the screen and use keys and the pointer, on sway and Hyprland",
+        said: "Let agents see the screen and use keys and the pointer, on Wayland",
         control: Control::Switch(|c| c.computer.enabled),
     },
     Setting {

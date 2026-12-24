@@ -66,7 +66,7 @@
   "Jump to a workspace or a tab": "ワークスペースやタブへ移動",
   "Keep awake": "スリープさせない",
   "Language": "言語",
-  "Let agents see the screen and use keys and the pointer, on sway and Hyprland": "エージェントに画面の確認とキー・ポインター操作を許す(sway と Hyprland)",
+  "Let agents see the screen and use keys and the pointer, on Wayland": "エージェントに画面の確認とキー・ポインター操作を許す(Wayland)",
   "Limits": "利用上限",
   "Linear did not make the change": "Linear が変更を行いませんでした",
   "Loading…": "読み込み中…",
