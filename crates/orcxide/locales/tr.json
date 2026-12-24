@@ -606,5 +606,6 @@
   "{} rows": "{} satır",
   "Decrease font size": "Yazı boyutunu küçült",
   "Increase font size": "Yazı boyutunu büyüt",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity 0 ile 1 arasında olmalı"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity 0 ile 1 arasında olmalı",
+  "Terminal Zoom": "Terminal Yakınlaştırması"
 }

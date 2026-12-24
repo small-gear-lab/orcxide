@@ -606,5 +606,6 @@
   "{} rows": "{} Zeilen",
   "Decrease font size": "Schrift verkleinern",
   "Increase font size": "Schrift vergrößern",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity muss zwischen 0 und 1 liegen"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity muss zwischen 0 und 1 liegen",
+  "Terminal Zoom": "Terminalzoom"
 }

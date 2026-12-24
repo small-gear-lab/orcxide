@@ -605,5 +605,6 @@
   "{} rows": "{} 行",
   "Decrease font size": "フォントサイズを小さくする",
   "Increase font size": "フォントサイズを大きくする",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity は 0 から 1 の間にしてください"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity は 0 から 1 の間にしてください",
+  "Terminal Zoom": "ターミナルのズーム"
 }

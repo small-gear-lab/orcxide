@@ -606,5 +606,6 @@
   "{} rows": "{} lignes",
   "Decrease font size": "Réduire la taille de police",
   "Increase font size": "Augmenter la taille de police",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity doit être compris entre 0 et 1"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity doit être compris entre 0 et 1",
+  "Terminal Zoom": "Zoom du terminal"
 }

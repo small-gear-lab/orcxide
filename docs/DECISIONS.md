@@ -704,3 +704,9 @@ The settings have the names, the defaults and the ranges of Orca's: a block curs
 `font.size`, which was there before, is the text size of the terminal; the window offers 10 to 24, and the file keeps
 taking 4 to 200. The daemon keeps the output of a session up to a fixed number of bytes, so after orcxide was closed
 and opened again the history can be shorter than the setting.
+
+## Zoom of a terminal (#337)
+
+Ctrl+=, Ctrl+- and Ctrl+0 step and reset the text size of the terminal that has the focus, between 8 and 32, as in
+Orca, and can be bound otherwise (`ZoomIn`, `ZoomOut`, `ResetSize`). The programs in a terminal therefore do not get
+these keys. The zoom is not kept when orcxide is closed. Orca's zoom of the whole window is not part of this.

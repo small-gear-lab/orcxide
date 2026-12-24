@@ -606,5 +606,6 @@
   "{} rows": "{} 行",
   "Decrease font size": "减小字体大小",
   "Increase font size": "增大字体大小",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity 必须介于 0 和 1 之间"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity 必须介于 0 和 1 之间",
+  "Terminal Zoom": "终端缩放"
 }

@@ -7,6 +7,7 @@ mod links;
 mod menu;
 mod pointer;
 mod scrollbar;
+mod zoom;
 
 use crate::i18n::{tr, trf};
 use std::io;
@@ -25,8 +26,9 @@ use orcxide_terminal::{
 };
 
 pub use drop::DraggedFile;
+pub use zoom::{ResetSize, ZoomIn, ZoomOut};
 
-const CONTEXT: &str = "Terminal";
+pub const CONTEXT: &str = "Terminal";
 
 // The derives that `actions!` writes are not ours to change.
 #[allow(clippy::derive_partial_eq_without_eq)]
@@ -111,6 +113,7 @@ pub struct TerminalView {
     font: FontConfig,
     settings: TerminalConfig,
     blink: cursor::Blink,
+    zoom: zoom::Zoom,
     /// What the input method is composing.
     preedit: String,
     /// The search field, while it is open.
@@ -196,6 +199,7 @@ impl TerminalView {
             font,
             settings: TerminalConfig::default(),
             blink: cursor::Blink::default(),
+            zoom: zoom::Zoom::default(),
             preedit: String::new(),
             find: None,
             selecting: false,
@@ -212,7 +216,7 @@ impl TerminalView {
 
     /// A whole number of pixels, so that the backgrounds of the rows meet.
     fn line_height(&self) -> Pixels {
-        px((self.font.size * self.font.line_height).round())
+        px((self.size() * self.font.line_height).round())
     }
 
     /// Take what the settings say, now and for the frames that follow.
@@ -825,7 +829,7 @@ impl Render for TerminalView {
         font.fallbacks = Some(FontFallbacks::from_fonts(self.font.fallbacks.clone()));
         let style = CellFont {
             font,
-            size: px(self.font.size),
+            size: px(self.size()),
         };
         let line_height = self.line_height();
 
@@ -864,6 +868,9 @@ impl Render for TerminalView {
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::release))
             .on_mouse_up(MouseButton::Right, cx.listener(Self::release))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
+            .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom_by(Some(1.0), cx)))
+            .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom_by(Some(-1.0), cx)))
+            .on_action(cx.listener(|this, _: &ResetSize, _, cx| this.zoom_by(None, cx)))
             .on_action(cx.listener(|this, _: &SendTab, _, _| this.send(b"\t".to_vec())))
             .on_action(cx.listener(|this, _: &SendBackTab, _, _| this.send(b"\x1b[Z".to_vec())))
             .children(self.error.clone())
@@ -881,6 +888,7 @@ impl Render for TerminalView {
             .child(terminal)
             // Over the terminal and not inside it: its keys must not reach the program.
             .children(self.find_bar(cx))
+            .children(self.zoom_said(cx))
     }
 }
 

@@ -606,5 +606,6 @@
   "{} rows": "{} 행",
   "Decrease font size": "글꼴 크기 줄이기",
   "Increase font size": "글꼴 크기 늘리기",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity는 0에서 1 사이여야 합니다"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity는 0에서 1 사이여야 합니다",
+  "Terminal Zoom": "터미널 확대/축소"
 }

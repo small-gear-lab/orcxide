@@ -606,5 +606,6 @@
   "{} rows": "Строк: {}",
   "Decrease font size": "Уменьшить размер шрифта",
   "Increase font size": "Увеличить размер шрифта",
-  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity должно быть от 0 до 1"
+  "terminal.cursor_opacity must be between 0 and 1": "terminal.cursor_opacity должно быть от 0 до 1",
+  "Terminal Zoom": "Масштаб терминала"
 }

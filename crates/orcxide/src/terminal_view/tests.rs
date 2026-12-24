@@ -452,3 +452,26 @@ fn what_the_settings_say_reaches_an_open_pane(cx: &mut TestAppContext) {
     assert_eq!(screen.history, 1_000);
     assert_eq!((screen.shape, screen.blinks), (Cursor::Underline, false));
 }
+
+#[gpui_kit::test]
+fn a_zoom_changes_the_cells_of_one_pane_until_it_is_reset(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo ready; sleep 30", cx);
+    wait_for(&view, "ready", cx);
+    let rows = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |view, _| {
+            view.session.as_ref().map(|session| session.size().rows)
+        })
+    };
+    let usual = rows(cx);
+    let zoom = |by: Option<f32>, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, |view, cx| view.zoom_by(by, cx)));
+    };
+    for _ in 0..3 {
+        zoom(Some(1.0), cx);
+    }
+    assert!((cx.read_entity(&view, |view, _| view.size()) - 17.0).abs() < f32::EPSILON);
+    assert!(rows(cx) < usual);
+    zoom(None, cx);
+    assert_eq!(rows(cx), usual);
+}

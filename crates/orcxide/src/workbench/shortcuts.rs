@@ -41,6 +41,7 @@ mod shortcut_names {
         ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown,
         SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
     };
+    pub(super) use crate::terminal_view::{ResetSize, ZoomIn, ZoomOut};
 }
 
 shortcuts! {
@@ -72,6 +73,10 @@ shortcuts! {
     ShowSkills, CONTEXT, ["ctrl-shift-l"];
     ShowSettings, CONTEXT, ["ctrl-,"];
     ShowTasks, CONTEXT, ["ctrl-shift-u"];
+    // The size of the text of one terminal.
+    ZoomIn, crate::terminal_view::CONTEXT, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
+    ZoomOut, crate::terminal_view::CONTEXT, ["ctrl--"];
+    ResetSize, crate::terminal_view::CONTEXT, ["ctrl-0"];
     // Only there: a terminal must get its Ctrl+S.
     Save, file_view::CONTEXT, ["ctrl-s"];
 }
