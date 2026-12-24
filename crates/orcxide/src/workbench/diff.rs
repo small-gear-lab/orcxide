@@ -1,6 +1,7 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
 mod discard;
+mod view;
 
 use crate::i18n::{tr, trf};
 use std::fmt::Write as _;
@@ -9,12 +10,13 @@ use std::path::PathBuf;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
+use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, file_diff, pull, push,
-    source, stage, stage_all, switch, unstage,
+    ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, pull, push, source,
+    stage, stage_all, switch, unstage,
 };
 
 use super::draft::Draft;
@@ -28,7 +30,12 @@ pub(super) struct Review {
     pub(super) files: Vec<ChangedFile>,
     /// The path of the file whose diff is shown.
     pub(super) chosen: Option<String>,
-    pub(super) lines: Vec<DiffLine>,
+    /// The diffs of all files are shown, not only that one.
+    pub(super) all: bool,
+    pub(super) shown: Vec<view::Shown>,
+    /// How many files are too many to be shown with the others.
+    left_out: usize,
+    view: Option<Entity<DiffState>>,
     pub(super) problem: Option<SharedString>,
     pub(super) source: Source,
     /// The field of the commit message, and of the name of a new branch.
@@ -151,32 +158,45 @@ impl Workbench {
         true
     }
 
-    /// Ask git again for the files and for the diff of the chosen one.
+    /// Ask git again for the files and for the diffs that are shown.
     pub(super) fn read_changes(&self, window: &Window, cx: &Context<Self>) {
         let (directory, scope) = (self.diff.directory.clone(), self.diff.scope);
-        let chosen = self.diff.chosen.clone();
-        let reading = cx.background_spawn(async move {
-            let files = changed_files(&directory, scope)?;
-            let file = chosen
-                .and_then(|path| files.iter().find(|f| f.path == path))
-                .or_else(|| files.first());
-            let lines = file.map_or_else(|| Ok(Vec::new()), |f| file_diff(&directory, scope, f))?;
-            let chosen = file.map(|f| f.path.clone());
-            Ok::<_, orcxide_core::Error>((files, chosen, lines, source(&directory)?))
+        let (chosen, all) = (self.diff.chosen.clone(), self.diff.all);
+        let requested = chosen.clone();
+        let reading = cx.background_spawn({
+            let directory = directory.clone();
+            async move {
+                let files = changed_files(&directory, scope)?;
+                let file = chosen
+                    .and_then(|path| files.iter().find(|f| f.path == path))
+                    .or_else(|| files.first());
+                let chosen = file.map(|f| f.path.clone());
+                let wanted = if all {
+                    files.as_slice()
+                } else {
+                    file.map_or_else(Default::default, std::slice::from_ref)
+                };
+                let read = view::read(&directory, scope, wanted)?;
+                Ok::<_, orcxide_core::Error>((files, chosen, read, source(&directory)?))
+            }
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
             let _ = this.update(cx, |this, cx| {
-                // The scope may have been changed while git was asked.
-                if this.diff.scope != scope {
+                // What is wanted may have been changed while git was asked.
+                if this.diff.directory != directory
+                    || this.diff.scope != scope
+                    || this.diff.all != all
+                    || this.diff.chosen != requested
+                {
                     return;
                 }
                 match found {
-                    Ok((files, chosen, lines, source)) => {
+                    Ok((files, chosen, read, source)) => {
                         this.diff.source = source;
                         this.diff.files = files;
                         this.diff.chosen = chosen;
-                        this.diff.lines = lines;
+                        this.show_diffs(read, cx);
                     }
                     Err(error) => this.diff.problem = Some(error.to_string().into()),
                 }
@@ -361,6 +381,7 @@ impl Workbench {
 
     pub(super) fn choose_file(&mut self, path: String, window: &Window, cx: &Context<Self>) {
         self.diff.chosen = Some(path);
+        self.diff.all = false;
         self.read_changes(window, cx);
     }
 
@@ -368,53 +389,6 @@ impl Workbench {
     pub(super) fn show_file(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_file(path, window, cx);
         self.overlay = Some(Overlay::Diff);
-        self.focus_active(window, cx);
-    }
-
-    /// Start a note on a line of the diff that is shown.
-    pub(super) fn write_note(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(path), Some(line)) = (self.diff.chosen.clone(), self.diff.lines.get(line)) else {
-            return;
-        };
-        let Some(number) = line.new.or(line.old) else {
-            return;
-        };
-        let note = Note {
-            path,
-            number,
-            removed: line.kind == LineKind::Removed,
-            code: line.text.clone(),
-            text: String::new(),
-        };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Note on this line")));
-        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.keep_note(window, cx);
-            }
-        });
-        input.update(cx, |input, cx| input.focus(window, cx));
-        self.diff.writing = Some(Writing {
-            note,
-            input,
-            _events: events,
-        });
-        cx.notify();
-    }
-
-    fn keep_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Writing {
-            mut note, input, ..
-        }) = self.diff.writing.take()
-        else {
-            return;
-        };
-        input.read(cx).value().trim().clone_into(&mut note.text);
-        if !note.text.is_empty() {
-            self.notes
-                .entry(self.diff.directory.clone())
-                .or_default()
-                .push(note);
-        }
         self.focus_active(window, cx);
     }
 
@@ -493,6 +467,7 @@ impl Workbench {
             );
             let color = crate::look::git_color(file.status, cx);
             let shown = self.overlay == Some(Overlay::Diff)
+                && !self.diff.all
                 && self.diff.chosen.as_ref() == Some(&file.path);
             let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
             div()
@@ -619,6 +594,15 @@ impl Workbench {
             .text_xs()
             .text_color(cx.theme().muted_foreground)
             .child(format!("{} {}", tr("Changes"), self.diff.files.len()))
+            .child(div().flex_1())
+            .child(
+                div()
+                    .id("view-all")
+                    .cursor_pointer()
+                    .mr_3()
+                    .child(tr("View all"))
+                    .on_click(cx.listener(|this, _, window, cx| this.show_all(window, cx))),
+            )
             .children((self.diff.scope == Scope::Uncommitted).then(|| {
                 div()
                     .flex()
@@ -642,49 +626,5 @@ impl Workbench {
                             }))
                     }))
             }))
-    }
-
-    /// The diff of the chosen file, with the notes on it.
-    pub(super) fn diff_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let lines = self.diff.lines.iter().enumerate().map(|(index, line)| {
-            div()
-                .id(("line", index))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.write_note(index, window, cx);
-                }))
-                .whitespace_nowrap()
-                .text_color(colour(line.kind, cx))
-                .child(shown(line))
-        });
-        div()
-            .id("diff")
-            .track_focus(&self.overlay_focus)
-            .size_full()
-            .flex()
-            .flex_col()
-            .p_2()
-            .gap_2()
-            .text_sm()
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .children(self.diff.chosen.clone()),
-            )
-            .child(
-                div()
-                    .id("changed-lines")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_scroll()
-                    .font_family(
-                        self.font.family.clone().map_or_else(
-                            || cx.theme().mono_font_family.clone(),
-                            SharedString::from,
-                        ),
-                    )
-                    .children(lines),
-            )
-            .children(self.note_rows(cx))
-            .children(self.diff.writing.as_ref().map(|w| Input::new(&w.input)))
     }
 }

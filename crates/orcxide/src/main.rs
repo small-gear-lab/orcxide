@@ -282,6 +282,7 @@ fn apply(
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
     workbench.set_vim(config.vim, window, cx);
+    workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
     workbench.set_remotes(config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {

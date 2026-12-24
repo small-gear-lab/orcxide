@@ -25,6 +25,8 @@ pub struct Config {
     pub autosave: bool,
     /// The keys of Vim in the built-in editor.
     pub vim: bool,
+    /// Show diffs in two columns, the old file at the left.
+    pub side_by_side_diff: bool,
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, String>,
     pub theme: ThemeChoice,

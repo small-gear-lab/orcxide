@@ -468,5 +468,12 @@
   "Nothing matches": "一致するものはありません",
   "Previous": "前へ",
   "Next": "次へ",
-  "Page {}": "{} ページ"
+  "Page {}": "{} ページ",
+  "View all": "すべて表示",
+  "All changes": "すべての変更",
+  "Inline": "インライン",
+  "Side by side": "左右に並べる",
+  "{} more files are too long to be shown here": "ほかの {} 件のファイルは長すぎるため、ここには表示できません",
+  "Side by side diffs": "差分を左右に並べる",
+  "Show the changes of a file in two columns": "ファイルの変更を 2 列で表示する"
 }

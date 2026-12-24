@@ -503,3 +503,12 @@ folder at a time is dropped on the sidebar. Other than Orca, a paste is marked a
 that, as for text; the file is only its owner's; and a folder is added without the dialog of Orca. A clipboard with
 text in it is pasted as text, also when it holds a picture too: GPUI reads one of them.
 
+## The diff view (#297)
+
+The view is the `Diff` of gpui-component, which has both layouts, the colors of syntax and of changed words, one
+virtual list for many files, and selecting and copying; orcxide only gives it the patches of git. As in Orca, one column
+is the default, and the choice is kept in the settings. All of a file is in its patch, so that unchanged lines can be
+unfolded; a file of more than 5000 lines has three lines around each change, and "View all" stops at 40000 lines of
+patches and says how many files it left out. Other than Orca, whose diffs can be edited, these are only read, and there
+is no switch for wrapping long lines.
+

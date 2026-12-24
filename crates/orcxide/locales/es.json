@@ -469,5 +469,12 @@
   "Nothing matches": "No hay coincidencias",
   "Previous": "Anterior",
   "Next": "Siguiente",
-  "Page {}": "Página {}"
+  "Page {}": "Página {}",
+  "View all": "Ver todo",
+  "All changes": "Todos los cambios",
+  "Inline": "En línea",
+  "Side by side": "Lado a lado",
+  "{} more files are too long to be shown here": "{} archivos más son demasiado largos para mostrarse aquí",
+  "Side by side diffs": "Diferencias lado a lado",
+  "Show the changes of a file in two columns": "Mostrar los cambios de un archivo en dos columnas"
 }

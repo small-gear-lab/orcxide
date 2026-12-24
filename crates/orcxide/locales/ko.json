@@ -469,5 +469,12 @@
   "Nothing matches": "일치하는 항목 없음",
   "Previous": "이전",
   "Next": "다음",
-  "Page {}": "{}페이지"
+  "Page {}": "{}페이지",
+  "View all": "모두 보기",
+  "All changes": "모든 변경 사항",
+  "Inline": "인라인",
+  "Side by side": "나란히",
+  "{} more files are too long to be shown here": "나머지 파일 {}개는 너무 길어 여기에 표시할 수 없습니다",
+  "Side by side diffs": "나란히 비교",
+  "Show the changes of a file in two columns": "파일의 변경 사항을 두 열로 표시"
 }

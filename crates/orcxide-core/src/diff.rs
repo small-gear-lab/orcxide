@@ -1,5 +1,6 @@
 //! What was changed in a workspace.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,6 +10,8 @@ use crate::git::{self, Error};
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 /// How many lines of the diff of one file are given.
 const LINES: usize = 5000;
+/// How many lines of patches are read for all files at once.
+const ALL_LINES: usize = 40_000;
 /// The largest new file that is shown, in bytes.
 const NEW_FILE: u64 = 1024 * 1024;
 
@@ -121,6 +124,8 @@ fn diff(top: &Path, arguments: &[&str]) -> Result<String, Error> {
         "--no-ext-diff",
         "--no-textconv",
         "--no-renames",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
     ];
     git::run_lossy(top, &[&fixed, arguments].concat())
 }
@@ -201,6 +206,108 @@ pub fn file_diff(
     Ok(parse(&diff(&top, &["--unified=3", &base, "--", &path])?))
 }
 
+/// The patches of `files`, in their order.
+///
+/// Each has all of its file around the changes where that is not too long. There are fewer than asked for when together they are too long: the files left out are those at the end.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn file_patches(
+    directory: &Path,
+    scope: Scope,
+    files: &[ChangedFile],
+) -> Result<Vec<String>, Error> {
+    let top = top(directory)?;
+    let base = against(&top, scope)?;
+    let mut patches = Vec::new();
+    let mut lines = 0;
+    for file in files {
+        if lines >= ALL_LINES {
+            break;
+        }
+        let patch = if file.status == '?' {
+            new_patch(&top, &file.path)
+        } else {
+            let path = format!(":(literal){}", file.path);
+            let around = |context| diff(&top, &[context, &base, "--", &path]);
+            let whole = around("--unified=100000")?;
+            if whole.lines().count() <= LINES {
+                whole
+            } else {
+                cut(&around("--unified=3")?)
+            }
+        };
+        lines += patch.lines().count();
+        patches.push(patch);
+    }
+    Ok(patches)
+}
+
+/// The first lines of a patch that is too long.
+fn cut(patch: &str) -> String {
+    patch.split_inclusive('\n').take(LINES).collect()
+}
+
+/// A path as git writes one in a patch.
+fn in_patch(path: &str) -> String {
+    if !path.contains(|c: char| c == '"' || c == '\\' || c.is_control()) {
+        return path.to_owned();
+    }
+    let mut quoted = String::from('"');
+    for c in path.chars() {
+        match c {
+            '"' | '\\' => quoted.extend(['\\', c]),
+            '\n' => quoted.push_str("\\n"),
+            '\t' => quoted.push_str("\\t"),
+            '\r' => quoted.push_str("\\r"),
+            c if c.is_ascii_control() => {
+                let _ = write!(quoted, "\\{:03o}", u32::from(c));
+            }
+            c => quoted.push(c),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// The patch of a file that git does not know yet, as git would write it.
+fn new_patch(top: &Path, path: &str) -> String {
+    let (old, new) = (
+        in_patch(&format!("a/{path}")),
+        in_patch(&format!("b/{path}")),
+    );
+    let mut out = format!("diff --git {old} {new}\nnew file mode 100644\n");
+    let Some(text) = text_of(&top.join(path)) else {
+        let _ = writeln!(out, "Binary files /dev/null and {new} differ");
+        return out;
+    };
+    let count = text.split_inclusive('\n').take(LINES).count();
+    if count == 0 {
+        return out;
+    }
+    // Git ends a name that has spaces with a tab.
+    let end = if new.contains(' ') { "\t" } else { "" };
+    let _ = write!(
+        out,
+        "--- /dev/null\n+++ {new}{end}\n@@ -0,0 +1,{count} @@\n"
+    );
+    for line in text.split_inclusive('\n').take(LINES) {
+        out.push('+');
+        out.push_str(line);
+    }
+    if !out.ends_with('\n') {
+        out.push_str("\n\\ No newline at end of file\n");
+    }
+    out
+}
+
+/// The lines of the parts of a patch.
+#[must_use]
+pub fn patch_lines(patch: &str) -> Vec<DiffLine> {
+    parse(patch)
+}
+
 /// The line numbers at which a part starts, from `@@ -old,n +new,n @@`.
 fn starts(header: &str) -> Option<(u32, u32)> {
     let mut words = header.split(' ').skip(1);
@@ -213,7 +320,8 @@ fn parse(diff: &str) -> Vec<DiffLine> {
     let (mut old, mut new) = (0, 0);
     let mut inside = false;
     for line in diff.lines() {
-        if lines.len() == LINES {
+        // A patch of a whole file has one part more than it has lines of the file.
+        if lines.len() > LINES {
             break;
         }
         if line.starts_with("@@ ") {
@@ -387,6 +495,15 @@ mod tests {
             file_diff(&root, Scope::Uncommitted, &files[2]).expect("new")[0].text,
             "n"
         );
+
+        // Patches hold the whole file, and a new one is written as git writes it.
+        fs::write(root.join("a b"), "x\ny").expect("write");
+        let files = changed_files(&root, Scope::Uncommitted).expect("files");
+        let patches = file_patches(&root, Scope::Uncommitted, &files).expect("patches");
+        assert_eq!(patches.len(), 4);
+        assert_eq!(patch_lines(&patches[0]).len(), 5);
+        assert!(patches[1].contains("+++ b/a b\t\n@@ -0,0 +1,2 @@\n+x\n+y\n\\ No newline"));
+        assert_eq!(in_patch("b/q\"\t"), "\"b/q\\\"\\t\"");
 
         // A worktree made from the branch of the main one: what it committed counts against the branch only.
         let other = root.join(".git/other");

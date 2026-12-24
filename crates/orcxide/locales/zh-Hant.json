@@ -469,5 +469,12 @@
   "Nothing matches": "沒有符合的項目",
   "Previous": "上一頁",
   "Next": "下一頁",
-  "Page {}": "第 {} 頁"
+  "Page {}": "第 {} 頁",
+  "View all": "全部顯示",
+  "All changes": "所有變更",
+  "Inline": "單欄",
+  "Side by side": "並排",
+  "{} more files are too long to be shown here": "另有 {} 個檔案太長，無法在此顯示",
+  "Side by side diffs": "並排差異",
+  "Show the changes of a file in two columns": "以兩欄顯示檔案的變更"
 }

@@ -91,6 +91,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.vim),
     },
     Setting {
+        key: "side_by_side_diff",
+        section: Section::General,
+        title: "Side by side diffs",
+        said: "Show the changes of a file in two columns",
+        control: Control::Switch(|c| c.side_by_side_diff),
+    },
+    Setting {
         key: "computer.enabled",
         section: Section::General,
         title: "Computer use",
@@ -383,7 +390,7 @@ impl Workbench {
         }
     }
 
-    fn put_setting(
+    pub(super) fn put_setting(
         &mut self,
         key: &str,
         new: Option<toml_edit::Value>,
@@ -404,6 +411,7 @@ impl Workbench {
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
                 self.set_vim(config.vim, window, cx);
+                self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
                 for (key, input, _) in &self.settings.values {
                     let value = shown(&config, key);

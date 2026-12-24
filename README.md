@@ -363,6 +363,10 @@ Ctrl+Shift+G shows the changed files of the workspace and the diff of each: agai
 point where its branch left the one it was made from. A click on a line writes a note on it; the notes are sent to the
 agent of the workspace in one message.
 
+A diff has syntax colors and marks the words that changed in a line. It is shown in one column or side by side (the
+button above it, or `side_by_side_diff = true` in the settings), and "View all" shows those of all changed files one
+after the other. Text is selected by dragging and copied with Ctrl+C; a click on a line starts a note on it.
+
 The same view stages files, commits or amends, pulls (only when no merge is needed), pushes (never forced) and switches
 or creates branches. The changes of a file, or of all files, are discarded after a question that names what is lost.
 

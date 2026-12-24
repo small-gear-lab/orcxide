@@ -469,5 +469,12 @@
   "Nothing matches": "Ничего не найдено",
   "Previous": "Предыдущая",
   "Next": "Следующая",
-  "Page {}": "Страница {}"
+  "Page {}": "Страница {}",
+  "View all": "Показать всё",
+  "All changes": "Все изменения",
+  "Inline": "В одну колонку",
+  "Side by side": "Рядом",
+  "{} more files are too long to be shown here": "Ещё файлов слишком длинных для показа здесь: {}",
+  "Side by side diffs": "Сравнение в две колонки",
+  "Show the changes of a file in two columns": "Показывать изменения файла в две колонки"
 }

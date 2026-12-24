@@ -469,5 +469,12 @@
   "Nothing matches": "Eşleşen yok",
   "Previous": "Önceki",
   "Next": "Sonraki",
-  "Page {}": "Sayfa {}"
+  "Page {}": "Sayfa {}",
+  "View all": "Tümünü göster",
+  "All changes": "Tüm değişiklikler",
+  "Inline": "Satır içi",
+  "Side by side": "Yan yana",
+  "{} more files are too long to be shown here": "{} dosya daha burada gösterilemeyecek kadar uzun",
+  "Side by side diffs": "Yan yana farklar",
+  "Show the changes of a file in two columns": "Bir dosyanın değişikliklerini iki sütunda göster"
 }

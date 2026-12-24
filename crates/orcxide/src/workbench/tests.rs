@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use gpui_kit::component::diff::{DiffLinePosition, DiffSide};
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 use orcxide_core::{Places, Projects, Removal};
 use orcxide_protocol::RuntimeDirectory;
@@ -1434,6 +1435,52 @@ fn check_a_draft(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
     );
 }
 
+/// What has no lines, and names that git quotes, are read with the others.
+fn check_files_without_lines(view: &Entity<Workbench>, root: &Path, cx: &mut VisualTestContext) {
+    let added = [
+        ("c \"bin\"", &b"\0\x01"[..]),
+        ("d empty", b""),
+        ("e é", b"x\r\n"),
+    ];
+    let mut read = || {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.read_changes(window, cx));
+        });
+        cx.run_until_parked();
+        cx.read_entity(view, |workbench, _| {
+            assert_eq!(workbench.diff.problem, None);
+            workbench.diff.shown.len()
+        })
+    };
+    for (name, content) in added {
+        std::fs::write(root.join(name), content).expect("write");
+    }
+    assert_eq!(read(), 5);
+    for (name, _) in added {
+        std::fs::remove_file(root.join(name)).expect("remove");
+    }
+    assert_eq!(read(), 2);
+}
+
+/// All files at once, side by side.
+fn check_all_files(view: &Entity<Workbench>, root: &Path, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_all(window, cx);
+            workbench.set_side_by_side(true, cx);
+        });
+    });
+    cx.run_until_parked();
+    let all = cx.read_entity(view, |workbench, _| {
+        let lines = workbench.diff.shown.iter().flat_map(|s| &s.lines);
+        lines.map(|l| l.text.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(all.len(), 5, "{all:?}");
+    assert_eq!(all[1..3], ["old", "new"]);
+    assert_eq!(all[4], "added");
+    check_files_without_lines(view, root, cx);
+}
+
 #[gpui_kit::test]
 fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -1478,7 +1525,8 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     let shown = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
         cx.read_entity(&view, |workbench, _| {
-            let lines = workbench.diff.lines.iter().map(|l| l.text.clone());
+            let lines = workbench.diff.shown.iter().flat_map(|s| &s.lines);
+            let lines = lines.map(|l| l.text.clone());
             (workbench.diff.files.len(), lines.collect::<Vec<_>>())
         })
     };
@@ -1495,11 +1543,16 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
             workbench.show_file("b".to_owned(), window, cx);
         });
     });
-    assert_eq!(shown(cx).1, ["added"]);
+    assert_eq!(shown(cx).1[1..], ["added"]);
+
+    check_all_files(&view, &root, cx);
 
     // A note on a line goes to the agent of the workspace, and the terminal comes back.
     cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| workbench.write_note(0, window, cx));
+        view.update(cx, |workbench, cx| {
+            let line = DiffLinePosition::new("b", DiffSide::Modified, 1);
+            workbench.write_note(&line, window, cx);
+        });
     });
     cx.simulate_input("use a constant");
     cx.simulate_keystrokes("enter");

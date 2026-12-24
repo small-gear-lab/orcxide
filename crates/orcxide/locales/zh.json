@@ -469,5 +469,12 @@
   "Nothing matches": "没有匹配项",
   "Previous": "上一页",
   "Next": "下一页",
-  "Page {}": "第 {} 页"
+  "Page {}": "第 {} 页",
+  "View all": "查看全部",
+  "All changes": "所有更改",
+  "Inline": "单栏",
+  "Side by side": "并排",
+  "{} more files are too long to be shown here": "另有 {} 个文件过长，无法在此显示",
+  "Side by side diffs": "并排差异",
+  "Show the changes of a file in two columns": "以两栏显示文件的更改"
 }

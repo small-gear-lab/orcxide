@@ -469,5 +469,12 @@
   "Nothing matches": "Nichts passt",
   "Previous": "Zurück",
   "Next": "Weiter",
-  "Page {}": "Seite {}"
+  "Page {}": "Seite {}",
+  "View all": "Alle anzeigen",
+  "All changes": "Alle Änderungen",
+  "Inline": "Einspaltig",
+  "Side by side": "Nebeneinander",
+  "{} more files are too long to be shown here": "{} weitere Dateien sind zu lang, um hier angezeigt zu werden",
+  "Side by side diffs": "Diffs nebeneinander",
+  "Show the changes of a file in two columns": "Änderungen einer Datei in zwei Spalten anzeigen"
 }

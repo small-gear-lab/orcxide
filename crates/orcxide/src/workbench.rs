@@ -240,6 +240,8 @@ pub struct Workbench {
     /// The workspaces that were shown, in order, for going back and forward; and where in them.
     history: (Vec<PathBuf>, usize),
     autosave: bool,
+    /// Diffs are shown in two columns.
+    side_by_side: bool,
     /// Listens to the keys of the editor while Vim keys are on.
     vim: Option<Subscription>,
     /// Where `.ssh/config` is looked for.
@@ -343,6 +345,7 @@ impl Workbench {
             panel: None,
             history: (Vec::new(), 0),
             autosave: false,
+            side_by_side: false,
             vim: None,
             remotes: Vec::new(),
             hosts: Vec::new(),

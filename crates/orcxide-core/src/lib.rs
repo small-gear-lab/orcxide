@@ -38,7 +38,8 @@ pub use composer::{
 pub use config::{DefaultTab, RepositoryConfig};
 pub use details::{Details, Status};
 pub use diff::{
-    ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff, patch_files,
+    ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff,
+    file_patches, patch_files, patch_lines,
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files};
