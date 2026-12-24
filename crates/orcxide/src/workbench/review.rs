@@ -1,0 +1,452 @@
+//! One issue or pull request in place of the list: its text, the conversation, the checks and the changed files.
+//!
+//! The layout follows Orca (<https://github.com/stablyai/orca>, commit 5958ef38fc61):
+//! src/renderer/src/components/github-item-dialog/.
+//! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+
+use std::path::PathBuf;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::text::TextView;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::Workbench;
+use super::dialog::button;
+use super::diff::{colour, shown};
+use super::page::nothing;
+use crate::github::Gh;
+use crate::github::item::{Detail, Entry, EntryKind, Target, read};
+use crate::i18n::{tr, trf};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Tab {
+    #[default]
+    Conversation,
+    Checks,
+    Files,
+}
+
+/// The item that is shown.
+pub(super) struct Open {
+    pub(super) target: Target,
+    /// Where `gh` is run for it.
+    pub(super) directory: PathBuf,
+    pub(super) detail: Option<Detail>,
+    pub(super) problem: Option<SharedString>,
+    pub(super) tab: Tab,
+    /// The file whose changes are shown.
+    pub(super) file: usize,
+    /// Tells the last question about it from those before.
+    ticket: u64,
+}
+
+#[derive(Default)]
+pub(super) struct Review {
+    pub(super) open: Option<Open>,
+}
+
+/// Text that someone else wrote, as Markdown. No picture in it is fetched, which would tell its host who reads it,
+/// and only addresses of the web are opened.
+fn untrusted(id: impl Into<ElementId>, text: &str) -> TextView {
+    TextView::markdown(id, text.to_owned())
+        .image_source(|_| ImageSource::from(|_: &mut Window, _: &mut App| None))
+        .on_link_click(|url, _, _, cx| {
+            if url.starts_with("https://") || url.starts_with("http://") {
+                cx.open_url(url);
+            }
+        })
+}
+
+/// What GitHub calls a state, in the words of the window.
+fn state_name(state: &str, draft: bool) -> &'static str {
+    match state {
+        "OPEN" if draft => tr("draft"),
+        "OPEN" => tr("open"),
+        "CLOSED" => tr("closed"),
+        "MERGED" => tr("merged"),
+        _ => "",
+    }
+}
+
+fn review_name(state: &str) -> &'static str {
+    match state {
+        "APPROVED" => tr("approved"),
+        "CHANGES_REQUESTED" => tr("requested changes"),
+        "DISMISSED" => tr("review dismissed"),
+        _ => tr("reviewed"),
+    }
+}
+
+/// The day of a time as GitHub writes it.
+fn day(when: &str) -> &str {
+    when.split('T').next().unwrap_or_default()
+}
+
+impl Workbench {
+    pub(super) fn gh_at(&self, directory: PathBuf) -> Gh {
+        Gh::new(&self.gh_program, directory)
+    }
+
+    /// Show the item at `target` in place of the list.
+    pub(super) fn open_item(
+        &mut self,
+        target: Target,
+        directory: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.review.open = Some(Open {
+            target,
+            directory,
+            detail: None,
+            problem: None,
+            tab: Tab::default(),
+            file: 0,
+            ticket: 0,
+        });
+        self.read_item(window, cx);
+    }
+
+    /// Ask GitHub about the item that is shown, again when it was asked before.
+    pub(super) fn read_item(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let ticket = self.next_id();
+        let Some(open) = &mut self.review.open else {
+            return;
+        };
+        open.ticket = ticket;
+        open.problem = Some(tr("Asking…").into());
+        let (target, directory) = (open.target.clone(), open.directory.clone());
+        let gh = self.gh_at(directory);
+        cx.notify();
+        let asking = cx.background_spawn(async move { read(&gh, &target) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = asking.await;
+            let _ = this.update(cx, |this, cx| {
+                // Another item may be shown by now.
+                let Some(open) = this.review.open.as_mut().filter(|o| o.ticket == ticket) else {
+                    return;
+                };
+                match found {
+                    Ok(detail) => {
+                        open.file = open.file.min(detail.files.len().saturating_sub(1));
+                        open.detail = Some(detail);
+                        open.problem = None;
+                    }
+                    Err(error) => open.problem = Some(error.into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn close_item(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.review.open = None;
+        self.focus_active(window, cx);
+    }
+
+    pub(super) fn item_view(&self, open: &Open, cx: &Context<Self>) -> AnyElement {
+        let kind = if open.target.pull { "PR" } else { "Issue" };
+        let muted = cx.theme().muted_foreground;
+        let heading = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .child(
+                button("item-back", tr("Back"), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.close_item(window, cx))),
+            )
+            .child(div().text_color(muted).child(format!(
+                "{kind} #{} · {}",
+                open.target.number,
+                open.target.repository()
+            )))
+            .child(div().flex_1())
+            .child(
+                button("item-reload", tr("Reload"), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.read_item(window, cx))),
+            )
+            .children(open.detail.as_ref().map(|detail| {
+                let url = detail.url.clone();
+                button("item-browser", tr("Open in browser"), false, cx)
+                    .on_click(move |_, _, cx| cx.open_url(&url))
+            }));
+        let page = div()
+            .id("item")
+            .track_focus(&self.overlay_focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_2()
+            .text_sm()
+            .child(heading)
+            .children(
+                open.problem
+                    .clone()
+                    .map(|said| div().flex_none().child(said)),
+            );
+        let Some(detail) = &open.detail else {
+            return page.into_any_element();
+        };
+        let content = match open.tab {
+            Tab::Conversation => Self::conversation(detail, cx),
+            Tab::Checks => Self::checks(detail, cx),
+            Tab::Files => self.changed_files(open, detail, cx),
+        };
+        page.child(Self::about(detail, cx))
+            .children(open.target.pull.then(|| Self::tabs_of(open, detail, cx)))
+            .children(
+                detail
+                    .problems
+                    .iter()
+                    .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
+            )
+            .child(content)
+            .into_any_element()
+    }
+
+    /// The title, and in one row what state it is in and whose it is.
+    fn about(detail: &Detail, cx: &Context<Self>) -> Div {
+        let mut said = vec![
+            state_name(&detail.state, detail.draft).to_owned(),
+            detail.author.clone(),
+        ];
+        if !detail.base.is_empty() {
+            said.push(format!("{} ← {}", detail.base, detail.head));
+        }
+        match detail.decision.as_str() {
+            "APPROVED" => said.push(tr("approved").to_owned()),
+            "CHANGES_REQUESTED" => said.push(tr("requested changes").to_owned()),
+            "REVIEW_REQUIRED" => said.push(tr("review required").to_owned()),
+            _ => {}
+        }
+        if !detail.labels.is_empty() {
+            said.push(trf("Labels: {}", &[&detail.labels.join(", ")]));
+        }
+        if !detail.assignees.is_empty() {
+            said.push(trf("Assignees: {}", &[&detail.assignees.join(", ")]));
+        }
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_base()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(detail.title.clone()),
+            )
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(said.join(" · ")),
+            )
+    }
+
+    fn tabs_of(open: &Open, detail: &Detail, cx: &Context<Self>) -> Div {
+        let tabs = [
+            (
+                "item-conversation",
+                Tab::Conversation,
+                tr("Conversation").to_owned(),
+            ),
+            (
+                "item-checks",
+                Tab::Checks,
+                format!("{} {}", tr("Checks"), detail.checks.len()),
+            ),
+            (
+                "item-files",
+                Tab::Files,
+                format!("{} {}", tr("Files"), detail.files.len()),
+            ),
+        ];
+        let chosen = open.tab;
+        div()
+            .flex()
+            .flex_none()
+            .gap_2()
+            .children(tabs.map(|(id, tab, label)| {
+                button(id, label, tab == chosen, cx).on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(open) = &mut this.review.open {
+                        open.tab = tab;
+                        cx.notify();
+                    }
+                }))
+            }))
+    }
+
+    /// The body of a tab, which scrolls.
+    fn scrolled(id: &'static str) -> Stateful<Div> {
+        div()
+            .id(id)
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .overflow_y_scroll()
+    }
+
+    fn conversation(detail: &Detail, cx: &Context<Self>) -> AnyElement {
+        let body = if detail.body.trim().is_empty() {
+            div()
+                .flex_none()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("No description"))
+        } else {
+            div()
+                .flex_none()
+                .child(untrusted("item-body", &detail.body))
+        };
+        let entries = detail
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| Self::entry(index, entry, cx));
+        Self::scrolled("item-said")
+            .child(body)
+            .children(entries)
+            .into_any_element()
+    }
+
+    fn entry(index: usize, entry: &Entry, cx: &Context<Self>) -> Div {
+        let mut heading = vec![entry.author.clone(), day(&entry.when).to_owned()];
+        match &entry.kind {
+            EntryKind::Comment => {}
+            EntryKind::Review(state) => heading.push(review_name(state).to_owned()),
+            EntryKind::Line { path, line, .. } => heading.push(format!("{path}:{line}")),
+        }
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p_2()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(heading.join(" · ")),
+            )
+            .when(!entry.body.trim().is_empty(), |said| {
+                said.child(untrusted(("item-entry", index), &entry.body))
+            })
+    }
+
+    fn checks(detail: &Detail, cx: &Context<Self>) -> AnyElement {
+        if detail.checks.is_empty() {
+            return nothing(tr("No checks"), cx).into_any_element();
+        }
+        let rows = detail.checks.iter().enumerate().map(|(index, check)| {
+            let url = check.url.clone();
+            div()
+                .flex()
+                .flex_none()
+                .gap_3()
+                .child(div().w_20().child(check.state.name()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(check.name.clone()),
+                )
+                .children(url.starts_with("https://").then(|| {
+                    div()
+                        .id(("check-open", index))
+                        .cursor_pointer()
+                        .child(tr("Open"))
+                        .on_click(move |_, _, cx| cx.open_url(&url))
+                }))
+        });
+        Self::scrolled("item-check-list")
+            .children(rows)
+            .into_any_element()
+    }
+
+    /// The files of the change, and the changes of the one that is chosen.
+    fn changed_files(&self, open: &Open, detail: &Detail, cx: &Context<Self>) -> AnyElement {
+        if let Some(problem) = &detail.files_problem {
+            return div().child(problem.clone()).into_any_element();
+        }
+        let Some((_, lines)) = detail.files.get(open.file) else {
+            return nothing(tr("No changes"), cx).into_any_element();
+        };
+        let names = detail.files.iter().enumerate().map(|(index, (path, _))| {
+            div()
+                .id(("item-file", index))
+                .flex_none()
+                .px_2()
+                .rounded_sm()
+                .cursor_pointer()
+                .when(index == open.file, |row| row.bg(cx.theme().secondary))
+                .child(path.clone())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(open) = &mut this.review.open {
+                        open.file = index;
+                        cx.notify();
+                    }
+                }))
+        });
+        let changes = lines.iter().map(|line| {
+            div()
+                .flex_none()
+                .whitespace_nowrap()
+                .text_color(colour(line.kind, cx))
+                .child(shown(line))
+        });
+        let mono = self
+            .font
+            .family
+            .clone()
+            .map_or_else(|| cx.theme().mono_font_family.clone(), SharedString::from);
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .id("item-file-list")
+                    .flex()
+                    .flex_col()
+                    .max_h_40()
+                    .overflow_y_scroll()
+                    .children(names),
+            )
+            .child(
+                div()
+                    .id("item-lines")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .overflow_scroll()
+                    .font_family(mono)
+                    .children(changes)
+                    .children(
+                        lines
+                            .is_empty()
+                            .then(|| div().child(tr("No lines to show"))),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Where the item of a row of the list is, when it can be shown in the window.
+    pub(super) fn shown_target(&self, index: usize) -> Option<(Target, PathBuf)> {
+        let item = self.tasks.items.get(index)?;
+        let directory = self.tasks.repository.clone()?;
+        Some((Target::of(&item.url)?, directory))
+    }
+}

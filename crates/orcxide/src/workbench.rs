@@ -55,6 +55,7 @@ mod page;
 mod palette;
 mod panel;
 mod removal;
+mod review;
 mod search;
 mod settings;
 mod shortcuts;
@@ -220,6 +221,9 @@ pub struct Workbench {
     guide: guide::Guide,
     skill_roots: Option<SkillRoots>,
     tasks: tasks::Tasks,
+    review: review::Review,
+    /// The `gh` that is run for the window.
+    gh_program: Vec<String>,
     automations: automations::Automations,
     browser: browser::Browser,
     panel: Option<panel::Panel>,
@@ -319,6 +323,8 @@ impl Workbench {
             settings: settings::Settings::default(),
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
+            review: review::Review::default(),
+            gh_program: crate::github::Gh::program(),
             automations: automations::Automations::default(),
             browser: browser::Browser::default(),
             panel: None,

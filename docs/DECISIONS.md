@@ -415,3 +415,15 @@ As in Orca, a tab that is reopened is a new shell where the old one was, with th
 place: not its process, its screen, its splits or its agent, which the list of past sessions continues. Ten are kept
 for each workspace while the window lives, and only those the user closed. Orca's Ctrl+Shift+T is the new tab here
 (D5), so this is Ctrl+Shift+R; Ctrl+R stays with the shell.
+
+## Issues and pull requests in the window (#298)
+
+"Show" opens one in place of the list: its text, the conversation with the comments on lines, and of a pull request the
+checks and the changed files, read with `gh` as Orca reads them. Which repository is meant is read from the address of
+the item and given to `gh` with `--repo`, so that what is shown is what is later written to. Merge requests of GitLab
+and the other forges are still only listed.
+
+Titles and texts are written by whoever can write on GitHub. Control characters and the marks that turn the direction
+of text are taken out. Markdown is drawn, but no picture in it is fetched, which would tell its host who reads it, and
+only addresses of the web are opened. Not built: the timeline of events, avatars, pictures, the comments on lines
+beside the change (they are in the conversation), more than 100 of them, and marking a file as viewed.

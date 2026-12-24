@@ -41,6 +41,7 @@ fn environment(name: &str) -> Option<String> {
 impl Workbench {
     pub(super) fn toggle_tasks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Tasks);
+        self.review.open = None;
         self.cleanup = None;
         self.focus_active(window, cx);
         if self.overlay != Some(Overlay::Tasks) {
@@ -60,10 +61,8 @@ impl Workbench {
             ..Tasks::default()
         };
         Self::ask_trackers(window, cx);
-        let asking = cx.background_spawn({
-            let directory = directory.clone();
-            async move { list(&directory) }
-        });
+        let gh = self.gh_at(directory.clone());
+        let asking = cx.background_spawn(async move { list(&gh) });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update(cx, |this, cx| {
@@ -283,7 +282,8 @@ impl Workbench {
         };
         self.tasks.said = Some(tr("Telling GitHub…").into());
         cx.notify();
-        let acting = cx.background_spawn(async move { act(&directory, number, how) });
+        let gh = self.gh_at(directory);
+        let acting = cx.background_spawn(async move { act(&gh, number, how) });
         cx.spawn_in(window, async move |this, cx| {
             let done = acting.await;
             let _ = this.update(cx, |this, cx| {
@@ -302,7 +302,8 @@ impl Workbench {
         };
         self.tasks.said = Some(tr("Asking…").into());
         cx.notify();
-        let asking = cx.background_spawn(async move { feedback(&directory, number) });
+        let gh = self.gh_at(directory);
+        let asking = cx.background_spawn(async move { feedback(&gh, number) });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -361,6 +362,9 @@ impl Workbench {
     }
 
     pub(super) fn tasks_view(&self, cx: &Context<Self>) -> AnyElement {
+        if let Some(open) = &self.review.open {
+            return self.item_view(open, cx);
+        }
         let rows = self
             .tasks
             .items
@@ -453,6 +457,18 @@ impl Workbench {
                     .child(item.title.clone()),
             )
             .child(item.checks.name())
+            .children(
+                matches!(item.kind, Kind::Pull | Kind::Issue)
+                    .then(|| self.shown_target(index))
+                    .flatten()
+                    .map(|(target, directory)| {
+                        button(("task-show", index), tr("Show")).on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.open_item(target.clone(), directory.clone(), window, cx);
+                            },
+                        ))
+                    }),
+            )
             .child(
                 button(("task-open", index), tr("Open"))
                     .on_click(move |_, _, cx| cx.open_url(&url)),

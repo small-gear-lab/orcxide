@@ -4,14 +4,82 @@
 //! are not put into a prompt.
 
 pub mod forges;
+pub mod item;
 pub mod items;
 pub mod trackers;
 
-use std::path::Path;
-use std::process::Command;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+/// The `gh` of the user, run at a repository.
+#[derive(Debug, Clone)]
+pub struct Gh {
+    /// The program and what comes before the arguments; tests put a script in its place.
+    program: Vec<String>,
+    pub directory: PathBuf,
+}
+
+impl Gh {
+    pub fn new(program: &[String], directory: PathBuf) -> Self {
+        Self {
+            program: program.to_vec(),
+            directory,
+        }
+    }
+
+    /// The `gh` that is run unless told otherwise. A test never reaches the one of whoever runs it.
+    pub fn program() -> Vec<String> {
+        let name = if cfg!(test) { "/nonexistent/gh" } else { "gh" };
+        vec![name.to_owned()]
+    }
+
+    /// What it answered. `input` is given on its standard input, for texts that are not to be taken for options.
+    pub fn run(&self, arguments: &[&str], input: Option<&str>) -> Result<Vec<u8>, String> {
+        let failed = |error: std::io::Error| format!("gh: {error}");
+        let (program, before) = self.program.split_first().ok_or("gh")?;
+        let mut child = Command::new(program)
+            .args(before)
+            .args(arguments)
+            .current_dir(&self.directory)
+            .stdin(if input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(failed)?;
+        let stdin = child.stdin.take();
+        // Written while the answer is read, so that neither side waits for the other.
+        let output = std::thread::scope(|scope| {
+            if let (Some(mut stdin), Some(input)) = (stdin, input) {
+                // A program may end without reading all of it.
+                scope.spawn(move || stdin.write_all(input.as_bytes()));
+            }
+            child.wait_with_output()
+        })
+        .map_err(failed)?;
+        if output.status.success() {
+            return Ok(output.stdout);
+        }
+        let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        Err(if said.is_empty() {
+            format!("gh: {}", output.status)
+        } else {
+            said
+        })
+    }
+
+    pub fn json(&self, arguments: &[&str]) -> Result<Value, String> {
+        let answer = self.run(arguments, None)?;
+        serde_json::from_slice(&answer).map_err(|error| error.to_string())
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

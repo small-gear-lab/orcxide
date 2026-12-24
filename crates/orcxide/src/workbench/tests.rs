@@ -10,9 +10,11 @@ use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
 use super::new_project::Kind;
+use super::review;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
 use crate::config::FontConfig;
+use crate::github::item::Target;
 
 fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
     // The PTY is read on a real thread.
@@ -2529,4 +2531,102 @@ fn the_row_of_tabs_scrolls_to_the_one_that_is_shown(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-pagedown");
     cx.run_until_parked();
     assert!(seen(0, cx));
+}
+
+/// Put a script in place of `gh`, which notes what it is asked in `calls` and what it is given in `given`. Nothing
+/// of GitHub is reached. `answers` are the cases of a shell, over the arguments.
+fn stand_in(
+    view: &Entity<Workbench>,
+    name: &str,
+    answers: &str,
+    cx: &mut VisualTestContext,
+) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let script = root.join("gh");
+    std::fs::write(
+        &script,
+        format!(
+            "cd '{}'\nprintf '%s\\n' \"$*\" >> calls\ncase \"$*\" in\n{answers}\n*) echo \"unexpected: $*\" >&2; exit 1;;\nesac\n",
+            root.display()
+        ),
+    )
+    .expect("script");
+    let script = script.to_str().expect("path").to_owned();
+    let program = vec!["sh".to_owned(), script];
+    view.update(cx, |this, _| this.gh_program.clone_from(&program));
+    root
+}
+
+fn calls(root: &Path) -> String {
+    std::fs::read_to_string(root.join("calls")).unwrap_or_default()
+}
+
+const PULL_ANSWERS: &str = r#"
+"pr view 7 "*) printf '%s' '{"title":"Fix it","body":"![x](https://pictures.invalid/p.png) <b>why</b>","state":"OPEN","url":"https://github.com/o/n/pull/7","headRefOid":"abc","comments":[{"author":{"login":"c"},"createdAt":"2026-01-02T00:00:00Z","body":"see [this](file:///etc/passwd)"}],"statusCheckRollup":[{"name":"test","conclusion":"SUCCESS"}]}';;
+"api --hostname github.com repos/o/n/pulls/7/comments?per_page=100") printf '%s' '[{"id":1,"user":{"login":"l"},"path":"a","line":1,"body":"here","created_at":"2026-01-03T00:00:00Z"}]';;
+"pr diff 7 --repo github.com/o/n") printf 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two\n';;
+"#;
+
+#[gpui_kit::test]
+fn a_pull_request_is_read_in_the_window(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let root = stand_in(&view, "read-pull", PULL_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    let read = view.read_with(cx, |this, _| {
+        let open = this.review.open.as_ref().expect("shown");
+        assert_eq!(open.problem, None);
+        open.detail.clone().expect("read")
+    });
+    assert_eq!(read.title, "Fix it");
+    assert_eq!(read.entries.len(), 2);
+    assert_eq!(read.files[0].0, "a");
+    // Every tab is drawn.
+    for tab in [
+        review::Tab::Checks,
+        review::Tab::Files,
+        review::Tab::Conversation,
+    ] {
+        view.update(cx, |this, cx| {
+            this.review.open.as_mut().expect("shown").tab = tab;
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+    assert!(!calls(&root).contains("passwd"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn an_item_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let root = stand_in(&view, "read-nothing", "", cx);
+    let target = Target::of("https://github.com/o/n/issues/1").expect("an issue");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        let open = this.review.open.as_ref().expect("shown");
+        assert!(open.detail.is_none());
+        assert!(
+            open.problem
+                .as_ref()
+                .is_some_and(|said| said.contains("unexpected"))
+        );
+    });
+    assert_eq!(
+        calls(&root),
+        "issue view 1 --repo github.com/o/n --json number,title,body,state,author,labels,assignees,url,comments\n"
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }

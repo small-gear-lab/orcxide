@@ -6,7 +6,7 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-use super::forges;
+use super::{Gh, forges};
 
 /// How the checks of a pull request are, the worst of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,7 +27,7 @@ impl Checks {
         }
     }
 
-    fn of_one(check: &Value) -> Self {
+    pub(super) fn of_one(check: &Value) -> Self {
         // A check run says `conclusion`, a status of a commit says `state`.
         let said = check["conclusion"]
             .as_str()
@@ -85,18 +85,6 @@ impl Item {
         let words: Vec<&str> = self.title.split_whitespace().take(6).collect();
         format!("{kind} {} {}", self.number, words.join(" "))
     }
-}
-
-fn gh(directory: &Path, args: &[&str]) -> Result<Value, String> {
-    let output = Command::new("gh")
-        .args(args)
-        .current_dir(directory)
-        .output()
-        .map_err(|error| format!("gh: {error}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
-    }
-    serde_json::from_slice(&output.stdout).map_err(|error| error.to_string())
 }
 
 fn parse(list: &Value, kind: Kind) -> Vec<Item> {
@@ -162,7 +150,8 @@ fn list_gitlab(directory: &Path) -> Result<Vec<Item>, String> {
 }
 
 /// The open pull requests and then the open issues of the repository at `directory`.
-pub fn list(directory: &Path) -> Result<Vec<Item>, String> {
+pub fn list(gh: &Gh) -> Result<Vec<Item>, String> {
+    let directory = gh.directory.as_path();
     let origin = Command::new("git")
         .args(["remote", "get-url", "origin"])
         .current_dir(directory)
@@ -177,23 +166,14 @@ pub fn list(directory: &Path) -> Result<Vec<Item>, String> {
         return reviews;
     }
     let fields = "number,title,url,statusCheckRollup";
-    let pulls = gh(
-        directory,
-        &["pr", "list", "--limit", "50", "--json", fields],
-    )?;
+    let pulls = gh.json(&["pr", "list", "--limit", "50", "--json", fields])?;
     let fields = "number,title,url";
-    let issues = gh(
-        directory,
-        &["issue", "list", "--limit", "50", "--json", fields],
-    )?;
+    let issues = gh.json(&["issue", "list", "--limit", "50", "--json", fields])?;
     let mut all = parse(&pulls, Kind::Pull);
     all.extend(parse(&issues, Kind::Issue));
     let fields = "databaseId,displayTitle,status,conclusion,url";
     // A repository without Actions has none; that is no reason to show nothing at all.
-    if let Ok(runs) = gh(
-        directory,
-        &["run", "list", "--limit", "10", "--json", fields],
-    ) {
+    if let Ok(runs) = gh.json(&["run", "list", "--limit", "10", "--json", fields]) {
         all.extend(parse_runs(&runs));
     }
     Ok(all)
@@ -245,29 +225,19 @@ impl Act {
     }
 }
 
-pub fn act(directory: &Path, number: u64, act: Act) -> Result<(), String> {
+pub fn act(gh: &Gh, number: u64, act: Act) -> Result<(), String> {
     let method = if act == Act::Approve {
         String::new()
     } else {
-        let said = gh(
-            directory,
-            &["repo", "view", "--json", "viewerDefaultMergeMethod"],
-        )?;
+        let said = gh.json(&["repo", "view", "--json", "viewerDefaultMergeMethod"])?;
         said["viewerDefaultMergeMethod"]
             .as_str()
             .unwrap_or_default()
             .to_owned()
     };
-    let output = Command::new("gh")
-        .args(act.arguments(number, &method))
-        .current_dir(directory)
-        .output()
-        .map_err(|error| format!("gh: {error}"))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
-    }
+    let arguments = act.arguments(number, &method);
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    gh.run(&arguments, None).map(drop)
 }
 
 /// Where the server keeps the commits of a pull or merge request, and where they are kept here.
@@ -376,12 +346,12 @@ fn report(view: &Value, lines: &Value) -> String {
 }
 
 /// [`report`] of the pull request with this number.
-pub fn feedback(directory: &Path, number: u64) -> Result<String, String> {
+pub fn feedback(gh: &Gh, number: u64) -> Result<String, String> {
     let number = number.to_string();
     let fields = "url,statusCheckRollup,reviews,comments";
-    let view = gh(directory, &["pr", "view", &number, "--json", fields])?;
+    let view = gh.json(&["pr", "view", &number, "--json", fields])?;
     let path = format!("repos/{{owner}}/{{repo}}/pulls/{number}/comments?per_page=100");
-    let lines = gh(directory, &["api", &path])?;
+    let lines = gh.json(&["api", &path])?;
     Ok(report(&view, &lines))
 }
 

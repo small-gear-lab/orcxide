@@ -27,7 +27,9 @@ mod worktree;
 pub use agents::{AGENTS, Agent, Permissions, find_command};
 pub use config::{DefaultTab, RepositoryConfig};
 pub use details::{Details, Status};
-pub use diff::{ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff};
+pub use diff::{
+    ChangedFile, DiffLine, LineKind, Scope, changed_files, comparison_base, file_diff, patch_files,
+};
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files};
 pub use git::Error;

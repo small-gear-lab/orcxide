@@ -6,6 +6,7 @@ use std::path::Path;
 use serde_json::json;
 
 use super::usage;
+use crate::github::Gh;
 use crate::github::items::{Act, act, feedback, list};
 
 pub fn run(
@@ -15,9 +16,10 @@ pub fn run(
     out: &mut impl Write,
 ) -> Result<(), String> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let gh = &Gh::new(&Gh::program(), here.to_path_buf());
     match words[..] {
         ["list"] => {
-            let items = list(here)?;
+            let items = list(gh)?;
             if as_json {
                 let list: Vec<_> = items
                     .iter()
@@ -37,7 +39,7 @@ pub fn run(
         }
         ["approve", number] => {
             let number = number.parse().map_err(|_| usage())?;
-            act(here, number, Act::Approve)
+            act(gh, number, Act::Approve)
         }
         ["merge", number, ref options @ ..] => {
             let how = match options {
@@ -46,11 +48,11 @@ pub fn run(
                 _ => return Err(usage()),
             };
             let number = number.parse().map_err(|_| usage())?;
-            act(here, number, how)
+            act(gh, number, how)
         }
         ["feedback", number] => {
             let number = number.parse().map_err(|_| usage())?;
-            write!(out, "{}", feedback(here, number)?).map_err(|error| error.to_string())
+            write!(out, "{}", feedback(gh, number)?).map_err(|error| error.to_string())
         }
         _ => Err(usage()),
     }

@@ -255,9 +255,77 @@ fn parse(diff: &str) -> Vec<DiffLine> {
     lines
 }
 
+/// The changed parts of each file of a patch that `git diff` made, such as that of a pull request. A file that is not
+/// text has no lines.
+#[must_use]
+pub fn patch_files(patch: &str) -> Vec<(String, Vec<DiffLine>)> {
+    let mut starts: Vec<usize> = patch
+        .match_indices("diff --git ")
+        .map(|(at, _)| at)
+        .filter(|&at| at == 0 || patch.as_bytes()[at - 1] == b'\n')
+        .collect();
+    starts.push(patch.len());
+    starts
+        .windows(2)
+        .map(|part| {
+            let part = &patch[part[0]..part[1]];
+            (name_in(part), parse(part))
+        })
+        .collect()
+}
+
+/// The path that the head of one part of a patch is about: the new one, unless the file is gone.
+fn name_in(part: &str) -> String {
+    let head = part.lines().take_while(|line| !line.starts_with("@@ "));
+    let mut name = None;
+    for line in head {
+        let found = ["+++ ", "rename to ", "--- "]
+            .into_iter()
+            .find_map(|mark| Some((mark, line.strip_prefix(mark)?)));
+        let Some((mark, path)) = found else {
+            continue;
+        };
+        let path = path.trim_end_matches('\t').trim_matches('"');
+        if path == "/dev/null" {
+            continue;
+        }
+        let path = match mark {
+            "rename to " => path,
+            _ => path.get(2..).unwrap_or(path),
+        };
+        name = Some(path);
+        if mark != "--- " {
+            break;
+        }
+    }
+    let first = part.lines().next().unwrap_or_default();
+    // A file that is not text, or whose mode alone changed, is named only on the first line.
+    let fallback = || first.rsplit_once(" b/").map_or(first, |(_, path)| path);
+    name.unwrap_or_else(fallback)
+        .trim_end_matches('"')
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_patch_is_split_into_its_files() {
+        let patch = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-diff --git no\n+++ yes\n\
+                     diff --git a/gone b/gone\ndeleted file mode 100644\n--- a/gone\n+++ /dev/null\n\
+                     @@ -1 +0,0 @@\n-x\n\
+                     diff --git a/pic b/pic\nBinary files a/pic and b/pic differ\n\
+                     diff --git a/old b/new\nrename from old\nrename to new\n";
+        let files = patch_files(patch);
+        let told: Vec<_> = files
+            .iter()
+            .map(|(path, lines)| (path.as_str(), lines.len()))
+            .collect();
+        assert_eq!(told, [("a", 3), ("gone", 2), ("pic", 0), ("new", 0)]);
+        assert_eq!(files[0].1[2].text, "++ yes");
+        assert_eq!(patch_files(""), []);
+    }
 
     #[test]
     fn a_branch_of_the_main_worktree_is_not_compared_with_itself() {

@@ -86,7 +86,7 @@ fn message(notes: &[Note]) -> String {
     message
 }
 
-fn colour(kind: LineKind, cx: &App) -> Hsla {
+pub(super) fn colour(kind: LineKind, cx: &App) -> Hsla {
     match kind {
         LineKind::Added => crate::look::git_color('A', cx),
         LineKind::Removed => crate::look::git_color('D', cx),
@@ -96,7 +96,7 @@ fn colour(kind: LineKind, cx: &App) -> Hsla {
 }
 
 /// The line numbers of both sides, the sign and the text.
-fn shown(line: &DiffLine) -> String {
+pub(super) fn shown(line: &DiffLine) -> String {
     let number = |n: Option<u32>| n.map_or_else(String::new, |n| n.to_string());
     let sign = match line.kind {
         LineKind::Added => '+',
