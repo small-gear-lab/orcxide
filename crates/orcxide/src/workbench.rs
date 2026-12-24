@@ -75,6 +75,7 @@ mod panel;
 mod past;
 mod presence;
 mod question;
+mod quick;
 mod rates;
 mod removal;
 mod review;
@@ -285,6 +286,7 @@ pub struct Workbench {
     diff: diff::Review,
     search: Option<search::Search>,
     skills: skills::Skills,
+    quick: quick::Quick,
     settings: settings::Settings,
     guide: guide::Guide,
     skill_roots: Option<SkillRoots>,
@@ -409,6 +411,7 @@ impl Workbench {
             diff: diff::Review::default(),
             search: None,
             skills: skills::Skills::default(),
+            quick: quick::Quick::default(),
             settings: settings::Settings::default(),
             guide: guide::Guide::default(),
             tasks: tasks::Tasks::default(),
@@ -461,10 +464,15 @@ impl Workbench {
             this.open_tab(options, None, window, cx);
         }
         this.refresh(window, cx);
+        Self::watch(window, cx);
+        this
+    }
+
+    /// What goes on beside the window as long as it is there.
+    fn watch(window: &Window, cx: &Context<Self>) {
         Self::ask_before_closing(window, cx);
         Self::watch_usage(window, cx);
         Self::watch_agents(window, cx);
-        this
     }
 
     /// The window stays while something in it would be lost.
@@ -510,9 +518,11 @@ impl Workbench {
         let id = self.next_id();
         let font = self.font.clone();
         let terminal = self.terminal.clone();
+        let workbench = cx.weak_entity();
         let view = cx.new(|cx| {
             let mut view = TerminalView::new(opened, font.clone(), window, cx);
             view.configure(font, terminal, cx);
+            view.menu_extra = Some(Self::quick_pane_menu(workbench));
             view
         });
         let events = cx.subscribe_in(&view, window, move |this, _, event, window, cx| {
@@ -918,6 +928,7 @@ impl Workbench {
         if self.focus_confirmation(window, cx)
             || self.focus_review(window, cx)
             || self.focus_host_form(window, cx)
+            || self.focus_quick_form(window, cx)
         {
         } else if let Some(chat) = self
             .chat

@@ -524,6 +524,7 @@ impl Workbench {
                     .children(asleep),
             )
             .child(Self::new_tab_menu(cx))
+            .child(Self::quick_button(cx))
             // What is let go past the last tab goes to the end.
             .child(div().id("tab-rest").flex_1().h_full().on_drop(cx.listener(
                 |this, dragged: &Dragged, _, cx| {

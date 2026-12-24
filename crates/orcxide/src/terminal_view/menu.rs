@@ -6,10 +6,14 @@
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
+use std::rc::Rc;
 
 use super::{PaneEvent, TerminalView};
 use crate::i18n::tr;
 use crate::layout::Direction;
+
+/// Entries that are added to the menu of a pane.
+pub type Extra = Rc<dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu>;
 
 impl TerminalView {
     /// What the menu offers for the pane of `view`.

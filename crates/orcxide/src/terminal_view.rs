@@ -5,6 +5,7 @@ mod drop;
 mod find;
 mod links;
 mod menu;
+pub use menu::Extra;
 mod pointer;
 mod scrollbar;
 mod zoom;
@@ -126,6 +127,8 @@ pub struct TerminalView {
     selecting: bool,
     /// The row and column under the mouse.
     hovered: Option<(u16, u16)>,
+    /// What the holder of the pane adds to its menu.
+    pub menu_extra: Option<menu::Extra>,
     /// The link under the mouse, which is underlined.
     link: Option<links::Found>,
     /// A press opened a link, so its release is not for the program.
@@ -208,6 +211,7 @@ impl TerminalView {
             find: None,
             selecting: false,
             hovered: None,
+            menu_extra: None,
             link: None,
             opening: false,
             _focus_events: focus_events,
@@ -882,7 +886,13 @@ impl Render for TerminalView {
             .children(self.error.clone())
             .child(screen)
             // A program that asks for the mouse keeps the right button, unless Shift is held.
-            .context_menu(move |menu, _, cx| Self::menu(&menu_of, menu, cx));
+            .context_menu(move |menu, window, cx| {
+                let menu = Self::menu(&menu_of, menu, cx);
+                match menu_of.read(cx).menu_extra.clone() {
+                    Some(extra) => extra(menu, window, cx),
+                    None => menu,
+                }
+            });
 
         div()
             .relative()

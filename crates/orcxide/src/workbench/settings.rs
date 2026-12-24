@@ -55,18 +55,20 @@ pub(super) enum Section {
     Shortcuts,
     /// "Stats & Usage".
     Usage,
+    QuickCommands,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
         Self::Notifications,
         Self::Shortcuts,
         Self::Usage,
+        Self::QuickCommands,
         Self::Values,
     ];
 
@@ -78,8 +80,14 @@ impl Section {
             Self::Notifications => "Notifications",
             Self::Shortcuts => "Shortcuts",
             Self::Usage => "Stats & Usage",
+            Self::QuickCommands => "Quick Commands",
             Self::Values => "All values",
         }
+    }
+
+    /// Whether it is more than a list of settings.
+    const fn draws_itself(self) -> bool {
+        matches!(self, Self::Shortcuts | Self::Usage | Self::QuickCommands)
     }
 
     const fn icon(self) -> IconName {
@@ -90,6 +98,7 @@ impl Section {
             Self::Notifications => IconName::Bell,
             Self::Shortcuts => IconName::Keyboard,
             Self::Usage => IconName::ChartColumn,
+            Self::QuickCommands => IconName::Zap,
             Self::Values => IconName::List,
         }
     }
@@ -341,6 +350,7 @@ const VALUES: &[&str] = &[
     "drafts.attribution",
     "drafts.recipes",
     "drafts.repositories",
+    "quick_commands",
 ];
 
 /// The value of `key` as a file would hold it; empty when it is not set.
@@ -460,6 +470,10 @@ pub fn set_theme(choice: ThemeChoice, window: Option<&mut Window>, cx: &mut App)
 }
 
 impl Workbench {
+    pub(super) fn settings_files(&self) -> Option<SettingsFiles> {
+        self.settings.files.clone()
+    }
+
     pub fn set_settings_files(&mut self, files: Option<SettingsFiles>) {
         self.settings.files = files;
     }
@@ -862,6 +876,25 @@ impl Workbench {
             })
     }
 
+    /// The card of a section that draws itself.
+    fn own_card(
+        &self,
+        section: Section,
+        files: &SettingsFiles,
+        config: &Config,
+        sought: &str,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        match section {
+            Section::Usage => Some(self.stats_view(cx)),
+            Section::QuickCommands => self.quick_card(sought, cx),
+            _ => {
+                let priority = self.priority_row(files, config, sought, cx);
+                self.shortcut_list(files, config, sought, priority, cx)
+            }
+        }
+    }
+
     pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(files) = &self.settings.files else {
             return div().into_any_element();
@@ -873,12 +906,9 @@ impl Workbench {
             if sought.is_empty() && section != self.settings.section {
                 return None;
             }
-            if section == Section::Shortcuts {
-                let priority = self.priority_row(files, &config, &sought, cx);
-                return self.shortcut_list(files, &config, &sought, priority, cx);
-            }
-            if section == Section::Usage && sought.is_empty() {
-                return Some(self.stats_view(cx));
+            // With nothing sought, the figures of Usage take the place of its settings.
+            if section.draws_itself() && (section != Section::Usage || sought.is_empty()) {
+                return self.own_card(section, files, &config, &sought, cx);
             }
             let values = if section == Section::Values {
                 self.value_rows(files, &sought, cx)

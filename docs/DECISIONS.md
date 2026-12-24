@@ -1120,3 +1120,11 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
   sections; a row found by something else than its title says by what. Before anything is typed it lists up to six
   recent tabs, five recent workspaces (ten together) and three bots.
 - Orca's filter chips, its issues-and-tasks results, browser history and simulator results are not there.
+
+## Quick commands (#384)
+
+Orca keeps quick commands in its settings with an id each. orcxide keeps them as `[[quick_commands]]` of
+`config.toml`, where they can be written by hand, and has no id: an entry that is edited is found by what it holds, so
+a file that changed meanwhile is not written over. Their scope is every project or one, named by the path of its
+primary checkout. Orca's search field in the menu of the tab bar and its filter by scope in the settings are not there
+yet. A command for a new tab is entered at once rather than when the shell says it is ready.

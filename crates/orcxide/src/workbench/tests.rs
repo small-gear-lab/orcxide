@@ -5637,3 +5637,60 @@ fn the_list_to_jump_with_finds_by_notes_and_does_what_is_named(cx: &mut TestAppC
         == Some(super::Overlay::Settings)));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_quick_command_is_saved_run_in_a_tab_and_deleted(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-quickui-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.open_quick_form(None, window, cx);
+            let form = workbench.quick.form.as_ref().expect("the dialog");
+            let (label, text) = (form.label.clone(), form.text.clone());
+            // Without a command it is not saved.
+            label.update(cx, |input, cx| input.set_value("Greet", window, cx));
+            workbench.save_quick_form(window, cx);
+            assert!(workbench.quick.form.is_some());
+            text.update(cx, |input, cx| {
+                input.set_value("echo quick-$((40 + 2))", window, cx);
+            });
+            workbench.save_quick_form(window, cx);
+            assert!(workbench.quick.form.is_none());
+        });
+    });
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(
+        written.contains("[[quick_commands]]\nlabel = \"Greet\""),
+        "{written}"
+    );
+
+    let command = cx.read_entity(&view, |workbench, _| workbench.quick.commands[0].clone());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.run_quick_command(&command, window, cx);
+        });
+    });
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    wait_for(&view, "quick-42", cx);
+
+    // Deleting asks first, and names the command.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_to_delete_quick(command.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&user).expect("kept"), written);
+    click_selector("confirm-delete-quick", cx);
+    cx.run_until_parked();
+    let left = std::fs::read_to_string(&user).expect("written");
+    assert!(!left.contains("Greet"), "{left}");
+    let _ = std::fs::remove_dir_all(&root);
+}

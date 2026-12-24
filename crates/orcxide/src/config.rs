@@ -8,7 +8,7 @@ use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use crate::ssh_target::SshTarget;
-use orcxide_core::{AGENTS, Permissions};
+use orcxide_core::{AGENTS, Permissions, QuickCommand};
 use orcxide_terminal::{COLORS, Palette, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +47,8 @@ pub struct Config {
     pub usage_history: UsageHistoryConfig,
     pub computer: ComputerConfig,
     pub browser: BrowserConfig,
+    /// Commands and prompts that are run with one click.
+    pub quick_commands: Vec<QuickCommand>,
     /// The colors of an enabled plugin, as `plugin/theme`.
     pub plugin_theme: Option<String>,
 }

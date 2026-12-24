@@ -211,6 +211,7 @@ impl Workbench {
             let waiting = at > 0 && confirmation.waiting;
             div()
                 .id(id)
+                .debug_selector(move || id.to_owned())
                 .px_3()
                 .py_1()
                 .rounded_md()
