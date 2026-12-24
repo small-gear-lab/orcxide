@@ -7,10 +7,11 @@ use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
-use crate::browser::{Session, profile_directory, session};
+use crate::browser::{Place, Session, profile_directory, session};
 use crate::config::Config;
 use crate::i18n::tr;
 use crate::pages;
@@ -22,6 +23,7 @@ const PAGE: (u32, u32) = (900, 600);
 pub(super) struct Browser {
     fields: Option<Fields>,
     picture: Option<PathBuf>,
+    place: Place,
     picking: bool,
     busy: bool,
     said: Option<SharedString>,
@@ -39,9 +41,18 @@ struct Fields {
 enum Ask {
     Open(String),
     Look,
+    Back,
+    Forward,
     Press(f32, f32),
     Enter(String),
     Pick(f32, f32),
+}
+
+/// What the page is after something was asked of it.
+struct Shown {
+    picked: Option<String>,
+    picture: PathBuf,
+    place: Place,
 }
 
 /// Do what is asked, and give what was picked and a picture of the page after it.
@@ -50,7 +61,7 @@ fn ask(
     profile: &std::path::Path,
     program: Option<&str>,
     into: &std::path::Path,
-) -> Result<(Option<String>, PathBuf), String> {
+) -> Result<Shown, String> {
     let mut page: Session = if matches!(ask, Ask::Open(_)) {
         session(profile, program)?
     } else {
@@ -63,6 +74,8 @@ fn ask(
     match ask {
         Ask::Open(url) => page.navigate(&url)?,
         Ask::Look => {}
+        Ask::Back => page.go(-1)?,
+        Ask::Forward => page.go(1)?,
         Ask::Press(x, y) => page.press(x, y)?,
         Ask::Enter(text) => page.enter(&text)?,
         Ask::Pick(x, y) => picked = Some(page.element_at(x, y)?),
@@ -70,7 +83,11 @@ fn ask(
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
     std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
-    Ok((picked, file))
+    Ok(Shown {
+        picked,
+        picture: file,
+        place: page.place()?,
+    })
 }
 
 impl Workbench {
@@ -146,9 +163,10 @@ impl Workbench {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.browser.busy = false;
                 match done {
-                    Ok((picked, picture)) => {
-                        this.browser.picture = Some(picture);
-                        if let Some(element) = picked {
+                    Ok(shown) => {
+                        this.browser.picture = Some(shown.picture);
+                        this.show_place(shown.place, window, cx);
+                        if let Some(element) = shown.picked {
                             this.hand_element(&element, window, cx);
                         }
                     }
@@ -158,6 +176,24 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// The address field follows the page: it is written when the page has moved, not while nothing happens to what
+    /// is being typed there.
+    fn show_place(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        if place.url != self.browser.place.url
+            && let Some(fields) = &self.browser.fields
+        {
+            let url = if place.url == "about:blank" {
+                String::new()
+            } else {
+                place.url.clone()
+            };
+            fields
+                .address
+                .update(cx, |input, cx| input.set_value(url, window, cx));
+        }
+        self.browser.place = place;
     }
 
     /// Put an element of the page into the prompt of the agent of this workspace.
@@ -181,36 +217,7 @@ impl Workbench {
         let Some(fields) = &self.browser.fields else {
             return div().into_any_element();
         };
-        let button = |id: &'static str, label: &'static str, on: bool| {
-            let shown = div()
-                .id(id)
-                .flex_none()
-                .px_2()
-                .cursor_pointer()
-                .child(label);
-            if on {
-                shown.bg(cx.theme().accent)
-            } else {
-                shown
-            }
-        };
-        let bar =
-            div()
-                .flex()
-                .gap_2()
-                .items_center()
-                .child(div().flex_1().child(Input::new(&fields.address)))
-                .child(button("browser-reload", tr("Reload"), false).on_click(
-                    cx.listener(|this, _, window, cx| this.browse(Ask::Look, window, cx)),
-                ))
-                .child(
-                    button("browser-pick", tr("Pick an element"), self.browser.picking).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.browser.picking = !this.browser.picking;
-                            cx.notify();
-                        }),
-                    ),
-                );
+        let bar = self.browser_bar(fields, cx);
         let origin = self.browser.origin.clone();
         let page = self.browser.picture.clone().map(|picture| {
             let pixels = |size: u32| px(f32::from(u16::try_from(size).unwrap_or(u16::MAX)));
@@ -267,5 +274,58 @@ impl Workbench {
                     .children(page),
             )
             .into_any_element()
+    }
+
+    /// The buttons and the address over the page.
+    fn browser_bar(&self, fields: &Fields, cx: &Context<Self>) -> Div {
+        let button = |id: &'static str, label: &'static str, on: bool| {
+            let shown = div()
+                .id(id)
+                .flex_none()
+                .px_2()
+                .cursor_pointer()
+                .child(label);
+            if on {
+                shown.bg(cx.theme().accent)
+            } else {
+                shown
+            }
+        };
+        div()
+            .flex()
+            .gap_2()
+            .items_center()
+            .child(
+                button("browser-back", tr("Back"), false)
+                    .when(!self.browser.place.back, |b| {
+                        b.text_color(cx.theme().muted_foreground)
+                    })
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.browse(Ask::Back, window, cx)),
+                    ),
+            )
+            .child(
+                button("browser-forward", tr("Forward"), false)
+                    .when(!self.browser.place.forward, |b| {
+                        b.text_color(cx.theme().muted_foreground)
+                    })
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.browse(Ask::Forward, window, cx);
+                    })),
+            )
+            .child(div().flex_1().child(Input::new(&fields.address)))
+            .child(
+                button("browser-reload", tr("Reload"), false).on_click(
+                    cx.listener(|this, _, window, cx| this.browse(Ask::Look, window, cx)),
+                ),
+            )
+            .child(
+                button("browser-pick", tr("Pick an element"), self.browser.picking).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.browser.picking = !this.browser.picking;
+                        cx.notify();
+                    }),
+                ),
+            )
     }
 }

@@ -507,5 +507,6 @@
   "Import": "Importar",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Esta carpeta no es un repositorio Git. Tendrá el editor, el terminal y la búsqueda, pero no las funciones basadas en Git.",
   "Repositories that could not be added: {} ({})": "Repositorios que no se pudieron añadir: {} ({})",
-  "Default model": "Modelo predeterminado"
+  "Default model": "Modelo predeterminado",
+  "Forward": "Adelante"
 }

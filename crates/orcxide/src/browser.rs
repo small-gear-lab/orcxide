@@ -42,6 +42,17 @@ pub const SNAPSHOT: &str = r"(() => {
   return lines.join('\n');
 })()";
 
+/// How long the page is given to begin what an input asked of it, before it is waited for and looked at.
+const SETTLE: Duration = Duration::from_millis(200);
+
+/// Where a page is, and whether its history goes on from there.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Place {
+    pub url: String,
+    pub back: bool,
+    pub forward: bool,
+}
+
 /// A connection to the browser.
 pub struct Session {
     socket: WebSocket<TcpStream>,
@@ -129,13 +140,66 @@ impl Session {
 
     pub fn wait_for_the_page(&mut self) -> Result<(), String> {
         let deadline = Instant::now() + PATIENCE;
-        while self.evaluate("document.readyState")? != "complete" {
+        loop {
+            match self.evaluate("document.readyState") {
+                Ok(state) if state == "complete" => return Ok(()),
+                // While one document gives way to another there is none to ask.
+                Ok(_) => {}
+                Err(error) if error.starts_with("Runtime.evaluate:") => {}
+                Err(error) => return Err(error),
+            }
             if Instant::now() > deadline {
                 return Err(tr("the page did not finish loading").to_owned());
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        Ok(())
+    }
+
+    /// Wait for what an input has set off.
+    pub fn settle(&mut self) -> Result<(), String> {
+        std::thread::sleep(SETTLE);
+        self.wait_for_the_page()
+    }
+
+    /// The history of the page: its entries and the one it is at.
+    fn history(&mut self) -> Result<(Vec<Value>, usize), String> {
+        let history = self.call("Page.getNavigationHistory", &json!({}))?;
+        let entries = history["entries"].as_array().cloned().unwrap_or_default();
+        let at = history["currentIndex"]
+            .as_u64()
+            .and_then(|at| usize::try_from(at).ok())
+            .unwrap_or_default();
+        Ok((entries, at))
+    }
+
+    pub fn place(&mut self) -> Result<Place, String> {
+        let (entries, at) = self.history()?;
+        let url = entries.get(at).and_then(|entry| entry["url"].as_str());
+        Ok(Place {
+            url: url.unwrap_or_default().to_owned(),
+            back: at > 0,
+            forward: at + 1 < entries.len(),
+        })
+    }
+
+    /// Go `by` entries through the history: -1 is back. Past either end nothing happens.
+    pub fn go(&mut self, by: isize) -> Result<(), String> {
+        let (entries, at) = self.history()?;
+        let Some(to) = at.checked_add_signed(by).filter(|&to| to < entries.len()) else {
+            return Ok(());
+        };
+        self.call(
+            "Page.navigateToHistoryEntry",
+            &json!({ "entryId": entries[to]["id"] }),
+        )?;
+        let deadline = Instant::now() + PATIENCE;
+        while self.history()?.1 != to {
+            if Instant::now() > deadline {
+                return Err(tr("the page did not finish loading").to_owned());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        self.settle()
     }
 
     /// Run `then` on the element that the last snapshot numbered `reference`.
@@ -265,7 +329,7 @@ impl Session {
                 &json!({ "type": kind, "x": x, "y": y, "button": "left", "clickCount": 1 }),
             )?;
         }
-        self.wait_for_the_page()
+        self.settle()
     }
 
     /// Type where the page has the keyboard, then press Enter.
@@ -278,7 +342,7 @@ impl Session {
                     "windowsVirtualKeyCode": 13 }),
             )?;
         }
-        self.wait_for_the_page()
+        self.settle()
     }
 
     /// What is at a point of the page, said for an agent: where it is and how it is written.
@@ -319,6 +383,75 @@ mod tests {
                 assert_eq!(line.matches('\'').count() % 2, 0, "{line}");
             }
         }
+    }
+
+    /// Stands in for the browser: each request is answered with the next of `results`. Gives the profile that
+    /// names it, and the requests once all are answered.
+    fn stand_in(name: &str, results: Vec<Value>) -> (PathBuf, std::thread::JoinHandle<Vec<Value>>) {
+        let profile =
+            std::env::temp_dir().join(format!("orcxide-cdp-{name}-{}", std::process::id()));
+        fs::create_dir_all(&profile).expect("directory");
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
+        let port = listener.local_addr().expect("address").port();
+        fs::write(
+            profile.join("DevToolsActivePort"),
+            format!("{port}\n/devtools/browser/x\n"),
+        )
+        .expect("write");
+        let browser = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept");
+            let mut socket = tungstenite::accept(stream).expect("handshake");
+            let mut asked = Vec::new();
+            for result in results {
+                let message = socket.read().expect("a request");
+                let request: Value =
+                    serde_json::from_str(message.to_text().expect("text")).expect("JSON");
+                let answer = json!({ "id": request["id"], "result": result });
+                socket
+                    .send(Message::text(answer.to_string()))
+                    .expect("answer");
+                asked.push(request);
+            }
+            asked
+        });
+        (profile, browser)
+    }
+
+    #[test]
+    fn back_goes_to_the_entry_before_and_no_further_than_the_first() {
+        let history = |at: u32| {
+            json!({ "currentIndex": at, "entries": [
+                { "id": 4, "url": "file:///a" }, { "id": 9, "url": "file:///b" },
+            ] })
+        };
+        let complete = json!({ "result": { "value": "complete" } });
+        let (profile, browser) = stand_in(
+            "back",
+            vec![
+                history(1),
+                json!({}),
+                history(0),
+                complete,
+                history(0),
+                history(0),
+            ],
+        );
+        let mut session = Session::connect(&profile).expect("connect");
+        session.go(-1).expect("back");
+        assert_eq!(
+            session.place().expect("place"),
+            Place {
+                url: "file:///a".to_owned(),
+                back: false,
+                forward: true,
+            }
+        );
+        // There is nothing before the first: only the history is asked.
+        session.go(-1).expect("no further");
+        let asked = browser.join().expect("the stand-in");
+        assert_eq!(asked[1]["method"], "Page.navigateToHistoryEntry");
+        assert_eq!(asked[1]["params"]["entryId"], 4);
+        fs::remove_dir_all(&profile).expect("remove");
     }
 
     #[test]
