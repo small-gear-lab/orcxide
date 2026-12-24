@@ -441,6 +441,11 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
         pin(&view, cx);
         assert_eq!(strips(&view, cx), strips_then);
         tick(&view, cx);
+        // Saving gets no answer: an asked question on the same connection is answered after the layout is taken, so
+        // that the next window cannot ask before it.
+        cx.read_entity(&view, |workbench, _| {
+            assert!(workbench.backend.load_layout().is_some());
+        });
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
     }
