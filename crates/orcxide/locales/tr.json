@@ -98,7 +98,6 @@
   "Colors: dark, light, or as the desktop says": "Renkler: dark, light veya masaüstüne göre",
   "Comment": "Yorum",
   "Commit": "Commit et",
-  "Commit message": "Commit mesajı",
   "Computer use": "Bilgisayar Kullanımı",
   "Could not start the program: {}": "Program başlatılamadı: {}",
   "Create": "Oluştur",
@@ -840,5 +839,6 @@
   "Fit to width": "Genişliğe sığdır",
   "Actual size": "Gerçek boyut",
   "Failed to load file preview": "Dosya önizlemesi yüklenemedi",
-  "PDF preview": "PDF önizlemesi"
+  "PDF preview": "PDF önizlemesi",
+  "Message": "Mesaj"
 }

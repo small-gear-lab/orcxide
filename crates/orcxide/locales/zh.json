@@ -98,7 +98,6 @@
   "Colors: dark, light, or as the desktop says": "配色：dark、light 或跟随桌面",
   "Comment": "备注",
   "Commit": "提交",
-  "Commit message": "提交信息",
   "Computer use": "计算机控制",
   "Could not start the program: {}": "无法启动程序：{}",
   "Create": "创建",
@@ -840,5 +839,6 @@
   "Fit to width": "适合宽度",
   "Actual size": "实际大小",
   "Failed to load file preview": "无法加载文件预览",
-  "PDF preview": "PDF预览"
+  "PDF preview": "PDF预览",
+  "Message": "信息"
 }

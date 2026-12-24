@@ -98,7 +98,6 @@
   "Colors: dark, light, or as the desktop says": "Цвета: dark, light или как на рабочем столе",
   "Comment": "Комментарий",
   "Commit": "Закоммитить",
-  "Commit message": "Сообщение коммита",
   "Computer use": "Управление компьютером",
   "Could not start the program: {}": "Не удалось запустить программу: {}",
   "Create": "Создать",
@@ -840,5 +839,6 @@
   "Fit to width": "По ширине",
   "Actual size": "Реальный размер",
   "Failed to load file preview": "Не удалось загрузить предпросмотр файла",
-  "PDF preview": "Предпросмотр PDF"
+  "PDF preview": "Предпросмотр PDF",
+  "Message": "Сообщение"
 }

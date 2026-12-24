@@ -98,7 +98,6 @@
   "Colors: dark, light, or as the desktop says": "Colores: dark, light o según el escritorio",
   "Comment": "Comentario",
   "Commit": "Commit",
-  "Commit message": "Mensaje de commit",
   "Computer use": "Computer Use",
   "Could not start the program: {}": "No se pudo iniciar el programa: {}",
   "Create": "Crear",
@@ -840,5 +839,6 @@
   "Fit to width": "Ajustar al ancho",
   "Actual size": "Tamaño real",
   "Failed to load file preview": "No se pudo cargar la vista previa del archivo",
-  "PDF preview": "Vista previa de PDF"
+  "PDF preview": "Vista previa de PDF",
+  "Message": "Mensaje"
 }

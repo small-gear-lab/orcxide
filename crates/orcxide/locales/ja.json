@@ -55,7 +55,6 @@
   "Colors: dark, light, or as the desktop says": "配色: dark、light、デスクトップに合わせる",
   "Comment": "コメント",
   "Commit": "コミット",
-  "Commit message": "コミットメッセージ",
   "Compact the conversation": "会話を圧縮",
   "Computer use": "コンピューター操作",
   "Configure memory use": "メモリの使用を設定",
@@ -839,5 +838,6 @@
   "Fit to width": "幅に合わせる",
   "Actual size": "実際のサイズ",
   "Failed to load file preview": "ファイルプレビューのロードに失敗しました",
-  "PDF preview": "PDF プレビュー"
+  "PDF preview": "PDF プレビュー",
+  "Message": "メッセージ"
 }

@@ -98,7 +98,6 @@
   "Colors: dark, light, or as the desktop says": "색상: dark, light 또는 데스크톱 설정에 따름",
   "Comment": "메모",
   "Commit": "커밋",
-  "Commit message": "커밋 메시지",
   "Computer use": "컴퓨터 사용",
   "Could not start the program: {}": "프로그램을 시작할 수 없습니다: {}",
   "Create": "생성",
@@ -840,5 +839,6 @@
   "Fit to width": "너비에 맞춤",
   "Actual size": "실제 크기",
   "Failed to load file preview": "파일 미리보기를 로드하지 못했습니다.",
-  "PDF preview": "PDF 미리보기"
+  "PDF preview": "PDF 미리보기",
+  "Message": "메시지"
 }

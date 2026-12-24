@@ -1,6 +1,8 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
 mod discard;
+#[cfg(test)]
+mod tests;
 mod view;
 
 pub(super) use view::mode as view_mode;
@@ -13,7 +15,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::diff::DiffState;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
@@ -70,9 +72,10 @@ pub(super) enum Act {
 }
 
 struct Fields {
-    message: Entity<InputState>,
+    /// Of several lines, as tall as what is in it, up to twelve.
+    message: Entity<TextareaState>,
     branch: Entity<InputState>,
-    _events: Subscription,
+    _events: [Subscription; 2],
 }
 
 pub(super) struct Writing {
@@ -139,8 +142,23 @@ impl Workbench {
                 scope: self.diff.scope,
                 ..Review::default()
             };
-            let message =
-                cx.new(|cx| InputState::new(window, cx).placeholder(tr("Commit message")));
+            let message = cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .auto_grow(2, 12)
+                    .placeholder(tr("Message"))
+            });
+            // Ctrl and Return commit, as in Orca; Return alone starts a new line.
+            let committing = cx.subscribe_in(&message, window, |this, _, event, window, cx| {
+                if matches!(
+                    event,
+                    InputEvent::PressEnter {
+                        secondary: true,
+                        ..
+                    }
+                ) {
+                    this.act(Act::Commit { amend: false }, window, cx);
+                }
+            });
             let branch = cx.new(|cx| InputState::new(window, cx).placeholder(tr("New branch")));
             let events = cx.subscribe_in(&branch, window, |this, field, event, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
@@ -153,7 +171,7 @@ impl Workbench {
             self.diff.fields = Some(Fields {
                 message,
                 branch,
-                _events: events,
+                _events: [events, committing],
             });
         }
         self.read_changes(window, cx);
@@ -254,6 +272,15 @@ impl Workbench {
             fields
                 .message
                 .update(cx, |input, cx| input.set_value(text, window, cx));
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn focus_message(&self, window: &mut Window, cx: &mut App) {
+        if let Some(fields) = &self.diff.fields {
+            fields
+                .message
+                .update(cx, |input, cx| input.focus(window, cx));
         }
     }
 
@@ -371,7 +398,7 @@ impl Workbench {
             .then(|| trf("In conflict: {}", &[&source.conflicts.join(", ")]));
         [
             branches.into_any_element(),
-            Input::new(&fields.message).into_any_element(),
+            Textarea::new(&fields.message).into_any_element(),
             primary.into_any_element(),
             buttons.into_any_element(),
             Input::new(&fields.branch).into_any_element(),
