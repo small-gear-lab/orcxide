@@ -217,12 +217,22 @@ impl Workbench {
                 } else {
                     panes
                         .children(groups.focused().map(|group| self.tab_bar(group, cx)))
-                        .child(div().flex_1().min_h_0().child(self.middle(shown, cx)))
+                        .child(self.sole_body(shown, cx))
                 };
                 body.children(self.sidebar(cx))
                     .child(panes)
                     .children(self.side_panel(cx))
             })
+    }
+
+    /// What is under the only strip: tabs can be dragged to its edges, to split it, unless a page covers it.
+    fn sole_body(&self, shown: Option<AnyElement>, cx: &Context<Self>) -> Div {
+        let middle = self.middle(shown, cx);
+        if self.covers() {
+            div().flex_1().min_h_0().child(middle)
+        } else {
+            self.drop_body(self.workspace().groups.focused_id(), middle, cx)
+        }
     }
 
     /// The status bar, and the card that opens from it over the window.

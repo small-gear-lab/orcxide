@@ -1772,7 +1772,9 @@ orcxide differs:
 
 The tabs of a workspace stand in groups side by side, as in Orca, each with its own strip and its own tab in front.
 "Move Tab to Split" in the menu of a tab makes a group to the right, left, below or above; a tab can be dragged onto
-another strip; "Close split pane" in the menu of a strip closes the tabs of its group.
+another strip, onto the middle of a group to move it there, or onto the outer fifth of a group to split it on that
+side, as in Orca, and the half it would take is marked while it is dragged; "Close split pane" in the menu of a strip
+closes the tabs of its group.
 
 - The focused group is the one the window already spoke of: its current terminal, file or chat is what the shortcuts
   act on. The other groups keep showing what they showed. Pressing anywhere in a group focuses it.

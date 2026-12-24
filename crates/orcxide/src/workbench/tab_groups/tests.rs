@@ -148,3 +148,36 @@ fn the_browser_and_the_diffs_are_tabs_of_a_group(cx: &mut TestAppContext) {
     assert_eq!(strips(&view, cx), [">0*"]);
     assert_eq!(super::shape(&view, cx), (vec![1], 0));
 }
+
+/// Drag the tab of the browser from where it is to a point of what a group shows, given as parts of its size.
+fn drag_browser_to(body: &'static str, at: (f32, f32), cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let from = cx.debug_bounds("browser-tab").expect("the tab").center();
+    let body = cx.debug_bounds(body).expect("the group");
+    let to = gpui_kit::point(
+        body.left() + body.size.width * at.0,
+        body.top() + body.size.height * at.1,
+    );
+    let held = gpui_kit::Modifiers::default();
+    cx.simulate_mouse_down(from, gpui_kit::MouseButton::Left, held);
+    // A first move starts the drag.
+    cx.simulate_mouse_move(to, gpui_kit::MouseButton::Left, held);
+    cx.simulate_mouse_move(to, gpui_kit::MouseButton::Left, held);
+    cx.run_until_parked();
+    cx.simulate_mouse_up(to, gpui_kit::MouseButton::Left, held);
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_tab_is_dragged_into_a_new_group_and_back(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-b");
+    assert_eq!(strips(&view, cx), [">0 web*"]);
+    drag_browser_to("group-body-0", (0.9, 0.5), cx);
+    assert_eq!(strips(&view, cx), ["0*", ">web*"]);
+    drag_browser_to("group-body-0", (0.5, 0.9), cx);
+    assert_eq!(strips(&view, cx), ["0*", ">web*"]);
+    // The middle of a group takes the tab in, and the group it left is gone.
+    drag_browser_to("group-body-0", (0.5, 0.5), cx);
+    assert_eq!(strips(&view, cx), [">0 web*"]);
+}

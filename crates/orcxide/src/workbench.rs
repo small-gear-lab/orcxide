@@ -25,7 +25,7 @@ use orcxide_terminal::SpawnOptions;
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
 use crate::config::{FontConfig, TerminalConfig};
-use crate::groups::{Groups, Item};
+use crate::groups::{Groups, Item, Zone};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
@@ -394,6 +394,8 @@ pub struct Workbench {
     closed: Vec<tabs::Closed>,
     switching: switching::Switching,
     renaming: Option<tabs::Rename>,
+    /// Where the tab that is dragged over a group would go.
+    drop_hint: Option<(Id, Zone)>,
     /// What a new pane runs; the login shell of the user when there is none.
     shell: Option<(String, Vec<String>)>,
     last_id: Id,
@@ -526,6 +528,7 @@ impl Workbench {
             closed: Vec::new(),
             switching: switching::Switching::default(),
             renaming: None,
+            drop_hint: None,
             // Tests must not run the shell of whoever runs them, with its settings and its history.
             shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
             last_id: 0,

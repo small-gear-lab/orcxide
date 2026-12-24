@@ -1,6 +1,7 @@
 // The groups of tabs side by side, the menu that moves a tab into a new split, closing a split and what its texts say
 // follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/tab-group/TabGroupSplitNodeTree.tsx
+//   src/renderer/src/components/tab-group/drag/TabGroupDropOverlay.tsx
 //   src/renderer/src/components/tab-group/panel/TabGroupPaneActionsMenu.tsx
 //   src/renderer/src/components/tab-group/workspace-model/useTabGroupCloseScopeCommands.ts
 //   src/renderer/src/components/tab-bar/pane-actions/TabWorkspaceLayoutMenuSection.tsx
@@ -23,7 +24,7 @@ use gpui_kit::*;
 use super::frame::pill;
 use super::tabs::Dragged;
 use super::{Overlay, Workbench};
-use crate::groups::{Group, Item, Side};
+use crate::groups::{Group, Item, Side, Zone, drop_zone};
 use crate::i18n::tr;
 use crate::layout::{Direction, Id, Node};
 
@@ -360,13 +361,102 @@ impl Workbench {
                 this.focus_group(id, window, cx);
             }))
             .child(self.tab_bar(group, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.group_body(group, focused, cx)),
-            )
+            .child(self.drop_body(id, self.group_body(group, focused, cx), cx))
             .into_any_element()
+    }
+
+    /// What a group shows, onto which tabs can be dragged: into the group, or into a new one at an edge of it.
+    pub(super) fn drop_body(&self, id: Id, content: AnyElement, cx: &Context<Self>) -> Div {
+        let hint = self
+            .drop_hint
+            .filter(|&(group, _)| group == id && cx.has_active_drag())
+            .map(|(_, zone)| zone);
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .debug_selector(move || format!("group-body-{id}"))
+            .on_drag_move(
+                cx.listener(move |this, event: &DragMoveEvent<Dragged>, _, cx| {
+                    let item = event.drag(cx).item;
+                    let at = event.event.position - event.bounds.origin;
+                    let size = event.bounds.size;
+                    let zone = this.zone_of(
+                        item,
+                        id,
+                        (at.x.into(), at.y.into()),
+                        (size.width.into(), size.height.into()),
+                    );
+                    this.hint_drop(id, zone, cx);
+                }),
+            )
+            .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
+                this.drop_on_group(dragged.item, id, window, cx);
+            }))
+            .child(content)
+            .children(hint.map(|zone| Self::drop_overlay(zone, cx)))
+    }
+
+    /// What letting go of the tab at this point of a group would do.
+    fn zone_of(&self, item: Item, id: Id, at: (f32, f32), bounds: (f32, f32)) -> Option<Zone> {
+        let groups = &self.workspace().groups;
+        let own = groups.of(item) == Some(id);
+        let zone = drop_zone(at, bounds, own)?;
+        // What would leave everything where it is, is not offered.
+        match zone {
+            Zone::Split(side) => groups.can_split(item, id, side).then_some(zone),
+            Zone::Into => Some(zone),
+        }
+    }
+
+    /// Note where the dragged tab would go, as far as the group `id` is concerned.
+    fn hint_drop(&mut self, id: Id, zone: Option<Zone>, cx: &mut Context<Self>) {
+        let hint = zone.map(|zone| (id, zone));
+        let mine = self.drop_hint.is_some_and(|(group, _)| group == id);
+        if (hint.is_some() || mine) && self.drop_hint != hint {
+            self.drop_hint = hint;
+            cx.notify();
+        }
+    }
+
+    fn drop_on_group(&mut self, item: Item, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        match self.drop_hint.take().filter(|&(group, _)| group == id) {
+            Some((_, Zone::Into)) => self.move_item(item, id, usize::MAX, window, cx),
+            Some((_, Zone::Split(side))) => self.move_to_split(item, id, side, window, cx),
+            None => {}
+        }
+        cx.notify();
+    }
+
+    /// The part of a group that the dragged tab would take.
+    fn drop_overlay(zone: Zone, cx: &Context<Self>) -> Div {
+        let part = div()
+            .debug_selector(move || format!("drop-{zone:?}"))
+            .absolute()
+            .bg(cx.theme().drop_target)
+            .border_2()
+            .border_color(cx.theme().drag_border);
+        let part = match zone {
+            Zone::Into => part.inset_0(),
+            Zone::Split(Side::Left) => part.top_0().bottom_0().left_0().w(relative(0.5)),
+            Zone::Split(Side::Right) => part.top_0().bottom_0().right_0().w(relative(0.5)),
+            Zone::Split(Side::Up) => part.top_0().left_0().right_0().h(relative(0.5)),
+            Zone::Split(Side::Down) => part.bottom_0().left_0().right_0().h(relative(0.5)),
+        };
+        let split = matches!(zone, Zone::Split(_));
+        part.children(split.then(|| {
+            div()
+                .absolute()
+                .bottom_2()
+                .left_2()
+                .px_1p5()
+                .py_0p5()
+                .rounded_sm()
+                .text_xs()
+                .font_weight(FontWeight::MEDIUM)
+                .bg(cx.theme().popover)
+                .child(tr("New split"))
+        }))
     }
 
     fn group_body(&self, group: &Group, focused: bool, cx: &Context<Self>) -> AnyElement {

@@ -3,6 +3,7 @@
 //   src/shared/workspace-layout/tab-groups/tab-types.ts
 //   src/shared/workspace-layout/tab-groups/pane-column-split-drop-no-op.ts
 //   src/renderer/src/store/slices/tabs/tabs-drop-actions.ts
+//   src/renderer/src/components/tab-group/drag/tab-drop-zone.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The groups of tabs that stand side by side: which tabs each has, which it shows, and how they share the space.
@@ -64,6 +65,42 @@ impl Side {
     const fn before(self) -> bool {
         matches!(self, Self::Left | Self::Up)
     }
+}
+
+/// What letting go of a tab over a group does with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Zone {
+    /// It moves into the group.
+    Into,
+    /// It gets a group of its own on this side.
+    Split(Side),
+}
+
+/// How much of the width and of the height at each edge of a group splits it.
+const EDGE: f32 = 0.2;
+/// How far into a group a tab of its own has to be dragged, in pixels: a press on a tab drifts a little.
+const PULLED_OUT: f32 = 18.;
+
+/// The zone at the point `(x, y)` of what a group shows, which is `size` wide and high; `own` when the dragged tab
+/// is one of its own. None where nothing is done.
+pub fn drop_zone((x, y): (f32, f32), bounds: (f32, f32), own: bool) -> Option<Zone> {
+    let (width, height) = bounds;
+    let inside = x >= 0. && x <= width && y >= 0. && y <= height;
+    if !inside || (own && y < PULLED_OUT) {
+        return None;
+    }
+    let side = if x < width * EDGE {
+        Side::Left
+    } else if x > width * (1. - EDGE) {
+        Side::Right
+    } else if y < height * EDGE {
+        Side::Up
+    } else if y > height * (1. - EDGE) {
+        Side::Down
+    } else {
+        return (!own).then_some(Zone::Into);
+    };
+    Some(Zone::Split(side))
 }
 
 #[derive(Debug, Default)]
@@ -307,7 +344,7 @@ impl Groups {
 
 #[cfg(test)]
 mod tests {
-    use super::{Group, Groups, Item, Side};
+    use super::{Group, Groups, Item, Side, Zone, drop_zone};
 
     const fn t(id: u64) -> Item {
         Item::Terminal(id)
@@ -374,5 +411,19 @@ mod tests {
         groups.place(t(2), other, 0);
         assert_eq!(strips(&groups), [vec![t(3)], vec![t(2), t(1)]]);
         assert_eq!(shown(&groups), [Some(t(3)), Some(t(2))]);
+    }
+
+    #[test]
+    fn the_edges_of_a_group_split_it_and_its_middle_takes_a_tab_in() {
+        let at = |x, y, own| drop_zone((x, y), (1000., 500.), own);
+        assert_eq!(at(500., 250., false), Some(Zone::Into));
+        assert_eq!(at(500., 250., true), None);
+        assert_eq!(at(100., 250., true), Some(Zone::Split(Side::Left)));
+        assert_eq!(at(900., 10., false), Some(Zone::Split(Side::Right)));
+        assert_eq!(at(500., 50., false), Some(Zone::Split(Side::Up)));
+        assert_eq!(at(500., 450., true), Some(Zone::Split(Side::Down)));
+        // A press on a tab of the group that drifts below the strip does nothing.
+        assert_eq!(at(100., 10., true), None);
+        assert_eq!(at(1100., 250., false), None);
     }
 }
