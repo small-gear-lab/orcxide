@@ -506,5 +506,6 @@
   "Open as Folder": "Abrir como pasta",
   "Import": "Importar",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Esta pasta não é um repositório Git. Você terá o editor, o terminal e a busca, mas os recursos baseados em Git não estarão disponíveis.",
-  "Repositories that could not be added: {} ({})": "Repositórios que não puderam ser adicionados: {} ({})"
+  "Repositories that could not be added: {} ({})": "Repositórios que não puderam ser adicionados: {} ({})",
+  "Default model": "Modelo padrão"
 }

@@ -10,7 +10,9 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Hooks, NewWorktree, Project, Removal, Status, Step, environment};
+use orcxide_core::{
+    Hooks, NewWorktree, Project, Removal, Status, Step, environment, model_arguments, names_a_model,
+};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
@@ -80,6 +82,8 @@ pub(super) struct Sidebar {
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
     pub(super) agent: Option<String>,
+    /// The model it starts with, when not its own choice.
+    pub(super) model: Option<&'static str>,
     /// What went wrong last.
     problem: Option<SharedString>,
     /// A change is being made.
@@ -432,6 +436,11 @@ impl Workbench {
             && let Some(launch) = &mut launch
         {
             launch.prompt = self.first_prompt(cx);
+            if let (Some(agent), Some(model)) = (launch.id, self.sidebar.model)
+                && !names_a_model(agent, &launch.arguments)
+            {
+                launch.arguments.extend(model_arguments(agent, model));
+            }
         }
         self.change(change, window, cx, move |this, result, window, cx| {
             // It may have been put away meanwhile, and another one opened.
@@ -454,6 +463,7 @@ impl Workbench {
             };
             if asked.is_some() {
                 this.sidebar.agent = None;
+                this.sidebar.model = None;
                 this.close_field(window, cx);
             }
             match created {

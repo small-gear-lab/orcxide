@@ -557,3 +557,11 @@ not grouped under the folder, as orcxide has no project groups, so Orca's "Creat
 Choosing several folders at once in the file dialog is missing too. The `.gitignore` files are read by the `ignore`
 crate, which was already in the build.
 
+## The model of a new agent (#310)
+
+A workspace that is made with an agent offers the models that Orca knows beforehand for it, and leaves the agent's own
+choice as the default, which adds nothing to the command line. Nothing is offered when the arguments from the settings
+already name a model. Orca's lists that are asked of the agent on the machine, and its choices of effort and speed, are
+missing. The model is given when the agent is started first; a conversation that is continued later is started
+without it.
+

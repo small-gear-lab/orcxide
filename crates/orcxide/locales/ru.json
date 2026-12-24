@@ -506,5 +506,6 @@
   "Open as Folder": "Открыть как папку",
   "Import": "Импортировать",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Эта папка не является репозиторием Git. Редактор, терминал и поиск будут доступны, а функции Git — нет.",
-  "Repositories that could not be added: {} ({})": "Не удалось добавить репозитории: {} ({})"
+  "Repositories that could not be added: {} ({})": "Не удалось добавить репозитории: {} ({})",
+  "Default model": "Модель по умолчанию"
 }

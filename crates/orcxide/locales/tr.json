@@ -506,5 +506,6 @@
   "Open as Folder": "Klasör olarak aç",
   "Import": "İçe aktar",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Bu klasör bir Git deposu değil. Düzenleyici, terminal ve arama kullanılabilir, ancak Git tabanlı özellikler kullanılamaz.",
-  "Repositories that could not be added: {} ({})": "Eklenemeyen depolar: {} ({})"
+  "Repositories that could not be added: {} ({})": "Eklenemeyen depolar: {} ({})",
+  "Default model": "Varsayılan model"
 }

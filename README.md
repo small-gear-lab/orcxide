@@ -65,7 +65,7 @@ Tabs and panes:
 
 The sidebar (Ctrl+Shift+B) lists the repositories you added with their worktrees. Each checkout has its own tabs and
 splits. **+** beside a repository makes a worktree under `~/orcxide/workspaces/<repository>/`, on a new branch from the
-default branch of `origin` (type `name: docs src` to check out only those directories); **×** removes one, with its branch when that is merged; **−** takes a
+default branch of `origin` (type `name: docs src` to check out only those directories); an agent can be chosen to start in it, with a first prompt and one of its models; **×** removes one, with its branch when that is merged; **−** takes a
 repository off the list once its terminals are closed. A folder without git can be added too: it is one workspace,
 without worktrees, and that is asked about first. A folder with repositories under it offers to add the chosen ones at once. The list is kept in
 `~/.local/share/orcxide/registry.json`.

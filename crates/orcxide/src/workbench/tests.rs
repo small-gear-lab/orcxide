@@ -561,6 +561,74 @@ fn a_workspace_is_made_of_an_existing_branch_with_a_first_prompt(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn the_agent_of_a_new_workspace_starts_with_the_chosen_model(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-model-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let told = root.join("arguments");
+    let script = format!("#!/bin/sh\necho \"$*\" > {}\n", told.display());
+    std::fs::write(root.join("claude"), script).expect("written");
+    std::fs::set_permissions(root.join("claude"), std::fs::Permissions::from_mode(0o755))
+        .expect("executable");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("added");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        environment: Vec::new(),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.ask_worktree(repository.clone(), window, cx);
+            workbench.sidebar.agent = Some("Claude".to_owned());
+        });
+    });
+    cx.simulate_input("modelled");
+    cx.run_until_parked();
+    // The agent's own choice is first, then Fable and Opus.
+    click_selector("model-2", cx);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    for _ in 0..500 {
+        if told.exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    let arguments = std::fs::read_to_string(&told).expect("started");
+    assert!(arguments.contains("--model opus"), "{arguments}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_project_is_cloned_from_the_dialog_which_keeps_a_bad_url(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

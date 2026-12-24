@@ -10,6 +10,7 @@ use gpui_kit::*;
 use super::sidebar::{Field, Question};
 use super::{Overlay, Workbench};
 use crate::i18n::tr;
+use orcxide_core::{models, names_a_model};
 
 /// A button of a dialog; the one that does what was asked for is filled.
 pub(super) fn button(
@@ -246,9 +247,54 @@ impl Workbench {
                 .child(shown)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.sidebar.agent.clone_from(&name);
+                    this.sidebar.model = None;
                     cx.notify();
                 }))
         });
-        div().flex().flex_wrap().gap_1().children(choices)
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().flex().flex_wrap().gap_1().children(choices))
+            .children(self.model_choice(cx))
+    }
+
+    /// Which model the chosen agent starts with, where its models are known.
+    fn model_choice(&self, cx: &Context<Self>) -> Option<Div> {
+        let launch = self
+            .launches()
+            .into_iter()
+            .find(|l| Some(&l.name) == self.sidebar.agent.as_ref())?;
+        let agent = launch.id?;
+        let models = models(agent);
+        if models.is_empty() || names_a_model(agent, &launch.arguments) {
+            return None;
+        }
+        let chosen = self.sidebar.model;
+        let own = std::iter::once((None, tr("Default model")));
+        let all = own.chain(models.iter().map(|model| (Some(model.id), model.name)));
+        let choices = all.enumerate().map(|(index, (id, name))| {
+            div()
+                .id(("model", index))
+                .debug_selector(move || format!("model-{index}"))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().border)
+                .cursor_pointer()
+                .text_sm()
+                .when(chosen == id, |choice| {
+                    choice
+                        .bg(cx.theme().secondary)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .child(name)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.sidebar.model = id;
+                    cx.notify();
+                }))
+        });
+        Some(div().flex().flex_wrap().gap_1().children(choices))
     }
 }

@@ -506,5 +506,6 @@
   "Open as Folder": "Ouvrir comme dossier",
   "Import": "Importer",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Ce dossier n’est pas un dépôt Git. Vous aurez l’éditeur, le terminal et la recherche, mais pas les fonctions liées à Git.",
-  "Repositories that could not be added: {} ({})": "Dépôts qui n’ont pas pu être ajoutés : {} ({})"
+  "Repositories that could not be added: {} ({})": "Dépôts qui n’ont pas pu être ajoutés : {} ({})",
+  "Default model": "Modèle par défaut"
 }
