@@ -32,6 +32,7 @@ use super::bot_automations::{Form, Row, automations_of};
 use super::bot_extras::{self, Extras};
 use super::bot_memory::Edit;
 use super::bot_memory::Topic;
+use super::bot_soul;
 use super::palette::SESSIONS;
 use super::past::{Found, matches, time_ago};
 use super::side::Side;
@@ -54,6 +55,8 @@ pub(super) enum PageView {
     /// Parts of the settings.
     Agent,
     Permissions,
+    Upkeep,
+    Soul,
 }
 
 /// What is read for the page of one bot, and what is typed there.
@@ -71,6 +74,8 @@ pub(super) struct BotPage {
     /// Its memory, or why it cannot be read.
     pub(super) memory: Result<String, String>,
     pub(super) view: PageView,
+    /// Its `SOUL.md` as it is edited in the settings.
+    pub(super) soul: Option<bot_soul::SoulEdit>,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -210,6 +215,7 @@ impl Workbench {
             steps: 0,
             memory: Ok(String::new()),
             view: PageView::Home,
+            soul: None,
             name,
             add,
             edit: None,
@@ -248,6 +254,7 @@ impl Workbench {
         let workers = workers.map_or_default(|store| crate::cli::workers_of(store, &bot.folder));
         self.read_items();
         self.read_memory_record(&bot);
+        self.read_tidy(&bot);
         self.read_extras(&bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
@@ -342,7 +349,11 @@ impl Workbench {
         match page.view {
             PageView::Home => {}
             PageView::Memory => return Self::bot_memory_panel(bot, page, cx),
-            PageView::Settings | PageView::Agent | PageView::Permissions => {
+            PageView::Settings
+            | PageView::Agent
+            | PageView::Permissions
+            | PageView::Upkeep
+            | PageView::Soul => {
                 return panel.child(self.bot_settings_panel(bot, page, cx));
             }
         }

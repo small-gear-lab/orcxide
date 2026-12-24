@@ -790,8 +790,8 @@ writes its own line and keeps every other byte, line ends included; it is writte
 read, and not while the file has unsaved changes in the editor. Forget asks first and shows the fact; Orca forgets at
 once, and can undo it.
 
-Missing: Orca's history of the changes with Undo, the tidy-up, the topic files listed under the facts, and saving what
-was typed when the page is left (orcxide keeps it on the page while the window lives).
+The history with Undo came with "Bots: the history of the memory"; the tidy-up and saving what was typed when the page
+is left with "Bots: the tidy-up and the editor of the soul".
 
 ## Bots: identity and permissions (#324)
 
@@ -812,7 +812,7 @@ Undo takes the added lines out, asking first with them named, and puts the remov
 followed; it refuses when an added line is no longer there. The record holds lines of the memory, so it is beside the
 homes, not in one, readable by the owner only, kept 90 days and at most 1000 rows, and removed with the bot. As in Orca what
 looks like a secret is redacted before it is kept (the patterns of Orca's `redactSecretLike`, with `fancy-regex`, MIT),
-and such a change cannot be undone. See "Bots: secrets in the history of the memory". Missing: the tidy-up.
+and such a change cannot be undone. See "Bots: secrets in the history of the memory".
 
 ## Bots: the settings of a bot (#323)
 
@@ -1245,3 +1245,28 @@ With two windows open each may give a member a turn in a chat of its own.
 
 Missing: threads, images and files, Stop, permission questions answered in the room, the transcript of a turn, peer
 mail between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
+
+## Bots: the tidy-up and the editor of the soul (#328)
+
+As in Orca, a tidy-up is on unless it is turned off, each night after 3:00 local time or once a week, at a time that can
+be chosen, and it turns itself off after ten failures in a row. It asks the agent of the bot once, without a terminal:
+`claude -p` with no tools and no session kept, or `codex exec` in a read-only sandbox (Codex cannot be given no tools).
+Other agents are told that tidy-up is not available to them. The answer is checked as Orca checks it before anything is
+written: lines leave `MEMORY.md` only into `memory/`, lines without a date stay, too many lines out or in refuse the
+whole answer, and what looks like a secret is neither shown to the agent nor written. The change of `MEMORY.md` is one
+row of the history, and undoing it asks first.
+
+Where orcxide differs:
+
+- It runs while the window is open; a night that was missed is caught up once, as after Orca's host slept.
+- A transcript has no time for each line here, so a chat that changed since the last tidy-up is read as a whole, cut to
+  its latest lines. What orcxide or one of the bot's automations typed into a chat is left out with the replies to it,
+  so that only the owner's words become facts.
+- A chat of a bot is a terminal, so no line "Tidied memory" is written into it; the settings say what was done.
+- Orca's trial of a tidy-up by operations on numbered lines is not ported: it is not what a bot gets by default.
+
+The soul is read or edited in the settings. What is typed is saved when the field or the page is left; when the file
+changed meanwhile, neither text is written until the user chooses one. The memory page saves what was typed when it is
+left.
+
+Missing: Orca's line in the chat about a tidy-up.

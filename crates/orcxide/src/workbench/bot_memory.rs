@@ -216,6 +216,16 @@ impl Workbench {
         }
     }
 
+    /// Take back what a row of the history says.
+    pub(super) fn undo_in_memory(
+        &mut self,
+        bot: &Bot,
+        change: MemoryChange,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.change_memory(bot, &Change::Undo(change), cx)
+    }
+
     /// Undo a change; what it takes out of the file is asked about first.
     fn undo_change(&mut self, change: MemoryChange, window: &mut Window, cx: &mut Context<Self>) {
         let Some(bot) = self.bot_here().cloned() else {
@@ -286,6 +296,24 @@ impl Workbench {
             self.say_on_page(&bot, tr("Add some words first."), cx);
         } else if words == fact.text || self.change_memory(&bot, &Change::Reword(fact, words), cx) {
             self.close_edit(&bot.folder, window, cx);
+        }
+    }
+
+    /// What was typed on the page that is left is saved, not lost.
+    pub(super) fn leave_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_souls(cx);
+        let Some((_, page)) = self.page_here() else {
+            return;
+        };
+        if page.view != PageView::Memory {
+            return;
+        }
+        let typed = !page.add.read(cx).value().trim().is_empty();
+        if page.edit.is_some() {
+            self.save_fact(window, cx);
+        }
+        if typed {
+            self.add_fact(window, cx);
         }
     }
 
@@ -526,6 +554,7 @@ impl Workbench {
             MemoryAuthor::Owner => tr("You, in Settings"),
             MemoryAuthor::Elsewhere => tr("A chat, or the file"),
             MemoryAuthor::Undo => tr("Undo"),
+            MemoryAuthor::TidyUp => tr("Tidy-up"),
         };
         let by = if change.undoable() {
             by.to_owned()

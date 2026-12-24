@@ -38,6 +38,8 @@ pub enum MemoryAuthor {
     /// Found in the file: a chat of the bot wrote it, or it was edited as a file.
     Elsewhere,
     Undo,
+    /// Written by a tidy-up.
+    TidyUp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

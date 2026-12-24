@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::Permissions;
 use crate::bot_memory::MEMORY_LINES;
+use crate::bot_tidy::Tidies;
 
 pub const BOT_NAME_MAX_LENGTH: usize = 64;
 /// The name of a bot that was given none.
@@ -581,6 +582,12 @@ impl Bots {
     pub fn memory_history(&self, folder: &str) -> MemoryHistory {
         let records = self.root.with_extension("memory-history");
         MemoryHistory::new(records.join(format!("{folder}.json")))
+    }
+
+    /// When the memory of each bot is tidied, and what came of it.
+    #[must_use]
+    pub fn tidies(&self) -> Tidies {
+        Tidies::new(self.root.with_extension("tidy"))
     }
 
     /// The bot whose home folder is `folder`.

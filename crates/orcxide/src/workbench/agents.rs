@@ -13,6 +13,7 @@ use orcxide_core::{
     AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
 };
 
+use super::bot_tidy::TIDY_EVERY_TICKS;
 use super::hosts::{hooks, on_host};
 use super::side::Side;
 use super::{Workbench, bots, presence};
@@ -376,6 +377,10 @@ impl Workbench {
                     this.check_file(cx);
                     this.follow_items(window, cx);
                     this.follow_groups(window, cx);
+                    this.follow_souls(window, cx);
+                    if tick % TIDY_EVERY_TICKS == 1 {
+                        this.follow_tidies(window, cx);
+                    }
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
                         this.refresh(window, cx);

@@ -191,6 +191,7 @@ impl Workbench {
         let Some(name) = self.bot_here().map(|bot| bot.name.clone()) else {
             return;
         };
+        self.leave_page(window, cx);
         let Some(page) = self.page_mut() else {
             return;
         };
@@ -201,6 +202,9 @@ impl Workbench {
                 .update(cx, |input, cx| input.set_value(name, window, cx));
         }
         self.read_bot_page(cx);
+        if view == PageView::Soul {
+            self.open_soul(window, cx);
+        }
     }
 
     /// Take what became of a change to the bot that is shown.
@@ -374,7 +378,7 @@ impl Workbench {
     }
 
     /// The line above the settings: back, and where one is.
-    fn crumb(bot: &Bot, page: Option<&'static str>, cx: &Context<Self>) -> Div {
+    pub(super) fn crumb(bot: &Bot, page: Option<&'static str>, cx: &Context<Self>) -> Div {
         let back = if page.is_some() {
             "Back to Settings"
         } else {
@@ -415,6 +419,8 @@ impl Workbench {
         let content = match page.view {
             PageView::Agent => self.agent_page(bot, cx),
             PageView::Permissions => Self::permissions_page(bot, cx),
+            PageView::Upkeep => self.upkeep_page(bot, page, cx),
+            PageView::Soul => Self::soul_page(bot, page, cx),
             _ => self.settings_root(bot, page, cx),
         };
         div()
@@ -427,6 +433,32 @@ impl Workbench {
                     .text_color(cx.theme().danger)
                     .child(problem)
             })))
+    }
+
+    /// The pages of its soul and its memory.
+    fn soul_group(cx: &Context<Self>) -> Div {
+        group(Some("Soul and memory"), cx)
+            .child(
+                row("bot-settings-soul", tr("Soul"), None, cx).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.show_page(PageView::Soul, window, cx);
+                    },
+                )),
+            )
+            .child(
+                row("bot-settings-memory", tr("Memory"), None, cx).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.show_page(PageView::Memory, window, cx);
+                    },
+                )),
+            )
+            .child(
+                row("bot-settings-upkeep", tr("Memory upkeep"), None, cx).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.show_page(PageView::Upkeep, window, cx);
+                    },
+                )),
+            )
     }
 
     fn settings_root(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
@@ -462,22 +494,6 @@ impl Workbench {
                     })),
             )
             .child(self.bot_project_row(bot, cx));
-        let home = bot.home.join("SOUL.md");
-        let soul = group(Some("Soul and memory"), cx)
-            .child(
-                row("bot-settings-soul", tr("Soul"), None, cx).on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        this.view_file(&home, window, cx);
-                    },
-                )),
-            )
-            .child(
-                row("bot-settings-memory", tr("Memory"), None, cx).on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.show_page(PageView::Memory, window, cx);
-                    },
-                )),
-            );
         let notifications =
             group(Some("Notifications"), cx).children(NOTIFICATIONS.iter().enumerate().map(
                 |(at, &(id, title, of))| {
@@ -520,7 +536,7 @@ impl Workbench {
             .child(Self::crumb(bot, None, cx))
             .child(card)
             .child(agent)
-            .child(soul)
+            .child(Self::soul_group(cx))
             .child(Self::bot_tools_group(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)

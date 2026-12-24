@@ -73,6 +73,10 @@ pub(super) struct Roster {
     /// Who replies, as the dialog of a group has it.
     pub(super) reply: orcxide_core::ReplyMode,
     pub(super) room: Room,
+    /// The tidy-up of the bots whose page was read, by folder.
+    pub(super) tidies: HashMap<String, orcxide_core::Tidy>,
+    /// The bot whose memory is being tidied.
+    pub(super) tidying: Option<String>,
 }
 
 impl Default for Roster {
@@ -83,6 +87,8 @@ impl Default for Roster {
             automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,
+            tidies: HashMap::new(),
+            tidying: None,
             folded: false,
             height: None,
             search: None,
@@ -576,6 +582,11 @@ impl Workbench {
                 && let Err(error) = store.groups().remove_bot(&bot.folder)
             {
                 eprintln!("orcxide: the group chats of {}: {error}", bot.name);
+            }
+            if removed.is_ok()
+                && let Err(error) = store.tidies().remove(&bot.folder)
+            {
+                eprintln!("orcxide: the tidy-up of {}: {error}", bot.name);
             }
             removed
         }) else {

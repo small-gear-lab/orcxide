@@ -327,10 +327,19 @@ pub fn read_memory(home: &Path) -> io::Result<String> {
 ///
 /// When it cannot be read or written.
 pub fn replace_memory(home: &Path, before: &str, next: &str) -> io::Result<bool> {
-    let linked = home.join("MEMORY.md");
+    replace_home_file(home, "MEMORY.md", before, next)
+}
+
+/// As [`replace_memory`], of the file `name` in `home`.
+///
+/// # Errors
+///
+/// When it cannot be read or written.
+pub fn replace_home_file(home: &Path, name: &str, before: &str, next: &str) -> io::Result<bool> {
+    let linked = home.join(name);
     let file = fs::canonicalize(&linked).unwrap_or(linked);
     let mode = fs::metadata(&file).map_or(0o600, |found| found.permissions().mode() & 0o777);
-    let beside = file.with_file_name(format!(".MEMORY.md.{}", std::process::id()));
+    let beside = file.with_file_name(format!(".{name}.{}", std::process::id()));
     let mut opened = OpenOptions::new()
         .write(true)
         .create(true)

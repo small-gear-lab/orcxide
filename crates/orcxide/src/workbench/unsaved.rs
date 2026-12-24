@@ -15,6 +15,7 @@ use crate::layout::Id;
 impl Workbench {
     /// Whether the window may go at once, as the compositor or the title bar asks. When not, the user is asked.
     pub(super) fn may_close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.save_souls(cx);
         if self.unsaved_files(cx).is_empty() {
             return true;
         }

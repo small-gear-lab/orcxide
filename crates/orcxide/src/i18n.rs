@@ -327,6 +327,7 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // Sent to an agent or a program.
         "Read {} and answer in the group chat",
+        "answer in the group chat",
         "About this element",
         "(x, y) =>",
         "(() => {",

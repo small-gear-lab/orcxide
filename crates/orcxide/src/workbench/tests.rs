@@ -6211,3 +6211,92 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     assert_eq!(bot_names(&view, cx), ["Scout", "Rex"]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The soul of Scout, in its editor in the settings.
+fn in_the_soul_of_scout<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext, PathBuf) {
+    let (view, cx, root) = in_the_home_of_scout(name, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    press("bot-settings-soul", cx);
+    (view, cx, root)
+}
+
+#[gpui_kit::test]
+fn the_soul_is_saved_when_left_and_a_change_under_it_is_asked_about(cx: &mut TestAppContext) {
+    let (_view, cx, root) = in_the_soul_of_scout("bot-soul-editor", cx);
+    let soul = root.join("bots/scout/SOUL.md");
+    let read = || std::fs::read_to_string(&soul).expect("soul");
+    let before = read();
+    press("soul-edit-tab", cx);
+    cx.simulate_input("Mine. ");
+    press("soul-read-tab", cx);
+    let saved = read();
+    assert!(saved.contains("Mine. ") && saved != before, "{saved}");
+
+    press("soul-edit-tab", cx);
+    cx.simulate_input("Typed. ");
+    std::fs::write(&soul, "Theirs.\n").expect("written");
+    press("soul-back", cx);
+    // Neither text is lost until one is chosen.
+    assert_eq!(read(), "Theirs.\n");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(read().contains("Typed. "), "{}", read());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_tidy_up_writes_what_the_agent_answered_and_is_undone_once_agreed(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+    cx.executor().allow_parking();
+    let (view, cx, root) = in_the_home_of_scout("bot-tidy", cx);
+    let memory = root.join("bots/scout/MEMORY.md");
+    let before = "- 2026-01-05 Ships on Fridays\n- 2026-01-04 Ships  on Fridays\n";
+    std::fs::write(&memory, before).expect("memory");
+    let answer = "BEGIN MEMORY.md\\n- 2026-01-04 Ships on Fridays\\n- 2026-01-06 Reviews go to Kim\\nEND MEMORY.md";
+    let stand_in = root.join("bin/claude");
+    std::fs::write(
+        &stand_in,
+        format!("#!/bin/sh\ncat >/dev/null\nprintf '{answer}\\n'\n"),
+    )
+    .expect("written");
+    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    press("bot-settings-upkeep", cx);
+    press("tidy-now", cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while cx.debug_bounds("tidy-undo").is_none() {
+        assert!(Instant::now() < deadline, "no summary");
+        std::thread::sleep(Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    let tidied = std::fs::read_to_string(&memory).expect("memory");
+    assert!(tidied.contains("Reviews go to Kim"), "{tidied}");
+    assert_eq!(tidied.matches("Fridays").count(), 1, "{tidied}");
+
+    press("tidy-undo", cx);
+    assert!(asked(&view, cx).is_some());
+    assert!(
+        std::fs::read_to_string(&memory)
+            .expect("memory")
+            .contains("Kim")
+    );
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let undone = std::fs::read_to_string(&memory).expect("memory");
+    assert!(
+        !undone.contains("Kim") && undone.contains("Ships  on Fridays"),
+        "{undone}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
