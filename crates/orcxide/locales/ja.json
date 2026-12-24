@@ -1757,5 +1757,7 @@
   "Set in your environment: {}": "環境変数に設定してね: {}",
   "Default bot for my requests": "自分のリクエストに使うデフォルトのボット",
   "It takes a line of yours that starts with {} and names no bot.": "{} で始まってボット名がない、あなたの行を引き受ける。",
-  "Write {} on a line of a comment or description of an issue or pull request.": "issue か pull request のコメントか説明の行に {} と書いてね。"
+  "Write {} on a line of a comment or description of an issue or pull request.": "issue か pull request のコメントか説明の行に {} と書いてね。",
+  "The agent asks something: the notes are kept": "エージェントが質問しています。メモは残してあります",
+  "The agent takes no input now: the notes are kept": "エージェントは今入力を受け付けていません。メモは残してあります"
 }

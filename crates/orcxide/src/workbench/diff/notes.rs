@@ -23,6 +23,7 @@ use orcxide_core::{
 use super::super::Workbench;
 use super::super::confirm::{Choice, Confirmation, Line};
 use crate::i18n::{tr, trf};
+use crate::status::Status;
 
 /// The note that is being written or changed.
 pub(in crate::workbench) struct Writing {
@@ -318,9 +319,11 @@ impl Workbench {
             .find(|&at| workspace.tabs.get(at).is_some_and(|t| t.agent.is_some()));
         let found = agent.and_then(|at| {
             let pane = self.panes.get(&workspace.tabs[at].active)?;
-            Some((at, pane.view.clone()))
+            let asks = pane.status == Some(Status::Waiting)
+                || pane.status_file.as_deref().and_then(Status::read) == Some(Status::Waiting);
+            Some((at, pane.view.clone(), asks))
         });
-        let Some((at, view)) = found else {
+        let Some((at, view, asks)) = found else {
             self.diff.problem = Some(tr("Start an agent in this workspace first").into());
             cx.notify();
             return;
@@ -329,8 +332,23 @@ impl Workbench {
         if notes.is_empty() {
             return;
         }
+        // The notes go only where it is known that they arrive, as in Orca: not to the shell that is left when the
+        // agent ended, and not to a question of the agent, which Enter would answer.
+        let refused = if asks {
+            Some(tr("The agent asks something: the notes are kept"))
+        } else if view.read(cx).prompting().is_none() {
+            Some(tr("The agent takes no input now: the notes are kept"))
+        } else {
+            None
+        };
+        if let Some(why) = refused {
+            self.diff.problem = Some(why.into());
+            cx.notify();
+            return;
+        }
         let ids: Vec<u64> = notes.iter().map(|note| note.id).collect();
         view.read(cx).say(&format_review_notes(notes));
+        self.diff.problem = None;
         self.delete_notes(&self.diff.directory.clone(), &ids, cx);
         self.show_tab(at, window, cx);
     }

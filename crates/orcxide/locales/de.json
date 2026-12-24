@@ -1758,5 +1758,7 @@
   "Set in your environment: {}": "In deiner Umgebung setzen: {}",
   "Default bot for my requests": "Standard-Bot für meine Anfragen",
   "It takes a line of yours that starts with {} and names no bot.": "Er übernimmt eine Zeile von dir, die mit {} beginnt und keinen Bot nennt.",
-  "Write {} on a line of a comment or description of an issue or pull request.": "Schreibe {} in eine Zeile eines Kommentars oder der Beschreibung eines Issues oder Pull Requests."
+  "Write {} on a line of a comment or description of an issue or pull request.": "Schreibe {} in eine Zeile eines Kommentars oder der Beschreibung eines Issues oder Pull Requests.",
+  "The agent asks something: the notes are kept": "Der Agent fragt etwas: die Notizen bleiben erhalten",
+  "The agent takes no input now: the notes are kept": "Der Agent nimmt gerade keine Eingabe an: die Notizen bleiben erhalten"
 }

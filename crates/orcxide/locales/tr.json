@@ -1758,5 +1758,7 @@
   "Set in your environment: {}": "Ortamınızda ayarlayın: {}",
   "Default bot for my requests": "İsteklerim için varsayılan bot",
   "It takes a line of yours that starts with {} and names no bot.": "{} ile başlayan ve bot adı vermeyen satırlarınızı üstlenir.",
-  "Write {} on a line of a comment or description of an issue or pull request.": "Bir issue veya pull request yorumunun ya da açıklamasının bir satırına {} yazın."
+  "Write {} on a line of a comment or description of an issue or pull request.": "Bir issue veya pull request yorumunun ya da açıklamasının bir satırına {} yazın.",
+  "The agent asks something: the notes are kept": "Aracı bir şey soruyor: notlar saklandı",
+  "The agent takes no input now: the notes are kept": "Aracı şu anda girdi almıyor: notlar saklandı"
 }

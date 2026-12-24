@@ -1758,5 +1758,7 @@
   "Set in your environment: {}": "請在你的環境中設定：{}",
   "Default bot for my requests": "處理我的請求的預設 bot",
   "It takes a line of yours that starts with {} and names no bot.": "處理你以 {} 開頭且未指明機器人的行。",
-  "Write {} on a line of a comment or description of an issue or pull request.": "在 issue 或 pull request 的留言或描述中單獨一行寫 {}。"
+  "Write {} on a line of a comment or description of an issue or pull request.": "在 issue 或 pull request 的留言或描述中單獨一行寫 {}。",
+  "The agent asks something: the notes are kept": "代理程式正在提問：筆記已保留",
+  "The agent takes no input now: the notes are kept": "代理程式目前不接受輸入：筆記已保留"
 }

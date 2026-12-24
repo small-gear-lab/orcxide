@@ -1903,11 +1903,9 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
             workbench.send_notes(window, cx);
             assert!(workbench.diff.problem.is_some(), "there is no agent yet");
             workbench.workspace_mut().tabs[0].agent = Some("claude".to_owned());
-            workbench.send_notes(window, cx);
-            assert!(workbench.overlay.is_none() && workbench.notes.is_empty());
         });
     });
-    wait_for(&view, "User comment: \"use a constant\"", cx);
+    send_the_notes(&view, cx);
     // Staged here, a file is told to git.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -1921,6 +1919,57 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-shift-g");
     assert!(cx.read_entity(&view, |workbench, _| workbench.side.is_none()));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The notes of the diff stay until the agent of the first tab takes them.
+fn send_the_notes(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    let send = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.send_notes(window, cx);
+                let kept = !workbench.notes.is_empty();
+                (kept, workbench.diff.problem.clone())
+            })
+        })
+    };
+    // A shell is all that runs, as when the agent ended.
+    let (kept, problem) = send(cx);
+    assert!(kept, "the notes are gone");
+    assert_eq!(
+        problem.expect("why").as_ref(),
+        "The agent takes no input now: the notes are kept"
+    );
+    // A program that takes pasted text stands in for the agent.
+    let pane = cx.read_entity(view, |workbench, _| {
+        workbench.active_view().expect("a pane").clone()
+    });
+    cx.update(|_, cx| pane.read(cx).say("printf '\\033[?2004h'; exec cat"));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while cx.read_entity(&pane, |pane, _| pane.prompting().is_none()) {
+        assert!(Instant::now() < deadline, "it takes no input");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    let status = |status, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |workbench, _| {
+                for pane in workbench.panes.values_mut() {
+                    pane.status = status;
+                }
+            });
+        });
+    };
+    status(Some(crate::status::Status::Waiting), cx);
+    let (kept, problem) = send(cx);
+    assert!(kept, "a question was answered with the notes");
+    assert_eq!(
+        problem.expect("why").as_ref(),
+        "The agent asks something: the notes are kept"
+    );
+    status(None, cx);
+    assert_eq!(send(cx), (false, None));
+    assert!(cx.read_entity(view, |workbench, _| workbench.overlay.is_none()));
+    wait_for(view, "User comment: \"use a constant\"", cx);
 }
 
 #[gpui_kit::test]

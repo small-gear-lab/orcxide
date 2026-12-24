@@ -1758,5 +1758,7 @@
   "Set in your environment: {}": "Задайте в своём окружении: {}",
   "Default bot for my requests": "Бот по умолчанию для моих запросов",
   "It takes a line of yours that starts with {} and names no bot.": "Он берёт вашу строку, которая начинается с {} и не называет бота.",
-  "Write {} on a line of a comment or description of an issue or pull request.": "Напишите {} в строке комментария или описания issue или pull request."
+  "Write {} on a line of a comment or description of an issue or pull request.": "Напишите {} в строке комментария или описания issue или pull request.",
+  "The agent asks something: the notes are kept": "Агент что-то спрашивает: заметки сохранены",
+  "The agent takes no input now: the notes are kept": "Агент сейчас не принимает ввод: заметки сохранены"
 }

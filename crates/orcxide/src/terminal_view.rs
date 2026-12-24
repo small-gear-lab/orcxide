@@ -265,7 +265,8 @@ impl TerminalView {
 
     /// The screen, when a program runs that takes pasted text: not the shell that is left when it ends.
     pub fn prompting(&self) -> Option<String> {
-        let session = self.session.as_ref()?;
+        // A lost connection to the daemon takes nothing.
+        let session = self.session.as_ref().filter(|_| self.error.is_none())?;
         if !session.takes_paste() || !matches!(session.running(), Running::Program(_)) {
             return None;
         }
