@@ -12,9 +12,10 @@ use orcxide_core::Places;
 use serde_json::json;
 
 use super::agent::{self, Context};
-use super::usage;
+use super::{bot, usage};
 use crate::automations::{Automation, GRACE, Outcome, Run, Schedule, Store, passes};
 use crate::github::{self, Trigger};
+use crate::launch::bots_of_user;
 use crate::webhook;
 
 /// How often the daemon looks for what is due.
@@ -151,8 +152,16 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
         }
     }
     let mut out = Vec::new();
-    let words = [automation.agent.as_str(), "--", automation.prompt.as_str()];
-    agent::start_in(context, &automation.directory, &words, |_| Ok(()), &mut out)?;
+    let directory = &automation.directory;
+    // One that runs in the home of a bot is the bot's: with its agent and model, its soul and its memory.
+    let owner = bots_of_user().and_then(|bots| Some((bots.of_home(directory)?, bots)));
+    if let Some((owner, bots)) = owner {
+        let task = Some(automation.prompt.clone());
+        bot::start_as(context, &bots, &owner, directory, task, &mut out)?;
+    } else {
+        let words = [automation.agent.as_str(), "--", automation.prompt.as_str()];
+        agent::start_in(context, directory, &words, |_| Ok(()), &mut out)?;
+    }
     let id = String::from_utf8_lossy(&out);
     id.trim()
         .parse()

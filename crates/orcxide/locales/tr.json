@@ -579,5 +579,6 @@
   "Its folder stays at {}, with its soul and memory.": "Klasörü ruhu ve belleğiyle birlikte {} konumunda kalır.",
   "Bot settings…": "Bot ayarları…",
   "Bot settings": "Bot ayarları",
-  "Its folder has unsaved editor changes. Save or close them, then delete again.": "Klasöründe kaydedilmemiş düzenleyici değişiklikleri var. Bunları kaydedin veya kapatın, ardından silmeyi tekrar deneyin."
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "Klasöründe kaydedilmemiş düzenleyici değişiklikleri var. Bunları kaydedin veya kapatın, ardından silmeyi tekrar deneyin.",
+  "Automations that stay, and will run in its folder without the bot: {}": "Kalan ve artık klasöründe bot olmadan çalışacak otomasyonlar: {}"
 }

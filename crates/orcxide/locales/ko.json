@@ -579,5 +579,6 @@
   "Its folder stays at {}, with its soul and memory.": "폴더는 소울과 메모리와 함께 {}에 남습니다.",
   "Bot settings…": "봇 설정…",
   "Bot settings": "봇 설정",
-  "Its folder has unsaved editor changes. Save or close them, then delete again.": "봇 폴더에 저장하지 않은 편집 내용이 있습니다. 파일을 저장하거나 닫은 다음 다시 삭제하세요."
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "봇 폴더에 저장하지 않은 편집 내용이 있습니다. 파일을 저장하거나 닫은 다음 다시 삭제하세요.",
+  "Automations that stay, and will run in its folder without the bot: {}": "남는 자동화(앞으로는 봇 없이 해당 폴더에서 실행됩니다): {}"
 }

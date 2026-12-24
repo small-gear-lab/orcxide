@@ -25,10 +25,14 @@ use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
 use super::sidebar::{Question, badge, small};
 use super::sidebar_menu::entry;
+use crate::automations::Store;
+use crate::cli::automation::store;
 use crate::i18n::{tr, trf};
 use crate::launch::{Launch, bots_of_user};
 
 pub(super) struct Roster {
+    /// The automations, to name those of a bot that is about to be deleted. `None` under test.
+    pub(super) automations: Option<Store>,
     /// Where the homes of the bots are; absent without a home directory.
     pub(super) store: Option<Bots>,
     pub(super) list: Vec<Bot>,
@@ -42,6 +46,7 @@ impl Default for Roster {
         Self {
             // Tests must not read or make the bots of whoever runs them.
             store: bots_of_user().filter(|_| !cfg!(test)),
+            automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,
             folded: false,
@@ -367,6 +372,20 @@ impl Workbench {
         lines.extend(listed(
             "Running programs that will be stopped: {}",
             &self.running_in(&panes, cx),
+        ));
+        let automations: Vec<String> = self
+            .bots
+            .automations
+            .as_ref()
+            .and_then(|store| store.automations().ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|automation| automation.directory == bot.home)
+            .map(|automation| automation.name)
+            .collect();
+        lines.extend(listed(
+            "Automations that stay, and will run in its folder without the bot: {}",
+            &automations,
         ));
         let title = trf("Delete {}?", &[&bot.name]);
         let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {

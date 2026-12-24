@@ -673,3 +673,13 @@ and the model, not Orca's page; saving keeps a model that the dialog has no butt
 Delete asks first, says where the folder stays and names what runs in the bot's chats, which is stopped. It removes
 only `bot.toml`, so the soul, the memory and the files stay. It is refused while a file of the home has unsaved changes.
 A chat that the command line started outside the window is not stopped by it.
+
+## Bots: their automations (#167)
+
+An automation whose directory is the home of a bot is that bot's: it is started with the bot's agent, model and
+preamble, whatever `--agent` says, so that changing the bot changes what its automations run. An automation that
+reuses a finished chat gives it the prompt, as before. Delete bot names the automations of the home; they are not
+removed, and run there without the bot afterwards.
+
+Missing: Orca's automations are part of the bot, listed on it with their next time, made from its page and removed
+with it.

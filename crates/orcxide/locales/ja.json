@@ -578,5 +578,6 @@
   "Its folder stays at {}, with its soul and memory.": "フォルダーはソウルとメモリーとともに {} に残ります。",
   "Bot settings…": "ボットの設定…",
   "Bot settings": "ボットの設定",
-  "Its folder has unsaved editor changes. Save or close them, then delete again.": "ボットのフォルダーに未保存の編集内容があります。保存するかエディターを閉じてから、もう一度削除してください。"
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "ボットのフォルダーに未保存の編集内容があります。保存するかエディターを閉じてから、もう一度削除してください。",
+  "Automations that stay, and will run in its folder without the bot: {}": "残る自動化（以後はボットなしでそのフォルダーで実行されます）: {}"
 }

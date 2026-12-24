@@ -291,7 +291,8 @@ A bot is an agent with files of its own that stay: `orcxide bot create triage` m
 leaves its folder.
 
 The window lists them above the projects, under Bots. A click opens the home of a bot and its chat; `+` makes one. A right click renames it, changes its
-agent and model, or deletes it, which keeps its folder.
+agent and model, or deletes it, which keeps its folder. An automation
+made with `--cwd` set to the home of a bot runs as that bot.
 
 ## First start
 

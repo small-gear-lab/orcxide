@@ -49,14 +49,32 @@ fn start(
         .directory
         .clone()
         .unwrap_or_else(|| bot.home.clone());
-    let task = task.map(str::to_owned);
+    start_as(
+        context,
+        bots,
+        &bot,
+        &directory,
+        task.map(str::to_owned),
+        out,
+    )
+}
+
+/// Start the agent of `bot` in `directory`, told what the bot is told in every chat, with `task` to do.
+pub(super) fn start_as(
+    context: &Context,
+    bots: &Bots,
+    bot: &Bot,
+    directory: &Path,
+    task: Option<String>,
+    out: &mut impl Write,
+) -> Result<(), String> {
     agent::start_in(
         context,
-        &directory,
+        directory,
         &[bot.settings.agent.as_str()],
         |launch| {
             launch.prompt = task;
-            for_bot(launch, bots, &bot, false).map_err(|error| said(&error))?;
+            for_bot(launch, bots, bot, false).map_err(|error| said(&error))?;
             // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
             if let Some(prompt) = &launch.prompt
                 && !prompt_is_argument(launch.id, prompt)

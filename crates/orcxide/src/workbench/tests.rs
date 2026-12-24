@@ -4235,6 +4235,24 @@ fn a_bot_is_deleted_only_once_agreed_and_its_folder_stays(cx: &mut TestAppContex
     told(&root, "you were just created", cx);
     let home = root.join("bots/scout");
     std::fs::write(home.join("MEMORY.md"), "- kept").expect("memory");
+    let automations = crate::automations::Store::new(root.join("state"));
+    automations
+        .change(|all| {
+            for (name, directory) in [("nightly-of-scout", &home), ("of-another", &root)] {
+                let made = serde_json::from_value(serde_json::json!({
+                    "name": name, "schedule": "0 3 * * *", "agent": "claude", "directory": directory,
+                    "prompt": "tidy up", "since": 0, "grace_minutes": 60, "reuse": false,
+                }));
+                all.push(made.expect("an automation"));
+            }
+            Ok(())
+        })
+        .expect("automations");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.bots.automations = Some(automations);
+        });
+    });
     menu_of("bot-0", "up enter", cx);
     let said = asked(&view, cx).expect("asked");
     assert!(said.starts_with("Delete Scout?"), "{said}");
@@ -4244,6 +4262,8 @@ fn a_bot_is_deleted_only_once_agreed_and_its_folder_stays(cx: &mut TestAppContex
     );
     // What runs in its chat is named.
     assert!(said.contains("Claude"), "{said}");
+    assert!(said.contains("nightly-of-scout"), "{said}");
+    assert!(!said.contains("of-another"), "{said}");
     // The key that is chosen at the start cancels.
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

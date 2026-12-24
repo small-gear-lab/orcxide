@@ -579,5 +579,6 @@
   "Its folder stays at {}, with its soul and memory.": "Sein Ordner bleibt unter {}, mit Seele und Gedächtnis.",
   "Bot settings…": "Bot-Einstellungen…",
   "Bot settings": "Bot-Einstellungen",
-  "Its folder has unsaved editor changes. Save or close them, then delete again.": "In seinem Ordner gibt es ungespeicherte Änderungen im Editor. Speichere sie oder schließe die betroffenen Dateien und versuche dann erneut, den Bot zu löschen."
+  "Its folder has unsaved editor changes. Save or close them, then delete again.": "In seinem Ordner gibt es ungespeicherte Änderungen im Editor. Speichere sie oder schließe die betroffenen Dateien und versuche dann erneut, den Bot zu löschen.",
+  "Automations that stay, and will run in its folder without the bot: {}": "Automatisierungen, die bleiben und dann ohne den Bot in seinem Ordner laufen: {}"
 }
