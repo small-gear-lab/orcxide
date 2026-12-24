@@ -23,6 +23,7 @@ mod conflict;
 mod details;
 mod diff;
 mod discard;
+mod env_vars;
 mod files;
 mod first_work;
 mod git;
@@ -121,6 +122,7 @@ pub use diff::{
     patch_files, patch_lines, top_of,
 };
 pub use discard::{Discard, discard, discard_plan};
+pub use env_vars::{Dotenv, env_name_is_valid, parse_dotenv};
 pub use files::{empty_directories, files, files_apart};
 pub use first_work::{
     branch_name_request, branch_slug, creature_name, humanized, rename_branch, renameable_branch,
@@ -137,7 +139,7 @@ pub use prompt::{add_prompt, clean_prompt, prompt_is_argument};
 pub use quick_commands::{COMMAND_LIMIT, LABEL_LIMIT, QuickAction, QuickCommand};
 pub use rank::rank;
 pub use redaction::redact_secrets;
-pub use registry::{Registry, Repository, RepositorySettings};
+pub use registry::{Registry, Repository, RepositorySettings, SetupRun};
 pub use remote_url::commit_url;
 pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};

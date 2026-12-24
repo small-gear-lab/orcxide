@@ -3,6 +3,8 @@
 //   src/renderer/src/components/settings/repository/RepositoryRemoveProjectSection.tsx
 //   src/renderer/src/components/settings/repository/hooks/RepositoryHooksSection.tsx
 //   src/renderer/src/components/settings/repository/worktrees/RepositoryWorktreeDefaultsSection.tsx
+//   src/renderer/src/components/settings/repository/hooks/RepositoryHookPolicySettings.tsx
+//   src/renderer/src/components/settings/repository/project/ProjectEnvVarsSection.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
@@ -13,11 +15,12 @@ use std::path::PathBuf;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::*;
-use orcxide_core::{Project, RepositorySettings};
+use orcxide_core::{Project, RepositorySettings, SetupRun};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
+use super::project_env::EnvRows;
 use crate::backend::Change;
 use crate::i18n::{tr, trf};
 
@@ -29,16 +32,44 @@ pub(super) struct Form {
     pub(super) location: Entity<InputState>,
     pub(super) setup: Entity<TextareaState>,
     pub(super) archive: Entity<TextareaState>,
+    pub(super) setup_run: SetupRun,
+    pub(super) env: EnvRows,
 }
+
+/// The choices of when the setup script runs, as Orca words them.
+const SETUP_RUNS: [(SetupRun, &str, &str); 3] = [
+    (
+        SetupRun::Ask,
+        "Ask every time",
+        "Prompt before running setup.",
+    ),
+    (
+        SetupRun::RunByDefault,
+        "Run by default",
+        "Run setup automatically.",
+    ),
+    (
+        SetupRun::SkipByDefault,
+        "Skip by default",
+        "Only run setup when chosen.",
+    ),
+];
 
 /// The settings that were set, as the question before a removal names them.
 fn set(settings: &RepositorySettings) -> Vec<String> {
     let location = settings.location.as_ref().map(|p| p.display().to_string());
+    // The names only: a value can be long, or not for showing.
+    let names: Vec<&str> = settings.env.keys().map(String::as_str).collect();
+    let env = (!names.is_empty()).then(|| names.join(", "));
+    let run = SETUP_RUNS.iter().find(|r| r.0 == settings.setup_run);
+    let run = run.filter(|_| settings.setup_run != SetupRun::default());
     [
         ("Default worktree base", settings.base.clone()),
         ("Worktree location", location),
         ("Setup script", settings.setup.clone()),
         ("Archive script", settings.archive.clone()),
+        ("When to run", run.map(|r| tr(r.1).to_owned())),
+        ("Environment variables", env),
     ]
     .into_iter()
     .filter_map(|(title, value)| Some(format!("{}: {}", tr(title), value?)))
@@ -77,6 +108,7 @@ impl Workbench {
         };
         let setup = script(settings.setup);
         let archive = script(settings.archive);
+        let env = EnvRows::new(&settings.env, window, cx);
         self.project_form = Some(Form {
             repository,
             name,
@@ -84,6 +116,8 @@ impl Workbench {
             location,
             setup,
             archive,
+            setup_run: settings.setup_run,
+            env,
         });
         cx.notify();
     }
@@ -96,8 +130,17 @@ impl Workbench {
     }
 
     pub(super) fn save_project(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(form) = self.project_form.take() else {
+        let Some(mut form) = self.project_form.take() else {
             return;
+        };
+        let env = match form.env.read(cx) {
+            Ok(env) => env,
+            Err(problem) => {
+                form.env.problem = Some(problem.into());
+                self.project_form = Some(form);
+                cx.notify();
+                return;
+            }
         };
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let script = |input: &Entity<TextareaState>| {
@@ -111,6 +154,8 @@ impl Workbench {
                 .map(PathBuf::from),
             setup: script(&form.setup),
             archive: script(&form.archive),
+            setup_run: form.setup_run,
+            env,
         };
         let change = Change::Configure {
             repository: form.repository,
@@ -247,6 +292,30 @@ impl Workbench {
             .children(form.map(|form| Self::project_fields_of(form, project, cx)))
     }
 
+    fn setup_run_choice(chosen: SetupRun, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let said = SETUP_RUNS.iter().find(|r| r.0 == chosen);
+        let choices = SETUP_RUNS.iter().enumerate().map(|(at, &(run, label, _))| {
+            let id = ["setup-ask", "setup-run", "setup-skip"][at];
+            button(id, tr(label), run == chosen, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(form) = &mut this.project_form {
+                        form.setup_run = run;
+                        cx.notify();
+                    }
+                }))
+        });
+        div()
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("When to run")),
+            )
+            .child(div().flex().gap_2().py_1().children(choices))
+            .children(said.map(|r| div().text_color(muted).child(tr(r.2))))
+    }
+
     fn project_fields_of(form: &Form, project: &Project, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str, said: &'static str| {
@@ -277,6 +346,7 @@ impl Workbench {
                 ))
                 .child(titled("Setup script", "Run when a worktree is created."))
                 .child(Textarea::new(&form.setup))
+                .child(Self::setup_run_choice(form.setup_run, cx))
                 .child(titled("Archive script", "Run before a worktree is removed."))
                 .child(Textarea::new(&form.archive))
         });
@@ -290,6 +360,7 @@ impl Workbench {
             ))
             .child(Input::new(&form.name))
             .children(worktrees)
+            .child(Self::env_section(&form.env, cx))
             .child(
                 div()
                     .flex()

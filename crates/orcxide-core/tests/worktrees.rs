@@ -544,6 +544,31 @@ fn a_url_or_a_name_that_would_be_an_option_or_lead_elsewhere_is_refused() {
 }
 
 #[test]
+fn a_checkout_has_the_variables_of_its_project() {
+    let scratch = Scratch::new("variables");
+    let repository = scratch.repository();
+    let projects = Projects::open(Places {
+        registry: scratch.0.join("data/registry.json"),
+        worktrees: scratch.0.join("workspaces"),
+    })
+    .expect("open");
+    let listed = projects.add(&repository).expect("add");
+    let settings = RepositorySettings {
+        env: [("A", "1"), ("not a name", "2")]
+            .map(|(n, v)| (n.to_owned(), v.to_owned()))
+            .into(),
+        ..RepositorySettings::default()
+    };
+    projects
+        .configure(&listed.path, "", settings)
+        .expect("configure");
+    let own = [("A".to_owned(), "1".to_owned())];
+    assert_eq!(projects.environment(&listed.path), own);
+    assert_eq!(projects.environment(&listed.path.join("src")), own);
+    assert_eq!(projects.environment(&scratch.0.join("data")), []);
+}
+
+#[test]
 fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made() {
     let scratch = Scratch::new("settings");
     let repository = scratch.repository();
@@ -560,6 +585,7 @@ fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made(
         location: Some("../beside".into()),
         setup: Some("make setup".to_owned()),
         archive: Some("  ".to_owned()),
+        ..RepositorySettings::default()
     };
     projects
         .configure(&listed.path, "Shown", settings)

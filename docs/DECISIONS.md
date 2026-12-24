@@ -2092,3 +2092,16 @@ The zoom is Orca's levels, done by the size of the font that all sizes in `rem` 
 not grow, and the terminal keeps its own zoom. "Open in" apps are a command and its arguments, split at spaces and run
 without a shell. Not built from Orca: the icons of the apps, the list of installed fonts, and the zoom keys outside of
 terminals.
+
+## Environment variables and the setup policy of a project (#516)
+
+- Variables follow Orca: names of `A–Z`, `0–9` and `_`, plain text in the registry, given to the terminals, agents
+  and scripts of the checkouts of the project. They are passed in the environment of the process, not on its command
+  line; what a terminal is asked with itself wins over them. The daemon adds them, so that terminals made by the CLI
+  have them too; a daemon from before this gives none until it is restarted.
+- Secrets are not built. Orca seals them with a key of the OS keychain and refuses to keep them without it; orcxide
+  has no such store yet, and keeps no secret rather than a weaker one.
+- "When to run" is "Ask every time", "Run by default" (the usual) or "Skip by default". Skipping leaves out the setup
+  script and the default tab commands; default tabs without a command still open. Where there is no dialog (a
+  workspace for a task), a project that asks does so before anything runs, also for accepted commands.
+- The choice does not replace the trust prompt: commands of `orca.yaml` still run only once accepted.

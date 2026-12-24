@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::diff::{DiffLinePosition, DiffSide};
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
-use orcxide_core::{Details, Naming, Places, Projects, Removal};
+use orcxide_core::{Details, Naming, Places, Projects, Removal, RepositorySettings, SetupRun};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
@@ -1024,6 +1024,89 @@ fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert!(!two.exists());
     assert!(repository.join("archived").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-setup-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let settings = RepositorySettings {
+        setup: Some("echo setting-up".to_owned()),
+        setup_run: SetupRun::Ask,
+        env: [("GREETING".to_owned(), "hello-env".to_owned())].into(),
+        ..RepositorySettings::default()
+    };
+    projects
+        .configure(&repository, "repo", settings)
+        .expect("configure");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("one");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let one = root.join("workspaces/repo/one");
+    assert!(!one.exists(), "made without a choice about the setup");
+    let later = cx.debug_bounds("setup-later").expect("choice");
+    cx.simulate_click(later.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(one.exists());
+    let names = cx.read_entity(&view, |workbench, _| {
+        let tabs = workbench.workspace().tabs.iter();
+        tabs.map(|tab| tab.name.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(names, [None]);
+    // A new shell of the workspace has the variable.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let shell = SpawnOptions {
+                environment: Vec::new(),
+                command: Some((
+                    "sh".to_owned(),
+                    vec!["-c".to_owned(), "echo $GREETING; cat".to_owned()],
+                )),
+                working_directory: None,
+            };
+            workbench.open_tab(shell, None, window, cx);
+        });
+    });
+    wait_for(&view, "hello-env", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 

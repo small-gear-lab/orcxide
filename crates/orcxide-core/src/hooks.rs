@@ -162,10 +162,17 @@ pub fn environment(primary: &Path, worktree: &Path) -> [(&'static str, PathBuf);
 /// # Errors
 ///
 /// When it cannot be started or fails.
-pub fn run(primary: &Path, worktree: &Path, what: &str, script: &str) -> Result<(), Error> {
+pub fn run(
+    primary: &Path,
+    worktree: &Path,
+    what: &str,
+    script: &str,
+    own: &BTreeMap<String, String>,
+) -> Result<(), Error> {
     let output = Command::new("bash")
         .args(["-e", "-c", script])
         .current_dir(worktree)
+        .envs(own)
         .envs(environment(primary, worktree))
         .stdin(Stdio::null())
         .output()?;

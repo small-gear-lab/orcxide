@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::details::Details;
+use crate::env_vars::env_name_is_valid;
 use crate::git::Error;
 use crate::worktree;
 
@@ -24,6 +25,16 @@ pub struct Repository {
     pub settings: RepositorySettings,
 }
 
+/// Whether the setup script of a new worktree is run when nothing else is said.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SetupRun {
+    Ask,
+    #[default]
+    RunByDefault,
+    SkipByDefault,
+}
+
 /// The settings of one repository. They stay on this computer; what a team shares is in `orca.yaml`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,6 +46,9 @@ pub struct RepositorySettings {
     /// Run when a worktree is made, and before one is removed, where `orca.yaml` has no such script.
     pub setup: Option<String>,
     pub archive: Option<String>,
+    pub setup_run: SetupRun,
+    /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
+    pub env: BTreeMap<String, String>,
 }
 
 impl RepositorySettings {
@@ -51,6 +65,12 @@ impl RepositorySettings {
             location: self.location.filter(|path| !path.as_os_str().is_empty()),
             setup: text(self.setup),
             archive: text(self.archive),
+            setup_run: self.setup_run,
+            env: self
+                .env
+                .into_iter()
+                .filter(|(name, value)| env_name_is_valid(name) && !value.contains('\0'))
+                .collect(),
         }
     }
 }

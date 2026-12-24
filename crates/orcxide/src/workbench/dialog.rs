@@ -231,6 +231,7 @@ impl Workbench {
             )
             .children(completion_list(field, cx))
             .children(agents)
+            .children(Self::setup_section(field, cx))
             .children(self.bot_choice(&field.question, cx))
             .children(
                 field

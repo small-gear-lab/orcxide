@@ -107,6 +107,27 @@ impl Projects {
         self.registry.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The variables of the project that `directory` is in a checkout of.
+    #[must_use]
+    pub fn environment(&self, directory: &Path) -> Vec<(String, String)> {
+        let repositories = self.registry().repositories().to_vec();
+        let held = repositories
+            .iter()
+            .filter(|repository| !repository.settings.env.is_empty())
+            .flat_map(|repository| {
+                let worktrees = worktrees_of(repository).unwrap_or_default();
+                worktrees
+                    .into_iter()
+                    .filter(|worktree| directory.starts_with(&worktree.path))
+                    .map(move |worktree| (worktree.path, &repository.settings.env))
+            })
+            // A worktree can be inside another checkout.
+            .max_by_key(|(path, _)| path.components().count());
+        held.map_or_else(Vec::new, |(_, env)| {
+            env.iter().map(|(n, v)| (n.clone(), v.clone())).collect()
+        })
+    }
+
     #[must_use]
     pub fn list(&self) -> Vec<Project> {
         let repositories = self.registry().repositories().to_vec();
@@ -243,7 +264,8 @@ impl Projects {
                         "the archive script is not accepted".to_owned(),
                     ));
                 }
-                if let Err(error) = hooks::run(repository, path, "archive", script)
+                let own = self.registry().settings(repository).env;
+                if let Err(error) = hooks::run(repository, path, "archive", script, &own)
                     && !how.force
                 {
                     return Err(error);

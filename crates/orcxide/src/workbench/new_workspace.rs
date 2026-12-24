@@ -10,6 +10,7 @@ use gpui_kit::*;
 use orcxide_core::{Branch, NewWorktree, base_ref, branches, clean_prompt, creature_name, slug};
 
 use super::Workbench;
+use super::setup_choice::SetupChoice;
 use super::sidebar::wanted;
 use crate::i18n::{tr, trf};
 
@@ -31,6 +32,8 @@ pub(super) struct Work {
     pub(super) branch: Entity<InputState>,
     pub(super) prompt: Entity<TextareaState>,
     pub(super) branches: Vec<Branch>,
+    /// What would run in the new workspace, once that is read.
+    pub(super) setup: Option<SetupChoice>,
     /// What an empty base stands for.
     base: String,
     _events: [Subscription; 2],
@@ -189,6 +192,7 @@ impl Workbench {
             branch,
             prompt,
             branches: Vec::new(),
+            setup: None,
             base: String::new(),
             _events: [branch_events, prompt_events],
         });
@@ -199,6 +203,7 @@ impl Workbench {
         })
         .detach();
         self.show_base(window, cx);
+        self.read_setup(repository.clone(), window, cx);
 
         let reading = cx.background_spawn(async move {
             (
@@ -305,7 +310,12 @@ impl Workbench {
             .filter_map(|w| Some(w.path.file_name()?.to_string_lossy().into_owned()))
             .chain(work.branches.iter().map(|b| b.name.clone()))
             .collect();
-        asked(name, work.existing, branch.trim(), &work.branches, &taken)
+        let wanted = asked(name, work.existing, branch.trim(), &work.branches, &taken)?;
+        if work.setup.as_ref().is_some_and(|setup| setup.run.is_none()) {
+            let said = tr("Choose whether to run setup before creating this workspace.");
+            return Some(wanted.and_then(|_| Err(said.to_owned())));
+        }
+        Some(wanted)
     }
 
     /// Whether the workspace that is asked for has no name of its own yet.

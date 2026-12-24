@@ -523,12 +523,13 @@ fn environment_step(
     path: &Path,
     step: orcxide_core::Step,
 ) -> Result<(), String> {
-    let repository = repositories
+    let listed = repositories
         .list()
         .into_iter()
         .find(|p| p.worktrees.iter().any(|w| w.path == path))
-        .map(|p| p.repository.path)
-        .ok_or("this is no worktree of a listed repository")?;
+        .ok_or("this is no worktree of a listed repository")?
+        .repository;
+    let (repository, own) = (listed.path, listed.settings.env);
     let hooks = repositories.hooks(repository.clone(), path.to_owned())?;
     let name = step.name();
     let script = hooks
@@ -539,7 +540,8 @@ fn environment_step(
             "the {name} script is not accepted; run it from the window once"
         ));
     }
-    orcxide_core::run_script(&repository, path, name, script).map_err(|error| error.to_string())
+    orcxide_core::run_script(&repository, path, name, script, &own)
+        .map_err(|error| error.to_string())
 }
 
 /// Write what is said about the workspace that holds `directory`. An empty text takes back what was said before.

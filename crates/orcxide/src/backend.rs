@@ -186,6 +186,15 @@ impl Repositories {
     }
 }
 
+/// Start a program in this process, with the variables of its project as the daemon gives them.
+fn spawn_here(projects: Option<&Projects>, mut options: SpawnOptions) -> io::Result<Opened> {
+    if let (Some(projects), Some(directory)) = (projects, &options.working_directory) {
+        let own = projects.environment(directory);
+        options.environment.splice(0..0, own);
+    }
+    Session::spawn(options, FIRST_SIZE)
+}
+
 impl Backend {
     /// The daemon, started when none runs. When that fails, say why and run the programs here.
     pub fn daemon_or_local() -> Self {
@@ -238,7 +247,7 @@ impl Backend {
         beside: Option<SessionId>,
     ) -> (io::Result<Opened>, Option<SessionId>) {
         match self {
-            Self::Local(_) => (Session::spawn(options, FIRST_SIZE), None),
+            Self::Local(projects) => (spawn_here(projects.as_deref(), options), None),
             Self::Daemon(client) => named(client.spawn(options, beside, FIRST_SIZE)),
         }
     }
@@ -250,7 +259,7 @@ impl Backend {
         lost: SessionId,
     ) -> (io::Result<Opened>, Option<SessionId>) {
         match self {
-            Self::Local(_) => (Session::spawn(options, FIRST_SIZE), None),
+            Self::Local(projects) => (spawn_here(projects.as_deref(), options), None),
             Self::Daemon(client) => named(client.restore(options, lost, FIRST_SIZE)),
         }
     }

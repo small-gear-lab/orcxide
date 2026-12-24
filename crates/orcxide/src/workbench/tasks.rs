@@ -363,7 +363,7 @@ impl Workbench {
             if let Ok(path) = result {
                 this.overlay = None;
                 this.note_link(path.clone(), link, window, cx);
-                this.start_worktree(repository, path, None, window, cx);
+                this.start_worktree(repository, path, None, None, window, cx);
             }
         });
     }
@@ -488,7 +488,7 @@ impl Workbench {
                             if let Some(link) = link {
                                 this.note_link(path.clone(), link, window, cx);
                             }
-                            this.start_worktree(repository, path, None, window, cx);
+                            this.start_worktree(repository, path, None, None, window, cx);
                         }
                     });
                 }

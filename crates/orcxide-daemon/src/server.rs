@@ -77,6 +77,14 @@ const fn terminal_size(size: Size) -> TerminalSize {
 }
 
 /// A client that is gone cannot be answered, and needs no answer.
+/// Give a new terminal the variables of its project. What it was asked with is said later, so it wins.
+fn add_project_environment(projects: &Projects, options: &mut SpawnOptions) {
+    if let Some(directory) = &options.working_directory {
+        let own = projects.environment(directory);
+        options.environment.splice(0..0, own);
+    }
+}
+
 fn answer(outbox: &Outbox, message: &ServerMessage) {
     let _ = outbox.send(Frame::message(message));
 }
@@ -307,6 +315,7 @@ impl State {
         {
             options.working_directory = Some(directory);
         }
+        add_project_environment(&self.projects, &mut options);
         let id = self.last_session.fetch_add(1, Ordering::Relaxed) + 1;
         let log = Arc::new(Mutex::new(Log::default()));
         locked(&log).resized(terminal_size(size));

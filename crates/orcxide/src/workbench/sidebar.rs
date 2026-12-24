@@ -23,6 +23,7 @@ use super::listing::Head;
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
+use super::setup_choice::usual;
 use crate::backend::Change;
 use crate::launch::Launch;
 
@@ -432,6 +433,11 @@ impl Workbench {
             _ => None,
         };
         let unnamed = asking.is_some() && self.asks_without_name(cx);
+        // What was chosen in the dialog about the setup.
+        let decision = asking.as_ref().and_then(|_| {
+            let work = self.sidebar.field.as_ref()?.work.as_ref()?;
+            work.setup.as_ref()?.run
+        });
         let agent = self.sidebar.agent.clone();
         let mut launch =
             agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
@@ -473,7 +479,9 @@ impl Workbench {
                 this.await_first_request(path.clone(), window, cx);
             }
             match created {
-                Some(repository) => this.start_worktree(repository, path, launch, window, cx),
+                Some(repository) => {
+                    this.start_worktree(repository, path, launch, decision, window, cx);
+                }
                 None => this.show_workspace(Some(path), window, cx),
             }
         });
@@ -609,13 +617,13 @@ impl Workbench {
         };
         self.change(change, window, cx, |this, result, window, cx| {
             if let Ok(path) = result {
-                this.start_worktree(repository, path, None, window, cx);
+                this.start_worktree(repository, path, None, None, window, cx);
             }
         });
     }
 
     /// Read the commands for a worktree, and then do `then` with them.
-    fn with_hooks(
+    pub(super) fn with_hooks(
         &self,
         repository: PathBuf,
         path: PathBuf,
@@ -641,9 +649,12 @@ impl Workbench {
         repository: PathBuf,
         path: PathBuf,
         agent: Option<Launch>,
+        setup: Option<bool>,
         window: &Window,
         cx: &Context<Self>,
     ) {
+        // Without a choice the policy of the project decides, and one that asks has the question below.
+        let setup = setup.or_else(|| usual(self.setup_policy(&repository)));
         self.with_hooks(
             repository.clone(),
             path.clone(),
@@ -651,7 +662,13 @@ impl Workbench {
             cx,
             move |this, hooks, window, cx| {
                 match hooks {
-                    Ok(hooks) if hooks.trusted => {
+                    Ok(mut hooks) if setup == Some(false) => {
+                        // Skipped: the default tabs without a command still open.
+                        hooks.setup = None;
+                        hooks.tabs.retain(|tab| tab.command.is_none());
+                        this.run_hooks(&repository, path, &hooks, window, cx);
+                    }
+                    Ok(hooks) if hooks.trusted && setup == Some(true) => {
                         this.run_hooks(&repository, path, &hooks, window, cx);
                     }
                     Ok(hooks) => {
