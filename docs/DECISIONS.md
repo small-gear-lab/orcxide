@@ -1081,3 +1081,11 @@ stays English, as in Orca. Unlike Orca, the schedules are named after the bot, a
 
 Missing: the template pages (search, categories, what a template comes with, choosing skills), mascots and generated
 faces, proposals a bot offers with a card, importing a bot from another app's folder, and sharing.
+
+## The widths of the sidebars (#390)
+
+- Both sidebars are resized by dragging their inner edge, within Orca's limits: 220 to 500 pixels at the left (280
+  unless dragged), from 220 at the right (350 unless dragged). The right one leaves 320 pixels of the window to
+  what is between them.
+- How the window is arranged is not a setting, so it is not in `config.toml`: it is kept in `view.json` beside the
+  registry, as Orca keeps it apart from its settings.

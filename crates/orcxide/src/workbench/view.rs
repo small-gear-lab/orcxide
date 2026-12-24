@@ -1,0 +1,164 @@
+// The limits and the usual widths of the sidebars follow Orca (https://github.com/stablyai/orca), commit
+// f1b33602821c:
+//   src/shared/ui-chrome/window-chrome-ui-state-parse.ts
+//   src/shared/orca-profiles/constants.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! How the user arranged the window, which is no setting: kept in `view.json` beside the registry.
+
+use std::path::PathBuf;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+use serde::{Deserialize, Serialize};
+
+use super::Workbench;
+
+/// The narrowest a sidebar can be dragged to, in pixels.
+const NARROWEST: f32 = 220.;
+/// The widest the sidebar at the left can be.
+const WIDEST_LEFT: f32 = 500.;
+/// What the sidebar at the right leaves of the window to the rest.
+const LEFT_OVER: f32 = 320.;
+/// The width of the strip that is dragged: it is taken by its middle.
+const HANDLE: f32 = 5.;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct View {
+    pub(super) sidebar_width: u16,
+    /// Of the sidebar at the right.
+    pub(super) side_width: u16,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            sidebar_width: 280,
+            side_width: 350,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Kept {
+    pub(super) view: View,
+    /// Where it is written; nowhere without this.
+    file: Option<PathBuf>,
+}
+
+/// One of the two edges that are dragged.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct LeftEdge;
+#[derive(Debug, Clone, Copy)]
+pub(super) struct RightEdge;
+
+/// What is drawn under the pointer while an edge is dragged: nothing.
+pub(super) struct Dragging;
+
+impl Render for Dragging {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
+}
+
+/// A width in whole pixels between the two.
+fn pixels(width: f32, widest: f32) -> u16 {
+    let width = width.clamp(NARROWEST, widest.max(NARROWEST)).round();
+    format!("{width}").parse().unwrap_or(u16::MAX)
+}
+
+/// The strip along an edge of a sidebar that is dragged.
+fn handle<T: Copy + 'static>(id: &'static str, edge: T, cx: &App) -> Stateful<Div> {
+    let lit = cx.theme().drag_border;
+    div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(px(HANDLE))
+        .cursor_col_resize()
+        .occlude()
+        .hover(move |edge| edge.bg(lit))
+        .on_drag(edge, |_, _, _, cx| cx.new(|_| Dragging))
+}
+
+impl Workbench {
+    /// Keep how the window is arranged in this file, and arrange it as it says.
+    pub fn set_view_file(&mut self, file: PathBuf, cx: &mut Context<Self>) {
+        // A file that cannot be read, or is not what was written, gives the usual arrangement.
+        let view = std::fs::read(&file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        self.kept = Kept {
+            view,
+            file: Some(file),
+        };
+        cx.notify();
+    }
+
+    /// Change how the window is arranged, and keep that.
+    pub(super) fn arrange_window(&mut self, edit: impl FnOnce(&mut View), cx: &mut Context<Self>) {
+        let before = self.kept.view.clone();
+        edit(&mut self.kept.view);
+        if self.kept.view == before {
+            return;
+        }
+        if let Some(file) = &self.kept.file
+            && let Err(error) = write(file, &self.kept.view)
+        {
+            self.sidebar.report(format!("{}: {error}", file.display()));
+        }
+        cx.notify();
+    }
+
+    pub(super) fn drag_sidebar_width(
+        &mut self,
+        event: &DragMoveEvent<LeftEdge>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let width = f32::from(event.event.position.x - event.bounds.origin.x) + HANDLE / 2.;
+        let width = pixels(width, WIDEST_LEFT);
+        self.arrange_window(|view| view.sidebar_width = width, cx);
+    }
+
+    pub(super) fn drag_side_width(
+        &mut self,
+        event: &DragMoveEvent<RightEdge>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let width = f32::from(event.bounds.right() - event.event.position.x) + HANDLE / 2.;
+        let left = if self.sidebar.hidden {
+            0.
+        } else {
+            f32::from(self.kept.view.sidebar_width)
+        };
+        let widest = f32::from(window.viewport_size().width) - left - LEFT_OVER;
+        let width = pixels(width, widest);
+        self.arrange_window(|view| view.side_width = width, cx);
+    }
+}
+
+/// The edge of the sidebar at the left.
+pub(super) fn left_handle(cx: &App) -> Stateful<Div> {
+    handle("sidebar-resize", LeftEdge, cx).right_0()
+}
+
+/// The edge of the sidebar at the right.
+pub(super) fn right_handle(cx: &App) -> Stateful<Div> {
+    handle("side-resize", RightEdge, cx).left_0()
+}
+
+/// Written beside and renamed, so that a crash leaves the old file or the new one.
+fn write(file: &std::path::Path, view: &View) -> std::io::Result<()> {
+    if let Some(directory) = file.parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    let beside = file.with_extension("new");
+    std::fs::write(&beside, serde_json::to_vec_pretty(view)?)?;
+    std::fs::rename(beside, file)
+}

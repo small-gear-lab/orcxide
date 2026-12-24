@@ -182,6 +182,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
     if let Some(places) = Places::of_user() {
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
+        workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
     match requests::socket().map(|socket| requests::listen(&socket)) {
         Some(Ok(listener)) => workbench.listen(listener),

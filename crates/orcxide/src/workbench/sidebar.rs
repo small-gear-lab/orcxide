@@ -1127,7 +1127,9 @@ impl Workbench {
                 .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
                     this.drop_folder(dropped.paths(), window, cx);
                 }))
-                .w(px(280.))
+                .w(px(f32::from(self.kept.view.sidebar_width)))
+                .relative()
+                .on_drag_move(cx.listener(Self::drag_sidebar_width))
                 .flex_none()
                 .flex()
                 .flex_col()
@@ -1198,7 +1200,8 @@ impl Workbench {
                                     );
                                 }))
                         }),
-                ),
+                )
+                .child(super::view::left_handle(cx)),
         )
     }
 

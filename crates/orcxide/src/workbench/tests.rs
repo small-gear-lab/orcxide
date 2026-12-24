@@ -5396,3 +5396,51 @@ fn a_bot_is_made_from_a_template_in_the_dialog(cx: &mut TestAppContext) {
     assert!(store.automations().expect("read")[0].paused);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Drag from the middle of the element of `selector` by `across` pixels.
+fn drag_across(selector: &'static str, across: f32, cx: &mut VisualTestContext) {
+    let from = cx.debug_bounds(selector).expect("shown").center();
+    let to = gpui_kit::point(from.x + px(across), from.y);
+    let none = gpui_kit::Modifiers::default();
+    cx.simulate_mouse_down(from, gpui_kit::MouseButton::Left, none);
+    cx.simulate_mouse_move(to, gpui_kit::MouseButton::Left, none);
+    // The first move starts the drag; the one after it is heard by the sidebar.
+    cx.simulate_mouse_move(to, gpui_kit::MouseButton::Left, none);
+    cx.simulate_mouse_up(to, gpui_kit::MouseButton::Left, none);
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn the_sidebars_are_dragged_to_a_width_that_is_kept(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let file = root.join("view.json");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1280.), px(800.)));
+    view.update(cx, |this, cx| this.set_view_file(file.clone(), cx));
+    cx.run_until_parked();
+    let widths = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            (this.kept.view.sidebar_width, this.kept.view.side_width)
+        })
+    };
+    assert_eq!(widths(cx), (280, 350));
+    drag_across("sidebar-resize", 60., cx);
+    assert_eq!(widths(cx).0, 340);
+    drag_across("sidebar-resize", 600., cx);
+    assert_eq!(widths(cx).0, 500);
+    drag_across("sidebar-resize", -600., cx);
+    assert_eq!(widths(cx).0, 220);
+    view.update_in(cx, |this, window, cx| {
+        this.toggle_side(super::side::Side::Files, window, cx);
+    });
+    cx.run_until_parked();
+    drag_across("side-resize", -50., cx);
+    assert_eq!(widths(cx).1, 400);
+    // What is left of the window is kept for what is between the sidebars.
+    drag_across("side-resize", -900., cx);
+    assert_eq!(widths(cx).1, 1280 - 220 - 320);
+    let written = std::fs::read_to_string(&file).expect("kept");
+    assert!(written.contains("\"sidebar_width\": 220"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}

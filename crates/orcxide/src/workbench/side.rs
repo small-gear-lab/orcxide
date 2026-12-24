@@ -110,7 +110,9 @@ impl Workbench {
         });
         Some(
             div()
-                .w(px(340.))
+                .w(px(f32::from(self.kept.view.side_width)))
+                .relative()
+                .on_drag_move(cx.listener(Self::drag_side_width))
                 .flex_none()
                 .min_h_0()
                 .flex()
@@ -139,6 +141,7 @@ impl Workbench {
                         ),
                 )
                 .child(div().flex_1().min_h_0().child(content))
+                .child(super::view::right_handle(cx))
                 .into_any_element(),
         )
     }

@@ -91,6 +91,7 @@ mod tasks;
 mod tests;
 mod unsaved;
 mod usage;
+mod view;
 mod write;
 
 const CONTEXT: &str = "Workbench";
@@ -192,6 +193,18 @@ struct Workspace {
     current: usize,
 }
 
+impl Workspace {
+    const fn empty(path: Option<PathBuf>) -> Self {
+        Self {
+            path,
+            used: None,
+            asleep: Vec::new(),
+            tabs: Vec::new(),
+            current: 0,
+        }
+    }
+}
+
 /// What can take the place of the terminals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Overlay {
@@ -218,6 +231,7 @@ pub struct Workbench {
     /// The workspace that is shown.
     active: usize,
     sidebar: sidebar::Sidebar,
+    kept: view::Kept,
     bots: bots::Roster,
     palette: Option<palette::Palette>,
     usage: usage::Usage,
@@ -349,15 +363,10 @@ impl Workbench {
         let saved = backend.load_layout();
         let (hook_places, status_directory, hook_program, session_roots) = agent_places();
         let mut this = Self {
-            workspaces: vec![Workspace {
-                path: None,
-                used: None,
-                asleep: Vec::new(),
-                tabs: Vec::new(),
-                current: 0,
-            }],
+            workspaces: vec![Workspace::empty(None)],
             active: 0,
             sidebar: sidebar::Sidebar::default(),
+            kept: view::Kept::default(),
             bots: bots::Roster::default(),
             palette: None,
             usage: usage::Usage::default(),
@@ -562,13 +571,7 @@ impl Workbench {
         if let Some(index) = self.workspaces.iter().position(|w| w.path == path) {
             return index;
         }
-        self.workspaces.push(Workspace {
-            path,
-            used: None,
-            asleep: Vec::new(),
-            tabs: Vec::new(),
-            current: 0,
-        });
+        self.workspaces.push(Workspace::empty(path));
         self.workspaces.len() - 1
     }
 
