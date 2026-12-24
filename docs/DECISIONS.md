@@ -997,3 +997,14 @@ switcher of accounts, as orcxide has no selected account.
 
 Missing: Orca's compact form of the status bar and its own format of the text, the icons of the providers (their names
 are written), the list of all providers in one card, and the offer to set one up when there is none.
+
+## The history of usage and its cost (#372)
+
+Read as Orca reads it: every transcript under `projects` and `transcripts` of a Claude home and under `sessions` and
+`archived_sessions` of a Codex home, those of added accounts too. An answer that is in several transcripts counts
+once; Codex's running totals are turned into what each record adds. The cost is what the tokens would cost through the
+API, with Orca's table of prices; a model that is not in it is left unpriced and said so. Nothing is stored: a file
+is read again only when it changed while orcxide runs.
+
+Missing: compressed rollouts (`.jsonl.zst`), the history of forked and resumed Codex sessions beyond the repeated
+records, and the history of OpenCode, Muse and Grok.

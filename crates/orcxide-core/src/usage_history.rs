@@ -1,0 +1,174 @@
+//! What Claude Code and Codex used, read from the transcripts they keep on this computer.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>, commit f1b336028):
+//! `src/main/claude-usage/{transcript-record-parser,claude-usage-dedupe-key,usage-aggregation,claude-usage-report-aggregation,claude-usage-session-rows,worktree-attribution}.ts`,
+//! `src/main/codex-usage/{codex-usage-record-parser,codex-usage-token-delta,codex-session-file-discovery}.ts` and
+//! `src/main/usage/{rollups,reporting,worktree-attribution}`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+mod parse;
+mod pricing;
+mod report;
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+pub use report::{Query, Range, Report, Row, Scope, SessionRow, Summary, Worktree};
+
+/// Whose transcripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Source {
+    Claude,
+    Codex,
+}
+
+/// Tokens of one request, or of many. For Claude `input` leaves out what the cache held; for Codex it includes it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tokens {
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
+    /// The part of `cache_write` that is kept for an hour.
+    pub cache_write_1h: u64,
+    pub reasoning: u64,
+    pub total: u64,
+}
+
+impl Tokens {
+    const fn add(&mut self, other: &Self) {
+        self.input += other.input;
+        self.output += other.output;
+        self.cache_read += other.cache_read;
+        self.cache_write += other.cache_write;
+        self.cache_write_1h += other.cache_write_1h;
+        self.reasoning += other.reasoning;
+        self.total += other.total;
+    }
+}
+
+/// One answer of a model.
+#[derive(Debug, Clone)]
+struct Event {
+    session: String,
+    /// Seconds since 1970.
+    at: i64,
+    model: Option<String>,
+    cwd: Option<String>,
+    branch: Option<String>,
+    tokens: Tokens,
+    /// The same answer can be in several transcripts, as a fork copies what was before it.
+    key: Option<String>,
+}
+
+#[derive(Debug)]
+struct File {
+    length: u64,
+    modified: Option<SystemTime>,
+    events: Vec<Event>,
+}
+
+/// The transcripts that were read, kept so that only changed files are read again.
+#[derive(Debug, Default)]
+pub struct Log {
+    files: BTreeMap<(Source, PathBuf), File>,
+}
+
+impl Log {
+    /// Reads the transcripts in the homes of an agent: `~/.claude` or `~/.codex`, and those of added accounts.
+    pub fn scan(&mut self, source: Source, homes: &[PathBuf]) {
+        let folders = match source {
+            Source::Claude => ["projects", "transcripts"],
+            Source::Codex => ["sessions", "archived_sessions"],
+        };
+        let mut found = Vec::new();
+        for home in homes {
+            for folder in folders {
+                walk(&home.join(folder), &mut found);
+            }
+        }
+        self.files
+            .retain(|(of, path), _| *of != source || found.contains(path));
+        for path in found {
+            let Ok(metadata) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let (length, modified) = (metadata.len(), metadata.modified().ok());
+            let key = (source, path);
+            let same = self.files.get(&key);
+            if same.is_some_and(|f| f.length == length && f.modified == modified) {
+                continue;
+            }
+            let Ok(text) = std::fs::read(&key.1) else {
+                continue;
+            };
+            let text = String::from_utf8_lossy(&text);
+            let events = match source {
+                Source::Claude => parse::claude(&text, &session_of(&key.1)),
+                Source::Codex => parse::codex(&text, &session_of(&key.1)),
+            };
+            let file = File {
+                length,
+                modified,
+                events,
+            };
+            self.files.insert(key, file);
+        }
+    }
+
+    /// Each answer once, in the order of the files.
+    fn events(&self, source: Source) -> Vec<Event> {
+        let mut events: Vec<Event> = Vec::new();
+        let mut known = std::collections::HashMap::<&str, usize>::new();
+        let files = self.files.iter().filter(|((of, _), _)| *of == source);
+        for event in files.flat_map(|(_, file)| &file.events) {
+            let Some(key) = &event.key else {
+                events.push(event.clone());
+                continue;
+            };
+            let Some(&at) = known.get(key.as_str()) else {
+                known.insert(key, events.len());
+                events.push(event.clone());
+                continue;
+            };
+            // Claude writes an answer in several records, each with what was counted until then.
+            if source == Source::Claude {
+                let (kept, new) = (&mut events[at].tokens, &event.tokens);
+                kept.input = kept.input.max(new.input);
+                kept.output = kept.output.max(new.output);
+                kept.cache_read = kept.cache_read.max(new.cache_read);
+                kept.cache_write = kept.cache_write.max(new.cache_write);
+                kept.cache_write_1h = kept.cache_write_1h.max(new.cache_write_1h);
+                kept.total = kept.total.max(new.total);
+            }
+        }
+        events
+    }
+}
+
+fn session_of(path: &Path) -> String {
+    path.file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn walk(directory: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        let path = entry.path();
+        if kind.is_dir() {
+            walk(&path, found);
+        } else if kind.is_file() && path.extension().is_some_and(|e| e == "jsonl") {
+            found.push(path);
+        }
+    }
+}

@@ -1,0 +1,180 @@
+//! Transcripts that are made up here.
+
+use std::path::{Path, PathBuf};
+
+use jiff::tz::TimeZone;
+use serde_json::json;
+
+use super::{Log, Query, Range, Scope, Source, Tokens, Worktree, pricing};
+
+struct Home(PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("orcxide-history-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        Self(path)
+    }
+
+    fn write(&self, file: &str, lines: &[serde_json::Value]) {
+        let path = self.0.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("directory");
+        let text: Vec<String> = lines.iter().map(ToString::to_string).collect();
+        std::fs::write(path, text.join("\n")).expect("write");
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn query(range: Range, scope: Scope, worktree: &Path) -> Query {
+    Query {
+        range,
+        scope,
+        worktrees: vec![Worktree {
+            path: worktree.to_path_buf(),
+            name: "made-up".to_owned(),
+        }],
+        today: jiff::civil::date(2026, 6, 20),
+        zone: TimeZone::UTC,
+    }
+}
+
+fn claude(at: &str, id: &str, model: &str, cwd: &str, output: u64) -> serde_json::Value {
+    json!({"type": "assistant", "sessionId": "one", "timestamp": at, "cwd": cwd, "gitBranch": "main",
+        "requestId": "r", "message": {"id": id, "model": model, "usage": {
+            "input_tokens": 1000, "output_tokens": output, "cache_read_input_tokens": 3000,
+            "cache_creation_input_tokens": 2000,
+            "cache_creation": {"ephemeral_1h_input_tokens": 500}}}})
+}
+
+#[test]
+fn an_answer_of_claude_counts_once_and_by_range_and_scope() {
+    let home = Home::new("claude");
+    let records = [
+        claude(
+            "2026-06-20T10:00:00Z",
+            "a",
+            "claude-sonnet-4-6-20260101",
+            "/w/made/up",
+            10,
+        ),
+        claude(
+            "2026-06-20T10:30:00Z",
+            "a",
+            "claude-sonnet-4-6-20260101",
+            "/w/made/up",
+            100,
+        ),
+        claude(
+            "2026-06-01T09:00:00Z",
+            "b",
+            "claude-unknown-9",
+            "/elsewhere/a/b",
+            5,
+        ),
+    ];
+    home.write("projects/x/one.jsonl", &records);
+    // A fork copies what was before it.
+    home.write("projects/x/two.jsonl", &records[..2]);
+    let mut log = Log::default();
+    log.scan(Source::Claude, std::slice::from_ref(&home.0));
+
+    let all = log.report(
+        Source::Claude,
+        &query(Range::All, Scope::All, Path::new("/w/made")),
+    );
+    assert_eq!(all.summary.turns, 2);
+    assert_eq!(all.summary.sessions, 1);
+    assert_eq!(all.summary.tokens.output, 105);
+    assert!(all.summary.unpriced);
+    // 1000 × 3 + 100 × 15 + 3000 × 0.3 + 1500 × 3.75 + 500 × 6, in millionths.
+    assert!((all.summary.cost.expect("cost") - 0.014_025).abs() < 1e-9);
+    assert_eq!(all.days.len(), 2);
+    assert_eq!(all.models[0].label, "claude-sonnet-4-6-20260101");
+    let projects: Vec<_> = all.projects.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(projects, ["made-up", "a/b"]);
+    assert_eq!(all.sessions[0].project, "");
+
+    let week = log.report(
+        Source::Claude,
+        &query(Range::Week, Scope::Worktrees, Path::new("/w/made")),
+    );
+    assert_eq!(week.summary.turns, 1);
+    assert!(!week.summary.unpriced);
+    assert_eq!(week.sessions[0].project, "made-up");
+    assert_eq!(week.sessions[0].branch.as_deref(), Some("main"));
+}
+
+fn count(at: &str, total: u64, last: u64) -> serde_json::Value {
+    let usage =
+        |n: u64| json!({"input_tokens": n, "cached_input_tokens": n / 2, "output_tokens": n / 10});
+    json!({"type": "event_msg", "timestamp": at, "payload": {"type": "token_count",
+        "info": {"total_token_usage": usage(total), "last_token_usage": usage(last)}}})
+}
+
+#[test]
+fn codex_counts_what_each_record_adds() {
+    let home = Home::new("codex");
+    home.write(
+        "sessions/2026/06/20/rollout-a.jsonl",
+        &[
+            json!({"type": "session_meta", "payload": {"id": "s", "cwd": "/w/made"}}),
+            json!({"type": "turn_context", "payload": {"turn_id": "t", "model": "gpt-5.4-high"}}),
+            count("2026-06-20T10:00:00Z", 1000, 1000),
+            // Said again: nothing new.
+            count("2026-06-20T10:00:01Z", 1000, 1000),
+            count("2026-06-20T10:05:00Z", 3000, 2000),
+        ],
+    );
+    let mut log = Log::default();
+    log.scan(Source::Codex, std::slice::from_ref(&home.0));
+    let report = log.report(
+        Source::Codex,
+        &query(Range::Month, Scope::Worktrees, Path::new("/w/made")),
+    );
+    assert_eq!(report.summary.turns, 2);
+    assert_eq!(
+        report.summary.tokens,
+        Tokens {
+            input: 3000,
+            output: 300,
+            cache_read: 1500,
+            total: 3300,
+            ..Tokens::default()
+        }
+    );
+    // 1500 × 2.5 + 1500 × 0.25 + 300 × 15, in millionths.
+    assert!((report.summary.cost.expect("cost") - 0.008_625).abs() < 1e-9);
+    assert_eq!(report.sessions[0].minutes, 5);
+}
+
+#[test]
+fn model_names_are_brought_to_those_of_the_prices() {
+    let tokens = Tokens {
+        output: 1_000_000,
+        ..Tokens::default()
+    };
+    let cost = |source, model| pricing::cost(source, Some(model), &tokens);
+    assert_eq!(
+        cost(Source::Claude, "claude-3-5-sonnet-20241022"),
+        Some(15.0)
+    );
+    assert_eq!(cost(Source::Claude, "claude-opus-4.0"), Some(75.0));
+    assert_eq!(
+        cost(
+            Source::Claude,
+            "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+        ),
+        Some(5.0)
+    );
+    assert_eq!(cost(Source::Claude, "claude-opus-9"), None);
+    assert_eq!(cost(Source::Codex, "gpt-5.1-codex-max-xhigh"), Some(10.0));
+    assert_eq!(cost(Source::Codex, "gpt-5.4-mini (high)"), Some(4.5));
+    assert_eq!(cost(Source::Codex, "gpt-5.2-2025-12-11"), Some(14.0));
+    assert_eq!(cost(Source::Codex, "gpt-7"), None);
+}

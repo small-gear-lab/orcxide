@@ -33,6 +33,7 @@ mod source;
 mod ssh;
 mod state;
 mod usage;
+pub mod usage_history;
 mod worktree;
 
 pub use agents::{AGENTS, Agent, Permissions, agent_of, find_command};
