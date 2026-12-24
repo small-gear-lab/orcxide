@@ -232,6 +232,8 @@ pub struct AgentsConfig {
     pub settings: BTreeMap<String, AgentSettings>,
     /// Accounts kept apart, each in a configuration directory of its own.
     pub accounts: Vec<Account>,
+    /// By agent: the name of the account new sessions use; the usual sign-in without one.
+    pub selected: BTreeMap<String, String>,
     /// Commands of the user, offered with the agents.
     pub custom: Vec<CustomAgent>,
     /// MCP servers that are handed to the agents when they are started.
@@ -248,6 +250,7 @@ impl Default for AgentsConfig {
             hibernate_after_minutes: 0,
             settings: BTreeMap::new(),
             accounts: Vec::new(),
+            selected: BTreeMap::new(),
             custom: Vec::new(),
             mcp_servers: Vec::new(),
             status_hooks: true,

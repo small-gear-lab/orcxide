@@ -17,7 +17,7 @@ use super::hosts::{hooks, on_host};
 use super::side::Side;
 use super::{Workbench, bots, presence};
 use crate::config::AgentsConfig;
-use crate::launch::{Launch, for_bot, launches_of, terminal_command};
+use crate::launch::{Launch, for_bot, launches_of, select_account, terminal_command};
 use crate::saved::Asleep;
 use crate::status::{FILE_VARIABLE, Status, limits_file, session_file};
 
@@ -303,6 +303,10 @@ impl Workbench {
             && let Err(error) = for_bot(&mut launch, store, &bot, resumed)
         {
             self.sidebar.report(bots::said(&error));
+        }
+        // After the bot has seen which agent it is.
+        if !resumed {
+            select_account(&mut launch, &self.agents);
         }
         let status = self.new_status_file();
         let directory = launch

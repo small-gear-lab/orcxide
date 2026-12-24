@@ -351,6 +351,7 @@ fn apply(
     workbench.set_usage_history(config.usage_history);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
+    workbench.set_accounts_home(launch::accounts_of_user());
     workbench.set_hosts(config.ssh_hosts, config.remotes);
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
         user,

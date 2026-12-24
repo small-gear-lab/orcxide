@@ -1151,3 +1151,16 @@ What an agent has configured is listed and can be copied; the file of the agent 
 "Move". Of pasted variables only the names are kept. Not there of Orca's screen: the catalog, sign-in, saved keys,
 the check of a connection, servers of plugins, the management of the files of the agents, and other agents than these
 two. An entry cannot be turned off for both agents; it is removed.
+
+## Accounts (#384)
+
+An account is a directory of its own for the sign-in of Claude Code or Codex (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
+The window makes it in `$XDG_DATA_HOME/orcxide/accounts/<agent>/<name>`, readable by the user alone, and runs the
+sign-in of the agent in a tab; orcxide never reads what the agent keeps there. `agents.selected` names the account
+of new sessions of an agent; a conversation that goes on keeps the sign-in of the launch it is resumed with, and a
+session on another host takes none. Removing an account deletes its directory only when it is the one the window
+made, after asking; a directory named by hand stays.
+
+Not as in Orca: the account is named by the user (Orca shows the email address it reads from the sign-in), the
+directory is a whole configuration of the agent (Orca shares settings and history between accounts and swaps the
+credentials), there is no automatic switching, and no accounts of other agents or per host.

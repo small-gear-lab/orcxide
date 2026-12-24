@@ -5807,3 +5807,52 @@ fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
     assert_eq!(kept, theirs);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_account_is_added_signed_in_used_and_removed_once_told(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-accountview-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    // A stand-in for Claude Code, found in the search path.
+    let program = root.join("claude");
+    std::fs::write(&program, "#!/bin/sh\n").expect("write");
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(&program, mode).expect("mode");
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    let folder = root.join("accounts/claude/work");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.set_accounts_home(Some(root.join("accounts")));
+            workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.open_account_form("claude", None, window, cx);
+            let name = workbench
+                .settings
+                .accounts
+                .form
+                .as_ref()
+                .expect("the dialog")
+                .name
+                .clone();
+            name.update(cx, |input, cx| input.set_value("work", window, cx));
+            workbench.save_account_form(window, cx);
+            assert!(workbench.settings.accounts.form.is_none());
+            assert!(folder.is_dir());
+            let account = workbench.agents.accounts[0].clone();
+            workbench.ask_to_remove_account(account, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // Asking removes nothing.
+    assert!(folder.is_dir());
+    click_selector("confirm-remove-account", cx);
+    cx.run_until_parked();
+    assert!(!folder.exists());
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(!written.contains("name = \"work\""), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}

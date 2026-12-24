@@ -33,6 +33,7 @@ use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 use orcxide_core::{Limit, Roots, SkillRoots};
 use orcxide_protocol::runtime_directory;
 
+mod accounts;
 mod activity;
 mod admission;
 mod agents;
@@ -933,6 +934,7 @@ impl Workbench {
             || self.focus_review(window, cx)
             || self.focus_host_form(window, cx)
             || self.focus_quick_form(window, cx)
+            || self.focus_account_form(window, cx)
             || self.focus_mcp_form(window, cx)
         {
         } else if let Some(chat) = self

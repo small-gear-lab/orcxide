@@ -110,6 +110,43 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
     launches.into_iter().chain(custom).collect()
 }
 
+/// Give a new session of a plain agent the account that is chosen for it. A conversation that goes on stays with the
+/// one it was had with.
+pub fn select_account(launch: &mut Launch, agents: &AgentsConfig) {
+    // The directory of an account is of this computer.
+    let plain = launch.id.filter(|id| launch.key.as_deref() == Some(*id));
+    let Some(id) = plain.filter(|_| launch.host.is_none()) else {
+        return;
+    };
+    let chosen = agents.selected.get(id).and_then(|name| {
+        let accounts = agents.accounts.iter();
+        accounts
+            .into_iter()
+            .find(|a| a.agent == id && &a.name == name)
+    });
+    let (Some(account), Some(variable)) = (chosen, Account::variable(id)) else {
+        return;
+    };
+    launch.key = Some(format!("{id}:{}", account.name));
+    launch.name = format!("{} ({})", launch.name, account.name);
+    launch.environment.push((
+        variable.to_owned(),
+        account.directory.to_string_lossy().into_owned(),
+    ));
+}
+
+/// Where the sign-ins of the accounts that are added in the window are kept: in the data directory of the user.
+pub fn accounts_of_user() -> Option<PathBuf> {
+    let variable = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    variable("XDG_DATA_HOME")
+        .or_else(|| variable("HOME").map(|home| home.join(".local/share")))
+        .map(|data| data.join("orcxide/accounts"))
+}
+
 /// The folder where the homes of the bots are: in the data directory of the user, apart for each profile.
 pub fn bots_of_user() -> Option<Bots> {
     let variable = |name| {

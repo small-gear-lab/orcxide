@@ -58,12 +58,13 @@ pub(super) enum Section {
     QuickCommands,
     Projects,
     McpServers,
+    Accounts,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 10] = [
+    const ALL: [Self; 11] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
@@ -73,6 +74,7 @@ impl Section {
         Self::QuickCommands,
         Self::Projects,
         Self::McpServers,
+        Self::Accounts,
         Self::Values,
     ];
 
@@ -87,6 +89,7 @@ impl Section {
             Self::QuickCommands => "Quick Commands",
             Self::Projects => "Projects",
             Self::McpServers => "MCP Servers",
+            Self::Accounts => "Accounts",
             Self::Values => "All values",
         }
     }
@@ -95,7 +98,12 @@ impl Section {
     const fn draws_itself(self) -> bool {
         matches!(
             self,
-            Self::Shortcuts | Self::Usage | Self::QuickCommands | Self::Projects | Self::McpServers
+            Self::Shortcuts
+                | Self::Usage
+                | Self::QuickCommands
+                | Self::Projects
+                | Self::McpServers
+                | Self::Accounts
         )
     }
 
@@ -110,6 +118,7 @@ impl Section {
             Self::QuickCommands => IconName::Zap,
             Self::Projects => IconName::Folder,
             Self::McpServers => IconName::Plug,
+            Self::Accounts => IconName::User,
             Self::Values => IconName::List,
         }
     }
@@ -350,6 +359,7 @@ const VALUES: &[&str] = &[
     "agents.hibernate_after_minutes",
     "agents.settings",
     "agents.accounts",
+    "agents.selected",
     "agents.custom",
     "agents.mcp_servers",
     "cleanup.enabled",
@@ -402,6 +412,7 @@ pub(super) struct Settings {
     section: Section,
     shortcuts: shortcuts::Editing,
     pub(super) mcp: super::mcp_servers::Servers,
+    pub(super) accounts: super::accounts::Accounts,
 }
 
 /// Whether the file of an administrator fixes `key`.
@@ -909,6 +920,7 @@ impl Workbench {
             Section::QuickCommands => self.quick_card(sought, cx),
             Section::Projects => self.project_cards(sought, cx),
             Section::McpServers => self.mcp_card(sought, cx),
+            Section::Accounts => self.account_cards(sought, cx),
             _ => {
                 let priority = self.priority_row(files, config, sought, cx);
                 self.shortcut_list(files, config, sought, priority, cx)

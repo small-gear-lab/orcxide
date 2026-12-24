@@ -1,0 +1,677 @@
+// The list of accounts, the choice of the one that is used, adding, signing in and removing, and their words follow
+// Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/settings/accounts/claude/accounts-pane-claude-section.tsx
+//   src/renderer/src/components/settings/accounts/codex/accounts-pane-codex-section.tsx
+//   src/renderer/src/components/settings/accounts/accounts-pane-removal-dialogs.tsx
+//   src/renderer/src/components/settings/accounts/add-account.tsx
+//   src/main/claude-accounts/sign-in/claude-login-session.ts
+//   src/main/codex-accounts/login/codex-login-session.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The accounts of Claude Code and Codex. Each has a directory of its own, in which the agent keeps its sign-in;
+//! orcxide makes the directory and runs the sign-in of the agent, and never reads what it keeps.
+
+use std::fs;
+use std::os::unix::fs::DirBuilderExt as _;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::find_command;
+use orcxide_terminal::SpawnOptions;
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
+
+use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
+use super::dialog::button;
+use super::settings::{managed, read_document, save_document};
+use crate::config::{Account, Config};
+use crate::i18n::{tr, trf};
+
+/// The agents that keep accounts apart: its id, how the window calls it, and what signs it in.
+const PROVIDERS: [(&str, &str, &[&str]); 2] = [
+    ("claude", "Claude", &["auth", "login", "--claudeai"]),
+    ("codex", "Codex", &["login"]),
+];
+
+/// The file in which an agent keeps its sign-in; only whether it is there is looked at.
+fn credential_file(agent: &str) -> &'static str {
+    if agent == "codex" {
+        "auth.json"
+    } else {
+        ".credentials.json"
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Accounts {
+    /// Where the directories of added accounts are made.
+    pub(super) home: Option<PathBuf>,
+    pub(super) form: Option<Form>,
+    said: Option<SharedString>,
+}
+
+/// The dialog that names an account.
+pub(super) struct Form {
+    pub(super) agent: &'static str,
+    /// The one that is renamed; a new one without it.
+    renamed: Option<String>,
+    pub(super) name: Entity<InputState>,
+}
+
+/// What is done to the list in the file.
+pub(super) enum Edit<'a> {
+    Add(&'a Account),
+    Rename(&'a str),
+    Remove,
+    /// Make it the one new sessions use; the usual sign-in without a name.
+    Select,
+}
+
+fn agents_table(document: &mut DocumentMut) -> Result<&mut Table, String> {
+    let agents = document.entry("agents").or_insert_with(|| {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        Item::Table(table)
+    });
+    agents
+        .as_table_mut()
+        .ok_or_else(|| trf("{} is not a table", &["agents"]))
+}
+
+/// Change the accounts of `agent` in the file, and leave the rest.
+fn store(file: &Path, agent: &str, name: Option<&str>, edit: &Edit<'_>) -> Result<(), String> {
+    let mut document = read_document(file)?;
+    let agents = agents_table(&mut document)?;
+    let chosen = agents
+        .get("selected")
+        .and_then(|selected| selected.get(agent))
+        .and_then(Item::as_str)
+        .map(str::to_owned);
+    let list = agents
+        .entry("accounts")
+        .or_insert_with(|| Item::ArrayOfTables(ArrayOfTables::new()))
+        .as_array_of_tables_mut()
+        .ok_or_else(|| trf("{} is not a table", &["agents.accounts"]))?;
+    let holds = |table: &Table, key, text| table.get(key).and_then(Item::as_str) == Some(text);
+    let at = name.and_then(|name| {
+        list.iter()
+            .position(|t| holds(t, "agent", agent) && holds(t, "name", name))
+    });
+    // The new choice, when it changes: `Some(None)` is the usual sign-in.
+    let choice = match edit {
+        Edit::Add(account) => {
+            let mut table = Table::new();
+            table.insert("agent", value(&account.agent));
+            table.insert("name", value(&account.name));
+            table.insert(
+                "directory",
+                value(account.directory.to_string_lossy().as_ref()),
+            );
+            list.push(table);
+            None
+        }
+        Edit::Rename(new) => {
+            if let Some(table) = at.and_then(|at| list.get_mut(at)) {
+                table.insert("name", value(*new));
+            }
+            (chosen.as_deref() == name).then_some(Some(*new))
+        }
+        Edit::Remove => {
+            if let Some(at) = at {
+                list.remove(at);
+            }
+            (chosen.as_deref() == name).then_some(None)
+        }
+        Edit::Select => Some(name),
+    };
+    if let Some(choice) = choice {
+        let selected = agents
+            .entry("selected")
+            .or_insert_with(|| Item::Table(Table::new()))
+            .as_table_like_mut()
+            .ok_or_else(|| trf("{} is not a table", &["agents.selected"]))?;
+        match choice {
+            Some(name) => {
+                selected.insert(agent, value(name));
+            }
+            None => {
+                selected.remove(agent);
+            }
+        }
+    }
+    save_document(file, &document)
+}
+
+/// The directory of a new account, when its name can be one of a directory.
+fn directory_of(home: &Path, agent: &str, name: &str) -> Result<PathBuf, String> {
+    let plain = !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || " -_.@+".contains(c));
+    if name.is_empty() || !plain {
+        return Err(tr("A name is letters, digits, spaces and - _ . @ +").to_owned());
+    }
+    Ok(home.join(agent).join(name))
+}
+
+/// Whether orcxide made the directory, so that removing the account may delete it.
+fn ours(home: Option<&Path>, account: &Account) -> bool {
+    home.is_some_and(|home| {
+        let parent = home.join(&account.agent);
+        account.directory.parent() == Some(parent.as_path())
+            && account.directory.file_name().is_some()
+    })
+}
+
+fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
+    div()
+        .id((id, at))
+        .debug_selector(move || format!("{id}-{at}"))
+        .px_1()
+        .cursor_pointer()
+        .child(tr(said))
+}
+
+impl Workbench {
+    pub fn set_accounts_home(&mut self, home: Option<PathBuf>) {
+        self.settings.accounts.home = home;
+    }
+
+    /// Change the accounts in the file and in what is started from now on. Says whether it is done.
+    fn put_account(
+        &mut self,
+        agent: &str,
+        name: Option<&str>,
+        edit: &Edit<'_>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        cx.notify();
+        let Some(files) = self.settings_files() else {
+            return false;
+        };
+        let fixed = ["agents.accounts", "agents.selected"]
+            .iter()
+            .any(|key| managed(&files.managed, key));
+        let done = if fixed {
+            Err(tr("Fixed by the administrator").to_owned())
+        } else {
+            store(&files.user, agent, name, edit)
+                .and_then(|()| Config::load_from(Some(&files.user), &files.managed))
+        };
+        match done {
+            Ok(config) => {
+                self.agents.accounts = config.agents.accounts;
+                self.agents.selected = config.agents.selected;
+                self.settings.accounts.said = None;
+                true
+            }
+            Err(error) => {
+                self.settings.accounts.said = Some(error.into());
+                false
+            }
+        }
+    }
+
+    pub(super) fn open_account_form(
+        &mut self,
+        agent: &'static str,
+        renamed: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let old = renamed.clone().unwrap_or_default();
+        let name = cx.new(|cx| InputState::new(window, cx).default_value(old));
+        self.settings.accounts.said = None;
+        self.settings.accounts.form = Some(Form {
+            agent,
+            renamed,
+            name,
+        });
+        self.focus_account_form(window, cx);
+        cx.notify();
+    }
+
+    /// Give the keys to the dialog, when it is open.
+    pub(super) fn focus_account_form(&self, window: &mut Window, cx: &mut App) -> bool {
+        let Some(form) = &self.settings.accounts.form else {
+            return false;
+        };
+        form.name.update(cx, |name, cx| name.focus(window, cx));
+        true
+    }
+
+    fn close_account_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.accounts.form = None;
+        self.settings.accounts.said = None;
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn save_account_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &self.settings.accounts.form else {
+            return;
+        };
+        let (agent, renamed) = (form.agent, form.renamed.clone());
+        let name = form.name.read(cx).value().trim().to_owned();
+        if renamed.as_ref() == Some(&name) {
+            self.close_account_form(window, cx);
+            return;
+        }
+        let done = match renamed {
+            _ if self.account(agent, &name).is_some() => {
+                Err(trf("{} has an account {} already", &[agent, &name]))
+            }
+            Some(_) if name.is_empty() => Err(tr("An account needs a name").to_owned()),
+            Some(old) => Ok(self.put_account(agent, Some(&old), &Edit::Rename(&name), cx)),
+            None => self.add_account(agent, &name, window, cx),
+        };
+        match done {
+            Ok(true) => self.close_account_form(window, cx),
+            Ok(false) => {}
+            Err(error) => {
+                self.settings.accounts.said = Some(error.into());
+                cx.notify();
+            }
+        }
+    }
+
+    fn account(&self, agent: &str, name: &str) -> Option<&Account> {
+        let accounts = self.agents.accounts.iter();
+        accounts
+            .into_iter()
+            .find(|a| a.agent == agent && a.name == name)
+    }
+
+    /// Make the directory, keep the account and sign it in.
+    fn add_account(
+        &mut self,
+        agent: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<bool, String> {
+        let home = self.settings.accounts.home.as_deref();
+        let home = home.ok_or_else(|| tr("there is no home directory").to_owned())?;
+        let directory = directory_of(home, agent, name)?;
+        // A directory that is there holds what is not known here, perhaps another sign-in.
+        if directory.symlink_metadata().is_ok() {
+            return Err(trf(
+                "{} is there already",
+                &[&directory.display().to_string()],
+            ));
+        }
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&directory)
+            .map_err(|error| error.to_string())?;
+        let account = Account {
+            agent: agent.to_owned(),
+            name: name.to_owned(),
+            directory,
+        };
+        if !self.put_account(agent, None, &Edit::Add(&account), cx) {
+            // Still empty.
+            let _ = fs::remove_dir(&account.directory);
+            return Ok(false);
+        }
+        self.sign_in(&account, window, cx);
+        Ok(true)
+    }
+
+    /// Run the sign-in of the agent in a tab, with the directory of the account.
+    pub(super) fn sign_in(
+        &mut self,
+        account: &Account,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let search = self
+            .agent_path
+            .clone()
+            .or_else(|| std::env::var_os("PATH"))
+            .unwrap_or_default();
+        let (Some(&(agent, title, login)), Some(variable)) = (
+            PROVIDERS.iter().find(|p| p.0 == account.agent),
+            Account::variable(&account.agent),
+        ) else {
+            return;
+        };
+        let Some(program) = find_command(agent, &search) else {
+            self.settings.accounts.said = Some(trf("{} is not installed", &[title]).into());
+            cx.notify();
+            return;
+        };
+        // The shell stays, so that what the sign-in said can be read.
+        // Tests set their own, so as not to run the shell of whoever runs them.
+        let shell = self.shell.as_ref().map_or_else(
+            || std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned()),
+            |(shell, _)| shell.clone(),
+        );
+        let mut arguments = vec![
+            format!("{variable}={}", account.directory.display()),
+            "sh".to_owned(),
+            "-c".to_owned(),
+            r#"shell=$1; shift; "$@"; exec "$shell""#.to_owned(),
+            "orcxide".to_owned(),
+            shell,
+            program.to_string_lossy().into_owned(),
+        ];
+        arguments.extend(login.iter().map(ToString::to_string));
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("env".to_owned(), arguments)),
+            working_directory: None,
+        };
+        self.overlay = None;
+        let beside = self.active_pane();
+        self.open_tab(options, beside, window, cx);
+        if let Some(tab) = self.tab_mut() {
+            tab.name = Some(trf("Sign in with {}", &[title]));
+        }
+        self.remember();
+    }
+
+    /// Ask before an account is removed, naming what goes with it.
+    pub(super) fn ask_to_remove_account(
+        &mut self,
+        account: Account,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let directory = account.directory.display().to_string();
+        let deletes = ours(self.settings.accounts.home.as_deref(), &account);
+        let mut lines = vec![Line::Text(account.name.clone())];
+        if deletes {
+            lines.push(Line::Warning(tr("This account’s folder is deleted, including its sign-in, MCP logins and past sessions. This cannot be undone.").to_owned()));
+        } else {
+            lines.push(Line::Text(
+                tr("The folder was not made by orcxide and stays on disk.").to_owned(),
+            ));
+        }
+        lines.push(Line::Item(directory));
+        let selected = self.agents.selected.get(&account.agent);
+        if selected == Some(&account.name) {
+            lines.push(Line::Text(
+                tr("New sessions use the system default.").to_owned(),
+            ));
+        }
+        let title = tr(if account.agent == "codex" {
+            "Remove Codex Account?"
+        } else {
+            "Remove Claude Account?"
+        });
+        let remove = Choice::new(
+            "confirm-remove-account",
+            "Remove account",
+            true,
+            move |this, _, cx| this.remove_account(&account, cx),
+        );
+        let asked = Confirmation::new(title.to_owned(), lines, vec![remove], 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn remove_account(&mut self, account: &Account, cx: &mut Context<Self>) {
+        let deletes = ours(self.settings.accounts.home.as_deref(), account);
+        let name = Some(account.name.as_str());
+        if !self.put_account(&account.agent, name, &Edit::Remove, cx) || !deletes {
+            return;
+        }
+        // A link is removed, not what it leads to.
+        let removed = match account.directory.symlink_metadata() {
+            Ok(found) if found.is_symlink() => fs::remove_file(&account.directory),
+            Ok(_) => fs::remove_dir_all(&account.directory),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = removed {
+            self.settings.accounts.said = Some(error.to_string().into());
+        }
+    }
+
+    /// The title of the dialog, and its content.
+    pub(super) fn account_form_view(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<(&'static str, AnyElement)> {
+        let form = self.settings.accounts.form.as_ref()?;
+        let provider = PROVIDERS.iter().find(|p| p.0 == form.agent)?.1;
+        let (title, confirm) = if form.renamed.is_some() {
+            (tr("Rename"), tr("Save").to_owned())
+        } else {
+            (tr("Add account"), trf("Sign in with {}", &[provider]))
+        };
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                match event.keystroke.key.as_str() {
+                    "escape" => {
+                        cx.stop_propagation();
+                        this.close_account_form(window, cx);
+                    }
+                    "enter" => {
+                        cx.stop_propagation();
+                        this.save_account_form(window, cx);
+                    }
+                    _ => {}
+                }
+            }))
+            .child(div().font_weight(FontWeight::MEDIUM).child(tr("Name")))
+            .child(Input::new(&form.name))
+            .children(self.settings.accounts.said.clone())
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(button("account-cancel", tr("Cancel"), false, cx).on_click(
+                        cx.listener(|this, _, window, cx| this.close_account_form(window, cx)),
+                    ))
+                    .child(button("account-save", confirm, true, cx).on_click(
+                        cx.listener(|this, _, window, cx| this.save_account_form(window, cx)),
+                    )),
+            );
+        Some((title, body.into_any_element()))
+    }
+
+    /// The section of the settings.
+    pub(super) fn account_cards(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
+        let cards: Vec<Div> = PROVIDERS
+            .iter()
+            .enumerate()
+            .filter(|(_, (agent, ..))| {
+                agent.contains(sought) || tr("Accounts").to_lowercase().contains(sought)
+            })
+            .map(|(at, &(agent, title, _))| self.provider_card(at, agent, title, cx))
+            .collect();
+        (!cards.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_6()
+                .children(
+                    self.settings
+                        .accounts
+                        .said
+                        .clone()
+                        .filter(|_| self.settings.accounts.form.is_none()),
+                )
+                .children(cards)
+        })
+    }
+
+    fn provider_card(
+        &self,
+        at: usize,
+        agent: &'static str,
+        title: &'static str,
+        cx: &Context<Self>,
+    ) -> Div {
+        let selected = self.agents.selected.get(agent);
+        let used = selected.filter(|name| self.account(agent, name).is_some());
+        let mut rows = vec![Self::account_row(at * 100, agent, None, used.is_none(), cx)];
+        let accounts = self.agents.accounts.iter().filter(|a| a.agent == agent);
+        rows.extend(accounts.enumerate().map(|(n, account)| {
+            let on = used == Some(&account.name);
+            Self::account_row(at * 100 + n + 1, agent, Some(account), on, cx)
+        }));
+        let add = button("account-add", tr("Add account"), false, cx)
+            .id(("account-add", at))
+            .debug_selector(move || format!("account-add-{agent}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_account_form(agent, None, window, cx);
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(trf("{} accounts", &[title])),
+                    )
+                    .child(add),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .rounded_xl()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .children(rows),
+            )
+    }
+
+    /// The system default, or one of the accounts.
+    fn account_row(
+        at: usize,
+        agent: &'static str,
+        account: Option<&Account>,
+        used: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let name = account.map_or_else(
+            || tr("System default").to_owned(),
+            |account| account.name.clone(),
+        );
+        let said = account.map_or_else(
+            || tr("The sign-in the agent has on this computer.").to_owned(),
+            |account| {
+                if account.directory.join(credential_file(agent)).exists() {
+                    account.directory.display().to_string()
+                } else {
+                    tr("Needs sign-in").to_owned()
+                }
+            },
+        );
+        let chosen = account.map(|a| a.name.clone());
+        let row = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_4()
+            .py_2()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(name)
+                    .child(div().truncate().text_color(muted).child(said)),
+            )
+            .child(if used {
+                div()
+                    .text_color(muted)
+                    .child(tr("Active"))
+                    .into_any_element()
+            } else {
+                word("account-use", at, "Use")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.put_account(agent, chosen.as_deref(), &Edit::Select, cx);
+                    }))
+                    .into_any_element()
+            });
+        row.when_some(account.cloned(), |row, account| {
+            let (signed, renamed, removed) = (account.clone(), account.name.clone(), account);
+            row.child(word("account-sign-in", at, "Sign in").on_click(
+                cx.listener(move |this, _, window, cx| this.sign_in(&signed, window, cx)),
+            ))
+            .child(word("account-rename", at, "Rename").on_click(cx.listener(
+                move |this, _, window, cx| {
+                    this.open_account_form(agent, Some(renamed.clone()), window, cx);
+                },
+            )))
+            .child(word("account-remove", at, "Remove").on_click(cx.listener(
+                move |this, _, window, cx| {
+                    this.ask_to_remove_account(removed.clone(), window, cx);
+                },
+            )))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Account, Config, Edit, directory_of, ours, store};
+    use std::path::Path;
+
+    #[test]
+    fn a_name_cannot_lead_elsewhere_and_only_our_directories_are_deleted() {
+        let home = Path::new("/data/accounts");
+        assert!(directory_of(home, "claude", "me@work").is_ok());
+        for wrong in ["", "..", ".hidden", "a/b", "a\nb"] {
+            assert!(directory_of(home, "claude", wrong).is_err(), "{wrong:?}");
+        }
+        let account = |directory: &str| Account {
+            agent: "claude".to_owned(),
+            name: "work".to_owned(),
+            directory: directory.into(),
+        };
+        assert!(ours(Some(home), &account("/data/accounts/claude/work")));
+        for elsewhere in [
+            "/data/accounts/claude",
+            "/data/accounts/codex/work",
+            "/home/me/.claude",
+        ] {
+            assert!(!ours(Some(home), &account(elsewhere)), "{elsewhere}");
+        }
+        assert!(!ours(None, &account("/data/accounts/claude/work")));
+    }
+
+    #[test]
+    fn the_choice_follows_the_account_and_the_rest_of_the_file_stays() {
+        let root = std::env::temp_dir().join(format!("orcxide-accountsui-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let file = root.join("config.toml");
+        std::fs::write(&file, "# mine\nautosave = true\n").expect("write");
+        let account = Account {
+            agent: "claude".to_owned(),
+            name: "work".to_owned(),
+            directory: "/accounts/work".into(),
+        };
+        let chosen = || {
+            let text = std::fs::read_to_string(&file).expect("read");
+            assert!(text.contains("# mine"), "{text}");
+            Config::parse(&text).expect("valid").agents.selected
+        };
+        store(&file, "claude", None, &Edit::Add(&account)).expect("add");
+        assert!(chosen().is_empty());
+        store(&file, "claude", Some("work"), &Edit::Select).expect("select");
+        store(&file, "claude", Some("work"), &Edit::Rename("job")).expect("rename");
+        assert_eq!(chosen().get("claude").map(String::as_str), Some("job"));
+        store(&file, "claude", Some("job"), &Edit::Remove).expect("remove");
+        assert!(chosen().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

@@ -167,6 +167,9 @@ name = "work"
 directory = "/home/me/.claude-work"
 ```
 
+Settings → Accounts adds one (in a directory under `~/.local/share/orcxide/accounts`, with the sign-in of the agent in
+a tab), chooses the one new sessions use, renames and removes.
+
 Ctrl+Shift+J lists what every agent is doing, those that want you first; a click goes to it.
 
 The same list updates Claude Code and Codex, and installs a known agent that is missing with its maker's command,

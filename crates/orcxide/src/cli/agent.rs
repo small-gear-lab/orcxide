@@ -14,14 +14,16 @@ use serde_json::{Value, json};
 use super::terminal::{self, SIZE};
 use super::usage;
 use crate::backend::{Backend, Client};
-use crate::config::Config;
-use crate::launch::{Launch, launches_of, terminal_command};
+use crate::config::{AgentsConfig, Config};
+use crate::launch::{Launch, launches_of, select_account, terminal_command};
 
 /// What the commands act on; tests give their own.
 pub struct Context {
     pub client: Client,
     pub directory: RuntimeDirectory,
     pub launches: Vec<Launch>,
+    /// Says which account a new session gets.
+    pub agents: AgentsConfig,
     /// The program that the hooks of the agents run.
     pub program: String,
     pub roots: Option<Roots>,
@@ -36,6 +38,7 @@ impl Context {
             client: Backend::daemon()?,
             directory: runtime_directory().ok_or("there is no runtime directory")?,
             launches: launches_of(&config.agents, &search),
+            agents: config.agents,
             program: program.to_string_lossy().into_owned(),
             roots: Roots::of_user(),
         })
@@ -162,6 +165,10 @@ pub(super) fn start_in(
         .find(|l| l.key.as_deref() == Some(name) || l.name == name)
         .cloned()
         .ok_or_else(|| format!("{name:?} is not installed: see `orcxide agent list`"))?;
+    // A conversation that goes on stays with the sign-in it was had with.
+    if !added.iter().any(|a| ["--resume", "resume"].contains(a)) {
+        select_account(&mut launch, &context.agents);
+    }
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
     adjust(&mut launch)?;
 
@@ -289,6 +296,7 @@ mod tests {
         let context = Context {
             client,
             directory: directory.clone(),
+            agents: AgentsConfig::default(),
             launches: vec![Launch {
                 directory: None,
                 id: None,
