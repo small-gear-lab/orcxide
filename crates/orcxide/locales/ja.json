@@ -1470,7 +1470,6 @@
   "They can no longer ask {} on GitHub.": "この人は GitHub で {} に依頼できなくなります。",
   "Watched repositories": "監視するリポジトリ",
   "Who can ask": "依頼できる人",
-  "Write {} on a line of a comment on an issue or pull request.": "issue またはプルリクエストのコメントの行に {} と書いてください。",
   "You, as gh is signed in, can always ask.": "gh にサインインしているあなたは常に依頼できます。",
   "A file that someone else can make this bot from. It is a copy: nothing that happens to either reaches the other.": "他の人がこのボットを作れるファイルです。コピーなので、どちらに起きたことも相手には伝わりません。",
   "Automations, turned off": "オートメーション（オフの状態）",
@@ -1755,5 +1754,8 @@
   "The saved values of these variables are lost: {}": "次の変数の保存済みの値は失われる: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "エディタを開いた後でツールが変更された。閉じて開き直してから保存してね。",
   "there is no tool {} that a command starts": "コマンドで起動するツール {} はない",
-  "Set in your environment: {}": "環境変数に設定してね: {}"
+  "Set in your environment: {}": "環境変数に設定してね: {}",
+  "Default bot for my requests": "自分のリクエストに使うデフォルトのボット",
+  "It takes a line of yours that starts with {} and names no bot.": "{} で始まってボット名がない、あなたの行を引き受ける。",
+  "Write {} on a line of a comment or description of an issue or pull request.": "issue か pull request のコメントか説明の行に {} と書いてね。"
 }

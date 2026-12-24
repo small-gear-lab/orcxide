@@ -61,8 +61,8 @@ pub use bot_folders::{
     Folders,
 };
 pub use bot_github::{
-    BotGitHub, GITHUB_ASK, GITHUB_ASKED, GITHUB_REPLY_MARK, GitHubAsk, GitHubRecords, asked_of,
-    github_login, github_prompt, github_repository,
+    AskedIn, BotGitHub, GITHUB_ASK, GITHUB_ASKED, GITHUB_REPLY_MARK, GitHubAsk, GitHubRecords,
+    asked_of, github_login, github_prompt, github_repository,
 };
 pub use bot_groups::{
     GROUP_HANDOFFS, GROUP_MEMBERS, Group, GroupError, GroupMessage, Groups, Member, ReplyMode,

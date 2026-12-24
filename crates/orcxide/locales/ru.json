@@ -1471,7 +1471,6 @@
   "They can no longer ask {} on GitHub.": "Этот человек больше не сможет обращаться к {} на GitHub.",
   "Watched repositories": "Отслеживаемые репозитории",
   "Who can ask": "Кто может обращаться",
-  "Write {} on a line of a comment on an issue or pull request.": "Напишите {} отдельной строкой в комментарии к issue или pull request.",
   "You, as gh is signed in, can always ask.": "Вы, под которым выполнен вход в gh, можете обращаться всегда.",
   "A file that someone else can make this bot from. It is a copy: nothing that happens to either reaches the other.": "Файл, из которого другой человек может создать этого бота. Это копия: изменения одного не доходят до другого.",
   "Automations, turned off": "Автоматизации, выключены",
@@ -1756,5 +1755,8 @@
   "The saved values of these variables are lost: {}": "Сохранённые значения этих переменных будут потеряны: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "Инструменты изменились после открытия редактора. Закройте и откройте его снова перед сохранением.",
   "there is no tool {} that a command starts": "нет инструмента {}, запускаемого командой",
-  "Set in your environment: {}": "Задайте в своём окружении: {}"
+  "Set in your environment: {}": "Задайте в своём окружении: {}",
+  "Default bot for my requests": "Бот по умолчанию для моих запросов",
+  "It takes a line of yours that starts with {} and names no bot.": "Он берёт вашу строку, которая начинается с {} и не называет бота.",
+  "Write {} on a line of a comment or description of an issue or pull request.": "Напишите {} в строке комментария или описания issue или pull request."
 }

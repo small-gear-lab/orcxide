@@ -1471,7 +1471,6 @@
   "They can no longer ask {} on GitHub.": "对方将无法再在 GitHub 上向 {} 提问。",
   "Watched repositories": "关注的仓库",
   "Who can ask": "谁可以提问",
-  "Write {} on a line of a comment on an issue or pull request.": "在 issue 或拉取请求评论的某一行写 {}。",
   "You, as gh is signed in, can always ask.": "gh 登录的你本人始终可以提问。",
   "A file that someone else can make this bot from. It is a copy: nothing that happens to either reaches the other.": "别人可以用此文件创建这个机器人。它是副本：任何一方的变化都不会传到另一方。",
   "Automations, turned off": "自动化（已关闭）",
@@ -1756,5 +1755,8 @@
   "The saved values of these variables are lost: {}": "以下变量已保存的值将丢失：{}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "打开编辑器后工具已更改。请关闭并重新打开后再保存。",
   "there is no tool {} that a command starts": "没有由命令启动的工具 {}",
-  "Set in your environment: {}": "请在你的环境中设置：{}"
+  "Set in your environment: {}": "请在你的环境中设置：{}",
+  "Default bot for my requests": "处理我的请求的默认 bot",
+  "It takes a line of yours that starts with {} and names no bot.": "处理你以 {} 开头且未指明机器人的行。",
+  "Write {} on a line of a comment or description of an issue or pull request.": "在 issue 或 pull request 的评论或描述中单独一行写 {}。"
 }

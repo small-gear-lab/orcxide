@@ -1471,7 +1471,6 @@
   "They can no longer ask {} on GitHub.": "Bu kişi artık GitHub'da {} botuna soramaz.",
   "Watched repositories": "İzlenen depolar",
   "Who can ask": "Kimler sorabilir",
-  "Write {} on a line of a comment on an issue or pull request.": "Bir issue veya pull request yorumunda bir satıra {} yazın.",
   "You, as gh is signed in, can always ask.": "gh'de oturum açan siz her zaman sorabilirsiniz.",
   "A file that someone else can make this bot from. It is a copy: nothing that happens to either reaches the other.": "Başkasının bu botu oluşturabileceği bir dosya. Bu bir kopyadır: birinde olan diğerine ulaşmaz.",
   "Automations, turned off": "Otomasyonlar, kapalı",
@@ -1756,5 +1755,8 @@
   "The saved values of these variables are lost: {}": "Bu değişkenlerin kayıtlı değerleri kaybolur: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "Düzenleyici açıldıktan sonra araçlar değişti. Kaydetmeden önce kapatıp yeniden açın.",
   "there is no tool {} that a command starts": "komutla başlatılan {} aracı yok",
-  "Set in your environment: {}": "Ortamınızda ayarlayın: {}"
+  "Set in your environment: {}": "Ortamınızda ayarlayın: {}",
+  "Default bot for my requests": "İsteklerim için varsayılan bot",
+  "It takes a line of yours that starts with {} and names no bot.": "{} ile başlayan ve bot adı vermeyen satırlarınızı üstlenir.",
+  "Write {} on a line of a comment or description of an issue or pull request.": "Bir issue veya pull request yorumunun ya da açıklamasının bir satırına {} yazın."
 }

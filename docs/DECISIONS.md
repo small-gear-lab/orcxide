@@ -1464,3 +1464,16 @@ bot.
 Missing: headers (Orca keeps them sealed, outside the folder of the bot, and hands them over through a relay), signing
 in to a tool (OAuth), checking that a tool starts, the list of the tools a bot inherits, and agents other than Claude
 Code and Codex.
+
+## Bots: more places of GitHub that ask (#333)
+
+A `/orcxide` line also asks from a comment on a line of a pull request's change, which is answered in its thread, and
+from the description of an issue or a pull request made after the watching began. Each of the three is looked for and
+remembered on its own.
+
+As in Orca, one bot can take the owner's requests that name no bot ("Default bot for my requests", `orcxide bot github
+default NAME`): a `/orcxide` line whose first word is no bot's name. Only the owner's: a listed person has to name the
+bot.
+
+Missing: asking by a label. Orca's source for the desktop shows mentions only; what its cloud does with labels cannot
+be read, so nothing was made up.

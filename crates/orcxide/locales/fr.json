@@ -1471,7 +1471,6 @@
   "They can no longer ask {} on GitHub.": "Cette personne ne pourra plus solliciter {} sur GitHub.",
   "Watched repositories": "Dépôts surveillés",
   "Who can ask": "Qui peut solliciter",
-  "Write {} on a line of a comment on an issue or pull request.": "Écrivez {} sur une ligne d’un commentaire d’issue ou de pull request.",
   "You, as gh is signed in, can always ask.": "Vous, tel que connecté à gh, pouvez toujours solliciter.",
   "A file that someone else can make this bot from. It is a copy: nothing that happens to either reaches the other.": "Un fichier à partir duquel quelqu’un d’autre peut créer ce bot. C’est une copie : rien de ce qui arrive à l’un n’atteint l’autre.",
   "Automations, turned off": "Automatisations, désactivées",
@@ -1756,5 +1755,8 @@
   "The saved values of these variables are lost: {}": "Les valeurs enregistrées de ces variables sont perdues : {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "Les outils ont changé depuis l’ouverture de l’éditeur. Fermez-le et rouvrez-le avant d’enregistrer.",
   "there is no tool {} that a command starts": "aucun outil {} n’est démarré par une commande",
-  "Set in your environment: {}": "À définir dans votre environnement : {}"
+  "Set in your environment: {}": "À définir dans votre environnement : {}",
+  "Default bot for my requests": "Bot par défaut pour mes demandes",
+  "It takes a line of yours that starts with {} and names no bot.": "Il prend une ligne de vous qui commence par {} sans nommer de bot.",
+  "Write {} on a line of a comment or description of an issue or pull request.": "Écrivez {} sur une ligne d’un commentaire ou de la description d’une issue ou pull request."
 }

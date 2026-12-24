@@ -159,6 +159,29 @@ impl Workbench {
         }))
     }
 
+    /// A switch of the page, which runs the first of `actions` to turn it on and the second to turn it off.
+    fn github_switch(
+        id: &'static str,
+        title: &'static str,
+        on: bool,
+        actions: (&'static str, &'static str),
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        div()
+            .id(id)
+            .debug_selector(move || id.to_owned())
+            .flex()
+            .items_center()
+            .gap_2()
+            .cursor_pointer()
+            .child(div().flex_1().child(tr(title)))
+            .child(switch(on, cx))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let action = if on { actions.1 } else { actions.0 };
+                this.set_github(action, None, cx);
+            }))
+    }
+
     pub(super) fn github_page(bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let note = |text: String| div().text_xs().text_color(muted).child(text);
@@ -197,25 +220,15 @@ impl Workbench {
                 )
         };
         content
-            .child(
-                div()
-                    .id("github-on")
-                    .debug_selector(|| "github-on".to_owned())
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .cursor_pointer()
-                    .child(div().flex_1().child(tr("Answer on GitHub")))
-                    .child(switch(record.on, cx))
-                    .on_click(cx.listener({
-                        let on = record.on;
-                        move |this, _, _, cx| {
-                            this.set_github(if on { "off" } else { "on" }, None, cx);
-                        }
-                    })),
-            )
+            .child(Self::github_switch(
+                "github-on",
+                "Answer on GitHub",
+                record.on,
+                ("on", "off"),
+                cx,
+            ))
             .child(note(trf(
-                "Write {} on a line of a comment on an issue or pull request.",
+                "Write {} on a line of a comment or description of an issue or pull request.",
                 &[&format!("{GITHUB_ASK} {} …", bot.folder)],
             )))
             .child(note(
@@ -228,6 +241,17 @@ impl Workbench {
                     .text_color(cx.theme().danger)
                     .child(error.clone())
             }))
+            .child(Self::github_switch(
+                "github-default",
+                "Default bot for my requests",
+                record.default,
+                ("default", "undefault"),
+                cx,
+            ))
+            .child(note(trf(
+                "It takes a line of yours that starts with {} and names no bot.",
+                &[GITHUB_ASK],
+            )))
             .child(title("Watched repositories"))
             .child(Self::github_list(
                 List::Repositories,

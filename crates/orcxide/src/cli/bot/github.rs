@@ -6,8 +6,8 @@ use std::path::Path;
 
 use jiff::Timestamp;
 use orcxide_core::{
-    Bot, BotGitHub, Bots, GITHUB_ASK, GITHUB_REPLY_MARK, GitHubAsk, asked_of, github_login,
-    github_prompt, github_repository, redact_secrets,
+    AskedIn, Bot, BotGitHub, Bots, GITHUB_ASK, GITHUB_REPLY_MARK, GitHubAsk, asked_of,
+    github_login, github_prompt, github_repository, redact_secrets,
 };
 use serde_json::{Value, json};
 
@@ -26,76 +26,150 @@ fn second(at: &Value) -> Option<i64> {
     Some(at.as_second())
 }
 
-/// The comments of `repository` since the last look that ask `bot`, by those who may; each is remembered, so that it
-/// asks once.
+/// Where a repository is asked about, with what tells their last looks apart.
+const PLACES: [(AskedIn, &str, &str); 3] = [
+    (AskedIn::Comment, "", "issues/comments?"),
+    (AskedIn::Line, " lines", "pulls/comments?"),
+    (AskedIn::Description, " issues", "issues?state=all&"),
+];
+
+/// Whose asks a look takes.
+struct Looking<'a> {
+    bot: &'a Bot,
+    /// Every name a bot answers to, to know a request that names none.
+    names: &'a [String],
+    owner: Option<&'a str>,
+}
+
+impl Looking<'_> {
+    /// What `bot` is asked by this, if it is: by name, or, as the default bot, by a request of the owner that names
+    /// no bot.
+    fn asked(
+        &self,
+        record: &BotGitHub,
+        ask: &GitHubAsk,
+        handle: &str,
+        words: &str,
+    ) -> Option<String> {
+        let is = |name: &str| handle.eq_ignore_ascii_case(name);
+        if is(&self.bot.folder) || is(&self.bot.name) {
+            return Some(words.to_owned());
+        }
+        let owners = self
+            .owner
+            .is_some_and(|owner| owner.eq_ignore_ascii_case(&ask.author));
+        let named = self.names.iter().any(|name| is(name));
+        (record.default && owners && !named).then(|| format!("{handle} {words}").trim().to_owned())
+    }
+}
+
+/// What was written in `repository` since the last look that asks the bot, by those who may; each is remembered, so
+/// that it asks once.
 fn look(
     gh: &Gh,
     bots: &Bots,
-    bot: &Bot,
-    owner: Option<&str>,
+    looking: &Looking<'_>,
     repository: &str,
     start: &mut impl FnMut(&Bot, String) -> Result<(), String>,
 ) -> Result<(), String> {
     let records = bots.github();
-    let record = records.get(&bot.folder)?;
-    let from = record.seen.get(repository).copied();
-    let from = from.map_or(record.since, |seen| seen.max(record.since));
-    let from = Timestamp::from_second(from).map_err(|error| error.to_string())?;
-    let question = format!(
-        "repos/{repository}/issues/comments?since={from}&sort=updated&direction=asc&per_page=100"
-    );
-    let comments = gh.json(&["api", &question])?;
-    for comment in comments.as_array().ok_or("gh: not a list")? {
-        let now = records.get(&bot.folder)?;
-        let ask = read_ask(comment, repository).filter(|(ask, handle, _)| {
-            (handle.eq_ignore_ascii_case(&bot.folder) || handle.eq_ignore_ascii_case(&bot.name))
-                && second(&comment["created_at"]).is_some_and(|made| made >= now.since)
-                && now.may_ask(&ask.author, owner)
-                && !now.knows(ask.comment)
-        });
-        let updated = second(&comment["updated_at"]);
-        let Some((mut ask, _, words)) = ask else {
-            records.change(&bot.folder, |record| {
-                passed(record, repository, updated);
-                Ok(())
-            })?;
-            continue;
-        };
-        let issue = format!("repos/{repository}/issues/{}", ask.number);
-        let title = gh.json(&["api", &issue])?;
-        // Remembered before it is started, so that it can never start twice.
-        ask.id = records.change(&bot.folder, |record| {
-            passed(record, repository, updated);
-            Ok(record.take(ask.clone()))
-        })?;
-        // What is asked while it is off is past, and is not run later.
-        if !bot.settings.paused {
-            let title = title["title"].as_str().unwrap_or_default();
-            start(bot, github_prompt(&ask, title, &words))?;
+    let folder = &looking.bot.folder;
+    let record = records.get(folder)?;
+    // A place that was never looked at goes on from where the comments were read.
+    let froms = PLACES.map(|(_, key, _)| {
+        let seen = record.seen.get(&format!("{repository}{key}"));
+        let seen = seen.or_else(|| record.seen.get(repository)).copied();
+        seen.map_or(record.since, |seen| seen.max(record.since))
+    });
+    for ((place, key, path), from) in PLACES.into_iter().zip(froms) {
+        let from = Timestamp::from_second(from).map_err(|error| error.to_string())?;
+        let question = format!(
+            "repos/{repository}/{path}since={from}&sort=updated&direction=asc&per_page=100"
+        );
+        let written = gh.json(&["api", &question])?;
+        let key = format!("{repository}{key}");
+        for one in written.as_array().ok_or("gh: not a list")? {
+            let now = records.get(folder)?;
+            let ask = read_ask(one, place, repository).and_then(|(ask, handle, words)| {
+                let words = looking.asked(&now, &ask, &handle, &words)?;
+                let new = second(&one["created_at"]).is_some_and(|made| made >= now.since)
+                    && now.may_ask(&ask.author, looking.owner)
+                    && !now.knows(place, ask.comment);
+                new.then_some((ask, words))
+            });
+            let updated = second(&one["updated_at"]);
+            let Some((ask, words)) = ask else {
+                records.change(folder, |record| {
+                    passed(record, &key, updated);
+                    Ok(())
+                })?;
+                continue;
+            };
+            take(gh, bots, looking.bot, ask, (&key, updated), &words, start)?;
         }
     }
     Ok(())
 }
 
-fn passed(record: &mut BotGitHub, repository: &str, updated: Option<i64>) {
+/// Remember `ask` and start the bot with it.
+fn take(
+    gh: &Gh,
+    bots: &Bots,
+    bot: &Bot,
+    mut ask: GitHubAsk,
+    (key, updated): (&str, Option<i64>),
+    words: &str,
+    start: &mut impl FnMut(&Bot, String) -> Result<(), String>,
+) -> Result<(), String> {
+    let issue = format!("repos/{}/issues/{}", ask.repository, ask.number);
+    let title = gh.json(&["api", &issue])?;
+    // Remembered before it is started, so that it can never start twice.
+    ask.id = bots.github().change(&bot.folder, |record| {
+        passed(record, key, updated);
+        Ok(record.take(ask.clone()))
+    })?;
+    // What is asked while it is off is past, and is not run later.
+    if !bot.settings.paused {
+        let title = title["title"].as_str().unwrap_or_default();
+        start(bot, github_prompt(&ask, title, words))?;
+    }
+    Ok(())
+}
+
+fn passed(record: &mut BotGitHub, key: &str, updated: Option<i64>) {
     if let Some(updated) = updated {
-        let seen = record.seen.entry(repository.to_owned()).or_default();
+        let seen = record.seen.entry(key.to_owned()).or_default();
         *seen = updated.max(*seen);
     }
 }
 
-/// A comment that asks some bot: the ask, the bot it names and what it says.
-fn read_ask(comment: &Value, repository: &str) -> Option<(GitHubAsk, String, String)> {
-    let (handle, words) = asked_of(comment["body"].as_str()?)?;
-    let number = comment["issue_url"].as_str()?.rsplit('/').next()?;
+/// What was written that asks some bot: the ask, the bot it names and what it says.
+fn read_ask(one: &Value, place: AskedIn, repository: &str) -> Option<(GitHubAsk, String, String)> {
+    let (handle, words) = asked_of(one["body"].as_str()?)?;
+    let last = |url: &str| one[url].as_str()?.rsplit('/').next()?.parse().ok();
+    let comment = one["id"].as_u64()?;
+    let number = match place {
+        AskedIn::Comment => last("issue_url")?,
+        AskedIn::Line => last("pull_request_url")?,
+        AskedIn::Description => one["number"].as_u64()?,
+    };
+    let line = one["path"].as_str().map(|path| {
+        let line = one["line"]
+            .as_u64()
+            .or_else(|| one["original_line"].as_u64());
+        line.map_or_else(|| path.to_owned(), |line| format!("{path} line {line}"))
+    });
     let ask = GitHubAsk {
         id: 0,
         repository: repository.to_owned(),
-        number: number.parse().ok()?,
-        comment: comment["id"].as_u64()?,
-        author: comment["user"]["login"].as_str()?.to_owned(),
-        url: comment["html_url"].as_str()?.to_owned(),
+        number,
+        comment,
+        author: one["user"]["login"].as_str()?.to_owned(),
+        url: one["html_url"].as_str()?.to_owned(),
         replied: false,
+        place,
+        thread: (place == AskedIn::Line).then(|| one["in_reply_to_id"].as_u64().unwrap_or(comment)),
+        line,
     };
     Some((ask, handle, words))
 }
@@ -107,7 +181,12 @@ pub fn poll(
     mut start: impl FnMut(&Bot, String) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut failed = Ok(());
-    for bot in bots.list() {
+    let all = bots.list();
+    let names: Vec<String> = all
+        .iter()
+        .flat_map(|bot| [bot.folder.clone(), bot.name.clone()])
+        .collect();
+    for bot in &all {
         let record = bots.github().get(&bot.folder)?;
         if !record.on || record.repositories.is_empty() {
             continue;
@@ -115,9 +194,14 @@ pub fn poll(
         let gh = Gh::new(gh, bot.home.clone());
         let owner = owner(&gh);
         let mut error = None;
+        let looking = Looking {
+            bot,
+            names: &names,
+            owner: owner.as_deref(),
+        };
         for repository in &record.repositories {
             // One repository that cannot be asked about does not stop the others.
-            if let Err(why) = look(&gh, bots, &bot, owner.as_deref(), repository, &mut start) {
+            if let Err(why) = look(&gh, bots, &looking, repository, &mut start) {
                 error = Some(format!("{repository}: {why}"));
             }
         }
@@ -155,7 +239,15 @@ fn reply(gh: &[String], bots: &Bots, bot: &Bot, id: u64, body: &str) -> Result<S
         ask.replied = true;
         Ok(ask.clone())
     })?;
-    let path = format!("repos/{}/issues/{}/comments", ask.repository, ask.number);
+    let path = ask.thread.map_or_else(
+        || format!("repos/{}/issues/{}/comments", ask.repository, ask.number),
+        |thread| {
+            format!(
+                "repos/{}/pulls/{}/comments/{thread}/replies",
+                ask.repository, ask.number
+            )
+        },
+    );
     let said = format!("{}\n\n{GITHUB_REPLY_MARK}", redact_secrets(body));
     let posted = gh.run(
         &["api", "--method", "POST", &path, "-F", "body=@-"],
@@ -178,6 +270,17 @@ fn reply(gh: &[String], bots: &Bots, bot: &Bot, id: u64, body: &str) -> Result<S
 /// Change what `folder` watches and who may ask it, from the words of a command.
 pub fn set(bots: &Bots, folder: &str, action: &str, value: Option<&str>) -> Result<(), String> {
     let now = Timestamp::now().as_second();
+    // One bot takes the requests that name none.
+    if action == "default" {
+        for bot in bots.list().iter().filter(|bot| bot.folder != folder) {
+            if bots.github().get(&bot.folder)?.default {
+                bots.github().change(&bot.folder, |record| {
+                    record.default = false;
+                    Ok(())
+                })?;
+            }
+        }
+    }
     bots.github().change(folder, |record| {
         match (action, value) {
             ("on", None) => {
@@ -187,11 +290,16 @@ pub fn set(bots: &Bots, folder: &str, action: &str, value: Option<&str>) -> Resu
                 record.on = true;
             }
             ("off", None) => record.on = false,
+            ("default", None) => record.default = true,
+            ("undefault", None) => record.default = false,
             ("watch", Some(name)) => {
                 let name = github_repository(name)
                     .ok_or_else(|| "A repository is written as owner/name.".to_owned())?;
                 if !record.repositories.contains(&name) {
                     // What was said there before is past.
+                    for (_, key, _) in PLACES {
+                        record.seen.remove(&format!("{name}{key}"));
+                    }
                     record.seen.insert(name.clone(), now);
                     record.repositories.push(name);
                 }
@@ -245,6 +353,9 @@ pub fn act(
             let on = if record.on { "on" } else { "off" };
             writeln!(out, "{on}\t{GITHUB_ASK} {}", bot.folder).map_err(failed)?;
             let watched = record.repositories.iter().map(|r| format!("watches\t{r}"));
+            if record.default {
+                writeln!(out, "takes your requests that name no bot").map_err(failed)?;
+            }
             let people = record.people.iter().map(|p| format!("may ask\t{p}"));
             watched
                 .chain(people)
@@ -266,9 +377,10 @@ mod tests {
     use super::*;
     use orcxide_core::{BotNotifications, BotSettings};
 
-    #[test]
-    fn a_comment_of_someone_who_may_ask_starts_the_bot_once_and_is_answered_once() {
-        let root = std::env::temp_dir().join(format!("orcxide-cli-github-{}", std::process::id()));
+    /// A bot and a stand-in for `gh`, which answers from files and writes down what is posted.
+    fn set_up(name: &str) -> (std::path::PathBuf, Bots, Bot, Vec<String>) {
+        let root =
+            std::env::temp_dir().join(format!("orcxide-cli-github-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("directory");
         let bots = Bots::new(root.join("bots"));
@@ -283,23 +395,35 @@ mod tests {
             notifications: BotNotifications::default(),
         };
         let bot = bots.create("Scout", settings).expect("made");
-        // A stand-in for `gh`, which answers from files and writes down what is posted.
         let script = root.join("gh");
         let body = format!(
-            "cd '{}'\ncase \"$*\" in\n'api user') echo '{{\"login\":\"me\"}}';;\n*POST*) echo \"$4\" >> posted; cat >> posted;;\n*issues/comments*) cat comments;;\n*) echo '{{\"title\":\"A bug\"}}';;\nesac\n",
+            "cd '{}'\ncase \"$*\" in\n'api user') echo '{{\"login\":\"me\"}}';;\n*POST*) echo \"$4\" >> posted; cat >> posted; echo >> posted;;\n*issues/comments*) cat comments 2>/dev/null || echo '[]';;\n*pulls/comments*) cat lines 2>/dev/null || echo \'[]\';;\n*state=all*) cat issues 2>/dev/null || echo \'[]\';;\n*) echo '{{\"title\":\"A bug\"}}';;\nesac\n",
             root.display()
         );
         std::fs::write(&script, body).expect("script");
         let gh = vec!["/bin/sh".to_owned(), script.display().to_string()];
+        (root, bots, bot, gh)
+    }
+
+    fn run(
+        bots: &Bots,
+        gh: &[String],
+        caller: Option<&Bot>,
+        words: &[&str],
+    ) -> Result<String, String> {
+        let mut out = Vec::new();
+        act(bots, gh, caller, Path::new("/"), words, false, &mut out)
+            .map(|()| String::from_utf8(out).expect("text"))
+    }
+
+    #[test]
+    fn a_comment_of_someone_who_may_ask_starts_the_bot_once_and_is_answered_once() {
+        let (root, bots, bot, gh) = set_up("comments");
         let comment = |id: u64, author: &str, at: &str| {
             json!({"id": id, "body": "/orcxide scout fix it", "user": {"login": author},
                 "html_url": format!("u/{id}"), "issue_url": "x/issues/7", "created_at": at, "updated_at": at})
         };
-        let ask = |words: &[&str], caller: Option<&Bot>| {
-            let mut out = Vec::new();
-            act(&bots, &gh, caller, &root, words, false, &mut out)
-                .map(|()| String::from_utf8(out).expect("text"))
-        };
+        let ask = |words: &[&str], caller: Option<&Bot>| run(&bots, &gh, caller, words);
         ask(&["on", "scout"], None).expect("on");
         ask(&["watch", "scout", "o/r"], None).expect("watch");
         ask(&["allow", "scout", "@kim"], None).expect("allow");
@@ -331,9 +455,83 @@ mod tests {
         let posted = std::fs::read_to_string(root.join("posted")).expect("posted");
         assert_eq!(
             posted,
-            format!("repos/o/r/issues/7/comments\nDone.\n\n{GITHUB_REPLY_MARK}")
+            format!("repos/o/r/issues/7/comments\nDone.\n\n{GITHUB_REPLY_MARK}\n")
         );
         ask(&["deny", "scout", "me"], None).expect("deny");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn lines_and_descriptions_ask_too_and_the_default_bot_takes_what_names_none() {
+        let (root, bots, bot, gh) = set_up("places");
+        let ask = |words: &[&str], caller: Option<&Bot>| run(&bots, &gh, caller, words);
+        for words in [
+            &["on", "scout"][..],
+            &["watch", "scout", "o/r"],
+            &["allow", "scout", "kim"],
+        ] {
+            ask(words, None).expect("set");
+        }
+        let mut started = Vec::new();
+
+        // A comment on a line, a description, and a request that names no bot.
+        let written = |id: u64, author: &str, body: &str| {
+            json!({"id": id, "body": body, "user": {"login": author}, "html_url": format!("u/{id}"),
+                "created_at": "2100-01-02T00:00:00Z", "updated_at": "2100-01-02T00:00:00Z"})
+        };
+        let mut line = written(1, "kim", "/orcxide scout why this?");
+        line["pull_request_url"] = json!("x/pulls/8");
+        line["path"] = json!("src/a.rs");
+        line["line"] = json!(4);
+        line["in_reply_to_id"] = json!(50);
+        let mut described = written(2, "me", "Broken.\n/orcxide please fix");
+        described["number"] = json!(9);
+        let mut theirs = written(3, "kim", "/orcxide please fix");
+        theirs["number"] = json!(10);
+        std::fs::write(root.join("lines"), json!([line]).to_string()).expect("written");
+        std::fs::write(root.join("issues"), json!([described, theirs]).to_string())
+            .expect("written");
+        let mut start = |_: &Bot, prompt: String| {
+            started.push(prompt);
+            Ok(())
+        };
+        poll(&gh, &bots, &mut start).expect("polled");
+        ask(&["default", "scout"], None).expect("default");
+        bots.github()
+            .change(&bot.folder, |record| {
+                record.seen.clear();
+                Ok(())
+            })
+            .expect("looked anew");
+        poll(&gh, &bots, &mut start).expect("polled");
+        assert_eq!(started.len(), 2, "{started:?}");
+        assert!(
+            started[0].contains("o/r#8 \"A bug\" at src/a.rs line 4"),
+            "{}",
+            started[0]
+        );
+        assert!(
+            started[1].contains("Their description follows"),
+            "{}",
+            started[1]
+        );
+        assert!(started[1].contains("\nplease fix\n"), "{}", started[1]);
+        let number = bots.github().get(&bot.folder).expect("record").asks;
+        let number = number
+            .iter()
+            .find(|one| one.place == AskedIn::Line)
+            .expect("line")
+            .id;
+        ask(
+            &["reply", &number.to_string(), "--body", "Because."],
+            Some(&bot),
+        )
+        .expect("posted");
+        let posted = std::fs::read_to_string(root.join("posted")).expect("posted");
+        assert!(
+            posted.starts_with("repos/o/r/pulls/8/comments/50/replies\n"),
+            "{posted}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

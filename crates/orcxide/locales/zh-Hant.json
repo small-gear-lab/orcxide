@@ -1471,7 +1471,6 @@
   "They can no longer ask {} on GitHub.": "對方將無法再在 GitHub 上向 {} 提問。",
   "Watched repositories": "關注的儲存庫",
   "Who can ask": "誰可以提問",
-  "Write {} on a line of a comment on an issue or pull request.": "在 issue 或提取要求留言的某一行寫 {}。",
   "You, as gh is signed in, can always ask.": "gh 登入的你本人一律可以提問。",
   "A file that someone else can make this bot from. It is a copy: nothing that happens to either reaches the other.": "別人可以用此檔案建立這個機器人。它是副本：任一方的變化都不會傳到另一方。",
   "Automations, turned off": "自動化（已關閉）",
@@ -1756,5 +1755,8 @@
   "The saved values of these variables are lost: {}": "下列變數已儲存的值將遺失：{}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "開啟編輯器後工具已變更。請關閉並重新開啟後再儲存。",
   "there is no tool {} that a command starts": "沒有由指令啟動的工具 {}",
-  "Set in your environment: {}": "請在你的環境中設定：{}"
+  "Set in your environment: {}": "請在你的環境中設定：{}",
+  "Default bot for my requests": "處理我的請求的預設 bot",
+  "It takes a line of yours that starts with {} and names no bot.": "處理你以 {} 開頭且未指明機器人的行。",
+  "Write {} on a line of a comment or description of an issue or pull request.": "在 issue 或 pull request 的留言或描述中單獨一行寫 {}。"
 }
