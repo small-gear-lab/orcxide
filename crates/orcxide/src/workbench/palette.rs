@@ -70,7 +70,7 @@ enum Target {
         tab: usize,
     },
     File(PathBuf),
-    Agent(crate::launch::Launch),
+    Agent(Box<crate::launch::Launch>),
     Session {
         session: Box<Session>,
         account: Option<String>,
@@ -140,7 +140,7 @@ impl Workbench {
                 .launches()
                 .into_iter()
                 .chain(self.chores())
-                .map(|launch| (launch.name.clone(), Target::Agent(launch)))
+                .map(|launch| (launch.name.clone(), Target::Agent(Box::new(launch))))
                 .collect(),
         };
         let (labels, targets) = entries.into_iter().unzip();
@@ -339,7 +339,7 @@ impl Workbench {
                 }
             }
             Target::File(path) => self.view_file_at(&path, at.0, at.1, window, cx),
-            Target::Agent(launch) => self.start_agent(launch, window, cx),
+            Target::Agent(launch) => self.start_agent(*launch, window, cx),
             Target::Session { session, account } => {
                 self.resume_session(account.as_deref(), &session, window, cx);
             }

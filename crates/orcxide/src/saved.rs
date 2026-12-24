@@ -6,6 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::layout::{Id, Node};
 
+/// Where on an SSH host a terminal was started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OnHost {
+    pub host: String,
+    /// The workspace on it; none for a plain shell of the host.
+    pub directory: Option<PathBuf>,
+}
+
 /// A conversation whose process was stopped, to be continued.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asleep {
@@ -25,7 +33,7 @@ pub struct SavedTab {
     pub custom_title: Option<String>,
     /// The SSH host its terminal is on.
     #[serde(default)]
-    pub host: Option<String>,
+    pub host: Option<OnHost>,
     /// Where the agent of the tab reports.
     #[serde(default)]
     pub status_file: Option<PathBuf>,

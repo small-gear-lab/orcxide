@@ -2,15 +2,18 @@
 
 use std::path::{Path, PathBuf};
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use orcxide_core::find_command;
+use orcxide_core::{Worktree, find_command, list_with};
 
 use super::Workbench;
+use super::sidebar::small;
 use super::ssh_hosts::HostForm;
 use crate::i18n::tr;
 use crate::launch::Launch;
-use crate::remotes::{Reach, Remote};
+use crate::remotes::{Over, Reach, Remote, clean};
+use crate::saved::OnHost;
 use crate::ssh_target::SshTarget;
 use crate::status::{claude_hooks, codex_hooks};
 
@@ -18,7 +21,7 @@ use crate::status::{claude_hooks, codex_hooks};
 const RECONNECT: &str = r#"ssh=$1; shift; while :; do "$ssh" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$@"; code=$?; [ $code -eq 255 ] || exit $code; printf '\nThe connection was lost. Press Enter to connect again, or Ctrl+D to stop. '; read -r _ || exit $code; done"#;
 
 /// The worktrees of each remote repository, or why they are not known.
-pub(super) type Listed = Vec<(Remote, Result<Vec<(String, Option<String>)>, String>)>;
+pub(super) type Listed = Vec<(Remote, Result<Vec<Worktree>, String>)>;
 
 /// What the window knows of SSH hosts.
 #[derive(Default)]
@@ -54,9 +57,9 @@ pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launc
 }
 
 /// [`kept_up`] for the terminal of a host that was added, or of a remote repository.
-pub(super) fn on_host(host: &str, name: String, ssh: &Path, arguments: Vec<String>) -> Launch {
+pub(super) fn on_host(host: OnHost, name: String, ssh: &Path, arguments: Vec<String>) -> Launch {
     Launch {
-        host: Some(host.to_owned()),
+        host: Some(host),
         ..kept_up(name, ssh, arguments)
     }
 }
@@ -102,7 +105,12 @@ impl Workbench {
             remotes
                 .into_iter()
                 .map(|(remote, reach)| {
-                    let listed = remote.worktrees(&reach, &ssh);
+                    let git = Over {
+                        reach,
+                        ssh: ssh.clone(),
+                    };
+                    let listed = list_with(&git, &remote.repository)
+                        .map_err(|error| clean(&error.to_string()));
                     (remote, listed)
                 })
                 .collect()
@@ -121,7 +129,7 @@ impl Workbench {
     pub(super) fn open_on_host(
         &mut self,
         remote: &Remote,
-        path: &str,
+        path: &Path,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -132,9 +140,13 @@ impl Workbench {
             repository: path.into(),
             ..remote.clone()
         };
-        let name = format!("{}:{path}", remote.host);
+        let name = format!("{}:{}", remote.host, clean(&path.to_string_lossy()));
         let reach = Reach::of(&remote.host, &self.hosts.targets);
-        let launch = on_host(&remote.host, name, &ssh, there.shell(&reach));
+        let place = OnHost {
+            host: remote.host.clone(),
+            directory: Some(there.repository.clone()),
+        };
+        let launch = on_host(place, name, &ssh, there.shell(&reach));
         self.start_agent(launch, window, cx);
     }
 
@@ -168,31 +180,55 @@ impl Workbench {
                 None => rows.push(note(tr("Working…").into())),
                 Some(Err(error)) => rows.push(note(error.clone().into())),
                 Some(Ok(worktrees)) => {
-                    for (place, (path, branch)) in worktrees.iter().enumerate() {
-                        let label = branch.clone().unwrap_or_else(|| path.clone());
-                        let (remote, path) = (remote.clone(), path.clone());
-                        rows.push(
-                            div()
-                                .id(("host-worktree", number * 1000 + place))
-                                .debug_selector(move || format!("host-worktree-{number}-{place}"))
-                                .mx_2()
-                                .px_2()
-                                .py_1()
-                                .rounded_lg()
-                                .cursor_pointer()
-                                .hover(|row| row.bg(cx.theme().sidebar_accent))
-                                .truncate()
-                                .child(label)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.open_on_host(&remote, &path, window, cx);
-                                }))
-                                .into_any_element(),
-                        );
+                    for (place, worktree) in worktrees.iter().enumerate() {
+                        rows.push(Self::host_worktree_row(number, place, remote, worktree, cx));
                     }
                 }
             }
         }
         rows
+    }
+
+    /// A worktree on a host: a press opens a shell in it. All but the first, the repository itself, can be removed.
+    fn host_worktree_row(
+        number: usize,
+        place: usize,
+        remote: &Remote,
+        worktree: &Worktree,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let path = worktree.path.to_string_lossy();
+        let label = clean(worktree.branch.as_deref().unwrap_or(&path));
+        let (remote, path) = (remote.clone(), worktree.path.clone());
+        let at = number * 1000 + place;
+        let removal = (place > 0).then(|| {
+            let (remote, path) = (remote.clone(), path.clone());
+            small(("host-worktree-remove", at), IconName::X)
+                .debug_selector(move || format!("host-worktree-remove-{number}-{place}"))
+                .text_color(cx.theme().muted_foreground)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.ask_host_worktree_removal(remote.clone(), path.clone(), window, cx);
+                }))
+        });
+        div()
+            .id(("host-worktree", at))
+            .debug_selector(move || format!("host-worktree-{number}-{place}"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .mx_2()
+            .px_2()
+            .py_1()
+            .rounded_lg()
+            .cursor_pointer()
+            .hover(|row| row.bg(cx.theme().sidebar_accent))
+            .child(div().flex_1().truncate().child(label))
+            .children(removal)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_on_host(&remote, &path, window, cx);
+            }))
+            .into_any_element()
     }
 }
 

@@ -614,3 +614,12 @@ writes neither when an administrator sets them. A host, a user and a jump host t
 names have, as `ssh` hands some of them to a shell. `~/.ssh/config` is only read. Removing a host asks first, takes its
 repositories off the list and closes its terminals; nothing on the host is touched. Not of Orca: testing a connection,
 passphrase prompts, connection reuse, reconnecting at launch.
+
+## Worktrees on an SSH host (#319)
+
+The window runs the `git` of the host over `ssh` (`BatchMode`, every word quoted) through the same code as for local
+worktrees; the mount of D15 is not needed for them. As Orca does for SSH, a worktree is put beside the repository, as
+`<repository>-<name>`. Before one is removed, the host is asked what would be lost and that is named; without an answer
+only Cancel is offered. It is asked again at the removal, and if something else is there by then the question is put
+again. A branch is deleted with `-d` only. Not of Orca: setup and archive scripts, symlinks and copied files on a
+host, sparse checkouts, a list of branches to start from.

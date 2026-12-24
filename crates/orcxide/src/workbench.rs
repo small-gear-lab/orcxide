@@ -24,7 +24,7 @@ use crate::backend::Backend;
 use crate::config::FontConfig;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
 use crate::layout::{Direction, Id, Node};
-use crate::saved::{Asleep, Saved, SavedTab, SavedWorkspace};
+use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView};
 use orcxide_core::{Limit, Roots, SkillRoots};
@@ -145,7 +145,7 @@ struct Tab {
     /// What the user called it, shown before any other name.
     custom_title: Option<String>,
     /// The SSH host its terminal is on, so that removing the host closes it.
-    host: Option<String>,
+    host: Option<OnHost>,
     layout: Node,
     /// The pane that has, or had last, the focus.
     active: Id,

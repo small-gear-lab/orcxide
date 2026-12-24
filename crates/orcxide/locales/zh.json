@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "远程路径",
   "Add SSH project": "添加 SSH 项目",
-  "Adding...": "添加..."
+  "Adding...": "添加...",
+  "Creating...": "正在创建…",
+  "Start from": "起始点",
+  "The default branch when empty": "留空则使用默认分支"
 }

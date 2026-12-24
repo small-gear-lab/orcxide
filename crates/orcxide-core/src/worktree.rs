@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::git::{self, Error};
+use crate::git::{self, Error, Git, Local};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Worktree {
@@ -24,7 +24,16 @@ pub struct Worktree {
 ///
 /// When `git` fails, as outside a repository.
 pub fn list(directory: &Path) -> Result<Vec<Worktree>, Error> {
-    let output = git::run(directory, &["worktree", "list", "--porcelain", "-z"])?;
+    list_with(&Local, directory)
+}
+
+/// [`list`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`list`].
+pub fn list_with(git: &dyn Git, directory: &Path) -> Result<Vec<Worktree>, Error> {
+    let output = git.run(directory, &["worktree", "list", "--porcelain", "-z"])?;
     Ok(parse(&output))
 }
 
@@ -66,7 +75,11 @@ fn parse(output: &str) -> Vec<Worktree> {
 ///
 /// When `git` fails.
 pub fn base_ref(repository: &Path) -> Result<String, Error> {
-    let remote = git::run(
+    base_ref_with(&Local, repository)
+}
+
+fn base_ref_with(git: &dyn Git, repository: &Path) -> Result<String, Error> {
+    let remote = git.run(
         repository,
         &[
             "symbolic-ref",
@@ -75,7 +88,7 @@ pub fn base_ref(repository: &Path) -> Result<String, Error> {
             "refs/remotes/origin/HEAD",
         ],
     );
-    let found = remote.or_else(|_| git::run(repository, &["rev-parse", "--abbrev-ref", "HEAD"]))?;
+    let found = remote.or_else(|_| git.run(repository, &["rev-parse", "--abbrev-ref", "HEAD"]))?;
     Ok(found.trim().to_owned())
 }
 
@@ -173,10 +186,65 @@ pub fn slug(name: &str) -> String {
 ///
 /// When the names cannot be used, the directory is taken, or `git` refuses.
 pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Worktree, Error> {
-    let directory_name = slug(&wanted.name);
-    if directory_name.is_empty() {
+    let repository_name = repository.file_name().unwrap_or_default();
+    let path = root.join(repository_name).join(named(wanted)?);
+    if path.exists() {
+        return Err(Error::Invalid(format!("{} exists already", path.display())));
+    }
+    let branch = add(&Local, repository, wanted, &path)?;
+    // The worktree is made; what could not be carried into it does not undo that.
+    for problem in crate::config::carry_over(repository, &path) {
+        eprintln!("orcxide: {problem}");
+    }
+    of_branch(&Local, repository, &branch)
+}
+
+/// The directory name of the work.
+fn named(wanted: &NewWorktree) -> Result<String, Error> {
+    let name = slug(&wanted.name);
+    if name.is_empty() {
         return Err(Error::Invalid("the name has no letter or digit".to_owned()));
     }
+    Ok(name)
+}
+
+fn of_branch(git: &dyn Git, repository: &Path, branch: &str) -> Result<Worktree, Error> {
+    list_with(git, repository)?
+        .into_iter()
+        .find(|w| w.branch.as_deref() == Some(branch))
+        .ok_or_else(|| Error::Invalid("git made no worktree".to_owned()))
+}
+
+/// Make a worktree of a repository that is where `git` runs, on a host.
+///
+/// It is put beside the repository, in a directory named after both, as Orca puts it (`computeRemoteWorktreePath`
+/// of `src/main/ipc/worktrees/paths/worktree-logic.ts`, commit 5958ef38f8c1, Copyright (c) 2026 Lovecast Inc., MIT
+/// License: see `licenses/orca-MIT.txt`).
+///
+/// # Errors
+///
+/// As [`create`].
+pub fn create_beside(
+    git: &dyn Git,
+    repository: &Path,
+    wanted: &NewWorktree,
+) -> Result<Worktree, Error> {
+    let name = repository.file_name().unwrap_or_default().to_string_lossy();
+    let name = name.strip_suffix(".git").unwrap_or(&name);
+    let beside = repository.parent().unwrap_or(repository);
+    let path = beside.join(format!("{name}-{}", named(wanted)?));
+    let branch = add(git, repository, wanted, &path)?;
+    of_branch(git, repository, &branch)
+}
+
+/// `git worktree add` for `wanted` at `path`; the branch it is on.
+fn add(
+    git: &dyn Git,
+    repository: &Path,
+    wanted: &NewWorktree,
+    path: &Path,
+) -> Result<String, Error> {
+    let directory_name = named(wanted)?;
     let branch = wanted
         .branch
         .clone()
@@ -185,13 +253,8 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
     if branch.starts_with('-') || branch.contains("@{") {
         return Err(Error::Invalid(format!("{branch:?} is not a branch")));
     }
-    git::run(repository, &["check-ref-format", "--branch", &branch])?;
+    git.run(repository, &["check-ref-format", "--branch", &branch])?;
 
-    let repository_name = repository.file_name().unwrap_or_default();
-    let path = root.join(repository_name).join(&directory_name);
-    if path.exists() {
-        return Err(Error::Invalid(format!("{} exists already", path.display())));
-    }
     let Some(path_text) = path.to_str() else {
         return Err(Error::Invalid("the path is not UTF-8".to_owned()));
     };
@@ -212,24 +275,29 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
         &["--no-checkout"]
     };
     let exists = format!("refs/heads/{branch}");
-    if git::run(repository, &["show-ref", "--verify", "--quiet", &exists]).is_ok() {
+    if git
+        .run(repository, &["show-ref", "--verify", "--quiet", &exists])
+        .is_ok()
+    {
         let add = [&["worktree", "add"], checkout, &["--", path_text, &branch]].concat();
-        git::run(repository, &add)?;
+        git.run(repository, &add)?;
     } else {
         let start = match &wanted.start {
             Some(start) => start.clone(),
-            None => base_ref(repository)?,
+            None => base_ref_with(git, repository)?,
         };
         if start.starts_with('-') {
             return Err(Error::Invalid(format!("{start:?} is not a start")));
         }
         // The newest of a remote branch, when it can be had.
         if let Some(("origin", name)) = start.split_once('/') {
-            let _ = git::run(repository, &["fetch", "--quiet", "origin", "--", name]);
+            let _ = git.run(repository, &["fetch", "--quiet", "origin", "--", name]);
         }
         let tracked = format!("refs/remotes/{start}");
         let follows = start.ends_with(&format!("/{branch}"))
-            && git::run(repository, &["show-ref", "--verify", "--quiet", &tracked]).is_ok();
+            && git
+                .run(repository, &["show-ref", "--verify", "--quiet", &tracked])
+                .is_ok();
         let track = if follows { "--track" } else { "--no-track" };
         let add = [
             &["worktree", "add", track, "-b", &branch],
@@ -237,33 +305,26 @@ pub fn create(repository: &Path, wanted: &NewWorktree, root: &Path) -> Result<Wo
             &["--", path_text, &start],
         ]
         .concat();
-        git::run(repository, &add)?;
+        git.run(repository, &add)?;
     }
     if !wanted.sparse.is_empty()
-        && let Err(error) = check_out(&path, &wanted.sparse)
+        && let Err(error) = check_out(git, path, &wanted.sparse)
     {
-        let _ = git::run(
+        let _ = git.run(
             repository,
             &["worktree", "remove", "--force", "--", path_text],
         );
         return Err(error);
     }
-    // The worktree is made; what could not be carried into it does not undo that.
-    for problem in crate::config::carry_over(repository, &path) {
-        eprintln!("orcxide: {problem}");
-    }
-    list(repository)?
-        .into_iter()
-        .find(|w| w.branch.as_deref() == Some(branch.as_str()))
-        .ok_or_else(|| Error::Invalid("git made no worktree".to_owned()))
+    Ok(branch)
 }
 
 /// Fill a worktree with the files at the root and the given directories.
-fn check_out(worktree: &Path, directories: &[String]) -> Result<(), Error> {
+fn check_out(git: &dyn Git, worktree: &Path, directories: &[String]) -> Result<(), Error> {
     let mut set = vec!["sparse-checkout", "set", "--cone", "--"];
     set.extend(directories.iter().map(String::as_str));
-    git::run(worktree, &set)?;
-    git::run(worktree, &["checkout", "--quiet"])?;
+    git.run(worktree, &set)?;
+    git.run(worktree, &["checkout", "--quiet"])?;
     Ok(())
 }
 
@@ -286,7 +347,16 @@ pub struct Loss {
 ///
 /// When `git` cannot say, as for a directory that is gone.
 pub fn loss(path: &Path) -> Result<Loss, Error> {
-    let status = git::run_lossy(
+    loss_with(&Local, path)
+}
+
+/// [`loss`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`loss`].
+pub fn loss_with(git: &dyn Git, path: &Path) -> Result<Loss, Error> {
+    let status = git.run_lossy(
         path,
         &[
             "--no-optional-locks",
@@ -298,7 +368,7 @@ pub fn loss(path: &Path) -> Result<Loss, Error> {
         ],
     )?;
     let mut loss = parse_status(&status);
-    let alone = git::run(
+    let alone = git.run(
         path,
         &[
             "rev-list",
@@ -373,7 +443,21 @@ pub enum Removed {
 ///
 /// When there is no such worktree, or `git` refuses, as for changes that are not committed.
 pub fn remove(repository: &Path, path: &Path, how: Removal) -> Result<Removed, Error> {
-    let worktrees = list(repository)?;
+    remove_with(&Local, repository, path, how)
+}
+
+/// [`remove`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`remove`].
+pub fn remove_with(
+    git: &dyn Git,
+    repository: &Path,
+    path: &Path,
+    how: Removal,
+) -> Result<Removed, Error> {
+    let worktrees = list_with(git, repository)?;
     let at = worktrees
         .iter()
         .position(|w| w.path == path)
@@ -391,13 +475,13 @@ pub fn remove(repository: &Path, path: &Path, how: Removal) -> Result<Removed, E
         arguments.push("--force");
     }
     arguments.extend(["--", path_text]);
-    git::run(repository, &arguments)?;
+    git.run(repository, &arguments)?;
 
     let branch = worktrees[at].branch.clone();
     if how.delete_branch
         && let Some(name) = &branch
         // `-d`, never `-D`: commits are not thrown away here.
-        && git::run(repository, &["branch", "-d", "--", name]).is_ok()
+        && git.run(repository, &["branch", "-d", "--", name]).is_ok()
     {
         return Ok(Removed::AndBranch);
     }

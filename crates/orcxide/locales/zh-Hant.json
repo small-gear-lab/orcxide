@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "主機路徑",
   "Add SSH project": "新增 SSH 專案",
-  "Adding...": "新增..."
+  "Adding...": "新增...",
+  "Creating...": "正在建立…",
+  "Start from": "起始點",
+  "The default branch when empty": "留空則使用預設分支"
 }

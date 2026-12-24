@@ -45,7 +45,7 @@ pub use diff::{
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use files::{empty_directories, files};
-pub use git::Error;
+pub use git::{Error, Git, Local};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use models::{Model, model_arguments, models, names_a_model};
@@ -70,5 +70,5 @@ pub use state::{State, state};
 pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches, create,
-    list, loss, remove, slug,
+    create_beside, list, list_with, loss, loss_with, remove, remove_with, slug,
 };

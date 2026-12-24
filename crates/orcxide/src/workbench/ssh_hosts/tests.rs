@@ -58,7 +58,7 @@ impl Fixture {
     fn new(name: &str) -> Self {
         let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let repository = root.join("far side/tool");
+        let repository = root.join("far's side $(x)/tool");
         fs::create_dir_all(&repository).expect("directories");
         fs::create_dir_all(root.join("bin")).expect("directories");
         let ssh = root.join("bin/ssh");
@@ -214,12 +214,12 @@ fn a_host_and_its_project_are_added_and_removed_in_the_window(cx: &mut TestAppCo
     let listed = view.read_with(cx, |this, _| {
         this.hosts.listed[0].1.clone().expect("listed")
     });
-    assert_eq!(listed[0].1.as_deref(), Some("trunk"));
+    assert_eq!(listed[0].branch.as_deref(), Some("trunk"));
 
     // A terminal on the host.
     open(&view, cx, |this, window, cx| {
         let remote = this.remotes[0].clone();
-        let path = remote.repository.display().to_string();
+        let path = remote.repository.clone();
         this.open_on_host(&remote, &path, window, cx);
     });
     let tabs = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.workspace().tabs.len());
@@ -306,4 +306,151 @@ fn a_renamed_host_keeps_its_projects_and_the_other_entries_stay(cx: &mut TestApp
     cx.simulate_keystrokes("tab enter");
     cx.run_until_parked();
     assert_eq!(fixture.written(), before);
+}
+
+/// A window that knows the repository of the fixture as that of the host `box`.
+fn listing<'a>(
+    fixture: &Fixture,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    let repository = toml::Value::from(fixture.repository.to_str().expect("UTF-8"));
+    fs::write(
+        &fixture.user,
+        format!("[[remotes]]\nhost = \"box\"\nrepository = {repository}\n"),
+    )
+    .expect("write");
+    let (view, cx) = fixture.window(cx);
+    let config = fixture.config();
+    open(&view, cx, |this, window, cx| {
+        this.set_hosts(config.ssh_hosts, config.remotes);
+        this.read_hosts(window, cx);
+    });
+    wait_until(&view, cx, |this| this.hosts.listed.len() == 1);
+    (view, cx)
+}
+
+fn worktrees(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
+    view.read_with(cx, |this, _| {
+        this.hosts.listed[0].1.as_ref().map_or(0, Vec::len)
+    })
+}
+
+fn ask_to_remove(view: &Entity<Workbench>, cx: &mut VisualTestContext, path: &Path) -> String {
+    let path = path.to_owned();
+    open(view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        this.ask_host_worktree_removal(remote, path, window, cx);
+    });
+    wait_until(view, cx, |this| {
+        this.asked()
+            .is_some_and(|said| !said.contains("Checking for changes"))
+    });
+    view.read_with(cx, |this, _| this.asked()).expect("asked")
+}
+
+#[gpui_kit::test]
+fn a_worktree_is_made_on_the_host_and_removed_once_agreed(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-worktree");
+    let (view, cx) = listing(&fixture, cx);
+    let ask = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        open(view, cx, |this, window, cx| {
+            let remote = this.remotes[0].clone();
+            this.ask_host_worktree(remote, window, cx);
+        });
+    };
+
+    // A name that git cannot take is said, and nothing is made.
+    ask(&view, cx);
+    typed_and_entered(cx, "!!!");
+    wait_until(&view, cx, |this| {
+        matches!(
+            &this.hosts.form,
+            Some(super::HostForm::Worktree { error: Some(_), .. })
+        )
+    });
+    cx.simulate_keystrokes("escape");
+
+    ask(&view, cx);
+    typed_and_entered(cx, "fix;$(it)");
+    wait_until(&view, cx, |this| this.hosts.form.is_none());
+    let made = fixture.repository.with_file_name("tool-fix-it");
+    assert!(made.join("read.me").exists());
+    wait_until(&view, cx, |this| {
+        this.hosts.listed[0].1.as_ref().is_ok_and(|w| w.len() == 2)
+    });
+
+    fs::write(made.join("read.me"), "two\n").expect("write");
+    fs::write(made.join("new file"), "new\n").expect("write");
+    let exclude = fixture.repository.join(".git/info/exclude");
+    fs::write(exclude, "secret\n").expect("write");
+    fs::write(made.join("secret"), "s\n").expect("write");
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        let path = this.hosts.listed[0].1.as_ref().expect("listed")[1]
+            .path
+            .clone();
+        this.open_on_host(&remote, &path, window, cx);
+    });
+    let tabs = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.workspace().tabs.len());
+    assert_eq!(tabs(cx), 2);
+
+    let said = ask_to_remove(&view, cx, &made);
+    for wanted in [
+        "Remove tool-fix-it?",
+        "Uncommitted changes that will be lost: 1\nread.me",
+        "Untracked files that will be lost: 1\nnew file",
+        "Ignored files that will be deleted: 1\nsecret",
+        "Terminals and agents that will be closed: 1",
+    ] {
+        assert!(said.contains(wanted), "{wanted:?} in {said}");
+    }
+    cx.simulate_keystrokes("enter");
+    assert!(made.join("new file").exists());
+
+    // What appears after the question was asked is not thrown away unnamed: it is asked again.
+    ask_to_remove(&view, cx, &made);
+    fs::write(made.join("later"), "l\n").expect("write");
+    cx.simulate_keystrokes("tab enter");
+    wait_until(&view, cx, |this| {
+        this.asked().is_some_and(|said| said.contains("later"))
+    });
+    assert!(made.join("later").exists());
+    cx.simulate_keystrokes("tab enter");
+    wait_until(&view, cx, |this| {
+        this.hosts.listed[0].1.as_ref().is_ok_and(|w| w.len() == 1)
+    });
+    assert!(!made.exists());
+    assert_eq!(tabs(cx), 1);
+    assert_eq!(worktrees(&view, cx), 1);
+    // The branch had nothing of its own, so it went too.
+    let branch = Command::new("git")
+        .arg("-C")
+        .arg(&fixture.repository)
+        .args(["rev-parse", "--verify", "--quiet", "refs/heads/fix-it"])
+        .status()
+        .expect("git");
+    assert!(!branch.success());
+}
+
+#[gpui_kit::test]
+fn what_cannot_be_looked_at_on_the_host_is_not_removed(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-unreached");
+    let made = fixture.repository.with_file_name("tool-kept");
+    let path = made.to_str().expect("UTF-8");
+    git(
+        &fixture.repository,
+        &["worktree", "add", "-q", "-b", "kept", path],
+    );
+    let (view, cx) = listing(&fixture, cx);
+    fs::write(
+        fixture.root.join("bin/ssh"),
+        "#!/bin/sh\necho 'no route' >&2\nexit 255\n",
+    )
+    .expect("write");
+    let said = ask_to_remove(&view, cx, &made);
+    assert!(said.contains("Changes could not be checked"), "{said}");
+    assert!(said.contains("no route"), "{said}");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(made.join("read.me").exists());
 }

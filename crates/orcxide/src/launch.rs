@@ -9,6 +9,7 @@ use orcxide_terminal::SpawnOptions;
 use crate::config::{Account, AgentsConfig};
 use crate::mcp::{self, McpServer};
 use crate::opencode;
+use crate::saved::OnHost;
 use crate::status::{
     AGENT_VARIABLE, FILE_VARIABLE, claude_settings, codex_hook_overrides, codex_notify,
     codex_notify_override, status_line,
@@ -35,7 +36,7 @@ pub struct Launch {
     /// What the agent is asked first.
     pub prompt: Option<String>,
     /// The SSH host it runs on.
-    pub host: Option<String>,
+    pub host: Option<OnHost>,
 }
 
 /// The installed agents and the commands of the user.

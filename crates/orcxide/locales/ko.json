@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "원격 경로",
   "Add SSH project": "SSH 프로젝트 추가",
-  "Adding...": "추가 중..."
+  "Adding...": "추가 중...",
+  "Creating...": "생성 중…",
+  "Start from": "시작 지점",
+  "The default branch when empty": "비워 두면 기본 브랜치"
 }

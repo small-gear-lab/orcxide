@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "Chemin sur l'hôte",
   "Add SSH project": "Ajouter un projet SSH",
-  "Adding...": "Ajout..."
+  "Adding...": "Ajout...",
+  "Creating...": "Création…",
+  "Start from": "Partir de",
+  "The default branch when empty": "La branche par défaut si vide"
 }

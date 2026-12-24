@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "Путь на сервере",
   "Add SSH project": "Добавить проект SSH",
-  "Adding...": "Добавление…"
+  "Adding...": "Добавление…",
+  "Creating...": "Создание…",
+  "Start from": "Начать с",
+  "The default branch when empty": "Ветка по умолчанию, если пусто"
 }

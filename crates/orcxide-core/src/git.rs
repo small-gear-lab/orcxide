@@ -41,15 +41,52 @@ const REDIRECTIONS: [&str; 5] = [
     "GIT_OBJECT_DIRECTORY",
 ];
 
+/// A `git` to ask: the one of this machine, or that of another one.
+pub trait Git {
+    /// What `git` printed on standard output, when it succeeded.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be run, or refuses.
+    fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error>;
+
+    /// The same as text.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::output`], and when it is not UTF-8.
+    fn run(&self, directory: &Path, arguments: &[&str]) -> Result<String, Error> {
+        String::from_utf8(self.output(directory, arguments)?)
+            .map_err(|_| Error::Invalid("git printed something that is not UTF-8".to_owned()))
+    }
+
+    /// The same for what holds the content of files, which may be in any encoding.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::output`].
+    fn run_lossy(&self, directory: &Path, arguments: &[&str]) -> Result<String, Error> {
+        Ok(String::from_utf8_lossy(&self.output(directory, arguments)?).into_owned())
+    }
+}
+
+/// The `git` of this machine.
+pub struct Local;
+
+impl Git for Local {
+    fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
+        output_of(directory, arguments)
+    }
+}
+
 /// Run `git` in a directory and return what it printed.
 pub fn run(directory: &Path, arguments: &[&str]) -> Result<String, Error> {
-    String::from_utf8(output_of(directory, arguments)?)
-        .map_err(|_| Error::Invalid("git printed something that is not UTF-8".to_owned()))
+    Local.run(directory, arguments)
 }
 
 /// The same for what holds the content of files, which may be in any encoding.
 pub fn run_lossy(directory: &Path, arguments: &[&str]) -> Result<String, Error> {
-    Ok(String::from_utf8_lossy(&output_of(directory, arguments)?).into_owned())
+    Local.run_lossy(directory, arguments)
 }
 
 /// `git`, to be run in a directory.

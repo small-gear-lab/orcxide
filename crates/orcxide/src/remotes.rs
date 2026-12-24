@@ -1,10 +1,11 @@
 //! Repositories on hosts that are reached with `ssh`: their worktrees, shells in them, and forwarded ports.
 
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 use crate::ssh_target::SshTarget;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use orcxide_core::{Error, Git};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +75,26 @@ impl Reach {
             return Err(format!("{}: {}", self.destination, clean(said.trim())));
         }
         Ok(done.stdout)
+    }
+}
+
+/// The `git` of a host, asked over `ssh`.
+pub struct Over {
+    pub reach: Reach,
+    pub ssh: PathBuf,
+}
+
+impl Git for Over {
+    fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
+        let Some(directory) = directory.to_str() else {
+            return Err(Error::Invalid(tr("The path is not UTF-8").to_owned()));
+        };
+        // Every word is quoted: the shell of the host reads the line.
+        let command = arguments.iter().fold(
+            format!("env GIT_TERMINAL_PROMPT=0 git -C {}", quoted(directory)),
+            |line, argument| format!("{line} {}", quoted(argument)),
+        );
+        self.reach.run(&self.ssh, &command).map_err(Error::Git)
     }
 }
 

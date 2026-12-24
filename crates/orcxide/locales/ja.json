@@ -555,5 +555,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "ホストパス",
   "Add SSH project": "SSHプロジェクトを追加",
-  "Adding...": "追加中…"
+  "Adding...": "追加中…",
+  "Creating...": "作成中…",
+  "Start from": "開始点",
+  "The default branch when empty": "空なら既定のブランチ"
 }

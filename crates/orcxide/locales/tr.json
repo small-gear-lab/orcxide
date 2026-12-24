@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "Sunucu yolu",
   "Add SSH project": "SSH projesi ekle",
-  "Adding...": "Ekleniyor..."
+  "Adding...": "Ekleniyor...",
+  "Creating...": "Oluşturuluyor…",
+  "Start from": "Başlangıç noktası",
+  "The default branch when empty": "Boşsa varsayılan dal"
 }

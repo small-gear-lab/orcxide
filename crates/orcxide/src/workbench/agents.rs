@@ -1,7 +1,8 @@
 //! Starting an agent in a tab.
 
 use crate::i18n::{tr, trf};
-use crate::remotes::Reach;
+use crate::remotes::{Reach, Remote};
+use crate::saved::OnHost;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
@@ -23,6 +24,14 @@ use crate::status::{FILE_VARIABLE, Status, limits_file, session_file};
 const REREAD: u32 = 5;
 /// Every this many seconds the SSH hosts are asked for their worktrees.
 const ASK_HOSTS: u32 = 60;
+
+/// The place of a terminal that starts in the repository itself.
+fn in_repository(remote: &Remote) -> OnHost {
+    OnHost {
+        host: remote.host.clone(),
+        directory: Some(remote.repository.clone()),
+    }
+}
 
 impl Workbench {
     pub fn set_agents(&mut self, agents: AgentsConfig) {
@@ -110,12 +119,12 @@ impl Workbench {
             let reach = Reach::of(&host, &self.hosts.targets);
             let mut arguments = reach.options;
             arguments.extend(["--".to_owned(), reach.destination]);
-            Some(on_host(
-                &host,
-                format!("SSH: {host}"),
-                ssh.as_ref()?,
-                arguments,
-            ))
+            let name = format!("SSH: {host}");
+            let place = OnHost {
+                host,
+                directory: None,
+            };
+            Some(on_host(place, name, ssh.as_ref()?, arguments))
         });
         let repositories = self.remotes.iter().filter_map(|remote| {
             let forwarded = if remote.forward.is_empty() {
@@ -129,7 +138,7 @@ impl Workbench {
                 remote.repository.display()
             );
             let shell = remote.shell(&Reach::of(&remote.host, &self.hosts.targets));
-            Some(on_host(&remote.host, name, ssh.as_ref()?, shell))
+            Some(on_host(in_repository(remote), name, ssh.as_ref()?, shell))
         });
         let agents = self.remotes.iter().flat_map(|remote| {
             let ssh = ssh.clone();
@@ -141,7 +150,12 @@ impl Workbench {
                     remote.repository.display()
                 );
                 let arguments = remote.agent(&reach, program, &hooks(program));
-                Some(on_host(&remote.host, name, ssh.as_ref()?, arguments))
+                Some(on_host(
+                    in_repository(remote),
+                    name,
+                    ssh.as_ref()?,
+                    arguments,
+                ))
             })
         });
         let chores = updates.chain(installs).chain(terminals);

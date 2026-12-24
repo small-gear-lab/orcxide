@@ -556,5 +556,8 @@
   "/home/user/project": "/home/user/project",
   "Host path": "Caminho do host",
   "Add SSH project": "Adicionar projeto SSH",
-  "Adding...": "Adicionando..."
+  "Adding...": "Adicionando...",
+  "Creating...": "Criando…",
+  "Start from": "Começar de",
+  "The default branch when empty": "A branch padrão se vazio"
 }

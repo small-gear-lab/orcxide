@@ -30,7 +30,7 @@ use super::settings::{managed, read_document, save_document};
 use super::sidebar::small;
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::remotes::{Reach, Remote, quoted};
+use crate::remotes::{Reach, Remote, clean, quoted};
 use crate::ssh_target::{Draft, Part, SshTarget};
 
 const HOSTS: &str = "ssh_hosts";
@@ -45,6 +45,16 @@ pub(super) enum HostForm {
         /// The names of `~/.ssh/config`, to fill the form with.
         configured: Vec<String>,
         error: Option<String>,
+    },
+    Worktree {
+        remote: Remote,
+        name: Entity<InputState>,
+        /// The branch or commit to start from; the default branch when empty.
+        start: Entity<InputState>,
+        /// Set while the host works on it.
+        waiting: Option<u64>,
+        error: Option<String>,
+        _events: [Subscription; 2],
     },
     Project {
         host: String,
@@ -241,6 +251,7 @@ impl Workbench {
                 .find(|(part, ..)| *part == Part::Host)
                 .map(|(_, input, _)| input),
             Some(HostForm::Project { path, .. }) => Some(path),
+            Some(HostForm::Worktree { name, .. }) => Some(name),
             None => None,
         };
         let Some(input) = input.cloned() else {
@@ -321,8 +332,10 @@ impl Workbench {
             // Terminals that are open on it stay with it.
             if let (Some(old), new) = renamed {
                 let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
-                for tab in tabs.filter(|tab| tab.host.as_ref() == Some(&old)) {
-                    tab.host = Some(new.clone());
+                for place in tabs.filter_map(|tab| tab.host.as_mut()) {
+                    if place.host == old {
+                        place.host.clone_from(&new);
+                    }
                 }
             }
             Ok(())
@@ -339,7 +352,10 @@ impl Workbench {
     }
 
     fn project_failed(&mut self, why: String, cx: &mut Context<Self>) {
-        if let Some(HostForm::Project { error, waiting, .. }) = &mut self.hosts.form {
+        if let Some(
+            HostForm::Project { error, waiting, .. } | HostForm::Worktree { error, waiting, .. },
+        ) = &mut self.hosts.form
+        {
             *error = Some(why);
             *waiting = None;
         }
@@ -430,13 +446,22 @@ impl Workbench {
         .detach();
     }
 
-    /// The terminals that are on the host labelled `host`, and the names of their tabs.
-    fn terminals_on(&self, host: &str, cx: &App) -> (Vec<crate::layout::Id>, Vec<String>) {
+    /// The terminals that are on the host labelled `host`, or in one workspace of it, and the names of their tabs.
+    fn terminals_on(
+        &self,
+        host: &str,
+        directory: Option<&Path>,
+        cx: &App,
+    ) -> (Vec<crate::layout::Id>, Vec<String>) {
         let mut panes = Vec::new();
         let mut names = Vec::new();
         for workspace in &self.workspaces {
             for (index, tab) in workspace.tabs.iter().enumerate() {
-                if tab.host.as_deref() != Some(host) {
+                let there = tab.host.as_ref().is_some_and(|place| {
+                    place.host == host
+                        && directory.is_none_or(|d| place.directory.as_deref() == Some(d))
+                });
+                if !there {
                     continue;
                 }
                 let title = self.tab_title(tab, index, cx);
@@ -446,6 +471,25 @@ impl Workbench {
             }
         }
         (panes, names)
+    }
+
+    /// Close the terminals of what was removed.
+    fn close_terminals(
+        &mut self,
+        panes: Vec<crate::layout::Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The window would go with its last terminal.
+        let mut all = self.workspaces.iter().flat_map(|w| &w.tabs);
+        if !panes.is_empty()
+            && all.all(|tab| tab.layout.panes().iter().all(|pane| panes.contains(pane)))
+        {
+            self.open_shell_tab(window, cx);
+        }
+        for pane in panes {
+            self.close_pane(pane, window, cx);
+        }
     }
 
     /// Ask before a host is removed, naming what goes with it.
@@ -461,7 +505,7 @@ impl Workbench {
             .filter(|r| r.host == label)
             .map(|r| r.repository.display().to_string())
             .collect();
-        let (_, terminals) = self.terminals_on(label, cx);
+        let (_, terminals) = self.terminals_on(label, None, cx);
         let mut lines = vec![
             Line::Text(label.to_owned()),
             Line::Text(
@@ -487,7 +531,7 @@ impl Workbench {
     }
 
     fn remove_host(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let (panes, _) = self.terminals_on(label, cx);
+        let (panes, _) = self.terminals_on(label, None, cx);
         let removed = self.change_hosts(
             |document| {
                 drop_entries(document, HOSTS, |table| text(table, "label") == Some(label))?;
@@ -502,18 +546,7 @@ impl Workbench {
             self.sidebar.report(why);
             return;
         }
-        // The window would go with its last terminal.
-        let all = self.workspaces.iter().flat_map(|w| &w.tabs);
-        if !panes.is_empty()
-            && all
-                .flat_map(|tab| tab.layout.panes())
-                .all(|pane| panes.contains(&pane))
-        {
-            self.open_shell_tab(window, cx);
-        }
-        for pane in panes {
-            self.close_pane(pane, window, cx);
-        }
+        self.close_terminals(panes, window, cx);
     }
 
     /// Ask before a repository of a host leaves the list.
@@ -619,7 +652,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> AnyElement {
         let name = remote.repository.file_name().unwrap_or_default();
-        let gone = remote.clone();
+        let (gone, added) = (remote.clone(), remote.clone());
         div()
             .flex()
             .items_center()
@@ -632,6 +665,13 @@ impl Workbench {
                     .font_weight(FontWeight::SEMIBOLD)
                     .truncate()
                     .child(format!("{} · {}", name.to_string_lossy(), remote.host)),
+            )
+            .child(
+                small(("host-worktree-add", number), IconName::Plus)
+                    .debug_selector(move || format!("host-worktree-add-{number}"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_host_worktree(added.clone(), window, cx);
+                    })),
             )
             .child(
                 small(("host-project-remove", number), IconName::X)
@@ -661,6 +701,34 @@ impl Workbench {
                 let content =
                     Self::host_fields(editing.is_some(), fields, configured, error.as_ref(), cx);
                 (title, content)
+            }
+            HostForm::Worktree {
+                remote,
+                name,
+                start,
+                waiting,
+                error,
+                ..
+            } => {
+                let label = if waiting.is_some() {
+                    tr("Creating...")
+                } else {
+                    tr("Create")
+                };
+                let confirm = button("confirm", label, true, cx)
+                    .debug_selector(|| "host-worktree-save".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.add_host_worktree(window, cx);
+                    }));
+                let repository = clean(&remote.repository.display().to_string());
+                let content = vec![
+                    dim_text(format!("{} · {repository}", remote.host), cx),
+                    div().child(Input::new(name)),
+                    dim(tr("Start from"), cx),
+                    div().child(Input::new(start)),
+                ];
+                let content = Self::host_dialog(content, error.as_ref(), confirm, cx);
+                (tr("Create a workspace"), content)
             }
             HostForm::Project {
                 host,
@@ -788,6 +856,12 @@ impl Workbench {
 fn dim(text: &'static str, cx: &App) -> Div {
     div().text_color(cx.theme().muted_foreground).child(text)
 }
+
+fn dim_text(text: String, cx: &App) -> Div {
+    div().text_color(cx.theme().muted_foreground).child(text)
+}
+
+mod worktrees;
 
 #[cfg(test)]
 mod tests;
