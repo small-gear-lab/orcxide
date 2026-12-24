@@ -1,12 +1,14 @@
 //! Design mode: an element picked from a page, as it is told to an agent.
 //!
 //! The fields, their limits and the texts are ported from Orca (<https://github.com/stablyai/orca>) at commit
-//! f1b33602821c: `src/shared/browser/element-grab/browser-grab-types.ts` and
-//! `src/shared/browser/annotations/browser-element-clipboard.ts`.
+//! f1b33602821c: `src/shared/browser/element-grab/browser-grab-types.ts`,
+//! `src/shared/browser/annotations/browser-element-clipboard.ts` and
+//! `src/shared/browser/annotations/browser-annotation-output.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 
@@ -215,6 +217,230 @@ impl Picked {
     }
 }
 
+/// How many annotations of one page are kept at once.
+pub const NOTES_PER_PAGE: usize = 20;
+
+/// The longest comment of an annotation.
+pub const COMMENT: usize = 2000;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Intent {
+    #[default]
+    Change,
+    Question,
+}
+
+impl Intent {
+    /// The word the agent is told.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Change => "change",
+            Self::Question => "question",
+        }
+    }
+}
+
+/// What the user says about an element.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Note {
+    pub picked: Picked,
+    pub comment: String,
+    pub intent: Intent,
+    /// Pictures the agent is to open.
+    pub images: Vec<PathBuf>,
+}
+
+/// Page-controlled text on one line.
+fn inline(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.join(" ").chars().take(2048).collect()
+}
+
+fn longest_backticks(text: &str) -> usize {
+    text.split(|c| c != '`').map(str::len).max().unwrap_or(0)
+}
+
+/// Code of one line, whatever backticks it has.
+fn code(text: &str) -> String {
+    let marker = "`".repeat(longest_backticks(text) + 1);
+    let pad = if text.starts_with('`') || text.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    format!("{marker}{pad}{text}{pad}{marker}")
+}
+
+/// The path and query of a page, which names it in a heading.
+fn heading(url: &str) -> String {
+    match url.split_once("://") {
+        Some((_, rest)) => rest
+            .find('/')
+            .map_or_else(|| "/".to_owned(), |at| rest[at..].to_owned()),
+        None if url.is_empty() => "current page".to_owned(),
+        None => url.to_owned(),
+    }
+}
+
+/// What helps to find a fault of layout, which is left out unless asked for.
+fn details(picked: &Picked, out: &mut Vec<String>) {
+    let target = &picked.target;
+    if !target.path.is_empty() {
+        out.push(format!("**Location:** {}", code(&target.path)));
+    }
+    if let Some(react) = &target.react_components {
+        out.push(format!("**React:** {}", inline(react)));
+    }
+    let area = target.rect_viewport;
+    out.push(format!(
+        "**Bounds:** x={}, y={}, {}x{}",
+        area.x.round(),
+        area.y.round(),
+        area.width.round(),
+        area.height.round()
+    ));
+    if !target.css_classes.is_empty() {
+        out.push(format!("**Classes:** {}", code(&target.css_classes)));
+    }
+    for (title, list) in [
+        ("**Nearby text:**", &picked.nearby_text),
+        ("**Nearby elements:**", &target.nearby_elements),
+    ] {
+        if !list.is_empty() {
+            out.push(title.to_owned());
+            out.extend(list.iter().map(|text| format!("- {}", inline(text))));
+        }
+    }
+    let styles: Vec<String> = [
+        ("display", "display", "inline"),
+        ("position", "position", "static"),
+        ("width", "width", ""),
+        ("height", "height", ""),
+        ("margin", "margin", ""),
+        ("padding", "padding", ""),
+        ("color", "color", ""),
+        ("background", "backgroundColor", "rgba(0, 0, 0, 0)"),
+        ("border", "border", ""),
+        ("border-radius", "borderRadius", ""),
+        ("font-family", "fontFamily", ""),
+        ("font-size", "fontSize", ""),
+        ("font-weight", "fontWeight", ""),
+        ("line-height", "lineHeight", ""),
+        ("text-align", "textAlign", ""),
+        ("z-index", "zIndex", ""),
+    ]
+    .into_iter()
+    .filter_map(|(shown, name, absent)| {
+        let value = picked.style(name, absent)?;
+        (value != "auto" && value != "normal").then(|| format!("- {shown}: {value}"))
+    })
+    .collect();
+    if !styles.is_empty() {
+        out.push("**Computed styles:**".to_owned());
+        out.extend(styles);
+    }
+    if !target.full_path.is_empty() {
+        out.push(format!("**Full DOM path:** {}", code(&target.full_path)));
+    }
+    if !target.html_snippet.is_empty() {
+        let marker = "`".repeat(longest_backticks(&target.html_snippet).max(2) + 1);
+        out.push("**HTML:**".to_owned());
+        out.push(format!("{marker}html\n{}\n{marker}", target.html_snippet));
+    }
+}
+
+fn note(at: usize, note: &Note, with_details: bool, out: &mut Vec<String>) {
+    let target = &note.picked.target;
+    let name = target.accessibility.accessible_name.as_deref();
+    let label = match name.filter(|name| !name.is_empty()) {
+        Some(name) => format!("{} \"{}\"", target.tag_name, inline(name)),
+        None if target.text_snippet.is_empty() => target.tag_name.clone(),
+        None => {
+            let text: String = inline(&target.text_snippet).chars().take(60).collect();
+            format!("{} \"{text}\"", target.tag_name)
+        }
+    };
+    let react = target.react_components.as_deref();
+    let label = react.map_or_else(|| label.clone(), |r| format!("{} {label}", inline(r)));
+    out.push(format!("### {}. {label}", at + 1));
+    out.push(format!("**Intent:** {}", note.intent.word()));
+    out.push(format!("**Selector:** {}", code(&target.selector)));
+    if let Some(source) = &target.source_file {
+        out.push(format!("**Source:** {}", inline(source)));
+    }
+    if let Some(selected) = &target.selected_text {
+        out.push(format!("**Selected text:** \"{}\"", inline(selected)));
+    } else if !target.text_snippet.is_empty() {
+        out.push(format!("**Text:** \"{}\"", inline(&target.text_snippet)));
+    }
+    if with_details {
+        details(&note.picked, out);
+    }
+    out.push(format!("**Feedback:** {}", inline(&note.comment)));
+    if !note.images.is_empty() {
+        out.push("**Images (open these files):**".to_owned());
+        let images = note.images.iter();
+        out.extend(images.map(|image| format!("- {}", code(&image.display().to_string()))));
+    }
+    out.push(String::new());
+}
+
+/// The annotations of one tab, as Orca tells them to an agent; `tab` is named with the details.
+pub fn feedback(notes: &[Note], with_details: bool, tab: &str) -> String {
+    // The pages the tab showed, in the order they were first annotated.
+    let mut pages: Vec<&Page> = Vec::new();
+    for one in notes {
+        let page = &one.picked.page;
+        if !pages.iter().any(|p| p.sanitized_url == page.sanitized_url) {
+            pages.push(page);
+        }
+    }
+    let Some(first) = pages.first() else {
+        return String::new();
+    };
+    let viewport = |page: &Page| {
+        format!(
+            "**Viewport:** {}x{}",
+            page.viewport_width, page.viewport_height
+        )
+    };
+    let mixed = pages.len() > 1;
+    let mut out = if mixed {
+        vec!["## Design Feedback across pages".to_owned(), String::new()]
+    } else {
+        let mut out = vec![
+            format!("## Design Feedback: {}", heading(&first.sanitized_url)),
+            String::new(),
+            format!("**URL:** {}", first.sanitized_url),
+        ];
+        if with_details {
+            out.push(format!("**Browser tab id:** {tab}"));
+            out.push(viewport(first));
+        }
+        out.push(String::new());
+        out
+    };
+    for page in pages {
+        let url = &page.sanitized_url;
+        if mixed {
+            out.push(format!("## Design Feedback: {}", inline(&heading(url))));
+            out.push(String::new());
+            out.push(format!("**URL:** {}", code(&inline(url))));
+            if with_details {
+                out.push(format!("**Browser tab id:** {}", code(tab)));
+                out.push(viewport(page));
+            }
+            out.push(String::new());
+        }
+        for (at, one) in notes.iter().enumerate() {
+            if one.picked.page.sanitized_url == *url {
+                note(at, one, with_details, &mut out);
+            }
+        }
+    }
+    out.join("\n").trim_end().to_owned()
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
@@ -237,5 +463,39 @@ pub mod tests {
         );
         assert_eq!(picked.label(), "button \"Go\"");
         assert_eq!(Picked::read("null"), None);
+    }
+
+    #[test]
+    fn annotations_are_said_as_orca_says_them() {
+        let mut first = Note {
+            picked: Picked::read(BUTTON).expect("read"),
+            comment: "Make it\nred".to_owned(),
+            intent: Intent::Change,
+            images: vec![PathBuf::from("/x/a.png")],
+        };
+        assert_eq!(
+            feedback(std::slice::from_ref(&first), false, "t"),
+            "## Design Feedback: /a\n\n**URL:** http://localhost/a\n\n### 1. button \"Go\"\n\
+             **Intent:** change\n**Selector:** `button#go`\n**Text:** \"Go[201~\"\n\
+             **Feedback:** Make it red\n**Images (open these files):**\n- `/x/a.png`"
+        );
+        let detailed = feedback(std::slice::from_ref(&first), true, "t");
+        assert!(
+            detailed.contains("**Bounds:** x=1, y=2, 30x10"),
+            "{detailed}"
+        );
+        assert!(detailed.contains("```html\n<button"), "{detailed}");
+        let mut second = first.clone();
+        second.picked.page.sanitized_url = "http://localhost/b".to_owned();
+        second.intent = Intent::Question;
+        first.images.clear();
+        let both = feedback(&[first, second], false, "t");
+        assert!(
+            both.starts_with("## Design Feedback across pages"),
+            "{both}"
+        );
+        assert!(both.contains("## Design Feedback: /b\n\n**URL:** `http://localhost/b`"));
+        assert!(both.contains("### 2. button \"Go\"\n**Intent:** question"));
+        assert_eq!(feedback(&[], false, "t"), "");
     }
 }

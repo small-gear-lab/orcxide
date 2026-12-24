@@ -1,5 +1,5 @@
 //! The browser view: pictures of the page that the Chromium of orcxide shows. A press on the picture is a press on
-//! the page; in picking, it hands the element there to the agent of the workspace.
+//! the page; in picking or annotating, it takes the element there for the agent of the workspace.
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -11,6 +11,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::annotate::Annotations;
 use super::design::Grabbed;
 use super::{Overlay, Workbench};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
@@ -107,10 +108,11 @@ pub(super) struct Browser {
     place: Place,
     /// The tabs of the browser, in the order they are shown in, and the one that is shown.
     tabs: Vec<BrowserTab>,
-    shown: String,
+    pub(super) shown: String,
     pub(super) picking: bool,
     /// The element that was picked, while nothing has been done with it.
     pub(super) grabbed: Option<Grabbed>,
+    pub(super) annotations: Annotations,
     busy: bool,
     pub(super) said: Option<SharedString>,
     /// Where the page is on the screen, as drawn last: the picture is at its top left.
@@ -407,7 +409,11 @@ impl Workbench {
                         this.browser.shown = shown.current;
                         this.show_place(shown.place, other, window, cx);
                         if let Some((element, picture)) = shown.picked {
-                            this.browser.grabbed = Some(Grabbed::new(element, picture));
+                            if this.browser.annotations.on {
+                                this.open_card(element, None, window, cx);
+                            } else {
+                                this.browser.grabbed = Some(Grabbed::new(element, picture));
+                            }
                         }
                     }
                     Err(problem) => {
@@ -468,7 +474,23 @@ impl Workbench {
             .child(self.browser_tabs(cx))
             .child(bar)
             .child(Input::new(&fields.typed))
-            .child(self.browser_page(&fields.page, status, cx))
+            // What lies over the page is beside it, not in it: the page takes every key pressed in it.
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(self.browser_page(&fields.page, status, cx))
+                    .children(
+                        self.browser
+                            .grabbed
+                            .as_ref()
+                            .map(|grabbed| Self::grab_menu(grabbed, cx)),
+                    )
+                    .children(self.annotations_over_page(cx)),
+            )
             .into_any_element()
     }
 
@@ -543,6 +565,12 @@ impl Workbench {
                     .child(tr("New tab"))
                     .on_click(cx.listener(|this, _, window, cx| this.new_tab(window, cx))),
             )
+    }
+
+    pub(super) fn focus_page(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(fields) = &self.browser.fields {
+            fields.page.focus(window, cx);
+        }
     }
 
     /// What a key does while the page has the keyboard. The shortcuts of the window are taken before it gets here.
@@ -656,12 +684,6 @@ impl Workbench {
                     .left_0()
                     .size_full(),
             )
-            .children(
-                self.browser
-                    .grabbed
-                    .as_ref()
-                    .map(|grabbed| Self::grab_menu(grabbed, cx)),
-            )
             // Over the page: a line of its own would change the size of the page while it loads.
             .children(status.map(|said| {
                 div()
@@ -679,7 +701,7 @@ impl Workbench {
                     return;
                 }
                 let (x, y) = on_page(this, event.position());
-                let what = if this.browser.picking {
+                let what = if this.browser.picking || this.browser.annotations.on {
                     Ask::Pick(x, y)
                 } else {
                     Ask::Press(x, y)
@@ -752,9 +774,19 @@ impl Workbench {
                 ),
             )
             .child(
+                button(
+                    "browser-annotate",
+                    tr("Annotate"),
+                    self.browser.annotations.on,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_annotating(cx))),
+            )
+            .child(
                 button("browser-pick", tr("Pick an element"), self.browser.picking).on_click(
                     cx.listener(|this, _, _, cx| {
                         this.browser.picking = !this.browser.picking;
+                        this.browser.annotations.on = false;
+                        this.browser.annotations.card = None;
                         this.drop_grab(cx);
                     }),
                 ),

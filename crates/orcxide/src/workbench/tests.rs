@@ -6516,3 +6516,39 @@ fn a_picked_element_is_copied_and_needs_an_agent_to_be_sent(cx: &mut TestAppCont
         Some(contents)
     );
 }
+
+#[gpui_kit::test]
+fn annotations_are_added_changed_copied_and_deleted(cx: &mut TestAppContext) {
+    use crate::design::{Picked, tests::BUTTON};
+
+    let (view, cx) = workbench(cx);
+    let picked = Picked::read(BUTTON).expect("read");
+    view.update_in(cx, |this, window, cx| {
+        this.open_card(picked.clone(), None, window, cx);
+        // Without a comment the card stays.
+        this.keep_annotation(window, cx);
+        let card = this.browser.annotations.card.as_ref().expect("card");
+        card.comment.clone().update(cx, |input, cx| {
+            input.set_value("Make it red", window, cx);
+        });
+        let item = gpui_kit::ClipboardItem::new_string("words".to_owned());
+        assert!(!this.paste_into_card(&item, cx));
+        this.keep_annotation(window, cx);
+        assert!(this.browser.annotations.card.is_none());
+        this.open_card(picked.clone(), Some(0), window, cx);
+        let card = this.browser.annotations.card.as_ref().expect("card");
+        card.comment.clone().update(cx, |input, cx| {
+            input.set_value("Make it blue", window, cx);
+        });
+        this.keep_annotation(window, cx);
+        this.copy_annotations(cx);
+    });
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    let copied = copied.expect("copied");
+    assert!(copied.contains("### 1. button \"Go\""), "{copied}");
+    assert!(copied.ends_with("**Feedback:** Make it blue"), "{copied}");
+    view.update_in(cx, |this, _, cx| {
+        this.delete_note(0, cx);
+        assert_eq!(this.browser.annotations.notes[&this.browser.shown], []);
+    });
+}

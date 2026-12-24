@@ -37,6 +37,7 @@ mod accounts;
 mod activity;
 mod admission;
 mod agents;
+mod annotate;
 mod attention;
 mod automations;
 mod board;

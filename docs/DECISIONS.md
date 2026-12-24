@@ -1354,3 +1354,14 @@ directory of orcxide.
 
 The vendored Wayland clipboard offered text only. It now also offers a picture as its own type, so that "Copy
 Screenshot" can be pasted elsewhere.
+
+## Annotations of a page (#408)
+
+"Annotate" next to "Pick an element" keeps the page in that mode: a press on an element opens a card for the comment,
+with Orca's intents "Change" and "Question", and "Add" (Ctrl and Enter). The notes of the tab, at most 20, are listed
+over the page to be edited, deleted, cleared after a question, copied or sent to the agent, as Orca's Markdown, with the
+page details when asked for. What was sent is dropped. Pictures pasted into a card are sent as files.
+
+The notes are kept in the window only and are gone when it closes. Missing from Orca's design mode: drawing on the
+page, markers on the annotated elements, selecting several elements for one note, moving to a parent or child element,
+reaching into frames and shadow roots, previews of pasted pictures, and choosing among several agents to send to.

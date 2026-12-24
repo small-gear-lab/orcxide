@@ -330,6 +330,8 @@ mod tests {
         "answer in the group chat",
         "(x, y) =>",
         "Attached browser context",
+        "## Design Feedback",
+        "current page",
         "Full DOM path:",
         "(() => {",
         "document.querySelector",
