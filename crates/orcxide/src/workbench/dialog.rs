@@ -424,6 +424,15 @@ impl Workbench {
                 .flex_col()
                 .gap_1()
                 .child(self.template_choice(cx))
+                .child(
+                    div().flex().child(
+                        button("bot-from-file", tr("From a file…"), false, cx)
+                            .debug_selector(|| "bot-from-file".to_owned())
+                            .on_click(cx.listener(|_, _, window, cx| {
+                                Self::pick_copy(window, cx);
+                            })),
+                    ),
+                )
                 .child(titled(tr("Permissions")))
                 .child(div().flex().flex_wrap().gap_1().children(choices))
                 .children(identity.map(|input| {

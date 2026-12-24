@@ -1289,3 +1289,24 @@ start a run, whether or not they can write to the repository; `except from` wins
 
 Missing: asking by a label, comments on lines of a pull request's change, issue descriptions, and Orca's defaults for
 the bot that takes a mention without a name.
+
+## Bots: a copy to give away (#334)
+
+Orca publishes a bot as a link in its cloud, and can share a running bot with teammates. orcxide has no cloud: a copy
+is one JSON file (`orcxide bot share`, "Send a copy…" in the settings), and a bot is made from it (`orcxide bot import`,
+"From a file…" in the dialog of a new bot) after a review of what it holds.
+
+As in Orca, the copy has the soul, the bot's own skills (documents only, a `SKILL.md` with its name and description
+alone), tools reached at a URL (without query or sign-in part), and its automations; memory only when chosen. A tool
+that runs a command, a webhook and a precheck are not shared. A line that looks like it holds a secret keeps the copy
+from being written and a file that holds one from being taken. This is stricter than Orca's scan: what the logs would
+hide counts too. Risky commands and hidden characters are warnings.
+
+What someone else wrote is not trusted: the bot made from it asks before it acts unless the taker chooses otherwise,
+its automations are off, its paths are checked, and no variable of the environment is given to its tools (Orca has the
+recipient type the values; here the one who shared would choose which variable goes to their server).
+
+Who may ask a bot is the list on its GitHub page ("Bots: GitHub as a place to ask a bot").
+
+Missing: links and updates to a copy, sharing a running bot with others (`team-share/`, `shared-with-me/`), and
+pictures in a copy.

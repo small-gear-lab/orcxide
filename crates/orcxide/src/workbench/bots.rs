@@ -146,7 +146,7 @@ impl Workbench {
     }
 
     /// Fold or open the section, for the next start too.
-    fn fold_bots(&mut self, folded: bool) {
+    pub(super) fn fold_bots(&mut self, folded: bool) {
         self.bots.folded = folded;
         if let Some(Err(error)) = self.bots.shown().map(|store| store.set_folded(folded)) {
             self.sidebar.report(said(&error));

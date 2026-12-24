@@ -3,6 +3,7 @@
 pub mod github;
 mod group;
 mod item;
+mod share;
 mod tools;
 
 use std::io::Write;
@@ -145,6 +146,14 @@ fn act(
             let caller = item::Caller::here(bots, here);
             let caller = caller.bot.map(|bot| bot.folder);
             tools::run(bots, caller.as_deref(), rest, as_json, out)
+        }
+        ["share", name, ref options @ ..] => {
+            let bot = find(name)?;
+            share::share(&bot, &super::automation::store()?, here, options, out)
+        }
+        ["import", file, ref options @ ..] => {
+            let automations = super::automation::store()?;
+            share::import(bots, &automations, here, file, options, out)
         }
         ["templates"] => orcxide_core::TEMPLATES
             .iter()

@@ -51,6 +51,7 @@ mod bot_memory;
 mod bot_page;
 mod bot_section;
 mod bot_settings;
+mod bot_share;
 mod bot_soul;
 mod bot_tidy;
 mod bots;

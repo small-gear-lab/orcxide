@@ -6338,3 +6338,48 @@ fn who_may_ask_a_bot_on_github_is_listed_and_removed_only_once_agreed(cx: &mut T
     assert_eq!(record().people, [] as [String; 0]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_copy_of_a_bot_is_saved_over_a_file_only_once_agreed_and_makes_a_bot_once_reviewed(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, root) = in_the_home_of_scout("bot-copy", cx);
+    let file = root.join("scout.json");
+    std::fs::write(&file, "mine").expect("written");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    press("bot-settings-share", cx);
+    press("share-save", cx);
+    cx.simulate_new_path_selection(|_| Some(file.clone()));
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("scout.json"), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&file).expect("kept"), "mine");
+    press("share-save", cx);
+    cx.simulate_new_path_selection(|_| Some(file.clone()));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let copy = std::fs::read_to_string(&file).expect("written");
+    assert!(copy.contains("\"name\": \"Scout\""), "{copy}");
+
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.ask_new_bot(window, cx));
+    });
+    press("bot-from-file", cx);
+    cx.simulate_path_prompt_response(|_| Some(vec![file.clone()]));
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("reviewed");
+    assert!(said.contains("Create Scout from this copy?"), "{said}");
+    let bots = orcxide_core::Bots::new(root.join("bots"));
+    assert_eq!(bots.list().len(), 1);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(bots.list().iter().any(|bot| bot.name == "Scout 2"));
+    let _ = std::fs::remove_dir_all(&root);
+}

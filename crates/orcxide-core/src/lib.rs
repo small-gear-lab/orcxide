@@ -12,6 +12,7 @@ mod bot_memory;
 mod bot_mentions;
 mod bot_skills;
 mod bot_templates;
+mod bot_text_scan;
 mod bot_tidy;
 mod bots;
 mod composer;
@@ -77,6 +78,7 @@ pub use bot_memory::{
 };
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
 pub use bot_templates::{TEMPLATES, Template};
+pub use bot_text_scan::{BotTextFlag, is_hidden_character, scan_bot_text};
 pub use bot_tidy::{
     TIDY_CHATS, TIDY_FIRST_LOOKBACK, TIDY_UP_AT, Tidies, Tidy, TidyChat, TidyEvery, TidySummary,
     tidy_apply, tidy_offset, tidy_prompt,

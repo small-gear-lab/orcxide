@@ -33,6 +33,7 @@ use super::bot_extras::{self, Extras};
 use super::bot_github::GitHubPage;
 use super::bot_memory::Edit;
 use super::bot_memory::Topic;
+use super::bot_share::SharePage;
 use super::bot_soul;
 use super::palette::SESSIONS;
 use super::past::{Found, matches, time_ago};
@@ -59,6 +60,7 @@ pub(super) enum PageView {
     Upkeep,
     Soul,
     GitHub,
+    Share,
 }
 
 /// What is read for the page of one bot, and what is typed there.
@@ -80,6 +82,8 @@ pub(super) struct BotPage {
     pub(super) soul: Option<bot_soul::SoulEdit>,
     /// What it watches on GitHub.
     pub(super) github: GitHubPage,
+    /// What a copy of it holds.
+    pub(super) share: SharePage,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -221,6 +225,7 @@ impl Workbench {
             view: PageView::Home,
             soul: None,
             github: Self::new_github_page(window, cx),
+            share: Self::new_share_page(window, cx),
             name,
             add,
             edit: None,
@@ -261,6 +266,7 @@ impl Workbench {
         self.read_memory_record(&bot);
         self.read_tidy(&bot);
         self.read_github(&bot);
+        self.read_share(&bot);
         self.read_extras(&bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
@@ -360,7 +366,8 @@ impl Workbench {
             | PageView::Permissions
             | PageView::Upkeep
             | PageView::Soul
-            | PageView::GitHub => {
+            | PageView::GitHub
+            | PageView::Share => {
                 return panel.child(self.bot_settings_panel(bot, page, cx));
             }
         }

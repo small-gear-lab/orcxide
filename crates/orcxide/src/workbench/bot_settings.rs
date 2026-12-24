@@ -422,6 +422,7 @@ impl Workbench {
             PageView::Upkeep => self.upkeep_page(bot, page, cx),
             PageView::Soul => Self::soul_page(bot, page, cx),
             PageView::GitHub => Self::github_page(bot, page, cx),
+            PageView::Share => Self::share_page(bot, page, cx),
             _ => self.settings_root(bot, page, cx),
         };
         div()
@@ -442,6 +443,17 @@ impl Workbench {
             row("bot-settings-github", "GitHub", None, cx).on_click(cx.listener(
                 |this, _, window, cx| {
                     this.show_page(PageView::GitHub, window, cx);
+                },
+            )),
+        )
+    }
+
+    /// Giving it to someone.
+    fn copy_group(cx: &Context<Self>) -> Div {
+        group(Some("Sharing"), cx).child(
+            row("bot-settings-share", tr("Send a copy…"), None, cx).on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.show_page(PageView::Share, window, cx);
                 },
             )),
         )
@@ -550,6 +562,7 @@ impl Workbench {
             .child(agent)
             .child(Self::soul_group(cx))
             .child(Self::places_group(cx))
+            .child(Self::copy_group(cx))
             .child(Self::bot_tools_group(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)
