@@ -157,6 +157,26 @@ impl Client {
         beside: Option<SessionId>,
         size: Size,
     ) -> io::Result<(Opened, SessionId)> {
+        self.start(options, beside, None, size)
+    }
+
+    /// Start a program in the place of a session that was lost: it begins where that one was.
+    pub fn restore(
+        &self,
+        options: SpawnOptions,
+        lost: SessionId,
+        size: Size,
+    ) -> io::Result<(Opened, SessionId)> {
+        self.start(options, None, Some(lost), size)
+    }
+
+    fn start(
+        &self,
+        options: SpawnOptions,
+        beside: Option<SessionId>,
+        restores: Option<SessionId>,
+        size: Size,
+    ) -> io::Result<(Opened, SessionId)> {
         let number = Arc::new(OnceLock::new());
         let (opened, feeder) = self.terminal(size, &number);
         feeder.replayed();
@@ -170,6 +190,7 @@ impl Client {
                 environment: options.environment,
                 beside,
                 size: wire(size),
+                restores,
             },
         )??;
         let _ = number.set(session);

@@ -1662,3 +1662,22 @@ published, and its link can then be copied, its content updated and the sharing 
 - The edit tokens are kept in `artifact-shares.json` in the data directory, readable by the user only. Requests are
   sent with `curl`, which is given the tokens on its standard input.
 - Not built from Orca: the list of artifacts, the sign-in, the command line, the retry after a rate limit.
+
+## Bringing tabs back after a restart (#461)
+
+The daemon keeps on disk what it takes to bring its sessions back: the layout of the window, the last session number
+and where each program is. They are in `sessions/` beside `projects.json`, in a directory and files of the user alone,
+each file written beside its place and renamed, after it reached the disk. What cannot be read, is larger than its
+bound or is of a newer version is not written over: the whole directory is renamed `sessions.kept-<time>`.
+
+- It is looked at once a second, and written when it changed. A session that went is remembered five seconds longer:
+  when a machine stops, the programs may end before the daemon does. What is closed just before a restart does not come
+  back all the same, as the layout no longer names it.
+- A daemon that starts does not run anything by itself. It refuses to attach to a session of before as lost, and the
+  window starts a new program in its place (`restores` in `Spawn`), which the daemon starts where the old one was, as
+  Orca's cold restore does. Both fields are optional, so the protocol version stays; a daemon of another version is
+  refused as before.
+- `orcxide daemon stop` and `restart` keep what there is, as a restart of the machine does.
+- A terminal of an SSH host is opened on the host again, or left out when the host is no longer listed: it must not
+  turn into a terminal of this machine.
+- File tabs and browser pages are of the window, and are not brought back, as before.

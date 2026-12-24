@@ -46,6 +46,10 @@ pub enum ClientMessage {
         /// Start where the process of this session is, when that is known.
         beside: Option<SessionId>,
         size: TerminalSize,
+        /// The lost session this one takes the place of: it starts where that one was. A daemon from before this
+        /// loses none.
+        #[serde(default)]
+        restores: Option<SessionId>,
     },
     /// Receive what rebuilds the screen of a session, then its output.
     Attach {

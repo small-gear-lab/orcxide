@@ -100,6 +100,7 @@ mod question;
 mod quick;
 mod rates;
 mod removal;
+mod restore;
 mod review;
 mod search;
 mod settings;
@@ -420,13 +421,26 @@ fn agent_places() -> (
 }
 
 impl Workbench {
-    /// Bring back the window the daemon remembers. Without one, or with a program to run, open a tab.
+    /// [`Self::with`] and nothing to set up.
+    #[cfg(test)]
     pub fn new(
         options: SpawnOptions,
         backend: Backend,
         font: FontConfig,
         window: &mut Window,
         cx: &mut Context<Self>,
+    ) -> Self {
+        Self::with(options, backend, font, window, cx, |_, _, _| {})
+    }
+
+    /// Bring back the window the daemon remembers, after `set_up`. Without one, or with a program to run, open a tab.
+    pub fn with(
+        options: SpawnOptions,
+        backend: Backend,
+        font: FontConfig,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        set_up: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
     ) -> Self {
         let saved = backend.load_layout();
         let (hook_places, status_directory, hook_program, session_roots) = agent_places();
@@ -518,17 +532,29 @@ impl Workbench {
             terminal: TerminalConfig::default(),
             backend,
         };
-        if let Some(saved) = saved {
-            this.restore(&saved, window, cx);
-        }
-        if this.workspace().tabs.is_empty() || options.command.is_some() {
-            // The first tab has the shell of the others: in tests, not that of whoever runs them.
-            let command = options.command.or_else(|| this.shell.clone());
-            this.open_tab(SpawnOptions { command, ..options }, None, window, cx);
-        }
+        set_up(&mut this, window, cx);
+        this.first_tabs(saved.as_ref(), options, window, cx);
         this.refresh(window, cx);
         Self::watch(window, cx);
         this
+    }
+
+    /// What the window starts with: what is remembered, and else, or when a program is to be run, a tab.
+    fn first_tabs(
+        &mut self,
+        saved: Option<&Saved>,
+        options: SpawnOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(saved) = saved {
+            self.restore(saved, window, cx);
+        }
+        if self.workspace().tabs.is_empty() || options.command.is_some() {
+            // The first tab has the shell of the others: in tests, not that of whoever runs them.
+            let command = options.command.or_else(|| self.shell.clone());
+            self.open_tab(SpawnOptions { command, ..options }, None, window, cx);
+        }
     }
 
     /// What goes on beside the window as long as it is there.
@@ -738,77 +764,6 @@ impl Workbench {
             .find(|w| w.path.as_deref() == Some(path))?
             .used?;
         Some(age(now().saturating_sub(used)))
-    }
-
-    /// Attach to the sessions of a remembered window that still live.
-    fn restore(&mut self, saved: &Saved, window: &mut Window, cx: &mut Context<Self>) {
-        for (number, workspace) in saved.workspaces.iter().enumerate() {
-            let at = self.workspace_of(workspace.path.clone());
-            self.workspaces[at].asleep.clone_from(&workspace.asleep);
-            self.workspaces[at].used = workspace.used;
-            self.workspaces[at].stirred = workspace.stirred;
-            for (index, tab) in workspace.tabs.iter().enumerate() {
-                let Some(tab) = self.restore_tab(tab, window, cx) else {
-                    continue;
-                };
-                if index <= workspace.current {
-                    self.workspaces[at].current = self.workspaces[at].tabs.len();
-                }
-                self.workspaces[at].tabs.push(tab);
-            }
-            if number == saved.active && !self.workspaces[at].tabs.is_empty() {
-                self.active = at;
-            }
-        }
-        // The one that was shown may be gone: show another that lives.
-        if self.workspace().tabs.is_empty()
-            && let Some(index) = self.workspaces.iter().position(|w| !w.tabs.is_empty())
-        {
-            self.active = index;
-        }
-        if self.tab().is_some() {
-            self.focus_active(window, cx);
-        }
-    }
-
-    fn restore_tab(
-        &mut self,
-        saved: &SavedTab,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<Tab> {
-        let mut panes = HashMap::new();
-        for session in saved.layout.panes() {
-            if let Some(opened) = self.backend.attach(session) {
-                let pane = self.add_pane(Ok(opened), Some(session), window, cx);
-                panes.insert(session, pane);
-            }
-        }
-        let layout = saved
-            .layout
-            .renumbered(&mut |session| panes.get(&session).copied(), &mut || {
-                self.next_id()
-            })?;
-        let agent = self.restore_reports(saved, &panes, cx);
-        let active = panes
-            .get(&saved.active)
-            .copied()
-            .unwrap_or_else(|| layout.panes()[0]);
-        Some(Tab {
-            id: self.next_id(),
-            name: saved.title.clone(),
-            custom_title: saved.custom_title.clone(),
-            host: saved.host.clone(),
-            status_file: saved.status_file.clone(),
-            status: saved.status_file.as_deref().and_then(Status::read),
-            unread: false,
-            called: None,
-            agent,
-            idle_since: None,
-            layout,
-            active,
-            zoomed: saved.zoomed,
-        })
     }
 
     /// Tell the daemon what the window looks like now.

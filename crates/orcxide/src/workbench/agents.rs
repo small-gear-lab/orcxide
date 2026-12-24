@@ -12,6 +12,7 @@ use gpui_kit::*;
 use orcxide_core::{
     AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
 };
+use orcxide_terminal::SpawnOptions;
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
 use super::guide::CHAT_AGENTS;
@@ -345,23 +346,8 @@ impl Workbench {
         if !resumed {
             select_account(&mut launch, &self.agents);
         }
-        let status = self.new_status_file();
-        let directory = launch
-            .directory
-            .clone()
-            .or_else(|| self.workspace().path.clone());
-        let mut options = terminal_command(
-            &launch,
-            &self.hook_program,
-            status.as_deref(),
-            directory,
-            self.session_roots.as_ref(),
-        );
-        // The pane reports where its agent does.
-        if let Some(file) = &status {
-            let file = file.to_string_lossy().into_owned();
-            options.environment.push((FILE_VARIABLE.to_owned(), file));
-        }
+        let directory = self.workspace().path.clone();
+        let (options, status) = self.launch_options(&launch, directory);
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
@@ -382,6 +368,28 @@ impl Workbench {
             self.open_as_chat(window, cx);
         }
         self.remember();
+    }
+
+    /// What starts `launch`, in its own directory or else in `directory`, and the file it reports in.
+    pub(super) fn launch_options(
+        &mut self,
+        launch: &Launch,
+        directory: Option<PathBuf>,
+    ) -> (SpawnOptions, Option<PathBuf>) {
+        let status = self.new_status_file();
+        let mut options = terminal_command(
+            launch,
+            &self.hook_program,
+            status.as_deref(),
+            launch.directory.clone().or(directory),
+            self.session_roots.as_ref(),
+        );
+        // The pane reports where its agent does.
+        if let Some(file) = &status {
+            let file = file.to_string_lossy().into_owned();
+            options.environment.push((FILE_VARIABLE.to_owned(), file));
+        }
+        (options, status)
     }
 
     /// A file that does not exist yet, for one agent to report in.

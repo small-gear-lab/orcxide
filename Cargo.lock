@@ -5383,6 +5383,8 @@ dependencies = [
  "orcxide-core",
  "orcxide-protocol",
  "orcxide-terminal",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

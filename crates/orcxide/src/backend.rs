@@ -14,7 +14,7 @@ use orcxide_core::{
     Details, Hooks, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
 };
 use orcxide_protocol::{
-    ClientMessage, ConnectError, RuntimeDirectory, SessionId, runtime_directory,
+    ClientMessage, ConnectError, LOST, RuntimeDirectory, SessionId, runtime_directory,
 };
 use orcxide_terminal::{Session, SpawnOptions};
 
@@ -30,6 +30,20 @@ pub enum Backend {
     /// The programs end with the window.
     Local(Option<Arc<Projects>>),
     Daemon(Arc<Client>),
+}
+
+/// Why a session cannot be attached to.
+pub enum Missing {
+    /// It ran before the daemon restarted, and can be brought back.
+    Lost,
+    Gone,
+}
+
+fn named(spawned: io::Result<(Opened, SessionId)>) -> (io::Result<Opened>, Option<SessionId>) {
+    match spawned {
+        Ok((opened, session)) => (Ok(opened), Some(session)),
+        Err(error) => (Err(error), None),
+    }
 }
 
 /// A change to the repositories.
@@ -224,18 +238,33 @@ impl Backend {
     ) -> (io::Result<Opened>, Option<SessionId>) {
         match self {
             Self::Local(_) => (Session::spawn(options, FIRST_SIZE), None),
-            Self::Daemon(client) => match client.spawn(options, beside, FIRST_SIZE) {
-                Ok((opened, session)) => (Ok(opened), Some(session)),
-                Err(error) => (Err(error), None),
-            },
+            Self::Daemon(client) => named(client.spawn(options, beside, FIRST_SIZE)),
+        }
+    }
+
+    /// The same in the place of a session that was lost.
+    pub fn restore(
+        &self,
+        options: SpawnOptions,
+        lost: SessionId,
+    ) -> (io::Result<Opened>, Option<SessionId>) {
+        match self {
+            Self::Local(_) => (Session::spawn(options, FIRST_SIZE), None),
+            Self::Daemon(client) => named(client.restore(options, lost, FIRST_SIZE)),
         }
     }
 
     /// The session, when it still lives.
-    pub fn attach(&self, session: SessionId) -> Option<Opened> {
+    pub fn attach(&self, session: SessionId) -> Result<Opened, Missing> {
         match self {
-            Self::Local(_) => None,
-            Self::Daemon(client) => client.attach(session, FIRST_SIZE).ok(),
+            Self::Local(_) => Err(Missing::Gone),
+            Self::Daemon(client) => client.attach(session, FIRST_SIZE).map_err(|error| {
+                if error.to_string() == LOST {
+                    Missing::Lost
+                } else {
+                    Missing::Gone
+                }
+            }),
         }
     }
 

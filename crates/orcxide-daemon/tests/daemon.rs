@@ -115,6 +115,7 @@ impl Client {
             working_directory: Some("/".into()),
             beside: None,
             size: SIZE,
+            restores: None,
         });
         match self.message() {
             ServerMessage::Spawned {
@@ -218,6 +219,7 @@ fn a_shell_can_start_where_another_one_is_and_can_be_closed() {
         working_directory: None,
         beside: Some(first),
         size: SIZE,
+        restores: None,
     });
     assert!(matches!(client.message(), ServerMessage::Spawned { .. }));
     client.output_until("/usr");
@@ -273,11 +275,81 @@ fn a_program_that_is_not_there_is_refused_and_nothing_else() {
         working_directory: None,
         beside: None,
         size: SIZE,
+        restores: None,
     });
     assert!(matches!(
         client.message(),
         ServerMessage::Refused { request: 7, .. }
     ));
+}
+
+#[test]
+fn a_restarted_daemon_knows_what_was_lost_and_starts_in_its_directory() {
+    let path = std::env::temp_dir().join(format!("orcxide-lost-{}", std::process::id()));
+    let directory = RuntimeDirectory::new(path);
+    let serve = || {
+        let served = directory.clone();
+        let thread = thread::spawn(move || orcxide_daemon::serve(&served, places(&served)));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while connect(&directory).is_err() {
+            assert!(Instant::now() < deadline, "the daemon did not start");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let stream = connect(&directory).expect("connect");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("timeout");
+        (Client(stream), thread)
+    };
+    let stop = |mut client: Client, thread: JoinHandle<std::io::Result<bool>>| {
+        client.send(&ClientMessage::Stop);
+        assert!(thread.join().expect("join").expect("serve"));
+    };
+
+    let (mut client, thread) = serve();
+    let session = client.spawn("cd /usr; echo there; sleep 30");
+    client.output_until("there");
+    client.send(&ClientMessage::SetLayout {
+        layout: "tabs".to_owned(),
+    });
+    stop(client, thread);
+
+    let (mut client, thread) = serve();
+    client.send(&ClientMessage::GetLayout { request: 2 });
+    assert_eq!(
+        client.message(),
+        ServerMessage::Layout {
+            request: 2,
+            layout: Some("tabs".to_owned())
+        }
+    );
+    client.send(&ClientMessage::Attach {
+        request: 3,
+        session,
+    });
+    assert_eq!(
+        client.message(),
+        ServerMessage::Refused {
+            request: 3,
+            reason: orcxide_protocol::LOST.to_owned()
+        }
+    );
+    client.send(&ClientMessage::Spawn {
+        environment: Vec::new(),
+        request: 4,
+        command: Some(("pwd".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        beside: None,
+        size: SIZE,
+        restores: Some(session),
+    });
+    assert!(matches!(
+        client.message(),
+        ServerMessage::Spawned { session: new, .. } if new > session
+    ));
+    client.output_until("/usr");
+    stop(client, thread);
+    let _ = std::fs::remove_dir_all(directory.path());
 }
 
 #[test]

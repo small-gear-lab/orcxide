@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Instant;
 
 use orcxide_core::{Places, Projects};
 use orcxide_protocol::{
@@ -17,7 +18,16 @@ use orcxide_protocol::{
 use orcxide_terminal::{Event, Session, Size, SpawnOptions};
 
 use crate::client;
+use crate::keeper::{Keeper, KeptSession, TICK};
 use crate::log::{ClientId, Log, Outbox, locked};
+
+/// Who asks for a session, and which lost one it stands for.
+#[derive(Clone, Copy)]
+struct Asked {
+    request: u64,
+    client: ClientId,
+    restores: Option<SessionId>,
+}
 
 struct Entry {
     session: Session,
@@ -37,6 +47,7 @@ pub struct State {
     stopping: AtomicBool,
     directory: RuntimeDirectory,
     projects: Arc<Projects>,
+    keeper: Mutex<Keeper>,
 }
 
 const fn size(size: TerminalSize) -> Size {
@@ -96,6 +107,7 @@ impl State {
                 environment,
                 beside,
                 size: wanted,
+                restores,
             } => {
                 let working_directory = beside
                     .and_then(|other| {
@@ -108,7 +120,12 @@ impl State {
                     working_directory,
                     environment,
                 };
-                self.spawn(request, options, size(wanted), client, outbox);
+                let asked = Asked {
+                    request,
+                    client,
+                    restores,
+                };
+                self.spawn(asked, options, size(wanted), outbox);
             }
             ClientMessage::Attach { request, session } => {
                 self.attach(request, session, client, outbox);
@@ -139,7 +156,11 @@ impl State {
                     .collect();
                 answer(outbox, &ServerMessage::Sessions { request, sessions });
             }
-            ClientMessage::SetLayout { layout } => *locked(&self.layout) = Some(layout),
+            ClientMessage::SetLayout { layout } => {
+                let mut keeper = locked(&self.keeper);
+                *locked(&self.layout) = Some(layout);
+                keeper.laid_out();
+            }
             ClientMessage::GetLayout { request } => {
                 let layout = locked(&self.layout).clone();
                 answer(outbox, &ServerMessage::Layout { request, layout });
@@ -243,19 +264,21 @@ impl State {
         thread::spawn(move || answer(&outbox, &work(&projects)));
     }
 
-    fn spawn(
-        &self,
-        request: u64,
-        options: SpawnOptions,
-        size: Size,
-        client: ClientId,
-        outbox: &Outbox,
-    ) {
+    fn spawn(&self, asked: Asked, mut options: SpawnOptions, size: Size, outbox: &Outbox) {
+        let Asked {
+            request,
+            client,
+            restores,
+        } = asked;
+        if let Some(kept) = restores.and_then(|lost| locked(&self.keeper).lost(lost).cloned())
+            && let Some(directory) = kept.directory.filter(|directory| directory.is_dir())
+        {
+            options.working_directory = Some(directory);
+        }
         let id = self.last_session.fetch_add(1, Ordering::Relaxed) + 1;
         let log = Arc::new(Mutex::new(Log::default()));
         locked(&log).resized(terminal_size(size));
         let tap = log.clone();
-        let mut options = options;
         options
             .environment
             .push(("ORCXIDE_TERMINAL_HANDLE".to_owned(), format!("term_{id}")));
@@ -271,6 +294,9 @@ impl State {
                     log: log.clone(),
                 };
                 locked(&self.sessions).insert(id, entry);
+                if let Some(lost) = restores {
+                    locked(&self.keeper).brought_back(lost);
+                }
                 {
                     // What the process wrote already is sent first, and nothing comes between it and the rest.
                     let mut held = locked(&log);
@@ -320,8 +346,12 @@ impl State {
     fn attach(&self, request: u64, session: SessionId, client: ClientId, outbox: &Outbox) {
         let sessions = locked(&self.sessions);
         let Some(entry) = sessions.get(&session) else {
+            // The keeper is never waited for while the sessions are held.
+            drop(sessions);
             let reason = if locked(&self.ended).contains(&session) {
                 orcxide_protocol::ENDED.to_owned()
+            } else if locked(&self.keeper).lost(session).is_some() {
+                orcxide_protocol::LOST.to_owned()
             } else {
                 "there is no such session".to_owned()
             };
@@ -360,7 +390,26 @@ impl State {
         log.subscribe(client, outbox.clone());
     }
 
+    /// Remember what there is to bring back.
+    fn keep(&self) {
+        // Held over all of it, so that a layout told meanwhile is not mixed with sessions from before it.
+        let mut keeper = locked(&self.keeper);
+        let layout = locked(&self.layout).clone();
+        let running = locked(&self.sessions)
+            .iter()
+            .map(|(id, entry)| {
+                let directory = entry.session.working_directory();
+                (*id, KeptSession { directory })
+            })
+            .collect();
+        let last_session = self.last_session.load(Ordering::Relaxed);
+        keeper.keep(last_session, layout, running, Instant::now());
+    }
+
     fn stop(&self) {
+        // While the sessions still run.
+        self.keep();
+        locked(&self.keeper).finish();
         self.stopping.store(true, Ordering::SeqCst);
         // Wakes the loop that accepts.
         let _ = UnixStream::connect(self.directory.socket());
@@ -396,17 +445,26 @@ pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
         _ => {}
     }
+    let (keeper, kept) = Keeper::open(places.registry.with_file_name("sessions"));
     let listener = UnixListener::bind(directory.socket())?;
 
     let state = Arc::new(State {
         sessions: Arc::default(),
-        last_session: AtomicU64::new(0),
+        last_session: AtomicU64::new(kept.last_session),
         ended: Arc::default(),
-        layout: Mutex::new(None),
+        layout: Mutex::new(kept.layout),
+        keeper: Mutex::new(keeper),
         connections: Mutex::new(HashMap::new()),
         stopping: AtomicBool::new(false),
         directory: directory.clone(),
         projects: Arc::new(Projects::open(places).map_err(io::Error::other)?),
+    });
+    let kept = state.clone();
+    thread::spawn(move || {
+        while !kept.stopping.load(Ordering::SeqCst) {
+            thread::sleep(TICK);
+            kept.keep();
+        }
     });
     for (client, stream) in (1..).zip(listener.incoming()) {
         if state.stopping.load(Ordering::SeqCst) {

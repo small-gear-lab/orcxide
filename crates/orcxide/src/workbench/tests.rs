@@ -191,6 +191,69 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     let _ = std::fs::remove_dir_all(directory.path());
 }
 
+fn stop(directory: &RuntimeDirectory, daemon: std::thread::JoinHandle<std::io::Result<bool>>) {
+    let mut stream = orcxide_protocol::connect(directory).expect("connect");
+    orcxide_protocol::write_frame(
+        &mut stream,
+        &orcxide_protocol::Frame::message(&orcxide_protocol::ClientMessage::Stop),
+    )
+    .expect("stop");
+    assert!(daemon.join().expect("join").expect("serve"));
+}
+
+fn serve(
+    directory: &RuntimeDirectory,
+    root: &Path,
+) -> std::thread::JoinHandle<std::io::Result<bool>> {
+    let served = directory.clone();
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    };
+    std::thread::spawn(move || orcxide_daemon::serve(&served, places))
+}
+
+#[gpui_kit::test]
+fn a_restarted_daemon_brings_back_the_tabs_in_their_directories(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-again-{}", std::process::id()));
+    let inside = root.join("inside");
+    std::fs::create_dir_all(&inside).expect("directory");
+    let directory = RuntimeDirectory::new(root.join("runtime"));
+    let daemon = serve(&directory, &root);
+    {
+        let (view, cx) = connected(&directory, first);
+        cx.simulate_input(&format!("cd {}; echo moved$((1+1))", inside.display()));
+        cx.simulate_keystrokes("enter");
+        wait_for(&view, "moved2", cx);
+        cx.simulate_keystrokes("ctrl-shift-d");
+        cx.simulate_keystrokes("ctrl-t");
+        assert_eq!(shape(&view, cx), (vec![2, 1], 1));
+        cx.simulate_keystrokes("ctrl-pageup");
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    stop(&directory, daemon);
+
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, second);
+    assert_eq!(shape(&view, cx), (vec![2, 1], 0));
+    cx.simulate_input("pwd");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "/inside", cx);
+    // A new program runs in each, and the numbers of the lost ones are not used again.
+    let client = Client::connect(&directory).expect("connect");
+    let sessions = client.sessions().expect("sessions");
+    assert!(
+        sessions.len() == 3 && sessions.iter().all(|&s| s > 3),
+        "{sessions:?}"
+    );
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[gpui_kit::test]
 fn a_restored_tab_has_its_agent_only_while_the_terminal_of_the_agent_runs(
     first: &mut TestAppContext,

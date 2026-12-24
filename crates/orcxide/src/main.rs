@@ -339,9 +339,11 @@ fn main() -> ExitCode {
                         .detach();
                 }
                 cx.new(|cx| {
+                    let font = config.font.clone();
                     let mut workbench =
-                        Workbench::new(options, backend, config.font.clone(), window, cx);
-                    apply(&mut workbench, config, log, window, cx);
+                        Workbench::with(options, backend, font, window, cx, |new, window, cx| {
+                            apply(new, config, log, window, cx);
+                        });
                     greet(&mut workbench, window, cx);
                     workbench
                 })

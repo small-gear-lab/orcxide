@@ -15,3 +15,6 @@ pub const VERSION: u32 = 8;
 
 /// Why a session cannot be attached to when its program has ended.
 pub const ENDED: &str = "the program of this session has ended";
+
+/// Why a session cannot be attached to when it ran before the daemon restarted, and can be brought back.
+pub const LOST: &str = "this session was lost when the daemon stopped";
