@@ -1867,5 +1867,7 @@
   "Show Markdown Preview": "顯示 Markdown 預覽",
   "Toggle Word Wrap": "切換自動換行",
   "Go to Previous Change": "移至上一個變更",
-  "Go to Next Change": "移至下一個變更"
+  "Go to Next Change": "移至下一個變更",
+  "Add to chat": "新增到聊天",
+  "The agent cannot be given text without sending it right now": "目前無法在不傳送的情況下把文字交給代理"
 }

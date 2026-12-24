@@ -1867,5 +1867,7 @@
   "Show Markdown Preview": "Markdown-Vorschau anzeigen",
   "Toggle Word Wrap": "Zeilenumbruch umschalten",
   "Go to Previous Change": "Zur vorherigen Änderung",
-  "Go to Next Change": "Zur nächsten Änderung"
+  "Go to Next Change": "Zur nächsten Änderung",
+  "Add to chat": "Zum Chat hinzufügen",
+  "The agent cannot be given text without sending it right now": "Dem Agenten kann gerade kein Text gegeben werden, ohne ihn zu senden"
 }

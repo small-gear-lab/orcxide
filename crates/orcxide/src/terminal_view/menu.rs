@@ -6,6 +6,7 @@
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
+use orcxide_terminal::Session;
 use std::rc::Rc;
 
 use super::{PaneEvent, TerminalView};
@@ -29,6 +30,15 @@ impl TerminalView {
         };
         menu.item(item("Copy", |this, cx| this.copy(cx)).disabled(!selected))
             .item(item("Paste", Self::paste_clipboard))
+            .item(
+                item("Add to chat", |this, cx| {
+                    let session = this.session.as_ref();
+                    if let Some(text) = session.and_then(Session::selected_text) {
+                        cx.emit(PaneEvent::AddToChat(text));
+                    }
+                })
+                .disabled(!selected),
+            )
             .separator()
             .item(item("Split Terminal Right", |_, cx| {
                 cx.emit(PaneEvent::Split(Direction::Right));

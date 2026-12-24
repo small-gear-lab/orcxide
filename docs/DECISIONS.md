@@ -1576,3 +1576,12 @@ be read, so nothing was made up.
 - F7, Shift+F7 and the preview key work only where the changes or a file are shown, so that terminal programs keep
   them. Next and previous change move in the view of the changes; the editor of a file has no marks of changes.
 - Word wrap is kept with the window: files are wrapped and changes are not unless told otherwise, as in Orca.
+
+## Add to chat (#449)
+
+- The menu of a selection in a file and in a terminal has "Add to chat", as in Orca. The selection is quoted with the
+  file and its lines, or the title of the terminal, into the field of an agent, and is not sent.
+- The agent is that of the tab, or else the first one of the workspace. Orca offers a list of the agents and a new one.
+- An agent without a chat gets the quote pasted into its terminal, and only while its program marks pastes: else the
+  line ends would send it.
+- What was not sent from the field of a chat is kept while its terminal or something else is shown.

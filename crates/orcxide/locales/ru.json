@@ -1867,5 +1867,7 @@
   "Show Markdown Preview": "Показать предпросмотр Markdown",
   "Toggle Word Wrap": "Переключить перенос строк",
   "Go to Previous Change": "К предыдущему изменению",
-  "Go to Next Change": "К следующему изменению"
+  "Go to Next Change": "К следующему изменению",
+  "Add to chat": "Добавить в чат",
+  "The agent cannot be given text without sending it right now": "Сейчас нельзя передать агенту текст без отправки"
 }

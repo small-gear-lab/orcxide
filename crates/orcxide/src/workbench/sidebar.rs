@@ -91,6 +91,8 @@ pub(super) struct Sidebar {
     pub(super) hidden: bool,
     /// What the right sidebar showed before it was hidden.
     pub(super) side_was: Option<super::side::Side>,
+    /// What waits in the field of a chat that is not shown, by the pane of its agent.
+    pub(super) unsent: std::collections::HashMap<super::Id, String>,
     pub(super) projects: Vec<Project>,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.

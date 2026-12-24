@@ -1866,5 +1866,7 @@
   "Show Markdown Preview": "Markdown プレビューを表示",
   "Toggle Word Wrap": "折り返しを切り替え",
   "Go to Previous Change": "前の変更へ",
-  "Go to Next Change": "次の変更へ"
+  "Go to Next Change": "次の変更へ",
+  "Add to chat": "チャットに追加",
+  "The agent cannot be given text without sending it right now": "今はエージェントに送信せずにテキストを渡せません"
 }

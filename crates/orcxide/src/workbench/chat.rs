@@ -51,7 +51,7 @@ impl Workbench {
     pub(super) fn toggle_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.overlay == Some(Overlay::Chat) {
             self.overlay = None;
-            self.chat = None;
+            self.close_chat(cx);
             self.focus_active(window, cx);
             return;
         }
@@ -70,6 +70,12 @@ impl Workbench {
             .get(&pane)
             .and_then(|pane| pane.view.read(cx).working_directory());
         let composer = Composer::new(directory, window, cx);
+        self.close_chat(cx);
+        if let Some(draft) = self.sidebar.unsent.remove(&pane) {
+            composer
+                .input
+                .update(cx, |input, cx| input.set_value(draft, window, cx));
+        }
         self.chat = Some(Chat {
             pane,
             agent,
@@ -86,6 +92,17 @@ impl Workbench {
         self.focus_active(window, cx);
         self.read_chat(window, cx);
         self.read_question(window, cx);
+    }
+
+    /// Forget the chat, but not what was not sent from its field.
+    fn close_chat(&mut self, cx: &App) {
+        let Some(chat) = self.chat.take() else {
+            return;
+        };
+        let draft = chat.composer.input.read(cx).value();
+        if !draft.trim().is_empty() {
+            self.sidebar.unsent.insert(chat.pane, draft.to_string());
+        }
     }
 
     /// Whether the agent of the tab keeps a conversation that can be shown as a chat.

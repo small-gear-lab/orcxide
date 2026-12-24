@@ -3833,6 +3833,31 @@ fn a_working_agent_is_stopped_from_its_chat(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_selection_is_quoted_into_the_field_of_the_chat_and_not_sent(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-add-chat-{}", std::process::id()));
+    let script = "#!/bin/bash\necho started\nread -r line\necho sent\nread -r\n";
+    let (view, cx) = chatting(&root, script, cx);
+    wait_for(&view, "started", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            // From the terminal, which shows the chat again with what was quoted.
+            workbench.toggle_chat(window, cx);
+            workbench.add_to_chat("one", window, cx);
+            // What waits in the field is still there after the terminal was looked at.
+            workbench.toggle_chat(window, cx);
+            workbench.add_to_chat("two\nthree", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, cx| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        let draft = chat.composer.input.read(cx).value();
+        assert_eq!(draft.as_ref(), "> one\n\n> two\n> three\n\n");
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_workspace_without_a_name_is_named_after_its_first_request(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

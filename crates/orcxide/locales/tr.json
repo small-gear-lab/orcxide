@@ -1867,5 +1867,7 @@
   "Show Markdown Preview": "Markdown önizlemesini göster",
   "Toggle Word Wrap": "Sözcük kaydırmayı aç/kapat",
   "Go to Previous Change": "Önceki değişikliğe git",
-  "Go to Next Change": "Sonraki değişikliğe git"
+  "Go to Next Change": "Sonraki değişikliğe git",
+  "Add to chat": "Sohbete ekle",
+  "The agent cannot be given text without sending it right now": "Şu anda aracıya göndermeden metin verilemiyor"
 }

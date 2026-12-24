@@ -535,6 +535,12 @@ impl Session {
     }
 
     /// Send pasted text, marked as pasted when the program asked for that.
+    /// Whether the program asked to be told what is pasted, so that the line ends in it send nothing.
+    #[must_use]
+    pub fn marks_pastes(&self) -> bool {
+        self.mode().contains(TermMode::BRACKETED_PASTE)
+    }
+
     pub fn paste(&self, text: &str) {
         if self.mode().contains(TermMode::BRACKETED_PASTE) {
             // An escape in the text could end the bracket early and run what follows as typed.

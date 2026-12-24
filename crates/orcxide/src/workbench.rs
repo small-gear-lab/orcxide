@@ -35,6 +35,7 @@ use orcxide_protocol::runtime_directory;
 
 mod accounts;
 mod activity;
+mod add_to_chat;
 mod admission;
 mod agents;
 mod annotate;
@@ -150,6 +151,7 @@ mod keys {
             CloseAllEditorTabs,
             ToggleMarkdownPreview,
             ToggleWordWrap,
+            AddSelectionToChat,
             NextChange,
             PreviousChange,
             ShowActivity,
@@ -168,8 +170,8 @@ mod keys {
     );
 }
 use keys::{
-    CloseAllEditorTabs, CollapseProjects, DeleteWorktree, NewWorktree, NextChange, PreviousChange,
-    ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
+    AddSelectionToChat, CloseAllEditorTabs, CollapseProjects, DeleteWorktree, NewWorktree,
+    NextChange, PreviousChange, ToggleMarkdownPreview, ToggleRightSidebar, ToggleWordWrap,
 };
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
@@ -1174,6 +1176,14 @@ impl Workbench {
         match event {
             PaneEvent::Exited => self.close_pane(id, window, cx),
             PaneEvent::Bell => self.rung(id, window, cx),
+            PaneEvent::AddToChat(selected) => {
+                if let Some(pane) = self.panes.get(&id) {
+                    let title = pane.view.read(cx).title();
+                    let title = if title.is_empty() { "Terminal" } else { title };
+                    let text = add_to_chat::terminal_reference(title, &selected);
+                    self.add_to_chat(&text, window, cx);
+                }
+            }
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
             PaneEvent::OpenFile { path, line, column } => {
                 self.view_file_at(&path, line, column, window, cx);

@@ -1867,5 +1867,7 @@
   "Show Markdown Preview": "Markdown 미리보기 표시",
   "Toggle Word Wrap": "자동 줄 바꿈 전환",
   "Go to Previous Change": "이전 변경으로 이동",
-  "Go to Next Change": "다음 변경으로 이동"
+  "Go to Next Change": "다음 변경으로 이동",
+  "Add to chat": "채팅에 추가",
+  "The agent cannot be given text without sending it right now": "지금은 보내지 않고 에이전트에게 텍스트를 줄 수 없습니다"
 }

@@ -1867,5 +1867,7 @@
   "Show Markdown Preview": "Mostrar pré-visualização do Markdown",
   "Toggle Word Wrap": "Alternar quebra de linha",
   "Go to Previous Change": "Ir para a alteração anterior",
-  "Go to Next Change": "Ir para a próxima alteração"
+  "Go to Next Change": "Ir para a próxima alteração",
+  "Add to chat": "Adicionar ao chat",
+  "The agent cannot be given text without sending it right now": "Agora não é possível dar texto ao agente sem enviá-lo"
 }

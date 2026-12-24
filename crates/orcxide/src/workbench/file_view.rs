@@ -11,7 +11,8 @@ mod reading;
 mod table;
 mod viewer;
 
-use super::ToggleMarkdownPreview;
+use super::add_to_chat::reference;
+use super::{AddSelectionToChat, ToggleMarkdownPreview};
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests;
@@ -28,7 +29,7 @@ use std::sync::Arc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::DiffState;
-use gpui_kit::component::input::{Editor, EditorState, Position, Undo};
+use gpui_kit::component::input::{Editor, EditorState, Position, Undo, default_context_menu};
 use gpui_kit::component::text::TextView;
 use gpui_kit::*;
 
@@ -731,6 +732,43 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
+    /// The editor, whose menu can quote the selection into a chat.
+    fn source_editor(editor: &Entity<EditorState>) -> Editor {
+        let state = editor.clone();
+        Editor::new(editor)
+            .h(relative(1.0))
+            .context_menu(move |menu, _, cx| {
+                let state = state.read(cx);
+                let nothing = state.selected_range().is_empty();
+                default_context_menu(menu, state.context_menu_capabilities())
+                    .separator()
+                    .menu_with_disabled(tr("Add to chat"), nothing, Box::new(AddSelectionToChat))
+            })
+    }
+
+    fn add_selection_to_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.file() else {
+            return;
+        };
+        let Content::Text { editor, .. } = &file.content else {
+            return;
+        };
+        let editor = editor.read(cx);
+        let selected = editor.selected_range();
+        if selected.is_empty() {
+            return;
+        }
+        let path = inside(&file.path, self.workspace().path.as_deref());
+        let language = language::detect(&name(&file.path), &editor.value());
+        let text = reference(
+            &path.display().to_string(),
+            language,
+            &editor.value(),
+            selected,
+        );
+        self.add_to_chat(&text, window, cx);
+    }
+
     fn toggle_markdown_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(file) = self.file() else {
             return;
@@ -783,7 +821,7 @@ impl Workbench {
                         .flex_1()
                         .min_w_0()
                         .h_full()
-                        .child(Editor::new(editor).h(relative(1.0))),
+                        .child(Self::source_editor(editor)),
                 )
                 .child(Self::minimap(editor, cx))
                 .into_any_element(),
@@ -1082,6 +1120,9 @@ impl Workbench {
             .track_focus(&self.overlay_focus)
             .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
             .on_action(cx.listener(Self::toggle_word_wrap))
+            .on_action(cx.listener(|this, _: &AddSelectionToChat, window, cx| {
+                this.add_selection_to_chat(window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ToggleMarkdownPreview, window, cx| {
                 this.toggle_markdown_preview(window, cx);
             }))

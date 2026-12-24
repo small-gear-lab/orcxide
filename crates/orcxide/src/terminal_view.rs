@@ -87,6 +87,8 @@ pub enum PaneEvent {
     /// The menu of the pane asked for one of these.
     Split(Direction),
     Close,
+    /// What is selected goes to the field of an agent.
+    AddToChat(String),
 }
 
 impl EventEmitter<PaneEvent> for TerminalView {}
@@ -318,6 +320,12 @@ impl TerminalView {
         if let Some(session) = &self.session {
             session.paste(text);
         }
+    }
+
+    /// Paste `text` where it stays unsent, which takes a program that asked for pastes to be marked.
+    pub fn paste_unsent(&self, text: &str) -> bool {
+        let session = self.session.as_ref().filter(|s| s.marks_pastes());
+        session.inspect(|session| session.paste(text)).is_some()
     }
 
     /// Send keys to the program as they are.
