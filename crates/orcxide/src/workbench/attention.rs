@@ -83,7 +83,7 @@ fn run(mut command: Command) {
 
 /// Show a notification, and wait for what is done with it: whether it was clicked. A `quiet` one has no sound of
 /// the desktop.
-fn notify(program: &Path, title: &str, body: &str, quiet: bool) -> io::Result<bool> {
+pub(super) fn notify(program: &Path, title: &str, body: &str, quiet: bool) -> io::Result<bool> {
     let hint: &[&str] = if quiet {
         &["--hint=boolean:suppress-sound:true"]
     } else {

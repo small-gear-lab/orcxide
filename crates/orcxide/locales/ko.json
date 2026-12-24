@@ -1966,5 +1966,8 @@
   "The plugin is too large.": "플러그인이 너무 큽니다.",
   "The plugin holds a file that cannot be installed: {}": "플러그인에 설치할 수 없는 파일이 있습니다: {}",
   "A plugin {} that was not installed from a catalog is there already.": "카탈로그에서 설치하지 않은 플러그인 {}이(가) 이미 있습니다.",
-  "{} was not installed from a catalog.": "{}은(는) 카탈로그에서 설치한 것이 아닙니다."
+  "{} was not installed from a catalog.": "{}은(는) 카탈로그에서 설치한 것이 아닙니다.",
+  "Minimize to tray on close": "닫을 때 트레이로 최소화",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "창을 닫아도 orcxide는 트레이에서 계속 실행됩니다. Linux에서 트레이가 감지되지 않으면 최소화됩니다.",
+  "orcxide is still running in the system tray": "orcxide가 시스템 트레이에서 계속 실행 중입니다"
 }

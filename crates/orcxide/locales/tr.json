@@ -1966,5 +1966,8 @@
   "The plugin is too large.": "Eklenti çok büyük.",
   "The plugin holds a file that cannot be installed: {}": "Eklentide yüklenemeyen bir dosya var: {}",
   "A plugin {} that was not installed from a catalog is there already.": "Katalogdan yüklenmemiş bir {} eklentisi zaten var.",
-  "{} was not installed from a catalog.": "{} bir katalogdan yüklenmedi."
+  "{} was not installed from a catalog.": "{} bir katalogdan yüklenmedi.",
+  "Minimize to tray on close": "Kapatınca Tepsiye Küçült",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "Pencereyi kapattığınızda orcxide tepside çalışmaya devam eder. Linux'ta tepsi algılanmazsa orcxide küçültülür.",
+  "orcxide is still running in the system tray": "orcxide sistem tepsisinde çalışmaya devam ediyor"
 }

@@ -598,8 +598,8 @@ here. Showing or hiding the right sidebar therefore no longer closes the chat.
 
 ## The patched Wayland platform layer (#284)
 
-`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with one change in
-`src/linux/wayland/client.rs`, and `[patch.crates-io]` puts it in place of the release.
+`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with two changes, one in
+`src/linux/wayland/client.rs` and one that hides windows (see "Keeping the window in the tray"), and `[patch.crates-io]` puts it in place of the release.
 
 A seat can have the keyboard capability and no current keyboard: in wlroots, when a virtual keyboard (that of `wtype`,
 for one) typed last and is gone. A client then gets no `wl_keyboard.keymap`, but still `enter` and `modifiers` when
@@ -1411,6 +1411,7 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
   the front.
 - Not done: keeping the program in the tray when the window is closed, which Orca can be set to. The terminals are
   already kept by the daemon, but automations, bots and notifications run in the window and would stop with it.
+  Done since: see "Keeping the window in the tray".
 
 ## GitHub Projects in the tasks (#424)
 
@@ -1615,3 +1616,15 @@ searched with the search of the settings, installed, updated and removed.
 - Removing a plugin or a catalog asks first. A plugin that was put in the directory by hand is never replaced.
 - No catalog comes with orcxide: there is no official one. Not built from Orca: the list of blocked plugins (it is a
   service of Orca's), automatic updates, pinned releases, images and team catalogs.
+
+## Keeping the window in the tray (#423)
+
+"Minimize to tray on close" follows Orca, and is off by default. Closing the window then hides it while the program,
+its terminals and its agents go on; "Open" of the icon and a click on a notification bring it back, and the first
+time a notification says that it still runs. Where no tray shows the icon (the watcher says whether a host is
+registered), the window is minimized instead, as in Orca on Linux. X11 minimizes too.
+
+- GPUI has no hidden window on Linux, and the state of the workbench lives as long as its window, so closing it and
+  opening another would end what runs in it. The vendored platform layer (see "The patched Wayland platform layer")
+  now implements `Platform::hide`: each toplevel is given no buffer, which unmaps it, and `activate` commits it anew
+  and draws at the next configure.

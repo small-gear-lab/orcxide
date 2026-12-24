@@ -234,6 +234,13 @@ const SETTINGS: &[Setting] = &[
         }),
     },
     Setting {
+        key: "window.minimize_to_tray_on_close",
+        section: Section::Appearance,
+        title: "Minimize to tray on close",
+        said: "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.",
+        control: Control::Switch(|c| c.window.minimize_to_tray_on_close),
+    },
+    Setting {
         key: "usage.percentage",
         section: Section::Appearance,
         title: "Usage percentages",
@@ -816,6 +823,7 @@ impl Workbench {
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
                 self.set_drafts(config.drafts.clone());
+                self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
                 self.set_bots_enabled(config.bots.enabled);
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);

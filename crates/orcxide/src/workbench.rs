@@ -536,7 +536,9 @@ impl Workbench {
         let asked = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             asked
-                .update(cx, |this, cx| this.may_close_window(window, cx))
+                .update(cx, |this, cx| {
+                    !this.close_to_tray(window, cx) && this.may_close_window(window, cx)
+                })
                 .unwrap_or(true)
         });
     }
@@ -1464,7 +1466,7 @@ impl Render for Workbench {
             .flex_col()
             .children(frame::title_bar(window.window_decorations()).map(|bar| {
                 bar.on_close_window(cx.listener(|this, _, window, cx| {
-                    if this.may_close_window(window, cx) {
+                    if !this.close_to_tray(window, cx) && this.may_close_window(window, cx) {
                         window.remove_window();
                     }
                 }))

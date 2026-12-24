@@ -1966,5 +1966,8 @@
   "The plugin is too large.": "插件过大。",
   "The plugin holds a file that cannot be installed: {}": "插件包含无法安装的文件：{}",
   "A plugin {} that was not installed from a catalog is there already.": "已存在并非从目录安装的插件 {}。",
-  "{} was not installed from a catalog.": "{} 不是从目录安装的。"
+  "{} was not installed from a catalog.": "{} 不是从目录安装的。",
+  "Minimize to tray on close": "关闭时最小化到托盘",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "关闭窗口后让 orcxide 继续在托盘中运行。在未检测到托盘的 Linux 上，orcxide 会最小化。",
+  "orcxide is still running in the system tray": "orcxide 仍在系统托盘中运行"
 }

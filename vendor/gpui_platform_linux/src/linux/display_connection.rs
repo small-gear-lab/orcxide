@@ -1,3 +1,4 @@
+// Modified by Small Gear Lab from gpui_platform_linux 0.3.0: see docs/DECISIONS.md.
 use std::{path::PathBuf, rc::Rc};
 
 use gpui::{
@@ -98,6 +99,14 @@ macro_rules! dispatch {
 impl DisplayConnection {
     pub(crate) fn is_headless(&self) -> bool {
         matches!(self, DisplayConnection::Headless(_))
+    }
+
+    /// orcxide: what `Platform::hide` does; only Wayland can do it here.
+    pub(crate) fn hide_windows(&self) {
+        #[cfg(feature = "wayland")]
+        if let Self::Wayland(wayland) = self {
+            wayland.hide_windows();
+        }
     }
 
     pub(crate) fn compositor_name(&self) -> &'static str {

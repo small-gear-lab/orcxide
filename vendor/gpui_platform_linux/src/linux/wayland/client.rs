@@ -1528,6 +1528,14 @@ impl WaylandConnection {
         None
     }
 
+    /// orcxide: what `Platform::hide` does.
+    pub(crate) fn hide_windows(&self) {
+        let windows: Vec<_> = self.0.borrow().windows.values().cloned().collect();
+        for window in windows {
+            window.hide();
+        }
+    }
+
     pub(crate) fn compositor_name(&self) -> &'static str {
         "Wayland"
     }

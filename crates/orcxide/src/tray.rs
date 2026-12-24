@@ -322,6 +322,16 @@ impl Tray {
         ))
     }
 
+    /// Whether a tray shows the icon; asks the bus, so not for the thread of the window.
+    pub fn probe(&self) -> impl FnOnce() -> bool + Send + 'static {
+        let connection = self.connection.clone();
+        move || {
+            Proxy::new(&connection, WATCHER, "/StatusNotifierWatcher", WATCHER)
+                .and_then(|watcher| watcher.get_property("IsStatusNotifierHostRegistered"))
+                .unwrap_or(false)
+        }
+    }
+
     /// Mark the icon while something waits for the user.
     pub fn set_waiting(&self, waiting: bool) {
         if self.waiting.swap(waiting, Ordering::Relaxed) == waiting {
@@ -381,6 +391,11 @@ pub mod tests {
         fn register_status_notifier_item(&self, service: String) {
             let _ = self.0.send(service);
         }
+
+        #[zbus(property)]
+        fn is_status_notifier_host_registered(&self) -> bool {
+            true
+        }
     }
 
     #[test]
@@ -390,6 +405,7 @@ pub mod tests {
             return;
         };
         let (tray, asked) = Tray::start(Some(&bus.1)).expect("tray");
+        assert!(!tray.probe()(), "no tray shows the icon yet");
         // The tray of the desktop comes after the program.
         let (registered, items) = mpsc::channel();
         let desktop = Builder::address(bus.1.as_str())
@@ -400,6 +416,7 @@ pub mod tests {
         let item = items
             .recv_timeout(Duration::from_secs(10))
             .expect("registered");
+        assert!(tray.probe()());
 
         let menu =
             Proxy::new(&desktop, item.as_str(), MENU, "com.canonical.dbusmenu").expect("menu");

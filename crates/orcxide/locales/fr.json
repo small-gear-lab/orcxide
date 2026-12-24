@@ -1966,5 +1966,8 @@
   "The plugin is too large.": "Le plugin est trop volumineux.",
   "The plugin holds a file that cannot be installed: {}": "Le plugin contient un fichier qui ne peut pas être installé : {}",
   "A plugin {} that was not installed from a catalog is there already.": "Un plugin {} non installé depuis un catalogue existe déjà.",
-  "{} was not installed from a catalog.": "{} n'a pas été installé depuis un catalogue."
+  "{} was not installed from a catalog.": "{} n'a pas été installé depuis un catalogue.",
+  "Minimize to tray on close": "Réduire dans la zone de notification à la fermeture",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "Fermez la fenêtre pour laisser orcxide tourner dans la zone de notification. Sous Linux, sans zone de notification détectée, orcxide se réduit.",
+  "orcxide is still running in the system tray": "orcxide continue de tourner dans la zone de notification"
 }

@@ -20,6 +20,7 @@ pub struct Config {
     pub cleanup: CleanupConfig,
     pub agents: AgentsConfig,
     pub notifications: NotificationsConfig,
+    pub window: WindowConfig,
     pub updates: UpdatesConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
@@ -52,6 +53,14 @@ pub struct Config {
     pub quick_commands: Vec<QuickCommand>,
     /// The colors of an enabled plugin, as `plugin/theme`.
     pub plugin_theme: Option<String>,
+}
+
+/// The window of orcxide.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WindowConfig {
+    /// Closing the window keeps the program running in the tray.
+    pub minimize_to_tray_on_close: bool,
 }
 
 /// The bots beside the projects.

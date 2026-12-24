@@ -1966,5 +1966,8 @@
   "The plugin is too large.": "外掛程式過大。",
   "The plugin holds a file that cannot be installed: {}": "外掛程式包含無法安裝的檔案：{}",
   "A plugin {} that was not installed from a catalog is there already.": "已存在並非從目錄安裝的外掛程式 {}。",
-  "{} was not installed from a catalog.": "{} 不是從目錄安裝的。"
+  "{} was not installed from a catalog.": "{} 不是從目錄安裝的。",
+  "Minimize to tray on close": "關閉時最小化到系統匣",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "關閉視窗後，orcxide 會繼續在系統匣中執行。Linux 若未偵測到系統匣，則會將 orcxide 最小化。",
+  "orcxide is still running in the system tray": "orcxide 仍在系統匣中執行"
 }

@@ -197,6 +197,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.welcome(seen, window, cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
+        workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
     Workbench::show_in_tray(window, cx);
@@ -358,6 +359,7 @@ fn apply(
     workbench.set_cleanup(config.cleanup, log, window, cx);
     workbench.set_agents(config.agents);
     workbench.set_notifications(config.notifications);
+    workbench.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
     workbench.set_external_editor(config.external_editor);
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);

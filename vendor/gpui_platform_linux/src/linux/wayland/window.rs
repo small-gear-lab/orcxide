@@ -1,3 +1,4 @@
+// Modified by Small Gear Lab from gpui_platform_linux 0.3.0: see docs/DECISIONS.md.
 use std::{
     cell::{Cell, Ref, RefCell, RefMut},
     ffi::c_void,
@@ -139,6 +140,9 @@ pub struct WaylandWindowState {
     active: bool,
     hovered: bool,
     redraw_requested: bool,
+    /// orcxide: whether the window was unmapped by `hide`, and the title to give it again.
+    hidden: bool,
+    title: Option<String>,
     presentation: PresentationState,
     pending_frame_callback: Option<wl_callback::WlCallback>,
     in_progress_configure: Option<InProgressConfigure>,
@@ -646,6 +650,8 @@ impl WaylandWindowState {
             active: false,
             hovered: false,
             redraw_requested: false,
+            hidden: false,
+            title: None,
             presentation: PresentationState::Unpresented,
             pending_frame_callback: None,
             in_progress_window_controls: None,
@@ -1052,6 +1058,44 @@ impl WaylandWindowStatePtr {
                 FrameRequestSource::LocalSchedule,
             );
         }
+    }
+
+    /// orcxide: take the window off the screen while the program goes on. A toplevel that is
+    /// given no buffer is unmapped; `show` maps it again.
+    pub fn hide(&self) {
+        let mut state = self.state.borrow_mut();
+        if state.hidden || state.surface_state.toplevel().is_none() {
+            return;
+        }
+        state.hidden = true;
+        state.pending_frame_callback = None;
+        state.in_progress_configure = None;
+        state.redraw_requested = false;
+        state.presentation = PresentationState::Unpresented;
+        // No frame is asked for until the compositor has configured the window again.
+        self.frame_loop.set(FrameLoop::Unconfigured);
+        state.surface.attach(None, 0, 0);
+        state.surface.commit();
+    }
+
+    fn show(&self) {
+        let mut state = self.state.borrow_mut();
+        if !state.hidden {
+            return;
+        }
+        state.hidden = false;
+        // Draw at the first configure even when nothing changed, or the window stays unmapped.
+        state.redraw_requested = true;
+        // Unmapping discards what was said of the toplevel.
+        if let Some(toplevel) = state.surface_state.toplevel() {
+            if let Some(title) = &state.title {
+                toplevel.set_title(title.clone());
+            }
+            if let Some(app_id) = &state.app_id {
+                toplevel.set_app_id(app_id.clone());
+            }
+        }
+        state.surface.commit();
     }
 
     pub fn is_configured(&self) -> bool {
@@ -1909,6 +1953,7 @@ impl PlatformWindow for WaylandWindow {
     }
 
     fn activate(&self) {
+        self.0.show();
         let state = self.borrow();
         if let (Some(activation), Some(app_id)) = (&state.globals.activation, state.app_id.clone())
         {
@@ -1945,6 +1990,7 @@ impl PlatformWindow for WaylandWindow {
     }
 
     fn set_title(&mut self, title: &str) {
+        self.borrow_mut().title = Some(title.to_owned());
         if let Some(toplevel) = self.borrow().surface_state.toplevel() {
             toplevel.set_title(title.to_string());
         }
@@ -2068,6 +2114,10 @@ impl PlatformWindow for WaylandWindow {
     fn draw(&self, scene: &Scene) {
         let mut state = self.borrow_mut();
         let state = &mut *state;
+        // orcxide: a buffer would map the window again.
+        if state.hidden {
+            return;
+        }
         let Some(renderer) = &mut state.renderer else {
             return;
         };

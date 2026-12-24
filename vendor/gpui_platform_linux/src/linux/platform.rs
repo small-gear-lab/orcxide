@@ -1,3 +1,4 @@
+// Modified by Small Gear Lab from gpui_platform_linux 0.3.0: see docs/DECISIONS.md.
 use std::{
     cell::RefCell,
     env,
@@ -756,7 +757,8 @@ impl Platform for LinuxPlatform {
     }
 
     fn hide(&self) {
-        log::info!("hide is not implemented on Linux, ignoring the call")
+        // orcxide: see `hide_windows`.
+        self.connection.borrow().hide_windows()
     }
 
     fn hide_other_apps(&self) {

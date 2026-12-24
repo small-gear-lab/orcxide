@@ -1966,5 +1966,8 @@
   "The plugin is too large.": "Плагин слишком большой.",
   "The plugin holds a file that cannot be installed: {}": "В плагине есть файл, который нельзя установить: {}",
   "A plugin {} that was not installed from a catalog is there already.": "Уже есть плагин {}, установленный не из каталога.",
-  "{} was not installed from a catalog.": "{} установлен не из каталога."
+  "{} was not installed from a catalog.": "{} установлен не из каталога.",
+  "Minimize to tray on close": "Сворачивать в трей при закрытии",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "При закрытии окна orcxide продолжает работать в трее. В Linux, если трей не обнаружен, orcxide сворачивается.",
+  "orcxide is still running in the system tray": "orcxide продолжает работать в системном трее"
 }

@@ -1965,5 +1965,8 @@
   "The plugin is too large.": "プラグインが大きすぎます。",
   "The plugin holds a file that cannot be installed: {}": "プラグインにインストールできないファイルがあります: {}",
   "A plugin {} that was not installed from a catalog is there already.": "カタログから入れたものではないプラグイン {} が既にあります。",
-  "{} was not installed from a catalog.": "{} はカタログから入れたものではありません。"
+  "{} was not installed from a catalog.": "{} はカタログから入れたものではありません。",
+  "Minimize to tray on close": "閉じるときにトレイへ最小化",
+  "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.": "ウィンドウを閉じても orcxide はトレイで動作を続けます。Linux でトレイが検出されない場合は最小化します。",
+  "orcxide is still running in the system tray": "orcxide はシステムトレイで実行中です"
 }
