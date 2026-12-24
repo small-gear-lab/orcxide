@@ -1,6 +1,7 @@
 //! The list of repositories and their worktrees beside the terminals.
 
 use crate::i18n::{tr, trf};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
@@ -74,12 +75,34 @@ pub(super) struct Sidebar {
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
     /// script.
     refused: Option<(PathBuf, PathBuf, bool)>,
+    /// Where the list is scrolled to.
+    pub(super) scroll: ScrollHandle,
+    /// The workspace whose row the list was last scrolled to, so that it can be scrolled away from again.
+    revealed: RefCell<Option<PathBuf>>,
 }
 
 impl Sidebar {
     /// Say what went wrong.
     pub(super) fn report(&mut self, problem: String) {
         self.problem = Some(problem.into());
+    }
+
+    /// Bring the row of the workspace that is shown into view again.
+    pub(super) fn reveal(&mut self) {
+        *self.revealed.get_mut() = None;
+    }
+
+    /// Scroll to the row of `shown`, at `row` in the list, unless that was done or it is not listed.
+    fn follow(&self, shown: Option<&PathBuf>, row: Option<usize>) {
+        let mut revealed = self.revealed.borrow_mut();
+        let Some(row) = row else {
+            *revealed = None;
+            return;
+        };
+        if revealed.as_ref() != shown {
+            self.scroll.scroll_to_item(row);
+            revealed.clone_from(&shown.cloned());
+        }
     }
 
     /// The repository that holds a worktree.
@@ -772,9 +795,11 @@ impl Workbench {
             .child(arrow("go-forward", IconName::ArrowRight, 1))
     }
 
-    fn rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+    /// The rows of the list, and which of them is of the workspace that is shown.
+    fn rows(&self, cx: &Context<Self>) -> (Vec<AnyElement>, Option<usize>) {
         let active = self.workspace().path.clone();
         let mut rows: Vec<AnyElement> = Vec::new();
+        let mut shown_at = None;
         for (number, project) in self.sidebar.projects.iter().enumerate() {
             rows.push(Self::project_row(number, project, cx));
             for (place, worktree) in arrange(project, &self.sidebar.filter, self.sidebar.sort) {
@@ -794,6 +819,7 @@ impl Workbench {
                 let repository = project.repository.path.clone();
                 let removed = worktree.path.clone();
                 let muted = cx.theme().muted_foreground;
+                shown_at = shown.then_some(rows.len()).or(shown_at);
                 rows.push(
                     div()
                         .id(("worktree", number * 1000 + place))
@@ -870,14 +896,16 @@ impl Workbench {
                 );
             }
         }
-        rows
+        (rows, shown_at)
     }
 
     pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         if self.sidebar.hidden {
             return None;
         }
-        let rows = self.rows(cx);
+        let (rows, shown_at) = self.rows(cx);
+        self.sidebar
+            .follow(self.workspace().path.as_ref(), shown_at);
         Some(
             div()
                 .w(px(280.))
@@ -894,8 +922,27 @@ impl Workbench {
                     IntoElement::into_any_element,
                 ))
                 .child(self.projects_heading(cx))
-                .children(rows)
-                .children(self.host_rows(cx))
+                // Only the list scrolls: what is above it and below it stays in place.
+                .child(
+                    div()
+                        .id("sidebar-list")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .gap_1()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.sidebar.scroll)
+                        .children(rows)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_none()
+                                .gap_1()
+                                .children(self.host_rows(cx)),
+                        ),
+                )
                 .children(
                     self.sidebar
                         .busy

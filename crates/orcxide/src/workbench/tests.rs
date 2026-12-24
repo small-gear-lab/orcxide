@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 use orcxide_core::{Places, Projects};
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::SpawnOptions;
@@ -309,6 +309,71 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
 
 fn active_path(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<PathBuf> {
     cx.read_entity(view, |workbench, _| workbench.workspace().path.clone())
+}
+
+#[gpui_kit::test]
+fn the_list_of_workspaces_scrolls_to_the_one_that_is_shown(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-scroll-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folders: Vec<PathBuf> = (10..30).map(|n| root.join(format!("folder{n}"))).collect();
+    for folder in &folders {
+        std::fs::create_dir_all(folder).expect("directory");
+    }
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    for folder in &folders {
+        projects.add(folder).expect("add");
+    }
+    let listed: Vec<PathBuf> = projects
+        .list()
+        .iter()
+        .map(|project| project.repository.path.clone())
+        .collect();
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.simulate_resize(size(px(800.), px(400.)));
+    cx.run_until_parked();
+
+    // Each folder is a row for itself and one for its workspace.
+    let in_view = |row: usize, cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let list = workbench.sidebar.scroll.bounds();
+            let offset = workbench.sidebar.scroll.offset().y;
+            let item = workbench.sidebar.scroll.bounds_for_item(row).expect("row");
+            item.top() + offset >= list.top() && item.bottom() + offset <= list.bottom()
+        })
+    };
+    let show = |at: usize, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.show_workspace(Some(listed[at].clone()), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let last = listed.len() * 2 - 1;
+    assert!(!in_view(last, cx));
+    show(listed.len() - 1, cx);
+    assert!(in_view(last, cx));
+    assert!(!in_view(1, cx));
+    show(0, cx);
+    assert!(in_view(1, cx));
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[gpui_kit::test]
