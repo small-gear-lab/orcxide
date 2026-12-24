@@ -525,6 +525,15 @@ impl Session {
         self.scroll(pages.saturating_mul(lines));
     }
 
+    /// Show the screen that is `offset` lines above the newest one, as far as there is history.
+    pub fn scroll_to_offset(&self, offset: usize) {
+        self.with_term(|term| {
+            let by = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
+            let delta = by(offset).saturating_sub(by(term.grid().display_offset()));
+            term.scroll_display(Scroll::Delta(delta));
+        });
+    }
+
     pub fn scroll_to_oldest(&self) {
         self.with_term(|term| term.scroll_display(Scroll::Top));
     }

@@ -5,6 +5,7 @@ mod find;
 mod links;
 mod menu;
 mod pointer;
+mod scrollbar;
 
 use crate::i18n::{tr, trf};
 use std::io;
@@ -122,6 +123,9 @@ pub struct TerminalView {
     layout: Option<Layout>,
     /// What is left of a scroll that was less than a line.
     scrolled: f32,
+    /// The pointer is over the pane, which shows the scrollbar.
+    over: bool,
+    bar: scrollbar::State,
 }
 
 impl TerminalView {
@@ -192,6 +196,8 @@ impl TerminalView {
             _focus_events: focus_events,
             layout: None,
             scrolled: 0.0,
+            over: false,
+            bar: scrollbar::State::default(),
         }
     }
 
@@ -437,8 +443,10 @@ impl TerminalView {
         scheme: Scheme,
     ) -> Option<Snapshot> {
         let session = self.session.as_mut()?;
+        // The scrollbar has a strip of its own, which no cell reaches.
+        let width = bounds.size.width - scrollbar::WIDTH;
         session.resize(CellSize {
-            columns: whole(bounds.size.width / cell.width).max(2),
+            columns: whole(width / cell.width).max(2),
             rows: whole(bounds.size.height / cell.height).max(1),
             cell_width: whole(cell.width / px(1.0)),
             cell_height: whole(cell.height / px(1.0)),
@@ -453,6 +461,7 @@ impl TerminalView {
             };
             links::found_at(session, position)
         });
+        self.bar.place(bounds, &snapshot, session.size().rows);
         self.layout = Some(Layout {
             origin: bounds.origin,
             cell,
@@ -711,10 +720,10 @@ impl Render for TerminalView {
                 let cell = size(width, line_height);
                 window.handle_input(&focus, ElementInputHandler::new(bounds, view.clone()), cx);
                 let scheme = scheme(cx);
-                let (snapshot, preedit, link) = view.update(cx, |this, _| {
+                let (snapshot, preedit, link, bar) = view.update(cx, |this, _| {
                     let snapshot = this.prepare(bounds, cell, scheme);
                     let link = this.link.as_ref().map(|link| link.cells.clone());
-                    (snapshot, this.preedit.clone(), link)
+                    (snapshot, this.preedit.clone(), link, this.thumb())
                 });
                 if let Some(snapshot) = snapshot {
                     paint_screen(&snapshot, &preedit, bounds.origin, cell, &style, window, cx);
@@ -722,6 +731,9 @@ impl Render for TerminalView {
                 if let Some(cells) = link {
                     window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
                     underline(&cells, bounds.origin, cell, window, cx);
+                }
+                if let Some(thumb) = bar {
+                    scrollbar::paint(thumb, scheme.foreground().to_u32(), window);
                 }
             },
         )
@@ -750,9 +762,11 @@ impl Render for TerminalView {
             .on_mouse_down(MouseButton::Right, cx.listener(Self::press))
             .on_mouse_move(cx.listener(Self::drag))
             .on_hover(cx.listener(|this, over, _, cx| {
-                if !over && this.hovered.take().is_some() {
-                    cx.notify();
+                this.over = *over;
+                if !over {
+                    this.hovered = None;
                 }
+                cx.notify();
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::release))

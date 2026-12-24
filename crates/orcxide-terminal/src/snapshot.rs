@@ -2,6 +2,7 @@
 
 use alacritty_terminal::Term;
 use alacritty_terminal::event::EventListener;
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::CursorShape;
@@ -34,6 +35,10 @@ pub struct Snapshot {
     pub cells: Vec<Cell>,
     /// Row and column, unless the cursor is hidden or scrolled out of sight.
     pub cursor: Option<(u16, u16)>,
+    /// How many lines there are above the screen.
+    pub history: usize,
+    /// How many lines the view is above the newest one.
+    pub offset: usize,
 }
 
 impl Snapshot {
@@ -97,7 +102,12 @@ impl Snapshot {
             })
             .collect();
 
-        Self { cells, cursor }
+        Self {
+            cells,
+            cursor,
+            history: term.grid().history_size(),
+            offset: content.display_offset,
+        }
     }
 
     /// The text of one row, without the trailing blanks.

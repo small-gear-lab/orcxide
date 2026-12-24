@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use gpui_kit::{
     AppContext as _, ClipboardItem, Entity, ExternalPaths, FileDropEvent, Image, ImageFormat,
     Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
-    VisualTestContext, point,
+    VisualTestContext, point, px,
 };
 use orcxide_terminal::{Session, SpawnOptions};
 
@@ -337,4 +337,44 @@ fn dropped_files_are_typed_and_a_picture_of_the_clipboard_is_saved_and_pasted(
     };
     assert_eq!(std::fs::read(&saved).expect("saved"), picture.bytes);
     std::fs::remove_file(saved).expect("removed");
+}
+
+#[gpui_kit::test]
+fn the_scrollbar_goes_through_the_history_and_is_not_the_programs(cx: &mut TestAppContext) {
+    let (view, cx) = pane(
+        "i=1; while [ $i -le 200 ]; do echo line$i; i=$((i+1)); done; printf '\\033[H\\033[2J'; echo ready; sleep 30",
+        cx,
+    );
+    wait_for(&view, "ready", cx);
+    let offset = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |view, _| {
+            view.session.as_ref().map(|s| s.snapshot().offset)
+        })
+    };
+    // Without the pointer over it, the newest output shows no thumb.
+    cx.simulate_mouse_move(point(px(-10.0), px(-10.0)), None, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(cx.read_entity(&view, |view, _| view.thumb()), None);
+    let thumb = |cx: &VisualTestContext| cx.read_entity(&view, |view, _| view.thumb());
+    let over = cell(&view, 1, 1.0, cx);
+    cx.simulate_mouse_move(over, None, Modifiers::default());
+    let at_bottom = thumb(cx).expect("thumb").bounds;
+    // A press at the top of the strip, and the drag that follows, reach the oldest line.
+    let top = point(at_bottom.center().x, px(8.0));
+    cx.simulate_mouse_down(top, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(
+        point(top.x, px(0.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_up(top, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+    assert!(offset(cx) > Some(150), "{:?}", offset(cx));
+    assert!(thumb(cx).expect("thumb").bounds.top() < at_bottom.top());
+    assert!(cx.read_entity(&view, |view, _| {
+        view.session
+            .as_ref()
+            .and_then(Session::selected_text)
+            .is_none()
+    }));
 }

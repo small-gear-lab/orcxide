@@ -63,6 +63,10 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.focus.focus(window, cx);
+        // The strip of the scrollbar belongs to no cell: neither the program nor the selection gets the press.
+        if event.button == MouseButton::Left && self.press_scrollbar(event.position, cx) {
+            return;
+        }
         // Before the program hears of the press: a link is opened also when the program takes the mouse.
         if event.button == MouseButton::Left
             && event.modifiers.control
@@ -112,6 +116,9 @@ impl TerminalView {
 
     /// The mouse moved over the pane, with a button held or not.
     pub(super) fn drag(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.drag_scrollbar(event, cx) {
+            return;
+        }
         if !self.selecting {
             // Programs are told when the mouse enters another cell, not at every pixel.
             let cell = self
@@ -145,6 +152,9 @@ impl TerminalView {
     }
 
     pub(super) fn release(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if event.button == MouseButton::Left && self.release_scrollbar(cx) {
+            return;
+        }
         if event.button == MouseButton::Left && std::mem::take(&mut self.opening) {
             return;
         }
