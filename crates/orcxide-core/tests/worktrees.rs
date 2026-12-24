@@ -511,7 +511,8 @@ fn a_repository_is_cloned_and_a_failed_clone_leaves_nothing() {
 
     let missing = format!("{url}-missing");
     let failed = clone_repository(&missing, &parent, None, &go).expect_err("no such");
-    assert!(failed.to_string().contains("fatal:"), "{failed}");
+    // What git says, in whatever language it speaks, names what it could not find.
+    assert!(failed.to_string().contains("-missing"), "{failed}");
     let stopped = AtomicBool::new(true);
     assert!(clone_repository(&url, &parent, Some("stopped"), &stopped).is_err());
     let mut left: Vec<_> = fs::read_dir(&parent)

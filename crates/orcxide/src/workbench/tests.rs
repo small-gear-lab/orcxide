@@ -768,7 +768,8 @@ fn a_project_is_cloned_from_the_dialog_which_keeps_a_bad_url(cx: &mut TestAppCon
     cx.run_until_parked();
     let (typed, error) = shown(cx).expect("still open");
     assert_eq!(typed, wrong);
-    assert!(error.expect("an error").contains("fatal:"));
+    // What git says, in whatever language it speaks, names what it could not find.
+    assert!(error.expect("an error").contains(&wrong));
 
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
