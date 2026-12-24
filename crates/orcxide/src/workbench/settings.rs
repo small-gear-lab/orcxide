@@ -182,6 +182,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.status_hooks),
     },
     Setting {
+        key: "updates.check_automatically",
+        section: Section::General,
+        title: "Check for updates automatically",
+        said: "Checks in the background and notifies you when an update is ready.",
+        control: Control::Switch(|c| c.updates.check_automatically),
+    },
+    Setting {
         key: "theme",
         section: Section::Appearance,
         title: "Theme",
@@ -702,6 +709,7 @@ impl Workbench {
                 self.set_bots_enabled(config.bots.enabled);
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);
+                self.set_updates(config.updates, cx);
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
                     self.agents.status_hooks = config.agents.status_hooks;
@@ -948,6 +956,9 @@ impl Workbench {
             } else {
                 Vec::new()
             };
+            // The version and the check stand under the settings of General.
+            let update = (section == Section::General && sought.is_empty())
+                .then(|| self.update_row(cx));
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought))
@@ -956,6 +967,7 @@ impl Workbench {
                     self.setting_row(setting, &config, fixed, cx).into_any_element()
                 })
                 .chain(values.into_iter().map(IntoElement::into_any_element))
+                .chain(update)
                 .enumerate()
                 .map(|(at, row)| {
                     div()

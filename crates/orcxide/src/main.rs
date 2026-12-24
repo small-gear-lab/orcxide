@@ -31,6 +31,7 @@ mod ssh_target;
 mod status;
 mod terminal_view;
 mod title_status;
+mod updates;
 mod vim;
 mod webhook;
 mod workbench;
@@ -186,6 +187,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
     if let Some(places) = Places::of_user() {
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
+        workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
     }
     match requests::socket().map(|socket| requests::listen(&socket)) {
@@ -361,6 +363,7 @@ fn apply(
     workbench.set_bots_enabled(config.bots.enabled);
     workbench.set_usage(config.usage);
     workbench.set_usage_history(config.usage_history);
+    workbench.set_updates(config.updates, cx);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());

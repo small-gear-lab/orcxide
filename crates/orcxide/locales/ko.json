@@ -1515,5 +1515,15 @@
   "Find in page...": "페이지에서 찾기...",
   "{} of {}": "{}/{}",
   "Find in PDF ({})": "PDF에서 찾기 ({})",
-  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "PDF 검색에는 poppler-utils의 pdftotext가 필요하지만 설치되어 있지 않습니다"
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "PDF 검색에는 poppler-utils의 pdftotext가 필요하지만 설치되어 있지 않습니다",
+  "Checking…": "확인 중…",
+  "Up to date": "최신 상태",
+  "No release is published yet": "아직 게시된 릴리스가 없습니다",
+  "Version {} is available.": "버전 {}을(를) 사용할 수 있습니다.",
+  "Check failed: {}": "확인 실패: {}",
+  "Updates": "업데이트",
+  "Check for Updates": "업데이트 확인",
+  "Update available": "업데이트 있음",
+  "Check for updates automatically": "업데이트 자동 확인",
+  "Checks in the background and notifies you when an update is ready.": "백그라운드에서 확인하고 업데이트가 준비되면 알려 줍니다."
 }

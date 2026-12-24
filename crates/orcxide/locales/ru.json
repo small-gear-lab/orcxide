@@ -1515,5 +1515,15 @@
   "Find in page...": "Найти на странице...",
   "{} of {}": "{} из {}",
   "Find in PDF ({})": "Найти в PDF ({})",
-  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "Для поиска в PDF нужна программа pdftotext из poppler-utils, а она не установлена"
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "Для поиска в PDF нужна программа pdftotext из poppler-utils, а она не установлена",
+  "Checking…": "Проверка…",
+  "Up to date": "Последняя версия",
+  "No release is published yet": "Релизы ещё не опубликованы",
+  "Version {} is available.": "Доступна версия {}.",
+  "Check failed: {}": "Ошибка проверки: {}",
+  "Updates": "Обновления",
+  "Check for Updates": "Проверить обновления",
+  "Update available": "Доступно обновление",
+  "Check for updates automatically": "Проверять обновления автоматически",
+  "Checks in the background and notifies you when an update is ready.": "Проверяет в фоне и сообщает, когда вышло обновление."
 }

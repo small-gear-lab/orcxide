@@ -1515,5 +1515,15 @@
   "Find in page...": "Localizar na página...",
   "{} of {}": "{} de {}",
   "Find in PDF ({})": "Localizar no PDF ({})",
-  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "Pesquisar em um PDF exige o pdftotext do poppler-utils, que não está instalado"
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "Pesquisar em um PDF exige o pdftotext do poppler-utils, que não está instalado",
+  "Checking…": "Verificando…",
+  "Up to date": "Atualizado",
+  "No release is published yet": "Nenhuma versão publicada ainda",
+  "Version {} is available.": "A versão {} está disponível.",
+  "Check failed: {}": "Falha na verificação: {}",
+  "Updates": "Atualizações",
+  "Check for Updates": "Verificar atualizações",
+  "Update available": "Atualização disponível",
+  "Check for updates automatically": "Verificar atualizações automaticamente",
+  "Checks in the background and notifies you when an update is ready.": "Verifica em segundo plano e avisa quando há uma atualização."
 }

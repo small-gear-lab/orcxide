@@ -107,6 +107,7 @@ mod tasks;
 mod tests;
 mod ticket;
 mod unsaved;
+mod updates;
 mod usage;
 mod view;
 mod view_menu;
@@ -258,6 +259,7 @@ pub struct Workbench {
     bots: bots::Roster,
     palette: Option<palette::Palette>,
     usage: usage::Usage,
+    updates: updates::Updates,
     /// The limits of the accounts, and the card that shows them.
     rates: rates::Rates,
     stats: stats::Stats,
@@ -396,6 +398,7 @@ impl Workbench {
             bots: bots::Roster::default(),
             palette: None,
             usage: usage::Usage::default(),
+            updates: updates::Updates::default(),
             rates: rates::Rates::default(),
             stats: stats::Stats::default(),
             usage_focus: cx.focus_handle(),
@@ -1304,6 +1307,12 @@ impl Workbench {
         root.on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
             this.toggle_tasks(window, cx);
         }))
+        .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
+            this.toggle_overlay(Overlay::Board);
+            this.cleanup = None;
+            this.focus_active(window, cx);
+            cx.notify();
+        }))
         .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
             this.toggle_settings(window, cx);
         }))
@@ -1375,12 +1384,6 @@ impl Render for Workbench {
                 this.open_palette(palette::Kind::Files, window, cx);
             }))
             .relative()
-            .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
-                this.toggle_overlay(Overlay::Board);
-                this.cleanup = None;
-                this.focus_active(window, cx);
-                cx.notify();
-            }))
             .on_action(cx.listener(|this, _: &StartAgent, window, cx| {
                 this.open_palette(palette::Kind::Agents, window, cx);
             }))
@@ -1423,5 +1426,6 @@ impl Render for Workbench {
             .children(self.dialog(cx))
             .children(self.palette(cx))
             .children(self.switcher(cx))
+            .children(self.update_card(cx))
     }
 }

@@ -2262,6 +2262,37 @@ fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-update-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (view, cx) = workbench(cx);
+    let body = r#"{"tag_name":"v99.0.0","html_url":"https://example.invalid/99"}"#;
+    let files = crate::workbench::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.set_update_file(root.join("closed-update"));
+            workbench.ask_releases_of(crate::updates::serve("200 OK", body));
+            workbench.toggle_settings(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("update-status").is_none());
+    click_selector("check-for-updates", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("update-status").is_some());
+    click_selector("update-card-close", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("update-card-close").is_none());
+    let closed = std::fs::read_to_string(root.join("closed-update")).expect("kept");
+    assert_eq!(closed, "99.0.0");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

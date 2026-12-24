@@ -1383,3 +1383,12 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
 - A match inside a word is marked as if the characters of the word were equally wide, so the mark can be off by a
   little. A match that goes on to another page is not found, and neither is anything in a page that is not shown (only
   the first 20 are).
+
+## Looking for a newer version (#422)
+
+- As Orca, the window asks on start, once a day after that, and an hour after a failure; "Check for Updates" asks at
+  once. Only a check that was asked for says why it failed.
+- Unlike Orca, nothing is downloaded or installed: how orcxide is installed and released is not decided (#151).
+- The releases of GitHub are asked with `curl`, which is already used for the usage limits.
+  `ORCXIDE_RELEASE_FEED` names another address, to try the check without the real one.
+- A newer version brings a card once; which version's card was closed is kept beside the list of repositories.

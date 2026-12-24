@@ -20,6 +20,7 @@ pub struct Config {
     pub cleanup: CleanupConfig,
     pub agents: AgentsConfig,
     pub notifications: NotificationsConfig,
+    pub updates: UpdatesConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
     /// By extension: the command that formats a saved file, to which its path is added.
@@ -197,6 +198,21 @@ pub struct DraftsConfig {
 pub struct Recipes {
     pub commit: Option<String>,
     pub pull_request: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UpdatesConfig {
+    /// Look for a newer version on start and once a day. Nothing is downloaded either way.
+    pub check_automatically: bool,
+}
+
+impl Default for UpdatesConfig {
+    fn default() -> Self {
+        Self {
+            check_automatically: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

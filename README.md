@@ -476,6 +476,14 @@ size = 14
 line_height = 1.35
 ```
 
+The window looks for a newer release on start and once a day, and says which version is there; it downloads and
+installs nothing. To stop it, or to check only when asked in the settings:
+
+```toml
+[updates]
+check_automatically = false
+```
+
 ```toml
 [cleanup]
 enabled = false

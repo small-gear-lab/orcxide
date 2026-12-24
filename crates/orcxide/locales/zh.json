@@ -1515,5 +1515,15 @@
   "Find in page...": "在页面中查找...",
   "{} of {}": "第 {} 个，共 {} 个",
   "Find in PDF ({})": "在 PDF 中查找 ({})",
-  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "搜索 PDF 需要 poppler-utils 的 pdftotext，但未安装"
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "搜索 PDF 需要 poppler-utils 的 pdftotext，但未安装",
+  "Checking…": "正在检查…",
+  "Up to date": "已是最新版本",
+  "No release is published yet": "尚未发布任何版本",
+  "Version {} is available.": "版本 {} 可用。",
+  "Check failed: {}": "检查失败：{}",
+  "Updates": "更新",
+  "Check for Updates": "检查更新",
+  "Update available": "有可用更新",
+  "Check for updates automatically": "自动检查更新",
+  "Checks in the background and notifies you when an update is ready.": "在后台检查，有更新时通知你。"
 }

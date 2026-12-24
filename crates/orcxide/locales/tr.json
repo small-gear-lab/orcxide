@@ -1515,5 +1515,15 @@
   "Find in page...": "Sayfada bul...",
   "{} of {}": "{} / {}",
   "Find in PDF ({})": "PDF içinde bul ({})",
-  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "PDF içinde arama için poppler-utils paketindeki pdftotext gerekir; kurulu değil"
+  "Searching a PDF needs pdftotext of poppler-utils, which is not installed": "PDF içinde arama için poppler-utils paketindeki pdftotext gerekir; kurulu değil",
+  "Checking…": "Denetleniyor…",
+  "Up to date": "Güncel",
+  "No release is published yet": "Henüz yayımlanmış sürüm yok",
+  "Version {} is available.": "{} sürümü kullanılabilir.",
+  "Check failed: {}": "Denetim başarısız: {}",
+  "Updates": "Güncellemeler",
+  "Check for Updates": "Güncellemeleri denetle",
+  "Update available": "Güncelleme var",
+  "Check for updates automatically": "Güncellemeleri otomatik denetle",
+  "Checks in the background and notifies you when an update is ready.": "Arka planda denetler ve güncelleme hazır olunca bildirir."
 }
