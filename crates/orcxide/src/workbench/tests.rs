@@ -188,6 +188,90 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     let _ = std::fs::remove_dir_all(directory.path());
 }
 
+#[gpui_kit::test]
+fn a_restored_tab_has_its_agent_only_while_the_terminal_of_the_agent_runs(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let root = std::env::temp_dir().join(format!("orcxide-kept-{}", std::process::id()));
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    // Says which process its terminal is of, and stays.
+    let script = "#!/bin/sh\necho $PPID > \"$ORCXIDE_STATUS.terminal\"\necho started\nexec cat\n";
+    std::fs::write(bin.join("claude"), script).expect("write");
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
+        .expect("mode");
+    let directory = RuntimeDirectory::new(root.join("runtime"));
+    let served = directory.clone();
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    };
+    let daemon = std::thread::spawn(move || orcxide_daemon::serve(&served, places));
+
+    let terminal = {
+        let (view, cx) = connected(&directory, first);
+        let start = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                view.update(cx, |workbench, cx| {
+                    workbench.agent_path = Some(bin.clone().into_os_string());
+                    workbench.status_directory = Some(root.join("status"));
+                    let launch = workbench.launches().remove(0);
+                    workbench.start_agent(launch, window, cx);
+                });
+            });
+            wait_for(&view, "started", cx);
+        };
+        start(cx);
+        // A shell beside the first agent: the tab is left when the terminal of the agent goes.
+        let said = cx.read_entity(&view, |workbench, _| {
+            let file = workbench.workspace().tabs[1].status_file.clone();
+            let mut file = file.expect("a status file").into_os_string();
+            file.push(".terminal");
+            PathBuf::from(file)
+        });
+        cx.simulate_keystrokes("ctrl-shift-d");
+        start(cx);
+        assert_eq!(shape(&view, cx), (vec![1, 2, 1], 2));
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+        std::fs::read_to_string(said).expect("the terminal of the agent")
+    };
+    // While no window is open.
+    let killed = std::process::Command::new("kill")
+        .args(["-KILL", terminal.trim()])
+        .status()
+        .expect("kill");
+    assert!(killed.success());
+    let client = Client::connect(&directory).expect("connect");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while client.sessions().expect("sessions").len() != 3 {
+        assert!(Instant::now() < deadline, "the terminal stayed");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let (view, cx) = connected(&directory, second);
+    assert_eq!(shape(&view, cx), (vec![1, 1, 1], 2));
+    let agents = cx.read_entity(&view, |workbench, _| {
+        let tabs = workbench.workspace().tabs.iter();
+        tabs.map(|tab| (tab.agent.clone(), Workbench::can_chat(tab)))
+            .collect::<Vec<_>>()
+    });
+    let kept = (Some("claude".to_owned()), true);
+    assert_eq!(agents, [(None, false), (None, false), kept]);
+
+    let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+    orcxide_protocol::write_frame(
+        &mut stream,
+        &orcxide_protocol::Frame::message(&orcxide_protocol::ClientMessage::Stop),
+    )
+    .expect("stop");
+    assert!(daemon.join().expect("join").expect("serve"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 fn git(directory: &Path, arguments: &[&str]) {
     let status = std::process::Command::new("git")
         .args([

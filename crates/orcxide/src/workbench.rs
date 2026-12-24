@@ -620,7 +620,7 @@ impl Workbench {
             .renumbered(&mut |session| panes.get(&session).copied(), &mut || {
                 self.next_id()
             })?;
-        self.restore_reports(saved, &panes, cx);
+        let agent = self.restore_reports(saved, &panes, cx);
         let active = panes
             .get(&saved.active)
             .copied()
@@ -632,7 +632,7 @@ impl Workbench {
             status_file: saved.status_file.clone(),
             status: saved.status_file.as_deref().and_then(Status::read),
             unread: false,
-            agent: None,
+            agent,
             idle_since: None,
             layout,
             active,

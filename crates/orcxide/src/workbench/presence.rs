@@ -155,12 +155,19 @@ impl Workbench {
         Some(file)
     }
 
-    /// Give the panes of a tab that is brought back the files they report in.
-    pub(super) fn restore_reports(&mut self, saved: &SavedTab, panes: &HashMap<Id, Id>, cx: &App) {
+    /// Give the panes of a tab that is brought back the files they report in. Gives the agent of the tab, when
+    /// the terminal it was started in still runs: what else is left of the tab does not have it.
+    pub(super) fn restore_reports(
+        &mut self,
+        saved: &SavedTab,
+        panes: &HashMap<Id, Id>,
+        cx: &App,
+    ) -> Option<String> {
+        let mut agent = None;
         let mut files = saved.pane_status.clone();
         // A window from before each pane had a file saved that of the agent only.
         if let Some(file) = &saved.status_file
-            && !files.iter().any(|(_, known)| known == file)
+            && files.is_empty()
         {
             files.push((saved.active, file.clone()));
         }
@@ -169,7 +176,9 @@ impl Workbench {
                 continue;
             };
             let started = saved.agent.is_some() && saved.status_file.as_ref() == Some(&file);
-            if !started {
+            if started {
+                agent.clone_from(&saved.agent);
+            } else {
                 pane.recognised = in_front(pane, cx);
                 // What an agent said that left while the window was closed.
                 if pane.recognised.is_none() {
@@ -179,6 +188,7 @@ impl Workbench {
             pane.status = Status::read(&file);
             pane.status_file = Some(file);
         }
+        agent
     }
 
     /// The name of an agent that was typed into the tab.
