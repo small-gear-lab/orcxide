@@ -126,6 +126,13 @@ pub(super) fn state_of(context: &Context, id: u64) -> Option<String> {
     context.record(id).map(|record| state(&record))
 }
 
+/// The name and folder of the agent of a terminal that was started from here.
+pub(super) fn described(context: &Context, id: u64) -> Option<(String, String)> {
+    let record = context.record(id)?;
+    let text = |key: &str| record[key].as_str().unwrap_or_default().to_owned();
+    Some((text("name"), text("directory")))
+}
+
 /// Give a prompt to an agent that runs.
 pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), String> {
     let words = ["send", &id.to_string(), prompt, "--enter"].map(str::to_owned);

@@ -21,6 +21,7 @@ pub fn command(action: Option<&str>) -> ExitCode {
             .and_then(|places| {
                 // Ends with the process, when the daemon does.
                 thread::spawn(crate::cli::schedule);
+                thread::spawn(crate::cli::wake_idle);
                 orcxide_daemon::serve(&directory, places).map_err(|error| error.to_string())
             })
             .map(|served| {

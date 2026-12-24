@@ -43,16 +43,17 @@ Do not answer a permission question of another agent for the user. `waiting` mea
 ## Coordinate several agents
 
 ```sh
-orcxide orchestration create "Parser" --spec "Write src/parse.rs and its tests"    # prints 1
-orcxide orchestration create "Command" --spec "Use the parser" --after 1          # prints 2
-orcxide orchestration dispatch 1 --cwd DIRECTORY
-orcxide orchestration wait 1 --timeout 600     # done, failed, or a question
-orcxide orchestration answer 1 "Use the existing error type"
-orcxide orchestration dispatch 2 --cwd DIRECTORY
+orcxide orchestration run-create --objective "Parser"
+orcxide orchestration task-create --spec "Write src/parse.rs and its tests" --json    # its id is task_…
+orcxide terminal create --command claude --json                                        # the worker's terminal, term_N
+orcxide orchestration dispatch --task task_ID --to term_N --inject
+orcxide orchestration check --wait                                                     # reports and questions
+orcxide orchestration reply --id msg_ID --body "Use the existing error type"
+orcxide orchestration task-list
 ```
 
-When you are a worker, your task says how to `report` and to `ask`. A decision that is the user's is not yours to
-answer: ask the user.
+`orcxide help orchestration` lists every command. When you are a worker, your task says how to report and to ask.
+A decision that is the user's is not yours to answer: ask the user.
 
 ## Terminals
 

@@ -19,7 +19,7 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
-pub use orchestration::workers_of;
+pub use orchestration::{wake_idle, workers_of};
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -118,13 +118,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide automation add NAME --on webhook --prompt TEXT   prints how to call it
   orcxide automation list|remove NAME|run NAME|runs NAME|pause NAME|resume NAME
                                    the daemon runs them on time, while it lives
-  orcxide orchestration create TITLE [--spec TEXT] [--after ID,ID]
-  orcxide orchestration dispatch ID [--agent claude|codex] [--cwd DIR]
-  orcxide orchestration wait ID... [--timeout SECONDS]   until one ends or asks
-  orcxide orchestration answer ID TEXT
-  orcxide orchestration report ID --done|--failed TEXT   said by the worker
-  orcxide orchestration ask ID QUESTION [--timeout SECONDS]
-  orcxide orchestration list|show ID|reset ID
+  orcxide orchestration run-create|task-create|task-list|dispatch|send|check|reply|ask ...
+                                   coordinate agents, as Orca does; `orcxide help orchestration`
   orcxide github list              open pull requests and issues of the repository here, asked with `gh`
   orcxide github feedback NUMBER   failed checks and review comments of a pull request
   orcxide github approve NUMBER | merge NUMBER [--auto]
@@ -185,7 +180,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("file") => inspect::file(here, &words[1..], json, out),
         Some("chat") => inspect::chat(&words[1..], json, out),
         Some("automation") => automation::run(here, &words[1..], json, out),
-        Some("orchestration") => orchestration::run(here, &words[1..], json, out),
+        Some("orchestration") => Err(orchestration::unknown()),
         Some("github") => github::run(here, &words[1..], json, out),
         Some("tracker") => tracker::run(&words[1..], json, out),
         Some("app") => app::run(&words[1..], out),

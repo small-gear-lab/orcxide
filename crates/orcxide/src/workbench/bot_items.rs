@@ -40,8 +40,8 @@ fn status_name(status: ItemStatus) -> &'static str {
 fn worker_status(name: &str) -> &'static str {
     match name {
         "dispatched" => tr("In progress"),
-        "done" => tr("Done"),
-        "failed" => tr("Failed"),
+        "completed" => tr("Done"),
+        "failed" | "circuit_broken" => tr("Failed"),
         _ => tr("Planned"),
     }
 }

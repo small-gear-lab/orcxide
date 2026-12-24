@@ -1694,3 +1694,26 @@ bound or is of a newer version is not written over: the whole directory is renam
   through hooks can be resumed; Amp and Command Code tell none.
 - The daemon sends what it remembers of a lost session with its refusal, in an optional field, so the protocol version
   stays 8. A daemon that runs on from before keeps working as it did: it loses nothing, having kept nothing.
+
+## Orchestration has Orca's commands (#467)
+
+orcxide had a small orchestration of its own (`create`, `list`, `show`, `dispatch ID`, `wait`, `answer`, `report`,
+`ask ID`, `reset ID`). All of them are **replaced** by Orca's commands, flags, states and ids, so that what is written
+for Orca works and nothing has two names. None is kept as an alias: the old words are refused with a pointer to the
+help. Tasks of the old file `orchestration.json` are not read; the file is left as it is, and the new state is in
+`orchestration-state.json` beside it.
+
+Where orcxide differs:
+
+- Orca keeps the state in SQLite inside the app. orcxide keeps one JSON file under the lock of the automations, so the
+  commands work without a window, and only typing into terminals needs the daemon. Nothing is pruned.
+- `reset` is refused without `--force` and says what would be lost.
+- Waking: Orca types into an idle agent; orcxide does so for a terminal whose agent is done with its turn, which it
+  knows of the terminals that `agent start` opened and of those that have run an orchestration command. The daemon
+  looks every 2 seconds. An agent typed into a shell by hand is not woken before its first command.
+- `check` marks what it returns as handled at once, as current Orca does; `--ack` and `--format` are accepted and do
+  nothing.
+- `--retry-request` answers what the request answered before; receipts are kept until `reset --all`.
+- Not there: mail to bots and items (`--chat`, `--item`, `--for`, `--file`), other servers (`--on`), `--interrupt`,
+  `--delivery`, `--dispatch-capability`, legacy Runs (`--takeover-legacy`), `run-show --removed`, the concise and
+  `--full` pair of outputs, and the automatic `escalation` of a worker that stopped (with the supervised workers, #468).

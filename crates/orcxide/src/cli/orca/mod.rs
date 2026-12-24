@@ -63,6 +63,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::computer::specs::SPECS,
     jira::SPECS,
     linear::SPECS,
+    crate::cli::orchestration::SPECS,
     repo::SPECS,
     terminal::SPECS,
     worktree::SPECS,
@@ -172,7 +173,7 @@ pub fn confirmed(call: &Call, lost: &str) -> Result<(), Failure> {
 
 /// A call as the command line makes it, for a test of a command.
 #[cfg(test)]
-fn test_call<'a>(command: &str, here: &'a Path, words: &[&str]) -> Call<'a> {
+pub fn test_call<'a>(command: &str, here: &'a Path, words: &[&str]) -> Call<'a> {
     let spec = specs()
         .find(|spec| spec.path == command)
         .expect("a command");
@@ -181,11 +182,19 @@ fn test_call<'a>(command: &str, here: &'a Path, words: &[&str]) -> Call<'a> {
 
 /// The text of `--body`, or of the file that `--body-file` names; `-` is the standard input.
 fn body(call: &Call) -> Result<Option<String>, Failure> {
-    let file = match (call.optional("body"), call.optional("body-file")) {
+    text_or_file(call, "body")
+}
+
+/// The text of `--NAME`, or of the file that `--NAME-file` names; `-` is the standard input.
+pub fn text_or_file(call: &Call, name: &str) -> Result<Option<String>, Failure> {
+    let flag_file = format!("{name}-file");
+    let file = match (call.optional(name), call.optional(&flag_file)) {
         (Some(_), Some(_)) => {
-            return Err(Failure::argument("Pass --body or --body-file, not both."));
+            return Err(Failure::argument(format!(
+                "Pass --{name} or --{flag_file}, not both."
+            )));
         }
-        (Some(body), None) => return Ok(Some(body.to_owned())),
+        (Some(text), None) => return Ok(Some(text.to_owned())),
         (None, None) => return Ok(None),
         (None, Some(file)) => file,
     };
@@ -416,6 +425,11 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
 }
 
 fn flag_help(command: &str, flag: &str) -> String {
+    if command.starts_with("orchestration")
+        && let Some(text) = crate::cli::orchestration::flag_help(flag)
+    {
+        return text.to_owned();
+    }
     let text = match flag {
         "all" => "--all                  Apply to every terminal of the workspace",
         "base-branch" => "--base-branch <ref>    Base branch/ref to create the worktree from",

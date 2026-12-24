@@ -1,0 +1,299 @@
+//! `orcxide orchestration ...`: agents that coordinate other agents, with the commands of Orca.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/specs/orchestration.ts`,
+//! `src/cli/specs/orchestration-send-spec.ts` and `src/cli/specs/orchestration-gate-specs.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::thread;
+use std::time::Duration;
+
+use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, text_or_file};
+use crate::automations::Store;
+use world::World;
+
+mod dispatch;
+mod mail;
+mod preamble;
+mod runs;
+mod state;
+mod tasks;
+mod world;
+
+#[cfg(test)]
+mod tests;
+
+/// Run a command with what is the user's.
+macro_rules! real {
+    ($command:path) => {
+        |call| $command(&World::of_user()?, call)
+    };
+}
+
+/// How often the daemon looks for a recipient that has become idle.
+const WAKE_EVERY: Duration = Duration::from_secs(2);
+
+/// What a thread of the daemon does: tell idle agents of their mail.
+pub fn wake_idle() {
+    loop {
+        thread::sleep(WAKE_EVERY);
+        if let Ok(world) = World::of_user()
+            && let Err(failure) = world.wake()
+        {
+            eprintln!("orcxide: orchestration: {}", failure.message);
+        }
+    }
+}
+
+/// What is said of a command that is not one of these.
+pub fn unknown() -> String {
+    "unknown orchestration command, or arguments it does not take: orcxide has Orca's now. See `orcxide help \
+     orchestration`."
+        .to_owned()
+}
+
+/// The workers that the bot in `folder` started: the title of each, how far it is and its terminal.
+pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Option<u64>)> {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let of_bot = state.dispatches.iter().rev();
+    of_bot
+        .filter(|d| d.bot.as_deref() == Some(folder))
+        .map(|d| {
+            let title = state.task(&d.task_id).map_or_default(state::Task::title);
+            let status = match d.status.as_str() {
+                "completed" => "completed",
+                "failed" => "failed",
+                "circuit_broken" => "circuit_broken",
+                _ => "dispatched",
+            };
+            let terminal = d.assignee_handle.strip_prefix("term_");
+            (title, status, terminal.and_then(|n| n.parse().ok()))
+        })
+        .collect()
+}
+
+/// The help of the flags of these commands.
+pub fn flag_help(flag: &str) -> Option<&'static str> {
+    Some(match flag {
+        "all" => "--all                  Everything (reset), or recent messages (check)",
+        "body" => "--body <text>          Message body",
+        "body-file" => "--body-file <path|->   Read the body from a file or stdin",
+        "brief" => "--brief                Cap each spec at 160 characters",
+        "deps" => "--deps <json_array>    Ids of the tasks that must complete first",
+        "dry-run" => "--dry-run              Show the preamble without dispatching",
+        "force" => "--force                Confirm that what is named is lost",
+        "from" => "--from <handle>        The calling terminal",
+        "inject" => "--inject               Type the preamble and task into the terminal",
+        "options" => "--options <list>       Choices of a question or gate",
+        "retry-request" => "--retry-request <id>   Repeat a request without doing it twice",
+        "run" => "--run <run_id>         The Run",
+        "spec" => "--spec <text>          What the task is",
+        "spec-file" => "--spec-file <path|->   Read the spec from a file or stdin",
+        "terminal" => "--terminal <handle>    The calling terminal",
+        "timeout-ms" => "--timeout-ms <n>       Longest wait in milliseconds",
+        "wait" => "--wait                 Block until there is an answer or a message",
+        _ => return None,
+    })
+}
+
+pub const SPECS: &[Spec] = &[
+    Spec {
+        path: "orchestration run-create",
+        summary: "Create and bind a lightweight orchestration Run",
+        usage: "orchestration run-create --objective <text> [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "objective from retry-request",
+        notes: &["A Run is a namespace and home inbox. It never schedules or places workers."],
+        run: real!(runs::create),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration run-use",
+        summary: "Resume coordinating a Run",
+        usage: "orchestration run-use --id <run_id> [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "id from retry-request",
+        notes: &[
+            "This binds the selected Run to you and unbinds you from every other Run you coordinate.",
+        ],
+        run: real!(runs::resume),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration run-current",
+        summary: "Show the Run bound to this coordinator",
+        usage: "orchestration run-current [--from <handle>] [--json]",
+        flags: "from",
+        run: real!(runs::current),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration run-list",
+        summary: "List lightweight orchestration Runs",
+        usage: "orchestration run-list [--limit <n>] [--cursor <cursor>] [--json]",
+        flags: "limit cursor",
+        run: real!(runs::list),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration run-show",
+        summary: "Show one lightweight orchestration Run",
+        usage: "orchestration run-show --id <run_id> [--json]",
+        flags: "id",
+        run: real!(runs::show),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration send",
+        summary: "Send an inter-agent message",
+        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|@group>] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
+        flags: "to subject run from body body-file type priority thread-id payload task-id dispatch-id outcome files-modified report-path phase retry-request",
+        notes: &[
+            "From a worker, an omitted recipient defaults to its coordinator.",
+            "worker_done requires --outcome succeeded or --outcome failed, and completes or fails the task of the Dispatch. failed means only that the worker could not finish.",
+            "Group addresses (@all, @idle, @codex, @worktree:<path>) reach the live Dispatches of your own Run.",
+        ],
+        run: real!(mail::send),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration check",
+        summary: "Check this agent's messages",
+        usage: "orchestration check [--terminal <handle>] [--run <run_id>] [--dispatch <dispatch_id>] [--ack <delivery_id>] [--unread | --peek | --all] [--types <type,...>] [--format] [--wait] [--timeout-ms <n>] [--retry-request <id>] [--json]",
+        flags: "terminal run dispatch ack unread peek all types format wait timeout-ms retry-request",
+        switches: "unread peek all format wait",
+        notes: &[
+            "By default the unread messages are returned oldest first and marked handled.",
+            "--peek returns them without marking; --all returns recent messages and does not mark.",
+            "--wait blocks until a matching message arrives or --timeout-ms expires, with keepalive lines on stderr.",
+        ],
+        run: real!(mail::check),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration reply",
+        summary: "Reply to a message",
+        usage: "orchestration reply --id <msg_id> (--body <text> | --body-file <path|->) [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "id body body-file from retry-request",
+        run: real!(mail::reply),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration inbox",
+        summary: "Show messages across (or for) recipients",
+        usage: "orchestration inbox [--limit <n>] [--terminal <handle>] [--run <run_id>] [--full] [--json]",
+        flags: "limit terminal run full",
+        switches: "full",
+        notes: &["Rows preview each body in 200 characters; --full prints them whole."],
+        run: real!(mail::inbox),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration task-create",
+        summary: "Create an orchestration task",
+        usage: "orchestration task-create (--spec <text> | --spec-file <path|->) [--task-title <text>] [--display-name <text>] [--deps <json_array>] [--parent <task_id>] [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "spec spec-file task-title display-name deps parent run from retry-request",
+        run: real!(tasks::create),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration task-list",
+        summary: "List orchestration tasks",
+        usage: "orchestration task-list [--status <status>] [--ready] [--brief] [--run <run_id>] [--from <handle>] [--json]",
+        flags: "status ready brief run from",
+        switches: "ready brief",
+        run: real!(tasks::list),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration task-update",
+        summary: "Update a task status or passive worker note",
+        usage: "orchestration task-update [--id <task_id>] (--status <status> [--result <text>] | --note <text> | --note-file <path|->) [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "id status result note note-file run from retry-request",
+        notes: &["Valid --status values: pending, ready, dispatched, completed, failed, blocked."],
+        run: real!(tasks::update),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration dispatch",
+        summary: "Dispatch a task to a terminal",
+        usage: "orchestration dispatch --task <task_id> --to <handle> [--from <handle>] [--run <run_id>] [--inject] [--dry-run] [--return-preamble] [--retry-request <id>] [--json]",
+        flags: "task to from run inject dry-run return-preamble retry-request",
+        switches: "inject dry-run return-preamble",
+        run: real!(dispatch::dispatch),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration request-show",
+        summary: "Ask whether one orchestration mutation request already took effect",
+        usage: "orchestration request-show --request <request_id> [--json]",
+        flags: "request",
+        run: real!(runs::request_show),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration dispatch-show",
+        summary: "Show dispatch context for a task",
+        usage: "orchestration dispatch-show --task <task_id> [--preamble] [--from <handle>] [--json]",
+        flags: "task preamble from",
+        switches: "preamble",
+        run: real!(dispatch::show),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration brief",
+        summary: "Print the full dispatch brief (preamble and task) for a Dispatch",
+        usage: "orchestration brief --dispatch <dispatch_id> [--json]",
+        flags: "dispatch",
+        run: real!(dispatch::brief),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration ask",
+        summary: "Ask the coordinator a question; orcxide wakes you with the answer",
+        usage: "orchestration ask (--question <text> | --resume <message_id>) [--to <run:id>] [--run <run_id>] [--options <csv>] [--wait] [--timeout-ms <n>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "question resume to run options wait timeout-ms from retry-request",
+        switches: "wait",
+        notes: &[
+            "A new question returns at once: end your turn, and orcxide wakes you with the answer as mail.",
+            "--wait and --resume block until the answer; --timeout-ms is at most 1800000 (default 600000), and a timeout leaves the question pending.",
+        ],
+        run: real!(mail::ask),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration gate-create",
+        summary: "Create a decision gate blocking a task",
+        usage: "orchestration gate-create --task <task_id> --question <text> [--options <json_array>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "task question options from retry-request",
+        run: real!(tasks::gate_create),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration gate-resolve",
+        summary: "Resolve a pending decision gate",
+        usage: "orchestration gate-resolve --id <gate_id> --resolution <text> [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "id resolution from retry-request",
+        run: real!(tasks::gate_resolve),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration gate-list",
+        summary: "List decision gates",
+        usage: "orchestration gate-list [--task <task_id>] [--status <status>] [--run <run_id>] [--from <handle>] [--json]",
+        flags: "task status run from",
+        run: real!(tasks::gate_list),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration reset",
+        summary: "Reset one explicit orchestration state scope",
+        usage: "orchestration reset (--all | --tasks | --messages) [--force] [--retry-request <id>] [--json]",
+        flags: "all tasks messages force retry-request",
+        switches: "all tasks messages force",
+        notes: &[
+            "What is deleted cannot be brought back, so it is refused without --force, which says what it is.",
+        ],
+        run: real!(runs::reset),
+        ..SPEC
+    },
+];

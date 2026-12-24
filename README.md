@@ -249,8 +249,10 @@ is up to you.
 
 ## Orchestration
 
-With `orcxide orchestration`, an agent that coordinates makes tasks, hands them to Claude Code or Codex workers once
-the tasks before them are done, waits for them to end or to ask, answers, and passes their results on.
+`orcxide orchestration` has Orca's commands: an agent that coordinates creates a Run and its tasks, dispatches them to
+agents in terminals once the tasks they depend on are completed, and gets their reports and questions as mail, which
+it is told of when it is idle. Decision gates block a task until they are resolved. `orcxide help orchestration` lists
+the commands.
 
 ## GitHub
 
