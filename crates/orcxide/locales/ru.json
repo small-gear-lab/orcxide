@@ -2015,5 +2015,13 @@
   "Install orcxide skills": "Установить навыки orcxide",
   "These skills were changed by hand. Replacing them loses the changes.": "Эти навыки изменены вручную. При замене изменения будут потеряны.",
   "Replace the changed skills?": "Заменить изменённые навыки?",
-  "The orcxide skills are installed.": "Навыки orcxide установлены."
+  "The orcxide skills are installed.": "Навыки orcxide установлены.",
+  "Orchestration": "Оркестрация",
+  "Worker nesting limit": "Предел вложенности исполнителей",
+  "Set how many levels of workers can run. At 1, only the coordinator can start workers.": "Сколько уровней исполнителей может работать. При 1 запускать исполнителей может только координатор.",
+  "Auto-close finished workers": "Автоматически закрывать завершивших исполнителей",
+  "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "Терминал исполнителя закрывается через 2 минуты после завершения, если не выбрано «Оставить открытым». Занятый исполнитель остаётся, пока не закончит.",
+  "Let coordinators approve worker permissions": "Разрешить координаторам одобрять запросы прав исполнителей",
+  "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "Координаторы могут одобрить запрос, указав причину. Вы по-прежнему можете разрешить или отклонить его. Учитывается первый ответ.",
+  "levels": "уровней"
 }

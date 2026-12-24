@@ -259,6 +259,10 @@ the commands.
 Skills page, puts the skills of orchestration, Linear, Jira and the command line where the agents look; one that was
 changed by hand is only replaced when that is asked for.
 
+A coordinator is told when a worker of Claude Code asks for permission, and can refuse with `deny`; with
+`orchestration.coordinator_approvals` on it can also `approve`. The nesting limit (`orchestration.max_depth`, 4) and the
+closing of finished workers (`orchestration.auto_release`, on) are settings too.
+
 ## GitHub
 
 `ctrl-shift-u` lists the open pull requests, with the state of their checks, and the open issues of the repository that

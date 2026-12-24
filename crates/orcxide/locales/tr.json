@@ -2015,5 +2015,13 @@
   "Install orcxide skills": "orcxide becerilerini kur",
   "These skills were changed by hand. Replacing them loses the changes.": "Bu beceriler elle değiştirilmiş. Değiştirirseniz bu değişiklikler kaybolur.",
   "Replace the changed skills?": "Değiştirilen beceriler yenilensin mi?",
-  "The orcxide skills are installed.": "orcxide becerileri kuruldu."
+  "The orcxide skills are installed.": "orcxide becerileri kuruldu.",
+  "Orchestration": "Orkestrasyon",
+  "Worker nesting limit": "Çalışan iç içe geçme sınırı",
+  "Set how many levels of workers can run. At 1, only the coordinator can start workers.": "Kaç çalışan düzeyinin çalışabileceğini belirler. 1 olduğunda yalnızca koordinatör çalışan başlatabilir.",
+  "Auto-close finished workers": "Biten çalışanları otomatik kapat",
+  "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "Açık tutmayı seçmezseniz çalışanın terminali bittikten 2 dakika sonra kapatılır. Hâlâ çalışan bir çalışan işi bitene kadar bırakılır.",
+  "Let coordinators approve worker permissions": "Koordinatörler çalışan izinlerini onaylayabilsin",
+  "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "Koordinatörler bir isteği gerekçeyle onaylayabilir. Siz yine de izin verebilir veya reddedebilirsiniz. İlk yanıt geçerlidir.",
+  "levels": "düzey"
 }

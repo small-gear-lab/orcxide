@@ -216,7 +216,11 @@ pub fn claude_settings(program: &str, status_line: Option<serde_json::Value>) ->
         .and_then(serde_json::Value::as_str)
         .map_or_default(|command| format!(" {}", quote(command)));
     line["command"] = format!("{quoted} hook statusline{theirs}").into();
-    let hooks = claude_hooks(|state| format!("{quoted} hook {state}"));
+    let told = |state: &str| format!("{quoted} hook {state}");
+    let mut hooks = claude_hooks(told);
+    // Waits while a coordinator of orchestration may answer; Claude Code shows its dialog meanwhile.
+    hooks["PermissionRequest"] = serde_json::json!([{ "matcher": "*", "hooks": [
+        { "type": "command", "command": told("approval"), "timeout": 130 }] }]);
     serde_json::json!({ "statusLine": line, "hooks": hooks }).to_string()
 }
 

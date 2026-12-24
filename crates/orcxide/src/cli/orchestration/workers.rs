@@ -317,7 +317,14 @@ fn claim(
             .terminal
             .clone()
             .unwrap_or_else(|| "starting".to_owned());
-        let made = dispatch::create_dispatch(state, &task.id, &to, Some(&from), &daemon)?;
+        let made = dispatch::create_dispatch(
+            state,
+            &task.id,
+            &to,
+            Some(&from),
+            &daemon,
+            world.settings.depth(),
+        )?;
         let elsewhere = there
             .map(|(_, folder)| folder)
             .or_else(|| before.map(|w| w.directory))
@@ -739,7 +746,8 @@ pub fn tend(world: &World) -> Result<(), Failure> {
             } else if world.terminals.exited(id) {
                 gone.push((dispatch.id.clone(), "exited"));
             }
-        } else if !dispatch.is_active()
+        } else if world.settings.auto_release
+            && !dispatch.is_active()
             && !worker.keep_open
             && worker.release_at.is_some_and(|at| at <= seconds())
             && world.terminals.state(id).as_deref() == Some("done")

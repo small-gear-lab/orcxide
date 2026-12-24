@@ -221,12 +221,29 @@ fn look_as(plugin_theme: Option<&str>, cx: &mut gpui_kit::App) {
 }
 
 /// What the hooks of agents run, with the words after `hook`.
+/// The hook of Claude Code before it asks for permission: the coordinator of a worker may answer.
+fn approval() -> ExitCode {
+    let mut input = String::new();
+    if std::io::stdin()
+        .take(1 << 20)
+        .read_to_string(&mut input)
+        .is_ok()
+        && let Some(answer) = cli::hold_approval(&input)
+    {
+        println!("{answer}");
+    }
+    ExitCode::SUCCESS
+}
+
 fn hook(words: Vec<String>) -> ExitCode {
     if words.first().is_some_and(|word| word == "statusline") {
         return status_line(words.get(1).map(String::as_str));
     }
     if words.first().is_some_and(|word| word == "codex") {
         return codex_turn_ended(&words[1..]);
+    }
+    if words.len() == 1 && words[0] == "approval" {
+        return approval();
     }
     if let [from, agent, event] = words.as_slice()
         && from == "from"

@@ -2014,5 +2014,13 @@
   "Install orcxide skills": "orcxide のスキルをインストール",
   "These skills were changed by hand. Replacing them loses the changes.": "これらのスキルは手で変更されています。置き換えると変更は失われます。",
   "Replace the changed skills?": "変更されたスキルを置き換えますか？",
-  "The orcxide skills are installed.": "orcxide のスキルをインストールしました。"
+  "The orcxide skills are installed.": "orcxide のスキルをインストールしました。",
+  "Orchestration": "オーケストレーション",
+  "Worker nesting limit": "ワーカーのネスト上限",
+  "Set how many levels of workers can run. At 1, only the coordinator can start workers.": "ワーカーを何階層まで起動できるか設定します。1 の場合、ワーカーを起動できるのはコーディネーターだけです。",
+  "Auto-close finished workers": "完了したワーカーを自動的に閉じる",
+  "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "「開いたままにする」を選ばなければ、ワーカーの完了から 2 分後にそのターミナルを閉じます。作業中のワーカーは終わるまで閉じません。",
+  "Let coordinators approve worker permissions": "コーディネーターによるワーカーの権限の承認を許可",
+  "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "コーディネーターは理由を添えて要求を承認できます。自分で許可・拒否することもできます。最初の回答が優先されます。",
+  "levels": "階層"
 }

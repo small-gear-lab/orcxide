@@ -63,6 +63,7 @@ pub(super) enum Section {
     Terminal,
     Notifications,
     Voice,
+    Orchestration,
     Shortcuts,
     Plugins,
     /// "Stats & Usage".
@@ -76,12 +77,13 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 14] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
         Self::Notifications,
         Self::Voice,
+        Self::Orchestration,
         Self::Shortcuts,
         Self::Plugins,
         Self::Usage,
@@ -99,6 +101,7 @@ impl Section {
             Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
             Self::Voice => "Voice",
+            Self::Orchestration => "Orchestration",
             Self::Shortcuts => "Shortcuts",
             Self::Plugins => "Plugins",
             Self::Usage => "Stats & Usage",
@@ -131,6 +134,7 @@ impl Section {
             Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
             Self::Voice => IconName::Mic,
+            Self::Orchestration => IconName::Network,
             Self::Shortcuts => IconName::Keyboard,
             Self::Plugins => IconName::Puzzle,
             Self::Usage => IconName::ChartColumn,
@@ -244,6 +248,27 @@ const SETTINGS: &[Setting] = &[
         title: "Minimize to tray on close",
         said: "Close the window to keep orcxide running in the tray. On Linux without a detected tray, orcxide minimizes.",
         control: Control::Switch(|c| c.window.minimize_to_tray_on_close),
+    },
+    Setting {
+        key: "orchestration.max_depth",
+        section: Section::Orchestration,
+        title: "Worker nesting limit",
+        said: "Set how many levels of workers can run. At 1, only the coordinator can start workers.",
+        control: Control::Number(terminal::Number::WORKER_DEPTH),
+    },
+    Setting {
+        key: "orchestration.auto_release",
+        section: Section::Orchestration,
+        title: "Auto-close finished workers",
+        said: "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.",
+        control: Control::Switch(|c| c.orchestration.auto_release),
+    },
+    Setting {
+        key: "orchestration.coordinator_approvals",
+        section: Section::Orchestration,
+        title: "Let coordinators approve worker permissions",
+        said: "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.",
+        control: Control::Switch(|c| c.orchestration.coordinator_approvals),
     },
     Setting {
         key: "voice.enabled",
@@ -506,6 +531,7 @@ const VALUES: &[&str] = &[
     "browser.program",
     "browser.profile",
     "font.size",
+    "orchestration.max_depth",
     "font.line_height",
     "terminal.cursor_opacity",
     "terminal.scrollback_rows",

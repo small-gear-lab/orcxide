@@ -202,6 +202,7 @@ pub fn reset(world: &World, call: &Call) -> Result<Reply, Failure> {
             state.tasks.clear();
             state.dispatches.clear();
             state.gates.clear();
+            state.approvals.clear();
         }
         if scope != "tasks" {
             state.messages.clear();

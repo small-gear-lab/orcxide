@@ -2015,5 +2015,13 @@
   "Install orcxide skills": "Instalar as skills do orcxide",
   "These skills were changed by hand. Replacing them loses the changes.": "Estas skills foram alteradas à mão. Substituí-las perde as alterações.",
   "Replace the changed skills?": "Substituir as skills alteradas?",
-  "The orcxide skills are installed.": "As skills do orcxide estão instaladas."
+  "The orcxide skills are installed.": "As skills do orcxide estão instaladas.",
+  "Orchestration": "Orquestração",
+  "Worker nesting limit": "Limite de aninhamento de trabalhadores",
+  "Set how many levels of workers can run. At 1, only the coordinator can start workers.": "Define quantos níveis de trabalhadores podem ser executados. Com 1, só o coordenador pode iniciar trabalhadores.",
+  "Auto-close finished workers": "Fechar automaticamente trabalhadores concluídos",
+  "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "Fecha o terminal do trabalhador 2 minutos após terminar, a menos que você escolha mantê-lo aberto. Um trabalhador ainda ocupado fica até terminar.",
+  "Let coordinators approve worker permissions": "Permitir que coordenadores aprovem permissões de trabalhadores",
+  "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "Os coordenadores podem aprovar um pedido com um motivo. Você ainda pode permitir ou negar. Vale a primeira resposta.",
+  "levels": "níveis"
 }

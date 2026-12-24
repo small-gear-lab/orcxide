@@ -143,6 +143,29 @@ pub struct Message {
     pub woken: bool,
 }
 
+/// A permission prompt of a worker, that its coordinator was told of.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Approval {
+    pub id: String,
+    pub dispatch_id: String,
+    /// The tool that asked, and what for.
+    pub title: String,
+    pub detail: String,
+    /// `open` or `closed`.
+    pub state: String,
+    /// `allow` or `deny`, when the coordinator answered.
+    pub decision: Option<String>,
+    pub by: String,
+    pub reason: Option<String>,
+}
+
+impl Approval {
+    pub fn is_open(&self) -> bool {
+        self.state == "open"
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Gate {
@@ -175,6 +198,7 @@ pub struct State {
     pub dispatches: Vec<Dispatch>,
     pub messages: Vec<Message>,
     pub gates: Vec<Gate>,
+    pub approvals: Vec<Approval>,
     pub terminals: BTreeMap<String, Seen>,
     /// What a request of `--retry-request` answered: the command, the result and the text.
     pub receipts: BTreeMap<String, (String, Value, String)>,

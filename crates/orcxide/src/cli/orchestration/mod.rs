@@ -11,6 +11,7 @@ use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, text_or_file};
 use crate::automations::Store;
 use world::World;
 
+mod approvals;
 mod dispatch;
 mod mail;
 mod preamble;
@@ -32,6 +33,23 @@ macro_rules! real {
 
 /// How often the daemon looks for a recipient that has become idle.
 const WAKE_EVERY: Duration = Duration::from_secs(2);
+
+fn approve(world: &World, call: &Call) -> Result<Reply, Failure> {
+    approvals::answer(world, call, true)
+}
+
+fn deny(world: &World, call: &Call) -> Result<Reply, Failure> {
+    approvals::answer(world, call, false)
+}
+
+/// `orcxide hook approval`: what the permission hook of a worker answers, when its coordinator does.
+pub fn hold_approval(input: &str) -> Option<String> {
+    let world = World::of_user().ok()?;
+    approvals::hold(&world, input, approvals::HELD).unwrap_or_else(|failure| {
+        eprintln!("orcxide: {}", failure.message);
+        None
+    })
+}
 
 /// What a thread of the daemon does: tell idle agents of their mail, report the workers that stopped and release
 /// those that are done.
@@ -85,6 +103,8 @@ pub fn flag_help(flag: &str) -> Option<&'static str> {
         "effort" => "--effort <level>       Reasoning effort; needs --model",
         "worktree" => "--worktree <where>     current, a selector, new-child or new-top-level",
         "retry-of" => "--retry-of <id>        The failed Dispatch that is tried again",
+        "prompt" => "--prompt <id>          The approval id from the escalation",
+        "reason" => "--reason <text>        Why, which the worker is told",
         "dispatch" => "--dispatch <id>        The Dispatch",
         "body" => "--body <text>          Message body",
         "body-file" => "--body-file <path|->   Read the body from a file or stdin",
@@ -335,6 +355,28 @@ pub const SPECS: &[Spec] = &[
             "A worker attached with --terminal is fenced and its terminal stays open.",
         ],
         run: real!(workers::stop),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration approve",
+        summary: "Allow a worker's permission prompt with a reason, when the user lets coordinators approve",
+        usage: "orchestration approve --dispatch <dispatch_id> --prompt <approval_id> --reason <text> [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "dispatch prompt reason from retry-request",
+        notes: &[
+            "Refused unless the user turned on 'Let coordinators approve worker permissions' (orchestration.coordinator_approvals).",
+            "The user still has the dialog in the worker's terminal; the first answer wins.",
+            "Only the one prompt is allowed, never a standing rule.",
+        ],
+        run: real!(approve),
+        ..SPEC
+    },
+    Spec {
+        path: "orchestration deny",
+        summary: "Deny a worker's permission prompt with a reason; the worker carries on",
+        usage: "orchestration deny --dispatch <dispatch_id> --prompt <approval_id> --reason <text> [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "dispatch prompt reason from retry-request",
+        notes: &["The approval id is in the escalation that reported the prompt."],
+        run: real!(deny),
         ..SPEC
     },
     Spec {

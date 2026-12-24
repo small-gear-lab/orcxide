@@ -21,6 +21,7 @@ pub struct Config {
     pub agents: AgentsConfig,
     pub notifications: NotificationsConfig,
     pub window: WindowConfig,
+    pub orchestration: OrchestrationConfig,
     pub voice: VoiceConfig,
     pub artifacts: ArtifactsConfig,
     pub updates: UpdatesConfig,
@@ -104,6 +105,42 @@ pub struct ArtifactsConfig {
 pub struct WindowConfig {
     /// Closing the window keeps the program running in the tray.
     pub minimize_to_tray_on_close: bool,
+}
+
+/// Agents that hand work to other agents, as `orcxide orchestration` has them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OrchestrationConfig {
+    /// How deep workers can start workers; at 1 only the coordinator can.
+    pub max_depth: u32,
+    /// A finished worker is closed two minutes after it reports, unless it is kept open.
+    pub auto_release: bool,
+    /// Coordinators may answer the permission prompts of their workers with `approve`.
+    pub coordinator_approvals: bool,
+}
+
+/// The nesting depth when the file says none, or less than 1.
+pub const WORKER_DEPTH: u32 = 4;
+
+impl Default for OrchestrationConfig {
+    fn default() -> Self {
+        Self {
+            max_depth: WORKER_DEPTH,
+            auto_release: true,
+            coordinator_approvals: false,
+        }
+    }
+}
+
+impl OrchestrationConfig {
+    #[must_use]
+    pub const fn depth(self) -> u32 {
+        if self.max_depth == 0 {
+            WORKER_DEPTH
+        } else {
+            self.max_depth
+        }
+    }
 }
 
 /// The bots beside the projects.

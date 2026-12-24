@@ -38,6 +38,11 @@ impl Number {
         range: FONT_SIZES,
         suffix: "px",
     };
+    pub(super) const WORKER_DEPTH: Self = Self {
+        get: |c| f64::from(c.orchestration.depth()),
+        range: (1.0, 100.0),
+        suffix: "levels",
+    };
     pub(super) const OPACITY: Self = Self {
         get: |c| f64::from(c.terminal.cursor_opacity),
         range: (0.0, 1.0),

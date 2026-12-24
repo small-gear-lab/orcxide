@@ -1746,3 +1746,23 @@ linear-tickets, jira-tickets and `orcxide-cli`, rewritten to what orcxide has. W
   never written through.
 - There is no `skills update`: `install` brings an unchanged skill up to date. `--dry-run` prints no plan digest.
 - The window offers it with a button on the Skills page; nothing asks on its own.
+
+## Settings of orchestration and approvals by coordinators (#470)
+
+The settings are Orca's, with its defaults: `[orchestration] max_depth = 4`, `auto_release = true` and
+`coordinator_approvals = false`, also in the window under Orchestration. They are read by every command, so a change
+counts at once. A depth of 0 is the default.
+
+Orca holds the permission hook of Claude Code and answers through it, and so does orcxide: the hook of a supervised
+worker (`orcxide hook approval`, given with the settings of the run) mails the coordinator an `escalation` with the
+approval id and waits up to 2 minutes, while Claude Code shows its own dialog. `approve` and `deny` answer it. Where
+orcxide differs:
+
+- The window has no Allow/Deny card for it: a person answers in the worker's terminal. The command line is never a
+  person, so `approve` needs the setting.
+- Only Claude Code, and only workers that `worker-start` gave their own terminal or `--terminal` of one that orcxide
+  started. Questions (`AskUserQuestion`) and plans (`ExitPlanMode`) are left to a person.
+- That the dialog was answered is seen from the later hooks and the conversation, not from the screen.
+- A worker cannot answer its own prompt. orcxide cannot prove who runs a command, so an agent in another terminal that
+  passes `--from` of the coordinator is taken for it.
+- A depth or approval setting is the user's; nothing stops an agent from editing the configuration file.

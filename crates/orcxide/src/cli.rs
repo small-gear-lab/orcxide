@@ -20,7 +20,7 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
-pub use orchestration::{wake_idle, workers_of};
+pub use orchestration::{hold_approval, wake_idle, workers_of};
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

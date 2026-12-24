@@ -10,6 +10,7 @@ use serde_json::Value;
 use super::world::{Environment, Launching, Terminals, World};
 use super::*;
 use crate::cli::orca::test_call;
+use crate::config::OrchestrationConfig;
 
 /// The terminal, the added arguments and the prompt of a start.
 type Started = (u64, Vec<String>, String);
@@ -112,6 +113,7 @@ impl Orchestration {
                 status_file: Some(self.root.join(format!("status-{term}"))),
                 bot: None,
             },
+            settings: OrchestrationConfig::default(),
             pause: Duration::from_millis(1),
         }
     }
@@ -150,6 +152,8 @@ impl Orchestration {
             "reply" => mail::reply(&world, &call),
             "inbox" => mail::inbox(&world, &call),
             "ask" => mail::ask(&world, &call),
+            "approve" => approvals::answer(&world, &call, true),
+            "deny" => approvals::answer(&world, &call, false),
             "worker-start" => workers::start(&world, &call),
             "worker-show" => workers::show(&world, &call),
             "worker-read" => workers::read(&world, &call),
@@ -569,6 +573,138 @@ fn a_worker_that_stops_is_told_of_and_a_finished_one_goes_by_itself() {
         .expect("change");
     workers::tend(&world).expect("tend");
     assert_eq!(*o.stand.closed.lock().expect("closed"), [11]);
+}
+
+/// Run the permission hook of the worker in `term` while `meanwhile` answers it.
+fn prompted(o: &Orchestration, term: u64, meanwhile: impl FnOnce(&str)) -> Option<String> {
+    let input = r#"{"tool_name":"Bash","tool_input":{"command":"rm -r build"}}"#;
+    std::thread::scope(|scope| {
+        let held = scope.spawn(|| approvals::hold(&o.world(term), input, Duration::from_secs(20)));
+        let id = loop {
+            let state = o.world(1).read().expect("state");
+            if let Some(open) = state.approvals.iter().find(|a| a.is_open()) {
+                break open.id.clone();
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        };
+        meanwhile(&id);
+        held.join().expect("thread").expect("hold")
+    })
+}
+
+#[test]
+fn a_coordinator_denies_or_when_allowed_approves_a_prompt() {
+    let o = Orchestration::new("approvals");
+    let worker = o.ok(1, "worker-start", &["--spec", "x", "--agent", "claude"]);
+    let ctx = text(&worker["dispatchId"]);
+    let answer = prompted(&o, 10, |id| {
+        let words = ["--dispatch", &ctx, "--prompt", id, "--reason", "keep it"];
+        let refused = o.run(1, "approve", &words).expect_err("off");
+        assert_eq!(refused.code, "approval_requires_person");
+        let own = o.run(10, "deny", &words).expect_err("its own");
+        assert_eq!(own.code, "approval_refused");
+        let bare = o.run(1, "deny", &words[..4]).expect_err("reason");
+        assert_eq!(bare.code, "invalid_argument");
+        let mail = o.ok(1, "check", &[]);
+        let body = text(&mail["messages"][0]["body"]);
+        assert!(body.contains("rm -r build") && body.contains("orchestration deny --dispatch"));
+        assert!(!body.contains("orchestration approve"));
+        o.ok(1, "deny", &words);
+    })
+    .expect("answered");
+    assert!(
+        answer.contains(r#""behavior":"deny""#) && answer.contains("keep it"),
+        "{answer}"
+    );
+
+    let answer = prompted(&o, 10, |id| {
+        let words = [
+            "--dispatch",
+            ctx.as_str(),
+            "--prompt",
+            id,
+            "--reason",
+            "fine",
+        ];
+        let here = std::env::temp_dir();
+        let call = test_call("orchestration approve", &here, &words);
+        let mut on = o.world(1);
+        on.settings.coordinator_approvals = true;
+        let done = approvals::answer(&on, &call, true).expect("approve");
+        assert!(done.result["reasonMessageId"].is_string());
+        let again = approvals::answer(&on, &call, true).err().expect("closed");
+        assert_eq!(again.code, "approval_not_open");
+    })
+    .expect("answered");
+    assert!(answer.contains(r#""behavior":"allow""#), "{answer}");
+}
+
+#[test]
+fn a_prompt_answered_in_the_terminal_or_of_no_worker_says_nothing() {
+    let o = Orchestration::new("unanswered");
+    let input = r#"{"tool_name":"Bash","tool_input":{}}"#;
+    let hold = |term, input| approvals::hold(&o.world(term), input, Duration::ZERO).expect("hold");
+    // Not a worker: nothing is waited for.
+    assert!(hold(1, input).is_none());
+    o.ok(1, "worker-start", &["--spec", "x", "--agent", "claude"]);
+    let answer = prompted(&o, 10, |_| {
+        std::fs::write(o.root.join("status-10"), "working").expect("status");
+    });
+    assert!(answer.is_none());
+    let state = o.world(1).read().expect("state");
+    assert_eq!(state.approvals[0].by, "worker-terminal");
+    // Nobody answers in time.
+    assert!(hold(10, input).is_none());
+    assert_eq!(
+        o.world(1).read().expect("state").approvals[1].by,
+        "terminal-only"
+    );
+    let question = r#"{"tool_name":"AskUserQuestion","tool_input":{}}"#;
+    assert!(hold(10, question).is_none());
+    assert_eq!(o.world(1).read().expect("state").approvals.len(), 2);
+}
+
+#[test]
+fn the_settings_bound_the_depth_and_keep_finished_workers() {
+    let o = Orchestration::new("settings");
+    let worker = o.ok(1, "worker-start", &["--spec", "x", "--agent", "claude"]);
+    let here = std::env::temp_dir();
+    let words = ["--spec", "y", "--agent", "claude"];
+    let call = test_call("orchestration worker-start", &here, &words);
+    let mut shallow = o.world(10);
+    shallow.settings.max_depth = 1;
+    let refused = workers::start(&shallow, &call).err().expect("too deep");
+    assert_eq!(refused.code, "nested_worker_depth_exceeded");
+
+    report(
+        &o,
+        10,
+        &text(&worker["taskId"]),
+        &text(&worker["dispatchId"]),
+    );
+    o.stand
+        .states
+        .lock()
+        .expect("states")
+        .insert(10, "done".to_owned());
+    let mut keeping = o.world(1);
+    keeping.settings.auto_release = false;
+    keeping
+        .change(|state| {
+            for worker in state
+                .dispatches
+                .iter_mut()
+                .filter_map(|d| d.worker.as_mut())
+            {
+                worker.release_at = worker.release_at.map(|_| 0);
+            }
+            Ok(())
+        })
+        .expect("change");
+    workers::tend(&keeping).expect("tend");
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
+    workers::tend(&o.world(1)).expect("tend");
+    assert_eq!(*o.stand.closed.lock().expect("closed"), [10]);
 }
 
 #[test]

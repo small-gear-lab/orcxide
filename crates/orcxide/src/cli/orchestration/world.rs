@@ -14,6 +14,7 @@ use super::state::{Dispatch, Message, Seen, State};
 use super::{Call, Failure, Reply};
 use crate::automations::Store;
 use crate::backend::Backend;
+use crate::config::{Config, OrchestrationConfig};
 use crate::status::{FILE_VARIABLE, Status};
 
 pub const FILE: &str = "orchestration-state.json";
@@ -138,6 +139,7 @@ pub struct World {
     pub store: Store,
     pub terminals: Box<dyn Terminals>,
     pub environment: Environment,
+    pub settings: OrchestrationConfig,
     /// How often a wait looks again.
     pub pause: Duration,
 }
@@ -153,6 +155,7 @@ impl World {
                 status_file: value(FILE_VARIABLE).map(PathBuf::from),
                 bot: value(crate::launch::BOT_VARIABLE),
             },
+            settings: Config::load().map_or_default(|c| c.orchestration),
             pause: Duration::from_millis(200),
         })
     }

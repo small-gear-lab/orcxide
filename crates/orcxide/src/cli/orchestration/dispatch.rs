@@ -12,9 +12,6 @@ use super::state::{Dispatch, State, generated_id, now};
 use super::world::World;
 use super::{Call, Failure, Reply, runs, tasks};
 
-/// How deep workers may start workers, unless set.
-pub const MAX_DEPTH: u32 = 4;
-
 /// Give a ready task to the terminal `to`, on behalf of `from`.
 pub fn create_dispatch(
     state: &mut State,
@@ -22,6 +19,7 @@ pub fn create_dispatch(
     to: &str,
     from: Option<&str>,
     daemon: &str,
+    max_depth: u32,
 ) -> Result<Dispatch, Failure> {
     let task = state.task(task_id).ok_or_else(|| tasks::no_task(task_id))?;
     if task.status != "ready" {
@@ -48,15 +46,16 @@ pub fn create_dispatch(
         .filter(|d| d.is_active())
         .map_or(0, |d| d.depth)
         + 1;
-    if depth > MAX_DEPTH {
+    if depth > max_depth {
         return Err(Failure::new(
             "nested_worker_depth_exceeded",
             format!(
-                "Workers can nest at most {MAX_DEPTH} levels deep, so this worker can't start another \
+                "Workers can nest at most {max_depth} level(s) deep, so this worker can't start another \
                  (depth {depth}). Finish this task here."
             ),
         )
-        .next("Finish the task in this terminal instead of starting another worker."));
+        .next("Finish the task in this terminal instead of starting another worker.")
+        .next("To allow deeper nesting, ask the user to raise the worker nesting limit in the settings of orcxide."));
     }
     let failures = state
         .dispatches
@@ -125,6 +124,7 @@ pub fn dispatch(world: &World, call: &Call) -> Result<Reply, Failure> {
             text,
         });
     }
+    let depth = world.settings.depth();
     let mut typed = None;
     let reply = world.mutate(call, "dispatch", |state| {
         if let Some(run) = call.optional("run")
@@ -134,7 +134,7 @@ pub fn dispatch(world: &World, call: &Call) -> Result<Reply, Failure> {
                 "Task {task} is not in run {run}"
             )));
         }
-        let dispatch = create_dispatch(state, task, to, from.as_deref(), &daemon)?;
+        let dispatch = create_dispatch(state, task, to, from.as_deref(), &daemon, depth)?;
         if let Some(bot) = &world.environment.bot {
             for made in state.dispatches.iter_mut().filter(|d| d.id == dispatch.id) {
                 made.bot = Some(bot.clone());

@@ -2015,5 +2015,13 @@
   "Install orcxide skills": "安裝 orcxide 技能",
   "These skills were changed by hand. Replacing them loses the changes.": "這些技能已被手動修改。取代後修改內容將遺失。",
   "Replace the changed skills?": "取代已修改的技能？",
-  "The orcxide skills are installed.": "orcxide 技能已安裝。"
+  "The orcxide skills are installed.": "orcxide 技能已安裝。",
+  "Orchestration": "編排",
+  "Worker nesting limit": "工作者巢狀層數上限",
+  "Set how many levels of workers can run. At 1, only the coordinator can start workers.": "設定工作者可執行的層數。設為 1 時，只有協調者可以啟動工作者。",
+  "Auto-close finished workers": "自動關閉已完成的工作者",
+  "Close the worker’s terminal 2 minutes after it finishes unless you choose Keep open. A worker still at work is left until it is done.": "工作者完成任務 2 分鐘後關閉其終端機，除非你選擇「保持開啟」。仍在工作的工作者會等其完成。",
+  "Let coordinators approve worker permissions": "允許協調者核准工作者權限",
+  "Coordinators can approve a request with a reason. You can still allow or deny it. The first answer counts.": "協調者可以核准請求並說明原因。你仍可允許或拒絕，以最先給出的回答為準。",
+  "levels": "層"
 }
