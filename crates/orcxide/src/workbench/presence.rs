@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use gpui_kit::App;
+use gpui_kit::{App, Context, Window};
 use orcxide_core::{AGENTS, agent_of};
 use orcxide_terminal::SpawnOptions;
 
@@ -12,6 +12,7 @@ use super::{Pane, Tab, Workbench};
 use crate::layout::Id;
 use crate::saved::SavedTab;
 use crate::status::{AGENT_VARIABLE, FILE_VARIABLE, Status, refused};
+use crate::title_status::{Titled, titled};
 
 /// The name of an agent of the catalog.
 pub(super) fn name_of(id: &str) -> &'static str {
@@ -88,6 +89,44 @@ pub(super) fn settle(pane: &mut Pane, launched: Option<&str>, seen: bool) {
 }
 
 impl Workbench {
+    /// Take what the title of a pane says of an agent that has no hooks.
+    pub(super) fn read_title(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.panes.get(&id) else {
+            return;
+        };
+        let launched = || {
+            let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+            let tab = tabs
+                .filter(|tab| tab.status_file == pane.status_file)
+                .find(|tab| tab.layout.panes().contains(&id))?;
+            tab.agent.as_deref()?.split(':').next()
+        };
+        let Some(agent) = pane.recognised.or_else(launched) else {
+            return;
+        };
+        if crate::agent_hooks::speaks(agent) {
+            return;
+        }
+        let Some(file) = &pane.status_file else {
+            return;
+        };
+        let title = pane.view.read(cx).title();
+        let Some(state) = titled(title, &[agent, name_of(agent)]) else {
+            return;
+        };
+        let told = fs::read_to_string(file).unwrap_or_default();
+        let new = match state {
+            Titled::Working => "working",
+            Titled::Waiting => "waiting",
+            // Rest is news only after work.
+            Titled::Idle if matches!(told.trim(), "working" | "waiting") => "done",
+            Titled::Idle => return,
+        };
+        if told.trim() != new && !told.starts_with("exited") && fs::write(file, new).is_ok() {
+            self.read_statuses(window, cx);
+        }
+    }
+
     /// Give a new terminal a file to report in, so that an agent typed into it can. Gives the file.
     pub(super) fn report_from(&mut self, options: &mut SpawnOptions) -> Option<std::path::PathBuf> {
         let named = options

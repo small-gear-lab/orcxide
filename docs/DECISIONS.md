@@ -536,3 +536,7 @@ read from `/proc`, and recognised by its command line, as Orca does: by the name
 the foreground. The daemon passes the variables on; one from before this leaves them out, and nothing is heard from
 its terminals until it is restarted. Terminals made with `orcxide terminal create` get no file.
 
+An agent for which Orca has no hooks (such as Aider, Goose or Crush) is heard through the title of its terminal, when
+it gives one a sign: a spinner or one of Gemini CLI's glyphs, or "action required", "working" or "ready" beside its
+name. Its turn is done when the title is at rest after that. An agent with hooks is never judged by its title.
+

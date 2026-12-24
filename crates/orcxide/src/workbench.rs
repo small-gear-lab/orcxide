@@ -1006,6 +1006,7 @@ impl Workbench {
             }
             PaneEvent::Close => self.request_close(vec![id], window, cx),
             PaneEvent::TitleChanged => {
+                self.read_title(id, window, cx);
                 self.name_window(window, cx);
                 cx.notify();
             }

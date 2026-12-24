@@ -23,6 +23,7 @@ mod requests;
 mod saved;
 mod status;
 mod terminal_view;
+mod title_status;
 mod vim;
 mod webhook;
 mod workbench;

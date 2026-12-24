@@ -439,6 +439,11 @@ fn settings_of(places: &Places, agent: &str) -> Option<(PathBuf, Events)> {
     Some((places.dir(variable, usual).join("settings.json"), events))
 }
 
+/// Whether an agent says what it does by itself, so that the title of its terminal is not asked.
+pub fn speaks(agent: &str) -> bool {
+    AGENTS_WITH_FILES.contains(&agent) || matches!(agent, "opencode" | "opencode2" | "mimo-code")
+}
+
 /// Put the hooks of `agent` into its configuration, or take them out when not `on`.
 pub fn apply(places: &Places, agent: &str, on: bool) -> Result<(), String> {
     let wanted = |events: Events, shape: Shape| {
