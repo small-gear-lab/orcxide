@@ -631,3 +631,21 @@ Each worktree row of a host opens a view in the middle of the window with its fi
 and nothing is staged or committed from it. A link, a file that is not text and one over 1 MiB are not shown. The lines
 of files git does not know yet are not counted in the list, as each would be another call to the host. Each file that
 is opened is one or more `ssh` calls; D15's mount stays what lets local tools work on the files.
+
+## Bots: what one is and what it is told (#167)
+
+A bot is a folder under the data directory, `orcxide/bots/<folder>`, with the names and contents of Orca's bot home:
+`SOUL.md`, `MEMORY.md`, `memory/`, `AGENTS.md` and `CLAUDE.md`. What Orca keeps in its own store is in `bot.toml` of
+the folder. The folder is named from the bot once and stays when the bot is renamed, names are unique in any case, and
+a bot without a name is "New bot". As in Orca, deleting a bot takes it off the list and keeps the folder; a new bot of
+the same name gets a folder of its own. Of the guides, only those orcxide wrote are written again.
+
+Orca gives a chat its preamble through the structured session of the agent. orcxide runs agents in terminals, so it
+writes the preamble to `.preamble.md` in the home at each start and points the agent at it: Claude Code with
+`--append-system-prompt-file`, Pi with `--append-system-prompt`, Codex with a `developer_instructions` that names the
+file (which takes the place of one in the user's settings), and any other agent with a first prompt that names it. The
+text is not put on the command line, which others on the machine can read. The preamble is Orca's without the rules
+about the `orca` command, its connectors, items and automations; at most 200 lines of `MEMORY.md` are loaded, as in
+Orca, and at most 64 KiB of either file.
+
+The command line keeps its names of letters, digits, `-` and `_`, and its `--cwd`, which Orca does not have.

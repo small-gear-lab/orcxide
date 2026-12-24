@@ -2,6 +2,7 @@
 
 mod agents;
 mod ask;
+mod bots;
 mod composer;
 mod config;
 mod details;
@@ -32,6 +33,10 @@ pub use agents::{AGENTS, Agent, Permissions, agent_of, find_command};
 pub use ask::{
     Answer, Question, Stroke, claude_strokes, codex_questions_in, codex_strokes, is_answered,
     questions_of,
+};
+pub use bots::{
+    BOT_NAME_MAX_LENGTH, Bot, BotError, BotSettings, Bots, UNNAMED_BOT_NAME, bot_first_prompt,
+    bot_folder_name, bot_instructions, bot_preamble, soul_description, starter_soul,
 };
 pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,

@@ -152,7 +152,7 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
     }
     let mut out = Vec::new();
     let words = [automation.agent.as_str(), "--", automation.prompt.as_str()];
-    agent::start_in(context, &automation.directory, &words, &mut out)?;
+    agent::start_in(context, &automation.directory, &words, |_| Ok(()), &mut out)?;
     let id = String::from_utf8_lossy(&out);
     id.trim()
         .parse()

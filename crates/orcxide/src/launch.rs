@@ -3,7 +3,10 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{AGENTS, Roots, add_prompt, find_command};
+use orcxide_core::{
+    AGENTS, Bot, BotError, Bots, Roots, add_prompt, bot_first_prompt, bot_instructions,
+    find_command, model_arguments, names_a_model,
+};
 use orcxide_terminal::SpawnOptions;
 
 use crate::config::{Account, AgentsConfig};
@@ -102,6 +105,36 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
         launches.insert(at + 1, launch);
     }
     launches.into_iter().chain(custom).collect()
+}
+
+/// The folder where the homes of the bots are: in the data directory of the user, apart for each profile.
+pub fn bots_of_user() -> Option<Bots> {
+    let variable = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    variable("XDG_DATA_HOME")
+        .or_else(|| variable("HOME").map(|home| home.join(".local/share")))
+        .map(|data| Bots::new(data.join("orcxide/bots")))
+}
+
+/// Give a launch in the home of `bot` what the bot is told in every chat, and to a new chat the model of the bot.
+pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Result<(), BotError> {
+    if !resumed
+        && let (Some(agent), Some(model)) = (launch.id, &bot.settings.model)
+        && !names_a_model(agent, &launch.arguments)
+    {
+        launch.arguments.extend(model_arguments(agent, model));
+    }
+    let file = bots.write_preamble(bot)?;
+    let (arguments, words) = bot_instructions(launch.id, &file);
+    launch.arguments.extend(arguments);
+    // A conversation that goes on has them already.
+    if let Some(words) = words.filter(|_| !resumed) {
+        launch.prompt = Some(bot_first_prompt(&words, launch.prompt.as_deref()));
+    }
+    Ok(())
 }
 
 /// The settings files that Claude Code reads for a run there, the nearest first.

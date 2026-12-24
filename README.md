@@ -284,9 +284,11 @@ running its formatter.
 
 ## Bots
 
-A bot is an agent with files of its own that stay: `orcxide bot create triage` makes `bot.toml` (which agent, and where
-it works), `SOUL.md` and `MEMORY.md` under `~/.local/share/orcxide/bots/triage`. Edit them with any editor.
-`orcxide bot start triage "Sort the new issues"` starts its agent, told to read both and to add to the memory.
+A bot is an agent with files of its own that stay: `orcxide bot create triage` makes a home for it under
+`~/.local/share/orcxide/bots/triage`, with `bot.toml` (which agent and model), `SOUL.md` (who it is) and `MEMORY.md`
+(what it remembers). Edit them with any editor. Every chat that starts in the home is told both;
+`orcxide bot start triage "Sort the new issues"` starts one. `orcxide bot remove triage` takes the bot off the list and
+leaves its folder.
 
 ## First start
 

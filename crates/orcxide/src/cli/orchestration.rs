@@ -179,12 +179,13 @@ fn dispatch(
     })?;
     let mut started = Vec::new();
     let words = [agent, "--", text.as_str()];
-    let result = agent::start_in(context, &directory, &words, &mut started).and_then(|()| {
-        String::from_utf8_lossy(&started)
-            .trim()
-            .parse::<u64>()
-            .map_err(|_| "the terminal has no number".to_owned())
-    });
+    let result =
+        agent::start_in(context, &directory, &words, |_| Ok(()), &mut started).and_then(|()| {
+            String::from_utf8_lossy(&started)
+                .trim()
+                .parse::<u64>()
+                .map_err(|_| "the terminal has no number".to_owned())
+        });
     change(store, |tasks| {
         let task = tasks.get(id)?;
         match &result {

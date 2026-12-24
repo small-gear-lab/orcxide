@@ -104,7 +104,7 @@ pub fn run(
                 .try_for_each(|(key, name)| writeln!(out, "{key}\t{name}"))
                 .map_err(|error| error.to_string())
         }
-        ["start", ref options @ ..] => start_in(context, here, options, out),
+        ["start", ref options @ ..] => start_in(context, here, options, |_| Ok(()), out),
         ["ps"] => ps(context, as_json, out),
         ["wait", id, ref options @ ..] => wait(context, id, options, out),
         ["send" | "read", ..] => terminal::run(&context.client, here, words, as_json, out),
@@ -135,6 +135,7 @@ pub(super) fn start_in(
     context: &Context,
     here: &Path,
     words: &[&str],
+    adjust: impl FnOnce(&mut Launch) -> Result<(), String>,
     out: &mut impl Write,
 ) -> Result<(), String> {
     let [name, options @ ..] = words else {
@@ -157,6 +158,7 @@ pub(super) fn start_in(
         .cloned()
         .ok_or_else(|| format!("{name:?} is not installed: see `orcxide agent list`"))?;
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
+    adjust(&mut launch)?;
 
     let records = context.records();
     fs::DirBuilder::new()
