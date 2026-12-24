@@ -850,6 +850,37 @@ impl Workbench {
             .into_any_element()
     }
 
+    /// Ctrl-F and Ctrl-H where there is no editor to take them: show the source and search it there.
+    fn find_in_source(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+        let held = stroke.modifiers;
+        if !held.control || held.shift || held.alt || held.platform {
+            return;
+        }
+        let replace = match stroke.key.as_str() {
+            "f" => false,
+            "h" => true,
+            _ => return,
+        };
+        let Some(file) = self.file_mut() else {
+            return;
+        };
+        let Content::Text { editor, .. } = &file.content else {
+            return;
+        };
+        // The text of a notebook is not for reading.
+        if file.look == Look::Source || Preview::of(&file.path) == Some(Preview::Notebook) {
+            return;
+        }
+        let editor = editor.clone();
+        file.look = Look::Source;
+        editor.update(cx, |editor, cx| {
+            editor.focus(window, cx);
+            editor.open_search(replace, cx);
+        });
+        cx.stop_propagation();
+        cx.notify();
+    }
+
     pub(super) fn file_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(file) = self.file() else {
             return div().into_any_element();
@@ -902,6 +933,9 @@ impl Workbench {
             .key_context(CONTEXT)
             .track_focus(&self.overlay_focus)
             .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                this.find_in_source(&event.keystroke, window, cx);
+            }))
             .size_full()
             .flex()
             .flex_col()

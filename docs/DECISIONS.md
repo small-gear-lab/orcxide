@@ -810,7 +810,7 @@ away, and a line that is asked for opens the source. A file that is read again s
 pictures that a Markdown file names are looked for beside it.
 
 Missing: Orca's rich editor (the rendered view here is only read), the setting for the view that Markdown opens in,
-search within the preview, and diagrams without mermaid-cli.
+search within the preview (Ctrl-F shows the source), and diagrams without mermaid-cli.
 
 ## Pictures and PDFs are zoomed (#352)
 
@@ -821,3 +821,13 @@ picture before it is drawn. The pages of a PDF are made at 144 dots per inch so 
 
 Missing: dragging a picture to move it, Copy Image, search and forms in a PDF, and pages after the twentieth. An SVG
 made much larger than itself is not redrawn, so its edges soften.
+
+## Search and replace in a file (#352)
+
+The editor of gpui-component finds and replaces: Ctrl-F and Ctrl-H, with match case, whole words, the matches counted,
+and replacing one or all. In a view other than the source the same keys show the source and search there. Its texts
+follow the chosen language. A replacement is only an edit, so saving it is refused like any other when the file
+changed on disk.
+
+Missing: Orca's regular expressions and search within a selection, search inside the rendered views, and the texts of
+the search fields in German and Turkish, which gpui-component does not have.

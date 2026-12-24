@@ -76,6 +76,23 @@ fn chosen() -> Language {
     Language::ALL[usize::from(at)]
 }
 
+impl Language {
+    /// What the component library calls this language. It has English for what it does not have.
+    const fn of_components(self) -> &'static str {
+        match self {
+            Self::Spanish => "es",
+            Self::French => "fr",
+            Self::Japanese => "ja",
+            Self::Korean => "ko",
+            Self::Portuguese => "pt-BR",
+            Self::Russian => "ru",
+            Self::Chinese => "zh-CN",
+            Self::TraditionalChinese => "zh-TW",
+            Self::System | Self::English | Self::German | Self::Turkish => "en",
+        }
+    }
+}
+
 /// The language of the system, as `LC_ALL`, `LC_MESSAGES` and `LANG` say it, in that order.
 fn of_system(variable: impl Fn(&str) -> Option<String>) -> Language {
     let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
@@ -98,6 +115,10 @@ pub fn set_language(language: Language) {
         Language::System => of_system(|name| std::env::var(name).ok()),
         chosen => chosen,
     };
+    // The texts of the components, such as those of search and replace in a file. In tests they stay English: the
+    // choice is one for the process.
+    #[cfg(not(test))]
+    gpui_kit::component::set_locale(language.of_components());
     let at = Language::ALL.iter().position(|&l| l == language);
     let at = u8::try_from(at.unwrap_or(1)).unwrap_or(1);
     #[cfg(not(test))]
@@ -331,6 +352,13 @@ mod tests {
         "Symbols Nerd Font",
         "Noto Color Emoji",
     ];
+
+    #[test]
+    fn the_components_are_told_the_language_by_their_names() {
+        assert_eq!(Language::Japanese.of_components(), "ja");
+        assert_eq!(Language::TraditionalChinese.of_components(), "zh-TW");
+        assert_eq!(Language::German.of_components(), "en");
+    }
 
     #[test]
     fn the_language_of_the_system_is_taken_from_the_locale() {

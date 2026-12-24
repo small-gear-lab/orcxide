@@ -4822,3 +4822,47 @@ fn a_file_with_another_view_opens_in_it_and_stays_where_it_was_put(cx: &mut Test
     assert!(source(&markdown, None));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_is_searched_in_a_file_is_replaced_and_not_over_what_changed_on_disk(
+    cx: &mut TestAppContext,
+) {
+    use gpui_kit::component::input::ReplaceAll;
+
+    let root = std::env::temp_dir().join(format!("orcxide-replace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let file = root.join("a.md");
+    std::fs::write(&file, "one two one\r\n").expect("written");
+    let read = || std::fs::read_to_string(&file).expect("read");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    // It opens in its preview; the search is in its source.
+    assert!(!cx.read_entity(&view, |workbench, _| workbench.shows_source()));
+    // With the search field focused: what is looked for, Tab, what replaces it, all of them, and save.
+    let replace_all = |what: &str, with: &str, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-h");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input(what);
+        cx.simulate_keystrokes("tab ctrl-a");
+        cx.simulate_input(with);
+        cx.dispatch_action(ReplaceAll);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape ctrl-s");
+        cx.run_until_parked();
+    };
+    replace_all("one", "six", cx);
+    assert!(cx.read_entity(&view, |workbench, _| workbench.shows_source()));
+    assert_eq!(read(), "six two six\r\n");
+
+    // Another one wrote it in the meantime: theirs stays, and what was replaced stays in the tab.
+    std::fs::write(&file, "one more\r\n").expect("written");
+    replace_all("two", "ten", cx);
+    assert_eq!(read(), "one more\r\n");
+    assert_eq!(file_tabs(&view, cx), ["a.md*+"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
