@@ -52,6 +52,15 @@ pub struct DiffLine {
     pub text: String,
 }
 
+/// The top of the checkout of `directory`.
+///
+/// # Errors
+///
+/// When `git` fails, or `directory` is in no checkout.
+pub fn top_of(directory: &Path) -> Result<PathBuf, Error> {
+    top(&Local, directory)
+}
+
 fn top(git: &dyn Git, directory: &Path) -> Result<PathBuf, Error> {
     let top = git.run(directory, &["rev-parse", "--show-toplevel"])?;
     Ok(PathBuf::from(top.trim_end_matches('\n')))

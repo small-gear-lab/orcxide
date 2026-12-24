@@ -1,5 +1,6 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
+mod conflict;
 mod discard;
 mod history;
 mod refresh;
@@ -21,8 +22,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    ChangedFile, DiffLine, LineKind, Scope, Source, changed_files, commit, fetch, pull, push,
-    source, stage, stage_all, switch, unstage,
+    ChangedFile, DiffLine, LineKind, Operation, Resolution, Scope, Source, changed_files, commit,
+    fetch, proceed, pull, push, resolve, source, stage, stage_all, switch, unstage,
 };
 
 use super::draft::Draft;
@@ -32,6 +33,8 @@ use super::{Overlay, Workbench};
 #[derive(Default)]
 pub(super) struct Review {
     pub(super) directory: PathBuf,
+    /// The top of the checkout, which the paths of the files start at.
+    top: PathBuf,
     pub(super) scope: Scope,
     pub(super) files: Vec<ChangedFile>,
     /// The path of the file whose diff is shown.
@@ -74,11 +77,22 @@ pub(super) enum Act {
     Stage(String),
     Unstage(String),
     StageAll,
-    Commit { amend: bool },
+    Commit {
+        amend: bool,
+    },
     Fetch,
     Push,
     Pull,
-    Switch { branch: String, new: bool },
+    Switch {
+        branch: String,
+        new: bool,
+    },
+    Resolve {
+        path: String,
+        resolution: Resolution,
+    },
+    /// Go on with what is paused.
+    Proceed(Operation),
 }
 
 struct Fields {
@@ -217,7 +231,12 @@ impl Workbench {
         let reading = cx.background_spawn({
             let directory = directory.clone();
             async move {
-                let files = changed_files(&directory, scope)?;
+                let source = source(&directory)?;
+                let top = orcxide_core::top_of(&directory)?;
+                let mut files = changed_files(&directory, scope)?;
+                if scope == Scope::Uncommitted {
+                    conflict::with_conflicts(&mut files, &source.conflicts);
+                }
                 let file = chosen
                     .and_then(|path| files.iter().find(|f| f.path == path))
                     .or_else(|| files.first());
@@ -232,7 +251,7 @@ impl Workbench {
                     orcxide_core::history(&directory)
                         .map_err(|error| SharedString::from(error.to_string()))
                 });
-                Ok::<_, orcxide_core::Error>((files, chosen, read, source(&directory)?, listed))
+                Ok::<_, orcxide_core::Error>((files, chosen, read, (source, top), listed))
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -248,8 +267,9 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok((files, chosen, read, source, listed)) => {
+                    Ok((files, chosen, read, (source, top), listed)) => {
                         this.diff.source = source;
+                        this.diff.top = top;
                         this.diff.files = files;
                         this.diff.chosen = chosen;
                         this.diff.unreadable = None;
@@ -284,6 +304,8 @@ impl Workbench {
                 Act::Push => push(&directory),
                 Act::Pull => pull(&directory),
                 Act::Switch { branch, new } => switch(&directory, &branch, new),
+                Act::Resolve { path, resolution } => resolve(&directory, &path, resolution),
+                Act::Proceed(operation) => proceed(&directory, operation),
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -435,18 +457,16 @@ impl Workbench {
             .child(Self::act_button("fetch", tr("Fetch"), Act::Fetch, cx))
             .child(Self::act_button("pull", tr("Pull"), Act::Pull, cx))
             .child(Self::act_button("push", tr("Push"), Act::Push, cx));
-        let conflicts = (!source.conflicts.is_empty())
-            .then(|| trf("In conflict: {}", &[&source.conflicts.join(", ")]));
-        [
-            branches.into_any_element(),
-            Textarea::new(&fields.message).into_any_element(),
-            primary.into_any_element(),
-            buttons.into_any_element(),
-            Input::new(&fields.branch).into_any_element(),
-        ]
-        .into_iter()
-        .chain(conflicts.map(|text| div().child(text).into_any_element()))
-        .collect()
+        self.conflict_rows(cx)
+            .into_iter()
+            .chain([
+                branches.into_any_element(),
+                Textarea::new(&fields.message).into_any_element(),
+                primary.into_any_element(),
+                buttons.into_any_element(),
+                Input::new(&fields.branch).into_any_element(),
+            ])
+            .collect()
     }
 
     pub(super) fn choose_file(&mut self, path: String, window: &Window, cx: &Context<Self>) {
@@ -526,6 +546,7 @@ impl Workbench {
                 && !self.diff.all
                 && self.diff.chosen.as_ref() == Some(&file.path);
             let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
+            let conflict = self.conflict_of(&file.path);
             div()
                 .id(("changed", index))
                 .flex()
@@ -538,23 +559,27 @@ impl Workbench {
                 .cursor_pointer()
                 .when(shown, |row| row.bg(cx.theme().sidebar_accent))
                 .hover(|row| row.bg(cx.theme().sidebar_accent))
-                .children((!matches!(self.diff.scope, Scope::Commit(_))).then(|| {
-                    if self.diff.source.staged.contains(&file.path) {
-                        Self::act_icon(
-                            ("unstage", index),
-                            IconName::Minus,
-                            Act::Unstage(file.path.clone()),
-                            cx,
-                        )
-                    } else {
-                        Self::act_icon(
-                            ("stage", index),
-                            IconName::Plus,
-                            Act::Stage(file.path.clone()),
-                            cx,
-                        )
-                    }
-                }))
+                .children(
+                    (!matches!(self.diff.scope, Scope::Commit(_)) && conflict.is_none()).then(
+                        || {
+                            if self.diff.source.staged.contains(&file.path) {
+                                Self::act_icon(
+                                    ("unstage", index),
+                                    IconName::Minus,
+                                    Act::Unstage(file.path.clone()),
+                                    cx,
+                                )
+                            } else {
+                                Self::act_icon(
+                                    ("stage", index),
+                                    IconName::Plus,
+                                    Act::Stage(file.path.clone()),
+                                    cx,
+                                )
+                            }
+                        },
+                    ),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -564,8 +589,10 @@ impl Workbench {
                         .whitespace_nowrap()
                         .overflow_hidden()
                         .child(name.to_owned())
-                        .child(div().text_xs().text_color(muted).child(folder.to_owned())),
+                        .child(div().text_xs().text_color(muted).child(folder.to_owned()))
+                        .children(conflict.map(|c| Self::conflict_label(c, cx))),
                 )
+                .children(conflict.map_or_default(|c| Self::resolution_buttons(index, c, cx)))
                 .children(self.discard_icon(index, &file.path, cx))
                 .child(div().text_xs().text_color(muted).child(counts))
                 .child(
@@ -575,7 +602,11 @@ impl Workbench {
                         .child(file.status.to_string()),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.show_file(path.clone(), window, cx);
+                    if this.conflict_of(&path).is_some() {
+                        this.open_conflict(path.clone(), window, cx);
+                    } else {
+                        this.show_file(path.clone(), window, cx);
+                    }
                 }))
         });
         div()
@@ -603,7 +634,7 @@ impl Workbench {
     /// The button that throws the changes of one file away; not for a conflict, which is to be solved.
     fn discard_icon(&self, index: usize, path: &str, cx: &Context<Self>) -> Option<AnyElement> {
         let offered = self.diff.scope == Scope::Uncommitted
-            && !self.diff.source.conflicts.iter().any(|c| c == path);
+            && !self.diff.source.conflicts.iter().any(|c| c.path == path);
         let path = path.to_owned();
         offered.then(|| {
             div()

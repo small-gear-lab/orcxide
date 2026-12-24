@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use crate::conflict::{Conflict, ConflictKind, Paused, paused};
 use crate::git::{self, Error};
 
 /// Where a workspace stands.
@@ -13,7 +14,9 @@ pub struct Source {
     pub apart: Option<(u32, u32)>,
     /// Paths with something staged.
     pub staged: Vec<String>,
-    pub conflicts: Vec<String>,
+    pub conflicts: Vec<Conflict>,
+    /// The merge, rebase, cherry-pick or revert that stopped.
+    pub paused: Option<Paused>,
     /// The local branches.
     pub branches: Vec<String>,
 }
@@ -49,7 +52,13 @@ fn read(status: &str) -> Source {
             }
             "u" => {
                 let path = rest.splitn(10, ' ').last().unwrap_or_default();
-                source.conflicts.push(path.to_owned());
+                if let Some(kind) = rest.get(..2).and_then(ConflictKind::of) {
+                    source.conflicts.push(Conflict {
+                        path: path.to_owned(),
+                        kind,
+                        there: true,
+                    });
+                }
             }
             _ => {}
         }
@@ -74,6 +83,14 @@ pub fn source(directory: &Path) -> Result<Source, Error> {
         ],
     )?;
     let mut source = read(&status);
+    if !source.conflicts.is_empty() {
+        let top = git::run(directory, &["rev-parse", "--show-toplevel"])?;
+        let top = Path::new(top.trim_end_matches('\n'));
+        for conflict in &mut source.conflicts {
+            conflict.there = top.join(&conflict.path).symlink_metadata().is_ok();
+        }
+    }
+    source.paused = paused(directory)?;
     let branches = git::run(directory, &["branch", "--format=%(refname:short)"])?;
     source.branches = branches
         .lines()
@@ -157,13 +174,43 @@ pub fn stage(directory: &Path, path: &str) -> Result<(), Error> {
     git::run(directory, &["add", "--all", "--", &literal(path)]).map(drop)
 }
 
-/// Stage every change of the checkout of `directory`, new files too.
+/// Stage every change of the checkout of `directory`, new files too, but not a conflict: that is solved one by one.
 ///
 /// # Errors
 ///
 /// When `git` fails.
 pub fn stage_all(directory: &Path) -> Result<(), Error> {
-    git::run(directory, &["add", "--all"]).map(drop)
+    if source(directory)?.conflicts.is_empty() {
+        return git::run(directory, &["add", "--all"]).map(drop);
+    }
+    // `git add` takes an unmerged file even when a pathspec leaves it out, so what is to be staged is named.
+    let status = git::run_lossy(
+        directory,
+        &[
+            "status",
+            "--porcelain=v2",
+            "-z",
+            "--no-renames",
+            "--untracked-files=all",
+        ],
+    )?;
+    let paths: Vec<String> = status
+        .split('\0')
+        .filter_map(|record| match record.split_once(' ')? {
+            // `XY ...`: something of it is not staged yet.
+            ("1", rest) if rest.get(1..2) != Some(".") => rest.splitn(8, ' ').last(),
+            ("?", path) => Some(path),
+            _ => None,
+        })
+        .map(literal)
+        .collect();
+    // So many at a time that the command line stays short enough.
+    for paths in paths.chunks(200) {
+        let mut arguments = vec!["add", "--all", "--"];
+        arguments.extend(paths.iter().map(String::as_str));
+        git::run(directory, &arguments)?;
+    }
+    Ok(())
 }
 
 /// # Errors
@@ -355,7 +402,8 @@ mod tests {
         let status = "# branch.head (detached)\0u UU N... 100644 100644 100644 100644 a b c x y\0";
         let found = read(status);
         assert_eq!(found.branch, None);
-        assert_eq!(found.conflicts, ["x y"]);
+        assert_eq!(found.conflicts[0].path, "x y");
+        assert_eq!(found.conflicts[0].kind, ConflictKind::BothModified);
         assert_eq!(found.staged, [] as [String; 0]);
     }
 }

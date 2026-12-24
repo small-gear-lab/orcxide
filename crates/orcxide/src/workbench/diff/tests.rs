@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
-use orcxide_core::Scope;
+use orcxide_core::{Operation, Resolution, Scope};
 use orcxide_terminal::SpawnOptions;
 
+use super::Act;
 use super::refresh::EVERY;
 use crate::backend::Backend;
 use crate::config::FontConfig;
@@ -175,5 +176,120 @@ fn a_commit_of_the_history_is_picked_and_left_when_it_is_gone(cx: &mut TestAppCo
     });
     cx.run_until_parked();
     assert_eq!(shown(cx), (Scope::Uncommitted, Vec::new()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A merge that stopped: `a` changed on both sides, and `gone`, deleted here, changed there.
+fn stopped_merge(root: &Path) {
+    repository(root);
+    std::fs::write(root.join("gone"), "base\n").expect("write");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "two"]);
+    git(root, &["switch", "-q", "-c", "other"]);
+    std::fs::write(root.join("a"), "theirs\n").expect("write");
+    std::fs::write(root.join("gone"), "theirs\n").expect("write");
+    git(root, &["commit", "-qam", "theirs"]);
+    git(root, &["switch", "-q", "main"]);
+    git(root, &["rm", "-q", "gone"]);
+    std::fs::write(root.join("a"), "ours\n").expect("write");
+    git(root, &["commit", "-qam", "ours"]);
+    let merged = Command::new("git")
+        .args(["merge", "other"])
+        .current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .output()
+        .expect("git");
+    assert!(!merged.status.success());
+}
+
+fn asked(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<String> {
+    cx.run_until_parked();
+    cx.read(|cx| view.read(cx).asked())
+}
+
+#[gpui_kit::test]
+fn a_merge_is_aborted_only_after_what_it_loses_was_named(cx: &mut TestAppContext) {
+    let root = scratch("abort");
+    stopped_merge(&root);
+    let (view, cx) = window(&root, cx);
+    let read = |name: &str| std::fs::read_to_string(root.join(name)).ok();
+    std::fs::write(root.join("a"), "by hand\n").expect("write");
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.ask_abort(window, cx));
+        });
+        asked(&view, cx).expect("asked")
+    };
+    let said = ask(cx);
+    for wanted in [
+        "Abort merge?",
+        "Uncommitted changes that will be lost: 2\na\ngone",
+        "This cannot be undone.",
+    ] {
+        assert!(said.contains(wanted), "{wanted:?} not in {said:?}");
+    }
+    // Return keeps the merge.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(read("a").as_deref(), Some("by hand\n"));
+    assert!(root.join(".git/MERGE_HEAD").exists());
+    ask(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(read("a").as_deref(), Some("ours\n"));
+    assert_eq!(read("gone"), None);
+    assert!(!root.join(".git/MERGE_HEAD").exists());
+    cx.read(|cx| {
+        let review = &view.read(cx).diff;
+        assert_eq!((review.files.len(), &review.source.paused), (0, &None));
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn conflicts_are_solved_and_the_merge_goes_on(cx: &mut TestAppContext) {
+    let root = scratch("solve");
+    stopped_merge(&root);
+    let (view, cx) = window(&root, cx);
+    let solve = |path: &str, resolution: Resolution, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let conflict = workbench.conflict_of(path).expect("in conflict").clone();
+                workbench.solve(&conflict, resolution, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    // Deleting a file that is there is asked about first.
+    solve("gone", Resolution::KeepDeletion, cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.contains("Files that will be deleted: 1\ngone"),
+        "{said:?}"
+    );
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(root.join("gone").exists());
+    solve("gone", Resolution::KeepDeletion, cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!root.join("gone").exists());
+
+    std::fs::write(root.join("a"), "both\n").expect("write");
+    solve("a", Resolution::MarkResolved, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            assert_eq!(workbench.diff.source.conflicts, []);
+            workbench.act(Act::Proceed(Operation::Merge), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(!root.join(".git/MERGE_HEAD").exists());
+    assert_eq!(
+        git(&root, &["log", "-1", "--format=%s"]),
+        "Merge branch 'other'"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

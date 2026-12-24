@@ -4,7 +4,7 @@
 
 //! Asking before uncommitted changes are thrown away, and doing it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::*;
 use orcxide_core::{Discard, discard, discard_plan};
@@ -66,14 +66,8 @@ impl Workbench {
         let mut lines = listed("Uncommitted changes that will be lost: {}", &plan.restored);
         let deleted: Vec<String> = plan.added.iter().chain(&plan.untracked).cloned().collect();
         lines.extend(listed("Files that will be deleted: {}", &deleted));
-        for file in self.unsaved_files(cx) {
-            if plan.paths().any(|path| plan.top.join(path) == file) {
-                lines.push(Line::Warning(trf(
-                    "Unsaved changes of {} will be lost",
-                    &[&file_name(&file)],
-                )));
-            }
-        }
+        let paths: Vec<PathBuf> = plan.paths().map(|path| plan.top.join(path)).collect();
+        lines.extend(self.unsaved_among(&paths, cx));
         if !plan.kept.is_empty() {
             lines.push(Line::Text(trf(
                 "Left as they are: {}",
@@ -101,30 +95,14 @@ impl Workbench {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.diff.problem = done.as_ref().err().map(|e| e.to_string().into());
                 if done.is_ok() {
-                    this.follow_discard(&plan, window, cx);
+                    let paths: Vec<PathBuf> =
+                        plan.paths().map(|path| plan.top.join(path)).collect();
+                    this.follow_changes(&paths, window, cx);
                 }
                 this.read_changes(window, cx);
                 cx.notify();
             });
         })
         .detach();
-    }
-
-    /// The editors show what is on disk now, and those whose file is gone are closed.
-    fn follow_discard(&mut self, plan: &Discard, window: &mut Window, cx: &mut Context<Self>) {
-        let discarded: Vec<_> = self
-            .files
-            .iter()
-            .filter(|file| plan.paths().any(|path| plan.top.join(path) == file.path))
-            .map(|file| (file.id, file.path.symlink_metadata().is_ok()))
-            .collect();
-        for (id, there) in discarded {
-            if there {
-                self.reload_file(id, window, cx);
-            } else {
-                self.drop_files(|file| file.id == id, cx);
-            }
-        }
-        self.focus_active(window, cx);
     }
 }
