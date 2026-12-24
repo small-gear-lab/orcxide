@@ -971,3 +971,16 @@ scroll and drag have not been tried on a real desktop.
 Missing: the accessibility tree (AT-SPI), and with it `get-app-state`, `wait`, `perform-secondary-action`,
 `set-value` and every `--element-index`; `paste-text`, `permissions`, `launch-app`, `--modifiers`, `--window-id` and
 screenshots of one window.
+
+## The usage limits are asked for as Orca asks (#372)
+
+Claude: the token in `.credentials.json` of the account's folder is sent to
+`https://api.anthropic.com/api/oauth/usage` and nowhere else, through the proxy of Claude's own settings if they name
+one. It is handed to `curl` on its input, as the tokens of the forges are, so no HTTP library is added and the token is
+in no list of processes. It is never renewed. Codex: `codex app-server` is asked for `account/rateLimits/read`, and
+only when the account has an `auth.json`; orcxide reads no token of Codex. `jiff`, already a dependency of the window,
+reads the dates.
+
+Missing: Orca's fallback to `/usage` in a terminal of Claude Code, the usage of Codex over HTTP when its app server
+fails, the reset grants of Claude and spending a reset of Codex, and the providers other than Claude and Codex
+(Gemini, Antigravity, OpenCode Go, Kimi, MiniMax, Grok, Cursor, Copilot, ZCode, Muse, DeepSeek, Mistral Vibe).

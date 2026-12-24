@@ -5354,6 +5354,7 @@ name = "orcxide-core"
 version = "0.1.0"
 dependencies = [
  "ignore",
+ "jiff 1.1.1",
  "rusqlite",
  "rustix",
  "serde",

@@ -23,6 +23,7 @@ pub mod operations;
 mod projects;
 mod prompt;
 mod rank;
+pub mod rate_limits;
 mod registry;
 mod repository;
 mod search;
