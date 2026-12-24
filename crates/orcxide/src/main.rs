@@ -15,6 +15,7 @@ mod config;
 mod daemon;
 mod design;
 mod github;
+mod groups;
 mod hook_events;
 mod i18n;
 mod launch;

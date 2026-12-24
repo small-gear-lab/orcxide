@@ -78,12 +78,28 @@ impl Node {
     ///
     /// Returns whether `target` is in the tree.
     pub fn split(&mut self, target: Id, direction: Direction, new: Id, split: Id) -> bool {
+        self.split_at(target, direction, new, split, false)
+    }
+
+    /// [`Self::split`], with `new` before `target` when `before` says so.
+    pub fn split_at(
+        &mut self,
+        target: Id,
+        direction: Direction,
+        new: Id,
+        split: Id,
+        before: bool,
+    ) -> bool {
         match self {
             Self::Pane(id) if *id == target => {
+                let mut children = vec![Self::Pane(target), Self::Pane(new)];
+                if before {
+                    children.reverse();
+                }
                 *self = Self::Split {
                     id: split,
                     direction,
-                    children: vec![Self::Pane(target), Self::Pane(new)],
+                    children,
                     sizes: Vec::new(),
                 };
                 true
@@ -98,15 +114,45 @@ impl Node {
                 if *along == direction
                     && let Some(at) = children.iter().position(|c| *c == Self::Pane(target))
                 {
-                    children.insert(at + 1, Self::Pane(new));
+                    children.insert(at + usize::from(!before), Self::Pane(new));
                     sizes.clear();
                     return true;
                 }
                 children
                     .iter_mut()
-                    .any(|child| child.split(target, direction, new, split))
+                    .any(|child| child.split_at(target, direction, new, split, before))
             }
         }
+    }
+
+    /// The pane that is next to `target` in the split that holds it, one place further `before` or after, along
+    /// `direction`.
+    pub fn neighbor(&self, target: Id, direction: Direction, before: bool) -> Option<Id> {
+        let Self::Split {
+            direction: along,
+            children,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        if let Some(at) = children.iter().position(|c| *c == Self::Pane(target)) {
+            let at = if before {
+                at.checked_sub(1)
+            } else {
+                Some(at + 1)
+            };
+            let next = at
+                .filter(|_| *along == direction)
+                .and_then(|at| children.get(at));
+            return match next {
+                Some(Self::Pane(id)) => Some(*id),
+                _ => None,
+            };
+        }
+        children
+            .iter()
+            .find_map(|child| child.neighbor(target, direction, before))
     }
 
     /// Keep the sizes the children of the split `split` were given. Whether it is in the tree.

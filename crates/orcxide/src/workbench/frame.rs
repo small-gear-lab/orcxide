@@ -18,6 +18,7 @@ use super::{
     Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
     ToggleSidebar, Workbench, palette,
 };
+use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id};
 
 /// A square button with an icon.
@@ -201,14 +202,23 @@ impl Workbench {
                     let page = card.bg(cx.theme().background).child(self.middle(shown, cx));
                     return body.child(self.settings_nav(cx)).child(page);
                 }
-                let panes = card
-                    .bg(rgb(self
-                        .terminal
-                        .palette(crate::terminal_view::scheme(cx))
-                        .background()
-                        .to_u32()))
-                    .child(self.tab_bar(cx))
-                    .child(div().flex_1().min_h_0().child(self.middle(shown, cx)));
+                let groups = &self.workspace().groups;
+                let panes = card.bg(rgb(self
+                    .terminal
+                    .palette(crate::terminal_view::scheme(cx))
+                    .background()
+                    .to_u32()));
+                let panes = if self.split_shown() {
+                    panes.child(
+                        div()
+                            .size_full()
+                            .child(self.group_tree(groups.layout(), cx)),
+                    )
+                } else {
+                    panes
+                        .children(groups.focused().map(|group| self.tab_bar(group, cx)))
+                        .child(div().flex_1().min_h_0().child(self.middle(shown, cx)))
+                };
                 body.children(self.sidebar(cx))
                     .child(panes)
                     .children(self.side_panel(cx))
@@ -314,7 +324,10 @@ impl Workbench {
             .child(Icon::new(IconName::SquareTerminal).size_3())
             .child(div().flex_1().min_w_0().truncate().child(title))
             .children(
-                self.tab()
+                self.workspace()
+                    .tabs
+                    .iter()
+                    .find(|tab| tab.layout.panes().contains(&pane))
                     .filter(|tab| Self::can_chat(tab))
                     .filter(|tab| tab.layout.panes().first() == Some(&pane))
                     .map(|_| {
@@ -354,14 +367,16 @@ impl Workbench {
             )
     }
 
-    /// The tab at `index`, with its menu; `current` is the one that is shown.
+    /// The tab at `index`, with its menu, at the place `place` of a group.
     fn tab_pill(
         &self,
         index: usize,
         tab: &Tab,
-        current: Option<usize>,
+        (group, place): (&Group, usize),
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
+        let shown = group.shown == Some(Item::Terminal(tab.id));
+        let group = group.id;
         let title = self.tab_title(tab, index, cx);
         let status = tab.status;
         let unread = tab.unread;
@@ -369,7 +384,7 @@ impl Workbench {
         let id = tab.id;
         let renaming = self.renaming.as_ref().filter(|r| r.tab == id);
         let dragged = Dragged {
-            tab: id,
+            item: Item::Terminal(id),
             title: title.clone().into(),
         };
         let workbench = cx.weak_entity();
@@ -377,10 +392,7 @@ impl Workbench {
             .id(("tab", tab.id))
             .max_w_64()
             .overflow_hidden()
-            .when(current == Some(index), |this| this.bg(cx.theme().muted))
-            .when(current != Some(index), |this| {
-                this.text_color(cx.theme().muted_foreground)
-            })
+            .map(|pill| self.pill_look(pill, shown, group, cx))
             // While its title is typed, a tab is a field and nothing else.
             .when(renaming.is_none(), |pill| {
                 pill.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
@@ -393,8 +405,8 @@ impl Workbench {
                 .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
             })
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
-            .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
-                this.move_tab(dragged.tab, index, cx);
+            .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
+                this.move_item(dragged.item, group, place, window, cx);
             }))
             .child(status.map_or_else(
                 || Icon::new(IconName::SquareTerminal).size_3p5().flex_none(),
@@ -430,7 +442,23 @@ impl Workbench {
                         this.request_close(close.clone(), window, cx);
                     })),
             )
-            .context_menu(move |menu, _, cx| Self::tab_menu(&workbench, id, menu, cx))
+            .context_menu(move |menu, window, cx| Self::tab_menu(&workbench, id, menu, window, cx))
+    }
+
+    /// How a tab looks that is shown by its group or not. With several groups, a line marks the one with the focus.
+    pub(super) fn pill_look(
+        &self,
+        pill: Stateful<Div>,
+        shown: bool,
+        group: Id,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let marked = shown && self.split_shown() && self.workspace().groups.focused_id() == group;
+        pill.when(shown, |this| this.bg(cx.theme().muted))
+            .when(!shown, |this| this.text_color(cx.theme().muted_foreground))
+            .when(marked, |this| {
+                this.border_b_2().border_color(cx.theme().primary)
+            })
     }
 
     /// The button for a new tab, with the terminal and the agents that it can be.
@@ -490,46 +518,12 @@ impl Workbench {
             )
     }
 
-    /// The tabs as pills, with the button for a new one.
-    pub(super) fn tab_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let terminals = self.workspace().tabs.len();
-        let file = (self.overlay == Some(Overlay::File))
-            .then(|| {
-                self.files_here()
-                    .position(|f| Some(f.id) == self.shown_file)
-            })
-            .flatten();
-        let current = file.is_none().then_some(self.workspace().current);
-        // A tab that is new or newly chosen is scrolled into view.
-        let (at, current_tab) = file.map_or_else(
-            || {
-                let at = self.workspace().current;
-                (at, self.workspace().tabs.get(at).map(|tab| tab.id))
-            },
-            |file| (terminals + file, self.shown_file),
-        );
-        if self.revealed_tab.replace(current_tab) != current_tab {
-            self.tab_scroll.scroll_to_item(at);
-        }
-        let files = self.files_here().map(|file| self.file_pill(file, cx));
-        let tabs = self
-            .workspace()
-            .tabs
-            .iter()
-            .enumerate()
-            .map(|(index, tab)| self.tab_pill(index, tab, current, cx));
-        let asleep = self
-            .workspace()
-            .asleep
-            .iter()
-            .enumerate()
-            .map(|(index, asleep)| {
-                pill()
-                    .id(("asleep", index))
-                    .opacity(0.4)
-                    .child(format!("zz {}", asleep.name))
-                    .on_click(cx.listener(move |this, _, window, cx| this.wake(index, window, cx)))
-            });
+    /// The tabs of a group as pills, with the button for a new one.
+    pub(super) fn tab_bar(&self, group: &Group, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let id = group.id;
+        // What is of the whole workspace stands in the first group only.
+        let first =
+            !self.split_shown() || self.workspace().groups.layout().panes().first() == Some(&id);
         div()
             .h_9()
             .flex_none()
@@ -540,37 +534,79 @@ impl Workbench {
             .text_sm()
             .border_b_1()
             .border_color(cx.theme().border)
-            .children(self.bot_banner(cx))
-            .child(
-                div()
-                    .id("tab-strip")
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .gap_1p5()
-                    // The wheel moves along the tabs that do not fit.
-                    .overflow_x_scroll()
-                    .track_scroll(&self.tab_scroll)
-                    .children(tabs)
-                    .children(files)
-                    .children(asleep),
-            )
+            .children(self.bot_banner(cx).filter(|_| first))
+            .child(self.strip(group, first, cx))
             .child(Self::new_tab_menu(cx))
             .child(Self::quick_button(cx))
             // What is let go past the last tab goes to the end.
-            .child(div().id("tab-rest").flex_1().h_full().on_drop(cx.listener(
-                |this, dragged: &Dragged, _, cx| {
-                    this.move_tab(dragged.tab, usize::MAX, cx);
-                },
-            )))
             .child(
+                div()
+                    .id("tab-rest")
+                    .debug_selector(move || format!("tab-rest-{id}"))
+                    .flex_1()
+                    .h_full()
+                    .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
+                        this.move_item(dragged.item, id, usize::MAX, window, cx);
+                    })),
+            )
+            .children(self.split_shown().then(|| Self::group_menu(id, cx)))
+            .children(self.has_side_button(id).then(|| {
                 button("toggle-side", IconName::PanelRight).on_click(cx.listener(
                     |this, _, window, cx| {
                         let side = this.side.unwrap_or(Side::Files);
                         this.toggle_side(side, window, cx);
                     },
-                )),
-            )
+                ))
+            }))
+    }
+
+    /// The pills of a group, scrolled to the one that is new or newly chosen.
+    fn strip(&self, group: &Group, first: bool, cx: &Context<Self>) -> Stateful<Div> {
+        if group.revealed.replace(group.shown) != group.shown
+            && let Some(at) = group.items.iter().position(|&i| Some(i) == group.shown)
+        {
+            group.scroll.scroll_to_item(at);
+        }
+        let tabs = &self.workspace().tabs;
+        let pills = group
+            .items
+            .iter()
+            .enumerate()
+            .filter_map(|(place, &item)| match item {
+                Item::Terminal(id) => {
+                    let (index, tab) = tabs.iter().enumerate().find(|(_, tab)| tab.id == id)?;
+                    let pill = self.tab_pill(index, tab, (group, place), cx);
+                    Some(pill.into_any_element())
+                }
+                Item::File(id) => {
+                    let file = self.files_here().find(|file| file.id == id)?;
+                    Some(self.file_pill(file, (group, place), cx).into_any_element())
+                }
+            });
+        let asleep = self
+            .workspace()
+            .asleep
+            .iter()
+            .enumerate()
+            .filter(|_| first)
+            .map(|(index, asleep)| {
+                pill()
+                    .id(("asleep", index))
+                    .opacity(0.4)
+                    .child(format!("zz {}", asleep.name))
+                    .on_click(cx.listener(move |this, _, window, cx| this.wake(index, window, cx)))
+            });
+        div()
+            .id("tab-strip")
+            .min_w_0()
+            .flex()
+            .items_center()
+            .gap_1p5()
+            // The wheel moves along the tabs that do not fit.
+            .overflow_x_scroll()
+            .track_scroll(&group.scroll)
+            .children(pills)
+            .children(asleep)
     }
 }
 

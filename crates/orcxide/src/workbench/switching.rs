@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{CONTEXT as WINDOW, Overlay, Workbench, around};
-use crate::layout::Id;
+use crate::groups::Item;
 
 /// The context of the window while the recent tabs are listed.
 pub(super) const CONTEXT: &str = "RecentTabs";
@@ -61,7 +61,7 @@ pub(super) struct SelectWorkspace(pub(super) usize);
 
 /// The recent tabs while Ctrl is held, and which of them is taken when it is let go.
 struct Switcher {
-    tabs: Vec<Id>,
+    tabs: Vec<Item>,
     at: usize,
 }
 
@@ -70,27 +70,22 @@ pub(super) struct Switching {
     /// The workspaces that were shown, in order, for going back and forward; and where in them.
     pub(super) history: (Vec<PathBuf>, usize),
     /// The tabs that were shown, the last first.
-    recent: RefCell<Vec<Id>>,
+    recent: RefCell<Vec<Item>>,
     switcher: Option<Switcher>,
 }
 
 impl Workbench {
-    /// The tabs of the workspace in the order of the tab bar: the terminals, then the files.
-    fn tab_ids(&self) -> Vec<Id> {
-        let terminals = self.workspace().tabs.iter().map(|tab| tab.id);
-        terminals
-            .chain(self.files_here().map(|file| file.id))
-            .collect()
+    /// The tabs of the focused group, in the order of its strip.
+    pub(super) fn strip_items(&self) -> Vec<Item> {
+        let group = self.workspace().groups.focused();
+        group.map_or_default(|group| group.items.clone())
     }
 
     /// The tab that is in front, or was before a view took its place.
-    fn front_tab(&self) -> Option<Id> {
-        let file = (self.overlay == Some(Overlay::File))
-            .then(|| self.files_here().find(|f| Some(f.id) == self.shown_file))
-            .flatten();
-        file.map(|file| file.id)
-            .or_else(|| self.tab().map(|tab| tab.id))
-            .or_else(|| self.shown_here())
+    fn front_tab(&self) -> Option<Item> {
+        self.front_item()
+            .or_else(|| self.tab().map(|tab| Item::Terminal(tab.id)))
+            .or_else(|| self.shown_here().map(Item::File))
     }
 
     /// Keep the order in which the tabs were shown.
@@ -104,46 +99,55 @@ impl Workbench {
         };
         let mut recent = self.switching.recent.borrow_mut();
         if recent.first() != Some(&shown) {
-            recent.retain(|&id| id != shown);
+            recent.retain(|&item| item != shown);
             recent.insert(0, shown);
         }
     }
 
-    fn go_to_tab(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(index) = self.workspace().tabs.iter().position(|tab| tab.id == id) {
-            self.show_tab(index, window, cx);
-        } else if self.files_here().any(|file| file.id == id) {
-            self.follow_file(id, true, window, cx);
-            self.show_file_tab(id, window, cx);
+    pub(super) fn go_to_item(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
+        match item {
+            Item::Terminal(id) => {
+                let tabs = &self.workspace().tabs;
+                if let Some(index) = tabs.iter().position(|tab| tab.id == id) {
+                    self.show_tab(index, window, cx);
+                }
+            }
+            Item::File(id) => {
+                if self.files_here().any(|file| file.id == id) {
+                    self.follow_file(id, true, window, cx);
+                    self.show_file_tab(id, window, cx);
+                }
+            }
         }
     }
 
     /// The next or the previous of `tabs` from the one in front.
     fn step_among(
         &mut self,
-        tabs: &[Id],
+        tabs: &[Item],
         step: isize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let at = self
             .front_tab()
-            .and_then(|front| tabs.iter().position(|&id| id == front));
+            .and_then(|front| tabs.iter().position(|&item| item == front));
         let to = match at {
             Some(_) if tabs.len() < 2 => return,
             Some(at) => tabs.get(around(at, step, tabs.len())),
             None if step < 0 => tabs.last(),
             None => tabs.first(),
         };
-        if let Some(&id) = to {
-            self.go_to_tab(id, window, cx);
+        if let Some(&item) = to {
+            self.go_to_item(item, window, cx);
         }
     }
 
     /// Among the files while one is in front, and among the terminals otherwise.
     fn step_same_type(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let files: Vec<Id> = self.files_here().map(|file| file.id).collect();
-        if self.front_tab().is_some_and(|id| files.contains(&id)) {
+        if matches!(self.front_tab(), Some(Item::File(_))) {
+            let mut files = self.strip_items();
+            files.retain(|item| matches!(item, Item::File(_)));
             self.step_among(&files, step, window, cx);
         } else {
             self.step_terminal(step, window, cx);
@@ -151,7 +155,8 @@ impl Workbench {
     }
 
     fn step_terminal(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let terminals: Vec<Id> = self.workspace().tabs.iter().map(|tab| tab.id).collect();
+        let mut terminals = self.strip_items();
+        terminals.retain(|item| matches!(item, Item::Terminal(_)));
         self.step_among(&terminals, step, window, cx);
     }
 
@@ -161,14 +166,14 @@ impl Workbench {
         if let Some(switcher) = &mut self.switching.switcher {
             switcher.at = around(switcher.at, step, switcher.tabs.len());
         } else {
-            let here = self.tab_ids();
+            let here = self.strip_items();
             let front = self.front_tab();
-            let mut tabs: Vec<Id> = front.into_iter().collect();
+            let mut tabs: Vec<Item> = front.into_iter().collect();
             let recent = self.switching.recent.borrow().clone();
             let others = recent.iter().chain(&here);
-            for &id in others {
-                if here.contains(&id) && !tabs.contains(&id) {
-                    tabs.push(id);
+            for &item in others {
+                if here.contains(&item) && !tabs.contains(&item) {
+                    tabs.push(item);
                 }
             }
             if tabs.len() < 2 {
@@ -186,9 +191,9 @@ impl Workbench {
 
     fn choose_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(switcher) = self.switching.switcher.take()
-            && let Some(&id) = switcher.tabs.get(switcher.at)
+            && let Some(&item) = switcher.tabs.get(switcher.at)
         {
-            self.go_to_tab(id, window, cx);
+            self.go_to_item(item, window, cx);
             cx.notify();
         }
     }
@@ -244,8 +249,8 @@ impl Workbench {
             this.step_terminal(-1, window, cx);
         }))
         .on_action(cx.listener(|this, action: &SelectTab, window, cx| {
-            if let Some(&id) = this.tab_ids().get(action.0) {
-                this.go_to_tab(id, window, cx);
+            if let Some(&item) = this.strip_items().get(action.0) {
+                this.go_to_item(item, window, cx);
             }
         }))
         .on_action(cx.listener(|this, action: &SelectWorkspace, window, cx| {
@@ -284,12 +289,16 @@ impl Workbench {
     pub(super) fn switcher(&self, cx: &Context<Self>) -> Option<Div> {
         let switcher = self.switching.switcher.as_ref()?;
         let tabs = &self.workspace().tabs;
-        let rows = switcher.tabs.iter().enumerate().filter_map(|(at, &id)| {
-            let name = if let Some(index) = tabs.iter().position(|tab| tab.id == id) {
-                self.tab_title(&tabs[index], index, cx)
-            } else {
-                let file = self.files_here().find(|file| file.id == id)?;
-                file.path.file_name()?.to_string_lossy().into_owned()
+        let rows = switcher.tabs.iter().enumerate().filter_map(|(at, &item)| {
+            let name = match item {
+                Item::Terminal(id) => {
+                    let index = tabs.iter().position(|tab| tab.id == id)?;
+                    self.tab_title(&tabs[index], index, cx)
+                }
+                Item::File(id) => {
+                    let file = self.files_here().find(|file| file.id == id)?;
+                    file.path.file_name()?.to_string_lossy().into_owned()
+                }
             };
             Some(
                 div()

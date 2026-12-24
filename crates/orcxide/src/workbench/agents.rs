@@ -266,7 +266,7 @@ impl Workbench {
         let mut stopped = Vec::new();
         for (at, workspace) in self.workspaces.iter().enumerate() {
             for (index, tab) in workspace.tabs.iter().enumerate() {
-                let visible = at == self.active && index == workspace.current;
+                let visible = self.on_screen(at, index);
                 let idle = tab.idle_since.is_some_and(|since| since.elapsed() >= after);
                 // Only a tab that is the agent and nothing else.
                 if visible || !idle || tab.layout.panes().len() != 1 {

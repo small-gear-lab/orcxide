@@ -31,6 +31,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{Editor, EditorState, Position, Undo, default_context_menu};
 use gpui_kit::component::text::TextView;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
@@ -1060,9 +1061,19 @@ impl Workbench {
     }
 
     pub(super) fn file_view(&self, cx: &Context<Self>) -> AnyElement {
-        let Some(file) = self.file() else {
-            return div().into_any_element();
-        };
+        self.file().map_or_else(
+            || div().into_any_element(),
+            |file| self.file_view_of(file, true, cx),
+        )
+    }
+
+    /// A file in its group: the keys of files go to the one of the focused group.
+    pub(super) fn file_view_of(
+        &self,
+        file: &FileView,
+        focused: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let id = file.id;
         let text = matches!(file.content, Content::Text { .. });
         let preview = file.preview_view();
@@ -1118,8 +1129,9 @@ impl Workbench {
             .children(file.said.clone());
         div()
             .id("file")
-            .key_context(CONTEXT)
-            .track_focus(&self.overlay_focus)
+            .when(focused, |view| {
+                view.key_context(CONTEXT).track_focus(&self.overlay_focus)
+            })
             .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
             .on_action(cx.listener(Self::toggle_word_wrap))
             .on_action(cx.listener(|this, _: &AddSelectionToChat, window, cx| {

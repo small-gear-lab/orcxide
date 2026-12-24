@@ -208,7 +208,7 @@ impl Workbench {
 
     /// The program in the pane `pane` rang the bell of its terminal.
     pub(super) fn rung(&mut self, pane: Id, window: &Window, cx: &mut Context<Self>) {
-        let (active, looking) = (self.active, window.is_window_active());
+        let looking = window.is_window_active();
         let found = self.workspaces.iter().enumerate().find_map(|(at, w)| {
             let index = w
                 .tabs
@@ -219,7 +219,7 @@ impl Workbench {
         let Some((at, index)) = found else {
             return;
         };
-        let seen = looking && at == active && index == self.workspaces[at].current;
+        let seen = looking && self.on_screen(at, index);
         let workspace = self.workspaces[at].path.clone();
         let tab = &mut self.workspaces[at].tabs[index];
         let lately = tab.called.is_some_and(|at| at.elapsed() < COOLDOWN);

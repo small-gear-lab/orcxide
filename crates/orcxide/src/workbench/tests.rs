@@ -3529,10 +3529,16 @@ fn tab_middle(
     cx: &VisualTestContext,
 ) -> gpui_kit::Point<gpui_kit::Pixels> {
     cx.read_entity(view, |workbench, _| {
-        workbench.tab_scroll.bounds_for_item(index)
+        strip_scroll(workbench).bounds_for_item(index)
     })
     .expect("the tab was drawn")
     .center()
+}
+
+/// How far the strip of the focused group is scrolled.
+fn strip_scroll(workbench: &Workbench) -> gpui_kit::ScrollHandle {
+    let group = workbench.workspace().groups.focused();
+    group.expect("a group").scroll.clone()
 }
 
 /// Right-click a tab and choose the entry `entry` of its menu, counted from 1.
@@ -3636,7 +3642,7 @@ fn the_row_of_tabs_scrolls_to_the_one_that_is_shown(cx: &mut TestAppContext) {
     let seen = |index: usize, cx: &mut VisualTestContext| {
         cx.run_until_parked();
         cx.read_entity(&view, |workbench, _| {
-            let scroll = &workbench.tab_scroll;
+            let scroll = &strip_scroll(workbench);
             let tab = scroll.bounds_for_item(index).expect("drawn");
             let left = tab.left() + scroll.offset().x;
             let right = tab.right() + scroll.offset().x;
@@ -7827,3 +7833,6 @@ fn a_file_is_shared_only_after_a_yes_and_can_be_taken_back(cx: &mut TestAppConte
     assert_eq!(sent(), 3);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[path = "tab_groups/tests.rs"]
+mod tab_groups;

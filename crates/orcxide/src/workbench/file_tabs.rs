@@ -10,6 +10,7 @@
 //! The files that are open: which tab each has, and what closing one asks.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
@@ -21,9 +22,14 @@ use super::confirm::{Choice, Confirmation, Line};
 use super::file_view::{FileView, Outside};
 use super::frame::pill;
 use super::removal::file_name;
+use super::tabs::Dragged;
 use super::{Overlay, Workbench};
+use crate::groups::{Group, Item};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
+
+/// What is done after tabs of files were closed.
+pub(super) type Then = Rc<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
 
 impl Workbench {
     /// The tabs of files of the workspace that is shown, in order.
@@ -75,16 +81,23 @@ impl Workbench {
         let mut read = self.load(path.to_owned(), window, cx);
         read.preview = preview;
         let id = read.id;
-        // What was typed in a preview keeps it.
+        // What was typed in a preview keeps it. Each group has its own preview.
+        self.sync_groups();
+        let group = self.workspace().groups.focused();
+        let beside = group.map_or_default(|group| group.items.clone());
         let replaced = preview
             .then(|| {
-                self.files
-                    .iter()
-                    .position(|file| file.preview && file.workspace == here && !file.unsaved(cx))
+                self.files.iter().position(|file| {
+                    file.preview && beside.contains(&Item::File(file.id)) && !file.unsaved(cx)
+                })
             })
             .flatten();
         match replaced {
-            Some(at) => self.files[at] = read,
+            Some(at) => {
+                let old = Item::File(self.files[at].id);
+                self.files[at] = read;
+                self.workspace_mut().groups.replace(old, Item::File(id));
+            }
             None => self.files.push(read),
         }
         self.show_file_tab(id, window, cx);
@@ -131,6 +144,8 @@ impl Workbench {
                 self.overlay = None;
             }
         }
+        // Before anything else is chosen: the neighbor in the group takes the place of a tab that went.
+        self.sync_groups();
         cx.notify();
     }
 
@@ -158,7 +173,18 @@ impl Workbench {
     /// about. Cancelling one leaves it and those after it.
     pub(super) fn close_files(
         &mut self,
+        ids: Vec<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_files_then(ids, Rc::new(Self::leave_empty), window, cx);
+    }
+
+    /// [`Self::close_files`], with what is done once none of them is left.
+    pub(super) fn close_files_then(
+        &mut self,
         mut ids: Vec<Id>,
+        then: Then,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -171,13 +197,19 @@ impl Workbench {
         self.drop_files(|file| clean.contains(&file.id), cx);
         ids.retain(|id| self.files.iter().any(|file| file.id == *id));
         if ids.is_empty() {
-            self.leave_empty(window, cx);
+            then(self, window, cx);
         } else {
-            self.ask_close_file(ids, window, cx);
+            self.ask_close_file(ids, then, window, cx);
         }
     }
 
-    fn ask_close_file(&mut self, ids: Vec<Id>, window: &mut Window, cx: &mut Context<Self>) {
+    fn ask_close_file(
+        &mut self,
+        ids: Vec<Id>,
+        then: Then,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(file) = self.files.iter().find(|file| file.id == ids[0]) else {
             return;
         };
@@ -191,16 +223,16 @@ impl Workbench {
             &[&file_name(&path)],
         );
         let discard = Choice::new("discard", "Don't Save", true, {
-            let ids = ids.clone();
+            let (ids, then) = (ids.clone(), then.clone());
             move |this, window, cx| {
                 this.drop_files(|file| file.id == id, cx);
-                this.close_files(ids[1..].to_vec(), window, cx);
+                this.close_files_then(ids[1..].to_vec(), then.clone(), window, cx);
             }
         });
         let save = Choice::new("save", "Save", false, move |this, window, cx| {
             if this.write_file(id, cx) {
                 this.drop_files(|file| file.id == id, cx);
-                this.close_files(ids[1..].to_vec(), window, cx);
+                this.close_files_then(ids[1..].to_vec(), then.clone(), window, cx);
             } else {
                 // Why it could not be saved is said beside the file.
                 this.show_file_tab(id, window, cx);
@@ -229,17 +261,33 @@ impl Workbench {
         }
     }
 
+    /// The files of the group that has the file `id`, that one among them.
+    fn files_beside(&self, id: Id) -> Vec<Id> {
+        let groups = &self.workspace().groups;
+        let group = groups
+            .of(Item::File(id))
+            .and_then(|group| groups.get(group));
+        let items = group.map_or_default(|group| group.items.as_slice());
+        items
+            .iter()
+            .filter_map(|&item| match item {
+                Item::File(file) => Some(file),
+                Item::Terminal(_) => None,
+            })
+            .collect()
+    }
+
     fn file_menu(workbench: &WeakEntity<Self>, id: Id, menu: PopupMenu, cx: &App) -> PopupMenu {
         let Some(this) = workbench.upgrade() else {
             return menu;
         };
-        let alone = this.read(cx).files_here().count() < 2;
+        let alone = this.read(cx).files_beside(id).len() < 2;
         let item = |label: &'static str, which: fn(Id, Id) -> bool| {
             let workbench = workbench.clone();
             PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
                 // The window is gone with its last tab.
                 let _ = workbench.update(cx, |this, cx| {
-                    let ids = this.files_here().map(|file| file.id);
+                    let ids = this.files_beside(id).into_iter();
                     let ids = ids.filter(|&other| which(id, other)).collect();
                     this.close_files(ids, window, cx);
                 });
@@ -254,10 +302,12 @@ impl Workbench {
     pub(super) fn file_pill(
         &self,
         file: &FileView,
+        (group, place): (&Group, usize),
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let id = file.id;
-        let current = self.overlay == Some(Overlay::File) && self.shown_file == Some(id);
+        let shown = group.shown == Some(Item::File(id));
+        let group = group.id;
         let unsaved = file.unsaved(cx);
         let deleted = file.outside == Outside::Deleted;
         let mut title = self.file_title(file);
@@ -265,15 +315,16 @@ impl Workbench {
             title.push_str(" •");
         }
         let workbench = cx.weak_entity();
+        let dragged = Dragged {
+            item: Item::File(id),
+            title: title.clone().into(),
+        };
         pill()
             .id(("file-tab", id))
             .max_w_64()
             .overflow_hidden()
             .cursor_pointer()
-            .when(current, |this| this.bg(cx.theme().muted))
-            .when(!current, |this| {
-                this.text_color(cx.theme().muted_foreground)
-            })
+            .map(|pill| self.pill_look(pill, shown, group, cx))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if event.click_count() == 2
                     && let Some(file) = this.files.iter_mut().find(|file| file.id == id)
@@ -282,6 +333,11 @@ impl Workbench {
                 }
                 this.follow_file(id, true, window, cx);
                 this.show_file_tab(id, window, cx);
+            }))
+            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
+                this.move_item(dragged.item, group, place, window, cx);
             }))
             .child(Icon::new(IconName::File).size_3p5().flex_none())
             .child(
@@ -302,6 +358,9 @@ impl Workbench {
                         this.close_files(vec![id], window, cx);
                     })),
             )
-            .context_menu(move |menu, _, cx| Self::file_menu(&workbench, id, menu, cx))
+            .context_menu(move |menu, window, cx| {
+                let menu = Self::file_menu(&workbench, id, menu, cx);
+                Self::split_entries(&workbench, Item::File(id), menu.separator(), window, cx)
+            })
     }
 }

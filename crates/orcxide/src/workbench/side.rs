@@ -39,7 +39,9 @@ impl Workbench {
             self.refresh_side(window, cx);
         }
         // What was in the middle makes room for the terminals; the chat stays, to have files dropped onto it.
-        if self.overlay != Some(Overlay::Chat) {
+        // Beside other groups, what is in front is in nobody's way.
+        let beside = self.workspace().groups.is_split() && !self.covers();
+        if self.overlay != Some(Overlay::Chat) && !beside {
             self.overlay = None;
         }
         self.focus_active(window, cx);

@@ -17,6 +17,7 @@ use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
 use super::{Overlay, Workbench};
+use crate::groups::Item;
 use crate::i18n::tr;
 use crate::layout::Id;
 
@@ -26,7 +27,8 @@ const KEPT: usize = 10;
 /// A tab that the user closed.
 pub(super) struct Closed {
     workspace: Option<PathBuf>,
-    /// Where it was among the tabs.
+    /// The group it was in, and its place in the strip.
+    group: Id,
     index: usize,
     custom_title: Option<String>,
     /// Where its shell was.
@@ -45,7 +47,7 @@ pub(super) struct Rename {
 /// A tab that is dragged, drawn under the pointer.
 #[derive(Clone)]
 pub(super) struct Dragged {
-    pub(super) tab: Id,
+    pub(super) item: Item,
     pub(super) title: SharedString,
 }
 
@@ -68,13 +70,14 @@ impl Workbench {
         workbench: &WeakEntity<Self>,
         id: Id,
         menu: PopupMenu,
-        cx: &App,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let Some(this) = workbench.upgrade() else {
             return menu;
         };
         let this = this.read(cx);
-        let alone = this.workspace().tabs.len() < 2;
+        let alone = this.tabs_beside(id).len() < 2;
         let none_closed = this.closed_to_reopen().is_none();
         let tab = this.workspace().tabs.iter().find(|tab| tab.id == id);
         let chats = tab.is_some_and(Self::can_chat);
@@ -88,7 +91,8 @@ impl Workbench {
                 let _ = workbench.update(cx, |this, cx| run(this, id, window, cx));
             })
         };
-        menu.item(item("Close", Self::close_tab))
+        let menu = menu
+            .item(item("Close", Self::close_tab))
             .item(item("Close Others", Self::close_other_tabs).disabled(alone))
             .separator()
             .when(chats, |menu| {
@@ -105,7 +109,8 @@ impl Workbench {
                     this.reopen_closed_tab(window, cx);
                 })
                 .disabled(none_closed),
-            )
+            );
+        Self::split_entries(workbench, Item::Terminal(id), menu.separator(), window, cx)
     }
 
     /// Show the agent of the tab `id` as a chat, or as its terminal again.
@@ -129,35 +134,39 @@ impl Workbench {
         }
     }
 
-    /// Close every other tab of the workspace, asking first about what runs in them.
+    /// The terminal tabs of the group that has the tab `id`, that one among them.
+    fn tabs_beside(&self, id: Id) -> Vec<Id> {
+        let groups = &self.workspace().groups;
+        let group = groups
+            .of(Item::Terminal(id))
+            .and_then(|group| groups.get(group));
+        let Some(group) = group else {
+            return vec![id];
+        };
+        group
+            .items
+            .iter()
+            .filter_map(|&item| match item {
+                Item::Terminal(tab) => Some(tab),
+                Item::File(_) => None,
+            })
+            .collect()
+    }
+
+    /// Close every other tab of the group, asking first about what runs in them.
     fn close_other_tabs(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let beside = self.tabs_beside(id);
         let tabs = &self.workspace().tabs;
         let Some(kept) = tabs.iter().position(|tab| tab.id == id) else {
             return;
         };
         let panes = tabs
             .iter()
-            .filter(|tab| tab.id != id)
+            .filter(|tab| tab.id != id && beside.contains(&tab.id))
             .flat_map(|tab| tab.layout.panes())
             .collect();
         self.show_tab(kept, window, cx);
         self.request_close(panes, window, cx);
-    }
-
-    /// Put the tab `id` at the place `to`, which moves the ones between.
-    pub(super) fn move_tab(&mut self, id: Id, to: usize, cx: &mut Context<Self>) {
-        let workspace = self.workspace_mut();
-        let Some(from) = workspace.tabs.iter().position(|tab| tab.id == id) else {
-            return;
-        };
-        let shown = workspace.tabs.get(workspace.current).map(|tab| tab.id);
-        let tab = workspace.tabs.remove(from);
-        workspace.tabs.insert(to.min(workspace.tabs.len()), tab);
-        if let Some(at) = workspace.tabs.iter().position(|tab| Some(tab.id) == shown) {
-            workspace.current = at;
-        }
-        self.remember();
-        cx.notify();
     }
 
     /// Take the title of the tab `id` into a field, to be changed.
@@ -224,9 +233,15 @@ impl Workbench {
                 if !tab.layout.panes().iter().all(|pane| panes.contains(pane)) {
                     continue;
                 }
+                let item = Item::Terminal(tab.id);
+                let groups = &workspace.groups;
+                let group = groups.of(item).and_then(|id| groups.get(id));
                 noted.push(Closed {
                     workspace: workspace.path.clone(),
-                    index,
+                    group: group.map_or(0, |group| group.id),
+                    index: group
+                        .and_then(|group| group.items.iter().position(|&i| i == item))
+                        .unwrap_or(index),
                     custom_title: tab.custom_title.clone(),
                     directory: self
                         .panes
@@ -293,7 +308,14 @@ impl Workbench {
             tab.custom_title = closed.custom_title;
             tab.id
         }) {
-            self.move_tab(id, closed.index, cx);
+            let groups = &self.workspace().groups;
+            // Its group may be gone: then it stays in the focused one.
+            let group = if groups.get(closed.group).is_some() {
+                closed.group
+            } else {
+                groups.focused_id()
+            };
+            self.move_item(Item::Terminal(id), group, closed.index, window, cx);
         }
     }
 }

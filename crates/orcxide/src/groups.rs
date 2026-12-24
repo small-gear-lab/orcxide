@@ -1,0 +1,357 @@
+// The tab groups of a workspace (what a group shows, what takes the place of a tab that goes, and which move into a
+// new split changes nothing) follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/shared/workspace-layout/tab-groups/tab-types.ts
+//   src/shared/workspace-layout/tab-groups/pane-column-split-drop-no-op.ts
+//   src/renderer/src/store/slices/tabs/tabs-drop-actions.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The groups of tabs that stand side by side: which tabs each has, which it shows, and how they share the space.
+//! A workspace has at least one group, which may be empty when it is the only one.
+
+use std::cell::Cell;
+
+use gpui_kit::ScrollHandle;
+
+use crate::layout::{Direction, Id, Node};
+
+/// What a tab shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Item {
+    /// A tab of terminals, by its number.
+    Terminal(Id),
+    /// The tab of a file, by its number.
+    File(Id),
+}
+
+/// Where a new group goes, seen from the one it is made beside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Right,
+    Left,
+    Down,
+    Up,
+}
+
+impl Side {
+    const fn direction(self) -> Direction {
+        match self {
+            Self::Right | Self::Left => Direction::Right,
+            Self::Down | Self::Up => Direction::Down,
+        }
+    }
+
+    const fn before(self) -> bool {
+        matches!(self, Self::Left | Self::Up)
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Group {
+    pub id: Id,
+    /// The tabs in the order of the strip.
+    pub items: Vec<Item>,
+    pub shown: Option<Item>,
+    /// The terminal that is shown is shown as a chat.
+    pub chat: bool,
+    /// How far the strip is scrolled, and the tab that was last brought into view.
+    pub scroll: ScrollHandle,
+    pub revealed: Cell<Option<Item>>,
+}
+
+impl Group {
+    fn empty(id: Id) -> Self {
+        Self {
+            id,
+            ..Self::default()
+        }
+    }
+
+    /// Take a tab out. The one after it is shown in its place, or else the one before.
+    fn take(&mut self, item: Item) -> bool {
+        let Some(at) = self.items.iter().position(|&i| i == item) else {
+            return false;
+        };
+        self.items.remove(at);
+        if self.shown == Some(item) {
+            self.shown = self.items.get(at).or_else(|| self.items.last()).copied();
+            self.chat = false;
+        }
+        true
+    }
+}
+
+#[derive(Debug)]
+pub struct Groups {
+    /// A tree whose panes are the groups.
+    layout: Node,
+    list: Vec<Group>,
+    focused: Id,
+    /// The last number that was given to a group or a split.
+    last: Id,
+}
+
+impl Default for Groups {
+    fn default() -> Self {
+        Self {
+            layout: Node::Pane(0),
+            list: vec![Group::empty(0)],
+            focused: 0,
+            last: 0,
+        }
+    }
+}
+
+impl Groups {
+    pub const fn layout(&self) -> &Node {
+        &self.layout
+    }
+
+    pub const fn focused_id(&self) -> Id {
+        self.focused
+    }
+
+    pub const fn is_split(&self) -> bool {
+        self.list.len() > 1
+    }
+
+    pub fn get(&self, id: Id) -> Option<&Group> {
+        self.list.iter().find(|group| group.id == id)
+    }
+
+    fn get_mut(&mut self, id: Id) -> Option<&mut Group> {
+        self.list.iter_mut().find(|group| group.id == id)
+    }
+
+    pub fn focused(&self) -> Option<&Group> {
+        self.get(self.focused)
+    }
+
+    /// Every group, in reading order.
+    pub fn iter(&self) -> impl Iterator<Item = &Group> {
+        self.layout
+            .panes()
+            .into_iter()
+            .filter_map(|id| self.get(id))
+    }
+
+    /// The group that has the tab.
+    pub fn of(&self, item: Item) -> Option<Id> {
+        let holds = |group: &&Group| group.items.contains(&item);
+        self.list.iter().find(holds).map(|group| group.id)
+    }
+
+    pub fn focus(&mut self, id: Id) {
+        if self.get(id).is_some() {
+            self.focused = id;
+        }
+    }
+
+    /// Give the focused group the tab, when no group has it.
+    pub fn add(&mut self, item: Item) {
+        if self.of(item).is_none()
+            && let Some(group) = self.get_mut(self.focused)
+        {
+            group.items.push(item);
+        }
+    }
+
+    /// Show the tab, in the group that has it, which gets the focus; a new one goes to the focused group.
+    pub fn show(&mut self, item: Item, chat: bool) {
+        self.add(item);
+        if let Some(id) = self.of(item) {
+            self.focused = id;
+            if let Some(group) = self.get_mut(id) {
+                group.shown = Some(item);
+                group.chat = chat;
+            }
+        }
+    }
+
+    /// Drop the tabs that `keep` does not name, and the groups that are left without any.
+    ///
+    /// When the tab that the focused group showed went, gives what is to be shown in its place.
+    pub fn retain(&mut self, keep: impl Fn(Item) -> bool) -> Option<Item> {
+        let shown = self.focused().and_then(|group| group.shown);
+        for group in &mut self.list {
+            let gone: Vec<Item> = group.items.iter().copied().filter(|&i| !keep(i)).collect();
+            for item in gone {
+                group.take(item);
+            }
+        }
+        self.collapse();
+        let went = shown.is_some_and(|item| !keep(item));
+        self.focused()
+            .and_then(|group| group.shown)
+            .filter(|_| went)
+    }
+
+    /// Take the empty groups away. The last one stays.
+    fn collapse(&mut self) {
+        let empty: Vec<Id> = self
+            .list
+            .iter()
+            .filter(|group| group.items.is_empty())
+            .map(|group| group.id)
+            .collect();
+        for id in empty {
+            if self.list.len() < 2 {
+                return;
+            }
+            let order = self.layout.panes();
+            let at = order.iter().position(|&pane| pane == id).unwrap_or(0);
+            let Some(layout) = self.layout.clone().without(id) else {
+                return;
+            };
+            self.layout = layout;
+            self.list.retain(|group| group.id != id);
+            if self.focused == id {
+                let order = self.layout.panes();
+                self.focused = order[at.saturating_sub(1).min(order.len() - 1)];
+            }
+        }
+    }
+
+    /// Put `new` where the tab `old` is.
+    pub fn replace(&mut self, old: Item, new: Item) {
+        for group in &mut self.list {
+            if let Some(at) = group.items.iter().position(|&i| i == old) {
+                group.items[at] = new;
+                if group.shown == Some(old) {
+                    group.shown = Some(new);
+                }
+            }
+        }
+    }
+
+    /// Put the tab at this place of the strip of a group, which gets the focus and shows it.
+    pub fn place(&mut self, item: Item, to: Id, at: usize) {
+        if self.get(to).is_none() {
+            return;
+        }
+        let from = self.of(item);
+        for group in &mut self.list {
+            // Within its own strip a tab only changes its place: what is shown stays.
+            if Some(group.id) == from && group.id == to {
+                group.items.retain(|&i| i != item);
+            } else {
+                group.take(item);
+            }
+        }
+        if let Some(group) = self.get_mut(to) {
+            group.items.insert(at.min(group.items.len()), item);
+            if from != Some(to) {
+                group.shown = Some(item);
+                group.chat = false;
+                self.focused = to;
+            }
+        }
+        self.collapse();
+    }
+
+    /// Whether moving the tab into a new group beside `target` changes anything.
+    pub fn can_split(&self, item: Item, target: Id, side: Side) -> bool {
+        let (Some(from), Some(_)) = (self.of(item), self.get(target)) else {
+            return false;
+        };
+        let alone = self.get(from).is_some_and(|group| group.items.len() == 1);
+        let beside = self
+            .layout
+            .neighbor(target, side.direction(), side.before());
+        !(alone && (from == target || beside == Some(from)))
+    }
+
+    /// Move the tab into a new group beside `target`, which gets the focus.
+    pub fn split(&mut self, item: Item, target: Id, side: Side) -> bool {
+        if !self.can_split(item, target, side) {
+            return false;
+        }
+        let (new, split) = (self.last + 1, self.last + 2);
+        if !self
+            .layout
+            .split_at(target, side.direction(), new, split, side.before())
+        {
+            return false;
+        }
+        self.last = split;
+        self.list.push(Group::empty(new));
+        self.place(item, new, 0);
+        true
+    }
+
+    /// Keep the sizes that the groups of a split were given. Whether it is in the tree.
+    pub fn resize(&mut self, split: Id, sizes: &[u32]) -> bool {
+        self.layout.resize(split, sizes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Group, Groups, Item, Side};
+
+    const fn t(id: u64) -> Item {
+        Item::Terminal(id)
+    }
+
+    fn with(items: &[u64]) -> Groups {
+        let mut groups = Groups::default();
+        for &item in items {
+            groups.show(t(item), false);
+        }
+        groups
+    }
+
+    fn strips(groups: &Groups) -> Vec<Vec<Item>> {
+        groups.iter().map(|group| group.items.clone()).collect()
+    }
+
+    fn shown(groups: &Groups) -> Vec<Option<Item>> {
+        groups.iter().map(|group: &Group| group.shown).collect()
+    }
+
+    #[test]
+    fn a_tab_moves_into_a_new_group_on_any_side() {
+        let mut groups = with(&[1, 2, 3]);
+        assert!(groups.split(t(3), 0, Side::Right));
+        assert_eq!(strips(&groups), [vec![t(1), t(2)], vec![t(3)]]);
+        assert_eq!(shown(&groups), [Some(t(2)), Some(t(3))]);
+        assert!(groups.split(t(1), 0, Side::Left));
+        assert_eq!(strips(&groups), [vec![t(1)], vec![t(2)], vec![t(3)]]);
+        assert_eq!(groups.focused().map(|g| g.shown), Some(Some(t(1))));
+    }
+
+    #[test]
+    fn a_move_that_changes_nothing_is_not_made() {
+        let mut groups = with(&[1]);
+        assert!(!groups.split(t(1), 0, Side::Right));
+        groups.show(t(2), false);
+        assert!(groups.split(t(2), 0, Side::Right));
+        // It is there already, and on the other side it is not.
+        assert!(!groups.can_split(t(2), 0, Side::Right));
+        assert!(groups.can_split(t(2), 0, Side::Left));
+        assert!(groups.can_split(t(2), 0, Side::Down));
+    }
+
+    #[test]
+    fn a_group_that_loses_its_last_tab_goes_and_a_neighbor_takes_the_focus() {
+        let mut groups = with(&[1, 2, 3]);
+        groups.split(t(3), 0, Side::Down);
+        assert_eq!(groups.retain(|item| item != t(3)), Some(t(2)));
+        assert!(!groups.is_split());
+        assert_eq!(groups.retain(|item| item != t(2)), Some(t(1)));
+        assert_eq!(groups.retain(|_| false), None);
+        assert_eq!(strips(&groups), [Vec::new()]);
+    }
+
+    #[test]
+    fn a_tab_is_placed_in_its_strip_without_being_shown() {
+        let mut groups = with(&[1, 2, 3]);
+        groups.place(t(1), 0, 9);
+        assert_eq!(strips(&groups), [vec![t(2), t(3), t(1)]]);
+        assert_eq!(shown(&groups), [Some(t(3))]);
+        groups.split(t(1), 0, Side::Right);
+        let other = groups.focused_id();
+        groups.place(t(2), other, 0);
+        assert_eq!(strips(&groups), [vec![t(3)], vec![t(2), t(1)]]);
+        assert_eq!(shown(&groups), [Some(t(3)), Some(t(2))]);
+    }
+}

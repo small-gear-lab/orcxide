@@ -1766,3 +1766,22 @@ orcxide differs:
 - A worker cannot answer its own prompt. orcxide cannot prove who runs a command, so an agent in another terminal that
   passes `--from` of the coordinator is taken for it.
 - A depth or approval setting is the user's; nothing stops an agent from editing the configuration file.
+
+
+## Tab groups (#483)
+
+The tabs of a workspace stand in groups side by side, as in Orca, each with its own strip and its own tab in front.
+"Move Tab to Split" in the menu of a tab makes a group to the right, left, below or above; a tab can be dragged onto
+another strip; "Close split pane" in the menu of a strip closes the tabs of its group.
+
+- The focused group is the one the window already spoke of: its current terminal, file or chat is what the shortcuts
+  act on. The other groups keep showing what they showed. Pressing anywhere in a group focuses it.
+- New tabs, opened files and the preview tab belong to the focused group. The keys that go from tab to tab, "Close
+  Others" and "Close All" stay within the group, as in Orca.
+- A group goes with its last tab, and the one before it gets the focus.
+- Closing a group first asks about what runs in its terminals, then about each file that is not saved. Cancelling
+  stops there, and the terminals stay.
+- A tab of terminals can still be split into panes: that is another thing than a group, as in Orca.
+- Pages such as the board, the tasks or the settings still take the place of all groups.
+- Not built from Orca: pinned tabs, moving a group or a tab to another window, empty groups with their page of things
+  to start. Orca has no keys for the groups, and neither has orcxide.

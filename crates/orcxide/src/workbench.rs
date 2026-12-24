@@ -6,7 +6,6 @@ use crate::i18n::{tr, trf};
 pub use rates::Source as UsageSource;
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{Keys, bind_fixed_keys, bind_keys_with, check_keys};
-use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -26,6 +25,7 @@ use orcxide_terminal::SpawnOptions;
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
 use crate::config::{FontConfig, TerminalConfig};
+use crate::groups::{Groups, Item};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
@@ -112,6 +112,7 @@ mod skills;
 mod ssh_hosts;
 mod stats;
 mod switching;
+mod tab_groups;
 mod tabs;
 mod tasks;
 #[cfg(test)]
@@ -243,10 +244,12 @@ struct Workspace {
     asleep: Vec<Asleep>,
     tabs: Vec<Tab>,
     current: usize,
+    /// Which tabs stand in which group.
+    groups: Groups,
 }
 
 impl Workspace {
-    const fn empty(path: Option<PathBuf>) -> Self {
+    fn empty(path: Option<PathBuf>) -> Self {
         Self {
             path,
             used: None,
@@ -254,6 +257,7 @@ impl Workspace {
             asleep: Vec::new(),
             tabs: Vec::new(),
             current: 0,
+            groups: Groups::default(),
         }
     }
 }
@@ -390,9 +394,6 @@ pub struct Workbench {
     closed: Vec<tabs::Closed>,
     switching: switching::Switching,
     renaming: Option<tabs::Rename>,
-    /// How far the row of tabs is scrolled, and the tab that was last brought into view.
-    tab_scroll: ScrollHandle,
-    revealed_tab: Cell<Option<Id>>,
     /// What a new pane runs; the login shell of the user when there is none.
     shell: Option<(String, Vec<String>)>,
     last_id: Id,
@@ -525,8 +526,6 @@ impl Workbench {
             closed: Vec::new(),
             switching: switching::Switching::default(),
             renaming: None,
-            tab_scroll: ScrollHandle::new(),
-            revealed_tab: Cell::new(None),
             // Tests must not run the shell of whoever runs them, with its settings and its history.
             shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
             last_id: 0,
@@ -703,6 +702,10 @@ impl Workbench {
             self.open_tab(shell, None, window, cx);
             self.workspace_mut().stirred = stirred;
         } else {
+            // Back to what the focused group showed.
+            if self.workspace().groups.is_split() {
+                self.bring_focused_forward();
+            }
             self.focus_active(window, cx);
         }
         self.refresh_side(window, cx);
@@ -948,7 +951,8 @@ impl Workbench {
         self.panes.get(&tab.active).map(|pane| &pane.view)
     }
 
-    fn focus_active(&self, window: &mut Window, cx: &mut Context<Self>) {
+    fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_groups();
         // What is asked keeps the keys until it is answered.
         if self.focus_confirmation(window, cx)
             || self.focus_review(window, cx)
@@ -1000,21 +1004,15 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
-    /// The next or the previous of the tabs: the terminals, then the files.
+    /// The next or the previous of the tabs of the focused group.
     fn step_tab(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let terminals = self.workspace().tabs.len();
-        let files: Vec<Id> = self.files_here().map(|file| file.id).collect();
-        let file = (self.overlay == Some(Overlay::File))
-            .then(|| files.iter().position(|&id| Some(id) == self.shown_file))
-            .flatten();
-        let at = file.map_or_else(|| self.workspace().current, |file| terminals + file);
-        let to = around(at, step, terminals + files.len());
-        match to.checked_sub(terminals).and_then(|file| files.get(file)) {
-            Some(&id) => {
-                self.follow_file(id, true, window, cx);
-                self.show_file_tab(id, window, cx);
-            }
-            None => self.show_tab(to, window, cx),
+        let items = self.strip_items();
+        let at = self
+            .front_item()
+            .or_else(|| self.tab().map(|tab| Item::Terminal(tab.id)))
+            .and_then(|front| items.iter().position(|&item| item == front));
+        if let Some(&item) = items.get(around(at.unwrap_or(0), step, items.len())) {
+            self.go_to_item(item, window, cx);
         }
     }
 
@@ -1025,7 +1023,15 @@ impl Workbench {
             .map(|file| file.id)
     }
 
+    /// Whether a file is in front while a terminal stands in another group: its keys are not for that one.
+    fn terminal_elsewhere(&self) -> bool {
+        self.overlay == Some(Overlay::File) && self.workspace().groups.is_split()
+    }
+
     fn split(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
+        if self.terminal_elsewhere() {
+            return;
+        }
         let (shell, beside) = (self.new_shell(), self.active_pane());
         let pane = self.open_pane(shell, beside, window, cx);
         let split = self.next_id();
@@ -1039,6 +1045,10 @@ impl Workbench {
     }
 
     fn step_pane(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.terminal_elsewhere() {
+            cx.propagate();
+            return;
+        }
         let Some(tab) = self.tab_mut() else {
             return;
         };
@@ -1098,6 +1108,8 @@ impl Workbench {
         } else if index < workspace.current || workspace.current == workspace.tabs.len() {
             workspace.current = workspace.current.saturating_sub(1);
         }
+        // The neighbor in its group takes the place of a tab that went.
+        self.sync_groups();
         // Where files are open, their tabs stay.
         if self.workspace().tabs.is_empty()
             && self.files_here().next().is_none()
@@ -1350,15 +1362,21 @@ impl Workbench {
     }
 }
 
+impl Workbench {
+    /// The panes of a tab, or the one that takes their place.
+    fn terminals(&self, tab: &Tab, cx: &Context<Self>) -> AnyElement {
+        if tab.zoomed {
+            self.tree(&Node::Pane(tab.active), cx)
+        } else {
+            self.tree(&tab.layout, cx)
+        }
+    }
+}
+
 impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shown = self.tab().map(|tab| {
-            if tab.zoomed {
-                self.tree(&Node::Pane(tab.active), cx)
-            } else {
-                self.tree(&tab.layout, cx)
-            }
-        });
+        self.sync_groups();
+        let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)
             .font(crate::look::font())
             .size_full()

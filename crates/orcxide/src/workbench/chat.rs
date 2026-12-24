@@ -5,6 +5,7 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
+use crate::groups::Item;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
 use std::path::PathBuf;
@@ -94,6 +95,27 @@ impl Workbench {
         self.read_question(window, cx);
     }
 
+    /// Whether the chat is of a pane of this tab.
+    pub(super) fn chat_is_of(&self, tab: &Tab) -> bool {
+        let panes = tab.layout.panes();
+        self.chat
+            .as_ref()
+            .is_some_and(|chat| panes.contains(&chat.pane))
+    }
+
+    /// Whether the chat is on the screen: in front, or in another group.
+    fn chat_shown(&self) -> bool {
+        let tabs = &self.workspace().tabs;
+        self.overlay == Some(Overlay::Chat)
+            || self.split_shown()
+                && self.workspace().groups.iter().any(|group| {
+                    group.chat
+                        && tabs.iter().any(|tab| {
+                            group.shown == Some(Item::Terminal(tab.id)) && self.chat_is_of(tab)
+                        })
+                })
+    }
+
     /// Forget the chat, but not what was not sent from its field.
     fn close_chat(&mut self, cx: &App) {
         let Some(chat) = self.chat.take() else {
@@ -122,11 +144,7 @@ impl Workbench {
 
     /// Read the session again when it changed.
     pub(super) fn read_chat(&self, window: &Window, cx: &Context<Self>) {
-        let Some(chat) = self
-            .chat
-            .as_ref()
-            .filter(|_| self.overlay == Some(Overlay::Chat))
-        else {
+        let Some(chat) = self.chat.as_ref().filter(|_| self.chat_shown()) else {
             return;
         };
         let Some(roots) = self.chat_roots(&chat.agent) else {

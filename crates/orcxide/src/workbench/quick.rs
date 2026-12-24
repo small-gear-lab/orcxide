@@ -185,7 +185,7 @@ impl Workbench {
 
     /// Enter it into the shell of the pane that has the keys.
     fn insert_quick_command(
-        &self,
+        &mut self,
         command: &QuickCommand,
         window: &mut Window,
         cx: &mut Context<Self>,
