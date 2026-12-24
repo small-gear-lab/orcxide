@@ -255,7 +255,15 @@ mod tests {
     /// The window shows what these files say; the command line and the daemon stay English.
     #[test]
     fn what_the_window_says_has_a_translation() {
-        const ELSEWHERE: [&str; 5] = ["cli", "i18n.rs", "mcp.rs", "daemon.rs", "main.rs"];
+        // What matches the words agents write is not shown.
+        const ELSEWHERE: [&str; 6] = [
+            "cli",
+            "i18n.rs",
+            "mcp.rs",
+            "daemon.rs",
+            "main.rs",
+            "hook_events.rs",
+        ];
         let mut directories = vec![std::path::PathBuf::from(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/src"

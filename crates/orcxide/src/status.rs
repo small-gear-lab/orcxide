@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
 pub const FILE_VARIABLE: &str = "ORCXIDE_STATUS";
+/// The variable that names the agent a terminal was opened for.
+pub const AGENT_VARIABLE: &str = "ORCXIDE_AGENT";
 
 /// In the order of how much the user is wanted: the last one counts for a workspace with several agents.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -51,6 +53,22 @@ pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
     let beside = file.with_extension("new");
     fs::write(&beside, text)?;
     fs::rename(beside, file)
+}
+
+/// `orcxide hook from AGENT EVENT`: write what an event of an agent means, if it means anything.
+pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Result<()> {
+    let payload: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    let Some(state) = crate::hook_events::state(agent, event, &payload) else {
+        return Ok(());
+    };
+    let mut words = vec![state.to_owned()];
+    if matches!(agent, "claude" | "codex") {
+        report_session(file, input)?;
+    }
+    if agent == "claude" {
+        words = report_question(file, input, words)?;
+    }
+    report(file, &words)
 }
 
 /// Where the id of the conversation of an agent is kept, beside its status.
@@ -292,6 +310,23 @@ mod tests {
         let answered = r#"{"hook_event_name":"PostToolUse","tool_name":"AskUserQuestion"}"#;
         assert_eq!(say(answered, "working"), ["working"]);
         assert!(!question_file(&file).exists());
+    }
+
+    #[test]
+    fn an_event_of_an_agent_is_written_as_a_status() {
+        let file = std::env::temp_dir().join(format!("orcxide-event-{}", std::process::id()));
+        report_hook(&file, "gemini", "BeforeAgent", "").expect("write");
+        assert_eq!(Status::read(&file), Some(Status::Working));
+        // What says nothing changes nothing.
+        report_hook(&file, "gemini", "PreCompress", "{}").expect("ignored");
+        assert_eq!(Status::read(&file), Some(Status::Working));
+        let asks =
+            r#"{"tool_name":"AskUserQuestion","hook_event_name":"PreToolUse","tool_input":{}}"#;
+        report_hook(&file, "claude", "PreToolUse", asks).expect("write");
+        assert_eq!(Status::read(&file), Some(Status::Waiting));
+        assert!(question_file(&file).exists());
+        let _ = fs::remove_file(&file);
+        let _ = fs::remove_file(question_file(&file));
     }
 
     #[test]

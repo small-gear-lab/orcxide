@@ -8,6 +8,7 @@ mod cli;
 mod config;
 mod daemon;
 mod github;
+mod hook_events;
 mod i18n;
 mod launch;
 mod layout;
@@ -96,6 +97,29 @@ fn status_line(theirs: Option<&str>) -> ExitCode {
     }
 }
 
+/// What the hook that orcxide put into the configuration of an agent runs, with what the agent gave it.
+fn agent_hook(agent: &str, event: &str) -> ExitCode {
+    let Some(file) = std::env::var_os(status::FILE_VARIABLE) else {
+        return ExitCode::SUCCESS;
+    };
+    // In a terminal that was opened for another agent, this one runs inside of it, as a tool.
+    if std::env::var(status::AGENT_VARIABLE).is_ok_and(|own| own != agent) {
+        return ExitCode::SUCCESS;
+    }
+    // jcode gives its hooks no input, but a variable.
+    let mut input = std::env::var("JCODE_HOOK_PAYLOAD").unwrap_or_default();
+    if input.is_empty() && !std::io::stdin().is_terminal() {
+        let _ = std::io::stdin().take(1 << 20).read_to_string(&mut input);
+    }
+    match status::report_hook(file.as_ref(), agent, event, &input) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("orcxide: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 /// A command of the command line, instead of the window.
 fn command(words: &[String]) -> ExitCode {
     let mut out = std::io::stdout().lock();
@@ -161,6 +185,44 @@ fn look_as(plugin_theme: Option<&str>, cx: &mut gpui_kit::App) {
     }
 }
 
+/// What the hooks of agents run, with the words after `hook`.
+fn hook(words: Vec<String>) -> ExitCode {
+    if words.first().is_some_and(|word| word == "statusline") {
+        return status_line(words.get(1).map(String::as_str));
+    }
+    if words.first().is_some_and(|word| word == "codex") {
+        return codex_turn_ended(&words[1..]);
+    }
+    if let [from, agent, event] = words.as_slice()
+        && from == "from"
+    {
+        return agent_hook(agent, event);
+    }
+    let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
+        let mut words = words;
+        // An agent tells its hooks more on their input; at the end of an agent there is none.
+        if !std::io::stdin().is_terminal() {
+            let mut input = String::new();
+            if std::io::stdin()
+                .take(1 << 20)
+                .read_to_string(&mut input)
+                .is_ok()
+            {
+                status::report_session(file.as_ref(), &input)?;
+                words = status::report_question(file.as_ref(), &input, words)?;
+            }
+        }
+        status::report(file.as_ref(), &words)
+    });
+    match written {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("orcxide: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     if let Some(refused) = refused_profile() {
         return refused;
@@ -178,36 +240,7 @@ fn main() -> ExitCode {
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {
-        let words: Vec<String> = arguments.collect();
-        if words.first().is_some_and(|word| word == "statusline") {
-            return status_line(words.get(1).map(String::as_str));
-        }
-        if words.first().is_some_and(|word| word == "codex") {
-            return codex_turn_ended(&words[1..]);
-        }
-        let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
-            let mut words = words;
-            // An agent tells its hooks more on their input; at the end of an agent there is none.
-            if !std::io::stdin().is_terminal() {
-                let mut input = String::new();
-                if std::io::stdin()
-                    .take(1 << 20)
-                    .read_to_string(&mut input)
-                    .is_ok()
-                {
-                    status::report_session(file.as_ref(), &input)?;
-                    words = status::report_question(file.as_ref(), &input, words)?;
-                }
-            }
-            status::report(file.as_ref(), &words)
-        });
-        return match written {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("orcxide: {error}");
-                ExitCode::FAILURE
-            }
-        };
+        return hook(arguments.collect());
     }
     arguments.next_if(|first| first == "--");
     let options = SpawnOptions {
