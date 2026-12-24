@@ -4782,3 +4782,43 @@ fn a_new_bot_has_the_identity_and_permissions_of_the_dialog(cx: &mut TestAppCont
     assert!(record.contains("permissions = \"yolo\""), "{record}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_file_with_another_view_opens_in_it_and_stays_where_it_was_put(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-views-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let write = |name: &str, text: &str| {
+        let file = root.join(name);
+        std::fs::write(&file, text).expect("written");
+        file
+    };
+    let markdown = write("a.md", "# One\n\nwords\n");
+    let svg = write(
+        "b.svg",
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>"#,
+    );
+    let table = write("c.csv", "a,b\n1,2\n");
+    let code = write("d.rs", "fn main() {}\n");
+    let (view, cx) = workbench(cx);
+    let mut source = |file: &Path, line: Option<u32>| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.view_file_at(file, line, None, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.shows_source())
+    };
+
+    assert!(!source(&markdown, None));
+    assert!(!source(&svg, None));
+    assert!(!source(&table, None));
+    assert!(source(&code, None));
+    // A line of it is in the source.
+    assert!(source(&markdown, Some(3)));
+    // It is not turned back when the file is read again.
+    std::fs::write(&markdown, "# Two\n").expect("written");
+    assert!(source(&markdown, None));
+    let _ = std::fs::remove_dir_all(&root);
+}

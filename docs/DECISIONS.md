@@ -802,3 +802,12 @@ its own permissive license. What is given up is a syntax tree: folding is by bra
 
 Missing: colors for PowerShell, Astro, Liquid, Typst, Apex and some rarer languages of Monaco (ABAP, Bicep, Pug,
 CameLIGO and others), which the collection has no syntax for.
+
+## The second view of a file (#352)
+
+As in Orca, Markdown, SVG, CSV, TSV, notebooks and Mermaid open in their rendered view, with the source one press
+away, and a line that is asked for opens the source. A file that is read again stays in the view it was in. The
+pictures that a Markdown file names are looked for beside it.
+
+Missing: Orca's rich editor (the rendered view here is only read), the setting for the view that Markdown opens in,
+search within the preview, and diagrams without mermaid-cli.

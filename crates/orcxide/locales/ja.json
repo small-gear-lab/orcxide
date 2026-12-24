@@ -830,5 +830,7 @@
   "As in Settings": "設定に従う",
   "Ask": "確認する",
   "Auto": "自動",
-  "Never ask": "確認しない"
+  "Never ask": "確認しない",
+  "Table": "テーブル",
+  "Notebook": "ノート"
 }

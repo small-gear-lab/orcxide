@@ -831,5 +831,7 @@
   "As in Settings": "설정에 따름",
   "Ask": "묻기",
   "Auto": "자동",
-  "Never ask": "묻지 않기"
+  "Never ask": "묻지 않기",
+  "Table": "테이블",
+  "Notebook": "노트북"
 }

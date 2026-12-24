@@ -3,17 +3,20 @@
 
 mod aids;
 mod language;
+mod preview;
 mod table;
 
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests;
 use crate::vim;
+use preview::Preview;
 use std::fs;
 use std::io;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Editor, EditorState, Position, Undo};
@@ -97,13 +100,6 @@ fn is_image(kind: &str) -> bool {
     matches!(
         kind,
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg"
-    )
-}
-
-fn has_preview(kind: &str) -> bool {
-    matches!(
-        kind,
-        "md" | "markdown" | "html" | "htm" | "ipynb" | "csv" | "tsv" | "mmd" | "mermaid"
     )
 }
 
@@ -192,6 +188,13 @@ impl FileView {
     pub(super) fn unsaved(&self, cx: &App) -> bool {
         matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
     }
+
+    /// The view that it has beside its source.
+    fn preview_view(&self) -> Option<Preview> {
+        matches!(self.content, Content::Text { .. })
+            .then(|| Preview::of(&self.path))
+            .flatten()
+    }
 }
 
 impl Workbench {
@@ -246,7 +249,10 @@ impl Workbench {
             line.saturating_sub(1),
             column.map_or(0, |c| c.saturating_sub(1)),
         );
-        file.look = Look::Source;
+        // The text of a notebook is not for reading.
+        if Preview::of(path) != Some(Preview::Notebook) {
+            file.look = Look::Source;
+        }
         editor.update(cx, |editor, cx| editor.set_cursor_position(at, window, cx));
     }
 
@@ -261,6 +267,12 @@ impl Workbench {
         Some((file.path.clone(), at.line + 1, at.character + 1))
     }
 
+    /// Whether the file that is open shows its source rather than another view.
+    #[cfg(test)]
+    pub(super) fn shows_source(&self) -> bool {
+        self.file().is_some_and(|file| file.look == Look::Source)
+    }
+
     /// Read the file for a tab of the workspace that is shown.
     pub(super) fn load(
         &mut self,
@@ -269,7 +281,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> FileView {
         let kind = kind(&path);
-        let content = if is_image(&kind) {
+        // An SVG is text that is also a picture.
+        let content = if is_image(&kind) && kind != "svg" {
             Content::Image
         } else if let Some(what) = What::of(&kind).filter(|&what| what != What::Diagram) {
             Self::render_pages(what, path.clone(), window, cx);
@@ -290,16 +303,26 @@ impl Workbench {
                     });
                     Content::Text { editor, disk, crlf }
                 }
+                Err(_) if kind == "svg" => Content::Image,
                 Err(why) => Content::Other(why.into()),
             }
         };
+        let preview = Preview::of(&path).filter(|_| matches!(content, Content::Text { .. }));
+        let look = if preview.is_some_and(Preview::first) {
+            Look::Preview
+        } else {
+            Look::Source
+        };
+        if look == Look::Preview && preview == Some(Preview::Mermaid) {
+            Self::render_pages(What::Diagram, path.clone(), window, cx);
+        }
         FileView {
             id: self.next_id(),
             workspace: self.workspace().path.clone(),
             preview: false,
             path,
             content,
-            look: Look::Source,
+            look,
             blame: SharedString::default(),
             said: None,
             vim: vim::Vim::default(),
@@ -441,10 +464,14 @@ impl Workbench {
         let path = self.files[at].path.clone();
         let read = self.load(path, window, cx);
         let old = &mut self.files[at];
+        let shown = matches!(old.content, Content::Text { .. });
         *old = FileView {
             id,
             workspace: old.workspace.take(),
             preview: old.preview,
+            // It stays in the view that was chosen.
+            look: if shown { old.look } else { read.look },
+            blame: std::mem::take(&mut old.blame),
             ..read
         };
         self.focus_active(window, cx);
@@ -652,26 +679,42 @@ impl Workbench {
                 .child(Self::minimap(editor, cx))
                 .into_any_element(),
             (Content::Text { editor, .. }, Look::Preview) => {
-                let text = editor.read(cx).value().to_string();
-                let shown = match kind(&file.path).as_str() {
-                    "csv" => return scrolled().child(table::view(&text, ',')).into_any_element(),
-                    "tsv" => {
-                        return scrolled()
-                            .child(table::view(&text, '\t'))
-                            .into_any_element();
-                    }
-                    "html" | "htm" => TextView::html(("preview", file.id), text),
-                    "ipynb" => TextView::markdown(("preview", file.id), notebook(&text)),
-                    "mmd" | "mermaid" => return Self::diagram(file),
-                    _ => TextView::markdown(("preview", file.id), text),
-                };
-                scrolled().child(shown).into_any_element()
+                Self::preview_body(file, editor.read(cx).value().to_string())
             }
             (Content::Text { .. }, Look::Blame) => scrolled()
                 .whitespace_nowrap()
                 .children(file.blame.lines().map(|line| div().child(line.to_owned())))
                 .into_any_element(),
         }
+    }
+
+    /// The text of `file` as what it is of.
+    fn preview_body(file: &FileView, text: String) -> AnyElement {
+        let scrolled = div()
+            .id(("file-body", file.id))
+            .size_full()
+            .overflow_scroll();
+        let id = ("preview", file.id);
+        let directory = file.path.parent().map_or_default(Path::to_path_buf);
+        let shown = match Preview::of(&file.path) {
+            Some(Preview::Table(separator)) => {
+                return scrolled
+                    .child(table::view(&text, separator))
+                    .into_any_element();
+            }
+            Some(Preview::Svg) => {
+                let picture = Image::from_bytes(ImageFormat::Svg, text.into_bytes());
+                return scrolled
+                    .child(img(Arc::new(picture)).max_w_full())
+                    .into_any_element();
+            }
+            Some(Preview::Mermaid) => return Self::diagram(file),
+            Some(Preview::Html) => TextView::html(id, text),
+            Some(Preview::Notebook) => TextView::markdown(id, notebook(&text)),
+            Some(Preview::Markdown) | None => TextView::markdown(id, text),
+        };
+        let shown = shown.image_source(move |uri| preview::picture(&directory, uri));
+        scrolled.child(shown).into_any_element()
     }
 
     /// All of the text in small; a press goes to that place.
@@ -749,7 +792,7 @@ impl Workbench {
         };
         let id = file.id;
         let text = matches!(file.content, Content::Text { .. });
-        let preview = text && has_preview(&kind(&file.path));
+        let preview = file.preview_view();
         let path = file.path.clone();
         let bar = div()
             .flex()
@@ -767,7 +810,7 @@ impl Workbench {
             )
             .children(text.then(|| Self::look_button(Look::Source, tr("Source"), file.look, cx)))
             .children(
-                preview.then(|| Self::look_button(Look::Preview, tr("Preview"), file.look, cx)),
+                preview.map(|view| Self::look_button(Look::Preview, view.name(), file.look, cx)),
             )
             .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
             .child(
