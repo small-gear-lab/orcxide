@@ -28,6 +28,10 @@ pub(super) enum Question {
 pub(super) struct Field {
     pub(super) question: Question,
     pub(super) input: Entity<InputState>,
+    /// The directories that what is typed of a path can go on to.
+    pub(super) completions: Vec<String>,
+    /// The one of them the arrow keys are on.
+    pub(super) chosen: Option<usize>,
     _events: Subscription,
 }
 
@@ -187,9 +191,16 @@ impl Workbench {
                     .clone_into(&mut this.sidebar.filter);
                 cx.notify();
             }
+            if matches!(event, InputEvent::Change) {
+                this.complete_path(cx);
+            }
             if matches!(event, InputEvent::PressEnter { .. }) {
-                let answer = input.read(cx).value().trim().to_owned();
-                this.answered(&answer, window, cx);
+                if let Some(chosen) = this.sidebar.field.as_ref().and_then(|field| field.chosen) {
+                    this.take_completion(chosen, window, cx);
+                } else {
+                    let answer = input.read(cx).value().trim().to_owned();
+                    this.answered(&answer, window, cx);
+                }
             }
         });
         input.update(cx, |input, cx| input.focus(window, cx));
@@ -197,9 +208,102 @@ impl Workbench {
         self.sidebar.field = Some(Field {
             question,
             input,
+            completions: Vec::new(),
+            chosen: None,
             _events: events,
         });
         cx.notify();
+    }
+
+    /// Offer the directories that the path of a repository being typed can go on to.
+    fn complete_path(&mut self, cx: &mut Context<Self>) {
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
+        if !matches!(field.question, Question::Repository) {
+            return;
+        }
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        field.completions = completions(field.input.read(cx).value().as_ref(), home.as_deref());
+        field.chosen = None;
+        cx.notify();
+    }
+
+    /// Put an offered directory in the field, and offer what is in it.
+    pub(super) fn take_completion(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(field) = &self.sidebar.field else {
+            return;
+        };
+        let Some(path) = field.completions.get(index).cloned() else {
+            return;
+        };
+        let input = field.input.clone();
+        input.update(cx, |input, cx| {
+            input.set_value(path, window, cx);
+            input.focus(window, cx);
+        });
+        self.complete_path(cx);
+    }
+
+    /// Move the choice among the offered directories down or up, around the ends.
+    pub(super) fn choose_completion(&mut self, down: bool, cx: &mut Context<Self>) {
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
+        let count = field.completions.len();
+        if count == 0 {
+            return;
+        }
+        field.chosen = Some(match (field.chosen, down) {
+            (None, true) => 0,
+            (None, false) => count - 1,
+            (Some(at), true) => (at + 1) % count,
+            (Some(at), false) => (at + count - 1) % count,
+        });
+        cx.notify();
+    }
+
+    /// Ask the desktop for a folder, and add it.
+    pub(super) fn browse_repository(window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(tr("Add").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = picked.await;
+            let _ = this.update_in(cx, |this, window, cx| match picked {
+                Ok(Ok(Some(paths))) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        this.add_repository(path, window, cx);
+                    }
+                }
+                // Closed without a choice: the field stays, to type into.
+                Ok(Ok(None)) | Err(_) => {}
+                Ok(Err(error)) => {
+                    this.close_field(window, cx);
+                    this.sidebar.problem = Some(error.to_string().into());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn add_repository(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_field(window, cx);
+        self.sidebar.agent = None;
+        self.change(Change::Add(path), window, cx, |this, result, window, cx| {
+            if let Ok(path) = result {
+                this.show_workspace(Some(path), window, cx);
+            }
+        });
     }
 
     pub(super) fn ask_repository(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1019,6 +1123,45 @@ impl Workbench {
     }
 }
 
+/// How many directories are offered at most: the list is under the field, in a dialog.
+const OFFERED: usize = 8;
+
+/// The directories that `typed` can go on to, each written the way it was typed and ending in `/`. Hidden ones are
+/// offered once their `.` is typed.
+fn completions(typed: &str, home: Option<&Path>) -> Vec<String> {
+    if typed == "~" {
+        return vec!["~/".to_owned()];
+    }
+    let Some(slash) = typed.rfind('/') else {
+        return Vec::new();
+    };
+    let (parent, start) = typed.split_at(slash + 1);
+    let directory = match (parent.strip_prefix("~/"), home) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => PathBuf::from(parent),
+    };
+    if !directory.is_absolute() {
+        return Vec::new();
+    }
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut found: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| {
+            name.starts_with(start) && (start.starts_with('.') || !name.starts_with('.'))
+        })
+        .collect();
+    found.sort();
+    found.truncate(OFFERED);
+    found
+        .into_iter()
+        .map(|name| format!("{parent}{name}/"))
+        .collect()
+}
+
 /// A button of the size of a line.
 fn small(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
     div()
@@ -1085,7 +1228,26 @@ pub(super) fn step_name(step: Step) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::wanted;
+    use super::{completions, wanted};
+
+    #[test]
+    fn a_typed_path_is_completed_with_directories() {
+        let home = std::env::temp_dir().join(format!("orcxide-complete-{}", std::process::id()));
+        for name in ["work", "words", ".wide", "other"] {
+            std::fs::create_dir_all(home.join(name)).expect("directory");
+        }
+        std::fs::write(home.join("wood"), "").expect("file");
+        let offered = |typed: &str| completions(typed, Some(&home));
+        assert_eq!(offered("~/wo"), ["~/words/", "~/work/"]);
+        assert_eq!(offered("~/.w"), ["~/.wide/"]);
+        assert_eq!(offered("~/"), ["~/other/", "~/words/", "~/work/"]);
+        let typed = format!("{}/oth", home.display());
+        assert_eq!(offered(&typed), [format!("{}/other/", home.display())]);
+        assert_eq!(offered("~"), ["~/"]);
+        assert_eq!(offered("wo"), Vec::<String>::new());
+        assert_eq!(offered("relative/wo"), Vec::<String>::new());
+        std::fs::remove_dir_all(home).expect("removed");
+    }
 
     #[test]
     fn directories_after_a_colon_make_a_sparse_checkout() {

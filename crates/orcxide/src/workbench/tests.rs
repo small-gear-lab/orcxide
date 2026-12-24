@@ -231,11 +231,12 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
     });
     cx.run_until_parked();
 
-    // The path is typed into the field of the sidebar.
+    // The path is typed into the field of the sidebar, and completed with the tab key.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.ask_repository(window, cx));
     });
-    cx.simulate_input(repository.to_str().expect("UTF-8"));
+    cx.simulate_input(&format!("{}/re", root.display()));
+    cx.simulate_keystrokes("tab");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     // Its primary checkout is shown, with a shell there.

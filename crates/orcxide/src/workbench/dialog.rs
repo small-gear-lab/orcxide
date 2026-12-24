@@ -3,11 +3,11 @@
 use std::path::Path;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{IndentInline, Input, MoveDown, MoveUp};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::sidebar::Question;
+use super::sidebar::{Field, Question};
 use super::{Overlay, Workbench};
 use crate::i18n::tr;
 
@@ -35,6 +35,28 @@ pub(super) fn button(
         })
         .when(!primary, |button| button.border_color(theme.border))
         .child(label.into())
+}
+
+/// The directories offered for a path being typed, under its field.
+fn completion_list(field: &Field, cx: &Context<Workbench>) -> Option<Div> {
+    let rows = field.completions.iter().enumerate().map(|(index, path)| {
+        div()
+            .id(("completion", index))
+            .px_2()
+            .py_0p5()
+            .rounded_md()
+            .cursor_pointer()
+            .truncate()
+            .when(field.chosen == Some(index), |row| {
+                row.bg(cx.theme().secondary)
+            })
+            .hover(|row| row.bg(cx.theme().secondary))
+            .child(path.clone())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.take_completion(index, window, cx);
+            }))
+    });
+    (!field.completions.is_empty()).then(|| div().flex().flex_col().children(rows))
 }
 
 /// The veil over the window, and the card with `content` in its middle.
@@ -119,18 +141,38 @@ impl Workbench {
                         this.close_field(window, cx);
                     }
                 }))
+                // The keys of the field that go through the offered directories, when there are any.
+                .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
+                    this.choose_completion(true, cx);
+                }))
+                .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
+                    this.choose_completion(false, cx);
+                }))
+                .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+                    let chosen = this.sidebar.field.as_ref().and_then(|field| field.chosen);
+                    cx.stop_propagation();
+                    this.take_completion(chosen.unwrap_or(0), window, cx);
+                }))
                 .children(project.map(|project| {
                     div()
                         .text_color(cx.theme().muted_foreground)
                         .child(project.display().to_string())
                 }))
                 .child(Input::new(&field.input))
+                .children(completion_list(field, cx))
                 .children(agents)
                 .child(
                     div()
                         .flex()
                         .justify_end()
                         .gap_2()
+                        .children(matches!(field.question, Question::Repository).then(|| {
+                            div().mr_auto().child(
+                                button("browse", tr("Browse…"), false, cx).on_click(cx.listener(
+                                    |_, _, window, cx| Self::browse_repository(window, cx),
+                                )),
+                            )
+                        }))
                         .child(button("cancel", tr("Cancel"), false, cx).on_click(
                             cx.listener(|this, _, window, cx| this.close_field(window, cx)),
                         ))
