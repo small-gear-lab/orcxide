@@ -395,8 +395,11 @@ Ctrl+Alt+Shift+C the relative one. Nothing that is there is overwritten.
 ## Changes
 
 Ctrl+Shift+G shows the changed files of the workspace and the diff of each: against the last commit, or against the
-point where its branch left the one it was made from. A click on a line writes a note on it; the notes are sent to the
-agent of the workspace in one message.
+point where its branch left the one it was made from. A click on a line writes a note on it, on several lines when
+they are selected or with Shift+click on another line; Shift+Enter starts a new line of the note and Enter keeps it.
+Notes stay, in `~/.local/share/orcxide/review-notes.json`, until they are sent to the agent of the workspace in one
+message, deleted (✕, or "Clear notes…", which asks first) or their worktree is removed, which the question names.
+The cleanup rules leave a worktree with notes. ✎ changes one and "Copy notes" copies them as they would be sent.
 
 A diff has syntax colors and marks the words that changed in a line. It is shown in one column or side by side (the
 button above it, or `side_by_side_diff = true` in the settings), and "View all" shows those of all changed files one

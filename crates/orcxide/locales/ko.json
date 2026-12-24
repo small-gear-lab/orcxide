@@ -189,7 +189,6 @@
   "None yet: make one with `orcxide automation add`": "아직 없습니다. `orcxide automation add`로 만드세요",
   "Normal and insert mode in the built-in editor": "내장 편집기의 일반 모드와 입력 모드",
   "Not saved: {}": "저장하지 못함: {}",
-  "Note on this line": "이 줄에 메모",
   "Nothing is open": "열려 있는 항목이 없습니다",
   "Nothing was found": "검색 결과가 없습니다",
   "Nothing was said yet": "아직 대화가 없습니다",
@@ -1292,5 +1291,14 @@
   "An account needs a name": "계정에는 이름이 필요합니다",
   "{} is there already": "{}이(가) 이미 있습니다",
   "Remove Claude Account?": "Claude 계정을 제거할까요?",
-  "Remove Codex Account?": "Codex 계정을 제거할까요?"
+  "Remove Codex Account?": "Codex 계정을 제거할까요?",
+  "Add note for the AI": "AI에게 남길 메모 추가",
+  "Clear {} notes from this workspace?": "이 워크스페이스의 메모 {}개를 지우시겠습니까?",
+  "Clear Notes": "메모 지우기",
+  "Clear notes…": "메모 지우기…",
+  "Copy notes": "메모 복사",
+  "Line {}": "{}행",
+  "Lines {}": "{}행",
+  " (removed)": " (삭제됨)",
+  "Review notes that will be deleted: {}": "삭제될 리뷰 메모: {}"
 }

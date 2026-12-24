@@ -205,6 +205,8 @@ impl Workbench {
             .iter()
             .any(|w| w.path.as_ref() == Some(path) && !(w.tabs.is_empty() && w.asleep.is_empty()))
             || self.usage.is_running(path)
+            // Notes that were not sent are the user's, and go with a worktree: the rules leave it.
+            || self.notes_under(path) > 0
             || self
                 .unsaved_files(cx)
                 .iter()

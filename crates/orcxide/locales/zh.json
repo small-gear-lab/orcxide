@@ -189,7 +189,6 @@
   "None yet: make one with `orcxide automation add`": "尚无：使用 `orcxide automation add` 创建",
   "Normal and insert mode in the built-in editor": "内置编辑器的普通模式和插入模式",
   "Not saved: {}": "未保存：{}",
-  "Note on this line": "为此行添加备注",
   "Nothing is open": "没有打开任何内容",
   "Nothing was found": "未找到任何内容",
   "Nothing was said yet": "尚无对话",
@@ -1292,5 +1291,14 @@
   "An account needs a name": "账户需要名称",
   "{} is there already": "{} 已存在",
   "Remove Claude Account?": "要移除 Claude 账户吗？",
-  "Remove Codex Account?": "要移除 Codex 账户吗？"
+  "Remove Codex Account?": "要移除 Codex 账户吗？",
+  "Add note for the AI": "为 AI 添加备注",
+  "Clear {} notes from this workspace?": "清除此工作区的 {} 条备注？",
+  "Clear Notes": "清除备注",
+  "Clear notes…": "清除备注…",
+  "Copy notes": "复制备注",
+  "Line {}": "第 {} 行",
+  "Lines {}": "第 {} 行",
+  " (removed)": "（已删除）",
+  "Review notes that will be deleted: {}": "将删除的审查备注：{}"
 }

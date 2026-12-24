@@ -1164,3 +1164,18 @@ made, after asking; a directory named by hand stays.
 Not as in Orca: the account is named by the user (Orca shows the email address it reads from the sign-in), the
 directory is a whole configuration of the agent (Orca shares settings and history between accounts and swaps the
 credentials), there is no automatic switching, and no accounts of other agents or per host.
+
+## Review notes (#400)
+
+Notes on a diff follow Orca: several lines of text (Shift+Enter; Enter keeps them), on one line or a range, changed or
+deleted one at a time without a question, all cleared after one, and removed once they are sent. A prompt gets them in
+Orca's `File:` / `Line:` / `User comment:` form. A range is made with the lines selected in the diff or with
+Shift+click, where Orca drags in the margin.
+
+They are kept in `review-notes.json` beside the registry, by the directory whose changes they are on, readable by
+its owner only. Every change reads the file again and writes it beside and renames it, so that one window does not undo
+another; a file that cannot be read is left as it is. Removing a worktree removes its notes, as in Orca, and the
+question before it says how many. Unlike Orca, which has no such rules, the cleanup rules leave a worktree with notes.
+
+Missing: notes on a Markdown preview, sending only the notes of one file or choosing the agent they go to, and the
+note cards inside the diff.

@@ -31,6 +31,7 @@ pub mod rate_limits;
 mod redaction;
 mod registry;
 mod repository;
+mod review_notes;
 mod search;
 mod sessions;
 mod skills;
@@ -92,6 +93,7 @@ pub use rank::rank;
 pub use redaction::redact_secrets;
 pub use registry::{Registry, Repository, RepositorySettings};
 pub use repository::{clone_repository, create_repository, folder_of_url};
+pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
 pub use search::{Hit, search};
 pub use sessions::{
     Message, Roots, Session, add_resume_arguments, conversation, resume_arguments, session_cache,

@@ -189,7 +189,6 @@
   "None yet: make one with `orcxide automation add`": "Пока нет ни одной: создайте командой `orcxide automation add`",
   "Normal and insert mode in the built-in editor": "Обычный режим и режим вставки во встроенном редакторе",
   "Not saved: {}": "Не сохранено: {}",
-  "Note on this line": "Заметка к этой строке",
   "Nothing is open": "Ничего не открыто",
   "Nothing was found": "Ничего не найдено",
   "Nothing was said yet": "Пока ничего не сказано",
@@ -1292,5 +1291,14 @@
   "An account needs a name": "Учётной записи нужно имя",
   "{} is there already": "{} уже существует",
   "Remove Claude Account?": "Удалить учётную запись Claude?",
-  "Remove Codex Account?": "Удалить учётную запись Codex?"
+  "Remove Codex Account?": "Удалить учётную запись Codex?",
+  "Add note for the AI": "Добавить заметку для ИИ",
+  "Clear {} notes from this workspace?": "Удалить заметки этого рабочего пространства ({})?",
+  "Clear Notes": "Удалить заметки",
+  "Clear notes…": "Удалить заметки…",
+  "Copy notes": "Копировать заметки",
+  "Line {}": "Строка {}",
+  "Lines {}": "Строки {}",
+  " (removed)": " (удалена)",
+  "Review notes that will be deleted: {}": "Будут удалены заметки ревью: {}"
 }

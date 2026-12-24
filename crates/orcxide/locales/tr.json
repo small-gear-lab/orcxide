@@ -189,7 +189,6 @@
   "None yet: make one with `orcxide automation add`": "Henüz yok: `orcxide automation add` ile oluşturun",
   "Normal and insert mode in the built-in editor": "Yerleşik düzenleyicide normal ve ekleme modu",
   "Not saved: {}": "Kaydedilmedi: {}",
-  "Note on this line": "Bu satıra not",
   "Nothing is open": "Açık bir şey yok",
   "Nothing was found": "Hiçbir şey bulunamadı",
   "Nothing was said yet": "Henüz bir şey söylenmedi",
@@ -1292,5 +1291,14 @@
   "An account needs a name": "Hesabın bir adı olmalı",
   "{} is there already": "{} zaten var",
   "Remove Claude Account?": "Claude hesabı kaldırılsın mı?",
-  "Remove Codex Account?": "Codex hesabı kaldırılsın mı?"
+  "Remove Codex Account?": "Codex hesabı kaldırılsın mı?",
+  "Add note for the AI": "Yapay zekâ için not ekle",
+  "Clear {} notes from this workspace?": "Bu çalışma alanından {} not temizlensin mi?",
+  "Clear Notes": "Notları temizle",
+  "Clear notes…": "Notları temizle…",
+  "Copy notes": "Notları kopyala",
+  "Line {}": "{}. satır",
+  "Lines {}": "{}. satırlar",
+  " (removed)": " (kaldırıldı)",
+  "Review notes that will be deleted: {}": "Silinecek inceleme notları: {}"
 }

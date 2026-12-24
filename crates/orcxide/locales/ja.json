@@ -151,7 +151,6 @@
   "None yet: make one with `orcxide automation add`": "まだありません。`orcxide automation add` で作れます",
   "Normal and insert mode in the built-in editor": "内蔵エディタのノーマルモードと挿入モード",
   "Not saved: {}": "保存できません: {}",
-  "Note on this line": "この行へのメモ",
   "Notes": "ノート",
   "Nothing is open": "開いているものはありません",
   "Nothing was found": "何も見つかりません",
@@ -1291,5 +1290,14 @@
   "An account needs a name": "アカウントには名前が必要です",
   "{} is there already": "{} は既にあります",
   "Remove Claude Account?": "Claude アカウントを削除しますか？",
-  "Remove Codex Account?": "Codex アカウントを削除しますか？"
+  "Remove Codex Account?": "Codex アカウントを削除しますか？",
+  "Add note for the AI": "AI へのメモを追加",
+  "Clear {} notes from this workspace?": "このワークスペースの {} 件のメモを消去しますか？",
+  "Clear Notes": "メモを消去",
+  "Clear notes…": "メモを消去…",
+  "Copy notes": "メモをコピー",
+  "Line {}": "{} 行目",
+  "Lines {}": "{} 行目",
+  " (removed)": "（削除された行）",
+  "Review notes that will be deleted: {}": "削除されるレビューメモ: {}"
 }

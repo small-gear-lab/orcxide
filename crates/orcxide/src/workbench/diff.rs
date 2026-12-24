@@ -3,15 +3,16 @@
 mod conflict;
 mod discard;
 mod history;
+mod notes;
 mod refresh;
 #[cfg(test)]
 mod tests;
 mod view;
 
+pub(super) use notes::{Notes, Writing};
 pub(super) use view::mode as view_mode;
 
-use crate::i18n::{tr, trf};
-use std::fmt::Write as _;
+use crate::i18n::tr;
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
@@ -60,17 +61,6 @@ pub(super) struct Review {
     pub(super) writing: Option<Writing>,
 }
 
-/// Something to say about a line of a change.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Note {
-    path: String,
-    /// The number of the line, in the new file unless it was removed.
-    number: u32,
-    removed: bool,
-    code: String,
-    text: String,
-}
-
 /// A change that is asked of git.
 #[derive(Debug, Clone)]
 pub(super) enum Act {
@@ -102,26 +92,6 @@ struct Fields {
     /// Filters the commits of the history.
     filter: Entity<InputState>,
     _events: [Subscription; 4],
-}
-
-pub(super) struct Writing {
-    note: Note,
-    input: Entity<InputState>,
-    _events: Subscription,
-}
-
-/// The notes as one message to an agent.
-fn message(notes: &[Note]) -> String {
-    let mut message = "Please address these notes on the changes:\n".to_owned();
-    for (number, note) in (1..).zip(notes) {
-        let removed = if note.removed { " (removed line)" } else { "" };
-        let _ = write!(
-            message,
-            "\n{number}. {}:{}{removed}\n   > {}\n   {}\n",
-            note.path, note.number, note.code, note.text
-        );
-    }
-    message
 }
 
 pub(super) fn colour(kind: LineKind, cx: &App) -> Hsla {
@@ -480,56 +450,6 @@ impl Workbench {
         self.choose_file(path, window, cx);
         self.overlay = Some(Overlay::Diff);
         self.focus_active(window, cx);
-    }
-
-    /// Hand all notes on this workspace to its agent: that of the current tab, or else the first one.
-    pub(super) fn send_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let workspace = self.workspace();
-        let agent = std::iter::once(workspace.current)
-            .chain(0..workspace.tabs.len())
-            .find(|&at| workspace.tabs.get(at).is_some_and(|t| t.agent.is_some()));
-        let found = agent.and_then(|at| {
-            let pane = self.panes.get(&workspace.tabs[at].active)?;
-            Some((at, pane.view.clone()))
-        });
-        let Some((at, view)) = found else {
-            self.diff.problem = Some(tr("Start an agent in this workspace first").into());
-            cx.notify();
-            return;
-        };
-        let Some(notes) = self.notes.remove(&self.diff.directory) else {
-            return;
-        };
-        view.read(cx).say(&message(&notes));
-        self.show_tab(at, window, cx);
-    }
-
-    fn note_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let notes = self.notes.get(&self.diff.directory);
-        let Some(notes) = notes.filter(|n| !n.is_empty()) else {
-            return Vec::new();
-        };
-        let send = div()
-            .id("send-notes")
-            .font_weight(FontWeight::BOLD)
-            .child(trf("Send {} to the agent", &[&notes.len().to_string()]))
-            .on_click(cx.listener(|this, _, window, cx| this.send_notes(window, cx)))
-            .into_any_element();
-        let rows = notes.iter().enumerate().map(|(index, note)| {
-            div()
-                .id(("note", index))
-                .child(format!("{}:{} {} ✕", note.path, note.number, note.text))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(notes) = this.notes.get_mut(&this.diff.directory)
-                        && index < notes.len()
-                    {
-                        notes.remove(index);
-                    }
-                    cx.notify();
-                }))
-                .into_any_element()
-        });
-        rows.chain([send]).collect()
     }
 
     /// The changes in the right sidebar: what is done with them, and the files.

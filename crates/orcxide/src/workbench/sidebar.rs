@@ -930,6 +930,8 @@ impl Workbench {
         if self.active > at {
             self.active -= 1;
         }
+        // Its notes went with it.
+        self.forget_notes(path, cx);
         // The files of it that were open are gone with it. Another file that had its tab there moves here.
         self.drop_files(|file| file.path.starts_with(path), cx);
         let here = self.workspace().path.clone();

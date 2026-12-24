@@ -189,7 +189,6 @@
   "None yet: make one with `orcxide automation add`": "Nenhuma ainda: crie uma com `orcxide automation add`",
   "Normal and insert mode in the built-in editor": "Modos normal e de inserção no editor integrado",
   "Not saved: {}": "Não salvo: {}",
-  "Note on this line": "Nota nesta linha",
   "Nothing is open": "Nada está aberto",
   "Nothing was found": "Nada foi encontrado",
   "Nothing was said yet": "Nada foi dito ainda",
@@ -1292,5 +1291,14 @@
   "An account needs a name": "Uma conta precisa de um nome",
   "{} is there already": "{} já existe",
   "Remove Claude Account?": "Remover a conta do Claude?",
-  "Remove Codex Account?": "Remover a conta do Codex?"
+  "Remove Codex Account?": "Remover a conta do Codex?",
+  "Add note for the AI": "Adicionar nota para a IA",
+  "Clear {} notes from this workspace?": "Limpar {} notas deste espaço de trabalho?",
+  "Clear Notes": "Limpar notas",
+  "Clear notes…": "Limpar notas…",
+  "Copy notes": "Copiar notas",
+  "Line {}": "Linha {}",
+  "Lines {}": "Linhas {}",
+  " (removed)": " (removida)",
+  "Review notes that will be deleted: {}": "Notas de revisão que serão excluídas: {}"
 }

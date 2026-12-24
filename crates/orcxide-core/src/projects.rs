@@ -10,6 +10,7 @@ use crate::details::Details;
 use crate::git::Error;
 use crate::hooks::{self, Hooks, Trust};
 use crate::registry::{Registry, Repository, RepositorySettings};
+use crate::review_notes::ReviewNotes;
 use crate::worktree::{self, NewWorktree, Removal, Removed, Worktree};
 
 /// Where things are kept.
@@ -85,6 +86,7 @@ pub struct Projects {
     registry: Mutex<Registry>,
     root: PathBuf,
     trust: Mutex<Trust>,
+    notes: ReviewNotes,
 }
 
 impl Projects {
@@ -94,6 +96,7 @@ impl Projects {
     pub fn open(places: Places) -> Result<Self, Error> {
         let trust = places.registry.with_file_name("trusted.json");
         Ok(Self {
+            notes: ReviewNotes::beside(&places.registry),
             trust: Mutex::new(Trust::new(trust)),
             registry: Mutex::new(Registry::load(places.registry)?),
             root: places.worktrees,
@@ -240,6 +243,8 @@ impl Projects {
         let removed = worktree::remove(repository, path, how)?;
         // A new worktree at the same place is other work.
         self.registry().set_details(path, Details::default())?;
+        // The worktree is gone by now: notes that could not be dropped are no reason to say it is not.
+        let _ = self.notes.forget(path);
         Ok(removed)
     }
 }

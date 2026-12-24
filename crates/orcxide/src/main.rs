@@ -31,7 +31,7 @@ mod vim;
 mod webhook;
 mod workbench;
 
-use orcxide_core::Places;
+use orcxide_core::{Places, ReviewNotes};
 use std::io::Write as _;
 use std::io::{IsTerminal as _, Read as _};
 use std::path::PathBuf;
@@ -346,6 +346,10 @@ fn apply(
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
     workbench.set_quick_commands(config.quick_commands);
+    workbench.set_review_notes(
+        Places::of_user().map(|places| ReviewNotes::beside(&places.registry)),
+        cx,
+    );
     workbench.set_bots_enabled(config.bots.enabled);
     workbench.set_usage(config.usage);
     workbench.set_usage_history(config.usage_history);

@@ -981,6 +981,40 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
 }
 
 /// The rules remove nothing while they are off, and then only what loses nothing and is not pinned.
+/// Keep a note on the workspace at `path`.
+fn note_on(notes: &orcxide_core::ReviewNotes, path: &Path) {
+    let note = orcxide_core::ReviewNote {
+        id: 1,
+        path: "a".to_owned(),
+        start_line: None,
+        line: 1,
+        removed: false,
+        body: "keep me".to_owned(),
+    };
+    notes
+        .change(|notes| {
+            notes.insert(path.to_owned(), vec![note]);
+        })
+        .expect("kept");
+}
+
+/// Give the window a file of review notes with one on `path`.
+fn with_a_note(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    root: &Path,
+    path: &Path,
+) -> orcxide_core::ReviewNotes {
+    let notes = orcxide_core::ReviewNotes::beside(&root.join("registry.json"));
+    note_on(&notes, path);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_review_notes(Some(notes.clone()), cx);
+        });
+    });
+    notes
+}
+
 fn the_rules_remove_only_what_loses_nothing(
     view: &Entity<Workbench>,
     cx: &mut VisualTestContext,
@@ -1017,6 +1051,9 @@ fn the_rules_remove_only_what_loses_nothing(
             },
         })
         .expect("pin");
+    // One with a review note that was not sent stays.
+    let remarked = add("remarked");
+    with_a_note(view, cx, root, &remarked);
     let log = root.join("cleanup.log");
     let rules = |enabled, delete_ignored| crate::config::CleanupConfig {
         enabled,
@@ -1043,6 +1080,7 @@ fn the_rules_remove_only_what_loses_nothing(
     }
     assert!(ahead.exists() && pinned.exists() && dirty.exists());
     assert!(hidden.join("notes").exists());
+    assert!(remarked.exists());
     let written = std::fs::read_to_string(&log).expect("log");
     assert_eq!(written.lines().count(), 2, "{written}");
 }
@@ -1111,7 +1149,13 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
         asked(&view, cx).expect("asked")
     };
 
+    // A note on one that is removed is named by the question and goes with it.
+    let notes = with_a_note(&view, cx, &root, &clean);
     let said = ask(cx);
+    assert!(
+        said.contains("Review notes that will be deleted: 1"),
+        "{said}"
+    );
     for wanted in [
         "Remove 2 workspaces?\n".to_owned(),
         format!(
@@ -1143,6 +1187,7 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
     cx.simulate_keystrokes("tab enter");
     cx.run_until_parked();
     assert!(!clean.exists());
+    assert!(notes.read().expect("read").is_empty());
     assert!(other.join("late").exists());
     assert!(dirty.join("draft").exists());
 
@@ -1862,7 +1907,7 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             let line = DiffLinePosition::new("b", DiffSide::Modified, 1);
-            workbench.write_note(&line, window, cx);
+            workbench.write_note(&line, false, window, cx);
         });
     });
     cx.simulate_input("use a constant");
@@ -1876,7 +1921,7 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
             assert!(workbench.overlay.is_none() && workbench.notes.is_empty());
         });
     });
-    wait_for(&view, "use a constant", cx);
+    wait_for(&view, "User comment: \"use a constant\"", cx);
     // Staged here, a file is told to git.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {

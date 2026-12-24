@@ -3,15 +3,11 @@
 use std::path::Path;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::diff::{
-    Diff, DiffFile, DiffLinePosition, DiffMode, DiffParseOptions, DiffSide, DiffState,
-};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::diff::{Diff, DiffFile, DiffMode, DiffParseOptions, DiffState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{ChangedFile, DiffLine, LineKind, Scope, file_patches, patch_lines};
+use orcxide_core::{ChangedFile, DiffLine, Scope, file_patches, patch_lines};
 
-use super::{Note, Writing};
 use crate::i18n::{tr, trf};
 use crate::workbench::{Overlay, Workbench};
 
@@ -108,71 +104,6 @@ impl Workbench {
         }
     }
 
-    /// Start a note on a line of the diffs that are shown.
-    pub(in crate::workbench) fn write_note(
-        &mut self,
-        position: &DiffLinePosition,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let path = position.path().to_string();
-        let number = u32::try_from(position.line()).ok();
-        let line = self
-            .diff
-            .shown
-            .iter()
-            .find(|s| s.path == path)
-            .and_then(|s| {
-                s.lines.iter().find(|line| match position.side() {
-                    DiffSide::Original => line.old == number,
-                    DiffSide::Modified => line.new == number,
-                })
-            });
-        let Some(line) = line else {
-            return;
-        };
-        let Some(number) = line.new.or(line.old) else {
-            return;
-        };
-        let note = Note {
-            path,
-            number,
-            removed: line.kind == LineKind::Removed,
-            code: line.text.clone(),
-            text: String::new(),
-        };
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Note on this line")));
-        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.keep_note(window, cx);
-            }
-        });
-        input.update(cx, |input, cx| input.focus(window, cx));
-        self.diff.writing = Some(Writing {
-            note,
-            input,
-            _events: events,
-        });
-        cx.notify();
-    }
-
-    fn keep_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Writing {
-            mut note, input, ..
-        }) = self.diff.writing.take()
-        else {
-            return;
-        };
-        input.read(cx).value().trim().clone_into(&mut note.text);
-        if !note.text.is_empty() {
-            self.notes
-                .entry(self.diff.directory.clone())
-                .or_default()
-                .push(note);
-        }
-        self.focus_active(window, cx);
-    }
-
     fn mode_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let side_by_side = self.side_by_side;
         div()
@@ -211,8 +142,11 @@ impl Workbench {
                 .when_some(font, |diff, font| {
                     diff.font_family(SharedString::from(font))
                 })
-                .on_line_click(move |position, _, window, cx| {
-                    let _ = this.update(cx, |this, cx| this.write_note(position, window, cx));
+                .on_line_click(move |position, click, window, cx| {
+                    let extend = click.modifiers().shift;
+                    let _ = this.update(cx, |this, cx| {
+                        this.write_note(position, extend, window, cx);
+                    });
                 })
         });
         let title = if self.diff.all {
@@ -252,6 +186,6 @@ impl Workbench {
             .children(left_out)
             .child(div().flex_1().min_h_0().children(diff))
             .children(self.note_rows(cx))
-            .children(self.diff.writing.as_ref().map(|w| Input::new(&w.input)))
+            .children(self.note_field(cx))
     }
 }

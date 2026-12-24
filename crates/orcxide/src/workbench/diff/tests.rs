@@ -3,8 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
-use orcxide_core::{Operation, Resolution, Scope};
+use gpui_kit::component::diff::{DiffLinePosition, DiffSide};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use orcxide_core::{Operation, Resolution, ReviewNotes, Scope};
 use orcxide_terminal::SpawnOptions;
 
 use super::Act;
@@ -292,4 +293,86 @@ fn conflicts_are_solved_and_the_merge_goes_on(cx: &mut TestAppContext) {
         "Merge branch 'other'"
     );
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The bodies of the notes that are kept for `root`, as the file has them.
+fn kept(store: &ReviewNotes, root: &Path) -> Vec<(String, String)> {
+    let notes = store.read().expect("read");
+    let notes = notes.get(root).cloned().unwrap_or_default();
+    notes.into_iter().map(|n| (n.lines(), n.body)).collect()
+}
+
+#[gpui_kit::test]
+fn notes_of_several_lines_are_kept_changed_and_cleared_after_a_question(cx: &mut TestAppContext) {
+    let root = scratch("notes-root");
+    repository(&root);
+    std::fs::write(root.join("a"), "one\ntwo\nthree\n").expect("write");
+    let data = scratch("notes-data");
+    let store = ReviewNotes::beside(&data.join("registry.json"));
+    let (view, cx) = window(&root, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_review_notes(Some(store.clone()), cx);
+            workbench.show_file("a".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let line = |number| DiffLinePosition::new("a", DiffSide::Modified, number);
+
+    // Shift and return starts a new line; return keeps the note, and shift and a click make it reach further.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.write_note(&line(2), false, window, cx);
+        });
+    });
+    cx.simulate_input("why");
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_input("here");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.write_note(&line(3), true, window, cx);
+        });
+    });
+    cx.simulate_keystrokes("enter");
+    assert_eq!(kept(&store, &root), [("2-3".into(), "why\nhere".into())]);
+
+    // Escape writes nothing.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.write_note(&line(1), false, window, cx);
+        });
+    });
+    cx.simulate_input("no");
+    cx.simulate_keystrokes("escape");
+    assert!(cx.read_entity(&view, |w, _| w.diff.writing.is_none()));
+
+    // A kept note is changed in its place, and one that is emptied stays as it was.
+    let id = cx.read_entity(&view, |w, _| w.shown_notes()[0].id);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.edit_note(id, window, cx));
+    });
+    cx.simulate_input("!");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(kept(&store, &root), [("2-3".into(), "why\nhere!".into())]);
+
+    // What the file has is shown again in a window that reads it.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.notes.by.clear();
+            workbench.set_review_notes(Some(store.clone()), cx);
+            assert_eq!(workbench.notes_under(&root), 1);
+        });
+    });
+
+    // Clearing asks first, and cancelling keeps them.
+    // Return presses Cancel.
+    for (keys, left) in [("enter", 1), ("tab enter", 0)] {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.ask_clear_notes(window, cx));
+        });
+        cx.simulate_keystrokes(keys);
+        assert_eq!(kept(&store, &root).len(), left);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&data);
 }

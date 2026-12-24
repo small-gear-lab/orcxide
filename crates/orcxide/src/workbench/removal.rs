@@ -115,6 +115,13 @@ impl Workbench {
             );
         }
         let mut lines = listed("Terminals and agents that will be closed: {}", &terminals);
+        let notes = self.notes_under(path);
+        if notes > 0 {
+            lines.push(Line::Warning(trf(
+                "Review notes that will be deleted: {}",
+                &[&notes.to_string()],
+            )));
+        }
         for file in self.unsaved_files(cx) {
             if file.starts_with(path) {
                 lines.push(Line::Warning(trf(

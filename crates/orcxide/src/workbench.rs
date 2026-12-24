@@ -315,7 +315,7 @@ pub struct Workbench {
     /// How what is deleted in the explorer goes to the trash.
     trash: explorer::operations::Trash,
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
-    notes: BTreeMap<PathBuf, Vec<diff::Note>>,
+    notes: diff::Notes,
     /// How long a done agent is left running unseen.
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
@@ -437,7 +437,7 @@ impl Workbench {
             explorer: explorer::Explorer::default(),
             explorer_focus: cx.focus_handle(),
             trash: explorer::operations::trash(),
-            notes: BTreeMap::new(),
+            notes: diff::Notes::default(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
             awake: None,
