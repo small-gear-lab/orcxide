@@ -5444,3 +5444,84 @@ fn the_sidebars_are_dragged_to_a_width_that_is_kept(cx: &mut TestAppContext) {
     assert!(written.contains("\"sidebar_width\": 220"), "{written}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_list_is_folded_grouped_and_dragged_into_an_order(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-list-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repository = root.join("demo");
+    std::fs::create_dir_all(&repository).expect("directory");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "start"],
+    );
+    let second = root.join("second");
+    let second = second.to_str().expect("a path");
+    git(
+        &repository,
+        &["worktree", "add", "-q", "-b", "second", second],
+    );
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("worktrees"),
+    };
+    let projects = Arc::new(Projects::open(places).expect("registry"));
+    projects.add(&repository).expect("added");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1280.), px(800.)));
+    view.update_in(cx, |this, window, cx| {
+        this.backend = Backend::Local(Some(projects));
+        this.refresh(window, cx);
+    });
+    cx.run_until_parked();
+    let listed = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let names = this.listed_workspaces().into_iter().map(|path| {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                name.unwrap_or_default()
+            });
+            names.collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(listed(cx), ["demo", "second"]);
+    // A click on the heading of the repository folds it, and one more opens it.
+    let heading = cx.debug_bounds("project-0").expect("the heading").center();
+    let heading = gpui_kit::point(px(70.), heading.y);
+    cx.simulate_click(heading, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("workspace-0-1").is_none());
+    cx.simulate_click(heading, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    // Sorted by hand, one row is dragged onto another.
+    view.update(cx, |this, cx| {
+        this.sort_by(super::listing::SortBy::Manual, cx);
+    });
+    cx.run_until_parked();
+    let row = |name, cx: &mut VisualTestContext| cx.debug_bounds(name).expect("a row").center();
+    let (first, other) = (row("workspace-0-0", cx), row("workspace-0-1", cx));
+    let none = gpui_kit::Modifiers::default();
+    cx.simulate_mouse_down(other, gpui_kit::MouseButton::Left, none);
+    cx.simulate_mouse_move(first, gpui_kit::MouseButton::Left, none);
+    cx.simulate_mouse_move(first, gpui_kit::MouseButton::Left, none);
+    cx.simulate_mouse_up(first, gpui_kit::MouseButton::Left, none);
+    cx.run_until_parked();
+    assert_eq!(listed(cx), ["second", "demo"]);
+    // Under no heading, the rows stay and the headings go.
+    view.update(cx, |this, cx| {
+        let group_by = super::listing::GroupBy::None;
+        this.arrange_window(|arranged| arranged.list.group_by = group_by, cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("project-0").is_none());
+    assert!(cx.debug_bounds("workspace-0-1").is_some());
+    // Search opens the list to jump with.
+    let search = cx.debug_bounds("search").expect("the field").center();
+    cx.simulate_click(search, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_entity(&view, |this, _| this.palette_selection()),
+        Some(0)
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -56,6 +56,9 @@ pub struct SavedWorkspace {
     /// When it was last shown, in seconds since 1970.
     #[serde(default)]
     pub used: Option<u64>,
+    /// When something last happened in it.
+    #[serde(default)]
+    pub stirred: Option<u64>,
     pub tabs: Vec<SavedTab>,
     pub current: usize,
 }

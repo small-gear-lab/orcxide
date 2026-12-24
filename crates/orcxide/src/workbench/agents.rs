@@ -435,6 +435,7 @@ impl Workbench {
                     continue;
                 }
                 tab.status = found;
+                workspace.stirred = Some(super::now());
                 changed = true;
                 if !matches!(found, Some(Status::Working | Status::Running)) {
                     rested.extend(workspace.path.clone());

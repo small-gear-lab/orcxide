@@ -429,6 +429,14 @@ pub fn worktree(
             };
             let repository = absolute(here, repository)?;
             let made = repositories.change(Change::Create { repository, wanted })?;
+            let details = orcxide_core::Details {
+                from_cli: true,
+                ..orcxide_core::Details::default()
+            };
+            repositories.change(Change::Details {
+                path: made.clone(),
+                details,
+            })?;
             writeln!(out, "{}", made.display()).map_err(|error| error.to_string())
         }
         ["remove", directory, ref options @ ..] => {

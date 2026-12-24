@@ -6,13 +6,15 @@
 
 //! How the user arranged the window, which is no setting: kept in `view.json` beside the registry.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
 use super::Workbench;
+use super::listing::{Arrangement, Facts, Group, arrange};
+use crate::status::Status;
 
 /// The narrowest a sidebar can be dragged to, in pixels.
 const NARROWEST: f32 = 220.;
@@ -29,6 +31,8 @@ pub(super) struct View {
     pub(super) sidebar_width: u16,
     /// Of the sidebar at the right.
     pub(super) side_width: u16,
+    /// How the list of workspaces is grouped, sorted and filtered.
+    pub(super) list: Arrangement,
 }
 
 impl Default for View {
@@ -36,6 +40,7 @@ impl Default for View {
         Self {
             sidebar_width: 280,
             side_width: 350,
+            list: Arrangement::default(),
         }
     }
 }
@@ -114,6 +119,43 @@ impl Workbench {
         cx.notify();
     }
 
+    /// What only the window knows of the workspace of `path`.
+    fn facts(&self, path: &Path) -> Facts {
+        let workspace = self
+            .workspaces
+            .iter()
+            .find(|w| w.path.as_deref() == Some(path));
+        let attention = match self.agent_status(&path.to_owned()) {
+            Some(Status::Waiting | Status::Failed) => 0,
+            Some(Status::Done) if self.is_unread(&path.to_owned()) => 1,
+            Some(Status::Working) => 2,
+            _ => 3,
+        };
+        Facts {
+            sleeping: workspace.is_none_or(|w| w.tabs.is_empty()),
+            shown: self.workspace().path.as_deref() == Some(path),
+            activity: workspace.and_then(|w| w.stirred).unwrap_or(0),
+            attention,
+        }
+    }
+
+    /// The groups of the list of workspaces, as the sidebar shows them.
+    pub(super) fn groups(&self) -> Vec<Group> {
+        arrange(&self.sidebar.projects, &self.kept.view.list, &|path| {
+            self.facts(path)
+        })
+    }
+
+    /// The workspaces of the list in the order they are listed, those of folded groups among them.
+    pub(super) fn listed_workspaces(&self) -> Vec<PathBuf> {
+        let projects = &self.sidebar.projects;
+        self.groups()
+            .iter()
+            .flat_map(|group| &group.entries)
+            .map(|entry| projects[entry.project].worktrees[entry.place].path.clone())
+            .collect()
+    }
+
     pub(super) fn drag_sidebar_width(
         &mut self,
         event: &DragMoveEvent<LeftEdge>,
@@ -154,7 +196,7 @@ pub(super) fn right_handle(cx: &App) -> Stateful<Div> {
 }
 
 /// Written beside and renamed, so that a crash leaves the old file or the new one.
-fn write(file: &std::path::Path, view: &View) -> std::io::Result<()> {
+fn write(file: &Path, view: &View) -> std::io::Result<()> {
     if let Some(directory) = file.parent() {
         std::fs::create_dir_all(directory)?;
     }

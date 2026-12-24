@@ -6,7 +6,7 @@ use gpui_kit::*;
 use orcxide_core::{Details, Status};
 
 use super::Workbench;
-use super::details::{arrange, name_of};
+use super::details::name_of;
 use crate::backend::Change;
 
 /// The column a card goes to from `status`, `step` columns further, if there is one.
@@ -29,27 +29,25 @@ impl Workbench {
     }
 
     fn cards(&self, status: Status) -> Vec<Card> {
-        self.sidebar
-            .projects
+        self.groups()
             .iter()
-            .flat_map(|project| {
-                arrange(project, self.sidebar.filter(), self.sidebar.sort())
-                    .into_iter()
-                    .filter_map(move |(_, worktree)| {
-                        let details = project.details.get(&worktree.path);
-                        if details.map_or_default(|d| d.status) != status {
-                            return None;
-                        }
-                        Some(Card {
-                            path: worktree.path.clone(),
-                            title: format!(
-                                "{} — {}",
-                                name_of(project, worktree),
-                                project.repository.name
-                            ),
-                            comment: details.and_then(|d| d.comment.clone()),
-                        })
-                    })
+            .flat_map(|group| &group.entries)
+            .filter_map(|entry| {
+                let project = &self.sidebar.projects[entry.project];
+                let worktree = &project.worktrees[entry.place];
+                let details = project.details.get(&worktree.path);
+                if details.map_or_default(|d| d.status) != status {
+                    return None;
+                }
+                Some(Card {
+                    path: worktree.path.clone(),
+                    title: format!(
+                        "{} — {}",
+                        name_of(project, worktree),
+                        project.repository.name
+                    ),
+                    comment: details.and_then(|d| d.comment.clone()),
+                })
             })
             .collect()
     }

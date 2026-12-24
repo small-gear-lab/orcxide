@@ -1,94 +1,16 @@
-//! The form for what the user says about a workspace, and the order and filter of the list.
+//! The form for what the user says about a workspace.
 
 use crate::i18n::{tr, trf};
 use std::path::PathBuf;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
-use orcxide_core::{Details, Project, RepositoryConfig, Status, Step, Worktree};
+use orcxide_core::{Details, RepositoryConfig, Status, Step};
 
 use super::Workbench;
 use crate::backend::Change;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Sort {
-    /// As git lists them: the primary checkout first.
-    #[default]
-    Git,
-    Name,
-    Status,
-}
-
-impl Sort {
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Git => tr("Sort: as made"),
-            Self::Name => tr("Sort: name"),
-            Self::Status => tr("Sort: status"),
-        }
-    }
-
-    pub(super) const fn next(self) -> Self {
-        match self {
-            Self::Git => Self::Name,
-            Self::Name => Self::Status,
-            Self::Status => Self::Git,
-        }
-    }
-}
-
-/// The name a workspace is shown by.
-pub(super) fn name_of(project: &Project, worktree: &Worktree) -> String {
-    project
-        .details
-        .get(&worktree.path)
-        .and_then(|details| details.name.clone())
-        .or_else(|| worktree.branch.clone())
-        .unwrap_or_else(|| {
-            worktree
-                .path
-                .file_name()
-                .map_or_default(|n| n.to_string_lossy().into_owned())
-        })
-}
-
-/// The worktrees of a repository that have every word of the filter in their name, branch, comment or status; pinned
-/// ones first. Each comes with its place in git's list.
-pub(super) fn arrange<'a>(
-    project: &'a Project,
-    filter: &str,
-    sort: Sort,
-) -> Vec<(usize, &'a Worktree)> {
-    let filter = filter.to_lowercase();
-    let details = |w: &Worktree| project.details.get(&w.path).cloned().unwrap_or_default();
-    let mut shown: Vec<(usize, &Worktree)> = project
-        .worktrees
-        .iter()
-        .enumerate()
-        .filter(|(_, worktree)| {
-            let details = details(worktree);
-            let text = format!(
-                "{} {} {} {}",
-                name_of(project, worktree),
-                worktree.branch.as_deref().unwrap_or_default(),
-                details.comment.unwrap_or_default(),
-                details.status.label(),
-            )
-            .to_lowercase();
-            filter.split_whitespace().all(|word| text.contains(word))
-        })
-        .collect();
-    shown.sort_by_cached_key(|(place, worktree)| {
-        let details = details(worktree);
-        let by = match sort {
-            Sort::Git => (Status::default(), String::new()),
-            Sort::Name => (Status::default(), name_of(project, worktree).to_lowercase()),
-            Sort::Status => (details.status, String::new()),
-        };
-        (!details.pinned, by, *place)
-    });
-    shown
-}
+pub(super) use super::listing::name_of;
 
 pub(super) struct Form {
     path: PathBuf,
@@ -271,62 +193,5 @@ impl Workbench {
                 )
                 .into_any_element(),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::collections::BTreeMap;
-
-    use orcxide_core::{Details, Project, Repository, Status, Worktree};
-
-    use super::{Sort, arrange};
-
-    fn worktree(branch: &str) -> Worktree {
-        Worktree {
-            path: format!("/w/{branch}").into(),
-            branch: Some(branch.to_owned()),
-            bare: false,
-            locked: false,
-            missing: false,
-        }
-    }
-
-    #[test]
-    fn pinned_ones_come_first_and_every_word_of_the_filter_must_be_there() {
-        let detail = |status, pinned, comment: &str| Details {
-            name: None,
-            comment: Some(comment.to_owned()),
-            status,
-            pinned,
-            muted: false,
-        };
-        let project = Project {
-            repository: Repository {
-                path: "/w/main".into(),
-                name: "w".to_owned(),
-                folder: false,
-            },
-            worktrees: ["main", "zeta", "alpha"].map(worktree).to_vec(),
-            details: BTreeMap::from([
-                (
-                    "/w/zeta".into(),
-                    detail(Status::Todo, false, "fix the login"),
-                ),
-                ("/w/alpha".into(), detail(Status::Done, true, "")),
-            ]),
-            problem: None,
-        };
-        let places = |filter, sort| -> Vec<usize> {
-            arrange(&project, filter, sort)
-                .iter()
-                .map(|(place, _)| *place)
-                .collect()
-        };
-        assert_eq!(places("", Sort::Git), [2, 0, 1]);
-        assert_eq!(places("", Sort::Name), [2, 0, 1]);
-        assert_eq!(places("", Sort::Status), [2, 1, 0]);
-        assert_eq!(places("login todo", Sort::Git), [1]);
-        assert_eq!(places("nothing", Sort::Git), Vec::<usize>::new());
     }
 }

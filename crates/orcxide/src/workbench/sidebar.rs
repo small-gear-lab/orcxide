@@ -1,11 +1,11 @@
 //! The list of repositories and their worktrees beside the terminals.
 
-use crate::i18n::{tr, trf};
+use crate::i18n::tr;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -17,10 +17,12 @@ use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::admission::Review;
-use super::details::{Sort, arrange, name_of};
+use super::details::name_of;
 use super::dialog::button;
+use super::listing::{Entry, Head};
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
+use super::palette::Kind as Kind_;
 use crate::backend::Change;
 use crate::launch::Launch;
 
@@ -28,7 +30,6 @@ use crate::launch::Launch;
 #[derive(Clone)]
 pub(super) enum Question {
     Repository,
-    Filter,
     Worktree(PathBuf),
     Bot,
     /// The new name of the bot of this folder.
@@ -81,9 +82,6 @@ pub(super) struct Sidebar {
     pub(super) review: Option<Review>,
     pub(super) hidden: bool,
     pub(super) projects: Vec<Project>,
-    /// Only workspaces that have these words are listed.
-    filter: String,
-    sort: Sort,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
     pub(super) agent: Option<String>,
@@ -145,14 +143,6 @@ impl Sidebar {
             .iter()
             .flat_map(|project| project.worktrees.iter().map(|w| w.path.clone()))
             .collect()
-    }
-
-    pub(super) fn filter(&self) -> &str {
-        &self.filter
-    }
-
-    pub(super) const fn sort(&self) -> Sort {
-        self.sort
     }
 
     /// The git repository that a checkout belongs to.
@@ -225,23 +215,6 @@ impl Workbench {
     ) {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
-            // The list follows the filter as it is typed.
-            if matches!(event, InputEvent::Change)
-                && matches!(
-                    this.sidebar.field,
-                    Some(Field {
-                        question: Question::Filter,
-                        ..
-                    })
-                )
-            {
-                input
-                    .read(cx)
-                    .value()
-                    .as_ref()
-                    .clone_into(&mut this.sidebar.filter);
-                cx.notify();
-            }
             if matches!(event, InputEvent::Change) {
                 // What went wrong was about what had been typed before.
                 if let Some(field) = &mut this.sidebar.field {
@@ -504,18 +477,13 @@ impl Workbench {
         self.ask_work(repository, window, cx);
     }
 
-    pub(super) fn ask_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.sidebar.filter.clear();
-        self.ask(Question::Filter, tr("Filter workspaces"), window, cx);
-    }
-
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
         self.focus_active(window, cx);
     }
 
     /// Answer what is asked with what is typed, as the return key does.
-    pub(super) fn confirm_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_field(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(field) = &self.sidebar.field else {
             return;
         };
@@ -523,14 +491,10 @@ impl Workbench {
         self.answered(&answer, window, cx);
     }
 
-    fn answered(&mut self, answer: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn answered(&mut self, answer: &str, window: &Window, cx: &mut Context<Self>) {
         let Some(field) = &self.sidebar.field else {
             return;
         };
-        if matches!(field.question, Question::Filter) {
-            self.close_field(window, cx);
-            return;
-        }
         if field.waiting {
             return;
         }
@@ -550,7 +514,7 @@ impl Workbench {
             return;
         }
         let change = match &field.question {
-            Question::Filter | Question::Bot | Question::RenameBot(_) | Question::RenameChat(_) => {
+            Question::Bot | Question::RenameBot(_) | Question::RenameChat(_) => {
                 return;
             }
             Question::Repository if answer.is_empty() => return,
@@ -992,96 +956,159 @@ impl Workbench {
 
     /// The rows of the list, and which of them is of the workspace that is shown.
     fn rows(&self, cx: &Context<Self>) -> (Vec<AnyElement>, Option<usize>) {
-        let active = self.workspace().path.clone();
+        let active = self.workspace().path.as_ref();
+        let projects = &self.sidebar.projects;
+        let folded = &self.kept.view.list.folded;
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut shown_at = None;
-        for (number, project) in self.sidebar.projects.iter().enumerate() {
-            rows.push(Self::project_row(number, project, cx));
-            for (place, worktree) in arrange(project, &self.sidebar.filter, self.sidebar.sort) {
-                let details = project.details.get(&worktree.path);
-                let mut name = name_of(project, worktree);
-                if let Some(details) = details
-                    && details.status != Status::default()
-                {
-                    name = format!("{name} [{}]", details.status.label());
+        for group in self.groups() {
+            let key = group.head.key(projects);
+            let closed = folded.contains(&key);
+            match group.head {
+                Head::Project(number) => rows.push(self.project_row(number, closed, cx)),
+                Head::All => {}
+                Head::Pinned | Head::Status(_) => {
+                    rows.push(Self::group_row(
+                        group.head,
+                        key,
+                        group.entries.len(),
+                        closed,
+                        cx,
+                    ));
                 }
-                let pinned = details.is_some_and(|d| d.pinned);
-                let status = self.agent_status(&worktree.path);
-                let comment = details.and_then(|d| d.comment.clone());
-                let edited = worktree.path.clone();
-                let shown = active.as_ref() == Some(&worktree.path);
-                let path = worktree.path.clone();
-                let repository = project.repository.path.clone();
-                let removed = worktree.path.clone();
-                let muted = cx.theme().muted_foreground;
+            }
+            if closed {
+                continue;
+            }
+            for entry in group.entries {
+                let shown = active == Some(&projects[entry.project].worktrees[entry.place].path);
                 shown_at = shown.then_some(rows.len()).or(shown_at);
-                rows.push(
-                    div()
-                        .id(("worktree", number * 1000 + place))
-                        .debug_selector(move || format!("workspace-{number}-{place}"))
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .flex_none()
-                        .min_h(px(38.))
-                        .mx_2()
-                        .px_2()
-                        .py_1()
-                        .rounded_lg()
-                        .cursor_pointer()
-                        .when(shown, |row| row.bg(cx.theme().sidebar_accent))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.show_workspace(Some(path.clone()), window, cx);
-                        }))
-                        .children(status.map(|status| crate::look::status_icon(status, cx)))
-                        .children(
-                            pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .child(
-                                    div()
-                                        .when(self.is_unread(&worktree.path), |name| {
-                                            name.font_weight(FontWeight::BOLD)
-                                        })
-                                        .child(name),
-                                )
-                                .children(comment.map(|comment| {
-                                    div().text_xs().text_color(muted).child(comment)
-                                }))
-                                .children(
-                                    self.usage
-                                        .line(&worktree.path)
-                                        .map(|line| div().text_xs().text_color(muted).child(line)),
-                                ),
-                        )
-                        .children(
-                            self.age_of(&worktree.path)
-                                .map(|age| div().text_xs().text_color(muted).child(age)),
-                        )
-                        .child(
-                            small(("edit", number * 1000 + place), IconName::Ellipsis)
-                                .text_color(muted)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.edit_details(edited.clone(), window, cx);
-                                })),
-                        )
-                        // The primary checkout cannot be removed.
-                        .when(place > 0, |row| {
-                            let id = number * 1000 + place;
-                            row.child(Self::remove_button(id, repository, removed, cx))
-                        })
-                        .context_menu(Self::row_menu(worktree.path.clone(), cx))
-                        .into_any_element(),
-                );
+                rows.push(self.workspace_row(entry, group.head, shown, cx));
             }
         }
         (rows, shown_at)
+    }
+
+    /// The heading of the pinned workspaces or of a status, which folds them away.
+    fn group_row(
+        head: Head,
+        key: String,
+        count: usize,
+        closed: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let label = match head {
+            Head::Status(status) => tr(status.label()),
+            _ => tr("Pinned"),
+        };
+        let selector = key.clone();
+        div()
+            .id(SharedString::from(key.clone()))
+            .debug_selector(move || format!("group-{selector}"))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1()
+            .px_4()
+            .pt_2()
+            .cursor_pointer()
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(cx.theme().muted_foreground)
+            .child(fold_mark(closed))
+            .child(label)
+            .child(div().opacity(0.6).child(count.to_string()))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key.clone(), cx)))
+            .into_any_element()
+    }
+
+    fn workspace_row(
+        &self,
+        entry: Entry,
+        head: Head,
+        shown: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Entry {
+            project: number,
+            place,
+        } = entry;
+        let project = &self.sidebar.projects[number];
+        let worktree = &project.worktrees[place];
+        let details = project.details.get(&worktree.path);
+        let mut name = name_of(project, worktree);
+        if let Some(details) = details
+            && details.status != Status::default()
+        {
+            name = format!("{name} [{}]", details.status.label());
+        }
+        let pinned = details.is_some_and(|d| d.pinned);
+        let status = self.agent_status(&worktree.path);
+        let comment = details.and_then(|d| d.comment.clone());
+        // Under another heading than that of its repository, it says which that is.
+        let of = (!matches!(head, Head::Project(_))).then(|| project.repository.name.clone());
+        let edited = worktree.path.clone();
+        let path = worktree.path.clone();
+        let repository = project.repository.path.clone();
+        let removed = worktree.path.clone();
+        let muted = cx.theme().muted_foreground;
+        let id = number * 1000 + place;
+        let line = |text: String| div().text_xs().text_color(muted).child(text);
+        let row = div()
+            .id(("worktree", id))
+            .debug_selector(move || format!("workspace-{number}-{place}"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .flex_none()
+            .min_h(px(38.))
+            .mx_2()
+            .px_2()
+            .py_1()
+            .rounded_lg()
+            .cursor_pointer()
+            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_workspace(Some(path.clone()), window, cx);
+            }))
+            .children(status.map(|status| crate::look::status_icon(status, cx)))
+            .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .child(
+                        div()
+                            .when(self.is_unread(&worktree.path), |name| {
+                                name.font_weight(FontWeight::BOLD)
+                            })
+                            .child(name),
+                    )
+                    .children(of.map(line))
+                    .children(comment.map(line))
+                    .children(self.usage.line(&worktree.path).map(line)),
+            )
+            .children(
+                self.age_of(&worktree.path)
+                    .map(|age| div().text_xs().text_color(muted).child(age)),
+            )
+            .child(
+                small(("edit", id), IconName::Ellipsis)
+                    .text_color(muted)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.edit_details(edited.clone(), window, cx);
+                    })),
+            )
+            // The primary checkout cannot be removed.
+            .when(place > 0, |row| {
+                row.child(Self::remove_button(id, repository, removed, cx))
+            });
+        self.draggable_workspace(row, &worktree.path, cx)
+            .context_menu(Self::row_menu(worktree.path.clone(), cx))
+            .into_any_element()
     }
 
     /// The button of a row that removes its workspace.
@@ -1138,10 +1165,7 @@ impl Workbench {
                 .text_sm()
                 .overflow_hidden()
                 .child(self.history_row(cx))
-                .child(self.field(cx).map_or_else(
-                    || self.search_box(cx).into_any_element(),
-                    IntoElement::into_any_element,
-                ))
+                .child(Self::search_box(cx))
                 .children(self.bots_section(cx))
                 .child(self.projects_heading(cx))
                 // Only the list scrolls: what is above it and below it stays in place.
@@ -1225,11 +1249,11 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Filters the workspaces; the text stays in it.
-    fn search_box(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let filter = &self.sidebar.filter;
+    /// Opens the list to jump with, which searches.
+    fn search_box(cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
-            .id("filter")
+            .id("search")
+            .debug_selector(|| "search".to_owned())
             .flex()
             .flex_none()
             .items_center()
@@ -1242,12 +1266,10 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .cursor_pointer()
             .child(Icon::new(IconName::Search).size_4())
-            .child(if filter.is_empty() {
-                tr("Search").to_owned()
-            } else {
-                trf("Filter: {}", &[filter])
-            })
-            .on_click(cx.listener(|this, _, window, cx| this.ask_filter(window, cx)))
+            .child(tr("Search"))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open_palette(Kind_::Jump, window, cx);
+            }))
     }
 
     fn projects_heading(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -1265,17 +1287,7 @@ impl Workbench {
                     .font_weight(FontWeight::MEDIUM)
                     .child(tr("Projects")),
             )
-            .child(
-                div()
-                    .id("sort")
-                    .text_xs()
-                    .cursor_pointer()
-                    .child(self.sidebar.sort.label())
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.sidebar.sort = this.sidebar.sort.next();
-                        cx.notify();
-                    })),
-            )
+            .child(self.options_button(cx))
             .child(
                 small("cleanup-worktrees", IconName::BrushCleaning)
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_cleanup(window, cx))),
@@ -1342,7 +1354,9 @@ impl Workbench {
         )
     }
 
-    fn project_row(number: usize, project: &Project, cx: &Context<Self>) -> AnyElement {
+    fn project_row(&self, number: usize, closed: bool, cx: &Context<Self>) -> AnyElement {
+        let project = &self.sidebar.projects[number];
+        let key = Head::Project(number).key(&self.sidebar.projects);
         let repository = project.repository.path.clone();
         let forgotten = project.repository.path.clone();
         let new_worktree = (!project.repository.folder).then(|| {
@@ -1365,7 +1379,7 @@ impl Workbench {
             .child(forget);
         let workbench = cx.weak_entity();
         let (path, folder) = (project.repository.path.clone(), project.repository.folder);
-        div()
+        let row = div()
             .id(("project", number))
             .debug_selector(move || format!("project-{number}"))
             .flex()
@@ -1378,6 +1392,10 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_2()
+                    .id(("fold", number))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key.clone(), cx)))
+                    .when(closed, |heading| heading.child(fold_mark(true)))
                     .child(badge(&project.repository.name))
                     .child(
                         div()
@@ -1389,37 +1407,21 @@ impl Workbench {
                     )
                     .child(buttons),
             )
-            .children(project.problem.clone())
+            .children(project.problem.clone());
+        self.draggable_project(row, &project.repository.path, cx)
             .context_menu(move |menu, _, _| Self::project_menu(&workbench, &path, folder, menu))
             .into_any_element()
     }
+}
 
-    fn field(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
-        let field = self.sidebar.field.as_ref()?;
-        if !matches!(field.question, Question::Filter) {
-            return None;
-        }
-        Some(
-            div()
-                .px_2()
-                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "escape" {
-                        cx.stop_propagation();
-                        if matches!(
-                            this.sidebar.field,
-                            Some(Field {
-                                question: Question::Filter,
-                                ..
-                            })
-                        ) {
-                            this.sidebar.filter.clear();
-                        }
-                        this.close_field(window, cx);
-                    }
-                }))
-                .child(Input::new(&field.input)),
-        )
-    }
+/// The mark of a group that is folded or open.
+fn fold_mark(closed: bool) -> Icon {
+    let mark = if closed {
+        IconName::ChevronRight
+    } else {
+        IconName::ChevronDown
+    };
+    Icon::new(mark).size_3()
 }
 
 /// How many directories are offered at most: the list is under the field, in a dialog.

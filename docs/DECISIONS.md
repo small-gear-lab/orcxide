@@ -1089,3 +1089,15 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
   what is between them.
 - How the window is arranged is not a setting, so it is not in `config.toml`: it is kept in `view.json` beside the
   registry, as Orca keeps it apart from its settings.
+
+## Grouping, sorting and filtering the workspaces (#390)
+
+- As in Orca, "Workspace options" at the head of the list groups it (none, status, project; project unless told),
+  sorts it (name, agent activity, recent, project, manual; recent unless told), orders the projects and filters. The
+  text filter that was under "Search" is gone: "Search" opens the list to jump with, as in Orca. The groups fold,
+  pinned workspaces have a group of their own at the top, and what is arranged by hand is dragged.
+- "Recent" is when something last happened in a workspace: a terminal was opened by the user or an agent said
+  something. Looking at a workspace does not move it.
+- A workspace is sleeping while no terminal is open in it. "Hide automation-created" and the filters for hosts and
+  other devices are not there: automations make no worktrees here, and the workspaces on SSH hosts are listed
+  apart.

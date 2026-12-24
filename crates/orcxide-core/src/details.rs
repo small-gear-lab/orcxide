@@ -37,4 +37,6 @@ pub struct Details {
     pub pinned: bool,
     /// No notifications for what happens in it.
     pub muted: bool,
+    /// It was made from the command line.
+    pub from_cli: bool,
 }

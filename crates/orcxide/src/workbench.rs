@@ -64,6 +64,7 @@ mod file_view;
 mod frame;
 mod guide;
 mod hosts;
+mod listing;
 mod new_project;
 mod new_workspace;
 mod page;
@@ -92,6 +93,7 @@ mod tests;
 mod unsaved;
 mod usage;
 mod view;
+mod view_menu;
 mod write;
 
 const CONTEXT: &str = "Workbench";
@@ -187,6 +189,8 @@ struct Workspace {
     path: Option<PathBuf>,
     /// When it was last shown, in seconds since 1970.
     used: Option<u64>,
+    /// When something last happened in it: a terminal was opened or an agent said something.
+    stirred: Option<u64>,
     /// Conversations that wait to be continued.
     asleep: Vec<Asleep>,
     tabs: Vec<Tab>,
@@ -198,6 +202,7 @@ impl Workspace {
         Self {
             path,
             used: None,
+            stirred: None,
             asleep: Vec::new(),
             tabs: Vec::new(),
             current: 0,
@@ -585,7 +590,10 @@ impl Workbench {
         self.enter_workspace(path);
         if self.workspace().tabs.is_empty() {
             let shell = self.new_shell();
+            // Looking at a workspace is not something that happens in it: the list must not move under the pointer.
+            let stirred = self.workspace().stirred;
             self.open_tab(shell, None, window, cx);
+            self.workspace_mut().stirred = stirred;
         } else {
             self.focus_active(window, cx);
         }
@@ -659,6 +667,7 @@ impl Workbench {
             let at = self.workspace_of(workspace.path.clone());
             self.workspaces[at].asleep.clone_from(&workspace.asleep);
             self.workspaces[at].used = workspace.used;
+            self.workspaces[at].stirred = workspace.stirred;
             for (index, tab) in workspace.tabs.iter().enumerate() {
                 let Some(tab) = self.restore_tab(tab, window, cx) else {
                     continue;
@@ -732,6 +741,7 @@ impl Workbench {
             .map(|workspace| SavedWorkspace {
                 path: workspace.path.clone(),
                 used: workspace.used,
+                stirred: workspace.stirred,
                 asleep: workspace.asleep.clone(),
                 current: workspace.current,
                 tabs: workspace
@@ -782,6 +792,7 @@ impl Workbench {
         let pane = self.open_pane(options, beside, window, cx);
         let id = self.next_id();
         let workspace = self.workspace_mut();
+        workspace.stirred = Some(now());
         workspace.tabs.push(Tab {
             id,
             status_file: None,

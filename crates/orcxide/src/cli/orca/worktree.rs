@@ -334,6 +334,7 @@ fn create(call: &Call) -> Result<Reply, Failure> {
     let details = Details {
         name: Some(name.to_owned()),
         comment: call.optional("comment").map(str::to_owned),
+        from_cli: true,
         ..Details::default()
     };
     repositories

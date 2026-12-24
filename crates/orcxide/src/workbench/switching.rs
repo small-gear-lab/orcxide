@@ -17,7 +17,6 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::details::arrange;
 use super::{CONTEXT as WINDOW, Overlay, Workbench, around};
 use crate::layout::Id;
 
@@ -194,24 +193,13 @@ impl Workbench {
         }
     }
 
-    /// The workspaces of the list of projects, as it is shown.
-    fn project_workspaces(&self) -> Vec<PathBuf> {
-        let (filter, sort) = (self.sidebar.filter(), self.sidebar.sort());
-        self.sidebar
-            .projects
-            .iter()
-            .flat_map(|project| arrange(project, filter, sort))
-            .map(|(_, worktree)| worktree.path.clone())
-            .collect()
-    }
-
     /// The workspace above or below the shown one in the sidebar: the bots, then the projects.
     fn step_workspace(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
         let bots = self.listed_bots();
         let paths: Vec<PathBuf> = bots
             .iter()
             .map(|(_, home)| home.clone())
-            .chain(self.project_workspaces())
+            .chain(self.listed_workspaces())
             .collect();
         let at = self
             .workspace()
@@ -261,7 +249,7 @@ impl Workbench {
             }
         }))
         .on_action(cx.listener(|this, action: &SelectWorkspace, window, cx| {
-            if let Some(path) = this.project_workspaces().into_iter().nth(action.0) {
+            if let Some(path) = this.listed_workspaces().into_iter().nth(action.0) {
                 this.show_workspace(Some(path), window, cx);
             }
         }))

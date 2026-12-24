@@ -134,7 +134,6 @@ impl Workbench {
     fn question(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
         let field = self.sidebar.field.as_ref()?;
         let (title, confirm, project) = match &field.question {
-            Question::Filter => return None,
             Question::Repository => {
                 let (confirm, _) = Self::project_words(field);
                 (tr("Add a project"), confirm, None)

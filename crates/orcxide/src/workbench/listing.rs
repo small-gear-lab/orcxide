@@ -1,0 +1,637 @@
+// Which workspaces the sidebar lists, in which groups and in what order, follows Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/shared/workspace-view/workspace-view-options.ts
+//   src/shared/workspace-view/workspace-row-filters.ts
+//   src/shared/workspace-view/workspace-row-sort.ts
+//   src/shared/worktree/visibility/workspace-kinds.ts
+//   src/shared/sidebar-list/sorting/stamp-order.ts
+//   src/shared/sidebar-list/sections/pinned-group-rows.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The groups of the list of workspaces: what is hidden, what goes together and what comes first.
+
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::{Details, Project, Status, Worktree};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum GroupBy {
+    None,
+    Status,
+    #[default]
+    Project,
+}
+
+impl GroupBy {
+    pub(super) const ALL: [Self; 3] = [Self::None, Self::Status, Self::Project];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Status => "Status",
+            Self::Project => "Project",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum SortBy {
+    Name,
+    /// Orca's "Agent Activity".
+    Activity,
+    #[default]
+    Recent,
+    Project,
+    Manual,
+}
+
+impl SortBy {
+    pub(super) const ALL: [Self; 5] = [
+        Self::Name,
+        Self::Activity,
+        Self::Recent,
+        Self::Project,
+        Self::Manual,
+    ];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Name => "Name",
+            Self::Activity => "Agent Activity",
+            Self::Recent => "Recent",
+            Self::Project => "Project",
+            Self::Manual => "Manual",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum ProjectOrder {
+    /// As they were added, or dragged.
+    #[default]
+    Manual,
+    /// The one with the most recent activity first.
+    Recent,
+}
+
+impl ProjectOrder {
+    pub(super) const ALL: [Self; 2] = [Self::Manual, Self::Recent];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Manual => "Manual",
+            Self::Recent => "Recent",
+        }
+    }
+}
+
+/// One of the switches under "Filters".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Filter {
+    HideSleeping,
+    /// The primary checkouts stay while the sleeping ones are hidden.
+    ExceptDefaultBranch,
+    HideDefaultBranch,
+    HideCliCreated,
+    HideDetachedHead,
+}
+
+impl Filter {
+    pub(super) const ALL: [Self; 5] = [
+        Self::HideSleeping,
+        Self::ExceptDefaultBranch,
+        Self::HideDefaultBranch,
+        Self::HideCliCreated,
+        Self::HideDetachedHead,
+    ];
+
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::HideSleeping => "Hide sleeping",
+            Self::ExceptDefaultBranch => "Except default branch",
+            Self::HideDefaultBranch => "Hide default branch",
+            Self::HideCliCreated => "Hide CLI-created",
+            Self::HideDetachedHead => "Hide detached HEAD",
+        }
+    }
+}
+
+/// What is left out of the list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Filters {
+    /// The switches that are on.
+    pub(super) on: BTreeSet<Filter>,
+    /// The repositories that are listed; all when empty.
+    pub(super) projects: Vec<PathBuf>,
+}
+
+impl Default for Filters {
+    fn default() -> Self {
+        Self {
+            on: BTreeSet::from([Filter::ExceptDefaultBranch]),
+            projects: Vec::new(),
+        }
+    }
+}
+
+impl Filters {
+    pub(super) fn get(&self, filter: Filter) -> bool {
+        self.on.contains(&filter)
+    }
+
+    pub(super) fn toggle(&mut self, filter: Filter) {
+        if !self.on.remove(&filter) {
+            self.on.insert(filter);
+        }
+    }
+
+    /// How many of them narrow the list. The exemption narrows it only while the sleeping ones are hidden.
+    pub(super) fn active(&self) -> usize {
+        let narrows = |filter| match filter {
+            Filter::ExceptDefaultBranch => self.get(Filter::HideSleeping) && !self.get(filter),
+            _ => self.get(filter),
+        };
+        let switches = Filter::ALL.into_iter().filter(|&filter| narrows(filter));
+        switches.count() + self.projects.len()
+    }
+}
+
+/// How the list is arranged.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Arrangement {
+    pub(super) group_by: GroupBy,
+    pub(super) sort_by: SortBy,
+    pub(super) project_order: ProjectOrder,
+    pub(super) filters: Filters,
+    /// The workspaces and the repositories in the order they were dragged into.
+    pub(super) workspaces: Vec<PathBuf>,
+    pub(super) projects: Vec<PathBuf>,
+    /// The groups that are folded, by [`Head::key`].
+    pub(super) folded: Vec<String>,
+}
+
+/// What only the window knows of a workspace.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Facts {
+    /// No terminal is open in it.
+    pub(super) sleeping: bool,
+    /// It is the one that is shown, which stays listed.
+    pub(super) shown: bool,
+    /// When something last happened in it, in seconds since 1970; 0 when never.
+    pub(super) activity: u64,
+    /// The lower the sooner it wants the user: it asks, it is done and unread, it works, the rest.
+    pub(super) attention: u8,
+}
+
+/// A worktree of the list: the repository it is of and its place in git's list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Entry {
+    pub(super) project: usize,
+    pub(super) place: usize,
+}
+
+/// What a group is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Head {
+    Pinned,
+    Project(usize),
+    Status(Status),
+    /// Everything, without a heading.
+    All,
+}
+
+impl Head {
+    /// The name its folding is kept by.
+    pub(super) fn key(self, projects: &[Project]) -> String {
+        match self {
+            Self::Pinned => "pinned".to_owned(),
+            Self::Project(at) => projects
+                .get(at)
+                .map_or_default(|p| format!("repo:{}", p.repository.path.display())),
+            Self::Status(status) => format!("status:{}", status.label()),
+            Self::All => "all".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Group {
+    pub(super) head: Head,
+    pub(super) entries: Vec<Entry>,
+}
+
+/// The name a workspace is shown by.
+pub(super) fn name_of(project: &Project, worktree: &Worktree) -> String {
+    project
+        .details
+        .get(&worktree.path)
+        .and_then(|details| details.name.clone())
+        .or_else(|| worktree.branch.clone())
+        .unwrap_or_else(|| {
+            worktree
+                .path
+                .file_name()
+                .map_or_default(|n| n.to_string_lossy().into_owned())
+        })
+}
+
+/// Whether the filters leave this worktree in the list. A folder has no branch to be hidden by.
+fn listed(
+    project: &Project,
+    place: usize,
+    worktree: &Worktree,
+    filters: &Filters,
+    facts: Facts,
+) -> bool {
+    if !filters.projects.is_empty() && !filters.projects.contains(&project.repository.path) {
+        return false;
+    }
+    if project.repository.folder {
+        return true;
+    }
+    let primary = place == 0;
+    let details = project.details.get(&worktree.path);
+    let detached = worktree.branch.is_none() && !worktree.bare;
+    let kind = (filters.get(Filter::HideDefaultBranch) && primary)
+        || (filters.get(Filter::HideCliCreated) && details.is_some_and(|d| d.from_cli))
+        || (filters.get(Filter::HideDetachedHead) && detached);
+    let swept = filters.get(Filter::HideSleeping)
+        && facts.sleeping
+        && !facts.shown
+        && !(primary && filters.get(Filter::ExceptDefaultBranch));
+    !kind && !swept
+}
+
+/// How text is compared: without regard to case, and runs of digits as numbers.
+pub(super) fn natural(text: &str) -> Vec<(u64, String)> {
+    let mut parts = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let digit = rest.starts_with(|c: char| c.is_ascii_digit());
+        let end = rest
+            .find(|c: char| c.is_ascii_digit() != digit)
+            .unwrap_or(rest.len());
+        let (run, after) = rest.split_at(end);
+        parts.push(if digit {
+            (run.parse().unwrap_or(u64::MAX), String::new())
+        } else {
+            (u64::MAX, run.to_lowercase())
+        });
+        rest = after;
+    }
+    parts
+}
+
+/// Where a path stands in the order it was dragged into: those that never were come after.
+fn dragged(order: &[PathBuf], path: &Path) -> usize {
+    order.iter().position(|p| p == path).unwrap_or(usize::MAX)
+}
+
+/// The key that sorts one workspace among others.
+type Key = (
+    u8,
+    Reverse<u64>,
+    usize,
+    Vec<(u64, String)>,
+    Vec<(u64, String)>,
+    usize,
+    usize,
+);
+
+fn key(
+    project: &Project,
+    at: Entry,
+    worktree: &Worktree,
+    arrangement: &Arrangement,
+    facts: Facts,
+) -> Key {
+    let by = arrangement.sort_by;
+    let attention = if by == SortBy::Activity {
+        facts.attention
+    } else {
+        0
+    };
+    let recent = matches!(by, SortBy::Recent | SortBy::Activity).then_some(facts.activity);
+    let manual = if by == SortBy::Manual {
+        dragged(&arrangement.workspaces, &worktree.path)
+    } else {
+        0
+    };
+    let repository = if by == SortBy::Project {
+        natural(&project.repository.name)
+    } else {
+        Vec::new()
+    };
+    let name = natural(&name_of(project, worktree));
+    let recent = Reverse(recent.unwrap_or(0));
+    (
+        attention, recent, manual, repository, name, at.project, at.place,
+    )
+}
+
+/// The repositories in the order their headings take.
+fn project_order(
+    projects: &[Project],
+    arrangement: &Arrangement,
+    facts: &impl Fn(&Path) -> Facts,
+) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..projects.len()).collect();
+    let wanted = &arrangement.filters.projects;
+    order.retain(|&at| wanted.is_empty() || wanted.contains(&projects[at].repository.path));
+    match arrangement.project_order {
+        ProjectOrder::Manual => {
+            order.sort_by_key(|&at| dragged(&arrangement.projects, &projects[at].repository.path));
+        }
+        ProjectOrder::Recent => order.sort_by_cached_key(|&at| {
+            let worktrees = projects[at].worktrees.iter();
+            Reverse(worktrees.map(|w| facts(&w.path).activity).max())
+        }),
+    }
+    order
+}
+
+/// The groups of the list, in order, each with its workspaces in order. A repository has its group even when it
+/// lists nothing, so that a workspace can be made in it; the other groups are there only with something in them.
+pub(super) fn arrange(
+    projects: &[Project],
+    arrangement: &Arrangement,
+    facts: &impl Fn(&Path) -> Facts,
+) -> Vec<Group> {
+    let details = |entry: Entry| -> Details {
+        let project = &projects[entry.project];
+        let path = &project.worktrees[entry.place].path;
+        project.details.get(path).cloned().unwrap_or_default()
+    };
+    let mut entries: Vec<(Key, Entry)> = Vec::new();
+    for (at, project) in projects.iter().enumerate() {
+        for (place, worktree) in project.worktrees.iter().enumerate() {
+            let known = facts(&worktree.path);
+            if listed(project, place, worktree, &arrangement.filters, known) {
+                let entry = Entry { project: at, place };
+                entries.push((key(project, entry, worktree, arrangement, known), entry));
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let (pinned, others): (Vec<Entry>, Vec<Entry>) = entries
+        .into_iter()
+        .map(|(_, entry)| entry)
+        .partition(|&entry| details(entry).pinned);
+    let of = |wanted: &dyn Fn(Entry) -> bool| -> Vec<Entry> {
+        others.iter().copied().filter(|&e| wanted(e)).collect()
+    };
+    let filled =
+        |head, entries: Vec<Entry>| (!entries.is_empty()).then_some(Group { head, entries });
+    let mut groups: Vec<Group> = filled(Head::Pinned, pinned).into_iter().collect();
+    match arrangement.group_by {
+        GroupBy::None => groups.extend(filled(Head::All, others.clone())),
+        GroupBy::Status => groups.extend(Status::ALL.into_iter().filter_map(|status| {
+            filled(Head::Status(status), of(&|e| details(e).status == status))
+        })),
+        GroupBy::Project => groups.extend(
+            project_order(projects, arrangement, facts)
+                .into_iter()
+                .map(|at| {
+                    let mut entries = of(&|e| e.project == at);
+                    // Under its repository the primary checkout leads, unless the order is the user's own.
+                    if arrangement.sort_by != SortBy::Manual {
+                        entries.sort_by_key(|e| e.place != 0);
+                    }
+                    Group {
+                        head: Head::Project(at),
+                        entries,
+                    }
+                }),
+        ),
+    }
+    groups
+}
+
+/// `order` with `moved` put before `target`, or after it when it came from before; `shown` are the ones that are
+/// listed, in their order, which become part of it.
+pub(super) fn moved(
+    order: &[PathBuf],
+    shown: &[PathBuf],
+    moved: &Path,
+    target: &Path,
+) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = shown.to_vec();
+    all.extend(order.iter().filter(|p| !shown.contains(p)).cloned());
+    let (Some(from), Some(to)) = (
+        all.iter().position(|p| p == moved),
+        all.iter().position(|p| p == target),
+    ) else {
+        return order.to_vec();
+    };
+    let path = all.remove(from);
+    all.insert(to, path);
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use orcxide_core::Repository;
+
+    use super::*;
+
+    fn project(name: &str, branches: &[&str], details: &[(&str, Details)]) -> Project {
+        let path = |branch: &str| PathBuf::from(format!("/{name}/{branch}"));
+        Project {
+            repository: Repository {
+                path: format!("/{name}").into(),
+                name: name.to_owned(),
+                folder: false,
+            },
+            worktrees: branches
+                .iter()
+                .map(|&branch| Worktree {
+                    path: path(branch),
+                    branch: (branch != "loose").then(|| branch.to_owned()),
+                    bare: false,
+                    locked: false,
+                    missing: false,
+                })
+                .collect(),
+            details: details
+                .iter()
+                .map(|(branch, details)| (path(branch), details.clone()))
+                .collect::<BTreeMap<_, _>>(),
+            problem: None,
+        }
+    }
+
+    fn projects() -> Vec<Project> {
+        let pinned = Details {
+            pinned: true,
+            ..Details::default()
+        };
+        let done = Details {
+            status: Status::Done,
+            from_cli: true,
+            ..Details::default()
+        };
+        vec![
+            project("web", &["main", "fix-10", "fix-9"], &[("fix-9", done)]),
+            project("api", &["main", "loose", "Zed"], &[("Zed", pinned)]),
+        ]
+    }
+
+    /// `web/fix-9` wants the user, `api/loose` is where something happened last.
+    fn known(path: &Path) -> Facts {
+        let path = path.to_string_lossy();
+        Facts {
+            sleeping: path != "/web/fix-10",
+            shown: false,
+            activity: match &*path {
+                "/api/loose" => 30,
+                "/web/fix-10" => 20,
+                _ => 0,
+            },
+            attention: if path == "/web/fix-9" { 0 } else { 3 },
+        }
+    }
+
+    /// Each group as its head and the names of its workspaces.
+    fn shown(arrangement: &Arrangement) -> Vec<String> {
+        let projects = projects();
+        arrange(&projects, arrangement, &known)
+            .iter()
+            .map(|group| {
+                let names: Vec<String> = group
+                    .entries
+                    .iter()
+                    .map(|e| {
+                        let project = &projects[e.project];
+                        let path = &project.worktrees[e.place].path;
+                        path.to_string_lossy().trim_start_matches('/').to_owned()
+                    })
+                    .collect();
+                format!("{}: {}", group.head.key(&projects), names.join(" "))
+            })
+            .collect()
+    }
+
+    fn with(edit: impl FnOnce(&mut Arrangement)) -> Vec<String> {
+        let mut arrangement = Arrangement {
+            group_by: GroupBy::None,
+            ..Arrangement::default()
+        };
+        edit(&mut arrangement);
+        shown(&arrangement)
+    }
+
+    #[test]
+    fn the_usual_is_by_repository_and_recent_with_the_pinned_and_primary_first() {
+        assert_eq!(
+            shown(&Arrangement::default()),
+            [
+                "pinned: api/Zed",
+                "repo:/web: web/main web/fix-10 web/fix-9",
+                "repo:/api: api/main api/loose",
+            ]
+        );
+    }
+
+    #[test]
+    fn workspaces_are_sorted_as_chosen() {
+        let sorted = |sort_by| with(|a| a.sort_by = sort_by)[1].clone();
+        assert_eq!(
+            sorted(SortBy::Name),
+            "all: web/fix-9 web/fix-10 api/loose web/main api/main"
+        );
+        assert_eq!(
+            sorted(SortBy::Activity),
+            "all: web/fix-9 api/loose web/fix-10 web/main api/main"
+        );
+        assert_eq!(
+            sorted(SortBy::Project),
+            "all: api/loose api/main web/fix-9 web/fix-10 web/main"
+        );
+        let by_hand = with(|a| {
+            a.sort_by = SortBy::Manual;
+            a.workspaces = vec!["/web/main".into(), "/api/loose".into()];
+        });
+        assert_eq!(
+            by_hand[1],
+            "all: web/main api/loose web/fix-9 web/fix-10 api/main"
+        );
+    }
+
+    #[test]
+    fn statuses_make_groups_in_the_order_of_the_work() {
+        assert_eq!(
+            with(|a| a.group_by = GroupBy::Status),
+            [
+                "pinned: api/Zed",
+                "status:In progress: api/loose web/fix-10 web/main api/main",
+                "status:Done: web/fix-9",
+            ]
+        );
+    }
+
+    #[test]
+    fn repositories_go_by_their_order_or_their_last_activity() {
+        let heads = |edit: fn(&mut Arrangement)| {
+            let mut arrangement = Arrangement::default();
+            edit(&mut arrangement);
+            shown(&arrangement).split_off(1)
+        };
+        assert!(heads(|a| a.project_order = ProjectOrder::Recent)[0].starts_with("repo:/api"));
+        assert!(heads(|a| a.projects = vec!["/api".into()])[0].starts_with("repo:/api"));
+    }
+
+    #[test]
+    fn what_a_filter_hides_is_not_listed() {
+        let hidden = |filters: &[Filter]| {
+            with(|a| filters.iter().for_each(|&f| a.filters.toggle(f)))
+                .pop()
+                .expect("a group")
+        };
+        assert_eq!(
+            hidden(&[Filter::HideSleeping]),
+            "all: web/fix-10 web/main api/main"
+        );
+        assert_eq!(
+            hidden(&[Filter::HideSleeping, Filter::ExceptDefaultBranch]),
+            "all: web/fix-10"
+        );
+        assert_eq!(
+            hidden(&[Filter::HideDefaultBranch]),
+            "all: api/loose web/fix-10 web/fix-9"
+        );
+        assert_eq!(
+            hidden(&[Filter::HideCliCreated, Filter::HideDetachedHead]),
+            "all: web/fix-10 web/main api/main"
+        );
+        let one = with(|a| a.filters.projects = vec!["/web".into()]);
+        assert_eq!(one, ["all: web/fix-10 web/fix-9 web/main"]);
+        let mut filters = Filters::default();
+        assert_eq!(filters.active(), 0);
+        filters.toggle(Filter::ExceptDefaultBranch);
+        assert_eq!(filters.active(), 0);
+        filters.toggle(Filter::HideSleeping);
+        assert_eq!(filters.active(), 2);
+    }
+
+    #[test]
+    fn what_is_dragged_takes_the_place_it_is_dropped_on() {
+        let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let shown = paths(&["a", "b", "c"]);
+        let order = paths(&["c", "gone"]);
+        let drag = |from: &str, to: &str| moved(&order, &shown, Path::new(from), Path::new(to));
+        assert_eq!(drag("a", "c"), paths(&["b", "c", "a", "gone"]));
+        assert_eq!(drag("c", "a"), paths(&["c", "a", "b", "gone"]));
+        assert_eq!(drag("x", "a"), order);
+    }
+}
