@@ -565,3 +565,9 @@ already name a model. Orca's lists that are asked of the agent on the machine, a
 missing. The model is given when the agent is started first; a conversation that is continued later is started
 without it.
 
+## Files of the explorer on the chat (#310)
+
+A file that is dragged from the explorer onto the chat is attached to the message, as a file dropped from the desktop
+is. The explorer shows the workspace of the chat, so Orca's refusal of files of another workspace has nothing to do
+here. Showing or hiding the right sidebar therefore no longer closes the chat.
+

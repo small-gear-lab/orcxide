@@ -267,6 +267,7 @@ impl Workbench {
                 let directory = row.directory;
                 div()
                     .id(("entry", index))
+                    .debug_selector(move || format!("entry-{index}"))
                     .flex()
                     .flex_none()
                     .items_center()

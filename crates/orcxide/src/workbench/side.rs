@@ -20,14 +20,17 @@ impl Workbench {
     /// Show this in the right sidebar, or put the sidebar away when it shows it already.
     pub(super) fn toggle_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
         self.cleanup = None;
-        if self.side == Some(side) && self.overlay.is_none_or(|o| o == Overlay::Diff) {
+        let beside = |o| matches!(o, Overlay::Diff | Overlay::Chat);
+        if self.side == Some(side) && self.overlay.is_none_or(beside) {
             self.side = None;
         } else {
             self.side = Some(side);
             self.refresh_side(window, cx);
         }
-        // What was in the middle makes room for the terminals.
-        self.overlay = None;
+        // What was in the middle makes room for the terminals; the chat stays, to have files dropped onto it.
+        if self.overlay != Some(Overlay::Chat) {
+            self.overlay = None;
+        }
         self.focus_active(window, cx);
     }
 

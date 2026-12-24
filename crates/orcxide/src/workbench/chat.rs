@@ -1,6 +1,7 @@
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
 use crate::i18n::tr;
+use crate::terminal_view::DraggedFile;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -214,6 +215,7 @@ impl Workbench {
         });
         div()
             .id("chat")
+            .debug_selector(|| "chat".to_owned())
             .track_focus(&self.overlay_focus)
             .size_full()
             .flex()
@@ -224,6 +226,11 @@ impl Workbench {
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
                 this.attach(dropped.paths(), cx);
+            }))
+            // A file of the explorer.
+            .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dragged: &DraggedFile, _, cx| {
+                this.attach(std::slice::from_ref(&dragged.0), cx);
             }))
             .child(
                 div().flex().justify_end().child(

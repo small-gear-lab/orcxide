@@ -3576,6 +3576,31 @@ fn chat_typed(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
     })
 }
 
+#[gpui_kit::test]
+fn a_file_of_the_explorer_dropped_on_the_chat_is_attached(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-drop-chat-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("work")).expect("directory");
+    std::fs::write(root.join("work/notes.txt"), "x").expect("write");
+    let (view, cx) = chatting(&root, SHOWS_KEYS, cx);
+    // The files are shown beside the chat.
+    cx.simulate_keystrokes("ctrl-shift-e");
+    cx.run_until_parked();
+    let from = cx.debug_bounds("entry-0").expect("the file").center();
+    let to = cx.debug_bounds("chat").expect("the chat").center();
+    let (button, modifiers) = (gpui_kit::MouseButton::Left, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_down(from, button, modifiers);
+    cx.simulate_mouse_move(to, button, modifiers);
+    cx.run_until_parked();
+    cx.simulate_mouse_up(to, button, modifiers);
+    cx.run_until_parked();
+    let attached = view.read_with(cx, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("chat");
+        chat.composer.attached.clone()
+    });
+    assert_eq!(attached, [root.join("work/notes.txt")]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A stand-in that takes pastes as such and shows every byte it is given.
 const SHOWS_KEYS: &str =
     "#!/bin/sh\nstty -icanon -echo -icrnl\nprintf '\\033[?2004h'\necho started\nexec cat -v\n";

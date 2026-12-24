@@ -177,7 +177,7 @@ Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, r
 types into its terminal. A Codex conversation appears after its first turn.
 
 In that field Enter sends and Shift+Enter starts a new line. `@` completes the files of the agent's directory, `/` its
-commands and skills (`$` also, for Codex). Files are attached with the paperclip, by dropping them on the chat or by
+commands and skills (`$` also, for Codex). Files are attached with the paperclip, by dropping them (from a file manager or the file tree) on the chat or by
 pasting them, pictures included. Permissions are allowed or denied there, and a question with choices is answered
 there; other questions are answered in the terminal.
 
