@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "使用正規表示式",
   "Toggle search details": "切換搜尋詳細資訊",
   "Results: {} · Files: {}": "結果：{} · 檔案：{}",
-  "Only the first {} are shown": "僅顯示前 {} 筆"
+  "Only the first {} are shown": "僅顯示前 {} 筆",
+  "Filter files…": "篩選檔案…",
+  "Stage": "暫存",
+  "Unstage": "取消暫存",
+  "{} selected": "已選取 {} 個",
+  "View as tree": "樹狀檢視",
+  "View as list": "清單檢視",
+  "Discard changes to {} files?": "要捨棄 {} 個檔案的變更嗎？",
+  "Open File": "開啟檔案",
+  "Discard Changes": "捨棄變更"
 }

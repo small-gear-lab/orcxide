@@ -3,6 +3,7 @@
 mod conflict;
 mod discard;
 mod history;
+mod listing;
 mod notes;
 mod refresh;
 mod sync;
@@ -10,6 +11,7 @@ mod sync;
 mod tests;
 mod view;
 
+use listing::Listing;
 pub(super) use notes::{Notes, Writing};
 pub(super) use refresh::{EVERY, after};
 use sync::Follow;
@@ -23,12 +25,11 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Operation, Overwrite, Rebase, Resolution, Scope, Source,
     changed_files, commit, fetch, force_push, proceed, pull, pull_merging, push, rebase, resolve,
-    source, stage, stage_all, switch, sync, unstage,
+    source, stage, stage_all, stage_paths, switch, sync, unstage,
 };
 
 use super::draft::Draft;
@@ -59,6 +60,7 @@ pub(super) struct Review {
     watching: Option<Task<()>>,
     pub(super) source: Source,
     pub(super) log: history::Log,
+    pub(super) listing: Listing,
     /// The field of the commit message, and of the name of a new branch.
     fields: Option<Fields>,
     /// The note that is being written.
@@ -71,6 +73,8 @@ pub(super) enum Act {
     Stage(String),
     Unstage(String),
     StageAll,
+    StageMany(Vec<String>),
+    UnstageMany(Vec<String>),
     Commit {
         amend: bool,
     },
@@ -103,7 +107,9 @@ struct Fields {
     branch: Entity<InputState>,
     /// Filters the commits of the history.
     filter: Entity<InputState>,
-    _events: [Subscription; 4],
+    /// Filters the changed files.
+    files: Entity<InputState>,
+    _events: [Subscription; 5],
 }
 
 pub(super) fn colour(kind: LineKind, cx: &App) -> Hsla {
@@ -182,12 +188,15 @@ impl Workbench {
             });
             let filter = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter commits")));
             let filtering = cx.subscribe(&filter, |_, _, _: &InputEvent, cx| cx.notify());
+            let files = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter files…")));
+            let narrowing = cx.subscribe(&files, |_, _, _: &InputEvent, cx| cx.notify());
             let returning = Self::read_on_return(window, cx);
             self.diff.fields = Some(Fields {
                 message,
                 branch,
                 filter,
-                _events: [events, committing, returning, filtering],
+                files,
+                _events: [events, committing, returning, filtering, narrowing],
             });
         }
         self.read_changes(window, cx);
@@ -285,6 +294,10 @@ impl Workbench {
                 Act::Stage(path) => stage(&directory, &path),
                 Act::Unstage(path) => unstage(&directory, &path),
                 Act::StageAll => stage_all(&directory),
+                Act::StageMany(paths) => stage_paths(&directory, &paths),
+                Act::UnstageMany(paths) => {
+                    paths.iter().try_for_each(|path| unstage(&directory, path))
+                }
                 Act::Commit { amend } => commit(&directory, &message, amend),
                 Act::CommitThen(_) => commit(&directory, &message, false),
                 Act::PullMerging => pull_merging(&directory),
@@ -493,81 +506,6 @@ impl Workbench {
 
     /// The changes in the right sidebar: what is done with them, and the files.
     pub(super) fn changes_panel(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let muted = cx.theme().muted_foreground;
-        let files = self.diff.files.iter().enumerate().map(|(index, file)| {
-            let path = file.path.clone();
-            let counts = file.lines.map_or_else(
-                || "binary".to_owned(),
-                |(added, removed)| format!("+{added} -{removed}"),
-            );
-            let color = crate::look::git_color(file.status, cx);
-            let shown = self.overlay == Some(Overlay::Diff)
-                && !self.diff.all
-                && self.diff.chosen.as_ref() == Some(&file.path);
-            let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
-            let conflict = self.conflict_of(&file.path);
-            div()
-                .id(("changed", index))
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap_2()
-                .h(px(26.))
-                .px_1()
-                .rounded_md()
-                .cursor_pointer()
-                .when(shown, |row| row.bg(cx.theme().sidebar_accent))
-                .hover(|row| row.bg(cx.theme().sidebar_accent))
-                .children(
-                    (!matches!(self.diff.scope, Scope::Commit(_)) && conflict.is_none()).then(
-                        || {
-                            if self.diff.source.staged.contains(&file.path) {
-                                Self::act_icon(
-                                    ("unstage", index),
-                                    IconName::Minus,
-                                    Act::Unstage(file.path.clone()),
-                                    cx,
-                                )
-                            } else {
-                                Self::act_icon(
-                                    ("stage", index),
-                                    IconName::Plus,
-                                    Act::Stage(file.path.clone()),
-                                    cx,
-                                )
-                            }
-                        },
-                    ),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .gap_2()
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .child(name.to_owned())
-                        .child(div().text_xs().text_color(muted).child(folder.to_owned()))
-                        .children(conflict.map(|c| Self::conflict_label(c, cx))),
-                )
-                .children(conflict.map_or_default(|c| Self::resolution_buttons(index, c, cx)))
-                .children(self.discard_icon(index, &file.path, cx))
-                .child(div().text_xs().text_color(muted).child(counts))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(color)
-                        .child(file.status.to_string()),
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if this.conflict_of(&path).is_some() {
-                        this.open_conflict(path.clone(), window, cx);
-                    } else {
-                        this.show_file(path.clone(), window, cx);
-                    }
-                }))
-        });
         div()
             .id("changes")
             .size_full()
@@ -587,7 +525,7 @@ impl Workbench {
                 .then_some(tr("No changes")),
             )
             .children((!self.diff.files.is_empty()).then(|| self.changes_heading(cx)))
-            .children(files)
+            .children(self.listing_rows(cx))
     }
 
     /// The button that throws the changes of one file away; not for a conflict, which is to be solved.
@@ -608,7 +546,7 @@ impl Workbench {
                 .child(Icon::new(IconName::Undo2).size_3p5())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
-                    this.ask_discard(Some(path.clone()), window, cx);
+                    this.ask_discard(Some(vec![path.clone()]), window, cx);
                 }))
                 .into_any_element()
         })

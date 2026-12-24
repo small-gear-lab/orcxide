@@ -18,7 +18,7 @@ impl Workbench {
     /// Find what discarding the changes of `only`, or of every file, would lose, and ask with that named.
     pub(in crate::workbench) fn ask_discard(
         &self,
-        only: Option<String>,
+        only: Option<Vec<String>>,
         window: &Window,
         cx: &Context<Self>,
     ) {
@@ -54,15 +54,16 @@ impl Workbench {
 
     fn confirm_discard(
         &mut self,
-        only: Option<&str>,
+        only: Option<&[String]>,
         plan: Discard,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let title = only.map_or_else(
-            || tr("Discard all changes?").to_owned(),
-            |path| trf("Discard changes to “{}”?", &[&file_name(Path::new(path))]),
-        );
+        let title = match only {
+            None => tr("Discard all changes?").to_owned(),
+            Some([path]) => trf("Discard changes to “{}”?", &[&file_name(Path::new(path))]),
+            Some(paths) => trf("Discard changes to {} files?", &[&paths.len().to_string()]),
+        };
         let mut lines = listed("Uncommitted changes that will be lost: {}", &plan.restored);
         let deleted: Vec<String> = plan.added.iter().chain(&plan.untracked).cloned().collect();
         lines.extend(listed("Files that will be deleted: {}", &deleted));

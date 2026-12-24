@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "使用正则表达式",
   "Toggle search details": "切换搜索详细信息",
   "Results: {} · Files: {}": "结果：{} · 文件：{}",
-  "Only the first {} are shown": "仅显示前 {} 条"
+  "Only the first {} are shown": "仅显示前 {} 条",
+  "Filter files…": "搜索文件...",
+  "Stage": "暂存",
+  "Unstage": "取消暂存",
+  "{} selected": "已选择 {} 项",
+  "View as tree": "树状视图",
+  "View as list": "列表视图",
+  "Discard changes to {} files?": "放弃 {} 个文件的更改？",
+  "Open File": "打开文件",
+  "Discard Changes": "放弃更改"
 }

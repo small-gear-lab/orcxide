@@ -52,7 +52,7 @@ fn top(directory: &Path) -> Result<PathBuf, Error> {
     Ok(PathBuf::from(top.trim_end_matches('\n')))
 }
 
-fn read(status: &str, only: Option<&str>) -> Discard {
+fn read(status: &str, only: Option<&[String]>) -> Discard {
     let mut found = Discard::default();
     for record in status.split('\0') {
         let Some((kind, rest)) = record.split_once(' ') else {
@@ -81,19 +81,19 @@ fn read(status: &str, only: Option<&str>) -> Discard {
             _ => continue,
         };
         let path = rest.splitn(fields, ' ').last().unwrap_or_default();
-        if only.is_none_or(|only| only == path) {
+        if only.is_none_or(|only| only.iter().any(|only| only == path)) {
             list.push(path.to_owned());
         }
     }
     found
 }
 
-/// What discarding the changes of `only`, or of every file, would do.
+/// What discarding the changes of the files of `only`, or of every file, would do.
 ///
 /// # Errors
 ///
 /// When `git` fails.
-pub fn discard_plan(directory: &Path, only: Option<&str>) -> Result<Discard, Error> {
+pub fn discard_plan(directory: &Path, only: Option<&[String]>) -> Result<Discard, Error> {
     let status = git::run(
         directory,
         &[
@@ -281,7 +281,7 @@ mod tests {
         // From a directory below the top, by the path git reports.
         let below = root.join("d");
         for only in ["d/a", "d/*"] {
-            let plan = discard_plan(&below, Some(only)).expect("plan");
+            let plan = discard_plan(&below, Some(&[only.to_owned()])).expect("plan");
             assert_eq!(plan.paths().collect::<Vec<_>>(), [only]);
             discard(&plan).expect("discard");
         }
@@ -318,7 +318,7 @@ mod tests {
         run(&root, &["commit", "-qm", "two"]);
         fs::remove_dir_all(root.join("d")).expect("remove");
         write(&root, "d", "new\n");
-        let plan = discard_plan(&root, Some("d/a")).expect("plan");
+        let plan = discard_plan(&root, Some(&["d/a".to_owned()])).expect("plan");
         assert!(discard(&plan).is_err());
         assert_eq!(fs::read_to_string(root.join("d")).expect("read"), "new\n");
         let plan = discard_plan(&root, None).expect("plan");

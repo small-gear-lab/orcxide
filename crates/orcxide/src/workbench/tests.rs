@@ -3107,7 +3107,7 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
     let ask = |only: Option<&str>, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             view.update(cx, |workbench, cx| {
-                workbench.ask_discard(only.map(str::to_owned), window, cx);
+                workbench.ask_discard(only.map(|only| vec![only.to_owned()]), window, cx);
             });
         });
         cx.run_until_parked();
@@ -7030,5 +7030,77 @@ fn a_search_follows_its_options_as_they_are_pressed(cx: &mut TestAppContext) {
     assert_eq!(lines(cx), [(1, 8), (2, 1)]);
     press("match-word", cx);
     assert_eq!(lines(cx), [(2, 1)]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn several_changes_are_chosen_and_only_those_that_are_seen_are_acted_on(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-several-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    git(&root, &["init", "-q", "-b", "main"]);
+    for name in ["a", "b", "c"] {
+        std::fs::write(root.join(name), "old\n").expect("write");
+    }
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "one"]);
+    for name in ["a", "b", "c"] {
+        std::fs::write(root.join(name), "new\n").expect("write");
+    }
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.simulate_keystrokes("ctrl-shift-g");
+    cx.run_until_parked();
+    let chosen = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, Workbench::chosen_files)
+    };
+    let choose = |path: &str, held: gpui_kit::Modifiers, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.press_change(path, held, window, cx);
+            });
+        });
+    };
+    choose("a", gpui_kit::Modifiers::control(), cx);
+    choose("c", gpui_kit::Modifiers::shift(), cx);
+    assert_eq!(chosen(cx), ["a", "b", "c"]);
+    choose("b", gpui_kit::Modifiers::control(), cx);
+    assert_eq!(chosen(cx), ["a", "c"]);
+    press("discard-selected", cx);
+    let said = cx.read_entity(&view, |workbench, _| workbench.asked());
+    let said = said.expect("asked");
+    assert!(said.contains('a') && said.contains('c'), "{said}");
+    press("discard", cx);
+    let read = |name: &str| std::fs::read_to_string(root.join(name)).expect("read");
+    assert_eq!(
+        [read("a"), read("b"), read("c")],
+        ["old\n", "new\n", "old\n"]
+    );
+    // The changed file itself is opened, not its diff.
+    press("open-changed-0", cx);
+    let open = cx.read_entity(&view, |workbench, _| {
+        workbench.file().map(|file| file.path.clone())
+    });
+    assert_eq!(open, Some(root.join("b")));
     let _ = std::fs::remove_dir_all(&root);
 }

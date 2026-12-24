@@ -188,6 +188,11 @@ pub fn stage_all(directory: &Path) -> Result<(), Error> {
         return git::run(directory, &["add", "--all"]).map(drop);
     }
     // `git add` takes an unmerged file even when a pathspec leaves it out, so what is to be staged is named.
+    add(directory, &unstaged(directory)?)
+}
+
+/// The paths of which something is not staged yet, conflicts left out.
+fn unstaged(directory: &Path) -> Result<Vec<String>, Error> {
     let status = git::run_lossy(
         directory,
         &[
@@ -198,7 +203,7 @@ pub fn stage_all(directory: &Path) -> Result<(), Error> {
             "--untracked-files=all",
         ],
     )?;
-    let paths: Vec<String> = status
+    Ok(status
         .split('\0')
         .filter_map(|record| match record.split_once(' ')? {
             // `XY ...`: something of it is not staged yet.
@@ -206,8 +211,12 @@ pub fn stage_all(directory: &Path) -> Result<(), Error> {
             ("?", path) => Some(path),
             _ => None,
         })
-        .map(literal)
-        .collect();
+        .map(str::to_owned)
+        .collect())
+}
+
+fn add(directory: &Path, paths: &[String]) -> Result<(), Error> {
+    let paths: Vec<String> = paths.iter().map(|path| literal(path)).collect();
     // So many at a time that the command line stays short enough.
     for paths in paths.chunks(200) {
         let mut arguments = vec!["add", "--all", "--"];
@@ -215,6 +224,18 @@ pub fn stage_all(directory: &Path) -> Result<(), Error> {
         git::run(directory, &arguments)?;
     }
     Ok(())
+}
+
+/// Stage what is not staged yet of each of `paths`, conflicts left out.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn stage_paths(directory: &Path, paths: &[String]) -> Result<(), Error> {
+    // What is staged whole is not to be named again: of a staged removal nothing is left to add.
+    let mut there = unstaged(directory)?;
+    there.retain(|path| paths.contains(path));
+    add(directory, &there)
 }
 
 /// # Errors
@@ -389,6 +410,28 @@ mod tests {
         assert_eq!(fs::read_to_string(work.join("a")).expect("read"), "1\n");
         let known = git::run(&work, &["branch", "-r"]).expect("branches");
         assert!(!known.contains("gone"), "{known}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn several_files_are_staged_with_what_is_staged_whole_among_them() {
+        let root = std::env::temp_dir().join(format!("orcxide-several-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("directory");
+        git::run(&root, &["init", "-q", "-b", "main"]).expect("git");
+        for name in ["a", "b", "c"] {
+            fs::write(root.join(name), "1\n").expect("write");
+        }
+        stage_all(&root).expect("stage");
+        let identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+        let quiet = ["-c", "core.hooksPath=none", "-c", "commit.gpgsign=false"];
+        let arguments = [&identity[..], &quiet, &["commit", "-qm", "one"]].concat();
+        git::run(&root, &arguments).expect("commit");
+        git::run(&root, &["rm", "-q", "a"]).expect("removed");
+        fs::write(root.join("b"), "2\n").expect("write");
+        fs::write(root.join("c"), "2\n").expect("write");
+        stage_paths(&root, &["a".to_owned(), "b".to_owned()]).expect("stage");
+        assert_eq!(source(&root).expect("source").staged, ["a", "b"]);
         let _ = fs::remove_dir_all(&root);
     }
 

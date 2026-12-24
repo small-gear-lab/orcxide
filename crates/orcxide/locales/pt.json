@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "Usar Expressão Regular",
   "Toggle search details": "Mostrar ou ocultar detalhes da busca",
   "Results: {} · Files: {}": "Resultados: {} · Arquivos: {}",
-  "Only the first {} are shown": "Somente os primeiros {} são mostrados"
+  "Only the first {} are shown": "Somente os primeiros {} são mostrados",
+  "Filter files…": "Filtrar arquivos…",
+  "Stage": "Adicionar ao stage",
+  "Unstage": "Remover do stage",
+  "{} selected": "{} selecionados",
+  "View as tree": "Ver como árvore",
+  "View as list": "Ver como lista",
+  "Discard changes to {} files?": "Descartar as alterações de {} arquivos?",
+  "Open File": "Abrir arquivo",
+  "Discard Changes": "Descartar alterações"
 }

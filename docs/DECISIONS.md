@@ -1516,3 +1516,10 @@ be read, so nothing was made up.
 - `{a,b}` in a pattern to include or exclude is spread out, as git does not read it.
 - The search stays in the middle of the window, not in the right sidebar as in Orca. It runs when the typing rests
   for 300 ms, or at Return, and a match is opened with the cursor where it starts.
+
+## The list of changes (#439)
+
+- Ctrl adds a row to the chosen ones and Shift takes the rows between, as in Orca. Only chosen files that are listed
+  are staged, unstaged or discarded: what the filter hides is left alone. Discarding names them and asks first.
+- The list and the tree are switched for the window that is open; unlike Orca the choice is not kept.
+- The sections of Orca (staged, changes, untracked) are not made: the list stays one, with a button on each row.

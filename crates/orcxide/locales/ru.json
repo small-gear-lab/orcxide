@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "Регулярное выражение",
   "Toggle search details": "Показать или скрыть параметры поиска",
   "Results: {} · Files: {}": "Результаты: {} · Файлы: {}",
-  "Only the first {} are shown": "Показаны только первые {}"
+  "Only the first {} are shown": "Показаны только первые {}",
+  "Filter files…": "Фильтр файлов…",
+  "Stage": "Добавить в индекс",
+  "Unstage": "Убрать из индекса",
+  "{} selected": "Выбрано: {}",
+  "View as tree": "Показать деревом",
+  "View as list": "Показать списком",
+  "Discard changes to {} files?": "Отменить изменения в файлах: {}?",
+  "Open File": "Открыть файл",
+  "Discard Changes": "Отменить изменения"
 }

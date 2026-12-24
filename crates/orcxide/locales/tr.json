@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "Düzenli İfade Kullan",
   "Toggle search details": "Arama ayrıntılarını aç/kapat",
   "Results: {} · Files: {}": "Sonuç: {} · Dosya: {}",
-  "Only the first {} are shown": "Yalnızca ilk {} tanesi gösteriliyor"
+  "Only the first {} are shown": "Yalnızca ilk {} tanesi gösteriliyor",
+  "Filter files…": "Dosyaları filtrele…",
+  "Stage": "Stage'e ekle",
+  "Unstage": "Stage'den çıkar",
+  "{} selected": "{} seçili",
+  "View as tree": "Ağaç görünümü",
+  "View as list": "Liste görünümü",
+  "Discard changes to {} files?": "{} dosyadaki değişiklikler atılsın mı?",
+  "Open File": "Dosyayı Aç",
+  "Discard Changes": "Değişiklikleri At"
 }

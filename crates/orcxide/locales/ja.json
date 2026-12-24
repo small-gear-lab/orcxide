@@ -1798,5 +1798,14 @@
   "Use Regular Expression": "正規表現を使用する",
   "Toggle search details": "検索の詳細を切り替え",
   "Results: {} · Files: {}": "結果: {} · ファイル: {}",
-  "Only the first {} are shown": "最初の {} 件のみ表示"
+  "Only the first {} are shown": "最初の {} 件のみ表示",
+  "Filter files…": "ファイルをフィルタリング…",
+  "Stage": "ステージ",
+  "Unstage": "アンステージ",
+  "{} selected": "{} 件を選択",
+  "View as tree": "ツリー表示",
+  "View as list": "リスト表示",
+  "Discard changes to {} files?": "{} 個のファイルの変更を破棄しますか?",
+  "Open File": "ファイルを開く",
+  "Discard Changes": "変更を破棄"
 }

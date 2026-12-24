@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "Regulären Ausdruck verwenden",
   "Toggle search details": "Suchdetails ein-/ausblenden",
   "Results: {} · Files: {}": "Treffer: {} · Dateien: {}",
-  "Only the first {} are shown": "Nur die ersten {} werden angezeigt"
+  "Only the first {} are shown": "Nur die ersten {} werden angezeigt",
+  "Filter files…": "Dateien filtern…",
+  "Stage": "Vormerken",
+  "Unstage": "Vormerkung aufheben",
+  "{} selected": "{} ausgewählt",
+  "View as tree": "Als Baum anzeigen",
+  "View as list": "Als Liste anzeigen",
+  "Discard changes to {} files?": "Änderungen an {} Dateien verwerfen?",
+  "Open File": "Datei öffnen",
+  "Discard Changes": "Änderungen verwerfen"
 }

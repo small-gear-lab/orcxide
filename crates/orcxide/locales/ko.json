@@ -1799,5 +1799,14 @@
   "Use Regular Expression": "정규식 사용",
   "Toggle search details": "검색 세부 정보 전환",
   "Results: {} · Files: {}": "결과: {} · 파일: {}",
-  "Only the first {} are shown": "처음 {}개만 표시"
+  "Only the first {} are shown": "처음 {}개만 표시",
+  "Filter files…": "파일 필터링…",
+  "Stage": "스테이징",
+  "Unstage": "언스테이징",
+  "{} selected": "{}개 선택됨",
+  "View as tree": "트리로 보기",
+  "View as list": "목록으로 보기",
+  "Discard changes to {} files?": "파일 {}개의 변경 사항을 버릴까요?",
+  "Open File": "파일 열기",
+  "Discard Changes": "변경 사항 버리기"
 }
