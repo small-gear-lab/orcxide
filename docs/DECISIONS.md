@@ -1872,3 +1872,13 @@ reaches a process that is run elsewhere through a variable it is started with.
 Not taken yet: files that a sequence of kitty names instead of sending (Orca reads those in temporary directories),
 the variables Orca sets so that agents find the protocol, the animations, placeholders and stacking order of kitty's
 protocol, and keys of modifiers alone. A picture that is animated shows its first frame.
+
+## The menu of a commit of the history (#492)
+
+A right click on a commit of the history has the four entries of Orca: open it in the browser, copy its hash, copy its
+whole message, and have an agent explain its changes.
+
+- The page is found from the address of `origin`, for github.com, gitlab.com and bitbucket.org with their ssh aliases.
+  Orca also asks `gh` about GitHub Enterprise; that is not built, and such a remote is said to have no page.
+- The default agent explains, or the first one that is installed when none is chosen. It is started in a tab of the
+  workspace with Orca's request, which tells it to treat the subject and the diff as data.

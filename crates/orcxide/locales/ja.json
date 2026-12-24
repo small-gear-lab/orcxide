@@ -2094,5 +2094,16 @@
   "This tab is pinned. Are you sure you want to close it?": "このタブはピン留めされています。本当に閉じますか？",
   "Unpin Tab": "タブの固定を解除する",
   "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "ターミナルに SIXEL、iTerm2（IIP）、Kitty の画像を表示します。",
-  "Inline images": "インライン画像"
+  "Inline images": "インライン画像",
+  "Open commit in browser": "コミットをブラウザで開く",
+  "Copy commit hash": "コミットハッシュをコピー",
+  "Copy commit message": "コミットメッセージをコピー",
+  "Explain changes": "変更を説明",
+  "{} copied": "{} をコピーしました",
+  "Commit hash": "コミットハッシュ",
+  "Commit message": "コミットメッセージ",
+  "Failed to copy {}": "{} のコピーに失敗しました",
+  "This repository has no supported web remote": "このリポジトリには対応するWebリモートがありません",
+  "No agent available to explain this commit": "このコミットを説明できる Agent がありません",
+  "Failed to open commit in browser": "コミットをブラウザで開けませんでした"
 }

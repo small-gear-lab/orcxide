@@ -332,6 +332,7 @@ mod tests {
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
         // Sent to an agent or a program.
+        "Explain the changes introduced by commit ",
         "Read {} and answer in the group chat",
         "answer in the group chat",
         "query {{",

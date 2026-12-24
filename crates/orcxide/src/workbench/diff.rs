@@ -1,5 +1,6 @@
 //! The changes of a workspace: its files on the left, the diff of the chosen one on the right.
 
+mod commit_menu;
 mod conflict;
 mod discard;
 mod history;

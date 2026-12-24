@@ -2095,5 +2095,16 @@
   "This tab is pinned. Are you sure you want to close it?": "Dieser Tab ist angeheftet. Wirklich schließen?",
   "Unpin Tab": "Tab lösen",
   "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "SIXEL-, iTerm2-(IIP)- und Kitty-Grafiken in Terminals anzeigen.",
-  "Inline images": "Eingebettete Bilder"
+  "Inline images": "Eingebettete Bilder",
+  "Open commit in browser": "Commit im Browser öffnen",
+  "Copy commit hash": "Commit-Hash kopieren",
+  "Copy commit message": "Commit-Nachricht kopieren",
+  "Explain changes": "Änderungen erklären",
+  "{} copied": "{} kopiert",
+  "Commit hash": "Commit-Hash",
+  "Commit message": "Commit-Nachricht",
+  "Failed to copy {}": "{} konnte nicht kopiert werden",
+  "This repository has no supported web remote": "Dieses Repository hat kein unterstütztes Web-Remote",
+  "No agent available to explain this commit": "Kein Agent verfügbar, um diesen Commit zu erklären",
+  "Failed to open commit in browser": "Commit konnte nicht im Browser geöffnet werden"
 }

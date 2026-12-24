@@ -128,6 +128,24 @@ pub fn history(directory: &Path) -> Result<History, Error> {
     })
 }
 
+/// The whole message of a commit: its subject, and what follows it.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn commit_message(directory: &Path, id: CommitId) -> Result<String, Error> {
+    let arguments = [
+        "show",
+        "--no-patch",
+        "--no-show-signature",
+        "--encoding=UTF-8",
+        "--format=%B",
+        id.as_str(),
+    ];
+    let said = git::run_lossy(directory, &arguments)?;
+    Ok(said.trim_end().to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -188,6 +206,10 @@ mod tests {
         let patches = file_patches(&root, mine, &files).expect("patches");
         assert!(patches[0].contains("+new"), "{}", patches[0]);
         assert!(CommitId::new("--output=x").is_none());
+        git(&["commit", "-qam", "subject\n\nbody"]);
+        let newest = history(&root).expect("history").commits[0].id;
+        let message = commit_message(&root, newest).expect("message");
+        assert_eq!(message, "subject\n\nbody");
         let _ = fs::remove_dir_all(&root);
     }
 }

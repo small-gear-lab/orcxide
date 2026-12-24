@@ -39,6 +39,7 @@ mod rank;
 pub mod rate_limits;
 mod redaction;
 mod registry;
+mod remote_url;
 mod repository;
 mod review_notes;
 mod search;
@@ -120,7 +121,7 @@ pub use first_work::{
     branch_name_request, branch_slug, creature_name, humanized, rename_branch, renameable_branch,
 };
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
-pub use history::{Commit, CommitId, HISTORY_LIMIT, History, history};
+pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use models::{Model, model_arguments, models, names_a_model};
@@ -131,6 +132,7 @@ pub use quick_commands::{COMMAND_LIMIT, LABEL_LIMIT, QuickAction, QuickCommand};
 pub use rank::rank;
 pub use redaction::redact_secrets;
 pub use registry::{Registry, Repository, RepositorySettings};
+pub use remote_url::commit_url;
 pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
 pub use search::{HITS, Hit, Query, search};

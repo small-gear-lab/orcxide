@@ -7,6 +7,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -28,6 +29,8 @@ pub(in crate::workbench) struct Log {
     pub(in crate::workbench) read: Option<Result<History, SharedString>>,
     /// The commit whose changes are shown.
     pub(super) picked: Option<Commit>,
+    /// What the menu of a commit last has to say.
+    pub(super) said: Option<SharedString>,
 }
 
 impl Log {
@@ -77,6 +80,7 @@ impl Workbench {
 
     pub(in crate::workbench) fn toggle_history(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.diff.log.open = !self.diff.log.open;
+        self.diff.log.said = None;
         if self.diff.log.open {
             self.read_changes(window, cx);
         }
@@ -200,7 +204,10 @@ impl Workbench {
         rows.extend(shown.into_iter().enumerate().map(|(index, commit)| {
             let picked = (Scope::Commit(commit.id), Some(commit.clone()));
             let name = commit.subject.clone().into();
+            let (workbench, of_menu) = (cx.weak_entity(), commit.clone());
             self.scope_row(("commit", index), name, Some(meta(commit)), picked, cx)
+                .debug_selector(move || format!("commit-{index}"))
+                .context_menu(move |menu, _, _| Self::commit_menu(&workbench, &of_menu, menu))
                 .into_any_element()
         }));
         rows
@@ -283,6 +290,12 @@ impl Workbench {
                     .child(refresh),
             )
             .children(menu)
+            .children(log.said.clone().map(|said| {
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(said)
+            }))
     }
 }
 

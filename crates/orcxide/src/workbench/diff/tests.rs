@@ -376,3 +376,39 @@ fn notes_of_several_lines_are_kept_changed_and_cleared_after_a_question(cx: &mut
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&data);
 }
+
+#[gpui_kit::test]
+fn the_menu_of_a_commit_copies_its_message_and_name(cx: &mut TestAppContext) {
+    let root = scratch("commit-menu");
+    repository(&root);
+    std::fs::write(root.join("a"), "two\n").expect("write");
+    git(&root, &["commit", "-qam", "two\n\nwhy it is two"]);
+    let (view, cx) = window(&root, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_history(window, cx));
+    });
+    cx.run_until_parked();
+    // The entries of the menu are counted from 1: the browser, the hash, the message.
+    let choose = |entry: usize, cx: &mut VisualTestContext| {
+        let at = cx.debug_bounds("commit-0").expect("the commit").center();
+        let button = gpui_kit::MouseButton::Right;
+        cx.simulate_mouse_down(at, button, gpui_kit::Modifiers::default());
+        cx.simulate_mouse_up(at, button, gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+        for _ in 0..entry {
+            cx.simulate_keystrokes("down");
+        }
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    let copied = |cx: &mut VisualTestContext| {
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .unwrap_or_default()
+    };
+    choose(3, cx);
+    assert_eq!(copied(cx), "two\n\nwhy it is two");
+    choose(2, cx);
+    assert_eq!(copied(cx), git(&root, &["rev-parse", "HEAD"]));
+    let _ = std::fs::remove_dir_all(&root);
+}

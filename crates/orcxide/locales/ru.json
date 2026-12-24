@@ -2095,5 +2095,16 @@
   "This tab is pinned. Are you sure you want to close it?": "Эта вкладка закреплена. Уверены, что хотите закрыть её?",
   "Unpin Tab": "Открепить вкладку",
   "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "Показывать графику SIXEL, iTerm2 (IIP) и Kitty в терминалах.",
-  "Inline images": "Изображения в терминале"
+  "Inline images": "Изображения в терминале",
+  "Open commit in browser": "Открыть коммит в браузере",
+  "Copy commit hash": "Скопировать хеш коммита",
+  "Copy commit message": "Скопировать сообщение коммита",
+  "Explain changes": "Объяснить изменения",
+  "{} copied": "Скопировано: {}",
+  "Commit hash": "Хеш коммита",
+  "Commit message": "Сообщение коммита",
+  "Failed to copy {}": "Не удалось скопировать {}",
+  "This repository has no supported web remote": "У этого репозитория нет поддерживаемого веб-адреса удалённого репозитория",
+  "No agent available to explain this commit": "Нет доступного агента для объяснения коммита",
+  "Failed to open commit in browser": "Не удалось открыть коммит в браузере"
 }

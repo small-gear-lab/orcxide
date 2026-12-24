@@ -2095,5 +2095,16 @@
   "This tab is pinned. Are you sure you want to close it?": "이 탭은 고정되어 있습니다. 정말 닫으시겠습니까?",
   "Unpin Tab": "탭 고정 해제",
   "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "터미널에 SIXEL, iTerm2(IIP) 및 Kitty 그래픽을 표시합니다.",
-  "Inline images": "인라인 이미지"
+  "Inline images": "인라인 이미지",
+  "Open commit in browser": "브라우저에서 커밋 열기",
+  "Copy commit hash": "커밋 해시 복사",
+  "Copy commit message": "커밋 메시지 복사",
+  "Explain changes": "변경 사항 설명",
+  "{} copied": "{} 복사됨",
+  "Commit hash": "커밋 해시",
+  "Commit message": "커밋 메시지",
+  "Failed to copy {}": "{}을(를) 복사하지 못했습니다",
+  "This repository has no supported web remote": "이 저장소에는 지원되는 웹 원격이 없습니다",
+  "No agent available to explain this commit": "이 커밋을 설명할 에이전트가 없습니다",
+  "Failed to open commit in browser": "브라우저에서 커밋을 열지 못했습니다"
 }

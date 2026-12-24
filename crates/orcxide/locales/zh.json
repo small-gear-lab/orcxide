@@ -2095,5 +2095,16 @@
   "This tab is pinned. Are you sure you want to close it?": "此标签页已固定，确定要关闭它吗？",
   "Unpin Tab": "取消固定标签",
   "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "在终端中显示 SIXEL、iTerm2（IIP）和 Kitty 图形。",
-  "Inline images": "内嵌图像"
+  "Inline images": "内嵌图像",
+  "Open commit in browser": "在浏览器中打开提交",
+  "Copy commit hash": "复制提交哈希",
+  "Copy commit message": "复制提交信息",
+  "Explain changes": "解释更改",
+  "{} copied": "{} 已复制",
+  "Commit hash": "提交哈希",
+  "Commit message": "提交信息",
+  "Failed to copy {}": "无法复制{}",
+  "This repository has no supported web remote": "此仓库没有受支持的网页远程库",
+  "No agent available to explain this commit": "没有可用于解释此提交的智能体",
+  "Failed to open commit in browser": "无法在浏览器中打开提交"
 }

@@ -2095,5 +2095,16 @@
   "This tab is pinned. Are you sure you want to close it?": "Bu sekme sabitlenmiş. Kapatmak istediğinizden emin misiniz?",
   "Unpin Tab": "Sekme Sabitlemesini Kaldır",
   "Display SIXEL, iTerm2 (IIP) and Kitty graphics in terminals.": "Terminallerde SIXEL, iTerm2 (IIP) ve Kitty grafiklerini gösterin.",
-  "Inline images": "Satır İçi Görüntüler"
+  "Inline images": "Satır İçi Görüntüler",
+  "Open commit in browser": "Commit'i tarayıcıda aç",
+  "Copy commit hash": "Commit hash'ini kopyala",
+  "Copy commit message": "Commit mesajını kopyala",
+  "Explain changes": "Değişiklikleri açıkla",
+  "{} copied": "{} kopyalandı",
+  "Commit hash": "Commit hash'i",
+  "Commit message": "Commit mesajı",
+  "Failed to copy {}": "{} kopyalanamadı",
+  "This repository has no supported web remote": "Bu repository'nin desteklenen bir web remote'u yok",
+  "No agent available to explain this commit": "Bu commit'i açıklayacak bir ajan yok",
+  "Failed to open commit in browser": "Commit tarayıcıda açılamadı"
 }
