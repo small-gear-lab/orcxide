@@ -99,6 +99,34 @@ impl Schedule {
         day && has(0, time.minute()) && has(1, time.hour()) && has(3, time.month())
     }
 
+    /// The first time it is due after `now`; none within five years means never.
+    pub fn next(&self, now: i64, zone: &TimeZone) -> Option<i64> {
+        let mut at = now - now.rem_euclid(60) + 60;
+        let end = now + 5 * 366 * 24 * 3600;
+        while at <= end {
+            let time = zone.to_datetime(Timestamp::from_second(at).ok()?);
+            // An hour, a day or a month that does not fit is passed over at once.
+            let hour = Self {
+                fields: [
+                    !0,
+                    self.fields[1],
+                    self.fields[2],
+                    self.fields[3],
+                    self.fields[4],
+                ],
+                days: self.days,
+            };
+            if !hour.fits(at, zone) {
+                at += 3600 - i64::from(time.minute()) * 60;
+            } else if self.fits(at, zone) {
+                return Some(at);
+            } else {
+                at += 60;
+            }
+        }
+        None
+    }
+
     /// The last time it was due after `after` and not after `now`, in seconds since 1970. Looks back a week.
     pub fn due(&self, after: i64, now: i64, zone: &TimeZone) -> Option<i64> {
         let first = after.max(now - 7 * 24 * 3600);
@@ -327,6 +355,20 @@ mod tests {
 
     /// Monday 2026-01-05 09:30:00 UTC.
     const MONDAY: i64 = 1_767_605_400;
+
+    #[test]
+    fn the_next_time_is_the_first_one_after_now() {
+        let next = |text: &str| {
+            Schedule::parse(text)
+                .expect("schedule")
+                .next(MONDAY, &TimeZone::UTC)
+        };
+        assert_eq!(next("31 9 * * *"), Some(MONDAY + 60));
+        assert_eq!(next("30 9 * * *"), Some(MONDAY + 24 * 3600));
+        assert_eq!(next("0 9 * * 1-5"), Some(MONDAY + 24 * 3600 - 30 * 60));
+        assert_eq!(next("15 * * * *"), Some(MONDAY + 45 * 60));
+        assert_eq!(next("0 0 30 2 *"), None);
+    }
 
     #[test]
     fn a_schedule_says_when_it_was_due() {

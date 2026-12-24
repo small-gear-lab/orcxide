@@ -384,30 +384,61 @@ impl Workbench {
             "Running programs that will be stopped: {}",
             &self.running_in(&panes, cx),
         ));
-        let automations: Vec<String> = self
-            .bots
-            .automations
-            .as_ref()
-            .and_then(|store| store.automations().ok())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|automation| automation.directory == bot.home)
-            .map(|automation| automation.name)
-            .collect();
+        let automations = match self.automations_in(&bot.home) {
+            Ok(automations) => automations,
+            // What would be left behind cannot be named.
+            Err(error) => {
+                self.sidebar.report(error);
+                cx.notify();
+                return;
+            }
+        };
         lines.extend(listed(
-            "Automations that stay, and will run in its folder without the bot: {}",
+            "Its automations, which are removed: {}",
             &automations,
         ));
         let title = trf("Delete {}?", &[&bot.name]);
         let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
-            this.delete_bot(&bot, window, cx);
+            this.delete_bot(&bot, &automations, window, cx);
         });
         let ticket = self.next_id();
         let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    fn delete_bot(&mut self, bot: &Bot, window: &mut Window, cx: &mut Context<Self>) {
+    /// The names of the automations that run in `home`.
+    fn automations_in(&self, home: &Path) -> Result<Vec<String>, String> {
+        let Some(store) = &self.bots.automations else {
+            return Ok(Vec::new());
+        };
+        let all = store.automations()?.into_iter();
+        Ok(all
+            .filter(|automation| automation.directory == home)
+            .map(|automation| automation.name)
+            .collect())
+    }
+
+    /// Delete the bot and the automations that the question named.
+    fn delete_bot(
+        &mut self,
+        bot: &Bot,
+        automations: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // First, so that none is left to run without its bot.
+        if !automations.is_empty()
+            && let Some(Err(error)) = self.bots.automations.as_ref().map(|store| {
+                store.change(|all| {
+                    all.retain(|a| a.directory != bot.home || !automations.contains(&a.name));
+                    Ok(())
+                })
+            })
+        {
+            self.sidebar.report(error);
+            cx.notify();
+            return;
+        }
         let Some(removed) = self.bots.shown().map(|store| store.remove(&bot.folder)) else {
             return;
         };

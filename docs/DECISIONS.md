@@ -677,15 +677,21 @@ Delete asks first, says where the folder stays and names what runs in the bot's 
 only `bot.toml`, so the soul, the memory and the files stay. It is refused while a file of the home has unsaved changes.
 A chat that the command line started outside the window is not stopped by it.
 
-## Bots: their automations (#167)
+## Bots: their automations (#167, #326)
 
 An automation whose directory is the home of a bot is that bot's: it is started with the bot's agent, model and
 preamble, whatever `--agent` says, so that changing the bot changes what its automations run. An automation that
-reuses a finished chat gives it the prompt, as before. Delete bot names the automations of the home; they are not
-removed, and run there without the bot afterwards.
+reuses a finished chat gives it the prompt, as before.
 
-Missing: Orca's automations are part of the bot, listed on it with their next time, made from its page and removed
-with it.
+As in Orca, the page of a bot lists them with their next time, the failed first and then the soonest, five of them
+before "All N automations"; each can be run at once or deleted, which asks first. "+" makes one with a name, a prompt
+and a cadence (hourly, daily, weekdays at 09:00 unless changed, weekly, custom cron). Delete bot names them and removes
+them; when they cannot be read, the bot is not deleted. `orcxide bot remove` leaves them, and they then run in its
+folder without the bot.
+
+Which automations are a bot's is still told by their directory, so those of a bot that works elsewhere are the same as
+any other. Missing: pause and resume, editing, events and webhooks chosen on the page, Look around, Tidy memory, waits,
+and Orca's automation record that names the bot.
 
 ## The scrollbar and the search of the terminal (#337)
 

@@ -220,7 +220,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
     Ok(automation)
 }
 
-fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
+pub fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), String> {
     let mut automation = described(here, name, options)?;
     if automation.on.is_none() {
         Schedule::parse(&automation.schedule)?;

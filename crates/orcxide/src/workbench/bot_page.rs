@@ -28,6 +28,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
+use super::bot_automations::{Form, Row, automations_of};
 use super::bot_memory::Edit;
 use super::palette::SESSIONS;
 use super::past::{Found, matches, time_ago};
@@ -59,6 +60,10 @@ pub(super) struct BotPage {
     /// The field of a new fact.
     pub(super) add: Entity<InputState>,
     pub(super) edit: Option<Edit>,
+    /// Those that run in its home, or why they cannot be read.
+    pub(super) automations: Result<Vec<Row>, String>,
+    /// The automation that is being written.
+    pub(super) form: Option<Form>,
     /// What went wrong with the last change.
     pub(super) problem: Option<String>,
     _events: Subscription,
@@ -110,7 +115,7 @@ impl Workbench {
         Some((bot, self.bots.pages.get(&bot.folder)?))
     }
 
-    fn page_mut(&mut self) -> Option<&mut BotPage> {
+    pub(super) fn page_mut(&mut self) -> Option<&mut BotPage> {
         let folder = self.bot_here()?.folder.clone();
         self.bots.pages.get_mut(&folder)
     }
@@ -152,6 +157,8 @@ impl Workbench {
             memory_shown: false,
             add,
             edit: None,
+            automations: Ok(Vec::new()),
+            form: None,
             problem: None,
             _events: events,
         }
@@ -187,12 +194,14 @@ impl Workbench {
             return;
         };
         let agent = self.agent_line(&bot);
+        let automations = automations_of(self.bots.automations.as_ref(), &bot.home);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
         };
         page.description = described(&bot.home);
         page.memory = read_memory(&bot.home).map_err(|error| error.to_string());
         page.agent = agent;
+        page.automations = automations;
         cx.notify();
         if self.side != Some(Side::BotChats) {
             return;
@@ -269,6 +278,9 @@ impl Workbench {
         let Some((bot, page)) = self.page_here() else {
             return panel;
         };
+        if let Some(form) = &page.form {
+            return Self::automation_form(bot, page, form, cx);
+        }
         if page.memory_shown {
             return Self::bot_memory_panel(bot, page, cx);
         }
@@ -342,6 +354,7 @@ impl Workbench {
         panel
             .child(header)
             .child(div().line_clamp(4).text_color(muted).child(description))
+            .child(Self::bot_automations_section(bot, page, cx))
             .child(
                 div()
                     .flex()

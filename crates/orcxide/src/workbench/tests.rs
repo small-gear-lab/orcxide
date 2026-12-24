@@ -4702,3 +4702,58 @@ fn a_fact_of_a_bot_is_added_changed_and_forgotten_once_agreed(cx: &mut TestAppCo
     assert_eq!(read(), format!("{start}\n"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_automation_is_made_on_the_page_of_a_bot_and_goes_with_the_bot(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-automations", cx);
+    let store = || crate::automations::Store::new(root.join("automations"));
+    let home = root.join("bots/scout");
+    let other = |all: &mut Vec<crate::automations::Automation>| {
+        let mut automation = all[0].clone();
+        automation.name = "elsewhere".to_owned();
+        automation.directory = root.clone();
+        all.push(automation);
+        Ok(())
+    };
+    view.update(cx, |workbench, _| workbench.set_automations(store()));
+    press("bot-banner", cx);
+    press("new-automation", cx);
+    // The name has the keys.
+    cx.simulate_input("morning");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(store().automations().expect("read"), []);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_automation_prompt("look at the build", window, cx);
+        });
+    });
+    press("create-automation", cx);
+    let made = store().automations().expect("read");
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0].name, "morning");
+    assert_eq!(made[0].schedule, "0 9 * * 1-5");
+    assert_eq!(made[0].directory, home);
+    assert_eq!(made[0].prompt, "look at the build");
+    assert!(cx.debug_bounds("delete-automation-0").is_some());
+
+    press("delete-automation-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Delete morning?"), "{said}");
+    assert!(said.contains("look at the build"), "{said}");
+    // The key that is chosen at the start cancels.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(store().automations().expect("read").len(), 1);
+
+    store().change(other).expect("written");
+    menu_of("bot-0", "up enter", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("which are removed: 1\nmorning"), "{said}");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let left = store().automations().expect("read");
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].name, "elsewhere");
+    let _ = std::fs::remove_dir_all(&root);
+}

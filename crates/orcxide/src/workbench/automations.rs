@@ -73,7 +73,12 @@ impl Workbench {
     }
 
     /// Run `orcxide automation WHAT NAME` aside, and read the list again.
-    fn automation(what: &'static str, name: String, window: &Window, cx: &Context<Self>) {
+    pub(super) fn automation(
+        what: &'static str,
+        name: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let doing = cx.background_spawn(async move {
             let words = [what.to_owned(), name];
             command(Path::new("/"), &words, false, &mut Vec::new())
@@ -82,6 +87,7 @@ impl Workbench {
             let done = doing.await;
             let _ = this.update(cx, |this, cx| {
                 this.read_automations();
+                this.read_bot_page(cx);
                 if let Err(error) = done {
                     this.automations.said = Some(error.into());
                 }
