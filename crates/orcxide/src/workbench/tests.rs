@@ -16,6 +16,7 @@ use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
 use crate::config::FontConfig;
 use crate::github::item::Target;
+use crate::github::query::{Filter, State};
 
 fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
     // The PTY is read on a real thread.
@@ -2763,5 +2764,54 @@ fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
         assert_eq!(this.review.open.as_ref().expect("shown").target.number, 8);
     });
     assert_eq!(typed(&view, &form.body_field(), cx), "");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    // 40 pull requests, one more than a page asks for on the second one.
+    let pulls: Vec<String> = (1..=40)
+        .map(|n| format!(r#"{{"number":{n},"title":"t","url":"https://github.com/o/n/pull/{n}"}}"#))
+        .collect();
+    let answers = format!(
+        "\"pr list --limit 37 \"*|\"pr list --limit 73 \"*) printf '%s' '[{}]';;\n\
+         \"issue list \"*|\"run list \"*) printf '[]';;",
+        pulls.join(",")
+    );
+    let root = stand_in(&view, "filter", &answers, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.tasks.repository = Some(root.clone());
+        this.list_tasks(window, cx);
+    });
+    cx.run_until_parked();
+    let listed = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let first = this.tasks.items.first().map(|item| item.number);
+            (this.tasks.items.len(), first, this.tasks.more)
+        })
+    };
+    assert_eq!(listed(cx), (36, Some(1), true));
+    view.update_in(cx, |this, window, cx| {
+        this.review.filter.page = 1;
+        this.ask_page(window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(listed(cx), (4, Some(37), false));
+    view.update_in(cx, |this, window, cx| {
+        let merged = |f: &mut Filter| f.state = State::Merged;
+        this.filter_tasks(merged, window, cx);
+    });
+    cx.run_until_parked();
+    // The first page again, and issues are never merged.
+    assert_eq!(listed(cx), (36, Some(1), true));
+    let calls = calls(&root);
+    let last = calls.lines().last().unwrap_or_default();
+    assert_eq!(
+        last,
+        "pr list --limit 37 --json number,title,url,state,statusCheckRollup --state all --search=is:merged sort:created-desc"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

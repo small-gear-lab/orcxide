@@ -380,5 +380,18 @@
   "Title": "タイトル",
   "Description": "説明",
   "Write a title first": "先にタイトルを書いてください",
-  "Choose a base other than the branch itself": "ブランチ自身とは別のマージ先を指定してください"
+  "Choose a base other than the branch itself": "ブランチ自身とは別のマージ先を指定してください",
+  "All": "すべて",
+  "Pull requests": "プルリクエスト",
+  "Issues": "イシュー",
+  "any state": "すべての状態",
+  "Anyone": "全員",
+  "Created by me": "自分が作成",
+  "Assigned to me": "自分が担当",
+  "Review requested": "レビュー依頼あり",
+  "Search GitHub (Enter)": "GitHub を検索 (Enter)",
+  "Nothing matches": "一致するものはありません",
+  "Previous": "前へ",
+  "Next": "次へ",
+  "Page {}": "{} ページ"
 }

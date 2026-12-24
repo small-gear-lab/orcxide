@@ -381,5 +381,18 @@
   "Title": "标题",
   "Description": "描述",
   "Write a title first": "请先填写标题",
-  "Choose a base other than the branch itself": "请选择与该分支不同的基准"
+  "Choose a base other than the branch itself": "请选择与该分支不同的基准",
+  "All": "全部",
+  "Pull requests": "拉取请求",
+  "Issues": "议题",
+  "any state": "任何状态",
+  "Anyone": "任何人",
+  "Created by me": "我创建的",
+  "Assigned to me": "指派给我",
+  "Review requested": "请求我审查",
+  "Search GitHub (Enter)": "搜索 GitHub（回车）",
+  "Nothing matches": "没有匹配项",
+  "Previous": "上一页",
+  "Next": "下一页",
+  "Page {}": "第 {} 页"
 }

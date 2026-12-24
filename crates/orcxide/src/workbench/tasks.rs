@@ -2,12 +2,15 @@
 
 use super::dialog::button;
 use super::page::nothing;
-use crate::i18n::tr;
+use crate::github::query::{Filter, Kinds, State, Whose};
+use crate::i18n::{tr, trf};
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::PathBuf;
 
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::NewWorktree;
 
@@ -21,6 +24,11 @@ use crate::github::trackers::{self, Ticket};
 pub(super) struct Tasks {
     pub(super) repository: Option<PathBuf>,
     pub(super) items: Vec<Item>,
+    /// Whether another page follows, and whether the list is one that is filtered.
+    pub(super) more: bool,
+    pub(super) filtered: bool,
+    /// Tells the last question about the list from those before.
+    ticket: u64,
     pub(super) said: Option<SharedString>,
     /// Issues of Linear and Jira, which are not of one repository.
     pub(super) tickets: Vec<Ticket>,
@@ -54,6 +62,11 @@ impl Workbench {
             };
             return;
         };
+        // Another repository is read from its first page.
+        if self.tasks.repository.as_ref() != Some(&directory) {
+            self.review.filter.page = 0;
+        }
+        self.search_field(window, cx);
         self.tasks = Tasks {
             repository: Some(directory),
             items: Vec::new(),
@@ -65,30 +78,184 @@ impl Workbench {
     }
 
     /// Ask for the list of the repository anew; what is listed stays until the answer is there.
-    pub(super) fn list_tasks(&self, window: &Window, cx: &Context<Self>) {
+    pub(super) fn list_tasks(&mut self, window: &Window, cx: &Context<Self>) {
         let Some(directory) = self.tasks.repository.clone() else {
             return;
         };
-        let gh = self.gh_at(directory.clone());
-        let asking = cx.background_spawn(async move { list(&gh) });
+        let ticket = self.next_id();
+        self.tasks.ticket = ticket;
+        let gh = self.gh_at(directory);
+        let filter = self.review.filter.clone();
+        let plain = filter.is_plain() && filter.page == 0;
+        let asking = cx.background_spawn(async move { list(&gh, &filter) });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update(cx, |this, cx| {
-                // Another repository may be asked about by now.
-                if this.tasks.repository.as_ref() != Some(&directory) {
+                // Something else may be asked about by now.
+                if this.tasks.ticket != ticket {
                     return;
                 }
                 match found {
-                    Ok(items) => {
-                        this.tasks.said = items.is_empty().then(|| tr("Nothing is open").into());
-                        this.tasks.items = items;
+                    Ok(listing) => {
+                        this.tasks.said = listing.items.is_empty().then(|| {
+                            if plain {
+                                tr("Nothing is open").into()
+                            } else {
+                                tr("Nothing matches").into()
+                            }
+                        });
+                        this.tasks.items = listing.items;
+                        this.tasks.more = listing.more;
+                        this.tasks.filtered = listing.filtered;
                     }
-                    Err(error) => this.tasks.said = Some(error.into()),
+                    Err(error) => {
+                        this.tasks.said = Some(error.into());
+                        // Another choice can still be made.
+                        this.tasks.filtered = !plain;
+                    }
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Make the field that the list is searched with, when it is not there yet.
+    fn search_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.review.search.is_some() {
+            return;
+        }
+        let input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search GitHub (Enter)")));
+        let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                let text = input.read(cx).value().to_string();
+                this.filter_tasks(|filter| filter.text = text, window, cx);
+            }
+        });
+        self.review.search = Some((input, events));
+    }
+
+    /// Change the filter, and show the first page of what it lets through.
+    pub(super) fn filter_tasks(
+        &mut self,
+        change: impl FnOnce(&mut Filter),
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        change(&mut self.review.filter);
+        self.review.filter.page = 0;
+        self.ask_page(window, cx);
+    }
+
+    /// Ask for the page that the filter names, in place of what is listed.
+    pub(super) fn ask_page(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.tasks.items.clear();
+        self.tasks.more = false;
+        self.tasks.said = Some(tr("Asking…").into());
+        self.list_tasks(window, cx);
+        cx.notify();
+    }
+
+    fn filter_bar(&self, cx: &Context<Self>) -> Option<Div> {
+        let filter = &self.review.filter;
+        let kinds = [
+            ("kind-all", tr("All"), Kinds::All),
+            ("kind-pulls", tr("Pull requests"), Kinds::Pulls),
+            ("kind-issues", tr("Issues"), Kinds::Issues),
+        ];
+        let states = [
+            ("state-open", tr("open"), State::Open),
+            ("state-closed", tr("closed"), State::Closed),
+            ("state-merged", tr("merged"), State::Merged),
+            ("state-any", tr("any state"), State::Any),
+        ];
+        let whose = [
+            ("whose-anyone", tr("Anyone"), Whose::Anyone),
+            ("whose-mine", tr("Created by me"), Whose::Mine),
+            ("whose-assigned", tr("Assigned to me"), Whose::AssignedToMe),
+            (
+                "whose-review",
+                tr("Review requested"),
+                Whose::ReviewRequested,
+            ),
+        ];
+        let kinds = Self::chips(kinds, filter.kinds, |f, kinds| f.kinds = kinds, cx);
+        let states = Self::chips(states, filter.state, |f, state| f.state = state, cx);
+        let whose = Self::chips(whose, filter.whose, |f, whose| f.whose = whose, cx);
+        self.tasks.filtered.then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .gap_1()
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_4()
+                        .child(kinds)
+                        .child(states)
+                        .child(whose),
+                )
+                .children(
+                    self.review
+                        .search
+                        .as_ref()
+                        .map(|(input, _)| Input::new(input)),
+                )
+        })
+    }
+
+    /// One choice of the filter: a button for each value, the chosen one filled.
+    fn chips<T: Copy + PartialEq + 'static, const N: usize>(
+        choices: [(&'static str, &'static str, T); N],
+        chosen: T,
+        set: fn(&mut Filter, T),
+        cx: &Context<Self>,
+    ) -> Div {
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_1()
+            .children(choices.map(|(id, label, value)| {
+                button(id, label, value == chosen, cx).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.filter_tasks(|filter| set(filter, value), window, cx);
+                    },
+                ))
+            }))
+    }
+
+    /// The buttons to the page before and after, when there is one.
+    fn pages(&self, cx: &Context<Self>) -> Option<Div> {
+        let page = self.review.filter.page;
+        let shown = self.tasks.filtered && (page > 0 || self.tasks.more);
+        let step = |id: &'static str, label: &'static str, to: Option<usize>| {
+            button(id, label, false, cx)
+                .when(to.is_none(), |button| button.opacity(0.4))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(to) = to {
+                        this.review.filter.page = to;
+                        this.ask_page(window, cx);
+                    }
+                }))
+        };
+        shown.then(|| {
+            div()
+                .flex()
+                .flex_none()
+                .justify_center()
+                .items_center()
+                .gap_3()
+                .child(step("page-before", tr("Previous"), page.checked_sub(1)))
+                .child(trf("Page {}", &[&(page + 1).to_string()]))
+                .child(step(
+                    "page-after",
+                    tr("Next"),
+                    self.tasks.more.then_some(page + 1),
+                ))
+        })
     }
 
     fn ask_trackers(window: &Window, cx: &Context<Self>) {
@@ -370,6 +537,7 @@ impl Workbench {
                 self.tasks.items.len() + self.tasks.tickets.len(),
                 cx,
             ))
+            .children(self.filter_bar(cx))
             .children(self.new_buttons(cx))
             .children(self.review.said.clone())
             .children(self.tasks.said.clone().map(|said| {
@@ -381,7 +549,8 @@ impl Workbench {
             }))
             .child(
                 div()
-                    .id("task-list")
+                    // Each page is read from its top.
+                    .id(("task-list", self.review.filter.page))
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -389,6 +558,7 @@ impl Workbench {
                     .children(self.tasks.tickets_said.clone())
                     .children(tickets),
             )
+            .children(self.pages(cx))
             .into_any_element()
     }
 
@@ -432,7 +602,9 @@ impl Workbench {
             (("task-merge", index), Act::Merge, tr("Merge")),
             (("task-auto", index), Act::AutoMerge, tr("Auto-merge")),
         ];
-        let acting = pull.then(|| self.shown_target(index)).flatten();
+        let acting = (pull && item.done.is_empty())
+            .then(|| self.shown_target(index))
+            .flatten();
         div()
             .flex()
             .gap_3()
@@ -445,6 +617,10 @@ impl Workbench {
                     .truncate()
                     .child(item.title.clone()),
             )
+            .children((!item.done.is_empty()).then(|| match item.done {
+                "merged" => tr("merged"),
+                _ => tr("closed"),
+            }))
             .child(item.checks.name())
             .children(
                 matches!(item.kind, Kind::Pull | Kind::Issue)

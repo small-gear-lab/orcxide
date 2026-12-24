@@ -8,6 +8,7 @@ use serde_json::json;
 use super::usage;
 use crate::github::Gh;
 use crate::github::items::{Act, act, feedback, list};
+use crate::github::query::Filter;
 
 pub fn run(
     here: &Path,
@@ -19,7 +20,12 @@ pub fn run(
     let gh = &Gh::new(&Gh::program(), here.to_path_buf());
     match words[..] {
         ["list"] => {
-            let items = list(gh)?;
+            // More at once than a page of the window holds.
+            let filter = Filter {
+                per_page: 50,
+                ..Filter::default()
+            };
+            let items = list(gh, &filter)?.items;
             if as_json {
                 let list: Vec<_> = items
                     .iter()

@@ -20,6 +20,7 @@ use super::page::nothing;
 use super::write::{Field, Form};
 use crate::github::Gh;
 use crate::github::item::{Detail, Entry, EntryKind, Target, read};
+use crate::github::query::Filter;
 use crate::i18n::{tr, trf};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,6 +57,10 @@ pub(super) struct Review {
     /// What was last said about writing to GitHub.
     pub(super) said: Option<SharedString>,
     pub(super) sending: bool,
+    /// What the list shows; kept while the window lives.
+    pub(super) filter: Filter,
+    /// The field that the list is searched with, made when the list is first shown.
+    pub(super) search: Option<(Entity<InputState>, Subscription)>,
 }
 
 /// Text that someone else wrote, as Markdown. No picture in it is fetched, which would tell its host who reads it,

@@ -381,5 +381,18 @@
   "Title": "Заголовок",
   "Description": "Описание",
   "Write a title first": "Сначала напишите заголовок",
-  "Choose a base other than the branch itself": "Выберите базу, отличную от самой ветки"
+  "Choose a base other than the branch itself": "Выберите базу, отличную от самой ветки",
+  "All": "Все",
+  "Pull requests": "Пул-реквесты",
+  "Issues": "Задачи",
+  "any state": "любое состояние",
+  "Anyone": "Любой автор",
+  "Created by me": "Созданные мной",
+  "Assigned to me": "Назначенные мне",
+  "Review requested": "Запрошено ревью",
+  "Search GitHub (Enter)": "Поиск на GitHub (Enter)",
+  "Nothing matches": "Ничего не найдено",
+  "Previous": "Предыдущая",
+  "Next": "Следующая",
+  "Page {}": "Страница {}"
 }

@@ -6,6 +6,7 @@
 pub mod forges;
 pub mod item;
 pub mod items;
+pub mod query;
 pub mod trackers;
 pub mod write;
 

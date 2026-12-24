@@ -381,5 +381,18 @@
   "Title": "Başlık",
   "Description": "Açıklama",
   "Write a title first": "Önce bir başlık yazın",
-  "Choose a base other than the branch itself": "Dalın kendisinden farklı bir temel seçin"
+  "Choose a base other than the branch itself": "Dalın kendisinden farklı bir temel seçin",
+  "All": "Tümü",
+  "Pull requests": "Çekme istekleri",
+  "Issues": "Konular",
+  "any state": "tüm durumlar",
+  "Anyone": "Herkes",
+  "Created by me": "Benim oluşturduklarım",
+  "Assigned to me": "Bana atananlar",
+  "Review requested": "İnceleme istenenler",
+  "Search GitHub (Enter)": "GitHub'da ara (Enter)",
+  "Nothing matches": "Eşleşen yok",
+  "Previous": "Önceki",
+  "Next": "Sonraki",
+  "Page {}": "Sayfa {}"
 }

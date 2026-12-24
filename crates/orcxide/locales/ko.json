@@ -381,5 +381,18 @@
   "Title": "제목",
   "Description": "설명",
   "Write a title first": "먼저 제목을 작성하세요",
-  "Choose a base other than the branch itself": "브랜치 자체가 아닌 기준을 선택하세요"
+  "Choose a base other than the branch itself": "브랜치 자체가 아닌 기준을 선택하세요",
+  "All": "전체",
+  "Pull requests": "풀 리퀘스트",
+  "Issues": "이슈",
+  "any state": "모든 상태",
+  "Anyone": "누구나",
+  "Created by me": "내가 만든 항목",
+  "Assigned to me": "나에게 할당됨",
+  "Review requested": "리뷰 요청됨",
+  "Search GitHub (Enter)": "GitHub 검색 (Enter)",
+  "Nothing matches": "일치하는 항목 없음",
+  "Previous": "이전",
+  "Next": "다음",
+  "Page {}": "{}페이지"
 }

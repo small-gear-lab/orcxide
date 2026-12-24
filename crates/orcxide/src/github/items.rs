@@ -6,6 +6,7 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
+use super::query::Filter;
 use super::{Gh, forges};
 
 /// How the checks of a pull request are, the worst of them.
@@ -76,6 +77,18 @@ pub struct Item {
     pub url: String,
     pub kind: Kind,
     pub checks: Checks,
+    /// `closed` or `merged`; nothing while it is open.
+    pub done: &'static str,
+}
+
+/// A page of the list.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Listing {
+    pub items: Vec<Item>,
+    /// Whether another page follows.
+    pub more: bool,
+    /// Whether the filter was heeded; only GitHub is asked with one.
+    pub filtered: bool,
 }
 
 impl Item {
@@ -98,6 +111,11 @@ fn parse(list: &Value, kind: Kind) -> Vec<Item> {
                 url: item["url"].as_str()?.to_owned(),
                 kind,
                 checks: Checks::of(&item["statusCheckRollup"]),
+                done: match item["state"].as_str() {
+                    Some("CLOSED") => "closed",
+                    Some("MERGED") => "merged",
+                    _ => "",
+                },
             })
         })
         .collect()
@@ -124,6 +142,7 @@ fn parse_gitlab(list: &Value, kind: Kind) -> Vec<Item> {
                 url: item["web_url"].as_str()?.to_owned(),
                 kind,
                 checks: Checks::None,
+                done: "",
             })
         })
         .collect()
@@ -149,8 +168,8 @@ fn list_gitlab(directory: &Path) -> Result<Vec<Item>, String> {
     Ok(all)
 }
 
-/// The open pull requests and then the open issues of the repository at `directory`.
-pub fn list(gh: &Gh) -> Result<Vec<Item>, String> {
+/// A page of the pull requests and then of the issues of the repository at `gh` that `filter` lets through.
+pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
     let directory = gh.directory.as_path();
     let origin = Command::new("git")
         .args(["remote", "get-url", "origin"])
@@ -158,25 +177,45 @@ pub fn list(gh: &Gh) -> Result<Vec<Item>, String> {
         .output()
         .map_err(|error| format!("git: {error}"))?;
     let origin = String::from_utf8_lossy(&origin.stdout);
+    let elsewhere = |items| Listing {
+        items,
+        ..Listing::default()
+    };
     if is_gitlab(origin.trim()) {
-        return list_gitlab(directory);
+        return list_gitlab(directory).map(elsewhere);
     }
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
     if let Some(reviews) = forges::list(origin.trim(), &env) {
-        return reviews;
+        return reviews.map(elsewhere);
     }
-    let fields = "number,title,url,statusCheckRollup";
-    let pulls = gh.json(&["pr", "list", "--limit", "50", "--json", fields])?;
-    let fields = "number,title,url";
-    let issues = gh.json(&["issue", "list", "--limit", "50", "--json", fields])?;
-    let mut all = parse(&pulls, Kind::Pull);
-    all.extend(parse(&issues, Kind::Issue));
+    let asked = |pull: bool, fields: &str, kind: Kind| -> Result<(Vec<Item>, bool), String> {
+        let arguments = filter.arguments(pull, fields);
+        let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+        Ok(filter.page_of(parse(&gh.json(&arguments)?, kind)))
+    };
+    let mut listing = Listing {
+        filtered: true,
+        ..Listing::default()
+    };
+    if filter.pulls() {
+        let fields = "number,title,url,state,statusCheckRollup";
+        (listing.items, listing.more) = asked(true, fields, Kind::Pull)?;
+    }
+    if filter.issues() {
+        let (issues, more) = asked(false, "number,title,url,state", Kind::Issue)?;
+        listing.items.extend(issues);
+        listing.more |= more;
+    }
     let fields = "databaseId,displayTitle,status,conclusion,url";
-    // A repository without Actions has none; that is no reason to show nothing at all.
-    if let Ok(runs) = gh.json(&["run", "list", "--limit", "10", "--json", fields]) {
-        all.extend(parse_runs(&runs));
+    // Runs are not filtered, so they come with the whole list only. A repository without Actions has none; that is no
+    // reason to show nothing at all.
+    if filter.is_plain()
+        && filter.page == 0
+        && let Ok(runs) = gh.json(&["run", "list", "--limit", "10", "--json", fields])
+    {
+        listing.items.extend(parse_runs(&runs));
     }
-    Ok(all)
+    Ok(listing)
 }
 
 fn parse_runs(list: &Value) -> Vec<Item> {
@@ -193,6 +232,7 @@ fn parse_runs(list: &Value) -> Vec<Item> {
                 url: run["url"].as_str()?.to_owned(),
                 kind: Kind::Run,
                 checks: Checks::of_one(&state),
+                done: "",
             })
         })
         .collect()

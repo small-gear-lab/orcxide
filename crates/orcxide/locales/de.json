@@ -381,5 +381,18 @@
   "Title": "Titel",
   "Description": "Beschreibung",
   "Write a title first": "Zuerst einen Titel schreiben",
-  "Choose a base other than the branch itself": "Eine andere Basis als den Branch selbst wählen"
+  "Choose a base other than the branch itself": "Eine andere Basis als den Branch selbst wählen",
+  "All": "Alle",
+  "Pull requests": "Pull-Requests",
+  "Issues": "Issues",
+  "any state": "jeder Status",
+  "Anyone": "Alle Personen",
+  "Created by me": "Von mir erstellt",
+  "Assigned to me": "Mir zugewiesen",
+  "Review requested": "Review angefragt",
+  "Search GitHub (Enter)": "GitHub durchsuchen (Enter)",
+  "Nothing matches": "Nichts passt",
+  "Previous": "Zurück",
+  "Next": "Weiter",
+  "Page {}": "Seite {}"
 }

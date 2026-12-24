@@ -381,5 +381,18 @@
   "Title": "標題",
   "Description": "描述",
   "Write a title first": "請先填寫標題",
-  "Choose a base other than the branch itself": "請選擇與該分支不同的基準"
+  "Choose a base other than the branch itself": "請選擇與該分支不同的基準",
+  "All": "全部",
+  "Pull requests": "拉取請求",
+  "Issues": "議題",
+  "any state": "任何狀態",
+  "Anyone": "任何人",
+  "Created by me": "我建立的",
+  "Assigned to me": "指派給我",
+  "Review requested": "請求我審查",
+  "Search GitHub (Enter)": "搜尋 GitHub（Enter）",
+  "Nothing matches": "沒有符合的項目",
+  "Previous": "上一頁",
+  "Next": "下一頁",
+  "Page {}": "第 {} 頁"
 }

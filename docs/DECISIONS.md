@@ -438,3 +438,11 @@ another page, but not over closing the window. A new pull request is of the bran
 not push it, and says when it is not pushed. Its description starts with the template of the repository, unless that
 is a link that leads out of it. Not built: editing titles, texts, labels, assignees and reviewers, reactions, resolving
 threads, closing as a duplicate, comments on a line of the change, and a pull request from a fork.
+
+Filtering: pull requests and issues or one of them; open, closed, merged or any state; anyone's, created by or
+assigned to the user, or waiting for their review; and a text for the search of GitHub, sent with Enter. `gh` is asked
+as Orca asks it, with `--search` and newest first. A page holds 36 of each kind, as in Orca. There is Previous and
+Next, not Orca's numbered pages, which take counting all that match. Runs of Actions come with the unfiltered first
+page only. The filter is kept while the window lives. Lists of GitLab and the other forges, and of Linear and Jira,
+are not filtered. Not built: filters by label and author as menus (their qualifiers can be typed), a default view that
+is saved, and a list over several repositories.
