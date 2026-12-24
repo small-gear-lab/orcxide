@@ -253,11 +253,21 @@ impl Workbench {
                     })),
                 )
                 .child(
-                    div().flex().justify_end().child(
-                        super::dialog::button("save", tr("Save"), true, cx).on_click(
-                            cx.listener(|this, _, window, cx| this.save_details(window, cx)),
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            super::dialog::button("cancel-details", tr("Cancel"), false, cx)
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.close_form(window, cx)),
+                                ),
+                        )
+                        .child(
+                            super::dialog::button("save", tr("Save"), true, cx).on_click(
+                                cx.listener(|this, _, window, cx| this.save_details(window, cx)),
+                            ),
                         ),
-                    ),
                 )
                 .into_any_element(),
         )

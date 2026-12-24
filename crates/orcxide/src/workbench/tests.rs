@@ -258,6 +258,17 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
     wait_for(&view, "end", cx);
     wait_for(&view, "new-work", cx);
 
+    // The dialog that edits a workspace is left with escape.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.edit_details(made.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.read_entity(&view, |workbench, _| workbench.form.is_none()));
+
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.remove_worktree(repository.clone(), made.clone(), false, window, cx);
