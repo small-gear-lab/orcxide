@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "Скачивание из {}{}",
   "Downloaded": "Скачано",
   "Download failed": "Не удалось скачать",
-  "{}: no name is free": "{}: нет свободного имени"
+  "{}: no name is free": "{}: нет свободного имени",
+  "Open Link In Default Browser": "Открыть ссылку в браузере по умолчанию",
+  "Copy Link Address": "Скопировать адрес ссылки",
+  "Open Image in New Tab": "Открыть изображение в новой вкладке",
+  "Save Image": "Сохранить изображение",
+  "Copy Image": "Скопировать изображение",
+  "Copy Image Address": "Скопировать адрес изображения",
+  "Redo": "Повторить",
+  "Cut": "Вырезать",
+  "Open Page In Default Browser": "Открыть страницу в браузере по умолчанию",
+  "Copy Page URL": "Скопировать URL страницы",
+  "Inspect": "Исследовать элемент",
+  "Open browser devtools": "Открыть инструменты разработчика браузера",
+  "Open Link In Orcxide Browser": "Открыть ссылку в браузере Orcxide",
+  "Couldn't copy the image": "Не удалось скопировать изображение"
 }

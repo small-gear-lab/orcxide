@@ -2159,5 +2159,19 @@
   "Downloading from {}{}": "{}{} からダウンロードしています",
   "Downloaded": "ダウンロード済み",
   "Download failed": "ダウンロードに失敗しました",
-  "{}: no name is free": "{}: 使える名前がありません"
+  "{}: no name is free": "{}: 使える名前がありません",
+  "Open Link In Default Browser": "デフォルトのブラウザでリンクを開く",
+  "Copy Link Address": "リンクアドレスをコピー",
+  "Open Image in New Tab": "画像を新しいタブで開く",
+  "Save Image": "画像を保存",
+  "Copy Image": "画像をコピー",
+  "Copy Image Address": "画像アドレスをコピー",
+  "Redo": "やり直す",
+  "Cut": "切り取り",
+  "Open Page In Default Browser": "デフォルトのブラウザでページを開く",
+  "Copy Page URL": "ページの URL をコピー",
+  "Inspect": "検証",
+  "Open browser devtools": "ブラウザの開発ツールを開く",
+  "Open Link In Orcxide Browser": "Orcxide ブラウザでリンクを開く",
+  "Couldn't copy the image": "画像をコピーできませんでした"
 }

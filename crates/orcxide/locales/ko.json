@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "{}{}에서 다운로드 중",
   "Downloaded": "다운로드 완료",
   "Download failed": "다운로드 실패",
-  "{}: no name is free": "{}: 사용할 수 있는 이름이 없습니다"
+  "{}: no name is free": "{}: 사용할 수 있는 이름이 없습니다",
+  "Open Link In Default Browser": "기본 브라우저에서 링크 열기",
+  "Copy Link Address": "링크 주소 복사",
+  "Open Image in New Tab": "새 탭에서 이미지 열기",
+  "Save Image": "이미지 저장",
+  "Copy Image": "이미지 복사",
+  "Copy Image Address": "이미지 주소 복사",
+  "Redo": "다시 실행",
+  "Cut": "잘라내기",
+  "Open Page In Default Browser": "기본 브라우저에서 페이지 열기",
+  "Copy Page URL": "페이지 URL 복사",
+  "Inspect": "검사",
+  "Open browser devtools": "브라우저 개발자 도구 열기",
+  "Open Link In Orcxide Browser": "Orcxide 브라우저에서 링크 열기",
+  "Couldn't copy the image": "이미지를 복사할 수 없습니다"
 }

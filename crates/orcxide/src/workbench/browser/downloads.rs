@@ -54,6 +54,19 @@ impl Listening {
         }
     }
 
+    /// List a file that `save` puts into the Downloads directory itself.
+    pub(super) fn keep(
+        &self,
+        save: impl FnOnce(&Path) -> Result<Download, String>,
+    ) -> Result<(), String> {
+        let Some(into) = &self.into else {
+            return Err(tr("there is no home directory").to_owned());
+        };
+        // Without a window there is no list.
+        let _ = self.events.0.send_blocking(save(into)?);
+        Ok(())
+    }
+
     fn cancel(&self, id: &str) {
         let watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(watcher) = watcher.as_ref() {

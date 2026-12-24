@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "从 {}{} 下载",
   "Downloaded": "已下载",
   "Download failed": "下载失败",
-  "{}: no name is free": "{}：没有可用的名称"
+  "{}: no name is free": "{}：没有可用的名称",
+  "Open Link In Default Browser": "在默认浏览器中打开链接",
+  "Copy Link Address": "复制链接地址",
+  "Open Image in New Tab": "在新标签页中打开图片",
+  "Save Image": "保存图片",
+  "Copy Image": "复制图片",
+  "Copy Image Address": "复制图片地址",
+  "Redo": "重做",
+  "Cut": "剪切",
+  "Open Page In Default Browser": "在默认浏览器中打开页面",
+  "Copy Page URL": "复制页面网址",
+  "Inspect": "检查",
+  "Open browser devtools": "打开浏览器开发工具",
+  "Open Link In Orcxide Browser": "在 Orcxide 浏览器中打开链接",
+  "Couldn't copy the image": "无法复制图片"
 }

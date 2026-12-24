@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "Téléchargement depuis {}{}",
   "Downloaded": "Téléchargé",
   "Download failed": "Échec du téléchargement",
-  "{}: no name is free": "{} : aucun nom n’est libre"
+  "{}: no name is free": "{} : aucun nom n’est libre",
+  "Open Link In Default Browser": "Ouvrir le lien dans le navigateur par défaut",
+  "Copy Link Address": "Copier l'adresse du lien",
+  "Open Image in New Tab": "Ouvrir l’image dans un nouvel onglet",
+  "Save Image": "Enregistrer l’image",
+  "Copy Image": "Copier l’image",
+  "Copy Image Address": "Copier l’adresse de l’image",
+  "Redo": "Rétablir",
+  "Cut": "Couper",
+  "Open Page In Default Browser": "Ouvrir la page dans le navigateur par défaut",
+  "Copy Page URL": "Copier l'URL de la page",
+  "Inspect": "Inspecter",
+  "Open browser devtools": "Ouvrir les devtools du navigateur",
+  "Open Link In Orcxide Browser": "Ouvrir le lien dans le navigateur Orcxide",
+  "Couldn't copy the image": "Impossible de copier l’image"
 }

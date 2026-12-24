@@ -16,6 +16,7 @@ use gpui_kit::*;
 use super::annotate::Annotations;
 use super::design::Grabbed;
 use super::{Overlay, Workbench};
+mod context;
 mod downloads;
 mod find;
 mod history;
@@ -25,6 +26,7 @@ use find::Find;
 use history::Visits;
 
 use crate::browser::address::address;
+use crate::browser::context::Under;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
 use crate::browser::downloads::Download;
 use crate::browser::zoom::{self, Step};
@@ -158,6 +160,9 @@ pub(super) struct Browser {
     listening: Listening,
     /// What the pages download or have downloaded, the oldest first.
     downloads: Vec<Download>,
+    /// The context menu of the page, and where the last one was asked for.
+    menu: Option<context::Menu>,
+    menu_at: Point<Pixels>,
     /// The dialogs that are open, by their tab.
     dialogs: BTreeMap<String, Dialog>,
 }
@@ -275,6 +280,8 @@ enum Ask {
     /// Look for a text and go some occurrences on.
     Find(String, i32),
     Zoom(Step),
+    /// What the context menu asks.
+    Context(context::Wanted),
 }
 
 /// Put `what` after what waits. The turns of a wheel that wait are one turn, where the last of them was.
@@ -353,6 +360,8 @@ struct Shown {
     current: String,
     zoom: u16,
     found: Option<(u64, u64)>,
+    menu: Option<Under>,
+    image: Option<Vec<u8>>,
 }
 
 /// Where what is asked is done.
@@ -369,6 +378,10 @@ struct Came {
     /// What was cut is gone from the page: it comes back also when something after it fails.
     copied: Option<String>,
     found: Option<(u64, u64)>,
+    /// What a context menu is to be shown about.
+    menu: Option<Under>,
+    /// A picture to be put on the clipboard.
+    image: Option<Vec<u8>>,
 }
 
 /// Give the page the size of its room at the zoom of its site, which is told.
@@ -471,6 +484,7 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
             let picture = page.element_picture(&element);
             came.picked = Some((element, picture));
         }
+        Ask::Context(what) => context::carry_out(page, what, at, came)?,
         Ask::Find(sought, by) => came.found = Some(page.find(&sought, by)?),
         Ask::Zoom(step) => {
             let url = page.place()?.url;
@@ -558,6 +572,8 @@ fn ask(
     Ok(Shown {
         picked: came.picked.take(),
         found: came.found,
+        menu: came.menu.take(),
+        image: came.image.take(),
         zoom,
         picture: file,
         size: at.size,
@@ -779,6 +795,7 @@ impl Workbench {
         {
             queue(&mut self.browser.waiting, Ask::Find(String::new(), 0));
         }
+        self.close_page_menu(cx);
         queue(&mut self.browser.waiting, what);
         self.do_waiting(window, cx);
     }
@@ -857,6 +874,12 @@ impl Workbench {
                         let title = title.map_or_else(String::new, |tab| tab.title.clone());
                         this.visited(&shown.place.url, &title, cx);
                         this.show_place(shown.place, other, window, cx);
+                        if let Some(under) = shown.menu {
+                            this.show_page_menu(under, cx);
+                        }
+                        if let Some(image) = shown.image {
+                            this.copy_page_image(image, cx);
+                        }
                         if let Some((element, picture)) = shown.picked {
                             if this.browser.annotations.on {
                                 this.open_card(element, None, window, cx);
@@ -1062,6 +1085,10 @@ impl Workbench {
             return;
         }
         let held = stroke.modifiers;
+        // Escape closes the menu, and is not the page's then.
+        if stroke.key == "escape" && self.close_page_menu(cx) {
+            return cx.stop_propagation();
+        }
         // Escape typed in the page closes the bar and still reaches the page.
         if stroke.key == "escape" && !held.control && !held.alt && !held.shift {
             self.close_find(window, cx);
@@ -1116,6 +1143,13 @@ impl Workbench {
     }
 
     /// The picture of the page, in the room that gives the page its size.
+    /// Where on the page a point of the window is.
+    fn on_page(&self, at: Point<Pixels>) -> (f32, f32) {
+        let at = at - self.browser.area.get().origin;
+        let zoom = f32::from(self.browser.zoom_percent()) / 100.;
+        (f32::from(at.x) / zoom, f32::from(at.y) / zoom)
+    }
+
     fn browser_page(
         &self,
         focus: &FocusHandle,
@@ -1140,12 +1174,6 @@ impl Workbench {
                 .w(pixels(size.0))
                 .h(pixels(size.1))
         });
-        // Where on the page a point of the window is.
-        let on_page = |this: &Self, at: Point<Pixels>| {
-            let at = at - this.browser.area.get().origin;
-            let zoom = f32::from(this.browser.zoom_percent()) / 100.;
-            (f32::from(at.x) / zoom, f32::from(at.y) / zoom)
-        };
         div()
             .id("browser-page")
             .debug_selector(|| "browser-page".to_owned())
@@ -1168,6 +1196,13 @@ impl Workbench {
                 this.key_on_page(&tab(true), window, cx);
             }))
             .children(page)
+            .children(self.page_menu(cx))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    this.ask_for_menu(event.position, window, cx);
+                }),
+            )
             .child(
                 canvas(move |bounds, _, _| area.set(bounds), |_, (), _, _| {})
                     .absolute()
@@ -1191,11 +1226,11 @@ impl Workbench {
                 if this.browser.picture.is_none() || matches!(event, ClickEvent::Keyboard(_)) {
                     return;
                 }
-                let (x, y) = on_page(this, event.position());
+                let (x, y) = this.on_page(event.position());
                 let ClickEvent::Mouse(mouse) = event else {
                     return;
                 };
-                let from = on_page(this, mouse.down.position);
+                let from = this.on_page(mouse.down.position);
                 let what = if this.browser.picking || this.browser.annotations.on {
                     Ask::Pick(x, y)
                 } else if f32::from((mouse.down.position.x - event.position().x).abs()) > 4.
@@ -1215,7 +1250,7 @@ impl Workbench {
                 // The window says where the content goes; the page is told where the view goes.
                 let delta = event.delta.pixel_delta(LINE);
                 let what = Ask::Scroll {
-                    at: on_page(this, event.position),
+                    at: this.on_page(event.position),
                     by: {
                         let zoom = f32::from(this.browser.zoom_percent()) / 100.;
                         (-f32::from(delta.x) / zoom, -f32::from(delta.y) / zoom)

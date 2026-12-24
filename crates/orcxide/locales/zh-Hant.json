@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "從 {}{} 下載",
   "Downloaded": "已下載",
   "Download failed": "下載失敗",
-  "{}: no name is free": "{}：沒有可用的名稱"
+  "{}: no name is free": "{}：沒有可用的名稱",
+  "Open Link In Default Browser": "在預設瀏覽器中開啟連結",
+  "Copy Link Address": "複製連結位址",
+  "Open Image in New Tab": "在新分頁中開啟圖片",
+  "Save Image": "儲存圖片",
+  "Copy Image": "複製圖片",
+  "Copy Image Address": "複製圖片網址",
+  "Redo": "重做",
+  "Cut": "剪下",
+  "Open Page In Default Browser": "在預設瀏覽器中開啟頁面",
+  "Copy Page URL": "複製頁面網址",
+  "Inspect": "檢查",
+  "Open browser devtools": "開啟瀏覽器開發工具",
+  "Open Link In Orcxide Browser": "在 Orcxide 瀏覽器中開啟連結",
+  "Couldn't copy the image": "無法複製圖片"
 }

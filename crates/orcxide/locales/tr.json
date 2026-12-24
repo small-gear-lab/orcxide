@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "{}{} adresinden indiriliyor",
   "Downloaded": "İndirildi",
   "Download failed": "İndirme tamamlanamadı",
-  "{}: no name is free": "{}: boş ad yok"
+  "{}: no name is free": "{}: boş ad yok",
+  "Open Link In Default Browser": "Bağlantıyı Varsayılan Tarayıcıda Aç",
+  "Copy Link Address": "Bağlantı Adresini Kopyala",
+  "Open Image in New Tab": "Resmi yeni sekmede aç",
+  "Save Image": "Resmi kaydet",
+  "Copy Image": "Resmi kopyala",
+  "Copy Image Address": "Resim adresini kopyala",
+  "Redo": "Yinele",
+  "Cut": "Kes",
+  "Open Page In Default Browser": "Sayfayı Varsayılan Tarayıcıda Aç",
+  "Copy Page URL": "Sayfa URL'sini Kopyala",
+  "Inspect": "İncele",
+  "Open browser devtools": "Tarayıcı devtools'unu aç",
+  "Open Link In Orcxide Browser": "Bağlantıyı Orcxide Tarayıcıda aç",
+  "Couldn't copy the image": "Görsel kopyalanamadı"
 }

@@ -18,6 +18,7 @@ use crate::design::{self, Picked};
 use crate::i18n::{tr, trf};
 
 pub mod address;
+pub mod context;
 pub mod dialogs;
 pub mod downloads;
 pub mod history;

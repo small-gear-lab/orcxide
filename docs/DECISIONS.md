@@ -1958,3 +1958,13 @@ command.
 - The list is under the toolbar, as in Orca, and is not kept after orcxide ends. What is downloaded while the view was
   never opened is not listed, and a part of a file is left in that directory when orcxide ends while it is written.
 - Orca's choice of the directory and its copy of a download from another host are not there.
+
+## Context menu and developer tools of the browser view (#500, #501)
+
+- A press of the right button reaches the page first. A page that takes `contextmenu` shows its own menu; otherwise a
+  script says what is at the point, and the view shows Orca's items for it. Frames are not looked into. Spelling
+  suggestions, "Search … for", the items of extensions and Orca's second "Paste as Plain Text" (what is pasted is
+  plain text here already) are not there.
+- "Save Image" writes what the page loaded and lists it with the downloads.
+- The developer tools are the front end that the browser serves itself, opened in a tab of the view that speaks to the
+  browser's port. Orca docks them beside the page; that is not there.

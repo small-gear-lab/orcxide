@@ -7,6 +7,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use super::Ask;
+use super::context::Wanted;
 use crate::browser::zoom::Step;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -52,6 +53,13 @@ impl Workbench {
                     .item(zoom("Reset zoom", Step::Reset))
                     .separator()
                     .item(history)
+                    .item(entry(
+                        &workbench,
+                        tr("Open browser devtools"),
+                        |this, window, cx| {
+                            this.browse(Ask::Context(Wanted::Inspect), window, cx);
+                        },
+                    ))
             })
     }
 }

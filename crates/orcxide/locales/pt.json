@@ -2160,5 +2160,19 @@
   "Downloading from {}{}": "Baixando de {}{}",
   "Downloaded": "Baixado",
   "Download failed": "Falha no download",
-  "{}: no name is free": "{}: nenhum nome está livre"
+  "{}: no name is free": "{}: nenhum nome está livre",
+  "Open Link In Default Browser": "Abrir Link no Navegador Padrão",
+  "Copy Link Address": "Copiar Endereço do Link",
+  "Open Image in New Tab": "Abrir imagem em nova aba",
+  "Save Image": "Salvar imagem",
+  "Copy Image": "Copiar imagem",
+  "Copy Image Address": "Copiar endereço da imagem",
+  "Redo": "Refazer",
+  "Cut": "Recortar",
+  "Open Page In Default Browser": "Abrir Página no Navegador Padrão",
+  "Copy Page URL": "Copiar URL da Página",
+  "Inspect": "Inspecionar",
+  "Open browser devtools": "Abrir devtools do navegador",
+  "Open Link In Orcxide Browser": "Abrir link no navegador do Orcxide",
+  "Couldn't copy the image": "Não foi possível copiar a imagem"
 }
