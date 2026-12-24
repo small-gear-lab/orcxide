@@ -1,0 +1,103 @@
+//! The zoom of the pages: Chrome's steps, kept for each site in the directory of the profile.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
+//! `src/shared/browser/site-settings/browser-page-zoom.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+/// Chrome's page zoom presets.
+const PERCENTS: [u16; 17] = [
+    25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500,
+];
+
+/// The file of the profile that holds the zoom of each site that is not at 100%.
+const KEPT: &str = "orcxide-zoom.json";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    In,
+    Out,
+    Reset,
+}
+
+/// The preset after `step` from `percent`, which need not be one.
+pub fn step(percent: u16, step: Step) -> u16 {
+    let at = (0..PERCENTS.len())
+        .min_by_key(|&at| PERCENTS[at].abs_diff(percent))
+        .unwrap_or_default();
+    match step {
+        Step::In => PERCENTS[(at + 1).min(PERCENTS.len() - 1)],
+        Step::Out => PERCENTS[at.saturating_sub(1)],
+        Step::Reset => 100,
+    }
+}
+
+/// What a zoom is kept for: the scheme and host of the address. Nothing is kept for a page without them.
+fn site(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.split_once("://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    Some(&url[..scheme.len() + 3 + host.len()])
+}
+
+fn kept(profile: &Path) -> BTreeMap<String, u16> {
+    fs::read(profile.join(KEPT))
+        .ok()
+        .and_then(|read| serde_json::from_slice(&read).ok())
+        .unwrap_or_default()
+}
+
+/// The zoom of the page at `url`, in percent.
+pub fn of(profile: &Path, url: &str) -> u16 {
+    let found = site(url).and_then(|site| kept(profile).get(site).copied());
+    // The file may say anything: only a preset is taken.
+    found
+        .filter(|percent| PERCENTS.contains(percent))
+        .unwrap_or(100)
+}
+
+/// Keep `percent` for the site of `url`. Whether there is a site to keep it for.
+pub fn keep(profile: &Path, url: &str, percent: u16) -> Result<bool, String> {
+    let Some(site) = site(url) else {
+        return Ok(false);
+    };
+    let mut all = kept(profile);
+    if percent == 100 {
+        all.remove(site);
+    } else {
+        all.insert(site.to_owned(), percent);
+    }
+    let written = serde_json::to_vec(&all).map_err(|error| error.to_string())?;
+    fs::write(profile.join(KEPT), written).map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zoom_goes_through_the_presets_and_stops_at_the_ends() {
+        assert_eq!(step(100, Step::In), 110);
+        assert_eq!(step(100, Step::Out), 90);
+        assert_eq!(step(500, Step::In), 500);
+        assert_eq!(step(25, Step::Out), 25);
+        assert_eq!(step(300, Step::Reset), 100);
+    }
+
+    #[test]
+    fn a_zoom_is_kept_for_the_site() {
+        let profile = std::env::temp_dir().join(format!("orcxide-zoom-{}", std::process::id()));
+        fs::create_dir_all(&profile).expect("directory");
+        assert_eq!(of(&profile, "http://localhost:8000/a"), 100);
+        assert_eq!(keep(&profile, "http://localhost:8000/a", 150), Ok(true));
+        assert_eq!(of(&profile, "http://localhost:8000/b?c"), 150);
+        assert_eq!(of(&profile, "http://localhost:9000/a"), 100);
+        assert_eq!(keep(&profile, "about:blank", 150), Ok(false));
+        assert_eq!(keep(&profile, "http://localhost:8000", 100), Ok(true));
+        assert!(kept(&profile).is_empty());
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+}

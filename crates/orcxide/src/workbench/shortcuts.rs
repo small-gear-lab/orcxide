@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
-use super::{CONTEXT, diff, file_view};
+use super::{CONTEXT, browser, diff, file_view};
 use crate::config::ShortcutPriority;
 use crate::i18n::trf;
 use crate::terminal_view;
@@ -193,6 +193,9 @@ fn bindings(name: &str, key: &str, cx: &App) -> Vec<KeyBinding> {
 
 /// The actions under the names that the configuration uses.
 mod shortcut_names {
+    pub(super) use super::super::browser::{
+        BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser,
+    };
     pub(super) use super::super::switching::{
         HistoryBack, HistoryForward, NextTabSameType, NextTerminalTab, NextWorkspace,
         PreviousRecentTab, PreviousTabSameType, PreviousTerminalTab, PreviousWorkspace, SelectTab,
@@ -300,6 +303,12 @@ shortcuts! {
         ZoomIn, "Zoom In", terminal_view::CONTEXT, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
         ZoomOut, "Zoom Out", terminal_view::CONTEXT, ["ctrl--"];
         ResetSize, "Reset Size", terminal_view::CONTEXT, ["ctrl-0"];
+    }
+    "Browser" {
+        FindInBrowser, "Find in Browser", browser::VIEW, ["ctrl-f"];
+        BrowserZoomIn, "Zoom In", browser::VIEW, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
+        BrowserZoomOut, "Zoom Out", browser::VIEW, ["ctrl--"];
+        BrowserZoomReset, "Reset Size", browser::VIEW, ["ctrl-0"];
     }
     "Chat" {
         ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-m"];

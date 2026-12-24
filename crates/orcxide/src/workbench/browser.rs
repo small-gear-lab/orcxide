@@ -16,8 +16,14 @@ use gpui_kit::*;
 use super::annotate::Annotations;
 use super::design::Grabbed;
 use super::{Overlay, Workbench};
+mod find;
+mod menu;
+
+use find::Find;
+
 use crate::browser::address::address;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
+use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
 use crate::design::Picked;
@@ -28,14 +34,28 @@ use crate::saved::SavedBrowser;
 /// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
 
+/// The key context of the whole view.
+pub(super) const VIEW: &str = "Browser";
+
 /// The key context of the page: there Tab is the page's.
 const CONTEXT: &str = "BrowserPage";
 
 // The derives that `actions!` writes are not ours to change.
 #[allow(clippy::derive_partial_eq_without_eq)]
 mod keys {
-    gpui_kit::actions!(browser, [PageTab, PageBackTab]);
+    gpui_kit::actions!(
+        browser,
+        [
+            PageTab,
+            PageBackTab,
+            FindInBrowser,
+            BrowserZoomIn,
+            BrowserZoomOut,
+            BrowserZoomReset
+        ]
+    );
 }
+pub(super) use keys::{BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser};
 use keys::{PageBackTab, PageTab};
 
 pub(super) fn bind_keys(cx: &mut App) {
@@ -108,6 +128,9 @@ pub(super) struct Browser {
     fields: Option<Fields>,
     /// The picture of the page, and the size it was taken at.
     picture: Option<(PathBuf, (u32, u32))>,
+    /// The zoom of that picture, in percent; 0 before there is one.
+    zoom: u16,
+    find: Find,
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,
@@ -127,6 +150,12 @@ pub(super) struct Browser {
     listening: Listening,
     /// The dialogs that are open, by their tab.
     dialogs: BTreeMap<String, Dialog>,
+}
+
+impl Browser {
+    const fn zoom_percent(&self) -> u16 {
+        if self.zoom == 0 { 100 } else { self.zoom }
+    }
 }
 
 /// The connections that listen for the dialogs of the tabs that were looked at.
@@ -187,11 +216,13 @@ struct Fields {
     typed: Entity<InputState>,
     /// The answer of a prompt.
     answer: Entity<InputState>,
+    /// What is looked for in the page.
+    find: Entity<InputState>,
     /// Has the keyboard while a dialog is open.
     dialog: FocusHandle,
     /// Has the keyboard when the page is typed into.
     page: FocusHandle,
-    _events: [Subscription; 3],
+    _events: [Subscription; 4],
 }
 
 /// What is asked of the page.
@@ -226,11 +257,16 @@ enum Ask {
     Insert(String),
     Enter(String),
     Pick(f32, f32),
+    /// Look for a text and go some occurrences on.
+    Find(String, i32),
+    Zoom(Step),
 }
 
 /// Put `what` after what waits. The turns of a wheel that wait are one turn, where the last of them was.
 fn queue(waiting: &mut VecDeque<Ask>, what: Ask) {
     match (waiting.back_mut(), what) {
+        // Of what is typed to be found, only the last is looked for.
+        (Some(Ask::Find(sought, 0)), Ask::Find(newer, 0)) => *sought = newer,
         (
             Some(Ask::Scroll { at, by }),
             Ask::Scroll {
@@ -300,33 +336,56 @@ struct Shown {
     place: Place,
     tabs: Vec<BrowserTab>,
     current: String,
+    zoom: u16,
+    found: Option<(u64, u64)>,
+}
+
+/// Where what is asked is done.
+struct At<'a> {
+    size: (u32, u32),
+    profile: &'a Path,
+    listening: &'a Listening,
+}
+
+/// What comes back besides the picture.
+#[derive(Default)]
+struct Came {
+    picked: Option<(Picked, Option<Vec<u8>>)>,
+    /// What was cut is gone from the page: it comes back also when something after it fails.
+    copied: Option<String>,
+    found: Option<(u64, u64)>,
+}
+
+/// Give the page the size of its room at the zoom of its site, which is told.
+fn fit(page: &mut Session, at: &At<'_>) -> Result<u16, String> {
+    // A page that is between two documents has no address for a moment.
+    let url = page
+        .place()
+        .map_or_else(|_| String::new(), |place| place.url);
+    let percent = zoom::of(at.profile, &url);
+    page.resize(at.size.0, at.size.1, percent)?;
+    Ok(percent)
 }
 
 /// Give the tab that was turned to its size, and bring it to the front: one behind draws no picture.
-fn make_ready(page: &mut Session, size: (u32, u32)) -> Result<(), String> {
-    page.resize(size.0, size.1)?;
+fn make_ready(page: &mut Session, at: &At<'_>) -> Result<(), String> {
+    fit(page, at)?;
     page.call("Page.bringToFront", &serde_json::json!({}))
         .map(drop)
 }
 
 /// Open the pages of before in a browser that has none but empty ones: one that still runs keeps its own. Gives the
 /// tabs in their order.
-fn reopen(
-    page: &mut Session,
-    kept: &SavedBrowser,
-    size: (u32, u32),
-    profile: &std::path::Path,
-    listening: &Listening,
-) -> Result<Vec<String>, String> {
+fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<String>, String> {
     if page.pages()?.iter().any(|tab| tab.url != "about:blank") {
         return Ok(Vec::new());
     }
     let mut tabs = Vec::new();
-    for (at, url) in kept.pages.iter().enumerate() {
-        if at > 0 {
+    for (nth, url) in kept.pages.iter().enumerate() {
+        if nth > 0 {
             page.open_page()?;
-            make_ready(page, size)?;
-            listening.to(page, profile);
+            make_ready(page, at)?;
+            at.listening.to(page, at.profile);
         }
         tabs.push(page.shown());
         // A page that cannot be reached now keeps its tab, which says so.
@@ -336,21 +395,13 @@ fn reopen(
     }
     if let Some(shown) = tabs.get(kept.shown) {
         page.show(shown)?;
-        make_ready(page, size)?;
+        make_ready(page, at)?;
     }
     Ok(tabs)
 }
 
 /// Do one thing that is asked. Whether what it set off is still to be waited for.
-fn carry_out(
-    page: &mut Session,
-    ask: Ask,
-    size: (u32, u32),
-    profile: &std::path::Path,
-    listening: &Listening,
-    picked: &mut Option<(Picked, Option<Vec<u8>>)>,
-    copied: &mut Option<String>,
-) -> Result<bool, String> {
+fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Result<bool, String> {
     let moved = matches!(ask, Ask::Scroll { .. } | Ask::Key(_) | Ask::Insert(_));
     match ask {
         // Done before the others, when it is asked.
@@ -365,23 +416,23 @@ fn carry_out(
         Ask::Forward => page.go(1)?,
         Ask::NewTab => {
             page.open_page()?;
-            make_ready(page, size)?;
-            listening.to(page, profile);
+            make_ready(page, at)?;
+            at.listening.to(page, at.profile);
         }
         Ask::ShowTab(id) => {
             page.show(&id)?;
-            make_ready(page, size)?;
-            listening.to(page, profile);
+            make_ready(page, at)?;
+            at.listening.to(page, at.profile);
         }
         Ask::CloseTab { id, next } => {
             page.close_page(&id, next.as_deref())?;
-            make_ready(page, size)?;
-            listening.to(page, profile);
+            make_ready(page, at)?;
+            at.listening.to(page, at.profile);
         }
         Ask::Press(x, y, count) => page.press(x, y, count)?,
         Ask::Drag(from, to) => page.drag(from, to)?,
         Ask::Copy { cut } => match page.copy(cut)? {
-            Some(text) => *copied = Some(text).filter(|text| !text.is_empty()),
+            Some(text) => came.copied = Some(text).filter(|text| !text.is_empty()),
             // In a frame that cannot be reached, the key is the page's.
             None => page.key(&Key {
                 name: if cut { "x" } else { "c" }.to_owned(),
@@ -403,58 +454,55 @@ fn carry_out(
         Ask::Pick(x, y) => {
             let element = page.element_at(x, y)?;
             let picture = page.element_picture(&element);
-            *picked = Some((element, picture));
+            came.picked = Some((element, picture));
+        }
+        Ask::Find(sought, by) => came.found = Some(page.find(&sought, by)?),
+        Ask::Zoom(step) => {
+            let url = page.place()?.url;
+            let percent = zoom::step(zoom::of(at.profile, &url), step);
+            if zoom::keep(at.profile, &url, percent)? {
+                fit(page, at)?;
+            }
         }
     }
     Ok(moved)
 }
 
-/// Do what is asked, in order, and give what was picked and a picture of the page after it.
+/// Do what is asked, in order, and give a picture of the page after it.
 fn ask(
     asked: Vec<Ask>,
-    size: (u32, u32),
-    profile: &std::path::Path,
+    at: &At<'_>,
     program: Option<&str>,
-    into: &std::path::Path,
-    listening: &Listening,
-    copied: &mut Option<String>,
+    into: &Path,
+    came: &mut Came,
 ) -> Result<Shown, String> {
     let starts = |ask: &Ask| matches!(ask, Ask::Restore(_) | Ask::Open(_) | Ask::NewTab);
     let mut page: Session = if asked.iter().any(starts) {
-        session(profile, program)?
+        session(at.profile, program)?
     } else {
-        let mut page = Session::connect(profile)?;
+        let mut page = Session::connect(at.profile)?;
         page.attach()?;
         page
     };
-    page.wait_behind(listening.open.clone());
+    page.wait_behind(at.listening.open.clone());
     // A page held by a dialog that nothing listened to answers nothing else.
     let reloading = asked.first() == Some(&Ask::Reload);
     if reloading {
         page.call("Page.reload", &serde_json::json!({}))?;
     }
-    make_ready(&mut page, size)?;
-    listening.to(&mut page, profile);
+    make_ready(&mut page, at)?;
+    at.listening.to(&mut page, at.profile);
     let order = match asked.first() {
-        Some(Ask::Restore(kept)) => reopen(&mut page, kept, size, profile, listening)?,
+        Some(Ask::Restore(kept)) => reopen(&mut page, kept, at)?,
         _ => Vec::new(),
     };
     let before = page.pages()?;
-    let mut picked = None;
     let mut moved = false;
     if reloading {
         page.settle()?;
     }
     for ask in asked.into_iter().skip(usize::from(reloading)) {
-        moved |= carry_out(
-            &mut page,
-            ask,
-            size,
-            profile,
-            listening,
-            &mut picked,
-            copied,
-        )?;
+        moved |= carry_out(&mut page, ask, at, came)?;
     }
     // A wheel scrolls smoothly and a key may open a page: the picture is taken where that ends.
     if moved {
@@ -477,8 +525,8 @@ fn ask(
         page.attach()?;
     }
     if to.is_some() || closed {
-        make_ready(&mut page, size)?;
-        listening.to(&mut page, profile);
+        make_ready(&mut page, at)?;
+        at.listening.to(&mut page, at.profile);
         page.wait_for_the_page()?;
         tabs = page.pages()?;
     }
@@ -487,13 +535,17 @@ fn ask(
         let at = order.iter().position(|id| *id == tab.id);
         at.unwrap_or(order.len())
     });
+    // What was done may have led to a site with a zoom of its own.
+    let zoom = fit(&mut page, at)?;
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
     std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
     Ok(Shown {
-        picked,
+        picked: came.picked.take(),
+        found: came.found,
+        zoom,
         picture: file,
-        size,
+        size: at.size,
         place: page.place()?,
         current: page.shown(),
         tabs,
@@ -543,14 +595,16 @@ impl Workbench {
         let (answer, answered) = field(tr("Answer"), |this, _, window, cx| {
             this.answer_dialog(true, window, cx);
         });
+        let (find, sought) = find::field(window, cx);
         self.listen_for_dialogs(window, cx);
         self.browser.fields = Some(Fields {
             address,
             typed,
             answer,
+            find,
             dialog: cx.focus_handle(),
             page: cx.focus_handle(),
-            _events: [opened, entered, answered],
+            _events: [opened, entered, answered, sought],
         });
         if let Some(kept) = self.browser.kept.clone() {
             self.browse(Ask::Restore(kept), window, cx);
@@ -693,6 +747,12 @@ impl Workbench {
 
     /// Ask something of the page, after what was asked before.
     fn browse(&mut self, what: Ask, window: &Window, cx: &mut Context<Self>) {
+        // The marks of a search are taken away before another tab is turned to.
+        if matches!(what, Ask::ShowTab(_) | Ask::NewTab | Ask::CloseTab { .. })
+            && std::mem::take(&mut self.browser.find).open
+        {
+            queue(&mut self.browser.waiting, Ask::Find(String::new(), 0));
+        }
         queue(&mut self.browser.waiting, what);
         self.do_waiting(window, cx);
     }
@@ -733,20 +793,16 @@ impl Workbench {
         let asked = self.browser.waiting.drain(..).collect();
         let listening = self.browser.listening.clone();
         let doing = cx.background_spawn(async move {
-            let mut copied = None;
+            let mut came = Came::default();
             let done = profile_directory(config.profile.as_deref()).and_then(|profile| {
-                let program = config.program.as_deref();
-                ask(
-                    asked,
+                let at = At {
                     size,
-                    &profile,
-                    program,
-                    &into,
-                    &listening,
-                    &mut copied,
-                )
+                    profile: &profile,
+                    listening: &listening,
+                };
+                ask(asked, &at, config.program.as_deref(), &into, &mut came)
             });
-            (done, copied)
+            (done, came.copied)
         });
         cx.spawn_in(window, async move |this, cx| {
             let (done, copied) = doing.await;
@@ -760,6 +816,10 @@ impl Workbench {
                     Ok(shown) => {
                         this.browser.kept = None;
                         this.browser.picture = Some((shown.picture, shown.size));
+                        this.browser.zoom = shown.zoom;
+                        if this.browser.find.open && shown.found.is_some() {
+                            this.browser.find.found = shown.found;
+                        }
                         this.browser.tabs = in_order(&this.browser.tabs, shown.tabs);
                         let other = this.browser.shown != shown.current;
                         this.browser.shown = shown.current;
@@ -794,9 +854,12 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if (other || place.url != self.browser.place.url)
-            && let Some(fields) = &self.browser.fields
-        {
+        let moved = other || place.url != self.browser.place.url;
+        // A search ends where its page is left.
+        if moved && !self.browser.place.url.is_empty() {
+            self.close_find(window, cx);
+        }
+        if moved && let Some(fields) = &self.browser.fields {
             let url = if place.url == "about:blank" {
                 String::new()
             } else {
@@ -830,6 +893,19 @@ impl Workbench {
         div()
             .id("browser")
             .when(focused, |view| view.track_focus(&self.overlay_focus))
+            .key_context(VIEW)
+            .on_action(cx.listener(|this, _: &FindInBrowser, window, cx| {
+                this.open_find(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &BrowserZoomIn, window, cx| {
+                this.browse(Ask::Zoom(Step::In), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &BrowserZoomOut, window, cx| {
+                this.browse(Ask::Zoom(Step::Out), window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &BrowserZoomReset, window, cx| {
+                this.browse(Ask::Zoom(Step::Reset), window, cx);
+            }))
             .size_full()
             .flex()
             .flex_col()
@@ -854,6 +930,7 @@ impl Workbench {
                             .map(|grabbed| Self::grab_menu(grabbed, cx)),
                     )
                     .children(self.annotations_over_page(cx))
+                    .children(self.find_bar(cx))
                     // What is typed into a dialog is not typed into the page.
                     .children(self.dialog_view(cx)),
             )
@@ -946,6 +1023,10 @@ impl Workbench {
             return;
         }
         let held = stroke.modifiers;
+        // Escape typed in the page closes the bar and still reaches the page.
+        if stroke.key == "escape" && !held.control && !held.alt && !held.shift {
+            self.close_find(window, cx);
+        }
         // While an element is picked, its keys are those of Orca's menu.
         if self.browser.grabbed.is_some() && !held.control && !held.alt {
             match stroke.key.as_str() {
@@ -1023,7 +1104,8 @@ impl Workbench {
         // Where on the page a point of the window is.
         let on_page = |this: &Self, at: Point<Pixels>| {
             let at = at - this.browser.area.get().origin;
-            (f32::from(at.x), f32::from(at.y))
+            let zoom = f32::from(this.browser.zoom_percent()) / 100.;
+            (f32::from(at.x) / zoom, f32::from(at.y) / zoom)
         };
         div()
             .id("browser-page")
@@ -1077,7 +1159,9 @@ impl Workbench {
                 let from = on_page(this, mouse.down.position);
                 let what = if this.browser.picking || this.browser.annotations.on {
                     Ask::Pick(x, y)
-                } else if (from.0 - x).abs() > 4. || (from.1 - y).abs() > 4. {
+                } else if f32::from((mouse.down.position.x - event.position().x).abs()) > 4.
+                    || f32::from((mouse.down.position.y - event.position().y).abs()) > 4.
+                {
                     Ask::Drag(from, (x, y))
                 } else {
                     Ask::Press(x, y, mouse.up.click_count)
@@ -1093,7 +1177,10 @@ impl Workbench {
                 let delta = event.delta.pixel_delta(LINE);
                 let what = Ask::Scroll {
                     at: on_page(this, event.position),
-                    by: (-f32::from(delta.x), -f32::from(delta.y)),
+                    by: {
+                        let zoom = f32::from(this.browser.zoom_percent()) / 100.;
+                        (-f32::from(delta.x) / zoom, -f32::from(delta.y) / zoom)
+                    },
                 };
                 this.browse(what, window, cx);
             }))
@@ -1157,6 +1244,20 @@ impl Workbench {
                 )
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_annotating(cx))),
             )
+            .when(self.browser.zoom_percent() != 100, |bar| {
+                bar.child(
+                    div()
+                        .id("browser-zoom")
+                        .debug_selector(|| "browser-zoom".to_owned())
+                        .flex_none()
+                        .px_2()
+                        .cursor_pointer()
+                        .child(format!("{}%", self.browser.zoom_percent()))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.browse(Ask::Zoom(Step::Reset), window, cx);
+                        })),
+                )
+            })
             .child(
                 button("browser-pick", tr("Pick an element"), self.browser.picking).on_click(
                     cx.listener(|this, _, _, cx| {
@@ -1167,6 +1268,7 @@ impl Workbench {
                     }),
                 ),
             )
+            .child(self.browser_menu(cx))
     }
 }
 
@@ -1197,6 +1299,19 @@ mod tests {
         assert_eq!(
             Vec::from(waiting),
             [turn(2., 80.), Ask::Press(3., 3., 1), turn(4., -40.)]
+        );
+    }
+
+    #[test]
+    fn of_what_is_typed_to_be_found_the_last_is_looked_for() {
+        let find = |sought: &str, by| Ask::Find(sought.to_owned(), by);
+        let mut waiting = VecDeque::new();
+        for what in [find("a", 0), find("ab", 0), find("ab", 1), find("ab", 1)] {
+            queue(&mut waiting, what);
+        }
+        assert_eq!(
+            Vec::from(waiting),
+            [find("ab", 0), find("ab", 1), find("ab", 1)]
         );
     }
 

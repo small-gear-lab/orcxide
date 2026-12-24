@@ -2144,5 +2144,10 @@
   "Add comment": "Yorum ekle",
   "Resolve this conversation?": "Bu konuşma çözümlensin mi?",
   "Reopen this conversation?": "Bu konuşma yeniden açılsın mı?",
-  "Showing first 100 comments per source": "Kaynak başına ilk 100 yorum gösteriliyor"
+  "Showing first 100 comments per source": "Kaynak başına ilk 100 yorum gösteriliyor",
+  "Browser menu": "Tarayıcı menüsü",
+  "Find on page": "Sayfada bul",
+  "Zoom {}%": "Yakınlaştırma %{}",
+  "Reset zoom": "Yakınlaştırmayı sıfırla",
+  "Find in Browser": "Tarayıcıda bul"
 }

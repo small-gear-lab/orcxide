@@ -19,6 +19,7 @@ use crate::i18n::{tr, trf};
 
 pub mod address;
 pub mod dialogs;
+pub mod zoom;
 
 /// How long the browser is waited for, to start or to load a page.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -486,11 +487,14 @@ impl Session {
             .map_err(|error| error.to_string())
     }
 
-    /// Give the page the size it is shown at, one pixel of the picture for one of the window.
-    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), String> {
+    /// Give the page the size it is shown at, one pixel of the picture for one of the window. At a zoom of `percent`
+    /// the page has that much less room in its own pixels, and each of them is drawn that much larger.
+    pub fn resize(&mut self, width: u32, height: u32, percent: u16) -> Result<(), String> {
+        let zoom = f64::from(percent) / 100.;
+        let own = |length: u32| (f64::from(length) / zoom).round();
         self.call(
             "Emulation.setDeviceMetricsOverride",
-            &json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false }),
+            &json!({ "width": own(width), "height": own(height), "deviceScaleFactor": zoom, "mobile": false }),
         )?;
         // The page is typed into while another window has the keyboard of the desktop.
         self.call(
@@ -569,6 +573,15 @@ impl Session {
             fields.remove("text");
         }
         self.call("Input.dispatchKeyEvent", &event).map(drop)
+    }
+
+    /// Mark what is `sought` in the page and go `by` occurrences on: which one is marked, from 1, and how many
+    /// there are. Nothing sought takes the marks away.
+    pub fn find(&mut self, sought: &str, by: i32) -> Result<(u64, u64), String> {
+        let script = include_str!("browser/find.js");
+        let found = self.evaluate(&format!("({script})({}, {by})", json!(sought)))?;
+        let number = |name: &str| found[name].as_u64().unwrap_or_default();
+        Ok((number("active"), number("total")))
     }
 
     /// The element at a point of the page, described for an agent.
@@ -761,6 +774,22 @@ pub mod tests {
                 "Target.closeTarget"
             ]
         );
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn a_zoomed_page_has_less_room_and_a_search_says_where_it_is() {
+        let found = json!({ "result": { "value": { "active": 2, "total": 3 } } });
+        let (profile, browser) = stand_in("zoom", vec![json!({}), json!({}), found]);
+        let mut session = Session::connect(&profile).expect("connect");
+        session.resize(900, 600, 150).expect("resize");
+        assert_eq!(session.find("a \"b\"", -1), Ok((2, 3)));
+        let asked = browser.join().expect("the stand-in");
+        assert_eq!(asked[0]["params"]["width"], 600.);
+        assert_eq!(asked[0]["params"]["height"], 400.);
+        assert_eq!(asked[0]["params"]["deviceScaleFactor"], 1.5);
+        let script = asked[2]["params"]["expression"].as_str().expect("script");
+        assert!(script.ends_with("(\"a \\\"b\\\"\", -1)"), "{script}");
         fs::remove_dir_all(&profile).expect("remove");
     }
 

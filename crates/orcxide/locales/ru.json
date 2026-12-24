@@ -2144,5 +2144,10 @@
   "Add comment": "Добавить комментарий",
   "Resolve this conversation?": "Пометить это обсуждение решённым?",
   "Reopen this conversation?": "Открыть это обсуждение снова?",
-  "Showing first 100 comments per source": "Показаны первые 100 комментариев из каждого источника"
+  "Showing first 100 comments per source": "Показаны первые 100 комментариев из каждого источника",
+  "Browser menu": "Меню браузера",
+  "Find on page": "Найти на странице",
+  "Zoom {}%": "Масштаб {}%",
+  "Reset zoom": "Сбросить масштаб",
+  "Find in Browser": "Найти в браузере"
 }

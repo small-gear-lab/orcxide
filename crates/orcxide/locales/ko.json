@@ -2144,5 +2144,10 @@
   "Add comment": "댓글 추가",
   "Resolve this conversation?": "이 대화를 해결할까요?",
   "Reopen this conversation?": "이 대화를 다시 열까요?",
-  "Showing first 100 comments per source": "소스당 처음 100개의 댓글 표시"
+  "Showing first 100 comments per source": "소스당 처음 100개의 댓글 표시",
+  "Browser menu": "브라우저 메뉴",
+  "Find on page": "페이지에서 찾기",
+  "Zoom {}%": "확대/축소 {}%",
+  "Reset zoom": "확대/축소 재설정",
+  "Find in Browser": "브라우저에서 찾기"
 }

@@ -1929,3 +1929,14 @@ A first word that is no command of orcxide, and no program that can be run, is a
 CLI, and so is a flag that orcxide does not have. Without this a mistyped command opened a window. `orcxide PROGRAM`
 still opens one with PROGRAM in its first terminal; `orcxide -- PROGRAM` does when the program has the name of a
 command.
+
+## Find in page and zoom of the browser view (#496, #497)
+
+- The DevTools protocol has no find of its own, so a script in the page marks the occurrences with custom highlights,
+  which changes nothing of the document. It searches the text that is shown, from one inline element into the next;
+  not frames, shadow trees, or what is written in fields, which Chrome's find does.
+- A zoomed page is given that much less room and draws each of its pixels that much larger, through the same override
+  that gives it the size of the view. The steps are Chrome's, as in Orca, and the zoom is kept for each scheme and host
+  in `orcxide-zoom.json` of the profile. Orca's default zoom in its settings is not there.
+- The keys are those of the context `Browser` in the shortcuts, so that they can be changed and do not meet those of
+  the terminal. The menu of the toolbar (`…`) holds what Orca's browser menu holds of what there is.

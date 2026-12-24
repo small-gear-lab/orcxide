@@ -2144,5 +2144,10 @@
   "Add comment": "Kommentar hinzufügen",
   "Resolve this conversation?": "Diese Unterhaltung als gelöst markieren?",
   "Reopen this conversation?": "Diese Unterhaltung wieder öffnen?",
-  "Showing first 100 comments per source": "Die ersten 100 Kommentare pro Quelle werden angezeigt"
+  "Showing first 100 comments per source": "Die ersten 100 Kommentare pro Quelle werden angezeigt",
+  "Browser menu": "Browsermenü",
+  "Find on page": "Auf Seite suchen",
+  "Zoom {}%": "Zoom {}%",
+  "Reset zoom": "Zoom zurücksetzen",
+  "Find in Browser": "Im Browser suchen"
 }

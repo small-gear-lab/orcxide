@@ -2144,5 +2144,10 @@
   "Add comment": "新增留言",
   "Resolve this conversation?": "解決此對話？",
   "Reopen this conversation?": "重新開啟此對話？",
-  "Showing first 100 comments per source": "顯示每個來源的前 100 則留言"
+  "Showing first 100 comments per source": "顯示每個來源的前 100 則留言",
+  "Browser menu": "瀏覽器選單",
+  "Find on page": "在頁面中尋找",
+  "Zoom {}%": "縮放 {}%",
+  "Reset zoom": "重設縮放比例",
+  "Find in Browser": "在瀏覽器中尋找"
 }

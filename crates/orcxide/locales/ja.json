@@ -2143,5 +2143,10 @@
   "Add comment": "コメントを追加",
   "Resolve this conversation?": "この会話を解決しますか？",
   "Reopen this conversation?": "この会話を再開しますか？",
-  "Showing first 100 comments per source": "ソースごとに最初の 100 件のコメントを表示"
+  "Showing first 100 comments per source": "ソースごとに最初の 100 件のコメントを表示",
+  "Browser menu": "ブラウザメニュー",
+  "Find on page": "ページ内を検索",
+  "Zoom {}%": "ズーム {}%",
+  "Reset zoom": "ズームをリセット",
+  "Find in Browser": "ブラウザ内を検索"
 }

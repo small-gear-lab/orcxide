@@ -2144,5 +2144,10 @@
   "Add comment": "添加评论",
   "Resolve this conversation?": "解决此对话？",
   "Reopen this conversation?": "重新打开此对话？",
-  "Showing first 100 comments per source": "显示每个来源的前 100 条评论"
+  "Showing first 100 comments per source": "显示每个来源的前 100 条评论",
+  "Browser menu": "浏览器菜单",
+  "Find on page": "在页面中查找",
+  "Zoom {}%": "缩放 {}%",
+  "Reset zoom": "重置缩放",
+  "Find in Browser": "在浏览器中查找"
 }
