@@ -85,6 +85,7 @@ impl Workbench {
             self.ask_unsaved(panes.to_vec(), window, cx);
             return;
         }
+        self.note_closed(panes, cx);
         for &pane in panes {
             self.close_pane(pane, window, cx);
         }

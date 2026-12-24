@@ -1,7 +1,11 @@
 {
+  "Change Title": "Başlığı Değiştir",
+  "Close": "Kapat",
+  "Close Others": "Diğerlerini Kapat",
   "Close Pane": "Bölmeyi kapat",
   "Copy": "Kopyala",
   "Paste": "Yapıştır",
+  "Reopen Closed Tab": "Kapatılan sekmeyi yeniden aç",
   "Split Terminal Down": "Terminali Aşağı Böl",
   "Split Terminal Right": "Terminali Sağa Böl",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",

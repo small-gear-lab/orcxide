@@ -1,0 +1,271 @@
+// The entries of the menu of a tab, the renaming of one and what a closed one comes back with follow Orca
+// (https://github.com/stablyai/orca), commit 5958ef38f8c1:
+//   src/renderer/src/components/tab-bar/terminal-tabs/SortableTabContextMenu.tsx
+//   src/renderer/src/components/tab-bar/terminal-tabs/use-sortable-tab-rename.ts
+//   src/renderer/src/store/terminals/tabs/recently-closed-terminal-tabs.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! What is done with the tabs as a whole: moving, renaming, closing the others and bringing a closed one back.
+
+use std::path::PathBuf;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::*;
+use orcxide_terminal::SpawnOptions;
+
+use super::Workbench;
+use crate::i18n::tr;
+use crate::layout::Id;
+
+/// How many closed tabs of a workspace can be brought back.
+const KEPT: usize = 10;
+
+/// A tab that the user closed.
+pub(super) struct Closed {
+    workspace: Option<PathBuf>,
+    /// Where it was among the tabs.
+    index: usize,
+    custom_title: Option<String>,
+    /// Where its shell was.
+    directory: Option<PathBuf>,
+}
+
+/// The name of a tab while it is typed.
+pub(super) struct Rename {
+    pub(super) tab: Id,
+    pub(super) input: Entity<InputState>,
+    /// What the field held at first.
+    initial: String,
+    _events: Subscription,
+}
+
+/// A tab that is dragged, drawn under the pointer.
+#[derive(Clone)]
+pub(super) struct Dragged {
+    pub(super) tab: Id,
+    pub(super) title: SharedString,
+}
+
+impl Render for Dragged {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .text_sm()
+            .bg(cx.theme().muted)
+            .text_color(cx.theme().foreground)
+            .child(self.title.clone())
+    }
+}
+
+impl Workbench {
+    /// What the menu of a right click on the tab `id` offers.
+    pub(super) fn tab_menu(
+        workbench: &WeakEntity<Self>,
+        id: Id,
+        menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        let alone = this.workspace().tabs.len() < 2;
+        let none_closed = this.closed_to_reopen().is_none();
+        let item = |label: &'static str,
+                    run: fn(&mut Self, Id, &mut Window, &mut Context<Self>)| {
+            let workbench = workbench.clone();
+            PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                // The window is gone with its last tab.
+                let _ = workbench.update(cx, |this, cx| run(this, id, window, cx));
+            })
+        };
+        menu.item(item("Close", Self::close_tab))
+            .item(item("Close Others", Self::close_other_tabs).disabled(alone))
+            .separator()
+            .item(item("Change Title", Self::rename_tab))
+            .item(
+                item("Reopen Closed Tab", |this, _, window, cx| {
+                    this.reopen_closed_tab(window, cx);
+                })
+                .disabled(none_closed),
+            )
+    }
+
+    fn close_tab(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let tab = self.workspace().tabs.iter().find(|tab| tab.id == id);
+        if let Some(panes) = tab.map(|tab| tab.layout.panes()) {
+            self.request_close(panes, window, cx);
+        }
+    }
+
+    /// Close every other tab of the workspace, asking first about what runs in them.
+    fn close_other_tabs(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let tabs = &self.workspace().tabs;
+        let Some(kept) = tabs.iter().position(|tab| tab.id == id) else {
+            return;
+        };
+        let panes = tabs
+            .iter()
+            .filter(|tab| tab.id != id)
+            .flat_map(|tab| tab.layout.panes())
+            .collect();
+        self.show_tab(kept, window, cx);
+        self.request_close(panes, window, cx);
+    }
+
+    /// Put the tab `id` at the place `to`, which moves the ones between.
+    pub(super) fn move_tab(&mut self, id: Id, to: usize, cx: &mut Context<Self>) {
+        let workspace = self.workspace_mut();
+        let Some(from) = workspace.tabs.iter().position(|tab| tab.id == id) else {
+            return;
+        };
+        let shown = workspace.tabs.get(workspace.current).map(|tab| tab.id);
+        let tab = workspace.tabs.remove(from);
+        workspace.tabs.insert(to.min(workspace.tabs.len()), tab);
+        if let Some(at) = workspace.tabs.iter().position(|tab| Some(tab.id) == shown) {
+            workspace.current = at;
+        }
+        self.remember();
+        cx.notify();
+    }
+
+    /// Take the title of the tab `id` into a field, to be changed.
+    pub(super) fn rename_tab(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let tabs = &self.workspace().tabs;
+        let Some((index, tab)) = tabs.iter().enumerate().find(|(_, tab)| tab.id == id) else {
+            return;
+        };
+        let initial = self.tab_title(tab, index, cx);
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(initial.clone()));
+        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::PressEnter { .. } => {
+                this.commit_rename(cx);
+                this.focus_active(window, cx);
+            }
+            // The keys went elsewhere: keep what was typed.
+            InputEvent::Blur => this.commit_rename(cx),
+            InputEvent::Change | InputEvent::Focus => {}
+        });
+        input.update(cx, |input, cx| {
+            input.focus(window, cx);
+            input.select_all(window, cx);
+        });
+        self.renaming = Some(Rename {
+            tab: id,
+            input,
+            initial,
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    fn commit_rename(&mut self, cx: &mut Context<Self>) {
+        let Some(rename) = self.renaming.take() else {
+            return;
+        };
+        let typed = rename.input.read(cx).value().trim().to_owned();
+        let tab = self
+            .workspaces
+            .iter_mut()
+            .flat_map(|w| &mut w.tabs)
+            .find(|tab| tab.id == rename.tab);
+        // A title that was only looked at stays the one of the terminal.
+        if let Some(tab) = tab
+            && (tab.custom_title.is_some() || typed != rename.initial.trim())
+        {
+            tab.custom_title = (!typed.is_empty()).then_some(typed);
+            self.remember();
+        }
+        cx.notify();
+    }
+
+    pub(super) fn cancel_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.renaming = None;
+        self.focus_active(window, cx);
+    }
+
+    /// Note the tabs that closing `panes` takes away, so that they can be brought back.
+    pub(super) fn note_closed(&mut self, panes: &[Id], cx: &App) {
+        let mut noted = Vec::new();
+        for workspace in &self.workspaces {
+            // The rightmost first, so that bringing them back one by one puts each where it was.
+            for (index, tab) in workspace.tabs.iter().enumerate().rev() {
+                if !tab.layout.panes().iter().all(|pane| panes.contains(pane)) {
+                    continue;
+                }
+                noted.push(Closed {
+                    workspace: workspace.path.clone(),
+                    index,
+                    custom_title: tab.custom_title.clone(),
+                    directory: self
+                        .panes
+                        .get(&tab.active)
+                        .and_then(|pane| pane.view.read(cx).working_directory()),
+                });
+            }
+        }
+        for closed in noted {
+            let workspace = closed.workspace.clone();
+            self.closed.push(closed);
+            let of_it = |c: &Closed| c.workspace == workspace;
+            if self.closed.iter().filter(|c| of_it(c)).count() > KEPT
+                && let Some(oldest) = self.closed.iter().position(of_it)
+            {
+                self.closed.remove(oldest);
+            }
+        }
+    }
+
+    /// Where in the list the tab is that would come back now: the last one closed of this workspace, or the very
+    /// last one when closing it left its workspace without tabs, which leads away from it.
+    fn closed_to_reopen(&self) -> Option<usize> {
+        let newest = self.closed.last()?;
+        let left_empty = !self
+            .workspaces
+            .iter()
+            .any(|w| w.path == newest.workspace && !w.tabs.is_empty());
+        if left_empty {
+            return Some(self.closed.len() - 1);
+        }
+        let here = &self.workspace().path;
+        self.closed.iter().rposition(|c| c.workspace == *here)
+    }
+
+    /// Bring back a closed tab as a new shell, where the old one was and with the title it was given.
+    pub(super) fn reopen_closed_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let closed = loop {
+            let Some(at) = self.closed_to_reopen() else {
+                return;
+            };
+            let closed = self.closed.remove(at);
+            // The workspace may be removed by now.
+            if closed.workspace.as_ref().is_none_or(|path| path.is_dir()) {
+                break closed;
+            }
+        };
+        if self.workspace().path != closed.workspace {
+            // Not `show_workspace`: that would open a shell of its own in an empty one.
+            self.active = self.workspace_of(closed.workspace.clone());
+            self.sidebar.reveal();
+            self.refresh_side(window, cx);
+        }
+        let options = SpawnOptions {
+            working_directory: closed
+                .directory
+                .filter(|directory| directory.is_dir())
+                .or(closed.workspace),
+            ..self.new_shell()
+        };
+        self.open_tab(options, None, window, cx);
+        if let Some(id) = self.tab_mut().map(|tab| {
+            tab.custom_title = closed.custom_title;
+            tab.id
+        }) {
+            self.move_tab(id, closed.index, cx);
+        }
+    }
+}

@@ -20,6 +20,9 @@ pub struct SavedTab {
     /// A name the tab keeps, rather than the title of its terminal.
     #[serde(default)]
     pub title: Option<String>,
+    /// What the user called the tab.
+    #[serde(default)]
+    pub custom_title: Option<String>,
     /// Where the agent of the tab reports.
     #[serde(default)]
     pub status_file: Option<PathBuf>,

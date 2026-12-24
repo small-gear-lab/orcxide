@@ -2332,3 +2332,151 @@ fn the_menu_of_a_pane_splits_and_closes_it(cx: &mut TestAppContext) {
     choose(4, cx);
     assert_eq!(shape(&view, cx), (vec![2], 0));
 }
+
+/// The titles of the tabs that are shown.
+fn titles(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
+    cx.read_entity(view, |workbench, cx| {
+        let tabs = workbench.workspace().tabs.iter().enumerate();
+        tabs.map(|(index, tab)| workbench.tab_title(tab, index, cx))
+            .collect()
+    })
+}
+
+/// Give the tabs of the workspace these titles.
+fn call_tabs(view: &Entity<Workbench>, names: &[&str], cx: &mut VisualTestContext) {
+    view.update(cx, |workbench, cx| {
+        for (tab, name) in workbench.workspace_mut().tabs.iter_mut().zip(names) {
+            tab.custom_title = Some((*name).to_owned());
+        }
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
+/// The middle of the tab at `index`.
+fn tab_middle(
+    view: &Entity<Workbench>,
+    index: usize,
+    cx: &VisualTestContext,
+) -> gpui_kit::Point<gpui_kit::Pixels> {
+    cx.read_entity(view, |workbench, _| {
+        workbench.tab_scroll.bounds_for_item(index)
+    })
+    .expect("the tab was drawn")
+    .center()
+}
+
+/// Right-click a tab and choose the entry `entry` of its menu, counted from 1.
+fn choose_of_tab(view: &Entity<Workbench>, index: usize, entry: usize, cx: &mut VisualTestContext) {
+    let at = tab_middle(view, index, cx);
+    cx.simulate_mouse_down(
+        at,
+        gpui_kit::MouseButton::Right,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.simulate_mouse_up(
+        at,
+        gpui_kit::MouseButton::Right,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.run_until_parked();
+    for _ in 0..entry {
+        cx.simulate_keystrokes("down");
+    }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_tab_is_moved_by_dragging_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t");
+    call_tabs(&view, &["a", "b", "c"], cx);
+    let (first, last) = (tab_middle(&view, 0, cx), tab_middle(&view, 2, cx));
+    let held = gpui_kit::MouseButton::Left;
+    cx.simulate_mouse_down(first, held, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_move(last, held, gpui_kit::Modifiers::default());
+    cx.simulate_mouse_up(last, held, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(titles(&view, cx), ["b", "c", "a"]);
+    // The one that was shown still is.
+    assert_eq!(shape(&view, cx).1, 1);
+}
+
+#[gpui_kit::test]
+fn a_tab_is_renamed_and_an_empty_name_gives_the_title_back(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let before = titles(&view, cx);
+    let rename = |typed: &str, end: &str, cx: &mut VisualTestContext| {
+        choose_of_tab(&view, 0, 2, cx);
+        cx.simulate_input(typed);
+        cx.simulate_keystrokes(end);
+        cx.run_until_parked();
+    };
+    // Close Others is not to be had with one tab, so the second entry is Change Title.
+    rename("build", "enter", cx);
+    assert_eq!(titles(&view, cx), ["build"]);
+    rename("other", "escape", cx);
+    assert_eq!(titles(&view, cx), ["build"]);
+    rename("", "backspace enter", cx);
+    assert_eq!(titles(&view, cx), before);
+    // The terminal has the keys again.
+    cx.simulate_input("echo back");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "back", cx);
+}
+
+#[gpui_kit::test]
+fn the_other_tabs_are_closed_and_brought_back_where_they_were(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t ctrl-shift-t");
+    call_tabs(&view, &["a", "b", "c", "d"], cx);
+    // Close, Close Others.
+    choose_of_tab(&view, 3, 2, cx);
+    assert_eq!(titles(&view, cx), ["d"]);
+    cx.simulate_keystrokes("ctrl-shift-r ctrl-shift-r ctrl-shift-r ctrl-shift-r");
+    cx.run_until_parked();
+    assert_eq!(titles(&view, cx), ["a", "b", "c", "d"]);
+}
+
+#[gpui_kit::test]
+fn a_tab_is_reopened_where_its_shell_was(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_input("cd /tmp && echo moved");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "moved", cx);
+    cx.simulate_keystrokes("ctrl-shift-w");
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    cx.simulate_keystrokes("ctrl-shift-r");
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    cx.simulate_input("pwd");
+    cx.simulate_keystrokes("enter");
+    wait_for(&view, "/tmp", cx);
+}
+
+#[gpui_kit::test]
+fn the_row_of_tabs_scrolls_to_the_one_that_is_shown(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(800.), px(600.)));
+    for _ in 0..15 {
+        cx.simulate_keystrokes("ctrl-shift-t");
+    }
+    cx.run_until_parked();
+    let seen = |index: usize, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let scroll = &workbench.tab_scroll;
+            let tab = scroll.bounds_for_item(index).expect("drawn");
+            let left = tab.left() + scroll.offset().x;
+            let right = tab.right() + scroll.offset().x;
+            left >= scroll.bounds().left() && right <= scroll.bounds().right()
+        })
+    };
+    assert!(seen(15, cx));
+    assert!(!seen(0, cx));
+    cx.simulate_keystrokes("ctrl-pagedown");
+    cx.run_until_parked();
+    assert!(seen(0, cx));
+}

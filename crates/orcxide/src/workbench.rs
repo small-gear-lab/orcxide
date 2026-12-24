@@ -3,6 +3,7 @@
 use crate::i18n::{tr, trf};
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{bind_keys_with, check_keys};
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -60,6 +61,7 @@ mod shortcuts;
 mod side;
 mod sidebar;
 mod skills;
+mod tabs;
 mod tasks;
 #[cfg(test)]
 mod tests;
@@ -99,15 +101,16 @@ mod keys {
             ShowSettings,
             ShowTasks,
             ShowFiles,
-            OpenExternally
+            OpenExternally,
+            ReopenClosedTab
         ]
     );
 }
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ResumeSession, SearchText, ShowActivity, ShowAutomations, ShowBrowser, ShowDiff,
-    ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight, StartAgent, ToggleBoard,
-    ToggleChat, ToggleSidebar, ZoomPane,
+    PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
+    ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight,
+    StartAgent, ToggleBoard, ToggleChat, ToggleSidebar, ZoomPane,
 };
 
 /// Bind the usual shortcuts.
@@ -129,6 +132,8 @@ struct Tab {
     idle_since: Option<Instant>,
     /// A name it keeps, rather than the title of its terminal.
     name: Option<String>,
+    /// What the user called it, shown before any other name.
+    custom_title: Option<String>,
     layout: Node,
     /// The pane that has, or had last, the focus.
     active: Id,
@@ -247,6 +252,12 @@ pub struct Workbench {
     /// How `sh` opens the file `$1`.
     editor: &'static str,
     panes: HashMap<Id, Pane>,
+    /// The tabs that can be brought back, the last closed at the end.
+    closed: Vec<tabs::Closed>,
+    renaming: Option<tabs::Rename>,
+    /// How far the row of tabs is scrolled, and the tab that was last brought into view.
+    tab_scroll: ScrollHandle,
+    revealed_tab: Cell<Option<Id>>,
     /// What a new pane runs; the login shell of the user when there is none.
     shell: Option<(String, Vec<String>)>,
     last_id: Id,
@@ -336,6 +347,10 @@ impl Workbench {
                 r#"exec ${VISUAL:-${EDITOR:-vi}} ${2:++$2} "$1""#
             },
             panes: HashMap::new(),
+            closed: Vec::new(),
+            renaming: None,
+            tab_scroll: ScrollHandle::new(),
+            revealed_tab: Cell::new(None),
             // Tests must not run the shell of whoever runs them, with its settings and its history.
             shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
             last_id: 0,
@@ -566,6 +581,7 @@ impl Workbench {
         Some(Tab {
             id: self.next_id(),
             name: saved.title.clone(),
+            custom_title: saved.custom_title.clone(),
             status_file: saved.status_file.clone(),
             status: saved.status_file.as_deref().and_then(Status::read),
             unread: false,
@@ -600,6 +616,7 @@ impl Workbench {
                             })?;
                         Some(SavedTab {
                             title: tab.name.clone(),
+                            custom_title: tab.custom_title.clone(),
                             status_file: tab.status_file.clone(),
                             agent: tab.agent.clone(),
                             layout,
@@ -634,6 +651,7 @@ impl Workbench {
             agent: None,
             idle_since: None,
             name: None,
+            custom_title: None,
             layout: Node::Pane(pane),
             active: pane,
             zoomed: false,
@@ -650,8 +668,9 @@ impl Workbench {
     }
 
     fn tab_title(&self, tab: &Tab, index: usize, cx: &App) -> String {
-        tab.name
+        tab.custom_title
             .clone()
+            .or_else(|| tab.name.clone())
             .or_else(|| {
                 self.panes
                     .get(&tab.active)
@@ -1025,6 +1044,18 @@ impl Workbench {
 }
 
 impl Workbench {
+    /// The actions that open a tab or go from one to another.
+    fn tab_actions(root: Div, cx: &Context<Self>) -> Div {
+        root.on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
+            .on_action(cx.listener(|this, _: &ReopenClosedTab, window, cx| {
+                this.reopen_closed_tab(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NextTab, window, cx| this.step_tab(1, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &PreviousTab, window, cx| this.step_tab(-1, window, cx)),
+            )
+    }
+
     /// The actions that show a view in place of the terminals.
     fn view_actions(root: Div, cx: &Context<Self>) -> Div {
         root.on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
@@ -1054,7 +1085,7 @@ impl Render for Workbench {
                 self.tree(&tab.layout, cx)
             }
         });
-        Self::view_actions(div(), cx)
+        Self::tab_actions(Self::view_actions(div(), cx), cx)
             .font(crate::look::font())
             .size_full()
             .flex()
@@ -1064,16 +1095,11 @@ impl Render for Workbench {
             .when(self.confirmation.is_none(), |root| {
                 root.key_context(CONTEXT)
             })
-            .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
                 if let Some(tab) = this.tab() {
                     this.request_close(vec![tab.active], window, cx);
                 }
             }))
-            .on_action(cx.listener(|this, _: &NextTab, window, cx| this.step_tab(1, window, cx)))
-            .on_action(
-                cx.listener(|this, _: &PreviousTab, window, cx| this.step_tab(-1, window, cx)),
-            )
             .on_action(cx.listener(|this, _: &SplitRight, window, cx| {
                 this.split(Direction::Right, window, cx);
             }))

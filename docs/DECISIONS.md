@@ -390,3 +390,14 @@ and a folder is not a link. The names of a host behind SSH are not asked there.
 
 A right click opens the menu unless the program asked for the mouse; with Shift it opens all the same, and Shift+F10
 opens it from the keyboard. It has what the issue names (copy, paste, split, close), not the rest of Orca's.
+
+## Tabs (#277)
+
+A tab is moved by dragging it, renamed with a double click or from its menu, and the row scrolls with the wheel when
+the tabs do not fit, keeping the one that is chosen in view. A name that the user gave is kept beside the name an
+agent was started with, which is still the one the questions about closing use; an empty name gives it back.
+
+As in Orca, a tab that is reopened is a new shell where the old one was, with the name the user gave and at its old
+place: not its process, its screen, its splits or its agent, which the list of past sessions continues. Ten are kept
+for each workspace while the window lives, and only those the user closed. Orca's Ctrl+Shift+T is the new tab here
+(D5), so this is Ctrl+Shift+R; Ctrl+R stays with the shell.

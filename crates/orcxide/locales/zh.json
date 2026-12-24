@@ -1,7 +1,11 @@
 {
+  "Change Title": "更改标题",
+  "Close": "关闭",
+  "Close Others": "关闭其他",
   "Close Pane": "关闭窗格",
   "Copy": "复制",
   "Paste": "粘贴",
+  "Reopen Closed Tab": "重新打开关闭的标签页",
   "Split Terminal Down": "向下拆分终端",
   "Split Terminal Right": "向右拆分终端",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",

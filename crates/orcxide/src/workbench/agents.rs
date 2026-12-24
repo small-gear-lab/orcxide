@@ -187,7 +187,11 @@ impl Workbench {
                     continue;
                 };
                 let asleep = Asleep {
-                    name: tab.name.clone().unwrap_or_else(|| agent.clone()),
+                    name: tab
+                        .custom_title
+                        .clone()
+                        .or_else(|| tab.name.clone())
+                        .unwrap_or_else(|| agent.clone()),
                     agent: agent.clone(),
                     session,
                     directory: self

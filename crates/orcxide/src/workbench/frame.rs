@@ -3,13 +3,16 @@
 //! The arrangement follows Orca (<https://github.com/stablyai/orca>), as seen running; no code of it is here.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon, TitleBar};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::side::Side;
+use super::tabs::Dragged;
 use super::{
-    Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks,
+    Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
     ToggleSidebar, Workbench,
 };
 use crate::layout::{Direction, Id};
@@ -45,6 +48,19 @@ fn entry(
                 .text_color(cx.theme().sidebar_accent_foreground)
         })
         .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+}
+
+/// The shape of a tab.
+fn pill() -> Div {
+    div()
+        .h(px(26.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .rounded_md()
+        .whitespace_nowrap()
 }
 
 /// The title bar of the window, where the compositor draws none (GNOME): it moves the window, and has the buttons
@@ -262,62 +278,99 @@ impl Workbench {
             )
     }
 
+    /// The tab at `index`, with its menu; `current` is the one that is shown.
+    fn tab_pill(
+        &self,
+        index: usize,
+        tab: &Tab,
+        current: usize,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let title = self.tab_title(tab, index, cx);
+        let status = tab.status;
+        let unread = tab.unread;
+        let close = tab.layout.panes();
+        let id = tab.id;
+        let renaming = self.renaming.as_ref().filter(|r| r.tab == id);
+        let dragged = Dragged {
+            tab: id,
+            title: title.clone().into(),
+        };
+        let workbench = cx.weak_entity();
+        pill()
+            .id(("tab", tab.id))
+            .max_w_64()
+            .overflow_hidden()
+            .when(index == current, |this| this.bg(cx.theme().muted))
+            .when(index != current, |this| {
+                this.text_color(cx.theme().muted_foreground)
+            })
+            // While its title is typed, a tab is a field and nothing else.
+            .when(renaming.is_none(), |pill| {
+                pill.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    if event.click_count() == 2 {
+                        this.rename_tab(id, window, cx);
+                    } else {
+                        this.show_tab(index, window, cx);
+                    }
+                }))
+                .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            })
+            .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
+                this.move_tab(dragged.tab, index, cx);
+            }))
+            .child(status.map_or_else(
+                || Icon::new(IconName::SquareTerminal).size_3p5().flex_none(),
+                |status| crate::look::status_icon(status, cx),
+            ))
+            .child(renaming.map_or_else(
+                || {
+                    div()
+                        .overflow_hidden()
+                        .when(unread, |title| title.font_weight(FontWeight::BOLD))
+                        .child(title)
+                },
+                |rename| {
+                    div()
+                        .w_40()
+                        .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.key == "escape" {
+                                cx.stop_propagation();
+                                this.cancel_rename(window, cx);
+                            }
+                        }))
+                        .child(Input::new(&rename.input).xsmall())
+                },
+            ))
+            .child(
+                div()
+                    .id(("close", tab.id))
+                    .flex_none()
+                    .cursor_pointer()
+                    .child(Icon::new(IconName::X).size_3())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.request_close(close.clone(), window, cx);
+                    })),
+            )
+            .context_menu(move |menu, _, cx| Self::tab_menu(&workbench, id, menu, cx))
+    }
+
     /// The tabs as pills, with the button for a new one.
     pub(super) fn tab_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let current = self.workspace().current;
-        let pill = || {
-            div()
-                .h(px(26.))
-                .flex()
-                .items_center()
-                .gap_2()
-                .px_2()
-                .rounded_md()
-                .whitespace_nowrap()
-        };
+        // A tab that is new or newly chosen is scrolled into view.
+        let current_tab = self.workspace().tabs.get(current).map(|tab| tab.id);
+        if self.revealed_tab.replace(current_tab) != current_tab {
+            self.tab_scroll.scroll_to_item(current);
+        }
         let tabs = self
             .workspace()
             .tabs
             .iter()
             .enumerate()
-            .map(|(index, tab)| {
-                let title = self.tab_title(tab, index, cx);
-                let status = tab.status;
-                let unread = tab.unread;
-                let close = tab.layout.panes();
-                pill()
-                    .id(("tab", tab.id))
-                    .max_w_64()
-                    .overflow_hidden()
-                    .when(index == current, |this| this.bg(cx.theme().muted))
-                    .when(index != current, |this| {
-                        this.text_color(cx.theme().muted_foreground)
-                    })
-                    .on_click(
-                        cx.listener(move |this, _, window, cx| this.show_tab(index, window, cx)),
-                    )
-                    .child(status.map_or_else(
-                        || Icon::new(IconName::SquareTerminal).size_3p5().flex_none(),
-                        |status| crate::look::status_icon(status, cx),
-                    ))
-                    .child(
-                        div()
-                            .overflow_hidden()
-                            .when(unread, |title| title.font_weight(FontWeight::BOLD))
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .id(("close", tab.id))
-                            .flex_none()
-                            .cursor_pointer()
-                            .child(Icon::new(IconName::X).size_3())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.request_close(close.clone(), window, cx);
-                            })),
-                    )
-            });
+            .map(|(index, tab)| self.tab_pill(index, tab, current, cx));
         let asleep = self
             .workspace()
             .asleep
@@ -340,13 +393,29 @@ impl Workbench {
             .text_sm()
             .border_b_1()
             .border_color(cx.theme().border)
-            .children(tabs)
-            .children(asleep)
+            .child(
+                div()
+                    .id("tab-strip")
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap_1p5()
+                    // The wheel moves along the tabs that do not fit.
+                    .overflow_x_scroll()
+                    .track_scroll(&self.tab_scroll)
+                    .children(tabs)
+                    .children(asleep),
+            )
             .child(
                 button("new-tab", IconName::Plus)
                     .on_click(cx.listener(|this, _, window, cx| this.open_shell_tab(window, cx))),
             )
-            .child(div().flex_1())
+            // What is let go past the last tab goes to the end.
+            .child(div().id("tab-rest").flex_1().h_full().on_drop(cx.listener(
+                |this, dragged: &Dragged, _, cx| {
+                    this.move_tab(dragged.tab, usize::MAX, cx);
+                },
+            )))
             .child(
                 button("toggle-side", IconName::PanelRight).on_click(cx.listener(
                     |this, _, window, cx| {

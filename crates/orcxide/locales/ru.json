@@ -1,7 +1,11 @@
 {
+  "Change Title": "Изменить заголовок",
+  "Close": "Закрыть",
+  "Close Others": "Закрыть остальные",
   "Close Pane": "Закрыть панель",
   "Copy": "Копировать",
   "Paste": "Вставить",
+  "Reopen Closed Tab": "Открыть закрытую вкладку снова",
   "Split Terminal Down": "Разделить терминал вниз",
   "Split Terminal Right": "Разделить терминал вправо",
   "_notice": "Some translations are taken from Orca (https://github.com/stablyai/orca, commit 825c89df), src/renderer/src/i18n/locales/. Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.",
