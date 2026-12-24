@@ -458,11 +458,12 @@ pub fn worktree(
                 ["--from", start] => Some((*start).to_owned()),
                 _ => return Err(usage()),
             };
-            let wanted = NewWorktree {
+            let mut wanted = NewWorktree {
                 name: name.to_owned(),
                 start,
                 ..NewWorktree::default()
             };
+            crate::config::Config::load()?.workspaces.place(&mut wanted);
             let repository = absolute(here, repository)?;
             let made = repositories.change(Change::Create { repository, wanted })?;
             let details = orcxide_core::Details {

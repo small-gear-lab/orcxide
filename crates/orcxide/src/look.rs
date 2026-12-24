@@ -10,8 +10,9 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
-use gpui_kit::{App, Font, FontFallbacks, Hsla, Styled as _, rgb};
+use gpui_kit::{App, Font, FontFallbacks, Hsla, SharedString, Styled as _, px, rgb};
 
+use crate::config::AppearanceConfig;
 use crate::plugins::{Mode, PluginTheme};
 use crate::status::Status;
 use serde_json::{Value, json};
@@ -41,11 +42,18 @@ fn sans_of(locale: &str) -> Vec<String> {
 
 /// The typeface of the window. Chinese, Japanese and Korean are drawn with a sans face: left to itself, a heading
 /// gets a serif face that happens to have its weight.
-pub fn font() -> Font {
+pub fn font(cx: &App) -> Font {
     let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()));
-    let mut font = gpui_kit::font("Geist");
+    // Without [`install`], the theme names the font of the system, which is not looked for.
+    let family = &cx.theme().font_family;
+    let family = if family.starts_with('.') {
+        "Geist".into()
+    } else {
+        family.clone()
+    };
+    let mut font = gpui_kit::font(family);
     font.fallbacks = Some(FontFallbacks::from_fonts(sans_of(
         locale.as_deref().unwrap_or_default(),
     )));
@@ -153,6 +161,27 @@ pub fn install(cx: &mut App, chosen: Option<&PluginTheme>) -> Result<(), String>
         Theme::global_mut(cx).apply_config(&Rc::new(config));
     }
     Ok(())
+}
+
+/// Give the window the typeface and the zoom of the settings, in both themes.
+pub fn set_interface(cx: &mut App, appearance: &AppearanceConfig) {
+    let family = match appearance.font_family.trim() {
+        "" => "Geist",
+        family => family,
+    };
+    let family = SharedString::from(family.to_owned());
+    // Every size in rem follows the size of the font, as the zoom of a browser does.
+    let size = 16. * 1.2_f32.powf(appearance.ui_zoom);
+    Theme::update(cx, |theme| {
+        for config in [&mut theme.light_theme, &mut theme.dark_theme] {
+            let mut changed = ThemeConfig::clone(config);
+            changed.font_family = Some(family.clone());
+            changed.font_size = Some(size);
+            *config = Rc::new(changed);
+        }
+        theme.font_family = family.clone();
+        theme.font_size = px(size);
+    });
 }
 
 /// The color of a file with this status of git.

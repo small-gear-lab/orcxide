@@ -174,10 +174,20 @@ impl Projects {
         let settings = self.registry().settings(repository);
         let mut wanted = wanted.clone();
         wanted.start = wanted.start.or(settings.base);
-        settings.location.map_or_else(
-            || worktree::create(repository, &wanted, &self.root),
-            |location| worktree::create_in(repository, &wanted, &repository.join(location)),
-        )
+        let shared = wanted.directory.clone();
+        match (settings.location, shared) {
+            (Some(location), _) => {
+                worktree::create_in(repository, &wanted, &repository.join(location))
+            }
+            // A directory of the repository itself; an absolute one is shared by all of them.
+            (None, Some(directory)) if directory.is_relative() => {
+                worktree::create_in(repository, &wanted, &repository.join(directory))
+            }
+            (None, directory) => {
+                let root = directory.as_deref().unwrap_or(&self.root);
+                worktree::create(repository, &wanted, root)
+            }
+        }
     }
 
     /// The commands for a worktree, and whether the user accepted them.

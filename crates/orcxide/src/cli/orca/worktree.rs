@@ -326,12 +326,16 @@ fn create(call: &Call) -> Result<Reply, Failure> {
             &format!("id:{}", repo::id(&here.repository)),
         )?
     };
-    let wanted = NewWorktree {
+    let mut wanted = NewWorktree {
         name: name.to_owned(),
         start: call.optional("base-branch").map(str::to_owned),
         branch: call.optional("branch").map(str::to_owned),
         ..NewWorktree::default()
     };
+    crate::config::Config::load()
+        .map_err(Failure::runtime)?
+        .workspaces
+        .place(&mut wanted);
     let repository = project.repository.path;
     let path = repositories
         .change(Change::Create { repository, wanted })

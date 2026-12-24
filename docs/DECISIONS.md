@@ -2077,3 +2077,18 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
   field. Commands and messages with files are sent at once, as before.
 - Nothing is sent to a pane whose agent ended, and after Stop the queue is paused until "Resume".
 - The queue is kept while the window lives, not after it. Orca also reorders it and sends all of it.
+
+
+## Default agent, workspace directory, branch prefix, interface and "Open in" (#515)
+
+As in Orca. The default agent is "Auto" until one is chosen: the first installed one of Orca's order is preselected
+for a new workspace, where before this none was. "Blank Terminal" gives the old behavior. The workspace directory and
+the branch prefix go along with the request for a worktree, so the daemon needs no settings; a daemon that was started
+before this ignores them until it is restarted. The location of a project stands before the shared directory. The
+prefix is the Git username unless changed: `github.user` or `user.username`, the account of `gh` for a repository of
+GitHub, else `user.name` when it can be part of a branch; a branch that is asked for by name keeps it.
+
+The zoom is Orca's levels, done by the size of the font that all sizes in `rem` follow: what is sized in pixels does
+not grow, and the terminal keeps its own zoom. "Open in" apps are a command and its arguments, split at spaces and run
+without a shell. Not built from Orca: the icons of the apps, the list of installed fonts, and the zoom keys outside of
+terminals.

@@ -8,7 +8,7 @@ use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use crate::ssh_target::SshTarget;
-use orcxide_core::{AGENTS, Permissions, QuickCommand};
+use orcxide_core::{AGENTS, BranchPrefix, NewWorktree, Permissions, QuickCommand};
 use orcxide_terminal::{COLORS, Palette, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,10 @@ pub struct Config {
     pub tabs: TabsConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
+    /// The apps of the "Open in" menu of a workspace.
+    pub open_in_applications: OpenInApplications,
+    pub workspaces: WorkspacesConfig,
+    pub appearance: AppearanceConfig,
     /// By extension: the command that formats a saved file, to which its path is added.
     pub formatters: BTreeMap<String, Vec<String>>,
     /// Save a file that is edited a moment after the typing stops.
@@ -58,6 +62,91 @@ pub struct Config {
     /// The colors of an enabled plugin, as `plugin/theme`.
     pub plugin_theme: Option<String>,
 }
+
+/// An app of the "Open in" menu.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenInApplication {
+    pub label: String,
+    /// The program and its arguments, separated by spaces; the directory is added.
+    pub command: String,
+}
+
+/// How many apps the menu has at most, as in Orca.
+pub const OPEN_IN_MAX: usize = 8;
+
+/// The editors Orca offers to add, by name and command.
+pub const OPEN_IN_PRESETS: [(&str, &str); 5] = [
+    ("VS Code", "code"),
+    ("Cursor", "cursor"),
+    ("Zed", "zed"),
+    ("Devin Desktop", "devin-desktop"),
+    ("Antigravity IDE", "antigravity-ide"),
+];
+
+/// The apps of the menu: VS Code until it is changed, as in Orca.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct OpenInApplications(pub Vec<OpenInApplication>);
+
+impl Default for OpenInApplications {
+    fn default() -> Self {
+        let (label, command) = OPEN_IN_PRESETS[0];
+        Self(vec![OpenInApplication {
+            label: label.to_owned(),
+            command: command.to_owned(),
+        }])
+    }
+}
+
+/// Where new workspaces are made and what their branches are called.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorkspacesConfig {
+    /// A directory shared by all projects, or a relative one inside each project; the one of orcxide when empty.
+    pub directory: String,
+    pub branch_prefix: PrefixChoice,
+    pub branch_prefix_custom: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PrefixChoice {
+    #[default]
+    GitUsername,
+    Custom,
+    None,
+}
+
+impl WorkspacesConfig {
+    pub fn prefix(&self) -> BranchPrefix {
+        match self.branch_prefix {
+            PrefixChoice::GitUsername => BranchPrefix::GitUsername,
+            PrefixChoice::Custom => BranchPrefix::Custom(self.branch_prefix_custom.clone()),
+            PrefixChoice::None => BranchPrefix::None,
+        }
+    }
+
+    /// Say to a workspace that is asked for where it goes and what is put before its branch.
+    pub fn place(&self, wanted: &mut NewWorktree) {
+        wanted.prefix = self.prefix();
+        let directory = self.directory.trim();
+        wanted.directory = (!directory.is_empty()).then(|| crate::workbench::expanded(directory));
+    }
+}
+
+/// The typeface and the size of the window.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AppearanceConfig {
+    /// Geist when empty.
+    pub font_family: String,
+    /// Steps of 1.2 times the size, as Orca counts its zoom; 0 is the usual size.
+    pub ui_zoom: f32,
+}
+
+/// The range and the step of the zoom, as Orca has them.
+pub const UI_ZOOM: (f32, f32, f32) = (-3.0, 5.0, 0.5);
 
 /// Voice dictation, with the defaults of Orca.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -815,6 +904,9 @@ impl Config {
         }
         if !(0.0..=1.0).contains(&config.terminal.cursor_opacity) {
             return Err(tr("terminal.cursor_opacity must be between 0 and 1").to_owned());
+        }
+        if !(UI_ZOOM.0..=UI_ZOOM.1).contains(&config.appearance.ui_zoom) {
+            return Err(tr("appearance.ui_zoom must be between -3 and 5").to_owned());
         }
         let terminal = &config.terminal;
         if let Some((name, color)) = terminal

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::branch_prefix::{BranchPrefix, prefixed};
 use crate::git::{self, Error, Git, Local};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -197,6 +198,12 @@ pub struct NewWorktree {
     /// Directories to check out, with the files at the root; everything when empty.
     #[serde(default)]
     pub sparse: Vec<String>,
+    /// Put before a branch that is made from the name.
+    #[serde(default)]
+    pub prefix: BranchPrefix,
+    /// The workspace directory of the user; the one of orcxide when absent.
+    #[serde(default)]
+    pub directory: Option<PathBuf>,
 }
 
 /// The name of the work as it can be part of a branch and a directory.
@@ -298,10 +305,16 @@ fn add(
     path: &Path,
 ) -> Result<String, Error> {
     let directory_name = named(wanted)?;
-    let branch = wanted
-        .branch
-        .clone()
-        .unwrap_or_else(|| directory_name.clone());
+    let branch = match &wanted.branch {
+        Some(branch) => branch.clone(),
+        None => prefixed(
+            git,
+            repository,
+            &wanted.prefix,
+            git.is_local(),
+            &directory_name,
+        )?,
+    };
     // It is an argument of commands below, and `@{-1}` would stand for another branch.
     if branch.starts_with('-') || branch.contains("@{") {
         return Err(Error::Invalid(format!("{branch:?} is not a branch")));

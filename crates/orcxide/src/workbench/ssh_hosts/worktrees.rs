@@ -71,12 +71,14 @@ impl Workbench {
         };
         let remote = remote.clone();
         let start = start.read(cx).value().trim().to_owned();
-        let wanted = NewWorktree {
+        let mut wanted = NewWorktree {
             name: name.read(cx).value().to_string(),
             start: Some(start).filter(|start| !start.is_empty()),
             branch: None,
-            sparse: Vec::new(),
+            ..NewWorktree::default()
         };
+        // Where it is made is decided by the host; only what its branch is called is shared.
+        wanted.prefix = self.prefs.prefix();
         *error = None;
         *waiting = Some(ticket);
         cx.notify();

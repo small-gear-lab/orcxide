@@ -40,6 +40,58 @@ fn in_repository(remote: &Remote) -> OnHost {
     }
 }
 
+// The order follows `TUI_AGENT_AUTO_PICK_ORDER` of Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/shared/agent-launch/catalog/tui-agent-selection.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+const AUTO_PICK_ORDER: [&str; 46] = [
+    "claude",
+    "openclaude",
+    "codex",
+    "antigravity",
+    "grok",
+    "copilot",
+    "opencode2",
+    "opencode",
+    "mimo-code",
+    "minimax-code",
+    "ante",
+    "trae",
+    "muse",
+    "dsh",
+    "reasonix",
+    "qoder",
+    "qoder-cn",
+    "zcode",
+    "pi",
+    "omp",
+    "prime-agent",
+    "gemini",
+    "aider",
+    "goose",
+    "amp",
+    "kilo",
+    "kiro",
+    "crush",
+    "aug",
+    "autohand",
+    "cline",
+    "codebuff",
+    "freebuff",
+    "command-code",
+    "continue",
+    "cursor",
+    "droid",
+    "kimi",
+    "mistral-vibe",
+    "qwen-code",
+    "rovo",
+    "hermes",
+    "devin",
+    "openclaw",
+    "codebuddy",
+    "jcode",
+];
+
 impl AgentsConfig {
     /// Take over what may be changed while the window runs.
     pub(super) fn follow(&mut self, config: &Self) {
@@ -50,11 +102,17 @@ impl AgentsConfig {
 }
 
 impl Workbench {
-    /// The name under which the default agent is offered, when one is chosen and installed.
+    /// The name under which the agent of a new workspace is offered: the chosen one where it is installed, and
+    /// else the first of Orca's order; nothing for a blank terminal.
     pub(super) fn default_agent_name(&self) -> Option<String> {
         let id = self.agents.default.as_str();
-        let launch = self.launches().into_iter().find(|l| l.id == Some(id))?;
-        Some(launch.name)
+        if id == "blank" {
+            return None;
+        }
+        let launches = self.launches();
+        let named = |id: &str| launches.iter().find(|l| l.id == Some(id));
+        let launch = named(id).or_else(|| AUTO_PICK_ORDER.iter().find_map(|id| named(id)))?;
+        Some(launch.name.clone())
     }
 
     /// Show the agent that was just started as a chat, when that is where new agents open.
@@ -104,7 +162,8 @@ impl Workbench {
         let search = self
             .agent_path
             .clone()
-            .or_else(|| std::env::var_os("PATH"))
+            // A test never starts an agent of the machine it runs on.
+            .or_else(|| std::env::var_os("PATH").filter(|_| !cfg!(test)))
             .unwrap_or_default();
         launches_of(&self.agents, &search)
     }

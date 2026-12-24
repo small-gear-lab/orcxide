@@ -14,14 +14,15 @@ use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
 
 mod colors;
+mod general;
 mod import;
 mod notifications;
 mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    Config, CursorStyle, DictationMode, Percentage, ShortcutPriority, Surface, ThemeChoice,
-    UnreadBadge,
+    Config, CursorStyle, DictationMode, Percentage, PrefixChoice, ShortcutPriority, Surface,
+    ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 
@@ -50,6 +51,10 @@ enum Control {
     Volume,
     /// A button that sends a test notification.
     Test,
+    /// The agent of a new workspace, from a menu.
+    Agent,
+    /// The buttons of the zoom of the window.
+    Zoom,
 }
 
 struct Setting {
@@ -166,6 +171,45 @@ const SETTINGS: &[Setting] = &[
         control: Control::Choice(Language::CODES, |c| c.language.code()),
     },
     Setting {
+        key: "agents.default",
+        section: Section::General,
+        title: "Default agent",
+        said: "The agent of a new workspace.",
+        control: Control::Agent,
+    },
+    Setting {
+        key: "workspaces.directory",
+        section: Section::General,
+        title: "Workspace directory",
+        said: "Use a relative path like .orca/worktrees per project or an absolute path for a shared folder.",
+        control: Control::Text(|c| c.workspaces.directory.clone()),
+    },
+    Setting {
+        key: "workspaces.branch_prefix",
+        section: Section::General,
+        title: "Branch prefix",
+        said: "Use your Git username, a custom prefix or no prefix.",
+        control: Control::Named(
+            &[
+                ("git-username", "Git username"),
+                ("custom", "Custom"),
+                ("none", "None"),
+            ],
+            |c| match c.workspaces.branch_prefix {
+                PrefixChoice::GitUsername => "git-username",
+                PrefixChoice::Custom => "custom",
+                PrefixChoice::None => "none",
+            },
+        ),
+    },
+    Setting {
+        key: "workspaces.branch_prefix_custom",
+        section: Section::General,
+        title: "Custom branch prefix",
+        said: "Prefix added to branch names when creating worktrees.",
+        control: Control::Text(|c| c.workspaces.branch_prefix_custom.clone()),
+    },
+    Setting {
         key: "tabs.confirm_close_pinned",
         section: Section::General,
         title: "Confirm before closing pinned tabs",
@@ -258,6 +302,20 @@ const SETTINGS: &[Setting] = &[
             ThemeChoice::Dark => "dark",
             ThemeChoice::Light => "light",
         }),
+    },
+    Setting {
+        key: "appearance.ui_zoom",
+        section: Section::Appearance,
+        title: "UI zoom",
+        said: "Scale the entire application interface.",
+        control: Control::Zoom,
+    },
+    Setting {
+        key: "appearance.font_family",
+        section: Section::Appearance,
+        title: "Interface font",
+        said: "Choose the font used by the orcxide interface.",
+        control: Control::Text(|c| c.appearance.font_family.clone()),
     },
     Setting {
         key: "window.minimize_to_tray_on_close",
@@ -654,7 +712,9 @@ impl Setting {
             | Control::Color(_)
             | Control::Sound
             | Control::Volume
-            | Control::Test => None,
+            | Control::Test
+            | Control::Agent
+            | Control::Zoom => None,
         }
     }
 
@@ -662,7 +722,7 @@ impl Setting {
     const fn pressed_by_its_row(&self) -> bool {
         !matches!(
             self.control,
-            Control::Sound | Control::Volume | Control::Test
+            Control::Sound | Control::Volume | Control::Test | Control::Agent | Control::Zoom
         )
     }
 
@@ -709,6 +769,7 @@ const VALUES: &[&str] = &[
     "terminal.colors",
     "terminal.colors_light",
     "external_editor",
+    "open_in_applications",
     "formatters",
     "keybindings",
     "network.proxy",
@@ -716,7 +777,6 @@ const VALUES: &[&str] = &[
     "ssh_hosts",
     "remotes",
     "agents.permissions",
-    "agents.default",
     "agents.hibernate_after_minutes",
     "agents.settings",
     "agents.accounts",
@@ -762,6 +822,7 @@ pub struct SettingsFiles {
 pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
     search: Option<(Entity<InputState>, Subscription)>,
+    custom_app: Option<general::App>,
     /// A field for each of [`VALUES`], while the settings are shown.
     values: Vec<(&'static str, Entity<InputState>, Subscription)>,
     /// The fields of the numbers of the terminal.
@@ -897,6 +958,7 @@ impl Workbench {
         self.settings.values.clear();
         self.settings.numbers.clear();
         self.settings.custom_rows = false;
+        self.settings.custom_app = None;
         self.settings.colors = colors::Colors::opened(crate::terminal_view::scheme(cx));
         self.settings.shortcuts.stop();
         if self.overlay == Some(Overlay::Settings) {
@@ -1079,6 +1141,10 @@ impl Workbench {
                 self.set_drafts(config.drafts.clone());
                 self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
                 self.set_bots_enabled(config.bots.enabled);
+                self.set_external_editor(config.external_editor.clone());
+                self.set_open_in(config.open_in_applications.0.clone());
+                self.set_workspaces(config.workspaces.clone());
+                crate::look::set_interface(cx, &config.appearance);
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);
                 self.set_updates(config.updates, cx);
@@ -1240,6 +1306,8 @@ impl Workbench {
             Control::Sound => Self::sound_control(config, fixed, cx),
             Control::Volume => Self::volume_control(config, fixed, cx),
             Control::Test => Self::test_control(cx),
+            Control::Agent => self.agent_control(config, fixed, cx),
+            Control::Zoom => Self::zoom_control(config, fixed, cx),
         };
         let muted = cx.theme().muted_foreground;
         let (title, said) = setting.words(config);
@@ -1323,7 +1391,12 @@ impl Workbench {
         match section {
             _ if !sought.is_empty() => Vec::new(),
             // The version and the check.
-            Section::General => vec![self.update_row(cx).into_any_element()],
+            Section::General => self
+                .open_in_card(cx)
+                .map(IntoElement::into_any_element)
+                .into_iter()
+                .chain([self.update_row(cx).into_any_element()])
+                .collect(),
             Section::Voice => self.speech_model_rows(cx),
             Section::Terminal => [Source::Ghostty, Source::Kitty]
                 .map(|source| Self::import_row(source, cx).into_any_element())

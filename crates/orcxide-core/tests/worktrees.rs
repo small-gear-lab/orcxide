@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed, RepositorySettings,
-    base_ref, branches, clone_repository, create, create_repository, list, loss, remove,
+    BranchPrefix, Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed,
+    RepositorySettings, base_ref, branches, clone_repository, create, create_repository, list,
+    loss, remove,
 };
 use std::sync::atomic::AtomicBool;
 
@@ -581,6 +582,7 @@ fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made(
         start: None,
         branch: None,
         sparse: Vec::new(),
+        ..NewWorktree::default()
     };
     let made = projects.create(&listed.path, &wanted).expect("create");
     assert!(made.path.ends_with("beside/work"), "{:?}", made.path);
@@ -606,4 +608,38 @@ fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made(
             .expect("hooks")
             .trusted
     );
+}
+
+#[test]
+fn a_new_branch_takes_the_prefix_and_the_directory_of_the_user() {
+    let scratch = Scratch::new("prefs");
+    let repository = scratch.repository();
+    let places = Places {
+        registry: scratch.0.join("registry.json"),
+        worktrees: scratch.root(),
+    };
+    let projects = Projects::open(places).expect("projects");
+    projects.add(&repository).expect("add");
+
+    let mut wanted = named("one");
+    wanted.prefix = BranchPrefix::Custom("/team//me/".to_owned());
+    wanted.directory = Some(scratch.0.join("shared"));
+    let made = projects.create(&repository, &wanted).expect("create");
+    assert_eq!(made.branch.as_deref(), Some("team/me/one"));
+    assert_eq!(made.path, scratch.0.join("shared/repo/one"));
+
+    git(&repository, &["config", "github.user", "demo"]);
+    let mut wanted = named("two");
+    wanted.prefix = BranchPrefix::GitUsername;
+    wanted.directory = Some(PathBuf::from(".trees"));
+    let made = projects.create(&repository, &wanted).expect("create");
+    assert_eq!(made.branch.as_deref(), Some("demo/two"));
+    assert_eq!(made.path, repository.join(".trees/two"));
+
+    // A branch that was asked for keeps its name.
+    let mut wanted = named("three");
+    wanted.prefix = BranchPrefix::GitUsername;
+    wanted.branch = Some("as-asked".to_owned());
+    let made = projects.create(&repository, &wanted).expect("create");
+    assert_eq!(made.branch.as_deref(), Some("as-asked"));
 }

@@ -16,6 +16,7 @@ mod bot_templates;
 mod bot_text_scan;
 mod bot_tidy;
 mod bots;
+mod branch_prefix;
 mod composer;
 mod config;
 mod conflict;
@@ -103,6 +104,7 @@ pub use bots::{
     bot_first_prompt, bot_folder_name, bot_instructions, bot_kickoff, bot_preamble, is_bot_opening,
     soul_description, starter_soul,
 };
+pub use branch_prefix::{BranchPrefix, branch_prefix_is_invalid, normalize_branch_prefix};
 pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,
     trigger,

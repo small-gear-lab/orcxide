@@ -408,6 +408,9 @@ fn apply(
     workbench.set_notifications(config.notifications);
     workbench.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
     workbench.set_external_editor(config.external_editor);
+    workbench.set_open_in(config.open_in_applications.0);
+    workbench.set_workspaces(config.workspaces);
+    look::set_interface(cx, &config.appearance);
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
     workbench.set_tabs(config.tabs);

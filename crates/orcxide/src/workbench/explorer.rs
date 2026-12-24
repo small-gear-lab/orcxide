@@ -303,7 +303,7 @@ impl Workbench {
                 };
                 let mark = self.explorer.mark(&row);
                 let color = mark.map(|mark| crate::look::git_color(mark, cx));
-                let outside = (!self.external_editor.is_empty())
+                let outside = (!self.prefs.editor.is_empty())
                     .then(|| Self::outside_button(index, self.explorer.root.join(&row.path), cx));
                 let dragged = DraggedFile(self.explorer.root.join(&row.path));
                 let directory = row.directory;

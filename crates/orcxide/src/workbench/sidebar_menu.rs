@@ -19,7 +19,9 @@ use orcxide_core::{Details, Removal, Status};
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::details::name_of;
+use super::settings::Section;
 use crate::backend::Change;
+use crate::config::OpenInApplication;
 use crate::i18n::{tr, trf};
 use crate::saved::Asleep;
 use crate::status::session_file;
@@ -56,6 +58,7 @@ struct Shown {
     open: bool,
     unread: bool,
     external: bool,
+    apps: Vec<OpenInApplication>,
 }
 
 impl Workbench {
@@ -76,7 +79,8 @@ impl Workbench {
                     .iter()
                     .any(|w| w.path.as_deref() == Some(path) && !w.tabs.is_empty()),
                 unread: self.is_unread(&path.to_owned()),
-                external: !self.external_editor.is_empty(),
+                external: !self.prefs.editor.is_empty(),
+                apps: self.prefs.open_in.clone(),
             })
         })
     }
@@ -222,9 +226,10 @@ impl Workbench {
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let (of, at, external) = (workbench.clone(), path.to_owned(), shown.external);
+        let apps = shown.apps;
         let menu = menu
             .separator()
-            .submenu(tr("Open in"), window, cx, move |menu, _, _| {
+            .submenu(tr("Open in"), window, cx, move |mut menu, _, _| {
                 let folder = at.clone();
                 let manager = entry(&of, "File Manager", move |_, _, cx| {
                     cx.open_with_system(&folder);
@@ -233,7 +238,21 @@ impl Workbench {
                 let editor = entry(&of, "External Editor", move |this, _, cx| {
                     this.open_externally(Some(folder.clone()), cx);
                 });
-                menu.item(manager).item(editor.disabled(!external))
+                menu = menu.item(manager);
+                if external {
+                    menu = menu.item(editor);
+                }
+                for app in &apps {
+                    let (of, at, command) = (of.clone(), at.clone(), app.command.clone());
+                    let item = PopupMenuItem::new(app.label.clone());
+                    menu = menu.item(item.on_click(move |_, _, cx| {
+                        let _ = of.update(cx, |this, cx| this.open_in_app(&command, &at, cx));
+                    }));
+                }
+                menu.separator()
+                    .item(entry(&of, "Customize apps...", |this, window, cx| {
+                        this.open_settings_at(Section::General, window, cx);
+                    }))
             });
         let (of, at, name) = (workbench.clone(), path.to_owned(), shown.name);
         menu.submenu(tr("Copy"), window, cx, move |menu, _, _| {

@@ -2528,6 +2528,8 @@ fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
             workbench.toggle_settings(window, cx);
         });
     });
+    // Tall enough for the check at the end of the general settings.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.)));
     cx.run_until_parked();
     assert!(cx.debug_bounds("update-status").is_none());
     click_selector("check-for-updates", cx);
@@ -8570,3 +8572,33 @@ mod hand_off;
 
 #[path = "chat/tests.rs"]
 mod chat_view;
+
+#[gpui_kit::test]
+fn the_default_agent_the_zoom_and_the_apps_follow_the_settings(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-ui-prefs-{}", std::process::id()));
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    crate::stand_in::write(bin.join("claude"), "#!/bin/sh\n");
+    crate::stand_in::write(bin.join("codex"), "#!/bin/sh\n");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.agent_path = Some(bin.clone().into_os_string());
+            this.set_settings_files(Some(super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            assert_eq!(this.default_agent_name().as_deref(), Some("Claude"));
+            for (value, name) in [("codex", Some("Codex")), ("blank", None)] {
+                this.put_setting("agents.default", Some(value.into()), window, cx);
+                assert_eq!(this.default_agent_name().as_deref(), name);
+            }
+            this.put_setting("appearance.ui_zoom", Some(1.0.into()), window, cx);
+            // The directory is what the program is given.
+            this.open_in_app("true", &root, cx);
+        });
+        let size = f32::from(gpui_kit::component::Theme::global(cx).font_size);
+        assert!((size - 19.2).abs() < 0.01, "{size}");
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

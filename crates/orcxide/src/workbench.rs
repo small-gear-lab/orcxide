@@ -6,13 +6,12 @@ use crate::i18n::{tr, trf};
 pub use rates::Source as UsageSource;
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{Keys, bind_fixed_keys, bind_keys_with, check_keys};
+pub use sidebar::expanded;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::thread;
 use std::time::{Duration, Instant};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -101,6 +100,7 @@ mod past;
 mod pins;
 mod plugin_market;
 mod ports;
+mod preferences;
 mod presence;
 mod project_settings;
 mod projects;
@@ -356,7 +356,7 @@ pub struct Workbench {
     /// Where past sessions are read; absent without a home directory.
     session_roots: Option<Roots>,
     inbox: activity::Inbox,
-    external_editor: Vec<String>,
+    prefs: preferences::Prefs,
     formatters: BTreeMap<String, Vec<String>>,
     drafts: DraftsConfig,
     /// The files that are open in tabs, in the order of the tabs, and the one that was shown last.
@@ -505,7 +505,7 @@ impl Workbench {
             session_roots,
             hibernate_after: None,
             inbox: activity::Inbox::default(),
-            external_editor: Vec::new(),
+            prefs: preferences::Prefs::default(),
             formatters: BTreeMap::new(),
             drafts: DraftsConfig::default(),
             files: Vec::new(),
@@ -970,41 +970,6 @@ impl Workbench {
 
     pub fn set_drafts(&mut self, drafts: DraftsConfig) {
         self.drafts = drafts;
-    }
-
-    pub fn set_external_editor(&mut self, command: Vec<String>) {
-        self.external_editor = command;
-    }
-
-    /// Open a file, or else the workspace that is shown, in the editor outside of orcxide.
-    fn open_externally(&mut self, file: Option<PathBuf>, cx: &mut Context<Self>) {
-        let target = file
-            .or_else(|| self.workspace().path.clone())
-            .or_else(|| self.active_view()?.read(cx).working_directory());
-        let Some(target) = target else {
-            return;
-        };
-        let Some((program, arguments)) = self.external_editor.split_first() else {
-            self.sidebar
-                .report(tr("set external_editor in the settings first").to_owned());
-            cx.notify();
-            return;
-        };
-        let started = Command::new(program)
-            .args(arguments)
-            .arg(target)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        match started {
-            // Waited for on a thread of its own, so that it does not stay as a zombie.
-            Ok(mut editor) => drop(thread::spawn(move || editor.wait())),
-            Err(error) => {
-                self.sidebar.report(format!("{program}: {error}"));
-                cx.notify();
-            }
-        }
     }
 
     fn toggle_overlay(&mut self, overlay: Overlay) {
@@ -1472,7 +1437,7 @@ impl Render for Workbench {
         self.sync_groups();
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)
-            .font(crate::look::font())
+            .font(crate::look::font(cx))
             .size_full()
             .flex()
             .bg(cx.theme().sidebar)

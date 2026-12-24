@@ -206,6 +206,8 @@ impl Workbench {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Result<PathBuf, String>, &mut Window, &mut Context<Self>) + 'static,
     ) {
+        let mut change = change;
+        self.place(&mut change);
         let repositories = self.backend.repositories();
         self.sidebar.busy = true;
         self.sidebar.problem = None;
@@ -1480,7 +1482,7 @@ pub(super) fn wanted(answer: &str) -> NewWorktree {
 }
 
 /// `~` as the shell reads it.
-pub(super) fn expanded(path: &str) -> PathBuf {
+pub fn expanded(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
         _ => PathBuf::from(path),

@@ -47,6 +47,11 @@ pub const LARGEST_SHOWN: u64 = 1024 * 1024;
 
 /// A `git` to ask: the one of this machine, or that of another one.
 pub trait Git {
+    /// Whether it runs on this computer.
+    fn is_local(&self) -> bool {
+        false
+    }
+
     /// What `git` printed on standard output, when it succeeded.
     ///
     /// # Errors
@@ -90,6 +95,10 @@ pub trait Git {
 pub struct Local;
 
 impl Git for Local {
+    fn is_local(&self) -> bool {
+        true
+    }
+
     fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
         output_of(directory, arguments)
     }
