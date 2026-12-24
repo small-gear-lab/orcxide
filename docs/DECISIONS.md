@@ -790,3 +790,15 @@ agent (the default), ask, auto or never ask. It is kept as `permissions` in `bot
 settings allow in every chat of the bot, its automations included.
 
 Missing: Orca's picture and project of a bot, its templates, and its settings as a page of their own.
+
+## The languages that color a file (#352)
+
+A file's language is told by its name and first line as Orca tells it (`editor-language-detect.ts`), and colored by
+syntect with the syntaxes of `two-face`, the collection of `bat`, through gpui-component's `syntect` feature. That
+replaces the tree-sitter grammars. gpui-component has tree-sitter for about 35 languages at the cost of tens of
+megabytes, without Dockerfile, INI, Dart, Haskell, Terraform and many more that Orca colors; syntect has about two
+hundred in a few megabytes. Both new crates are MIT or Apache-2.0, `two-face` MIT or Apache-2.0 with each syntax under
+its own permissive license. What is given up is a syntax tree: folding is by braces.
+
+Missing: colors for PowerShell, Astro, Liquid, Typst, Apex and some rarer languages of Monaco (ABAP, Bicep, Pug,
+CameLIGO and others), which the collection has no syntax for.

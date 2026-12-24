@@ -2,6 +2,7 @@
 //! are open is in `file_tabs`.
 
 mod aids;
+mod language;
 mod table;
 
 use crate::i18n::{tr, trf};
@@ -278,9 +279,11 @@ impl Workbench {
                 Ok(text) => {
                     let crlf = text.contains("\r\n");
                     let disk = text.replace("\r\n", "\n");
+                    let name = path.file_name().map_or_default(|n| n.to_string_lossy());
+                    let grammar = language::grammar(language::detect(&name, &disk), &name);
                     let editor = cx.new(|cx| {
                         EditorState::new(window, cx)
-                            .language(kind.clone())
+                            .language(grammar)
                             .line_number(true)
                             .searchable(true)
                             .default_value(disk.clone())

@@ -18,7 +18,7 @@ orcxide-daemon = { path = "../orcxide-daemon", version = "0.1.0" }
 orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
 orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
 # GPUI and its components. Wayland comes first; `x11` is for desktops without it.
-gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "tree-sitter-bash", "tree-sitter-c", "tree-sitter-cpp", "tree-sitter-css", "tree-sitter-go", "tree-sitter-html", "tree-sitter-javascript", "tree-sitter-markdown", "tree-sitter-python", "tree-sitter-rust", "tree-sitter-toml", "tree-sitter-typescript", "tree-sitter-yaml"] }
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "syntect"] }
 
 serde = { version = "1.0", features = ["derive"] }
 # The order of what a user wrote into a JSON file of an agent is kept when it is edited.
@@ -43,7 +43,12 @@ wayland-protocols = { version = "0.32", features = ["client", "staging", "unstab
 
 [dev-dependencies]
 # A window without a display, to test the views.
-gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "test-support", "tree-sitter-bash", "tree-sitter-c", "tree-sitter-cpp", "tree-sitter-css", "tree-sitter-go", "tree-sitter-html", "tree-sitter-javascript", "tree-sitter-markdown", "tree-sitter-python", "tree-sitter-rust", "tree-sitter-toml", "tree-sitter-typescript", "tree-sitter-yaml"] }
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "test-support", "syntect"] }
+
+# The syntaxes that the editor colors by, to test that each language of a file has one. The same versions as
+# gpui-component uses.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.4.5", default-features = false, features = ["syntect-fancy"] }
 
 [lints]
 workspace = true
