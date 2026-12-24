@@ -106,9 +106,6 @@
   "Create worktree “{}”": "Worktree „{}“ erstellen",
   "Ctrl+,        settings": "Ctrl+,        Einstellungen",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  Agenten starten oder installieren",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  die Repositorys und Worktrees",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  zu Arbeitsbereich oder Tab springen",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  ein neues Terminal",
   "Deny": "Ablehnen",
   "Desktop notifications": "Desktop-Benachrichtigungen",
   "Do not run": "Nicht ausführen",
@@ -750,5 +747,17 @@
   "Customize shortcuts visually or edit {} directly.": "Passen Sie Tastenkombinationen hier an oder bearbeiten Sie {} direkt.",
   "Zoom In": "Vergrößern",
   "Zoom Out": "Verkleinern",
-  "Reset Size": "Größe zurücksetzen"
+  "Reset Size": "Größe zurücksetzen",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        die Repositorys und Worktrees",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        zu Arbeitsbereich oder Tab springen",
+  "Ctrl+T        a new terminal": "Ctrl+T        ein neues Terminal",
+  "Terminal shortcuts": "Terminal-Tastenkürzel",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "Wähle, wer ein Tastenkürzel verarbeitet, wenn orcxide und das Terminal es beide verwenden.",
+  "Runs from terminal panes.": "Wird aus Terminalbereichen ausgeführt.",
+  "Terminal active": "Terminal aktiv",
+  "Still runs while a terminal has keyboard focus.": "Wird weiterhin ausgeführt, während ein Terminal den Tastaturfokus hat.",
+  "orcxide first": "orcxide zuerst",
+  "Also runs while a terminal or TUI has keyboard focus.": "Wird auch ausgeführt, während ein Terminal oder eine TUI den Tastaturfokus hat.",
+  "Terminal first": "Terminal zuerst",
+  "Disabled while a terminal or TUI has keyboard focus.": "Deaktiviert, während ein Terminal oder eine TUI den Tastaturfokus hat."
 }

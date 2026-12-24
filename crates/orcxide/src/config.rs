@@ -32,6 +32,8 @@ pub struct Config {
     pub side_by_side_diff: bool,
     /// By action: the keys in place of the usual ones; an empty text for none.
     pub keybindings: BTreeMap<String, crate::workbench::Keys>,
+    /// Who takes a key that is a shortcut and that the program of a terminal would use.
+    pub shortcut_priority: ShortcutPriority,
     pub theme: ThemeChoice,
     pub language: Language,
     pub network: NetworkConfig,
@@ -75,6 +77,14 @@ pub struct BrowserConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct ComputerConfig {
     pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShortcutPriority {
+    #[default]
+    OrcxideFirst,
+    TerminalFirst,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

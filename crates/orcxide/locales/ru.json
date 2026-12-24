@@ -106,9 +106,6 @@
   "Create worktree “{}”": "Создать worktree «{}»",
   "Ctrl+,        settings": "Ctrl+,        настройки",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  запустить или установить агента",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  репозитории и worktree",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  перейти к пространству или вкладке",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  новый терминал",
   "Deny": "Отклонить",
   "Desktop notifications": "Уведомления на рабочем столе",
   "Do not run": "Не выполнять",
@@ -750,5 +747,17 @@
   "Customize shortcuts visually or edit {} directly.": "Настройте сочетания здесь или отредактируйте {} напрямую.",
   "Zoom In": "Увеличить",
   "Zoom Out": "Уменьшить",
-  "Reset Size": "Сбросить размер"
+  "Reset Size": "Сбросить размер",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        репозитории и worktree",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        перейти к пространству или вкладке",
+  "Ctrl+T        a new terminal": "Ctrl+T        новый терминал",
+  "Terminal shortcuts": "Сочетания клавиш терминала",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "Выберите, кто обрабатывает сочетание клавиш, если оно используется и orcxide, и терминалом.",
+  "Runs from terminal panes.": "Работает из панелей терминала.",
+  "Terminal active": "Терминал активен",
+  "Still runs while a terminal has keyboard focus.": "Работает, даже когда фокус клавиатуры находится в терминале.",
+  "orcxide first": "Сначала orcxide",
+  "Also runs while a terminal or TUI has keyboard focus.": "Также работает, когда фокус клавиатуры находится в терминале или TUI.",
+  "Terminal first": "Сначала терминал",
+  "Disabled while a terminal or TUI has keyboard focus.": "Отключено, когда фокус клавиатуры находится в терминале или TUI."
 }

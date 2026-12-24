@@ -71,9 +71,6 @@
   "Create worktree “{}”": "worktree「{}」を作る",
   "Ctrl+,        settings": "Ctrl+,        設定",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  エージェントの起動・インストール",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  リポジトリと worktree",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  ワークスペースやタブへ移動",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  新しいターミナル",
   "Delete this session and exit": "このセッションを削除して終了",
   "Deny": "拒否",
   "Desktop notifications": "デスクトップ通知",
@@ -749,5 +746,17 @@
   "Customize shortcuts visually or edit {} directly.": "ここでショートカットを変更するか、{} を直接編集してください。",
   "Zoom In": "拡大",
   "Zoom Out": "縮小",
-  "Reset Size": "サイズをリセット"
+  "Reset Size": "サイズをリセット",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        リポジトリと worktree",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        ワークスペースやタブへ移動",
+  "Ctrl+T        a new terminal": "Ctrl+T        新しいターミナル",
+  "Terminal shortcuts": "ターミナルのショートカット",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "orcxide とターミナルでショートカットが重なる場合、どちらが処理するか選択します。",
+  "Runs from terminal panes.": "ターミナルペインから実行します。",
+  "Terminal active": "ターミナルでも有効",
+  "Still runs while a terminal has keyboard focus.": "ターミナルにキーボードフォーカスがある間も実行されます。",
+  "orcxide first": "orcxide 優先",
+  "Also runs while a terminal or TUI has keyboard focus.": "ターミナルまたは TUI にキーボードフォーカスがあるときにも実行されます。",
+  "Terminal first": "ターミナル優先",
+  "Disabled while a terminal or TUI has keyboard focus.": "ターミナルまたは TUI にキーボードフォーカスがある間は無効になります。"
 }

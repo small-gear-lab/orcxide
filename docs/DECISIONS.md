@@ -47,8 +47,12 @@ those need a person at a screen.
 
 ## D5: tab and pane keys
 
-Orca's defaults on Linux, except where they would take a key from the shell: Orca has Ctrl+T and Ctrl+W, which shells
-use, so orcxide asks for Shift too. Pane focus is on Ctrl+brackets as in Orca (Ctrl+Alt+brackets are Orca's tabs of
+Orca's defaults on Linux (#346): Ctrl+T, Ctrl+W, Ctrl+B, Ctrl+K and Ctrl+P too, which shells and editors use. A
+shortcut wins over the terminal, and the setting "Terminal shortcuts" turns that round (`shortcut_priority`), as in
+Orca; it replaces the earlier choice of asking for Shift. A key that the settings file already gives to another action
+stays with it. Not Orca's: Ctrl+, stays for the settings (Orca has no key for them on Linux), search in files is on
+Ctrl+Shift+S and search in a terminal on Ctrl+Shift+F, chat on Ctrl+Shift+M, and the actions Orca has no key for.
+Pane focus is on Ctrl+brackets as in Orca (Ctrl+Alt+brackets are Orca's tabs of
 the same kind, #346); with one pane the terminal keeps them, so Ctrl+[ stays its Escape there. Editable keys come with the settings (M10). The layout of the panes is our own tree; the dragging of their borders is
 `gpui-component`'s resizable group.
 
@@ -67,7 +71,7 @@ remembered for each repository, and changed commands are asked about again. YAML
 
 ## D8: jump and quick open
 
-Orca's Ctrl+K and Ctrl+P are keys that shells use, so orcxide asks for Shift too. A file that is found opens in the
+The keys are Orca's Ctrl+K and Ctrl+P (D5). A file that is found opens in the
 editor of the window (#295; before, in `$VISUAL` or `$EDITOR`). The ranking is our own few lines; a fuzzy matching library can
 replace it if large repositories show that it is needed.
 
@@ -268,7 +272,7 @@ for the permission to listen (#240).
 
 ## Browser view (#162)
 
-GPUI has no web view. The browser view (`Ctrl+Shift+Y`) shows pictures of the page of the Chromium that
+GPUI has no web view. The browser view (`Ctrl+Shift+B`) shows pictures of the page of the Chromium that
 `orcxide browser` drives: a press on the picture presses on the page, a field types into it, and a picked element
 hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
 what is done, or with Reload. Profiles are directories of the browser, chosen with `[browser] profile`.
@@ -345,7 +349,7 @@ names ignored files before it removes anything.
 
 ## Asking before a running terminal is closed (#264)
 
-The × of a tab or a pane and Ctrl+Shift+W ask first when something runs there, and name it; an agent is named by the
+The × of a tab or a pane and Ctrl+W ask first when something runs there, and name it; an agent is named by the
 name it was started with, whether it works or waits, as in Orca. A shell that only waits for a command closes at once.
 A program that ends by itself closes its pane as before.
 
@@ -443,8 +447,7 @@ agent was started with, which is still the one the questions about closing use; 
 
 As in Orca, a tab that is reopened is a new shell where the old one was, with the name the user gave and at its old
 place: not its process, its screen, its splits or its agent, which the list of past sessions continues. Ten are kept
-for each workspace while the window lives, and only those the user closed. Orca's Ctrl+Shift+T is the new tab here
-(D5), so this is Ctrl+Shift+R; Ctrl+R stays with the shell.
+for each workspace while the window lives, and only those the user closed. The key is Orca's Ctrl+Shift+T (D5).
 
 ## Issues and pull requests in the window (#298)
 

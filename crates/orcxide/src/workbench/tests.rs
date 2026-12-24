@@ -15,7 +15,7 @@ use super::review;
 use super::write::Field;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
-use crate::config::FontConfig;
+use crate::config::{FontConfig, ShortcutPriority};
 use crate::github::item::Target;
 use crate::github::query::{Filter, State};
 
@@ -61,13 +61,13 @@ fn keys_open_split_switch_and_close(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-shift-d");
     cx.simulate_keystrokes("alt-shift-d");
     assert_eq!(shape(&view, cx), (vec![3], 0));
-    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t");
     assert_eq!(shape(&view, cx), (vec![3, 1], 1));
     cx.simulate_keystrokes("ctrl-pageup");
     assert_eq!(shape(&view, cx), (vec![3, 1], 0));
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     assert_eq!(shape(&view, cx), (vec![2, 1], 0));
-    cx.simulate_keystrokes("ctrl-pagedown ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-pagedown ctrl-w");
     assert_eq!(shape(&view, cx), (vec![2], 0));
 }
 
@@ -153,7 +153,7 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     {
         let (view, cx) = connected(&directory, first);
         cx.simulate_keystrokes("ctrl-shift-d");
-        cx.simulate_keystrokes("ctrl-shift-t");
+        cx.simulate_keystrokes("ctrl-t");
         cx.simulate_input("echo kept$((1+1))");
         cx.simulate_keystrokes("enter");
         wait_for(&view, "kept2", cx);
@@ -173,7 +173,7 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     cx.simulate_input("sleep 30");
     cx.simulate_keystrokes("enter");
     wait_until_busy(&view, cx);
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     let said = asked(&view, cx).expect("asked");
     assert!(said.ends_with("sleep"), "{said:?}");
     cx.simulate_keystrokes("escape");
@@ -409,7 +409,7 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
             workbench.show_workspace(Some(repository.clone()), window, cx);
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     cx.run_until_parked();
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -952,13 +952,13 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     );
     cx.simulate_keystrokes("ctrl-shift-o");
 
-    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.simulate_keystrokes("ctrl-k");
     cx.simulate_input("gamma");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(active_path(&view, cx), Some(root.join("beta")));
 
-    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_keystrokes("ctrl-p");
     cx.run_until_parked();
     cx.simulate_input("ndl");
     cx.run_until_parked();
@@ -968,7 +968,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     assert_eq!(opened, Some((root.join("beta/needle.txt"), 1, 1)));
 
     // Down once from the first tab listed is the second; escape leaves everything as it is.
-    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.simulate_keystrokes("ctrl-k");
     cx.simulate_keystrokes("down");
     let selected = |cx: &VisualTestContext| {
         cx.read_entity(&view, |workbench, _| workbench.palette_selection())
@@ -1260,7 +1260,7 @@ fn an_agent_that_is_typed_into_a_shell_is_recognised(cx: &mut TestAppContext) {
             workbench.status_directory = Some(root.join("status"));
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t");
     cx.simulate_input(&format!("sh {}", root.join("gemini").display()));
     cx.simulate_keystrokes("enter");
     let wait = |status: Option<Status>, title: bool, cx: &mut VisualTestContext| {
@@ -1359,12 +1359,12 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     wait_for(&view, "agent got: --dangerously-skip-permissions more", cx);
     // Closing its terminal asks, and names the agent.
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     assert_eq!(asked(&view, cx).as_deref(), Some("Stop Claude?"));
     cx.simulate_keystrokes("escape enter");
     wait_for(&view, "[exited with 3]", cx);
     // The user has moved on to another tab.
-    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t");
     cx.executor().advance_clock(Duration::from_secs(2));
     cx.run_until_parked();
     let agent = cx.read_entity(&view, |workbench, _| {
@@ -2258,11 +2258,11 @@ fn the_editor_takes_the_keys_of_vim(cx: &mut TestAppContext) {
 fn the_shortcuts_work_over_the_browser_view(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     // Closing the palette gives the focus back to the view under it, not to one of its fields.
-    cx.simulate_keystrokes("ctrl-shift-y ctrl-shift-k");
+    cx.simulate_keystrokes("ctrl-shift-b ctrl-k");
     cx.run_until_parked();
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.simulate_keystrokes("ctrl-k");
     cx.run_until_parked();
     assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
 }
@@ -2281,7 +2281,7 @@ fn the_shortcuts_work_over_a_panel(cx: &mut TestAppContext) {
         });
     });
     cx.run_until_parked();
-    cx.simulate_keystrokes("ctrl-shift-k");
+    cx.simulate_keystrokes("ctrl-k");
     cx.run_until_parked();
     assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
 }
@@ -2361,7 +2361,7 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
         assert!(said.contains(wanted), "no {wanted:?} in {said:?}");
     }
     // The shortcuts of the window wait.
-    cx.simulate_keystrokes("ctrl-shift-w ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-w ctrl-t");
     assert_eq!(shape(&view, cx), (vec![1], 0));
     cx.simulate_keystrokes("escape");
     kept(cx);
@@ -2403,7 +2403,7 @@ fn asked(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<String> {
 fn a_terminal_with_a_running_program_is_closed_only_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     // An idle shell goes at once, also a shell started in it.
-    cx.simulate_keystrokes("ctrl-shift-d ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-shift-d ctrl-w");
     assert_eq!(shape(&view, cx), (vec![1], 0));
     assert_eq!(asked(&view, cx), None);
 
@@ -2411,7 +2411,7 @@ fn a_terminal_with_a_running_program_is_closed_only_once_agreed(cx: &mut TestApp
     cx.simulate_input("sleep 30");
     cx.simulate_keystrokes("enter");
     wait_until_busy(&view, cx);
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     let said = asked(&view, cx).expect("asked");
     assert_eq!(
         said,
@@ -2421,9 +2421,9 @@ fn a_terminal_with_a_running_program_is_closed_only_once_agreed(cx: &mut TestApp
     assert_eq!(asked(&view, cx), None);
     assert_eq!(shape(&view, cx), (vec![2], 0));
     // Return keeps it too.
-    cx.simulate_keystrokes("ctrl-shift-w enter");
+    cx.simulate_keystrokes("ctrl-w enter");
     assert_eq!(shape(&view, cx), (vec![2], 0));
-    cx.simulate_keystrokes("ctrl-shift-w tab enter");
+    cx.simulate_keystrokes("ctrl-w tab enter");
     assert_eq!(shape(&view, cx), (vec![1], 0));
 }
 
@@ -2462,7 +2462,7 @@ fn the_window_stays_over_unsaved_changes_until_told_what_to_do(
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.show_tab(0, window, cx));
     });
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     assert!(asked(&view, cx).expect("asked").starts_with(question));
     cx.simulate_keystrokes("escape");
     assert_eq!(shape(&view, cx), (vec![1], 0));
@@ -2579,14 +2579,14 @@ fn files_are_open_in_tabs_and_closing_one_asks_about_its_changes(cx: &mut TestAp
     assert_eq!(read(&c), "theirs\n");
 
     // Without changes a tab goes at once, and its neighbor is shown.
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     assert_eq!(asked(&view, cx), None);
     assert_eq!(file_tabs(&view, cx), ["b+", "a*"]);
     assert_eq!(shape(&view, cx), (vec![1], 0));
 
     // With changes it asks, and Cancel keeps it.
     open(&b, false, cx);
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     let said = asked(&view, cx).expect("asked");
     assert!(
         said.contains("\u{201c}b\u{201d} has unsaved changes"),
@@ -2594,7 +2594,7 @@ fn files_are_open_in_tabs_and_closing_one_asks_about_its_changes(cx: &mut TestAp
     );
     cx.simulate_keystrokes("enter");
     assert_eq!(file_tabs(&view, cx), ["b*+", "a"]);
-    cx.simulate_keystrokes("ctrl-shift-w tab enter");
+    cx.simulate_keystrokes("ctrl-w tab enter");
     cx.run_until_parked();
     assert_eq!(file_tabs(&view, cx), ["a*"]);
     assert_eq!(read(&b), "one\ntwo\n");
@@ -2627,7 +2627,7 @@ fn files_are_open_in_tabs_and_closing_one_asks_about_its_changes(cx: &mut TestAp
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.show_tab(0, window, cx));
     });
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     assert!(asked(&view, cx).expect("asked").contains("unsaved changes"));
     cx.simulate_keystrokes("tab enter");
     cx.run_until_parked();
@@ -2647,7 +2647,7 @@ fn quick_open_opens_a_file_in_the_editor_at_the_line_asked_for(cx: &mut TestAppC
     cx.simulate_keystrokes("enter");
     wait_for(&view, "there", cx);
     cx.update(|_, cx| view.update(cx, |workbench, _| workbench.workspaces[0].path = None));
-    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_keystrokes("ctrl-p");
     cx.run_until_parked();
     cx.simulate_input("notes:3:2");
     cx.run_until_parked();
@@ -3118,7 +3118,7 @@ fn choose_of_tab(view: &Entity<Workbench>, index: usize, entry: usize, cx: &mut 
 #[gpui_kit::test]
 fn a_tab_is_moved_by_dragging_it(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t ctrl-t");
     call_tabs(&view, &["a", "b", "c"], cx);
     let (first, last) = (tab_middle(&view, 0, cx), tab_middle(&view, 2, cx));
     let held = gpui_kit::MouseButton::Left;
@@ -3157,12 +3157,12 @@ fn a_tab_is_renamed_and_an_empty_name_gives_the_title_back(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn the_other_tabs_are_closed_and_brought_back_where_they_were(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t ctrl-t ctrl-t");
     call_tabs(&view, &["a", "b", "c", "d"], cx);
     // Close, Close Others.
     choose_of_tab(&view, 3, 2, cx);
     assert_eq!(titles(&view, cx), ["d"]);
-    cx.simulate_keystrokes("ctrl-shift-r ctrl-shift-r ctrl-shift-r ctrl-shift-r");
+    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t ctrl-shift-t ctrl-shift-t");
     cx.run_until_parked();
     assert_eq!(titles(&view, cx), ["a", "b", "c", "d"]);
 }
@@ -3170,13 +3170,13 @@ fn the_other_tabs_are_closed_and_brought_back_where_they_were(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn a_tab_is_reopened_where_its_shell_was(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t");
     cx.simulate_input("cd /tmp && echo moved");
     cx.simulate_keystrokes("enter");
     wait_for(&view, "moved", cx);
-    cx.simulate_keystrokes("ctrl-shift-w");
+    cx.simulate_keystrokes("ctrl-w");
     assert_eq!(shape(&view, cx), (vec![1], 0));
-    cx.simulate_keystrokes("ctrl-shift-r");
+    cx.simulate_keystrokes("ctrl-shift-t");
     cx.run_until_parked();
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));
     cx.simulate_input("pwd");
@@ -3189,7 +3189,7 @@ fn the_row_of_tabs_scrolls_to_the_one_that_is_shown(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_resize(size(px(800.), px(600.)));
     for _ in 0..15 {
-        cx.simulate_keystrokes("ctrl-shift-t");
+        cx.simulate_keystrokes("ctrl-t");
     }
     cx.run_until_parked();
     let seen = |index: usize, cx: &mut VisualTestContext| {
@@ -3539,7 +3539,7 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
     press("show-terminal", cx);
     assert_eq!(shown(cx), (1, None));
 
-    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t");
     assert_eq!(shape(&view, cx).1, 2);
     // A shell has no conversation to show.
     cx.run_until_parked();
@@ -4352,7 +4352,7 @@ fn current_tab(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
 #[gpui_kit::test]
 fn keys_go_to_a_tab_by_its_number_and_back_to_the_one_before(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t ctrl-t");
     assert_eq!(current_tab(&view, cx), 2);
     cx.simulate_keystrokes("alt-1");
     assert_eq!(current_tab(&view, cx), 0);
@@ -4473,7 +4473,7 @@ fn a_shortcut_is_recorded_refused_disabled_and_reset_in_the_window(cx: &mut Test
 
     // A key of another action is refused, and it goes on listening.
     click(cx, "record-ShowSettings-0");
-    cx.simulate_keystrokes("ctrl-shift-t");
+    cx.simulate_keystrokes("ctrl-t");
     cx.run_until_parked();
     cx.read_entity(&view, |workbench, _| {
         let error = workbench.shortcut_error().expect("an error");
@@ -4518,4 +4518,34 @@ fn a_shortcut_is_recorded_refused_disabled_and_reset_in_the_window(cx: &mut Test
     cx.run_until_parked();
     assert!(cx.debug_bounds("shortcut-ShowSettings").is_none());
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_terminal_that_comes_first_gets_the_keys_of_the_window(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let chosen = std::collections::BTreeMap::new();
+    // What the components silence stays silenced, however often the shortcuts are bound.
+    let silenced = |cx: &gpui_kit::App| {
+        let keymap = cx.key_bindings();
+        let keymap = keymap.borrow();
+        keymap
+            .bindings()
+            .filter(|binding| binding.action().as_any().is::<gpui_kit::NoAction>())
+            .count()
+    };
+    let others = cx.update(|_, cx| silenced(cx));
+    assert!(others > 0);
+    cx.update(|_, cx| {
+        super::bind_keys_with(cx, &chosen, ShortcutPriority::TerminalFirst);
+    });
+    cx.simulate_keystrokes("ctrl-t ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx), (vec![1], 0), "they are the program's");
+    cx.update(|_, cx| {
+        super::bind_keys_with(cx, &chosen, ShortcutPriority::OrcxideFirst);
+    });
+    assert_eq!(cx.update(|_, cx| silenced(cx)), others);
+    cx.simulate_keystrokes("ctrl-t");
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
 }

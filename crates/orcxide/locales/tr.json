@@ -106,9 +106,6 @@
   "Create worktree “{}”": "“{}” worktree'sini oluştur",
   "Ctrl+,        settings": "Ctrl+,        ayarlar",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  ajan başlat veya yükle",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  depolar ve worktree'ler",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  çalışma alanına veya sekmeye geç",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  yeni terminal",
   "Deny": "Reddet",
   "Desktop notifications": "Masaüstü bildirimleri",
   "Do not run": "Çalıştırma",
@@ -750,5 +747,17 @@
   "Customize shortcuts visually or edit {} directly.": "Kısayolları buradan özelleştirin veya {} dosyasını doğrudan düzenleyin.",
   "Zoom In": "Yakınlaştır",
   "Zoom Out": "Uzaklaştır",
-  "Reset Size": "Boyutu sıfırla"
+  "Reset Size": "Boyutu sıfırla",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        depolar ve worktree'ler",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        çalışma alanına veya sekmeye geç",
+  "Ctrl+T        a new terminal": "Ctrl+T        yeni terminal",
+  "Terminal shortcuts": "Terminal kısayolları",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "orcxide ve terminal aynı kısayolu kullandığında hangisinin işleyeceğini seçin.",
+  "Runs from terminal panes.": "Terminal bölmelerinden çalışır.",
+  "Terminal active": "Terminal etkin",
+  "Still runs while a terminal has keyboard focus.": "Bir terminal klavye odağındayken de çalışmaya devam eder.",
+  "orcxide first": "Önce orcxide",
+  "Also runs while a terminal or TUI has keyboard focus.": "Bir terminal veya TUI klavye odağındayken de çalışır.",
+  "Terminal first": "Önce terminal",
+  "Disabled while a terminal or TUI has keyboard focus.": "Bir terminal veya TUI klavye odağındayken devre dışıdır."
 }

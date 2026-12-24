@@ -289,7 +289,8 @@ fn main() -> ExitCode {
             look_as(config.plugin_theme.as_deref(), cx);
             set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);
-            workbench::bind_keys_with(cx, &config.keybindings);
+            workbench::bind_fixed_keys(cx);
+            workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();

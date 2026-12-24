@@ -50,12 +50,14 @@ Files dropped onto a terminal, from a file manager or from the tree of the windo
 among them are pasted, so that an agent attaches them. Pasting a picture saves it in the temporary directory and pastes
 its path. A folder dropped on the sidebar becomes a project.
 
-Tabs and panes:
+Tabs and panes. The keys are Orca's on Linux; a shortcut wins over the terminal unless Settings, Shortcuts says
+terminal first (then only those for moving between panes and tabs, the workspace board, chat, copy and paste stay):
 
 | | |
 | --- | --- |
-| Ctrl+Shift+T | new tab, in the directory of the current pane |
-| Ctrl+Shift+W | close the pane (the tab with its last pane) |
+| Ctrl+T | new tab, in the directory of the current pane |
+| Ctrl+W | close the pane (the tab with its last pane) |
+| Ctrl+Shift+T | reopen the closed tab |
 | Ctrl+Shift+] / [ | next or previous tab |
 | Ctrl+Alt+] / [ | next or previous tab of the same kind: terminal or file |
 | Ctrl+PageDown / PageUp | next or previous terminal tab |
@@ -70,7 +72,7 @@ Tabs and panes:
 
 ## Repositories and worktrees
 
-The sidebar (Ctrl+Shift+B) lists the repositories you added with their worktrees. Each checkout has its own tabs and
+The sidebar (Ctrl+B) lists the repositories you added with their worktrees. Each checkout has its own tabs and
 splits. **+** beside a repository makes a worktree under `~/orcxide/workspaces/<repository>/`, on a new branch from the
 default branch of `origin` (type `name: docs src` to check out only those directories); an agent can be chosen to start in it, with a first prompt and one of its models; **×** removes one, with its branch when that is merged; **−** takes a
 repository off the list once its terminals are closed. A folder without git can be added too: it is one workspace,
@@ -372,7 +374,8 @@ ShowActivity, ShowAutomations, ShowBrowser, ShowSkills, OpenExternally, NewTab, 
 PreviousTabSameType, NextTab, PreviousTab, PreviousRecentTab, NextTerminalTab, PreviousTerminalTab, SelectTab, Save,
 ExplorerCopyPath, ExplorerCopyRelativePath, ExplorerDelete, CopyTerminalSelection, PasteIntoTerminal, SearchTerminal,
 NextPane, PreviousPane, ZoomPane, ClosePane, SplitRight, SplitDown and ToggleChat. SelectWorkspace and SelectTab are
-written with the first digit and take the nine.
+written with the first digit and take the nine. `shortcut_priority = "terminal-first"` leaves the other keys to the
+program of a terminal.
 
 ## Checkpoints
 
@@ -419,7 +422,7 @@ preview; Blame shows who wrote each line.
 
 Each file has a tab beside those of the terminals, with • while it has changes that are not saved. A click in the tree
 opens a preview, whose tab (in italics) the next preview takes over; typing into it or a double click keeps it. Closing
-a tab (×, Ctrl+Shift+W, or its menu: Close, Close Others, Close All) asks first when there are unsaved changes, and so
+a tab (×, Ctrl+W, or its menu: Close, Close Others, Close All) asks first when there are unsaved changes, and so
 does closing the window, one file after the other. A formatter runs on each save when one is set for the extension:
 
 ```toml
@@ -435,8 +438,8 @@ external_editor = ["code"]
 
 ## Jump and open
 
-Ctrl+Shift+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
-Ctrl+Shift+P finds a file of the workspace and opens it in the editor of the window; `name:line` or
+Ctrl+K lists the workspaces (the last used first) and the tabs, and can make a worktree from what you typed.
+Ctrl+P finds a file of the workspace and opens it in the editor of the window; `name:line` or
 `name:line:column` puts the cursor there. "Open in $EDITOR" over a file opens it in a terminal tab instead.
 
 ## Managed configuration

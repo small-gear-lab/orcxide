@@ -106,9 +106,6 @@
   "Create worktree “{}”": "worktree “{}” 만들기",
   "Ctrl+,        settings": "Ctrl+,        설정",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  에이전트 시작 또는 설치",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  저장소와 worktree",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  워크스페이스나 탭으로 이동",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  새 터미널",
   "Deny": "거부",
   "Desktop notifications": "데스크톱 알림",
   "Do not run": "실행 안 함",
@@ -750,5 +747,17 @@
   "Customize shortcuts visually or edit {} directly.": "여기에서 단축키를 바꾸거나 {}을(를) 직접 편집하세요.",
   "Zoom In": "확대",
   "Zoom Out": "축소",
-  "Reset Size": "크기 재설정"
+  "Reset Size": "크기 재설정",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        저장소와 worktree",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        워크스페이스나 탭으로 이동",
+  "Ctrl+T        a new terminal": "Ctrl+T        새 터미널",
+  "Terminal shortcuts": "터미널 단축키",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "orcxide와 터미널이 같은 단축키를 사용할 때 어느 쪽에서 처리할지 선택하세요.",
+  "Runs from terminal panes.": "터미널 창에서 실행됩니다.",
+  "Terminal active": "터미널 활성",
+  "Still runs while a terminal has keyboard focus.": "터미널에 키보드 포커스가 있는 동안에도 계속 실행됩니다.",
+  "orcxide first": "orcxide 먼저",
+  "Also runs while a terminal or TUI has keyboard focus.": "터미널이나 TUI에 키보드 포커스가 있는 동안에도 실행됩니다.",
+  "Terminal first": "터미널 우선",
+  "Disabled while a terminal or TUI has keyboard focus.": "터미널 또는 TUI에 키보드 포커스가 있는 동안에는 비활성화됩니다."
 }

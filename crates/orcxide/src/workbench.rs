@@ -1,8 +1,10 @@
 //! The window: terminals in tabs, each tab split into panes.
 
+#[cfg(test)]
+use crate::config::ShortcutPriority;
 use crate::i18n::{tr, trf};
 pub use settings::{SettingsFiles, set_theme};
-pub use shortcuts::{Keys, bind_keys_with, check_keys};
+pub use shortcuts::{Keys, bind_fixed_keys, bind_keys_with, check_keys};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -128,7 +130,8 @@ use keys::{
 /// Bind the usual shortcuts.
 #[cfg(test)]
 pub fn bind_keys(cx: &mut App) {
-    bind_keys_with(cx, &BTreeMap::new());
+    bind_fixed_keys(cx);
+    bind_keys_with(cx, &BTreeMap::new(), ShortcutPriority::default());
 }
 
 struct Tab {

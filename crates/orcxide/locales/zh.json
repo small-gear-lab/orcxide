@@ -106,9 +106,6 @@
   "Create worktree “{}”": "创建 worktree“{}”",
   "Ctrl+,        settings": "Ctrl+,        设置",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  启动或安装智能体",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  仓库和 worktree",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  跳转到工作区或标签页",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  新建终端",
   "Deny": "拒绝",
   "Desktop notifications": "桌面通知",
   "Do not run": "不运行",
@@ -750,5 +747,17 @@
   "Customize shortcuts visually or edit {} directly.": "在此自定义快捷键，或直接编辑 {}。",
   "Zoom In": "放大",
   "Zoom Out": "缩小",
-  "Reset Size": "重置大小"
+  "Reset Size": "重置大小",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        仓库和 worktree",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        跳转到工作区或标签页",
+  "Ctrl+T        a new terminal": "Ctrl+T        新建终端",
+  "Terminal shortcuts": "终端快捷键",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "当 orcxide 和终端使用同一快捷键时，选择由谁处理。",
+  "Runs from terminal panes.": "从终端窗口运行",
+  "Terminal active": "终端活跃",
+  "Still runs while a terminal has keyboard focus.": "当终端具有键盘焦点时仍然运行",
+  "orcxide first": "orcxide 优先",
+  "Also runs while a terminal or TUI has keyboard focus.": "也在终端或 TUI 具有键盘焦点时运行",
+  "Terminal first": "终端优先",
+  "Disabled while a terminal or TUI has keyboard focus.": "当终端或 TUI 具有键盘焦点时禁用"
 }

@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
 use super::{CONTEXT, file_view};
+use crate::config::ShortcutPriority;
 use crate::i18n::trf;
 use crate::terminal_view;
 
@@ -125,6 +126,13 @@ const YIELDING: &[&str] = &[
     "NextTerminalTab",
     "PreviousTerminalTab",
     "SelectTab",
+    "OpenFile",
+    "JumpTo",
+    "ToggleSidebar",
+    "ShowBrowser",
+    "NewTab",
+    "ReopenClosedTab",
+    "ClosePane",
 ];
 
 /// The strokes of `key`, each as a text that is the same for the same keys; for a row of digits, all nine of them.
@@ -196,15 +204,15 @@ mod shortcut_names {
 
 shortcuts! {
     "Global" {
-        OpenFile, "Go to File", CONTEXT, ["ctrl-shift-p"];
+        OpenFile, "Go to File", CONTEXT, ["ctrl-p"];
         ShowSettings, "Open Settings", CONTEXT, ["ctrl-,"];
-        JumpTo, "Search everything", CONTEXT, ["ctrl-shift-k"];
+        JumpTo, "Search everything", CONTEXT, ["ctrl-k"];
         PreviousWorkspace, "Previous worktree", CONTEXT, ["ctrl-shift-up"];
         NextWorkspace, "Next worktree", CONTEXT, ["ctrl-shift-down"];
         SelectWorkspace, "Select Workspace 1–9", CONTEXT, ["ctrl-1"];
         HistoryBack, "Worktree history back", CONTEXT, ["ctrl-alt--", "ctrl-alt-left"];
         HistoryForward, "Worktree history forward", CONTEXT, ["ctrl-alt-=", "ctrl-alt-right"];
-        ToggleSidebar, "Toggle Sidebar", CONTEXT, ["ctrl-shift-b"];
+        ToggleSidebar, "Toggle Sidebar", CONTEXT, ["ctrl-b"];
         ToggleBoard, "Toggle Workspace Board", CONTEXT, ["ctrl-shift-o"];
         ShowTasks, "Open Tasks", CONTEXT, ["ctrl-shift-u"];
         ShowFiles, "Show Explorer", CONTEXT, ["ctrl-shift-e"];
@@ -214,13 +222,13 @@ shortcuts! {
         ResumeSession, "Resume a session", CONTEXT, ["ctrl-shift-h"];
         ShowActivity, "Show activity", CONTEXT, ["ctrl-shift-j"];
         ShowAutomations, "Open Automations", CONTEXT, ["ctrl-shift-n"];
-        ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-y"];
+        ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-b"];
         ShowSkills, "Open Skills", CONTEXT, ["ctrl-shift-l"];
         OpenExternally, "Open in external editor", CONTEXT, ["ctrl-shift-x"];
     }
     "Tabs" {
-        NewTab, "New terminal tab", CONTEXT, ["ctrl-shift-t"];
-        ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-r"];
+        NewTab, "New terminal tab", CONTEXT, ["ctrl-t"];
+        ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-t"];
     }
     "Tab Navigation" {
         NextTabSameType, "Next tab (same type)", CONTEXT, ["ctrl-alt-]"];
@@ -249,7 +257,7 @@ shortcuts! {
         NextPane, "Focus next pane", CONTEXT, ["ctrl-]"];
         PreviousPane, "Focus previous pane", CONTEXT, ["ctrl-["];
         ZoomPane, "Expand / collapse pane", CONTEXT, ["ctrl-shift-enter"];
-        ClosePane, "Close active pane", CONTEXT, ["ctrl-shift-w"];
+        ClosePane, "Close active pane", CONTEXT, ["ctrl-w"];
         SplitRight, "Split terminal right", CONTEXT, ["ctrl-shift-d"];
         SplitDown, "Split terminal down", CONTEXT, ["alt-shift-d"];
         // The size of the text of one terminal.
@@ -477,15 +485,69 @@ pub(super) fn hint(action: &dyn Action, cx: &App) -> String {
     })
 }
 
+/// The actions of the window that a terminal does not take from them when it comes first: Orca's.
+const IN_TERMINAL: [&str; 9] = [
+    "NextPane",
+    "PreviousPane",
+    "ZoomPane",
+    "PreviousRecentTab",
+    "NextTerminalTab",
+    "PreviousTerminalTab",
+    "ToggleBoard",
+    "ToggleChat",
+    // What a terminal does itself; its search is for the program first.
+    "CopyTerminalSelection",
+];
+
+fn runs_in_terminal(name: &str) -> bool {
+    name == "PasteIntoTerminal" || IN_TERMINAL.contains(&name)
+}
+
+/// What is said of an action about the keys of a terminal: a short word and what it means. Nothing is said of one
+/// that works elsewhere only.
+pub(super) fn terminal_status(
+    name: &str,
+    terminal_first: bool,
+) -> Option<(&'static str, &'static str)> {
+    let context = shortcut(name)?.context;
+    let own = context == terminal_view::CONTEXT
+        || ["NextPane", "PreviousPane", "ZoomPane"].contains(&name);
+    if context != CONTEXT && context != terminal_view::CONTEXT {
+        return None;
+    }
+    Some(match (runs_in_terminal(name), own, terminal_first) {
+        (true, true, _) => ("Terminal", "Runs from terminal panes."),
+        (true, false, _) => (
+            "Terminal active",
+            "Still runs while a terminal has keyboard focus.",
+        ),
+        (false, _, false) => (
+            "orcxide first",
+            "Also runs while a terminal or TUI has keyboard focus.",
+        ),
+        (false, _, true) => (
+            "Terminal first",
+            "Disabled while a terminal or TUI has keyboard focus.",
+        ),
+    })
+}
+
 /// Bind the shortcuts of the window, in place of those that were bound before. `chosen` has been checked with
 /// [`check_keys`].
-pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>) {
+pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>, priority: ShortcutPriority) {
     let ours = bound_here();
+    let terminal = KeyBindingContextPredicate::parse(terminal_view::CONTEXT).ok();
     let kept: Vec<KeyBinding> = cx
         .key_bindings()
         .borrow()
         .bindings()
-        .filter(|binding| !ours.contains(&binding.action().as_any().type_id()))
+        .filter(|binding| {
+            let action = binding.action().as_any().type_id();
+            // A key that nothing takes in a terminal is ours too; elsewhere it is a component's.
+            let silenced = action == TypeId::of::<NoAction>()
+                && binding.predicate().as_deref() == terminal.as_ref();
+            !ours.contains(&action) && !silenced
+        })
         .cloned()
         .collect();
     cx.clear_key_bindings();
@@ -512,7 +574,30 @@ pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>) {
         switching::CONTEXT,
         cx,
     ));
+    if priority == ShortcutPriority::TerminalFirst {
+        // Deeper than the window: the key is not an action there, so the program of the terminal gets it.
+        for &(name, key) in &keys {
+            let of_window = shortcut(name).is_some_and(|shortcut| {
+                shortcut.context == CONTEXT || shortcut.context == terminal_view::CONTEXT
+            });
+            if of_window && !runs_in_terminal(name) {
+                for binding in bindings(name, key, cx) {
+                    let strokes: Vec<String> = binding
+                        .keystrokes()
+                        .iter()
+                        .map(|stroke| stroke.inner().unparse(OperatingSystem::Linux))
+                        .collect();
+                    let none = Box::new(NoAction);
+                    bound.extend(load(&strokes.join(" "), none, terminal_view::CONTEXT, cx));
+                }
+            }
+        }
+    }
     cx.bind_keys(bound);
+}
+
+/// The keys of lists and questions, which cannot be changed. Bound once.
+pub fn bind_fixed_keys(cx: &mut App) {
     super::browser::bind_keys(cx);
     super::confirm::bind_keys(cx);
     operations::bind_keys(cx);
@@ -542,7 +627,7 @@ mod tests {
         assert!(keys.contains(&("NewTab", "ctrl-alt-t")));
         assert!(!keys.iter().any(|&(name, _)| name == "ShowTasks"));
         for bad in [
-            ("NewTab", "ctrl-shift-w"),
+            ("NewTab", "ctrl-shift-d"),
             ("NewTab", "a"),
             ("NewTab", "ctrl-nothing-at-all-x"),
             ("Fly", "ctrl-alt-f"),
@@ -550,7 +635,7 @@ mod tests {
             assert!(check_keys(&chosen(&[bad])).is_err(), "{bad:?}");
         }
         // The key of an action that is removed is free for another.
-        let freed = chosen(&[("ClosePane", ""), ("NewTab", "ctrl-shift-w")]);
+        let freed = chosen(&[("SplitRight", ""), ("NewTab", "ctrl-shift-d")]);
         assert_eq!(check_keys(&freed), Ok(()));
     }
 
@@ -601,6 +686,6 @@ mod tests {
         // A key of the list of files does not meet one of the terminal, but one of the window meets both.
         let apart = chosen(&[("ExplorerCopyPath", "ctrl-shift-c")]);
         assert_eq!(check_keys(&apart), Ok(()));
-        assert!(check_keys(&chosen(&[("ExplorerCopyPath", "ctrl-shift-t")])).is_err());
+        assert!(check_keys(&chosen(&[("ExplorerCopyPath", "ctrl-shift-d")])).is_err());
     }
 }

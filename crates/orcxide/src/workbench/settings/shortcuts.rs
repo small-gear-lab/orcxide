@@ -20,7 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{SettingsFiles, managed};
-use crate::config::Config;
+use crate::config::{Config, ShortcutPriority};
 use crate::i18n::{tr, trf};
 use crate::workbench::shortcuts::{
     self, DIGITS, Keys, Refused, SHORTCUTS, Shortcut, caps, formatted,
@@ -45,6 +45,27 @@ fn key_caps(name: &str, key: &str, cx: &App) -> Div {
                 .text_center()
                 .child(cap)
         }))
+}
+
+/// A word of a row, in a frame.
+fn badge(text: &'static str, cx: &App) -> Div {
+    div()
+        .px_1()
+        .rounded_md()
+        .border_1()
+        .border_color(cx.theme().border)
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(tr(text))
+}
+
+/// What is said about an action and the keys of a terminal, with what it means on hover.
+fn terminal_badge(name: &str, status: (&'static str, &'static str), cx: &App) -> Stateful<Div> {
+    let (word, meaning) = status;
+    div()
+        .id(SharedString::from(format!("terminal-{name}")))
+        .tooltip(move |window, cx| Tooltip::new(tr(meaning)).build(window, cx))
+        .child(badge(word, cx))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -471,6 +492,7 @@ impl Workbench {
         shortcut: &'static Shortcut,
         chosen: &BTreeMap<String, Keys>,
         fixed: bool,
+        terminal_first: bool,
         cx: &Context<Self>,
     ) -> Div {
         let name = shortcut.name;
@@ -484,16 +506,6 @@ impl Workbench {
             .as_ref()
             .filter(|recording| recording.name == name)
             .map(|recording| recording.at);
-        let badge = |text: &'static str| {
-            div()
-                .px_1()
-                .rounded_md()
-                .border_1()
-                .border_color(cx.theme().border)
-                .text_xs()
-                .text_color(muted)
-                .child(tr(text))
-        };
         let buttons = if fixed {
             Vec::new()
         } else {
@@ -519,8 +531,13 @@ impl Workbench {
                             .when(disabled, |title| title.text_color(muted))
                             .child(tr(shortcut.title)),
                     )
-                    .children(modified.then(|| badge("Modified")))
-                    .children(disabled.then(|| badge("Disabled"))),
+                    .children(modified.then(|| badge("Modified", cx)))
+                    .children(disabled.then(|| badge("Disabled", cx)))
+                    .children(
+                        shortcuts::terminal_status(name, terminal_first)
+                            .filter(|_| !keys.is_empty())
+                            .map(|status| terminal_badge(name, status, cx)),
+                    ),
             )
             .children(buttons)
             .children(first);
@@ -573,12 +590,44 @@ impl Workbench {
             }))
     }
 
+    /// The filters, each with how many of the actions that were found it takes.
+    fn filter_tabs(
+        &self,
+        found: &[&'static Shortcut],
+        chosen: &BTreeMap<String, Keys>,
+        cx: &Context<Self>,
+    ) -> Vec<Stateful<Div>> {
+        let filter = self.settings.shortcuts.filter;
+        Filter::ALL
+            .into_iter()
+            .map(move |tab| {
+                let count = found.iter().filter(|s| tab.takes(s.name, chosen)).count();
+                div()
+                    .id(tab.name())
+                    .debug_selector(move || format!("shortcuts-{}", tab.name()))
+                    .px_2()
+                    .py_0p5()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .when(tab == filter, |tab| {
+                        tab.bg(cx.theme().secondary).font_weight(FontWeight::MEDIUM)
+                    })
+                    .child(format!("{} {count}", tr(tab.name())))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings.shortcuts.filter = tab;
+                        cx.notify();
+                    }))
+            })
+            .collect()
+    }
+
     /// The part of the settings with the shortcuts: of them, those that match what is sought.
     pub(super) fn shortcut_list(
         &self,
         files: &SettingsFiles,
         config: &Config,
         sought: &str,
+        priority: Option<Stateful<Div>>,
         cx: &Context<Self>,
     ) -> Option<Div> {
         let chosen = &config.keybindings;
@@ -597,35 +646,19 @@ impl Workbench {
                     })
             })
             .collect();
-        if found.is_empty() && !sought.is_empty() {
+        if found.is_empty() && priority.is_none() && !sought.is_empty() {
             return None;
         }
         let muted = cx.theme().muted_foreground;
-        let tabs = Filter::ALL.into_iter().map(|tab| {
-            let count = found.iter().filter(|s| tab.takes(s.name, chosen)).count();
-            div()
-                .id(tab.name())
-                .debug_selector(move || format!("shortcuts-{}", tab.name()))
-                .px_2()
-                .py_0p5()
-                .rounded_md()
-                .cursor_pointer()
-                .when(tab == filter, |tab| {
-                    tab.bg(cx.theme().secondary).font_weight(FontWeight::MEDIUM)
-                })
-                .child(format!("{} {count}", tr(tab.name())))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.settings.shortcuts.filter = tab;
-                    cx.notify();
-                }))
-        });
+        let tabs = self.filter_tabs(&found, chosen, cx);
         let mut groups: Vec<(&'static str, Vec<Div>)> = Vec::new();
         for shortcut in found
             .iter()
             .filter(|shortcut| filter.takes(shortcut.name, chosen))
         {
             let fixed = managed(&files.managed, &format!("keybindings.{}", shortcut.name));
-            let row = self.shortcut_row(shortcut, chosen, fixed, cx);
+            let first = config.shortcut_priority == ShortcutPriority::TerminalFirst;
+            let row = self.shortcut_row(shortcut, chosen, fixed, first, cx);
             match groups.last_mut() {
                 Some((group, rows)) if *group == shortcut.group => rows.push(row),
                 _ => groups.push((shortcut.group, vec![row])),
@@ -675,6 +708,13 @@ impl Workbench {
                             &[&file],
                         ))),
                 )
+                .children(priority.map(|row| {
+                    div()
+                        .rounded_xl()
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .child(row)
+                }))
                 .child(div().flex().flex_wrap().gap_1().children(tabs))
                 .children(empty)
                 .children(groups),
@@ -701,16 +741,16 @@ mod tests {
         );
         assert_eq!(
             recorded(&none, "NewTab", 1, "ctrl-alt-t"),
-            Ok(Some(keys(&["ctrl-shift-t", "ctrl-alt-t"])))
+            Ok(Some(keys(&["ctrl-t", "ctrl-alt-t"])))
         );
         // Its usual key is nothing to write down.
-        assert_eq!(recorded(&none, "NewTab", 0, "ctrl-shift-t"), Ok(None));
+        assert_eq!(recorded(&none, "NewTab", 0, "ctrl-t"), Ok(None));
         assert_eq!(
             recorded(&none, "SelectTab", 0, "ctrl-alt-7"),
             Ok(Some(keys(&["ctrl-alt-1"])))
         );
         for (name, stroke, said) in [
-            ("NewTab", "ctrl-shift-w", "Close active pane"),
+            ("NewTab", "ctrl-shift-d", "Split terminal right"),
             ("NewTab", "ctrl-4", "Select Workspace"),
             ("NewTab", "t", "modifier"),
             ("SelectTab", "alt-t", "number key"),

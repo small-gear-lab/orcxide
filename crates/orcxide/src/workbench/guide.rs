@@ -19,10 +19,10 @@ const PROGRAMS: [(&str, &str); 4] = [
 ];
 
 const KEYS: [&str; 5] = [
-    "Ctrl+Shift+T  a new terminal",
+    "Ctrl+T        a new terminal",
     "Ctrl+Shift+A  start or install an agent",
-    "Ctrl+Shift+B  the repositories and worktrees",
-    "Ctrl+Shift+K  jump to a workspace or tab",
+    "Ctrl+B        the repositories and worktrees",
+    "Ctrl+K        jump to a workspace or tab",
     "Ctrl+,        settings",
 ];
 

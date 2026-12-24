@@ -106,9 +106,6 @@
   "Create worktree “{}”": "建立 worktree「{}」",
   "Ctrl+,        settings": "Ctrl+,        設定",
   "Ctrl+Shift+A  start or install an agent": "Ctrl+Shift+A  啟動或安裝代理程式",
-  "Ctrl+Shift+B  the repositories and worktrees": "Ctrl+Shift+B  儲存庫與 worktree",
-  "Ctrl+Shift+K  jump to a workspace or tab": "Ctrl+Shift+K  跳至工作區或分頁",
-  "Ctrl+Shift+T  a new terminal": "Ctrl+Shift+T  新增終端機",
   "Deny": "拒絕",
   "Desktop notifications": "桌面通知",
   "Do not run": "不執行",
@@ -750,5 +747,17 @@
   "Customize shortcuts visually or edit {} directly.": "在此自訂快速鍵，或直接編輯 {}。",
   "Zoom In": "放大",
   "Zoom Out": "縮小",
-  "Reset Size": "重設大小"
+  "Reset Size": "重設大小",
+  "Ctrl+B        the repositories and worktrees": "Ctrl+B        儲存庫與 worktree",
+  "Ctrl+K        jump to a workspace or tab": "Ctrl+K        跳至工作區或分頁",
+  "Ctrl+T        a new terminal": "Ctrl+T        新增終端機",
+  "Terminal shortcuts": "終端機快速鍵",
+  "Choose who handles a shortcut when both orcxide and the terminal use it.": "當 orcxide 與終端機使用相同快速鍵時，選擇由誰處理。",
+  "Runs from terminal panes.": "從終端機窗格執行。",
+  "Terminal active": "終端機作用中",
+  "Still runs while a terminal has keyboard focus.": "當終端機具有鍵盤焦點時仍然執行。",
+  "orcxide first": "orcxide 優先",
+  "Also runs while a terminal or TUI has keyboard focus.": "也在終端機或 TUI 具有鍵盤焦點時執行。",
+  "Terminal first": "終端機優先",
+  "Disabled while a terminal or TUI has keyboard focus.": "當終端機或 TUI 具有鍵盤焦點時停用。"
 }

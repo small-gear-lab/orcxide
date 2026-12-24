@@ -17,7 +17,7 @@ mod colors;
 mod terminal;
 
 use super::{Overlay, Workbench};
-use crate::config::{Config, CursorStyle, ThemeChoice};
+use crate::config::{Config, CursorStyle, ShortcutPriority, ThemeChoice};
 
 /// How a setting is shown and changed.
 enum Control {
@@ -196,6 +196,18 @@ const SETTINGS: &[Setting] = &[
         title: "Scrollback rows",
         said: "Retained desktop terminal rows for new and open panes.",
         control: Control::Rows,
+    },
+    Setting {
+        key: "shortcut_priority",
+        section: Section::Shortcuts,
+        title: "Terminal shortcuts",
+        said: "Choose who handles a shortcut when both orcxide and the terminal use it.",
+        control: Control::Choice(&["orcxide-first", "terminal-first"], |c| {
+            match c.shortcut_priority {
+                ShortcutPriority::OrcxideFirst => "orcxide-first",
+                ShortcutPriority::TerminalFirst => "terminal-first",
+            }
+        }),
     },
     Setting {
         key: "notifications.enabled",
@@ -538,7 +550,7 @@ impl Workbench {
             Ok(config) => {
                 self.set_terminal(config.font.clone(), config.terminal.clone(), cx);
                 set_language(config.language);
-                crate::workbench::bind_keys_with(cx, &config.keybindings);
+                crate::workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
                 self.set_vim(config.vim, window, cx);
@@ -726,6 +738,23 @@ impl Workbench {
             })
     }
 
+    /// The one setting of the shortcuts that is a row like the others, when the search asks for it.
+    fn priority_row(
+        &self,
+        files: &SettingsFiles,
+        config: &Config,
+        sought: &str,
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        SETTINGS
+            .iter()
+            .find(|s| s.section == Section::Shortcuts && s.matches(sought))
+            .map(|setting| {
+                let fixed = managed(&files.managed, setting.key);
+                self.setting_row(setting, config, fixed, cx)
+            })
+    }
+
     pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(files) = &self.settings.files else {
             return div().into_any_element();
@@ -738,7 +767,8 @@ impl Workbench {
                 return None;
             }
             if section == Section::Shortcuts {
-                return self.shortcut_list(files, &config, &sought, cx);
+                let priority = self.priority_row(files, &config, &sought, cx);
+                return self.shortcut_list(files, &config, &sought, priority, cx);
             }
             let values = if section == Section::Values {
                 self.value_rows(files, &sought, cx)
