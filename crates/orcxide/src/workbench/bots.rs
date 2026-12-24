@@ -98,6 +98,15 @@ impl Workbench {
     /// Read the bots again: the command line may have changed them.
     pub(super) fn read_bots(&mut self) {
         self.bots.list = self.bots.shown().map_or_default(Bots::list);
+        self.bots.folded = self.bots.shown().is_some_and(Bots::folded);
+    }
+
+    /// Fold or open the section, for the next start too.
+    fn fold_bots(&mut self, folded: bool) {
+        self.bots.folded = folded;
+        if let Some(Err(error)) = self.bots.shown().map(|store| store.set_folded(folded)) {
+            self.sidebar.report(said(&error));
+        }
     }
 
     /// The agents that a bot can run on: those of the catalog.
@@ -203,7 +212,7 @@ impl Workbench {
         match made {
             Some(Ok(bot)) => {
                 self.close_field(window, cx);
-                self.bots.folded = false;
+                self.fold_bots(false);
                 self.read_bots();
                 self.enter_workspace(Some(bot.home.clone()));
                 self.start_bot_chat(&bot, Some(&bot_kickoff()), window, cx);
@@ -532,7 +541,7 @@ impl Workbench {
                         .size_3p5(),
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.bots.folded = !this.bots.folded;
+                        this.fold_bots(!this.bots.folded);
                         cx.notify();
                     })),
             )

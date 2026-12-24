@@ -393,6 +393,36 @@ impl Bots {
         }
     }
 
+    /// Beside the folder of the homes: it is there while the section of the bots is folded.
+    fn fold_mark(&self) -> PathBuf {
+        self.root.with_extension("folded")
+    }
+
+    /// Whether the section of the bots was left folded.
+    #[must_use]
+    pub fn folded(&self) -> bool {
+        self.fold_mark().is_file()
+    }
+
+    /// Keep the section folded or open for the next start.
+    ///
+    /// # Errors
+    ///
+    /// When that cannot be written.
+    pub fn set_folded(&self, folded: bool) -> Result<(), BotError> {
+        let file = self.fold_mark();
+        let kept = if folded {
+            let parent = file.parent().unwrap_or(&self.root);
+            fs::create_dir_all(parent).and_then(|()| fs::write(&file, ""))
+        } else {
+            match fs::remove_file(&file) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            }
+        };
+        kept.map_err(failed(&file))
+    }
+
     /// The bot whose home folder is `folder`.
     ///
     /// # Errors
@@ -618,6 +648,19 @@ fn write_guides(home: &Path, name: &str) -> Result<(), BotError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fold_of_the_section_is_kept() {
+        let root = std::env::temp_dir().join(format!("orcxide-folded-{}", std::process::id()));
+        let bots = Bots::new(root.clone());
+        assert!(!bots.folded());
+        bots.set_folded(false).expect("open already");
+        bots.set_folded(true).expect("folded");
+        assert!(Bots::new(root.clone()).folded());
+        assert!(!root.exists(), "folding makes no homes");
+        bots.set_folded(false).expect("opened");
+        assert!(!bots.folded());
+    }
 
     #[test]
     fn a_purpose_starts_the_soul() {

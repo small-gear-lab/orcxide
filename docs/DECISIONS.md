@@ -663,9 +663,11 @@ home and starts a chat only when it has none. A new bot is made with a name, an 
 its first chat starts Orca's first run: it greets, asks, and writes `SOUL.md` from the answer. Orca sends the rules of
 the first run with every turn until the first answer; orcxide gives them once, in the first prompt.
 
-Missing from Orca's section: dragging its height, keeping it folded over a restart, pictures, search, and reaching
+Missing from Orca's section: dragging its height, pictures, search, and reaching
 bots with the keys of the previous and next workspace. Its dialog also takes a purpose, permissions, a picture and a
 project.
+
+Whether the section is folded is kept as a file beside the homes of the bots, so it lasts over a restart.
 
 ## Bots: the menu of a row (#167)
 
