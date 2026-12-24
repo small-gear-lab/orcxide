@@ -2156,5 +2156,9 @@
   "No pages match your search": "沒有符合搜尋條件的頁面",
   "Clear history from": "清除以下時段的記錄",
   "Last hour": "過去一小時",
-  "Show Browser History": "顯示瀏覽器歷史記錄"
+  "Show Browser History": "顯示瀏覽器歷史記錄",
+  "Downloading from {}{}": "從 {}{} 下載",
+  "Downloaded": "已下載",
+  "Download failed": "下載失敗",
+  "{}: no name is free": "{}：沒有可用的名稱"
 }

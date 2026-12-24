@@ -19,6 +19,7 @@ use crate::i18n::{tr, trf};
 
 pub mod address;
 pub mod dialogs;
+pub mod downloads;
 pub mod history;
 pub mod zoom;
 

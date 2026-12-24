@@ -2156,5 +2156,9 @@
   "No pages match your search": "검색어와 일치하는 페이지가 없습니다",
   "Clear history from": "삭제할 기간",
   "Last hour": "지난 1시간",
-  "Show Browser History": "브라우저 기록 보기"
+  "Show Browser History": "브라우저 기록 보기",
+  "Downloading from {}{}": "{}{}에서 다운로드 중",
+  "Downloaded": "다운로드 완료",
+  "Download failed": "다운로드 실패",
+  "{}: no name is free": "{}: 사용할 수 있는 이름이 없습니다"
 }

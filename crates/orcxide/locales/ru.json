@@ -2156,5 +2156,9 @@
   "No pages match your search": "Страницы по вашему запросу не найдены",
   "Clear history from": "Очистить историю за",
   "Last hour": "Последний час",
-  "Show Browser History": "Показать историю браузера"
+  "Show Browser History": "Показать историю браузера",
+  "Downloading from {}{}": "Скачивание из {}{}",
+  "Downloaded": "Скачано",
+  "Download failed": "Не удалось скачать",
+  "{}: no name is free": "{}: нет свободного имени"
 }

@@ -2156,5 +2156,9 @@
   "No pages match your search": "没有页面与你的搜索匹配",
   "Clear history from": "清除以下时间之后的历史记录",
   "Last hour": "过去一小时",
-  "Show Browser History": "显示浏览器历史记录"
+  "Show Browser History": "显示浏览器历史记录",
+  "Downloading from {}{}": "从 {}{} 下载",
+  "Downloaded": "已下载",
+  "Download failed": "下载失败",
+  "{}: no name is free": "{}：没有可用的名称"
 }

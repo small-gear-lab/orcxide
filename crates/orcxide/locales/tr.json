@@ -2156,5 +2156,9 @@
   "No pages match your search": "Aramanızla eşleşen sayfa yok",
   "Clear history from": "Temizlenecek zaman aralığı",
   "Last hour": "Son saat",
-  "Show Browser History": "Tarayıcı geçmişini göster"
+  "Show Browser History": "Tarayıcı geçmişini göster",
+  "Downloading from {}{}": "{}{} adresinden indiriliyor",
+  "Downloaded": "İndirildi",
+  "Download failed": "İndirme tamamlanamadı",
+  "{}: no name is free": "{}: boş ad yok"
 }

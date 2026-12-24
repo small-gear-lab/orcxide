@@ -1948,3 +1948,13 @@ command.
   of it, and what `orcxide browser` does while the view is closed, are not seen.
 - The suggestions are ranked as in Orca. Orca's completion of the host inside the bar, its search rows, the previewed
   documents, "Switch to tab", favicons and the Undo of "Clear history" are not there.
+
+## Downloads of the browser view (#499)
+
+- A connection to the browser has it write each download into `.orcxide-downloads` in the Downloads directory, under a
+  name that the browser makes. A whole file is then linked under its own name, or one with a number when that is taken,
+  so that nothing is ever written over, and nothing is opened or run unless "Open" is pressed. The name a page gives
+  keeps no directory and no leading dot.
+- The list is under the toolbar, as in Orca, and is not kept after orcxide ends. What is downloaded while the view was
+  never opened is not listed, and a part of a file is left in that directory when orcxide ends while it is written.
+- Orca's choice of the directory and its copy of a download from another host are not there.

@@ -2156,5 +2156,9 @@
   "No pages match your search": "Aucune page ne correspond à votre recherche",
   "Clear history from": "Effacer l’historique depuis",
   "Last hour": "Dernière heure",
-  "Show Browser History": "Afficher l’historique du navigateur"
+  "Show Browser History": "Afficher l’historique du navigateur",
+  "Downloading from {}{}": "Téléchargement depuis {}{}",
+  "Downloaded": "Téléchargé",
+  "Download failed": "Échec du téléchargement",
+  "{}: no name is free": "{} : aucun nom n’est libre"
 }

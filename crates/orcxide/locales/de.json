@@ -2156,5 +2156,9 @@
   "No pages match your search": "Keine Seiten zur Suche gefunden",
   "Clear history from": "Verlauf löschen für",
   "Last hour": "Letzte Stunde",
-  "Show Browser History": "Browserverlauf anzeigen"
+  "Show Browser History": "Browserverlauf anzeigen",
+  "Downloading from {}{}": "Wird von {}{} heruntergeladen",
+  "Downloaded": "Heruntergeladen",
+  "Download failed": "Download fehlgeschlagen",
+  "{}: no name is free": "{}: kein Name ist frei"
 }

@@ -2155,5 +2155,9 @@
   "No pages match your search": "検索に一致するページはありません",
   "Clear history from": "履歴を消去する期間",
   "Last hour": "過去 1 時間",
-  "Show Browser History": "ブラウザ履歴を表示"
+  "Show Browser History": "ブラウザ履歴を表示",
+  "Downloading from {}{}": "{}{} からダウンロードしています",
+  "Downloaded": "ダウンロード済み",
+  "Download failed": "ダウンロードに失敗しました",
+  "{}: no name is free": "{}: 使える名前がありません"
 }

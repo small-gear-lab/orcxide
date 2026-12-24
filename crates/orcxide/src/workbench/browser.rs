@@ -16,6 +16,7 @@ use gpui_kit::*;
 use super::annotate::Annotations;
 use super::design::Grabbed;
 use super::{Overlay, Workbench};
+mod downloads;
 mod find;
 mod history;
 mod menu;
@@ -25,6 +26,7 @@ use history::Visits;
 
 use crate::browser::address::address;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
+use crate::browser::downloads::Download;
 use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
@@ -154,6 +156,8 @@ pub(super) struct Browser {
     /// Where the page is on the screen, as drawn last: the picture is at its top left.
     area: Rc<Cell<Bounds<Pixels>>>,
     listening: Listening,
+    /// What the pages download or have downloaded, the oldest first.
+    downloads: Vec<Download>,
     /// The dialogs that are open, by their tab.
     dialogs: BTreeMap<String, Dialog>,
 }
@@ -170,6 +174,7 @@ struct Listening {
     watchers: Arc<Mutex<BTreeMap<String, Watcher>>>,
     open: Arc<AtomicUsize>,
     events: (async_channel::Sender<Event>, async_channel::Receiver<Event>),
+    downloading: downloads::Listening,
 }
 
 impl Default for Listening {
@@ -178,6 +183,7 @@ impl Default for Listening {
             watchers: Arc::default(),
             open: Arc::default(),
             events: async_channel::unbounded(),
+            downloading: downloads::Listening::default(),
         }
     }
 }
@@ -185,6 +191,7 @@ impl Default for Listening {
 impl Listening {
     /// Listen to the tab that `page` shows, before anything can open a dialog there.
     fn to(&self, page: &mut Session, profile: &Path) {
+        self.downloading.to(profile);
         page.wait_behind(self.open.clone());
         let tab = page.shown();
         let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
@@ -614,6 +621,7 @@ impl Workbench {
         let (sought_visit, listed) = history::field(window, cx);
         self.browser.visits.history = history::kept();
         self.listen_for_dialogs(window, cx);
+        self.listen_for_downloads(window, cx);
         self.browser.fields = Some(Fields {
             address,
             typed,
@@ -941,6 +949,7 @@ impl Workbench {
             .p_2()
             .child(self.browser_tabs(cx))
             .child(bar)
+            .children(self.download_list(cx))
             .child(Input::new(&fields.typed))
             // What lies over the page is beside it, not in it: the page takes every key pressed in it.
             .child(
