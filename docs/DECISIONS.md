@@ -2849,3 +2849,11 @@ As in Orca, the last four pictures that were dropped or pasted into a terminal s
 preview under the pointer and, on a click, the file view. Orca's buttons in the preview ("Open preview", "Copy path",
 the file manager) are in the menu of a right click here, and the preview does not say the dimensions. Pictures sent to
 a terminal on an SSH host are not listed, as their files are over there.
+
+## Tray and Help (#631)
+
+The menu of the tray has "Settings" and "Check for Updates..." on Linux too; Orca lists them only on macOS, the issue
+asks for them. Both bring the window to the front and show the General settings, where the result of a check stands.
+Help has Docs, Changelog and GitHub, which lead to the README, the releases and the repository of orcxide, and "Check
+for Updates" and "Restart orcxide". Orca's Discord and X links have no counterpart. A restart is refused while a file
+has unsaved changes.

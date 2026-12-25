@@ -148,6 +148,29 @@ impl Workbench {
     }
 
     /// The menu of help, as at the foot of Orca's sidebar.
+    fn help_link(label: &'static str, url: &'static str) -> PopupMenuItem {
+        PopupMenuItem::new(crate::i18n::tr(label)).on_click(move |_, _, cx| cx.open_url(url))
+    }
+
+    /// Start the program again, unless changes of a file would be lost by it.
+    fn restart(&mut self, cx: &mut Context<Self>) {
+        let elsewhere = self
+            .other_windows(cx)
+            .iter()
+            .any(|other| !other.workbench.read(cx).unsaved_files(cx).is_empty());
+        if elsewhere || !self.unsaved_files(cx).is_empty() || !self.unsaved_on_hosts(cx).is_empty()
+        {
+            let said = crate::i18n::tr("Save your changes before restarting orcxide.");
+            self.sidebar.report(said.to_owned());
+            cx.notify();
+            return;
+        }
+        self.save_souls(cx);
+        self.keep_drafts(cx);
+        self.remember();
+        cx.restart();
+    }
+
     fn help_menu(cx: &Context<Self>) -> impl IntoElement {
         let workbench = cx.weak_entity();
         gpui_kit::component::button::Button::new("rail-help")
@@ -159,6 +182,8 @@ impl Workbench {
                 let shortcuts = workbench.clone();
                 let onboarding = workbench.clone();
                 let checklist = workbench.clone();
+                let updates = workbench.clone();
+                let restart = workbench.clone();
                 menu.item(
                     PopupMenuItem::new(crate::i18n::tr("Keyboard shortcuts")).on_click(
                         move |_, window, cx| {
@@ -182,6 +207,33 @@ impl Workbench {
                         });
                     },
                 ))
+                .separator()
+                .item(Self::help_link(
+                    "Docs",
+                    concat!(env!("CARGO_PKG_REPOSITORY"), "#readme"),
+                ))
+                .item(Self::help_link(
+                    "Changelog",
+                    concat!(env!("CARGO_PKG_REPOSITORY"), "/releases"),
+                ))
+                .item(Self::help_link("GitHub", env!("CARGO_PKG_REPOSITORY")))
+                .separator()
+                .item(
+                    PopupMenuItem::new(crate::i18n::tr("Check for Updates")).on_click(
+                        move |_, window, cx| {
+                            let _ = updates.update(cx, |this, cx| {
+                                this.check_for_updates_in_settings(window, cx);
+                            });
+                        },
+                    ),
+                )
+                .item(
+                    PopupMenuItem::new(crate::i18n::tr("Restart orcxide")).on_click(
+                        move |_, _, cx| {
+                            let _ = restart.update(cx, Self::restart);
+                        },
+                    ),
+                )
             })
     }
 

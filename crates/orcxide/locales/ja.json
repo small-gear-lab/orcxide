@@ -3189,5 +3189,11 @@
   "Toggle Full Screen": "フルスクリーンの切り替え",
   "Show Status Bar": "ステータスバーを表示",
   "Show the status bar at the bottom of the window.": "ウィンドウの下部にステータスバーを表示します。",
-  "Selected file is not a markdown document.": "選択したファイルは Markdown ドキュメントではありません。"
+  "Selected file is not a markdown document.": "選択したファイルは Markdown ドキュメントではありません。",
+  "Docs": "ドキュメント",
+  "Changelog": "変更履歴",
+  "GitHub": "GitHub",
+  "Restart orcxide": "Orcxide を再起動",
+  "Check for Updates...": "アップデートを確認...",
+  "Save your changes before restarting orcxide.": "orcxide を再起動する前に変更を保存してください。"
 }

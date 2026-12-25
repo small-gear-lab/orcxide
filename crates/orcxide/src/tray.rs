@@ -34,6 +34,11 @@ const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const OPEN: i32 = 1;
 const LINE: i32 = 2;
 const QUIT: i32 = 3;
+const SETTINGS: i32 = 4;
+const UPDATES: i32 = 5;
+const SECOND_LINE: i32 = 6;
+/// The entries as they are listed.
+const ENTRIES: [i32; 6] = [OPEN, LINE, SETTINGS, UPDATES, SECOND_LINE, QUIT];
 /// The width and height of the icon.
 const SIZE: i32 = 22;
 
@@ -41,6 +46,8 @@ const SIZE: i32 = 22;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asked {
     Open,
+    Settings,
+    CheckForUpdates,
     Quit,
 }
 
@@ -177,7 +184,9 @@ fn owned(value: Value<'_>) -> Option<OwnedValue> {
 fn properties(id: i32) -> Properties {
     let entries: &[(&str, Value<'_>)] = &match id {
         OPEN => vec![("label", Value::from(tr("Open orcxide")))],
-        LINE => vec![("type", Value::from("separator"))],
+        LINE | SECOND_LINE => vec![("type", Value::from("separator"))],
+        SETTINGS => vec![("label", Value::from(tr("Settings")))],
+        UPDATES => vec![("label", Value::from(tr("Check for Updates...")))],
         QUIT => vec![("label", Value::from(tr("Quit")))],
         _ => vec![("children-display", Value::from("submenu"))],
     };
@@ -198,6 +207,8 @@ impl Menu {
         }
         let asked = match id {
             OPEN => Asked::Open,
+            SETTINGS => Asked::Settings,
+            UPDATES => Asked::CheckForUpdates,
             QUIT => Asked::Quit,
             _ => return,
         };
@@ -220,7 +231,7 @@ impl Menu {
     #[zbus(out_args("revision", "layout"))]
     fn get_layout(&self, parent: i32, _depth: i32, _names: Vec<String>) -> (u32, Entry) {
         let children = if parent == 0 {
-            [OPEN, LINE, QUIT]
+            ENTRIES
                 .into_iter()
                 .filter_map(|id| {
                     let entry: Entry = (id, properties(id), Vec::new());
@@ -423,13 +434,15 @@ pub mod tests {
         let layout: (u32, Entry) = menu
             .call("GetLayout", &(0, -1, Vec::<&str>::new()))
             .expect("layout");
-        assert_eq!(layout.1.2.len(), 3);
-        for id in [OPEN, QUIT] {
+        assert_eq!(layout.1.2.len(), 6);
+        for id in [OPEN, SETTINGS, UPDATES, QUIT] {
             let _: () = menu
                 .call("Event", &(id, "clicked", Value::from(0), 0_u32))
                 .expect("event");
         }
         assert_eq!(asked.recv_blocking(), Ok(Asked::Open));
+        assert_eq!(asked.recv_blocking(), Ok(Asked::Settings));
+        assert_eq!(asked.recv_blocking(), Ok(Asked::CheckForUpdates));
         assert_eq!(asked.recv_blocking(), Ok(Asked::Quit));
 
         let proxy =

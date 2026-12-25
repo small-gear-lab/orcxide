@@ -3190,5 +3190,11 @@
   "Toggle Full Screen": "切換全螢幕",
   "Show Status Bar": "顯示狀態列",
   "Show the status bar at the bottom of the window.": "在視窗底部顯示狀態列。",
-  "Selected file is not a markdown document.": "所選檔案不是 Markdown 文件。"
+  "Selected file is not a markdown document.": "所選檔案不是 Markdown 文件。",
+  "Docs": "文件",
+  "Changelog": "變更日誌",
+  "GitHub": "GitHub",
+  "Restart orcxide": "重新啟動 Orcxide",
+  "Check for Updates...": "檢查更新...",
+  "Save your changes before restarting orcxide.": "請先儲存變更，再重新啟動 orcxide。"
 }

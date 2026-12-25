@@ -3190,5 +3190,11 @@
   "Toggle Full Screen": "Tam ekranı aç veya kapat",
   "Show Status Bar": "Durum Çubuğunu Göster",
   "Show the status bar at the bottom of the window.": "Pencerenin altında durum çubuğunu göster.",
-  "Selected file is not a markdown document.": "Seçilen dosya bir Markdown belgesi değil."
+  "Selected file is not a markdown document.": "Seçilen dosya bir Markdown belgesi değil.",
+  "Docs": "Belgeler",
+  "Changelog": "Değişiklik Günlüğü",
+  "GitHub": "GitHub",
+  "Restart orcxide": "Orcxide'yı Yeniden Başlat",
+  "Check for Updates...": "Güncellemeleri denetle...",
+  "Save your changes before restarting orcxide.": "orcxide'i yeniden başlatmadan önce değişikliklerinizi kaydedin."
 }

@@ -16,6 +16,7 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::*;
 
 use super::Workbench;
+use super::settings::Section;
 use crate::config::UpdatesConfig;
 use crate::i18n::{tr, trf};
 use crate::updates::{self, Answer, Release};
@@ -115,6 +116,16 @@ impl Workbench {
         let closed = fs::read_to_string(&file).unwrap_or_default();
         closed.trim().clone_into(&mut self.updates.closed);
         self.updates.kept = Some(file);
+    }
+
+    /// Check as the button of the settings does, and show the row that says what came of it.
+    pub(super) fn check_for_updates_in_settings(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_at(Section::General, window, cx);
+        self.check_for_updates(cx);
     }
 
     fn check_for_updates(&mut self, cx: &mut Context<Self>) {

@@ -3190,5 +3190,11 @@
   "Toggle Full Screen": "Basculer en plein écran",
   "Show Status Bar": "Afficher la barre d'état",
   "Show the status bar at the bottom of the window.": "Afficher la barre d'état en bas de la fenêtre.",
-  "Selected file is not a markdown document.": "Le fichier sélectionné n'est pas un document Markdown."
+  "Selected file is not a markdown document.": "Le fichier sélectionné n'est pas un document Markdown.",
+  "Docs": "Docs",
+  "Changelog": "Journal des modifications",
+  "GitHub": "GitHub",
+  "Restart orcxide": "Redémarrer Orcxide",
+  "Check for Updates...": "Rechercher des mises à jour...",
+  "Save your changes before restarting orcxide.": "Enregistrez vos modifications avant de redémarrer orcxide."
 }
