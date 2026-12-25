@@ -1019,7 +1019,8 @@ impl Workbench {
         self.sync_groups();
         self.ready_unread(window, cx);
         // What is asked keeps the keys until it is answered.
-        if self.focus_confirmation(window, cx)
+        if self.focus_question(window, cx)
+            || self.focus_confirmation(window, cx)
             || self.focus_review(window, cx)
             || self.focus_host_form(window, cx)
             || self.focus_quick_form(window, cx)

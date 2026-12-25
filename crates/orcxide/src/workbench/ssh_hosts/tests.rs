@@ -144,6 +144,15 @@ fn open(
     cx.run_until_parked();
 }
 
+fn click(cx: &mut VisualTestContext, selector: &'static str) {
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let bounds = cx.debug_bounds(selector).expect(selector);
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
+}
+
 fn typed_and_entered(cx: &mut VisualTestContext, text: &str) {
     cx.simulate_input(text);
     cx.simulate_keystrokes("enter");
@@ -659,4 +668,194 @@ fn a_terminal_of_a_host_stays_in_its_relay_until_it_is_ended(cx: &mut TestAppCon
         this.close_panes(&panes, window, cx);
     });
     wait_until(&view, cx, |_| log().contains(&format!("end {key}")));
+}
+
+/// A connection that stays is a file here; `refuse` makes every login fail.
+fn with_connections(fixture: &Fixture) {
+    let master = fixture.root.join("master");
+    let refuse = fixture.root.join("refuse");
+    let script = format!(
+        r#"#!/bin/sh
+if [ "$1" = -O ]; then
+    [ -e "{master}" ] || {{ echo "no connection" >&2; exit 255; }}
+    [ "$2" = exit ] && rm "{master}"
+    exit 0
+fi
+[ -e "{refuse}" ] && {{ echo "Permission denied (publickey,password)." >&2; exit 255; }}
+case "$*" in *ControlMaster=auto*) : > "{master}" ;; esac
+{body}"#,
+        master = master.display(),
+        refuse = refuse.display(),
+        body = STAND_IN.trim_start_matches("#!/bin/sh\n"),
+    );
+    crate::stand_in::write(fixture.root.join("bin/ssh"), &script);
+}
+
+#[gpui_kit::test]
+fn a_host_is_tested_connected_and_disconnected_and_its_questions_are_asked(
+    cx: &mut TestAppContext,
+) {
+    use super::connect::Link;
+
+    let fixture = Fixture::new("connections");
+    with_connections(&fixture);
+    let state = fixture.root.join("ssh-connected.json");
+    let (view, cx) = fixture.window(cx);
+    let listening = fixture.root.join("run");
+    let (askpass, questions) =
+        crate::askpass::Askpass::listen(&listening, fixture.root.join("bin/ask")).expect("listens");
+    let socket = askpass.socket().to_owned();
+    let keeping = crate::connections::Keeping {
+        directory: listening,
+        remembered: state.clone(),
+        askpass,
+    };
+    open(&view, cx, |this, window, cx| {
+        this.set_ssh_connections(keeping, questions, window, cx);
+        this.ask_host(None, window, cx);
+    });
+    let told = |this: &Workbench| match &this.hosts.form {
+        Some(super::HostForm::Host {
+            tested: Some((_, Some(result))),
+            ..
+        }) => Some(result.clone()),
+        _ => None,
+    };
+
+    // A test says what `ssh` said, and leaves no connection behind.
+    cx.simulate_input("box");
+    fs::write(fixture.root.join("refuse"), "").expect("write");
+    click(cx, "host-test");
+    wait_until(&view, cx, |this| told(this).is_some());
+    let said = view.read_with(cx, |this, _| told(this));
+    assert_eq!(
+        said,
+        Some(Err("Permission denied (publickey,password).".to_owned()))
+    );
+    fs::remove_file(fixture.root.join("refuse")).expect("removed");
+    click(cx, "host-test");
+    wait_until(&view, cx, |this| told(this) == Some(Ok(())));
+    assert!(!fixture.root.join("master").exists());
+    cx.simulate_keystrokes("enter");
+
+    // Connected, it is remembered; disconnected, it no longer is.
+    click(cx, "status-hosts");
+    click(cx, "link-0");
+    wait_until(&view, cx, |this| {
+        this.link_of("box") == Some(Link::Connected)
+    });
+    assert_eq!(crate::connections::remembered(&state), ["box"]);
+    click(cx, "link-0");
+    wait_until(&view, cx, |this| {
+        this.link_of("box") == Some(Link::Disconnected)
+    });
+    assert_eq!(crate::connections::remembered(&state), [""; 0]);
+    assert!(!fixture.root.join("master").exists());
+
+    // With a terminal of the host open, it asks first.
+    click(cx, "link-0");
+    wait_until(&view, cx, |this| {
+        this.link_of("box") == Some(Link::Connected)
+    });
+    open(&view, cx, |this, window, cx| {
+        this.close_host_form(window, cx);
+        let remote = crate::remotes::Remote {
+            host: "box".to_owned(),
+            repository: fixture.repository.clone(),
+            forward: Vec::new(),
+        };
+        this.open_on_host(&remote, &fixture.repository, window, cx);
+        this.ask_disconnect_host("box", window, cx);
+    });
+    let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
+    assert!(asked.contains("lose their connection: 1"), "{asked}");
+    cx.simulate_keystrokes("enter");
+    assert!(fixture.root.join("master").exists());
+
+    // What `ssh` asks is shown, and the answer goes back to it alone.
+    let secret = "correct horse 7c1f";
+    let asks = |attempt, prompt: &str| {
+        let (socket, prompt) = (socket.clone(), prompt.to_owned());
+        std::thread::spawn(move || crate::askpass::ask(socket.as_os_str(), attempt, prompt))
+    };
+    let answered = asks(7, "Enter passphrase for key '/k': ");
+    wait_until(&view, cx, |this| this.hosts.links.asking().is_some());
+    cx.run_until_parked();
+    cx.simulate_input(secret);
+    click(cx, "askpass-answer");
+    let answer = answered.join().expect("asked").expect("answered");
+    assert_eq!(answer.as_deref(), Some(secret));
+
+    // Cancelled, the same attempt is not asked again.
+    let answered = asks(8, "me@box's password: ");
+    wait_until(&view, cx, |this| this.hosts.links.asking().is_some());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    assert_eq!(answered.join().expect("asked").expect("answered"), None);
+    let answered = asks(8, "me@box's password: ");
+    cx.background_executor.allow_parking();
+    wait_until(&view, cx, |_| answered.is_finished());
+    assert_eq!(answered.join().expect("asked").expect("answered"), None);
+    assert!(view.read_with(cx, |this, _| this.hosts.links.asking().is_none()));
+
+    // Nothing of the answer is on disk.
+    let found = Command::new("grep")
+        .args(["-rqF", "--devices=skip", secret])
+        .arg(&fixture.root)
+        .status()
+        .expect("grep");
+    assert_eq!(found.code(), Some(1));
+}
+
+#[gpui_kit::test]
+fn a_directory_of_a_host_is_picked_from_what_is_on_it(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("browsed");
+    let (view, cx) = fixture.window(cx);
+    let above = fixture.repository.parent().expect("in").to_owned();
+    fs::write(above.join("notes"), "").expect("write");
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_project("box", window, cx);
+    });
+    cx.simulate_input(&above.display().to_string());
+    click(cx, "host-browse");
+    wait_until(&view, cx, |this| this.browsed().is_some());
+    let found = view
+        .read_with(cx, |this, _| this.browsed())
+        .expect("listed");
+    assert_eq!(found.path, above.display().to_string());
+    assert_eq!(
+        found.entries,
+        [("tool".to_owned(), true), ("notes".to_owned(), false)]
+    );
+
+    click(cx, "entry-0");
+    let inside = fixture.repository.display().to_string();
+    wait_until(&view, cx, |this| {
+        this.browsed().is_some_and(|found| found.path == inside)
+    });
+    click(cx, "parent-folder");
+    wait_until(&view, cx, |this| {
+        this.browsed()
+            .is_some_and(|found| found == found_above(&above))
+    });
+    click(cx, "entry-0");
+    wait_until(&view, cx, |this| {
+        this.browsed().is_some_and(|found| found.path == inside)
+    });
+    click(cx, "select-folder");
+    let typed = view.read_with(cx, |this, cx| match &this.hosts.form {
+        Some(super::HostForm::Project { path, .. }) => path.read(cx).value().to_string(),
+        _ => String::new(),
+    });
+    assert_eq!(typed, inside);
+    cx.simulate_keystrokes("enter");
+    wait_until(&view, cx, |this| this.hosts.form.is_none());
+    assert_eq!(fixture.config().remotes[0].repository, fixture.repository);
+}
+
+fn found_above(above: &Path) -> super::browse::Directory {
+    super::browse::Directory {
+        path: above.display().to_string(),
+        entries: vec![("tool".to_owned(), true), ("notes".to_owned(), false)],
+    }
 }

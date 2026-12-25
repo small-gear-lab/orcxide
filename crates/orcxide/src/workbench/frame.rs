@@ -294,6 +294,7 @@ impl Workbench {
                             .is_some()
                             .then(|| Icon::new(IconName::Coffee).size_3()),
                     )
+                    .children(self.hosts_segment(cx))
                     .child(self.terminals_segment(cx))
                     .child(
                         div()

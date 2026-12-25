@@ -97,6 +97,21 @@ pub fn clone_repository(
     name: Option<&str>,
     cancel: &AtomicBool,
 ) -> Result<PathBuf, Error> {
+    clone_repository_asking(url, parent, name, cancel, &[])
+}
+
+/// [`clone_repository`] where someone can answer what `ssh` asks: `ask` are the variables that make it ask them.
+///
+/// # Errors
+///
+/// As [`clone_repository`].
+pub fn clone_repository_asking(
+    url: &str,
+    parent: &Path,
+    name: Option<&str>,
+    cancel: &AtomicBool,
+    ask: &[(&str, String)],
+) -> Result<PathBuf, Error> {
     let url = url.trim();
     if url.is_empty() || url.starts_with('-') || url.chars().any(char::is_control) {
         return Err(invalid(format!("{url:?} is not a URL of a repository")));
@@ -112,7 +127,7 @@ pub fn clone_repository(
     let number = CLONES.fetch_add(1, Ordering::Relaxed);
     let staging = parent.join(format!(".orcxide-clone-{}-{number}", std::process::id()));
     fs::create_dir(&staging)?;
-    let done = run_clone(url, parent, &staging, cancel).and_then(|()| {
+    let done = run_clone(url, parent, &staging, cancel, ask).and_then(|()| {
         // Fails when something came there meanwhile, unless that is an empty directory.
         fs::rename(&staging, &target).map_err(Error::from)
     });
@@ -123,7 +138,13 @@ pub fn clone_repository(
     Ok(target)
 }
 
-fn run_clone(url: &str, parent: &Path, into: &Path, cancel: &AtomicBool) -> Result<(), Error> {
+fn run_clone(
+    url: &str,
+    parent: &Path,
+    into: &Path,
+    cancel: &AtomicBool,
+    ask: &[(&str, String)],
+) -> Result<(), Error> {
     let mut command = git::command(parent);
     command
         // `--`: the URL is never an option.
@@ -142,7 +163,9 @@ fn run_clone(url: &str, parent: &Path, into: &Path, cancel: &AtomicBool) -> Resu
         || ["--global", "--system"]
             .iter()
             .any(|of| git::run(parent, &["config", of, "--get", "core.sshCommand"]).is_ok());
-    if !chosen {
+    if !ask.is_empty() {
+        command.envs(ask.iter().map(|(name, value)| (name, value)));
+    } else if !chosen {
         command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
     }
     let mut child = command.spawn()?;

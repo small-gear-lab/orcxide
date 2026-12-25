@@ -30,7 +30,7 @@ use super::settings::{managed, read_document, save_document};
 use super::sidebar::small;
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::remotes::{Reach, Remote, clean, quoted};
+use crate::remotes::{Remote, clean, quoted};
 use crate::ssh_target::{Draft, Part, SshTarget};
 
 const HOSTS: &str = "ssh_hosts";
@@ -38,6 +38,8 @@ const PROJECTS: &str = "remotes";
 
 /// What is typed into the dialog that is open.
 pub(super) enum HostForm {
+    /// The connections of the hosts.
+    Connections { focus: FocusHandle },
     /// What the relay of a host keeps.
     Left {
         host: String,
@@ -53,6 +55,8 @@ pub(super) enum HostForm {
         fields: Vec<(Part, Entity<InputState>, Subscription)>,
         /// The names of `~/.ssh/config`, to fill the form with.
         configured: Vec<String>,
+        /// The test that was asked last, and what it said once it did.
+        tested: Option<(u64, Option<Result<(), String>>)>,
         error: Option<String>,
     },
     Worktree {
@@ -68,6 +72,7 @@ pub(super) enum HostForm {
     Project {
         host: String,
         path: Entity<InputState>,
+        browse: Option<browse::Browse>,
         /// Set while the host is asked about the path.
         waiting: Option<u64>,
         error: Option<String>,
@@ -218,6 +223,7 @@ impl Workbench {
         let home = self.ssh_home.as_deref().filter(|_| editing.is_none());
         let configured = home.map_or_else(Vec::new, ssh_hosts);
         self.hosts.form = Some(HostForm::Host {
+            tested: None,
             editing: target.map(|t| t.label.clone()),
             fields,
             configured,
@@ -241,6 +247,7 @@ impl Workbench {
             }
         });
         self.hosts.form = Some(HostForm::Project {
+            browse: None,
             host: host.to_owned(),
             path,
             waiting: None,
@@ -261,7 +268,7 @@ impl Workbench {
                 .map(|(_, input, _)| input),
             Some(HostForm::Project { path, .. }) => Some(path),
             Some(HostForm::Worktree { name, .. }) => Some(name),
-            Some(HostForm::Left { focus, .. }) => {
+            Some(HostForm::Left { focus, .. } | HostForm::Connections { focus }) => {
                 focus.focus(window, cx);
                 return true;
             }
@@ -316,19 +323,25 @@ impl Workbench {
         Ok(())
     }
 
-    fn save_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(HostForm::Host {
-            editing, fields, ..
-        }) = &self.hosts.form
-        else {
-            return;
+    /// The host that the form describes.
+    fn typed_host(&self, cx: &App) -> Result<SshTarget, String> {
+        let Some(HostForm::Host { fields, .. }) = &self.hosts.form else {
+            return Err(String::new());
         };
-        let editing = editing.clone();
         let mut draft = Draft::new();
         for (part, input, _) in fields {
             *value_of(&mut draft, *part) = input.read(cx).value().to_string();
         }
-        let saved = draft.target().map_err(|(_, why)| why).and_then(|target| {
+        draft.target().map_err(|(_, why)| why)
+    }
+
+    fn save_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(HostForm::Host { editing, .. }) = &self.hosts.form else {
+            return;
+        };
+        let editing = editing.clone();
+        let typed = self.typed_host(cx);
+        let saved = typed.and_then(|target| {
             let taken = self.hosts.targets.iter().any(|other| {
                 Some(&other.label) != editing.as_ref()
                     && (other.label == target.label || other.same_endpoint(&target))
@@ -407,7 +420,7 @@ impl Workbench {
             self.project_failed(tr("ssh is not installed").to_owned(), cx);
             return;
         };
-        let reach = Reach::of(&host, &self.hosts.targets);
+        let reach = self.reach(&host);
         let command = format!(
             "git -C {} rev-parse --show-toplevel",
             quoted(&typed.to_string_lossy())
@@ -657,12 +670,19 @@ impl Workbench {
                         let _ = workbench.update(cx, |this, cx| run(this, &label, window, cx));
                     })
                 };
-                menu.item(entry("Open project on SSH host", Self::ask_host_project))
-                    .item(entry("Edit…", |this, label, window, cx| {
-                        this.ask_host(Some(label), window, cx);
-                    }))
-                    .separator()
-                    .item(entry("Remove…", Self::ask_host_removal))
+                menu.item(entry("Connect", |this, label, window, cx| {
+                    this.connect_host(label, window, cx);
+                }))
+                .item(entry("Disconnect", |this, label, window, cx| {
+                    this.ask_disconnect_host(label, window, cx);
+                }))
+                .separator()
+                .item(entry("Open project on SSH host", Self::ask_host_project))
+                .item(entry("Edit…", |this, label, window, cx| {
+                    this.ask_host(Some(label), window, cx);
+                }))
+                .separator()
+                .item(entry("Remove…", Self::ask_host_removal))
             })
             .into_any_element()
     }
@@ -715,6 +735,7 @@ impl Workbench {
     /// The title of the dialog of a host, and its content.
     pub(super) fn host_form_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
         Some(match self.hosts.form.as_ref()? {
+            HostForm::Connections { focus } => self.connections_view(focus, cx),
             HostForm::Left {
                 host, found, focus, ..
             } => Self::left_view(host, found.as_ref(), focus, cx),
@@ -722,6 +743,7 @@ impl Workbench {
                 editing,
                 fields,
                 configured,
+                tested,
                 error,
             } => {
                 let title = if editing.is_some() {
@@ -729,8 +751,14 @@ impl Workbench {
                 } else {
                     tr("Add SSH host")
                 };
-                let content =
-                    Self::host_fields(editing.is_some(), fields, configured, error.as_ref(), cx);
+                let content = Self::host_fields(
+                    editing.is_some(),
+                    fields,
+                    configured,
+                    tested.as_ref(),
+                    error.as_ref(),
+                    cx,
+                );
                 (title, content)
             }
             HostForm::Worktree {
@@ -764,6 +792,7 @@ impl Workbench {
             HostForm::Project {
                 host,
                 path,
+                browse,
                 waiting,
                 error,
                 ..
@@ -778,7 +807,16 @@ impl Workbench {
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.add_host_project(window, cx);
                     }));
-                let content = vec![
+                let open = button("browse", tr("Browse remote filesystem"), false, cx)
+                    .debug_selector(|| "host-browse".to_owned())
+                    .on_click(cx.listener({
+                        let path = path.clone();
+                        move |this, _, window, cx| {
+                            let typed = path.read(cx).value().trim().to_owned();
+                            this.browse_host(&typed, window, cx);
+                        }
+                    }));
+                let mut content = vec![
                     dim(
                         tr("Enter the path to a Git repository on the SSH host."),
                         cx,
@@ -786,7 +824,9 @@ impl Workbench {
                     div().font_weight(FontWeight::MEDIUM).child(host.clone()),
                     dim(tr("Host path"), cx),
                     div().child(Input::new(path)),
+                    div().flex().child(open),
                 ];
+                content.extend(browse.as_ref().map(|browse| Self::browse_view(browse, cx)));
                 let content = Self::host_dialog(content, error.as_ref(), confirm, cx);
                 (tr("Open project on SSH host"), content)
             }
@@ -830,6 +870,7 @@ impl Workbench {
         editing: bool,
         fields: &[(Part, Entity<InputState>, Subscription)],
         configured: &[String],
+        tested: Option<&(u64, Option<Result<(), String>>)>,
         error: Option<&String>,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -871,6 +912,14 @@ impl Workbench {
                 .child(div().w(px(120.)).flex_none().child(words(*part).0))
                 .child(div().flex_1().child(Input::new(input)))
         }));
+        let test = button("test", tr("Test connection"), false, cx)
+            .debug_selector(|| "host-test".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                let target = this.typed_host(cx);
+                this.test_host(target, window, cx);
+            }));
+        content.push(div().flex().child(test));
+        content.extend(Self::tested_line(tested, cx));
         let label = if editing {
             tr("Save changes")
         } else {
@@ -892,10 +941,13 @@ fn dim_text(text: String, cx: &App) -> Div {
     div().text_color(cx.theme().muted_foreground).child(text)
 }
 
+mod browse;
+mod connect;
 mod left;
 mod viewer;
 mod worktrees;
 
+pub(super) use connect::Links;
 pub(super) use viewer::{HostView, Tab};
 
 #[cfg(test)]

@@ -143,7 +143,7 @@ pub use rank::rank;
 pub use redaction::redact_secrets;
 pub use registry::{Registry, Repository, RepositorySettings, SetupRun};
 pub use remote_url::commit_url;
-pub use repository::{clone_repository, create_repository, folder_of_url};
+pub use repository::{clone_repository, clone_repository_asking, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
 pub use search::{HITS, Hit, Query, search};
 pub use secrets::{

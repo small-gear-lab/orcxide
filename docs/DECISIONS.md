@@ -2254,3 +2254,16 @@ than that of the repository (that of a to-do) can be read too.
   by the terminal button of the host, and is ended from there after asking.
 - Not taken from Orca: the grace period after which the server of a host gives up. A session lives until its program
   ends or it is ended.
+
+## One connection for each SSH host, and ssh asks in the window (#553)
+
+- The system `ssh` stays the client, as before. The connection is shared with its `ControlMaster`: terminals and
+  *Connect* make it, the questions asked in the background (`BatchMode`) only use it. It stays for ten minutes after
+  its last use. A terminal that forwards ports keeps a connection of its own.
+- `ssh` asks through `SSH_ASKPASS`, which is this program. It hands the question to the window over a socket in the
+  runtime directory and prints the answer. The answer is kept nowhere else: not on disk, not in a log, not in an
+  argument. Cancelling also declines what the same attempt asks next.
+- `ssh` asks this way when it is started by *Connect*, *Test connection* or a clone. A terminal asks in itself.
+- The hosts that were connected are remembered in `ssh-connected.json` and connected again when the window starts.
+  Orca keeps the passphrases of a session in memory; `ssh-agent` does that here.
+- The directories of a host are listed with `cd DIR && pwd && ls -1A`, as Orca does.

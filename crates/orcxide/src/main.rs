@@ -3,6 +3,7 @@
 
 mod agent_hooks;
 mod artifacts;
+mod askpass;
 mod automations;
 mod backend;
 mod bot_package;
@@ -13,6 +14,7 @@ mod browser;
 mod cleanup_rules;
 mod cli;
 mod config;
+mod connections;
 mod daemon;
 mod design;
 mod emoji;
@@ -53,6 +55,7 @@ mod webhook;
 mod workbench;
 
 use orcxide_core::{Places, ReviewNotes};
+use orcxide_protocol::runtime_directory;
 use std::io::Write as _;
 use std::io::{IsTerminal as _, Read as _};
 use std::path::PathBuf;
@@ -314,6 +317,11 @@ fn plugins_of_terminals(config: &Config) {
 }
 
 fn main() -> ExitCode {
+    // `ssh` runs this program to ask its question.
+    if let Some(socket) = std::env::var_os(askpass::SOCKET) {
+        let prompt = std::env::args().nth(1).unwrap_or_default();
+        return askpass::answer_ssh(&socket, prompt);
+    }
     if let Some(refused) = refused_profile() {
         return refused;
     }
@@ -388,6 +396,7 @@ fn main() -> ExitCode {
                     let mut workbench =
                         Workbench::with(options, backend, font, window, cx, |new, window, cx| {
                             apply(new, config, log, window, cx);
+                            connect_hosts(new, window, cx);
                             keep_drafts(new);
                         });
                     greet(&mut workbench, window, cx);
@@ -397,6 +406,26 @@ fn main() -> ExitCode {
             .detach_and_log_err(cx);
         });
     ExitCode::SUCCESS
+}
+
+/// Let the window connect to SSH hosts, and ask there what `ssh` asks.
+fn connect_hosts(workbench: &mut Workbench, window: &Window, cx: &mut Context<Workbench>) {
+    let (Some(runtime), Some(places)) = (runtime_directory(), Places::of_user()) else {
+        return;
+    };
+    let directory = runtime.path().join("ssh");
+    let program = std::env::current_exe();
+    match program.and_then(|program| askpass::Askpass::listen(&directory, program)) {
+        Ok((askpass, questions)) => {
+            let keeping = connections::Keeping {
+                directory,
+                remembered: places.registry.with_file_name("ssh-connected.json"),
+                askpass,
+            };
+            workbench.set_ssh_connections(keeping, questions, window, cx);
+        }
+        Err(error) => eprintln!("orcxide: SSH connections: {error}"),
+    }
 }
 
 /// Give the window what the configuration says.

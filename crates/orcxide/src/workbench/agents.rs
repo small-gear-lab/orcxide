@@ -1,7 +1,7 @@
 //! Starting an agent in a tab.
 
 use crate::i18n::{tr, trf};
-use crate::remotes::{Reach, Remote};
+use crate::remotes::Remote;
 use crate::saved::OnHost;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
@@ -216,7 +216,7 @@ impl Workbench {
             configured.filter(|host| self.hosts.targets.iter().all(|t| &t.label != host));
         let ssh = find_command("ssh", &search);
         let terminals = added.chain(configured).filter_map(|host| {
-            let reach = Reach::of(&host, &self.hosts.targets);
+            let reach = self.reach(&host);
             let mut arguments = reach.options;
             arguments.extend(["--".to_owned(), reach.destination]);
             let name = format!("SSH: {host}");
@@ -238,12 +238,12 @@ impl Workbench {
                 remote.host,
                 remote.repository.display()
             );
-            let shell = remote.shell(&Reach::of(&remote.host, &self.hosts.targets));
+            let shell = remote.shell(&self.reach(&remote.host));
             Some(on_host(in_repository(remote), name, ssh.as_ref()?, shell))
         });
         let agents = self.remotes.iter().flat_map(|remote| {
             let ssh = ssh.clone();
-            let reach = Reach::of(&remote.host, &self.hosts.targets);
+            let reach = self.reach(&remote.host);
             ["claude", "codex"].into_iter().filter_map(move |program| {
                 let name = format!(
                     "SSH: {program} on {}:{}",
@@ -522,6 +522,9 @@ impl Workbench {
                     // Hosts are asked much less often: each question is a connection.
                     if tick % ASK_HOSTS == 1 {
                         this.read_hosts(window, cx);
+                    }
+                    if tick.is_multiple_of(REREAD) {
+                        this.check_connections(window, cx);
                     }
                 });
                 if told.is_err() {

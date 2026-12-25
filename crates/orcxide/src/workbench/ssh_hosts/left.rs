@@ -13,7 +13,7 @@ use orcxide_daemon::relay::Left;
 use super::{HostForm, Workbench, dim};
 use crate::i18n::tr;
 use crate::relay;
-use crate::remotes::{Reach, clean};
+use crate::remotes::clean;
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
 use crate::workbench::dialog::button;
 
@@ -34,7 +34,7 @@ impl Workbench {
         });
         self.focus_host_form(window, cx);
         cx.notify();
-        let reach = Reach::of(host, &self.hosts.targets);
+        let reach = self.reach(host);
         let ssh = self.ssh();
         let asked = cx.background_spawn(async move {
             let ssh = ssh.ok_or_else(|| tr("ssh is not installed").to_owned())?;
@@ -84,7 +84,7 @@ impl Workbench {
     }
 
     fn end_left(&self, host: String, keys: Vec<String>, window: &Window, cx: &Context<Self>) {
-        let reach = Reach::of(&host, &self.hosts.targets);
+        let reach = self.reach(&host);
         let ssh = self.ssh();
         let ending = cx.background_spawn(async move {
             let ssh = ssh.ok_or_else(|| tr("ssh is not installed").to_owned())?;

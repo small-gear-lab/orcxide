@@ -7,7 +7,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{clone_repository, create_repository};
+use orcxide_core::{clone_repository_asking, create_repository};
 
 use super::Workbench;
 use super::sidebar::{Field, expanded};
@@ -201,9 +201,15 @@ impl Workbench {
         let asking = field.input.clone();
         cx.notify();
 
+        // What `ssh` asks for a URL is asked in the window.
+        let attempt = self.next_id();
+        let ask = (self.hosts.links.keeping.as_ref())
+            .map_or_else(Vec::new, |keeping| keeping.askpass.environment(attempt));
         let making = cx.background_spawn(async move {
             match kind {
-                Kind::Clone => clone_repository(&answer, &parent, Some(&folder), &stop),
+                Kind::Clone => {
+                    clone_repository_asking(&answer, &parent, Some(&folder), &stop, &ask)
+                }
                 _ => create_repository(&parent, &answer),
             }
             .map_err(|error| error.to_string())

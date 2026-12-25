@@ -110,6 +110,10 @@ fn modal(title: &str, content: AnyElement, cx: &App) -> Div {
 impl Workbench {
     /// The dialog that is waited for, when there is one.
     pub(super) fn dialog(&self, cx: &Context<Self>) -> Option<Div> {
+        // Before all: `ssh` waits for it, whatever else is open.
+        if let Some((title, content)) = self.question_of_ssh(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some((title, content)) = self.confirmation_view(cx) {
             return Some(modal(&title, content, cx));
         }

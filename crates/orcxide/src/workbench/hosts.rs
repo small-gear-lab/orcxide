@@ -10,7 +10,7 @@ use orcxide_core::{Worktree, find_command, list_with};
 
 use super::Workbench;
 use super::sidebar::small;
-use super::ssh_hosts::{HostForm, HostView, Tab};
+use super::ssh_hosts::{HostForm, HostView, Links, Tab};
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::layout::Id;
@@ -35,6 +35,8 @@ pub(super) struct Hosts {
     /// What they told of their worktrees.
     pub(super) listed: Listed,
     pub(super) form: Option<HostForm>,
+    /// The connections to the hosts.
+    pub(super) links: Links,
     /// What is copied to hosts to keep their terminals there.
     pub(super) relay: Option<Relay>,
     /// The workspace on a host whose files or changes are read.
@@ -108,6 +110,16 @@ impl Workbench {
     /// `key` or in a new one.
     pub(super) fn keep_on_host(&mut self, launch: &mut Launch, key: Option<String>) {
         let number = self.next_id();
+        // The connection of a terminal is shared with what asks the host, unless it forwards ports, which the
+        // shared one would keep open.
+        if let Some(place) = &launch.host
+            && !launch.arguments.iter().any(|argument| argument == "-L")
+            && (self.reach(&place.host).options.iter())
+                .any(|option| option.starts_with("ControlPath="))
+        {
+            let shared = ["-o".to_owned(), "ControlMaster=auto".to_owned()];
+            launch.arguments.splice(5..5, shared);
+        }
         let (Some(relay), Some(place)) = (&self.hosts.relay, &mut launch.host) else {
             return;
         };
@@ -115,7 +127,7 @@ impl Workbench {
             let now = SystemTime::now().duration_since(UNIX_EPOCH);
             format!("{:x}-{number:x}", now.map_or(0, |since| since.as_nanos()))
         });
-        let reach = Reach::of(&place.host, &self.hosts.targets);
+        let reach = self.reach(&place.host);
         // The script of `kept_up`: its name, `ssh`, what is run before, the arguments of `ssh`. The last of those is
         // the command of the host; a plain shell of it has none, and ends in the destination.
         let ssh = Path::new(&launch.arguments[3]);
@@ -150,7 +162,7 @@ impl Workbench {
                 repository: directory.clone(),
                 ..remote.clone()
             };
-            let reach = Reach::of(&place.host, &self.hosts.targets);
+            let reach = self.reach(&place.host);
             let place = OnHost {
                 session: None,
                 ..place.clone()
@@ -172,7 +184,7 @@ impl Workbench {
         tabs.filter(|tab| tab.layout.panes().iter().all(|pane| panes.contains(pane)))
             .filter_map(|tab| {
                 let place = tab.host.as_ref()?;
-                let reach = Reach::of(&place.host, &self.hosts.targets);
+                let reach = self.reach(&place.host);
                 Some((reach, place.session.clone()?))
             })
             .collect()
@@ -196,7 +208,7 @@ impl Workbench {
         let remotes: Vec<(Remote, Reach)> = self
             .remotes
             .iter()
-            .map(|remote| (remote.clone(), Reach::of(&remote.host, &self.hosts.targets)))
+            .map(|remote| (remote.clone(), self.reach(&remote.host)))
             .collect();
         let asked = cx.background_spawn(async move {
             remotes
@@ -238,7 +250,7 @@ impl Workbench {
             ..remote.clone()
         };
         let name = format!("{}:{}", remote.host, clean(&path.to_string_lossy()));
-        let reach = Reach::of(&remote.host, &self.hosts.targets);
+        let reach = self.reach(&remote.host);
         let place = OnHost {
             host: remote.host.clone(),
             directory: Some(there.repository.clone()),

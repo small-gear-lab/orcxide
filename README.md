@@ -306,6 +306,10 @@ closed, and is joined again. The relay is built beside orcxide and copied to `~/
 terminal is opened; this works on Linux hosts of the same processor (`ORCXIDE_RELAY` names a relay built otherwise).
 The terminal button of a host lists what runs there and ends it, after asking.
 
+A passphrase or password that `ssh` needs for *Connect*, *Test connection* or a clone is asked for in the window and
+kept nowhere. The connections are shared and listed from the status bar, with connect and disconnect, and made again
+when the window starts. A project is added by typing its path or by browsing the directories of the host.
+
 `orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
 an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.
 Ctrl+Shift+A also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.

@@ -219,7 +219,7 @@ impl Workbench {
             forwards.detected = None;
         }
         forwards.asked = Some(Instant::now());
-        let reach = Reach::of(&host, &self.hosts.targets);
+        let reach = self.reach(&host);
         let asking = cx.background_spawn(async move {
             reach
                 .run(&ssh, LISTENING)

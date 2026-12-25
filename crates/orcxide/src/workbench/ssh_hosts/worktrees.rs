@@ -15,14 +15,14 @@ use orcxide_core::{
 
 use super::{HostForm, Workbench};
 use crate::i18n::{tr, trf};
-use crate::remotes::{Over, Reach, Remote, clean};
+use crate::remotes::{Over, Remote, clean};
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
 use crate::workbench::removal::found_lines;
 
 impl Workbench {
     pub(super) fn git_of(&self, host: &str) -> Option<Over> {
         Some(Over {
-            reach: Reach::of(host, &self.hosts.targets),
+            reach: self.reach(host),
             ssh: self.ssh()?,
         })
     }
