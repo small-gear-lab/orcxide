@@ -77,6 +77,9 @@ fn a_tool_opens_to_its_changes_or_output(cx: &mut TestAppContext) {
     assert_eq!(calls[0].files[0].counts(), (1, 1));
     assert_eq!(calls[1].output.as_deref(), Some("built"));
     assert!(cx.debug_bounds("tool-detail").is_none());
+    // Two calls in a row are one line until it is opened.
+    assert!(cx.debug_bounds("tool-1").is_none());
+    click_selector("run-1", cx);
     for row in ["tool-1", "tool-2"] {
         click_selector(row, cx);
         cx.run_until_parked();
@@ -367,4 +370,25 @@ fn the_reasoning_is_folded_and_events_are_lines(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("reasoning-text").is_some());
     click_selector("aside-0", cx);
     assert!(cx.debug_bounds("reasoning-text").is_none());
+}
+
+#[gpui_kit::test]
+fn a_turn_ends_with_what_it_changed(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"user","message":{"content":"mend it"}}"#,
+        "\n",
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"a.rs","old_string":"old","new_string":"new"}}]}}"#,
+        "\n",
+        r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}"#,
+        "\n",
+        r#"{"type":"user","message":{"content":"thanks"}}"#,
+        "\n",
+    );
+    let (_place, _view, cx) = chat("chat-turn", said, "exec cat", cx);
+    // Before what was said next, and not after it, as that turn changed nothing.
+    assert!(cx.debug_bounds("turn-changes-2").is_some());
+    assert!(cx.debug_bounds("turn-changes-3").is_none());
+    assert!(cx.debug_bounds("turn-diff").is_none());
+    click_selector("changed-2-0", cx);
+    assert!(cx.debug_bounds("turn-diff").is_some());
 }

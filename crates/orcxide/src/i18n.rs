@@ -76,6 +76,11 @@ fn chosen() -> Language {
     Language::ALL[usize::from(at)]
 }
 
+/// The language that is chosen.
+pub fn language() -> Language {
+    chosen()
+}
+
 impl Language {
     /// What the component library calls this language. It has English for what it does not have.
     const fn of_components(self) -> &'static str {

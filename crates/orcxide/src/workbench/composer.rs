@@ -100,6 +100,11 @@ pub(super) struct Composer {
 }
 
 impl Composer {
+    /// The directory of the agent.
+    pub(super) fn directory(&self) -> Option<&std::path::Path> {
+        self.directory.as_deref()
+    }
+
     pub(super) fn new(
         directory: Option<PathBuf>,
         window: &mut Window,

@@ -2659,3 +2659,11 @@ Not as in Orca yet:
 - A compaction and an interruption are lines across the chat; the summary that Claude Code writes after compacting is
   not shown. An error of the API is shown in the colour of an error.
 - Only the chat reads these. The list of sessions, the command line and handoffs see what was said and the calls.
+
+## Runs of calls and the changes of a turn (ported from Orca)
+
+- Two or more calls in a row are one line that counts them by kind, in Orca's words; it opens to the calls. Orca also
+  folds a whole finished turn's work behind one line; that is not here.
+- A turn ends with the files its calls changed, five shown before "Show N more"; a file opens to every edit of it, in
+  order. As with the rows, the changes are what was asked of the tools: calls that failed or have not answered are left
+  out, and what a command changed is not known. The turn that runs has no card yet.

@@ -85,7 +85,8 @@ impl Workbench {
         if let Some((message, ..)) = self.found_in_chat(cx)
             && let Some(chat) = &self.chat
         {
-            chat.scroll.scroll_to_item(message);
+            let row = super::runs::row_of(&chat.messages, Self::works(chat), message);
+            chat.scroll.scroll_to_item(row);
         }
         cx.notify();
     }

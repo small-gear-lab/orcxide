@@ -192,7 +192,11 @@ impl Chat {
         self.pictures = pictures;
         self.more = more;
         match added {
-            Some(added) => self.scroll.scroll_to_top_of_item(added),
+            // At rest or not, the rows above a message are the same.
+            Some(added) => {
+                let row = super::runs::row_of(&self.messages, false, added);
+                self.scroll.scroll_to_top_of_item(row);
+            }
             None => self.scroll.scroll_to_bottom(),
         }
     }

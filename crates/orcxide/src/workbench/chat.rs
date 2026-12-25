@@ -10,6 +10,7 @@ mod asides;
 mod find;
 pub(super) mod queue;
 mod rows;
+mod runs;
 mod tools;
 
 use crate::config::ChatWidth;
@@ -244,6 +245,38 @@ impl Workbench {
         true
     }
 
+    /// The messages as they are shown: runs of calls folded, and after each turn what it changed.
+    fn chat_rows(chat: &Chat, found: Option<usize>, cx: &Context<Self>) -> Vec<AnyElement> {
+        let working = Self::works(chat);
+        let one = |index: usize| {
+            let message = &chat.messages[index];
+            let row = match &message.aside {
+                Some(aside) => Self::aside_row(chat, index, aside, message, cx),
+                None if message.tool => Self::tool_row(chat, index, message, cx),
+                None => {
+                    let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
+                    rows::said_row(index, message, pictures, cx)
+                }
+            };
+            div()
+                .rounded_md()
+                .when(found == Some(index), |row| {
+                    row.debug_selector(move || format!("found-{index}"))
+                        .bg(cx.theme().accent)
+                })
+                .child(row)
+                .into_any_element()
+        };
+        runs::rows(&chat.messages, working)
+            .into_iter()
+            .map(|row| match row {
+                runs::Row::One(index) => one(index),
+                runs::Row::Run(start, end) => Self::run_row(chat, start, end, working, found, cx),
+                runs::Row::Changes(end) => Self::turn_changes(chat, end, cx),
+            })
+            .collect()
+    }
+
     pub(super) fn chat_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(chat) = &self.chat else {
             return div().into_any_element();
@@ -343,23 +376,6 @@ impl Workbench {
     /// What was said, as far as it is shown.
     fn messages_view(&self, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
         let found = self.found_in_chat(cx).map(|(message, ..)| message);
-        let messages = chat.messages.iter().enumerate().map(|(index, message)| {
-            let row = match &message.aside {
-                Some(aside) => Self::aside_row(chat, index, aside, message, cx),
-                None if message.tool => Self::tool_row(chat, index, message, cx),
-                None => {
-                    let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
-                    rows::said_row(index, message, pictures, cx)
-                }
-            };
-            div()
-                .rounded_md()
-                .when(found == Some(index), |row| {
-                    row.debug_selector(move || format!("found-{index}"))
-                        .bg(cx.theme().accent)
-                })
-                .child(row)
-        });
         div()
             .id("messages")
             .flex_1()
@@ -369,7 +385,7 @@ impl Workbench {
             .gap_3()
             .overflow_y_scroll()
             .track_scroll(&chat.scroll)
-            .children(messages)
+            .children(Self::chat_rows(chat, found, cx))
             .children(
                 chat.messages
                     .is_empty()

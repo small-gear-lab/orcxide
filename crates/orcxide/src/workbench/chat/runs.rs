@@ -1,0 +1,460 @@
+// Folding a run of calls into one line and summing what a turn changed follow Orca
+// (https://github.com/stablyai/orca), commit f1b336028:
+//   src/shared/native-chat/tools/native-chat-tool-run-sentence.ts
+//   src/shared/native-chat/tools/native-chat-tool-icon.ts
+//   src/shared/native-chat/tools/native-chat-turn-diffs.ts
+//   src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Runs of calls folded into one line, and the changes of each turn at its end.
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{FileEdit, Message};
+
+use super::{Chat, tools};
+use crate::i18n::{tr, trf};
+use crate::workbench::Workbench;
+
+/// How many changed files a turn shows before the rest are asked for.
+const SHOWN_FILES: usize = 5;
+
+/// What the calls of a kind are called: one of them and several, settled and running.
+fn clause(name: &str) -> [&'static str; 4] {
+    match name {
+        "Read" | "read_file" | "view_file" => [
+            "Read 1 file",
+            "Read {} files",
+            "Reading 1 file",
+            "Reading {} files",
+        ],
+        "Grep" | "Glob" => [
+            "Searched 1 time",
+            "Searched {} times",
+            "Searching 1 time",
+            "Searching {} times",
+        ],
+        "LS" | "list_dir" => [
+            "Listed 1 directory",
+            "Listed {} directories",
+            "Listing 1 directory",
+            "Listing {} directories",
+        ],
+        "Bash" | "shell" | "exec_command" | "shell_command" | "exec" | "local_shell" => [
+            "Ran 1 command",
+            "Ran {} commands",
+            "Running 1 command",
+            "Running {} commands",
+        ],
+        "Edit" | "MultiEdit" | "Write" | "NotebookEdit" | "apply_patch" => [
+            "Edited 1 file",
+            "Edited {} files",
+            "Editing 1 file",
+            "Editing {} files",
+        ],
+        "WebFetch" | "WebSearch" | "web_search" => [
+            "Searched the web 1 time",
+            "Searched the web {} times",
+            "Searching the web 1 time",
+            "Searching the web {} times",
+        ],
+        "Task" | "Agent" => [
+            "Ran 1 agent",
+            "Ran {} agents",
+            "Running 1 agent",
+            "Running {} agents",
+        ],
+        "TodoWrite" | "update_plan" => [
+            "Updated the plan",
+            "Updated the plan {} times",
+            "Updating the plan",
+            "Updating the plan {} times",
+        ],
+        name if name.starts_with("mcp__") => [
+            "Used 1 integration",
+            "Used {} integrations",
+            "Using 1 integration",
+            "Using {} integrations",
+        ],
+        _ => [
+            "Used 1 tool",
+            "Used {} tools",
+            "Using 1 tool",
+            "Using {} tools",
+        ],
+    }
+}
+
+/// The one line a run reads as, its kinds of calls in the order they first came.
+fn sentence(calls: &[Message], live: bool) -> String {
+    let mut counts: Vec<([&'static str; 4], usize)> = Vec::new();
+    for call in calls.iter().filter_map(|message| message.call.as_deref()) {
+        let clause = clause(&call.name);
+        match counts.iter_mut().find(|(known, _)| *known == clause) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((clause, 1)),
+        }
+    }
+    let mut said = counts.into_iter().enumerate().map(|(at, (clause, count))| {
+        let [one, many] = if live {
+            [clause[2], clause[3]]
+        } else {
+            [clause[0], clause[1]]
+        };
+        let text = if count == 1 {
+            tr(one).to_owned()
+        } else {
+            trf(many, &[&count.to_string()])
+        };
+        if at == 0 { text } else { continued(&text) }
+    });
+    let mut all: Vec<String> = said.by_ref().collect();
+    let Some(last) = all.pop() else {
+        return String::new();
+    };
+    match all.as_slice() {
+        [] => last,
+        [first] => trf("{} and {}", &[first, &last]),
+        leading => trf("{}, and {}", &[&leading.join(tr(", ")), &last]),
+    }
+}
+
+/// A clause in the middle of a sentence begins in lower case in the languages that write it so.
+fn continued(clause: &str) -> String {
+    use crate::i18n::Language;
+    if !matches!(
+        crate::i18n::language(),
+        Language::English
+            | Language::Spanish
+            | Language::French
+            | Language::Portuguese
+            | Language::Russian
+            | Language::Turkish
+    ) {
+        return clause.to_owned();
+    }
+    let mut letters = clause.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_lowercase().chain(letters).collect()
+    })
+}
+
+/// The end of the run of calls that begins at `start`, when it folds: two calls or more.
+pub(super) fn run_from(messages: &[Message], start: usize) -> Option<usize> {
+    let calls = |message: &Message| message.tool && message.call.is_some();
+    let end = start + messages[start..].iter().take_while(|m| calls(m)).count();
+    (end - start >= 2).then_some(end)
+}
+
+/// What is shown as one row of the chat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Row {
+    One(usize),
+    /// The calls from the first to before the second.
+    Run(usize, usize),
+    /// The changes of the turn that ends before this message.
+    Changes(usize),
+}
+
+/// The rows of these messages, in their order.
+pub(super) fn rows(messages: &[Message], working: bool) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let mut index = 0;
+    while index < messages.len() {
+        let run = run_from(messages, index);
+        rows.push(run.map_or(Row::One(index), |end| Row::Run(index, end)));
+        index = run.unwrap_or(index + 1);
+        if turn_ends(messages, index - 1, working) {
+            let began = turn_start(messages, index).unwrap_or_default();
+            if !changes(&messages[began..index]).is_empty() {
+                rows.push(Row::Changes(index));
+            }
+        }
+    }
+    rows
+}
+
+/// The row that holds the message.
+pub(super) fn row_of(messages: &[Message], working: bool, message: usize) -> usize {
+    let holds = |row: &Row| match *row {
+        Row::One(at) => at == message,
+        Row::Run(start, end) => (start..end).contains(&message),
+        Row::Changes(_) => false,
+    };
+    rows(messages, working)
+        .iter()
+        .position(holds)
+        .unwrap_or_default()
+}
+
+/// A file a turn changed, with every edit of it.
+#[derive(Debug, Default)]
+pub(super) struct Changed<'a> {
+    pub path: &'a str,
+    pub added: usize,
+    pub removed: usize,
+    pub cut: bool,
+    pub deleted: bool,
+    pub edits: Vec<&'a FileEdit>,
+}
+
+/// The files the calls of these messages changed. A call that failed or has not answered changed nothing that is known.
+pub(super) fn changes(messages: &[Message]) -> Vec<Changed<'_>> {
+    let mut files: Vec<Changed> = Vec::new();
+    let done = messages
+        .iter()
+        .filter_map(|message| message.call.as_deref())
+        .filter(|call| call.output.is_some() && !call.failed);
+    for edit in done.flat_map(|call| &call.files) {
+        let at = files.iter().position(|file| file.path == edit.path);
+        let file = if let Some(at) = at {
+            &mut files[at]
+        } else {
+            files.push(Changed {
+                path: &edit.path,
+                ..Changed::default()
+            });
+            let last = files.len() - 1;
+            &mut files[last]
+        };
+        let (added, removed) = edit.counts();
+        file.added += added;
+        file.removed += removed;
+        file.cut |= edit.cut;
+        file.deleted = edit.change == orcxide_core::EditKind::Deleted;
+        file.edits.push(edit);
+    }
+    files
+}
+
+/// Where the turn that ends before `end` began.
+pub(super) fn turn_start(messages: &[Message], end: usize) -> Option<usize> {
+    messages[..end]
+        .iter()
+        .rposition(|message| message.said() && message.from_user)
+}
+
+/// Whether a turn ends here: before what the user says next, or at the end of a conversation that is at rest.
+pub(super) fn turn_ends(messages: &[Message], index: usize, working: bool) -> bool {
+    messages
+        .get(index + 1)
+        .map_or(!working, |next| next.said() && next.from_user)
+}
+
+impl Workbench {
+    /// The line of a run, and its calls while it is open.
+    pub(super) fn run_row(
+        chat: &Chat,
+        start: usize,
+        end: usize,
+        working: bool,
+        found: Option<usize>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let calls = &chat.messages[start..end];
+        let first = calls[0].call.as_deref().map(|call| call.id.as_str());
+        let key = format!(
+            "run-{}",
+            first.filter(|id| !id.is_empty()).unwrap_or_default()
+        );
+        let open = chat.opened.contains(&key) || found.is_some_and(|at| (start..end).contains(&at));
+        let live = working
+            && end == chat.messages.len()
+            && calls
+                .iter()
+                .any(|m| m.call.as_ref().is_some_and(|c| c.output.is_none()));
+        let failed = calls
+            .iter()
+            .any(|m| m.call.as_ref().is_some_and(|c| c.failed));
+        let head = div()
+            .id(("run", start))
+            .debug_selector(move || format!("run-{start}"))
+            .flex()
+            .gap_1()
+            .opacity(0.6)
+            .cursor_pointer()
+            .child(if open { "▾" } else { "▸" })
+            .child(div().min_w_0().truncate().child(sentence(calls, live)))
+            .children(failed.then(|| div().text_color(cx.theme().danger).child("✕")))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
+        let members = open.then(|| {
+            let rows = (start..end).map(|at| {
+                let row = Self::tool_row(chat, at, &chat.messages[at], cx);
+                div()
+                    .rounded_md()
+                    .when(found == Some(at), |row| {
+                        row.debug_selector(move || format!("found-{at}"))
+                            .bg(cx.theme().accent)
+                    })
+                    .child(row)
+            });
+            div().flex().flex_col().gap_1().pl_4().children(rows)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(head)
+            .children(members)
+            .into_any_element()
+    }
+
+    /// The card of what a turn changed, when it changed something.
+    pub(super) fn turn_changes(chat: &Chat, end: usize, cx: &Context<Self>) -> AnyElement {
+        let began = turn_start(&chat.messages, end);
+        let files = changes(&chat.messages[began.unwrap_or_default()..end]);
+        // A turn that began before what is loaded would read as the whole of it.
+        let partial = began.is_none() && chat.more || files.iter().any(|file| file.cut);
+        let theme = cx.theme();
+        let counts = |added: usize, removed: usize| {
+            div()
+                .flex()
+                .gap_2()
+                .child(div().text_color(theme.success).child(format!("+{added}")))
+                .child(div().text_color(theme.danger).child(format!("−{removed}")))
+        };
+        let single = files.len() == 1 && !partial;
+        let all_key = format!("turn-all-{end}");
+        let shown = if chat.opened.contains(&all_key) {
+            files.len()
+        } else {
+            files.len().min(SHOWN_FILES)
+        };
+        let head = (!single).then(|| {
+            let added = files.iter().map(|file| file.added).sum();
+            let removed = files.iter().map(|file| file.removed).sum();
+            let title = if files.len() == 1 {
+                tr("1 changed file").to_owned()
+            } else {
+                trf("{} changed files", &[&files.len().to_string()])
+            };
+            div()
+                .flex()
+                .gap_2()
+                .px_2()
+                .py_0p5()
+                .child(title)
+                .child(counts(added, removed))
+                .children(partial.then(|| div().opacity(0.6).child(tr("Partial diff"))))
+        });
+        let directory = chat.composer.directory();
+        let rows = files.iter().take(shown).enumerate().map(|(at, file)| {
+            let key = format!("turn-{end}-{}", file.path);
+            let open = chat.opened.contains(&key);
+            let path = directory
+                .and_then(|directory| std::path::Path::new(file.path).strip_prefix(directory).ok())
+                .map_or_else(|| file.path.to_owned(), |path| path.display().to_string());
+            let row = div()
+                .id(ElementId::Name(format!("changed-{end}-{at}").into()))
+                .debug_selector(move || format!("changed-{end}-{at}"))
+                .flex()
+                .gap_2()
+                .px_2()
+                .cursor_pointer()
+                .child(if open { "▾" } else { "▸" })
+                .child(div().min_w_0().truncate().child(path))
+                .children(
+                    file.deleted
+                        .then(|| div().opacity(0.6).child(tr("Deleted"))),
+                )
+                .child(counts(file.added, file.removed))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
+            let diffs = open.then(|| {
+                let cards = file.edits.iter().map(|edit| tools::change_card(edit, cx));
+                div()
+                    .debug_selector(|| "turn-diff".to_owned())
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .px_2()
+                    .pb_1()
+                    .children(cards)
+            });
+            div().flex().flex_col().child(row).children(diffs)
+        });
+        let more = (files.len() > shown).then(|| {
+            let hidden = (files.len() - shown).to_string();
+            div()
+                .id(ElementId::Name(all_key.clone().into()))
+                .px_2()
+                .cursor_pointer()
+                .opacity(0.6)
+                .child(trf("Show {} more", &[&hidden]))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&all_key, cx)))
+        });
+        div()
+            .debug_selector(move || format!("turn-changes-{end}"))
+            .flex()
+            .flex_col()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .children(head)
+            .children(rows)
+            .children(more)
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use orcxide_core::{Message, ToolCall};
+    use serde_json::json;
+
+    use super::{Row, changes, row_of, rows, run_from, sentence, turn_ends};
+
+    fn call(name: &str, input: &serde_json::Value, failed: bool) -> Message {
+        let mut call = ToolCall::new(name, name, input);
+        call.answered("", failed);
+        Message {
+            from_user: false,
+            text: name.to_owned(),
+            tool: true,
+            call: Some(Box::new(call)),
+            pictures: Vec::new(),
+            at: None,
+            aside: None,
+        }
+    }
+
+    #[test]
+    fn a_run_reads_as_one_sentence_in_the_order_of_the_work() {
+        let calls = [
+            call("Read", &json!({}), false),
+            call("Edit", &json!({}), false),
+            call("Read", &json!({}), false),
+            call("Bash", &json!({}), false),
+        ];
+        assert_eq!(
+            sentence(&calls, false),
+            "Read 2 files, edited 1 file, and ran 1 command"
+        );
+        assert_eq!(
+            sentence(&calls[..2], true),
+            "Reading 1 file and editing 1 file"
+        );
+        assert_eq!(run_from(&calls, 0), Some(4));
+        assert_eq!(run_from(&calls, 3), None);
+    }
+
+    #[test]
+    fn a_turn_sums_what_its_calls_changed() {
+        let edit = |path: &str, failed| {
+            let input = json!({"file_path": path, "old_string": "a", "new_string": "b"});
+            call("Edit", &input, failed)
+        };
+        let turn = [edit("/w/a", false), edit("/w/a", false), edit("/w/b", true)];
+        let files = changes(&turn);
+        assert_eq!(files.len(), 1);
+        assert_eq!(
+            (files[0].added, files[0].removed, files[0].edits.len()),
+            (2, 2, 2)
+        );
+        assert!(turn_ends(&turn, 2, false) && !turn_ends(&turn, 2, true));
+        assert!(!turn_ends(&turn, 0, false));
+        assert_eq!(rows(&turn, false), [Row::Run(0, 3), Row::Changes(3)]);
+        assert_eq!(rows(&turn, true), [Row::Run(0, 3)]);
+        assert_eq!(row_of(&turn, false, 2), 0);
+    }
+}
