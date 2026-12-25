@@ -55,7 +55,7 @@ impl Workbench {
             .iter()
             .filter_map(|&pane| self.busy(pane, cx))
             .collect();
-        if busy.is_empty() {
+        if busy.is_empty() || !self.prefs.confirmations.running {
             then(self, window, cx);
             return;
         }
@@ -88,7 +88,8 @@ impl Workbench {
         };
         let stop = Choice::new("stop", label, true, then);
         let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![stop], ticket, cx);
+        let confirmation = Confirmation::new(title, lines, vec![stop], ticket, cx)
+            .skippable("confirmations.running");
         self.ask_confirmation(confirmation, window, cx);
     }
 

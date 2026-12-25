@@ -4,6 +4,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -105,6 +106,8 @@ pub(super) struct Confirmation {
     focus: FocusHandle,
     /// Where the keys go back to when it is cancelled, other than to the middle of the window.
     back: Option<FocusHandle>,
+    /// The setting that says whether to ask this, and whether "Don't ask again" is ticked.
+    skip: Option<(&'static str, bool)>,
 }
 
 impl Confirmation {
@@ -124,7 +127,14 @@ impl Confirmation {
             chosen: 0,
             focus: cx.focus_handle(),
             back: None,
+            skip: None,
         }
+    }
+
+    /// Offer not to be asked this again: an answer given with the box ticked turns `setting` off.
+    pub(super) const fn skippable(mut self, setting: &'static str) -> Self {
+        self.skip = Some((setting, false));
+        self
     }
 
     /// Say what would be lost, now that it is known, and offer the answers.
@@ -132,6 +142,11 @@ impl Confirmation {
         self.lines = lines;
         self.choices = choices;
         self.waiting = false;
+    }
+
+    /// How many things the keys move between: the buttons, and the box when there is one.
+    fn stops(&self) -> usize {
+        self.choices.len() + 1 + usize::from(self.skip.is_some())
     }
 
     /// Give the keys back to what had them when it is cancelled.
@@ -179,20 +194,37 @@ impl Workbench {
             self.cancel_confirmation(window, cx);
             return;
         }
+        // The box comes after the buttons.
+        if at > confirmation.choices.len() {
+            self.tick_skip(cx);
+            return;
+        }
         if confirmation.waiting {
             return;
         }
+        let skip = confirmation.skip;
         let Some(choice) = confirmation.choices.get(at - 1) else {
             return;
         };
         let run = choice.run.clone();
         self.cancel_confirmation(window, cx);
+        if let Some((setting, true)) = skip {
+            self.stop_asking(setting);
+        }
         run(self, window, cx);
+    }
+
+    fn tick_skip(&mut self, cx: &mut Context<Self>) {
+        let skip = self.confirmation.as_mut().and_then(|c| c.skip.as_mut());
+        if let Some((_, ticked)) = skip {
+            *ticked = !*ticked;
+            cx.notify();
+        }
     }
 
     fn step_choice(&mut self, step: usize, cx: &mut Context<Self>) {
         if let Some(confirmation) = &mut self.confirmation {
-            let buttons = confirmation.choices.len() + 1;
+            let buttons = confirmation.stops();
             confirmation.chosen = (confirmation.chosen + step) % buttons;
             cx.notify();
         }
@@ -263,8 +295,8 @@ impl Workbench {
             }))
             .on_action(cx.listener(|this, _: &Following, _, cx| this.step_choice(1, cx)))
             .on_action(cx.listener(|this, _: &Preceding, _, cx| {
-                let count = this.confirmation.as_ref().map_or(0, |c| c.choices.len());
-                this.step_choice(count, cx);
+                let count = this.confirmation.as_ref().map_or(1, Confirmation::stops);
+                this.step_choice(count - 1, cx);
             }))
             .flex()
             .flex_col()
@@ -281,8 +313,30 @@ impl Workbench {
                     .overflow_y_scroll()
                     .children(lines),
             )
+            .children(Self::skip_view(confirmation, cx))
             .child(div().flex().justify_end().gap_2().children(buttons));
         Some((confirmation.title.clone(), content.into_any_element()))
+    }
+
+    fn skip_view(confirmation: &Confirmation, cx: &Context<Self>) -> Option<Div> {
+        let (_, ticked) = confirmation.skip?;
+        let chosen = confirmation.chosen > confirmation.choices.len();
+        let outline = if chosen {
+            cx.theme().foreground
+        } else {
+            cx.theme().transparent
+        };
+        let toggle = Checkbox::new("confirmation-skip")
+            .label(tr("Don't ask again"))
+            .checked(ticked)
+            .on_click(cx.listener(|this, _: &bool, _, cx| this.tick_skip(cx)));
+        Some(
+            div()
+                .debug_selector(|| "confirmation-skip".to_owned())
+                .border_1()
+                .border_color(outline)
+                .child(toggle),
+        )
     }
 
     /// What the question says, for tests.

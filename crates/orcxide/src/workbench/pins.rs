@@ -118,7 +118,7 @@ impl Workbench {
                 "Don't ask again for pinned tabs",
                 false,
                 move |this, window, cx| {
-                    this.stop_asking_about_pins();
+                    this.stop_asking("tabs.confirm_close_pinned");
                     close(this, window, cx);
                 },
             ),

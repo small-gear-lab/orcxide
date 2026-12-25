@@ -46,6 +46,7 @@ fn entry(
 ) -> Stateful<Div> {
     let filled = cx.theme().sidebar_accent;
     button(id, icon)
+        .debug_selector(move || id.to_owned())
         .text_color(cx.theme().muted_foreground)
         .hover(|this| this.bg(filled))
         .when(shown, |this| {
@@ -102,20 +103,24 @@ impl Workbench {
                 Box::new(ShowActivity),
                 cx,
             ))
-            .child(entry(
-                "rail-tasks",
-                IconName::ListTodo,
-                shown(Overlay::Tasks),
-                Box::new(ShowTasks),
-                cx,
-            ))
-            .child(entry(
-                "rail-automations",
-                IconName::CalendarClock,
-                shown(Overlay::Automations),
-                Box::new(ShowAutomations),
-                cx,
-            ))
+            .children((!self.prefs.hidden.tasks).then(|| {
+                entry(
+                    "rail-tasks",
+                    IconName::ListTodo,
+                    shown(Overlay::Tasks),
+                    Box::new(ShowTasks),
+                    cx,
+                )
+            }))
+            .children((!self.prefs.hidden.automations).then(|| {
+                entry(
+                    "rail-automations",
+                    IconName::CalendarClock,
+                    shown(Overlay::Automations),
+                    Box::new(ShowAutomations),
+                    cx,
+                )
+            }))
             .child(entry(
                 "rail-browser",
                 IconName::Globe,

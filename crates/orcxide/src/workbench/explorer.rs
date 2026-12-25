@@ -16,7 +16,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Scope, changed_files, empty_directories, files_apart};
+use orcxide_core::{Scope, changed_files, empty_directories, files_apart, follow_links};
 
 use super::Workbench;
 use crate::terminal_view::DraggedFile;
@@ -191,6 +191,7 @@ impl Workbench {
 
     fn read_tree(&self, window: &Window, cx: &Context<Self>) -> Task<()> {
         let root = self.explorer.root.clone();
+        let follow = self.prefs.follow_symlinks;
         let reading = cx.background_spawn({
             let root = root.clone();
             async move {
@@ -200,6 +201,9 @@ impl Workbench {
                 let ignored: HashSet<String> = ignored.into_iter().collect();
                 let faded = view::faded(&paths, &ignored);
                 paths.extend(ignored.iter().cloned());
+                if follow {
+                    follow_links(&root, &mut paths);
+                }
                 paths.sort_unstable();
                 // What was removed is still listed, to be seen as removed.
                 paths.extend(
@@ -306,11 +310,6 @@ impl Workbench {
             })
             .size_3()
         });
-        let kind = if row.directory {
-            IconName::Folder
-        } else {
-            IconName::FileText
-        };
         let mark = self.explorer.mark(&row);
         let color = mark.map(|mark| crate::look::git_color(mark, cx));
         let outside = (!self.prefs.editor.is_empty())
@@ -336,7 +335,7 @@ impl Workbench {
             .when(target, |row| row.bg(cx.theme().drop_target))
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(div().w_3().flex_none().text_color(muted).children(fold))
-            .child(Icon::new(kind).size_3p5().flex_none().text_color(muted))
+            .child(self.picture(&row.path, directory, open, cx))
             .child(
                 div()
                     .flex_1()
@@ -382,6 +381,33 @@ impl Workbench {
                 Self::takes_drops(element, directory, closed, cx)
             })
             .into_any_element()
+    }
+
+    /// The picture of a row: that of the chosen icon theme where it has one.
+    fn picture(&self, path: &str, directory: bool, open: bool, cx: &App) -> AnyElement {
+        let name = path.trim_end_matches('/').rsplit('/').next();
+        let themed = self.prefs.icons.as_ref().zip(name);
+        let themed = themed.and_then(|(theme, name)| {
+            if directory {
+                theme.folder(name, open)
+            } else {
+                theme.file(name)
+            }
+        });
+        if let Some(picture) = themed {
+            return img(picture.clone())
+                .size_3p5()
+                .flex_none()
+                .into_any_element();
+        }
+        let kind = if directory {
+            IconName::Folder
+        } else {
+            IconName::FileText
+        };
+        let muted = cx.theme().muted_foreground;
+        let icon = Icon::new(kind).size_3p5().flex_none().text_color(muted);
+        icon.into_any_element()
     }
 
     /// The rows of the tree, with the field for a name where it is being typed.

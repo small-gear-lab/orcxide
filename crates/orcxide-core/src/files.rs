@@ -1,7 +1,8 @@
 //! The files of a workspace, for finding one by name.
 
+use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::git;
 
@@ -93,6 +94,51 @@ pub fn empty_directories(root: &Path) -> Vec<String> {
     found
 }
 
+/// Put what is in the linked directories among `paths` in place of the links, to be listed as directories.
+pub fn follow_links(root: &Path, paths: &mut Vec<String>) {
+    let mut seen: HashSet<PathBuf> = fs::canonicalize(root).into_iter().collect();
+    let mut links = Vec::new();
+    paths.retain(|path| {
+        let at = root.join(path);
+        let linked = fs::symlink_metadata(&at).is_ok_and(|m| m.is_symlink()) && at.is_dir();
+        if linked {
+            links.push(path.clone());
+        }
+        !linked
+    });
+    while let Some(link) = links.pop() {
+        let at = root.join(&link);
+        // A link to what was listed already is left closed, so that there are no loops.
+        let fresh = fs::canonicalize(&at).is_ok_and(|real| seen.insert(real));
+        let entries = fresh.then(|| fs::read_dir(&at).ok()).flatten();
+        let Some(entries) = entries else {
+            paths.push(link);
+            continue;
+        };
+        let mut directories = vec![entries];
+        while let Some(entries) = directories.pop() {
+            for entry in entries.flatten() {
+                if paths.len() >= LIMIT {
+                    return;
+                }
+                let path = entry.path();
+                let relative = path.strip_prefix(root).ok().and_then(Path::to_str);
+                let (Some(relative), Ok(kind)) = (relative, entry.file_type()) else {
+                    continue;
+                };
+                if BULK.iter().any(|name| entry.file_name() == *name) {
+                } else if kind.is_dir() {
+                    directories.extend(fs::read_dir(&path));
+                } else if kind.is_symlink() && path.is_dir() {
+                    links.push(relative.to_owned());
+                } else {
+                    paths.push(relative.to_owned());
+                }
+            }
+        }
+    }
+}
+
 fn names(output: &str) -> impl Iterator<Item = String> {
     output
         .split('\0')
@@ -120,5 +166,31 @@ fn walk(root: &Path, directory: &Path, found: &mut Vec<String>) {
         } else if let Some(relative) = path.strip_prefix(root).ok().and_then(Path::to_str) {
             found.push(relative.to_owned());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    use super::{files, follow_links};
+
+    #[test]
+    fn a_linked_directory_is_listed_only_once_and_without_a_loop() {
+        let root = std::env::temp_dir().join(format!("orcxide-follow-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("workspace")).unwrap();
+        fs::create_dir_all(root.join("shared/deep")).unwrap();
+        fs::write(root.join("shared/deep/note"), "n").unwrap();
+        symlink(root.join("shared"), root.join("workspace/linked")).unwrap();
+        symlink(root.join("shared"), root.join("shared/deep/back")).unwrap();
+        let workspace = root.join("workspace");
+        let mut found = files(&workspace);
+        assert_eq!(found, ["linked"]);
+        follow_links(&workspace, &mut found);
+        found.sort();
+        assert_eq!(found, ["linked/deep/back", "linked/deep/note"]);
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -2856,7 +2856,7 @@ fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
         });
     });
     // Tall enough for the check at the end of the general settings.
-    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.)));
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
     cx.run_until_parked();
     assert!(cx.debug_bounds("update-status").is_none());
     click_selector("check-for-updates", cx);
@@ -3143,8 +3143,21 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
     cx.run_until_parked();
     kept(cx);
 
-    ask(cx);
-    cx.simulate_keystrokes("tab enter");
+    // Told not to ask, work that is not committed is still asked about.
+    view.update(cx, |workbench, _| {
+        workbench.set_confirmations(crate::config::ConfirmationsConfig {
+            workspaces: false,
+            ..Default::default()
+        });
+    });
+    assert!(ask(cx).is_some_and(|said| said.contains("draft")));
+    cx.simulate_keystrokes("escape");
+    kept(cx);
+    // With only what git leaves out, it goes at once.
+    std::fs::remove_file(made.join("draft")).expect("remove");
+    git(&made, &["checkout", "-q", ".gitignore"]);
+    std::fs::remove_file(made.join("run.log")).expect("remove");
+    assert_eq!(ask(cx), None);
     cx.run_until_parked();
     assert!(!made.exists());
     assert_ne!(active_path(&view, cx), Some(made.clone()));
@@ -9508,4 +9521,103 @@ fn no_more_terminals_run_than_the_settings_allow(cx: &mut TestAppContext) {
     assert!(said.contains("terminal.max_terminals"), "{said}");
     limit(0, cx);
     assert_eq!(refused(cx), None);
+}
+
+#[gpui_kit::test]
+fn a_confirmation_that_is_told_so_is_not_asked_again(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let run = |cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-shift-d");
+        cx.simulate_input("sleep 30");
+        cx.simulate_keystrokes("enter");
+        wait_until_busy(&view, cx);
+        cx.simulate_keystrokes("ctrl-w");
+    };
+    run(cx);
+    assert!(asked(&view, cx).is_some());
+    // The box is before Cancel when going backwards; Return ticks it.
+    cx.simulate_keystrokes("shift-tab enter");
+    assert!(asked(&view, cx).is_some());
+    // From the box: Cancel, then "Stop".
+    cx.simulate_keystrokes("tab tab enter");
+    assert_eq!(asked(&view, cx), None);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    run(cx);
+    assert_eq!(asked(&view, cx), None);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+}
+
+#[gpui_kit::test]
+fn the_general_settings_change_what_the_window_shows(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    assert!(cx.debug_bounds("rail-tasks").is_some());
+    view.update(cx, |workbench, cx| {
+        let mut config = crate::config::Config::default();
+        config.appearance.show_tasks_button = false;
+        workbench.set_general(&config);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rail-tasks").is_none());
+    assert!(cx.debug_bounds("rail-automations").is_some());
+}
+
+#[gpui_kit::test]
+fn a_worktree_made_outside_can_be_left_out(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-external-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    git(&repository, &["worktree", "add", "-q", "../elsewhere"]);
+    git(
+        &repository,
+        &["worktree", "add", "-q", "../workspaces/repo/ours"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            backend,
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let listed = |hide: bool, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.set_worktrees_root(root.join("workspaces"));
+                workbench.set_workspaces(crate::config::WorkspacesConfig {
+                    hide_external: hide,
+                    ..Default::default()
+                });
+                workbench.refresh(window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            workbench.sidebar.projects[0].worktrees.len()
+        })
+    };
+    assert_eq!(listed(false, cx), 3);
+    assert_eq!(listed(true, cx), 2);
+    let _ = std::fs::remove_dir_all(&root);
 }

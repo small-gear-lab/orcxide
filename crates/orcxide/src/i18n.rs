@@ -344,6 +344,12 @@ mod tests {
         "geist mono",
         "maple mono",
         "departure mono",
+        // What is wrong with an icon theme, said on standard error.
+        "outside of the plugin",
+        "not a file, or too large",
+        "{path}: schemaVersion",
+        "{path}: more than",
+        "{picture}: not",
         // Sent to an agent or a program.
         // The lines of a patch, which is read again.
         "new file mode ",

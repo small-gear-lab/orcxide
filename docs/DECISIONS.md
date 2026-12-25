@@ -2585,3 +2585,17 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
 - The history of a workspace is a `HISTFILE` under the registry directory (`fish_history` for fish). A shell whose
   startup files set `HISTFILE` keeps its own: orcxide does not wrap shells.
 - A theme of Warp is one mode: it goes to the light or the dark colors by the luminance of its background.
+
+## General switches (#568)
+
+- "Don't ask again" is a box in the question, as in Orca. The keys are under `[confirmations]`; a pinned tab keeps
+  `tabs.confirm_close_pinned`.
+- With the question about workspaces off, one that has uncommitted or untracked files, unsaved files or review notes
+  is still asked about.
+- A worktree is "external" when it is neither under the workspace directory of orcxide, the one of the settings, nor
+  the place the project sets. The primary checkout and a workspace with terminals are always listed. External ones are
+  listed by default, since orcxide has listed them so far.
+- Each mode has its own theme of a plugin (`plugin_theme_light`, `plugin_theme_dark`); `plugin_theme` still counts for
+  its mode where a mode has none. Icon themes of plugins use the file format of Orca, with SVG files of the plugin.
+- "Reduce visual effects" turns off animations; orcxide draws no blur.
+- There is no name of the machine: nothing in orcxide shows this machine to another one.

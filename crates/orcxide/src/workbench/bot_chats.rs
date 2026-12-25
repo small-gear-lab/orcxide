@@ -126,6 +126,10 @@ impl Workbench {
         let Some((_, session)) = self.chat_found(id) else {
             return;
         };
+        if !self.prefs.confirmations.chats {
+            self.delete_chat(id, window, cx);
+            return;
+        }
         let notes = ChatNotes::read(&bot.home).unwrap_or_default();
         let name = chat_title(Some(&session), &notes, &bot.home);
         self.ask(Question::RenameChat(id.to_owned()), tr("Name"), window, cx);
@@ -194,7 +198,8 @@ impl Workbench {
         });
         let ticket = self.next_id();
         let title = tr("Delete this chat?").to_owned();
-        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx)
+            .skippable("confirmations.chats");
         self.ask_confirmation(confirmation, window, cx);
     }
 

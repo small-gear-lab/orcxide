@@ -32,6 +32,7 @@ pub struct Config {
     pub artifacts: ArtifactsConfig,
     pub updates: UpdatesConfig,
     pub tabs: TabsConfig,
+    pub confirmations: ConfirmationsConfig,
     pub floating: FloatingConfig,
     pub tasks: TasksConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
@@ -70,6 +71,12 @@ pub struct Config {
     pub quick_commands: Vec<QuickCommand>,
     /// The colors of an enabled plugin, as `plugin/theme`.
     pub plugin_theme: Option<String>,
+    /// As `plugin_theme`, for one mode, where it stands in place of it.
+    pub plugin_theme_light: Option<String>,
+    pub plugin_theme_dark: Option<String>,
+    /// The pictures of files of an enabled plugin, as `plugin/title`.
+    pub icon_theme: Option<String>,
+    pub files: FilesConfig,
 }
 
 /// An app of the "Open in" menu.
@@ -118,6 +125,8 @@ pub struct WorkspacesConfig {
     pub branch_prefix_custom: String,
     /// Fast-forward the local base branch when a workspace is made, unless it has work of its own.
     pub update_local_base: bool,
+    /// Leave the worktrees of a project that were made outside orcxide out of the lists.
+    pub hide_external: bool,
 }
 
 /// How changes are listed and compared, and what a new pull request starts with.
@@ -190,13 +199,29 @@ impl WorkspacesConfig {
 }
 
 /// The typeface and the size of the window.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AppearanceConfig {
     /// Geist when empty.
     pub font_family: String,
     /// Steps of 1.2 times the size, as Orca counts its zoom; 0 is the usual size.
     pub ui_zoom: f32,
+    /// No animations of menus, dialogs and scrolling.
+    pub reduce_visual_effects: bool,
+    pub show_tasks_button: bool,
+    pub show_automations_button: bool,
+}
+
+impl Default for AppearanceConfig {
+    fn default() -> Self {
+        Self {
+            font_family: String::new(),
+            ui_zoom: 0.0,
+            reduce_visual_effects: false,
+            show_tasks_button: true,
+            show_automations_button: true,
+        }
+    }
 }
 
 /// The range and the step of the zoom, as Orca has them.
@@ -382,6 +407,40 @@ impl Default for TasksConfig {
             gitlab: true,
             linear: true,
             jira: true,
+        }
+    }
+}
+
+/// How the files of a workspace are listed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FilesConfig {
+    /// List what is in linked directories, in the explorer and when a file is looked for.
+    pub follow_symlinks: bool,
+}
+
+/// What is asked before it is done. A pinned tab has its own key, under `tabs`.
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ConfirmationsConfig {
+    /// Before a terminal that runs an agent or a command is closed.
+    pub running: bool,
+    pub workspaces: bool,
+    pub automations: bool,
+    pub chats: bool,
+    pub artifacts: bool,
+}
+
+impl Default for ConfirmationsConfig {
+    fn default() -> Self {
+        Self {
+            running: true,
+            workspaces: true,
+            automations: true,
+            chats: true,
+            artifacts: true,
         }
     }
 }

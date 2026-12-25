@@ -141,14 +141,19 @@ fn recolored(mut theme: Value, plugin: &PluginTheme) -> Value {
 /// # Errors
 ///
 /// When the typeface cannot be loaded or a theme is not understood.
-pub fn install(cx: &mut App, chosen: Option<&PluginTheme>) -> Result<(), String> {
+pub fn install(cx: &mut App, chosen: &[PluginTheme]) -> Result<(), String> {
     cx.text_system()
         .add_fonts(FONTS.map(Cow::Borrowed).into())
         .map_err(|error| error.to_string())?;
+    set_colors(cx, chosen)
+}
+
+/// The colors of both modes, with those of `chosen` themes of plugins in place of theirs.
+pub fn set_colors(cx: &mut App, chosen: &[PluginTheme]) -> Result<(), String> {
     for (mode, said) in [(Mode::Light, light()), (Mode::Dark, dark())] {
-        let said = match chosen {
-            Some(theme) if theme.mode == mode => recolored(said, theme),
-            _ => said,
+        let said = match chosen.iter().find(|theme| theme.mode == mode) {
+            Some(theme) => recolored(said, theme),
+            None => said,
         };
         let mut config: ThemeConfig =
             serde_json::from_value(said).map_err(|error| error.to_string())?;
@@ -170,6 +175,7 @@ pub fn set_interface(cx: &mut App, appearance: &AppearanceConfig) {
         family => family,
     };
     let family = SharedString::from(family.to_owned());
+    cx.set_reduce_motion(appearance.reduce_visual_effects);
     // Every size in rem follows the size of the font, as the zoom of a browser does.
     let size = 16. * 1.2_f32.powf(appearance.ui_zoom);
     Theme::update(cx, |theme| {
@@ -245,7 +251,7 @@ mod tests {
     fn each_mode_has_its_own_colors_and_the_typeface(cx: &TestAppContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
-            super::install(cx, None).expect("installed");
+            super::install(cx, &[]).expect("installed");
             let mut seen = Vec::new();
             for mode in [ThemeMode::Light, ThemeMode::Dark] {
                 Theme::change(mode, None, cx);

@@ -134,6 +134,10 @@ impl Workbench {
     }
 
     fn confirm_unsharing(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.prefs.confirmations.artifacts {
+            self.ask_service(Ask::Unshare, path, window, cx);
+            return;
+        }
         let lines = vec![Line::Text(tr("The link stops working.").to_owned())];
         let unshare = Choice::new(
             "artifact-unshare-confirm",
@@ -141,7 +145,11 @@ impl Workbench {
             true,
             move |this, window, cx| this.ask_service(Ask::Unshare, path.clone(), window, cx),
         );
-        self.confirm_artifact(tr("Unshare"), lines, unshare, window, cx);
+        let ticket = self.next_id();
+        let title = tr("Unshare").to_owned();
+        let confirmation = Confirmation::new(title, lines, vec![unshare], ticket, cx)
+            .skippable("confirmations.artifacts");
+        self.ask_confirmation(confirmation, window, cx);
     }
 
     fn confirm_artifact(

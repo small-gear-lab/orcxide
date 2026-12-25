@@ -5,6 +5,8 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 use gpui_kit::*;
+use std::rc::Rc;
+
 use orcxide_core::{BranchPrefix, Scope};
 use orcxide_terminal::SpawnOptions;
 
@@ -13,9 +15,12 @@ use super::floating::Floating;
 use super::project_secrets::Keyring;
 use crate::backend::Change;
 use crate::config::{
-    CompareBase, FloatingConfig, OpenInApplication, SourceControlConfig, WorkspacesConfig,
+    CompareBase, Config, ConfirmationsConfig, FloatingConfig, OpenInApplication,
+    SourceControlConfig, WorkspacesConfig,
 };
 use crate::i18n::tr;
+use crate::icon_theme::IconTheme;
+use crate::plugins;
 use crate::shell_history;
 
 #[derive(Default)]
@@ -33,6 +38,21 @@ pub(super) struct Prefs {
     pub(super) source_control: SourceControlConfig,
     /// Where the histories of the shells of workspaces are kept; none until it is given.
     history: Option<PathBuf>,
+    pub(super) confirmations: ConfirmationsConfig,
+    /// Where orcxide makes worktrees when nothing else is said; none until it is given.
+    worktrees_root: Option<PathBuf>,
+    pub(super) follow_symlinks: bool,
+    /// The buttons of the rail that are left out.
+    pub(super) hidden: Hidden,
+    /// The pictures of files and folders of a plugin, when one is chosen.
+    pub(super) icons: Option<Rc<IconTheme>>,
+}
+
+/// The buttons of the rail that are not wanted.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Hidden {
+    pub(super) tasks: bool,
+    pub(super) automations: bool,
 }
 
 impl Prefs {
@@ -76,6 +96,41 @@ impl Workbench {
             CompareBase::RepositoryDefault => Scope::Branch,
             CompareBase::BranchUpstream => Scope::Upstream,
         }
+    }
+
+    pub const fn set_confirmations(&mut self, confirmations: ConfirmationsConfig) {
+        self.prefs.confirmations = confirmations;
+    }
+
+    /// Where orcxide makes worktrees, when those made elsewhere are to be left out; a relative place is from the
+    /// primary checkout of each project.
+    pub(super) fn external_places(&self) -> Option<Vec<PathBuf>> {
+        let workspaces = self.prefs.workspaces.as_ref()?;
+        if !workspaces.hide_external {
+            return None;
+        }
+        let shared = Some(workspaces.directory.trim()).filter(|d| !d.is_empty());
+        let shared = shared.map(PathBuf::from);
+        let usual = self.prefs.worktrees_root.clone()?;
+        Some(shared.into_iter().chain([usual]).collect())
+    }
+
+    /// What the settings say of the window as a whole.
+    pub fn set_general(&mut self, config: &Config) {
+        self.prefs.follow_symlinks = config.files.follow_symlinks;
+        self.prefs.hidden = Hidden {
+            tasks: !config.appearance.show_tasks_button,
+            automations: !config.appearance.show_automations_button,
+        };
+        self.prefs.icons = config
+            .icon_theme
+            .as_deref()
+            .and_then(plugins::icons)
+            .map(Rc::new);
+    }
+
+    pub fn set_worktrees_root(&mut self, directory: PathBuf) {
+        self.prefs.worktrees_root = Some(directory);
     }
 
     /// Keep the histories of the shells of workspaces under `directory`.

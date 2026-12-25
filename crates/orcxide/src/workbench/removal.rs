@@ -26,6 +26,40 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Nothing that only the window holds goes unasked.
+        let unsaved = self.unsaved_files(cx);
+        let held = self.notes_under(&path) > 0 || unsaved.iter().any(|f| f.starts_with(&path));
+        if self.prefs.confirmations.workspaces || held {
+            self.ask_removal_of(repository, path, how, window, cx);
+            return;
+        }
+        let looked_at = path.clone();
+        let looking = cx.background_spawn(async move { loss(&looked_at) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = looking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Work that is not committed is never thrown away without the question.
+                let clean = found.is_ok_and(|l| l.changed.is_empty() && l.untracked.is_empty());
+                if clean {
+                    let changes = Changes::Keep;
+                    let how = Removal { changes, ..how };
+                    this.remove_worktree(repository, path, how, window, cx);
+                } else {
+                    this.ask_removal_of(repository, path, how, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn ask_removal_of(
+        &mut self,
+        repository: PathBuf,
+        path: PathBuf,
+        how: Removal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let ticket = self.next_id();
         let title = trf("Remove {}?", &[&self.workspace_name(&path)]);
         let mut lines = self.going_with(&path, cx);
@@ -38,7 +72,8 @@ impl Workbench {
                 this.remove_worktree(repository.clone(), path.clone(), how, window, cx);
             }
         });
-        let mut confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        let mut confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx)
+            .skippable("confirmations.workspaces");
         confirmation.waiting = true;
         self.discards = Changes::Keep;
         self.ask_confirmation(confirmation, window, cx);

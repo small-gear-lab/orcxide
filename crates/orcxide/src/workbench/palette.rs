@@ -9,7 +9,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Session, files, rank, symbols};
+use orcxide_core::{Session, files, follow_links, rank, symbols};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
@@ -211,7 +211,14 @@ impl Workbench {
             return;
         };
         let listed = root.clone();
-        let listing = cx.background_spawn(async move { files(&listed) });
+        let follow = self.prefs.follow_symlinks;
+        let listing = cx.background_spawn(async move {
+            let mut found = files(&listed);
+            if follow {
+                follow_links(&listed, &mut found);
+            }
+            found
+        });
         cx.spawn_in(window, async move |this, cx| {
             let found = listing.await;
             let _ = this.update(cx, |this, cx| {

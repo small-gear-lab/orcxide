@@ -23,6 +23,7 @@ mod github;
 mod groups;
 mod hook_events;
 mod i18n;
+mod icon_theme;
 mod integrations;
 mod launch;
 mod launcher_badge;
@@ -227,6 +228,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
     if let Some(places) = Places::of_user() {
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
+        workbench.set_worktrees_root(places.worktrees.clone());
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
@@ -245,9 +247,8 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
 }
 
 /// The typeface and the colors, with those of the theme of a plugin when one is chosen.
-fn look_as(plugin_theme: Option<&str>, cx: &mut gpui_kit::App) {
-    let theme = plugin_theme.and_then(plugins::theme);
-    if let Err(error) = look::install(cx, theme.as_ref()) {
+fn look_as(config: &Config, cx: &mut gpui_kit::App) {
+    if let Err(error) = look::install(cx, &plugins::themes_of(config)) {
         eprintln!("orcxide: the look of the window: {error}");
     }
 }
@@ -383,7 +384,7 @@ fn main() -> ExitCode {
         .run(move |cx| {
             gpui_kit::init(cx);
             i18n::set_language(config.language);
-            look_as(config.plugin_theme.as_deref(), cx);
+            look_as(&config, cx);
             set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);
             workbench::bind_fixed_keys(cx);
@@ -450,6 +451,7 @@ fn apply(
     window: &Window,
     cx: &mut Context<Workbench>,
 ) {
+    workbench.set_general(&config);
     workbench.set_terminal(config.font, config.terminal, cx);
     workbench.set_cleanup(config.cleanup, log, window, cx);
     workbench.set_agents(config.agents);
@@ -464,6 +466,7 @@ fn apply(
     workbench.set_autosave(config.autosave);
     workbench.set_editing(config.editor, window, cx);
     workbench.set_tabs(config.tabs);
+    workbench.set_confirmations(config.confirmations);
     workbench.set_vim(config.vim, window, cx);
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);

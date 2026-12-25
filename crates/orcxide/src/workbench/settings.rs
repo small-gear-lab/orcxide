@@ -18,6 +18,7 @@ mod cleanup;
 mod colors;
 mod general;
 mod import;
+mod looks;
 mod notifications;
 mod terminal;
 
@@ -69,6 +70,8 @@ enum Control {
     Cleanup,
     /// The terminals that run, with the button that ends them all.
     Sessions,
+    /// What is built in, or what a plugin brings for the look.
+    Looks(looks::Looks),
 }
 
 struct Setting {
@@ -394,6 +397,55 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.updates.check_automatically),
     },
     Setting {
+        key: "files.follow_symlinks",
+        section: Section::General,
+        title: "Follow symlinked directories",
+        said: "Include linked folders in Quick Open and expand local links in File Explorer.",
+        control: Control::Switch(|c| c.files.follow_symlinks),
+    },
+    Setting {
+        key: "workspaces.hide_external",
+        section: Section::General,
+        title: "Show external worktrees",
+        said: "Show the worktrees that were made outside orcxide.",
+        control: Control::Inverse(|c| c.workspaces.hide_external),
+    },
+    Setting {
+        key: "confirmations.running",
+        section: Section::General,
+        title: "Ask before closing running terminals",
+        said: "Ask before stopping an agent or command that’s still running.",
+        control: Control::Switch(|c| c.confirmations.running),
+    },
+    Setting {
+        key: "confirmations.workspaces",
+        section: Section::General,
+        title: "Ask before deleting workspaces",
+        said: "A workspace with uncommitted work is asked about all the same.",
+        control: Control::Switch(|c| c.confirmations.workspaces),
+    },
+    Setting {
+        key: "confirmations.automations",
+        section: Section::General,
+        title: "Ask before deleting automations",
+        said: "Its run history is deleted too.",
+        control: Control::Switch(|c| c.confirmations.automations),
+    },
+    Setting {
+        key: "confirmations.chats",
+        section: Section::General,
+        title: "Ask before deleting chats",
+        said: "The chat is taken off the list of the bot.",
+        control: Control::Switch(|c| c.confirmations.chats),
+    },
+    Setting {
+        key: "confirmations.artifacts",
+        section: Section::General,
+        title: "Ask before unsharing artifacts",
+        said: "Anyone with its public link loses access.",
+        control: Control::Switch(|c| c.confirmations.artifacts),
+    },
+    Setting {
         key: "theme",
         section: Section::Appearance,
         title: "Theme",
@@ -403,6 +455,48 @@ const SETTINGS: &[Setting] = &[
             ThemeChoice::Dark => "dark",
             ThemeChoice::Light => "light",
         }),
+    },
+    Setting {
+        key: "plugin_theme_light",
+        section: Section::Appearance,
+        title: "Light theme",
+        said: "App colors for this mode.",
+        control: Control::Looks(looks::Looks::Theme(crate::plugins::Mode::Light)),
+    },
+    Setting {
+        key: "plugin_theme_dark",
+        section: Section::Appearance,
+        title: "Dark theme",
+        said: "App colors for this mode.",
+        control: Control::Looks(looks::Looks::Theme(crate::plugins::Mode::Dark)),
+    },
+    Setting {
+        key: "icon_theme",
+        section: Section::Appearance,
+        title: "Icon theme",
+        said: "File and folder icons from an enabled plugin.",
+        control: Control::Looks(looks::Looks::Icons),
+    },
+    Setting {
+        key: "appearance.reduce_visual_effects",
+        section: Section::Appearance,
+        title: "Reduce visual effects",
+        said: "Turn off animations of menus, dialogs and scrolling.",
+        control: Control::Switch(|c| c.appearance.reduce_visual_effects),
+    },
+    Setting {
+        key: "appearance.show_tasks_button",
+        section: Section::Appearance,
+        title: "Show Tasks button",
+        said: "Show the Tasks button at the top of the left sidebar.",
+        control: Control::Switch(|c| c.appearance.show_tasks_button),
+    },
+    Setting {
+        key: "appearance.show_automations_button",
+        section: Section::Appearance,
+        title: "Show Automations button",
+        said: "Show the Automations button at the top of the left sidebar.",
+        control: Control::Switch(|c| c.appearance.show_automations_button),
     },
     Setting {
         key: "appearance.ui_zoom",
@@ -1226,7 +1320,8 @@ impl Setting {
             | Control::Agent
             | Control::Zoom
             | Control::Cleanup
-            | Control::Sessions => None,
+            | Control::Sessions
+            | Control::Looks(_) => None,
         }
     }
 
@@ -1241,6 +1336,7 @@ impl Setting {
                 | Control::Zoom
                 | Control::Cleanup
                 | Control::Sessions
+                | Control::Looks(_)
         )
     }
 
@@ -1608,18 +1704,25 @@ impl Workbench {
         }
     }
 
-    /// As chosen where a pinned tab is closed; kept in the file.
-    pub(super) fn stop_asking_about_pins(&mut self) {
-        const KEY: &str = "tabs.confirm_close_pinned";
+    /// Turn a confirmation off, as "Don't ask again" says to. One that an administrator fixes stays.
+    pub(super) fn stop_asking(&mut self, key: &str) {
         if let Some(files) = &self.settings.files {
-            if managed(&files.managed, KEY) {
+            if managed(&files.managed, key) {
                 return;
             }
-            if let Err(error) = write(&files.user, KEY, Some(false.into())) {
+            if let Err(error) = write(&files.user, key, Some(false.into())) {
                 self.sidebar.report(error);
             }
         }
-        self.switching.close_pinned_unasked = true;
+        let asks = &mut self.prefs.confirmations;
+        match key {
+            "confirmations.running" => asks.running = false,
+            "confirmations.workspaces" => asks.workspaces = false,
+            "confirmations.automations" => asks.automations = false,
+            "confirmations.chats" => asks.chats = false,
+            "confirmations.artifacts" => asks.artifacts = false,
+            _ => self.switching.close_pinned_unasked = true,
+        }
     }
 
     /// Skip on the card of the first bot: the same switch as the one in the settings.
@@ -1696,6 +1799,14 @@ impl Workbench {
                 self.set_editing(config.editor.clone(), window, cx);
                 self.set_tabs(config.tabs);
                 self.set_task_sources(config.tasks);
+                self.set_confirmations(config.confirmations);
+                self.set_general(&config);
+                self.refresh(window, cx);
+                let themes = crate::plugins::themes_of(&config);
+                if let Err(error) = crate::look::set_colors(cx, &themes) {
+                    self.sidebar.report(error);
+                }
+                set_theme(config.theme, Some(window), cx);
                 self.set_vim(config.vim, window, cx);
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
@@ -1858,6 +1969,7 @@ impl Workbench {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
             Control::Cleanup => self.cleanup_status(cx),
             Control::Sessions => self.sessions_control(cx),
+            Control::Looks(looks) => Self::looks_control(key, looks, config, fixed, cx),
             Control::Choice(values, chosen) => {
                 let values: Vec<_> = values.iter().map(|&value| (value, value)).collect();
                 segments(key, &values, chosen(config), fixed, cx)

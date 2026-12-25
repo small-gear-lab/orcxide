@@ -12,8 +12,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Reader, bare_command, files, is_image, is_typed_command, pasted_path, rank, skills,
-    slash_commands, trigger,
+    Reader, bare_command, files, follow_links, is_image, is_typed_command, pasted_path, rank,
+    skills, slash_commands, trigger,
 };
 
 use super::{Overlay, Workbench};
@@ -194,7 +194,14 @@ impl Workbench {
         let Some(directory) = composer.directory.clone() else {
             return;
         };
-        let listing = cx.background_spawn(async move { files(&directory) });
+        let follow = self.prefs.follow_symlinks;
+        let listing = cx.background_spawn(async move {
+            let mut found = files(&directory);
+            if follow {
+                follow_links(&directory, &mut found);
+            }
+            found
+        });
         cx.spawn_in(window, async move |this, cx| {
             let found = listing.await;
             let _ = this.update_in(cx, |this, window, cx| {

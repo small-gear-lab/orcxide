@@ -450,23 +450,32 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.prefs.confirmations.automations {
+            self.delete_automation(&name, cx);
+            return;
+        }
         let title = trf("Delete {}?", &[&name]);
         let lines = lines.into_iter().map(Line::Item).collect();
         let delete = Choice::new("delete-automation", "Delete", true, move |this, _, cx| {
-            let removed = this.bots.automations.as_ref().map(|store| {
-                store.change(|all| {
-                    all.retain(|a| a.name != name);
-                    Ok(())
-                })
-            });
-            this.read_bot_page(cx);
-            if let (Some(Err(error)), Some(page)) = (removed, this.page_mut()) {
-                page.problem = Some(error);
-            }
+            this.delete_automation(&name, cx);
         });
         let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx)
+            .skippable("confirmations.automations");
         self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn delete_automation(&mut self, name: &str, cx: &mut Context<Self>) {
+        let removed = self.bots.automations.as_ref().map(|store| {
+            store.change(|all| {
+                all.retain(|a| a.name != name);
+                Ok(())
+            })
+        });
+        self.read_bot_page(cx);
+        if let (Some(Err(error)), Some(page)) = (removed, self.page_mut()) {
+            page.problem = Some(error);
+        }
     }
 
     /// The section of the home of a bot that lists its automations.

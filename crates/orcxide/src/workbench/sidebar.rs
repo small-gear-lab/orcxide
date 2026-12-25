@@ -210,11 +210,40 @@ impl Workbench {
             let projects = listing.await;
             let _ = this.update(cx, |this, cx| {
                 this.sidebar.projects = projects;
+                this.hide_external_worktrees();
                 this.read_bots();
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Leave out the worktrees that were made outside orcxide, when they are not wanted. The primary checkout and
+    /// a workspace with terminals stay.
+    fn hide_external_worktrees(&mut self) {
+        let Some(places) = self.external_places() else {
+            return;
+        };
+        let used: Vec<&PathBuf> = self
+            .workspaces
+            .iter()
+            .filter(|w| !w.tabs.is_empty() || !w.asleep.is_empty())
+            .filter_map(|w| w.path.as_ref())
+            .collect();
+        for project in &mut self.sidebar.projects {
+            let repository = project.repository.path.clone();
+            let own = project.repository.settings.location.clone();
+            let made: Vec<PathBuf> = places
+                .iter()
+                .chain(&own)
+                .map(|place| repository.join(place))
+                .collect();
+            project.worktrees.retain(|w| {
+                w.path == repository
+                    || used.contains(&&w.path)
+                    || made.iter().any(|made| w.path.starts_with(made))
+            });
+        }
     }
 
     /// Make a change to the repositories, and then do `then` with the directory it was about.

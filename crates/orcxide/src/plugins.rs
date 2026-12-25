@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
+use crate::icon_theme::{self, IconTheme};
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -18,6 +19,7 @@ pub struct Manifest {
     /// Each shows what its command prints, as Markdown.
     pub panels: Vec<Action>,
     pub themes: Vec<PluginTheme>,
+    pub icon_themes: Vec<PluginIconTheme>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -35,6 +37,14 @@ pub struct PluginTheme {
     pub name: String,
     pub mode: Mode,
     pub colors: BTreeMap<String, String>,
+}
+
+/// Pictures of files and folders: a file of the plugin in the format of the icon themes of Orca.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PluginIconTheme {
+    pub title: String,
+    pub path: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -117,6 +127,35 @@ pub fn theme(wanted: &str) -> Option<PluginTheme> {
     let (plugin, theme) = wanted.split_once('/')?;
     let found = enabled().into_iter().find(|found| found.name == plugin)?;
     found.manifest.themes.into_iter().find(|t| t.name == theme)
+}
+
+/// The themes that `config` chooses for the light and the dark mode. The one of a mode stands before that for
+/// either.
+pub fn themes_of(config: &Config) -> Vec<PluginTheme> {
+    let either = config.plugin_theme.as_deref().and_then(theme);
+    let slots = [
+        (Mode::Light, &config.plugin_theme_light),
+        (Mode::Dark, &config.plugin_theme_dark),
+    ];
+    slots
+        .into_iter()
+        .filter_map(|(mode, chosen)| {
+            let found = chosen.as_deref().map_or_else(|| either.clone(), theme);
+            found.filter(|theme| theme.mode == mode)
+        })
+        .collect()
+}
+
+/// The icon theme `plugin/title` of an enabled plugin.
+pub fn icons(wanted: &str) -> Option<IconTheme> {
+    let (plugin, title) = wanted.split_once('/')?;
+    let directory = directory()?.join(plugin);
+    let found = enabled().into_iter().find(|found| found.name == plugin)?;
+    let theme = found.manifest.icon_themes.into_iter();
+    let theme = { theme }.find(|t| t.title == title)?;
+    icon_theme::read(&directory, &theme.path)
+        .inspect_err(|problem| eprintln!("orcxide: icon theme {wanted}: {problem}"))
+        .ok()
 }
 
 #[cfg(test)]
