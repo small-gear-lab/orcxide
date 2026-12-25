@@ -2652,5 +2652,15 @@
   "Copy code": "複製程式碼",
   "Image unavailable": "圖片無法顯示",
   "Yesterday {}": "昨天 {}",
-  "Load earlier messages": "載入更早的訊息"
+  "Load earlier messages": "載入更早的訊息",
+  "Default home page": "預設首頁",
+  "Leave blank to open an empty tab.": "留空則開啟空白分頁。",
+  "Default search engine": "預設搜尋引擎",
+  "Search from the address bar when you enter text instead of a URL.": "在網址列輸入文字而非 URL 時進行搜尋。",
+  "Default zoom": "預設縮放",
+  "Zoom for sites you haven't zoomed.": "尚未縮放過的網站使用的縮放比例。",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

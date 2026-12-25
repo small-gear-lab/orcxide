@@ -276,8 +276,13 @@ GPUI has no web view. The browser view (`Ctrl+Shift+B`) shows pictures of the pa
 `orcxide browser` drives: a press on the picture presses on the page, a field types into it, and a picked element
 hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
 what is done, or with Reload, which loads the page again. An address without a scheme is completed by the rules of
-Orca (`localhost:8000` is `http://`, a public name `https://`); what is no address is not searched for, as Orca would.
+Orca (`localhost:8000` is `http://`, a public name `https://`). What is typed into the address bar and is no address
+is searched for with `[browser] search_engine` (Google unless set, as in Orca); `orcxide browser open` does not
+search. A new tab opens `[browser] home_page`, and a site without a zoom of its own has `[browser] default_zoom`.
 Profiles are directories of the browser, chosen with `[browser] profile`.
+
+Orca's other settings of the browser are not built (#566): the list of profiles, cookie import, passwords, extensions,
+site permissions, the browser identity (user agent), memory saving and the session link of Kagi.
 
 The page is given the size of the room of the view, so that nothing of the picture has to be scrolled by the window:
 the wheel is the page's. What is asked while the browser works waits in order, and turns of the wheel that wait are

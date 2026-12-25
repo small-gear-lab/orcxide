@@ -2652,5 +2652,15 @@
   "Copy code": "Copier le code",
   "Image unavailable": "Image indisponible",
   "Yesterday {}": "Hier {}",
-  "Load earlier messages": "Charger les messages précédents"
+  "Load earlier messages": "Charger les messages précédents",
+  "Default home page": "Page d’accueil par défaut",
+  "Leave blank to open an empty tab.": "Laissez vide pour ouvrir un onglet vierge.",
+  "Default search engine": "Moteur de recherche par défaut",
+  "Search from the address bar when you enter text instead of a URL.": "Lance une recherche depuis la barre d’adresse quand vous saisissez du texte au lieu d’une URL.",
+  "Default zoom": "Zoom par défaut",
+  "Zoom for sites you haven't zoomed.": "Zoom des sites que vous n’avez pas zoomés.",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

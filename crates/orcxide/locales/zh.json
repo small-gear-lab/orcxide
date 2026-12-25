@@ -2652,5 +2652,15 @@
   "Copy code": "复制代码",
   "Image unavailable": "图片不可用",
   "Yesterday {}": "昨天 {}",
-  "Load earlier messages": "加载更早的消息"
+  "Load earlier messages": "加载更早的消息",
+  "Default home page": "默认主页",
+  "Leave blank to open an empty tab.": "留空则打开空白标签页。",
+  "Default search engine": "默认搜索引擎",
+  "Search from the address bar when you enter text instead of a URL.": "在地址栏输入文本而非 URL 时进行搜索。",
+  "Default zoom": "默认缩放",
+  "Zoom for sites you haven't zoomed.": "未缩放过的网站使用的缩放比例。",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

@@ -2651,5 +2651,15 @@
   "Copy code": "コードをコピー",
   "Image unavailable": "画像を表示できません",
   "Yesterday {}": "昨日 {}",
-  "Load earlier messages": "以前のメッセージを読み込む"
+  "Load earlier messages": "以前のメッセージを読み込む",
+  "Default home page": "デフォルトのホームページ",
+  "Leave blank to open an empty tab.": "空白のままにすると空のタブを開きます。",
+  "Default search engine": "デフォルトの検索エンジン",
+  "Search from the address bar when you enter text instead of a URL.": "URL ではなくテキストを入力すると、アドレスバーから検索します。",
+  "Default zoom": "デフォルトのズーム",
+  "Zoom for sites you haven't zoomed.": "ズームを変更していないサイトのズームです。",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

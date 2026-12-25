@@ -2652,5 +2652,15 @@
   "Copy code": "Kodu kopyala",
   "Image unavailable": "Görsel kullanılamıyor",
   "Yesterday {}": "Dün {}",
-  "Load earlier messages": "Önceki iletileri yükle"
+  "Load earlier messages": "Önceki iletileri yükle",
+  "Default home page": "Varsayılan ana sayfa",
+  "Leave blank to open an empty tab.": "Boş bir sekme açmak için boş bırakın.",
+  "Default search engine": "Varsayılan arama motoru",
+  "Search from the address bar when you enter text instead of a URL.": "URL yerine metin girdiğinizde adres çubuğundan arama yapın.",
+  "Default zoom": "Varsayılan yakınlaştırma",
+  "Zoom for sites you haven't zoomed.": "Yakınlaştırmadığınız siteler için yakınlaştırma.",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

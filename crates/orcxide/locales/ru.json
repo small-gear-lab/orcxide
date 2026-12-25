@@ -2652,5 +2652,15 @@
   "Copy code": "Копировать код",
   "Image unavailable": "Изображение недоступно",
   "Yesterday {}": "Вчера {}",
-  "Load earlier messages": "Загрузить более ранние сообщения"
+  "Load earlier messages": "Загрузить более ранние сообщения",
+  "Default home page": "Домашняя страница по умолчанию",
+  "Leave blank to open an empty tab.": "Оставьте пустым, чтобы открывать пустую вкладку.",
+  "Default search engine": "Поисковая система по умолчанию",
+  "Search from the address bar when you enter text instead of a URL.": "Поиск из адресной строки, когда вместо URL введён текст.",
+  "Default zoom": "Масштаб по умолчанию",
+  "Zoom for sites you haven't zoomed.": "Масштаб для сайтов, которые вы не меняли.",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

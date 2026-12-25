@@ -82,6 +82,11 @@ impl Number {
         Self { get, range, suffix }
     }
 
+    pub(super) const DEFAULT_ZOOM: Self = Self::of(
+        |c| f64::from(crate::browser::zoom::preset(c.browser.default_zoom)),
+        (25.0, 500.0),
+        "%",
+    );
     pub(super) const FONT_WEIGHT: Self = Self::of(|c| f64::from(c.font.weight), (100.0, 900.0), "");
     pub(super) const PADDING_X: Self =
         Self::of(|c| f64::from(c.terminal.padding_x), (0.0, 512.0), "px");

@@ -2652,5 +2652,15 @@
   "Copy code": "코드 복사",
   "Image unavailable": "이미지를 표시할 수 없음",
   "Yesterday {}": "어제 {}",
-  "Load earlier messages": "이전 메시지 불러오기"
+  "Load earlier messages": "이전 메시지 불러오기",
+  "Default home page": "기본 홈페이지",
+  "Leave blank to open an empty tab.": "비워 두면 빈 탭을 엽니다.",
+  "Default search engine": "기본 검색 엔진",
+  "Search from the address bar when you enter text instead of a URL.": "URL 대신 텍스트를 입력하면 주소 표시줄에서 검색합니다.",
+  "Default zoom": "기본 확대/축소",
+  "Zoom for sites you haven't zoomed.": "확대/축소하지 않은 사이트의 배율입니다.",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

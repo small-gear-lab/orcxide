@@ -25,7 +25,7 @@ mod menu;
 use find::Find;
 use history::Visits;
 
-use crate::browser::address::address;
+use crate::browser::address::{address, typed_address};
 use crate::browser::context::Under;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
 use crate::browser::downloads::Download;
@@ -398,6 +398,10 @@ struct At<'a> {
     size: (u32, u32),
     profile: &'a Path,
     listening: &'a Listening,
+    /// The zoom of the sites that have none of their own.
+    zoom: u16,
+    /// What a new tab opens; empty for an empty page.
+    home: &'a str,
 }
 
 /// What comes back besides the picture.
@@ -419,7 +423,7 @@ fn fit(page: &mut Session, at: &At<'_>) -> Result<u16, String> {
     let url = page
         .place()
         .map_or_else(|_| String::new(), |place| place.url);
-    let percent = zoom::of(at.profile, &url);
+    let percent = zoom::of(at.profile, &url, at.zoom);
     page.resize(at.size.0, at.size.1, percent)?;
     Ok(percent)
 }
@@ -484,6 +488,10 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
             page.open_page()?;
             make_ready(page, at)?;
             at.listening.to(page, at.profile);
+            if !at.home.is_empty() {
+                // A home page that cannot be reached leaves a tab that says so.
+                let _ = page.navigate(&address(at.home));
+            }
         }
         Ask::ShowTab(id) => {
             page.show(&id)?;
@@ -526,8 +534,8 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
         Ask::Find(sought, by) => came.found = Some(page.find(&sought, by)?),
         Ask::Zoom(step) => {
             let url = page.place()?.url;
-            let percent = zoom::step(zoom::of(at.profile, &url), step);
-            if zoom::keep(at.profile, &url, percent)? {
+            let percent = zoom::step(zoom::of(at.profile, &url, at.zoom), step, at.zoom);
+            if zoom::keep(at.profile, &url, percent, at.zoom)? {
                 fit(page, at)?;
             }
         }
@@ -678,7 +686,8 @@ impl Workbench {
             };
         let (address, opened) = field(tr("Address"), |this, url, window, cx| {
             this.drop_suggestions(cx);
-            this.browse(Ask::Open(address(&url)), window, cx);
+            let engine = Config::load().map_or_default(|config| config.browser.search_engine);
+            this.browse(Ask::Open(typed_address(&url, engine)), window, cx);
         });
         let (typed, entered) = field(
             tr("Type into the page, then Enter"),
@@ -897,6 +906,7 @@ impl Workbench {
         let size = self.page_size();
         let asked = self.browser.waiting.drain(..).collect();
         let listening = self.browser.listening.clone();
+        let usual = zoom::preset(config.default_zoom);
         let doing = cx.background_spawn(async move {
             let mut came = Came::default();
             let done = profile_directory(config.profile.as_deref()).and_then(|profile| {
@@ -904,6 +914,8 @@ impl Workbench {
                     size,
                     profile: &profile,
                     listening: &listening,
+                    zoom: usual,
+                    home: &config.home_page,
                 };
                 ask(asked, &at, config.program.as_deref(), &into, &mut came)
             });

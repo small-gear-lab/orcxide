@@ -796,6 +796,35 @@ const SETTINGS: &[Setting] = &[
         said: "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.",
         control: Control::Switch(|c| c.browser.open_links_modifier_inverts),
     },
+    Setting {
+        key: "browser.home_page",
+        section: Section::Browser,
+        title: "Default home page",
+        said: "Leave blank to open an empty tab.",
+        control: Control::Text(|c| c.browser.home_page.clone()),
+    },
+    Setting {
+        key: "browser.search_engine",
+        section: Section::Browser,
+        title: "Default search engine",
+        said: "Search from the address bar when you enter text instead of a URL.",
+        control: Control::Named(
+            &[
+                ("google", "Google"),
+                ("duckduckgo", "DuckDuckGo"),
+                ("bing", "Bing"),
+                ("kagi", "Kagi"),
+            ],
+            |c| c.browser.search_engine.name(),
+        ),
+    },
+    Setting {
+        key: "browser.default_zoom",
+        section: Section::Browser,
+        title: "Default zoom",
+        said: "Zoom for sites you haven't zoomed.",
+        control: Control::Number(terminal::Number::DEFAULT_ZOOM),
+    },
 ];
 
 impl Setting {

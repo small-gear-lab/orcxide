@@ -1,4 +1,5 @@
-//! The zoom of the pages: Chrome's steps, kept for each site in the directory of the profile.
+//! The zoom of the pages: Chrome's steps, kept for each site in the directory of the profile. A site that none is kept
+//! for has the usual zoom of the settings.
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
 //! `src/shared/browser/site-settings/browser-page-zoom.ts`.
@@ -13,7 +14,7 @@ const PERCENTS: [u16; 17] = [
     25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500,
 ];
 
-/// The file of the profile that holds the zoom of each site that is not at 100%.
+/// The file of the profile that holds the zoom of each site that is not at the usual one.
 const KEPT: &str = "orcxide-zoom.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,14 +25,27 @@ pub enum Step {
 }
 
 /// The preset after `step` from `percent`, which need not be one.
-pub fn step(percent: u16, step: Step) -> u16 {
-    let at = (0..PERCENTS.len())
-        .min_by_key(|&at| PERCENTS[at].abs_diff(percent))
-        .unwrap_or_default();
+pub fn step(percent: u16, step: Step, usual: u16) -> u16 {
+    let at = nearest(percent);
     match step {
         Step::In => PERCENTS[(at + 1).min(PERCENTS.len() - 1)],
         Step::Out => PERCENTS[at.saturating_sub(1)],
-        Step::Reset => 100,
+        Step::Reset => usual,
+    }
+}
+
+fn nearest(percent: u16) -> usize {
+    (0..PERCENTS.len())
+        .min_by_key(|&at| PERCENTS[at].abs_diff(percent))
+        .unwrap_or_default()
+}
+
+/// The preset nearest to what the settings say; 100 when they say none.
+pub fn preset(percent: u16) -> u16 {
+    if percent == 0 {
+        100
+    } else {
+        PERCENTS[nearest(percent)]
     }
 }
 
@@ -50,21 +64,21 @@ fn kept(profile: &Path) -> BTreeMap<String, u16> {
 }
 
 /// The zoom of the page at `url`, in percent.
-pub fn of(profile: &Path, url: &str) -> u16 {
+pub fn of(profile: &Path, url: &str, usual: u16) -> u16 {
     let found = site(url).and_then(|site| kept(profile).get(site).copied());
     // The file may say anything: only a preset is taken.
     found
         .filter(|percent| PERCENTS.contains(percent))
-        .unwrap_or(100)
+        .unwrap_or(usual)
 }
 
 /// Keep `percent` for the site of `url`. Whether there is a site to keep it for.
-pub fn keep(profile: &Path, url: &str, percent: u16) -> Result<bool, String> {
+pub fn keep(profile: &Path, url: &str, percent: u16, usual: u16) -> Result<bool, String> {
     let Some(site) = site(url) else {
         return Ok(false);
     };
     let mut all = kept(profile);
-    if percent == 100 {
+    if percent == usual {
         all.remove(site);
     } else {
         all.insert(site.to_owned(), percent);
@@ -80,23 +94,27 @@ mod tests {
 
     #[test]
     fn zoom_goes_through_the_presets_and_stops_at_the_ends() {
-        assert_eq!(step(100, Step::In), 110);
-        assert_eq!(step(100, Step::Out), 90);
-        assert_eq!(step(500, Step::In), 500);
-        assert_eq!(step(25, Step::Out), 25);
-        assert_eq!(step(300, Step::Reset), 100);
+        assert_eq!(step(100, Step::In, 100), 110);
+        assert_eq!(step(100, Step::Out, 100), 90);
+        assert_eq!(step(500, Step::In, 100), 500);
+        assert_eq!(step(25, Step::Out, 100), 25);
+        assert_eq!(step(300, Step::Reset, 125), 125);
+        assert_eq!((preset(0), preset(120), preset(9999)), (100, 125, 500));
     }
 
     #[test]
     fn a_zoom_is_kept_for_the_site() {
         let profile = std::env::temp_dir().join(format!("orcxide-zoom-{}", std::process::id()));
         fs::create_dir_all(&profile).expect("directory");
-        assert_eq!(of(&profile, "http://localhost:8000/a"), 100);
-        assert_eq!(keep(&profile, "http://localhost:8000/a", 150), Ok(true));
-        assert_eq!(of(&profile, "http://localhost:8000/b?c"), 150);
-        assert_eq!(of(&profile, "http://localhost:9000/a"), 100);
-        assert_eq!(keep(&profile, "about:blank", 150), Ok(false));
-        assert_eq!(keep(&profile, "http://localhost:8000", 100), Ok(true));
+        assert_eq!(of(&profile, "http://localhost:8000/a", 100), 100);
+        assert_eq!(
+            keep(&profile, "http://localhost:8000/a", 150, 100),
+            Ok(true)
+        );
+        assert_eq!(of(&profile, "http://localhost:8000/b?c", 100), 150);
+        assert_eq!(of(&profile, "http://localhost:9000/a", 125), 125);
+        assert_eq!(keep(&profile, "about:blank", 150, 100), Ok(false));
+        assert_eq!(keep(&profile, "http://localhost:8000", 100, 100), Ok(true));
         assert!(kept(&profile).is_empty());
         fs::remove_dir_all(&profile).expect("remove");
     }

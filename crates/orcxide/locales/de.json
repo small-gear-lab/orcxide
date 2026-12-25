@@ -2652,5 +2652,15 @@
   "Copy code": "Code kopieren",
   "Image unavailable": "Bild nicht verfügbar",
   "Yesterday {}": "Gestern {}",
-  "Load earlier messages": "Frühere Nachrichten laden"
+  "Load earlier messages": "Frühere Nachrichten laden",
+  "Default home page": "Standard-Startseite",
+  "Leave blank to open an empty tab.": "Leer lassen, um einen leeren Tab zu öffnen.",
+  "Default search engine": "Standardsuchmaschine",
+  "Search from the address bar when you enter text instead of a URL.": "Aus der Adressleiste suchen, wenn statt einer URL Text eingegeben wird.",
+  "Default zoom": "Standardzoom",
+  "Zoom for sites you haven't zoomed.": "Zoom für Websites, die Sie nicht gezoomt haben.",
+  "Google": "Google",
+  "DuckDuckGo": "DuckDuckGo",
+  "Bing": "Bing",
+  "Kagi": "Kagi"
 }

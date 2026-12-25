@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::browser::address::SearchEngine;
 use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
@@ -358,6 +359,23 @@ pub struct BrowserConfig {
     pub open_links_in_app: bool,
     /// Shift with Ctrl+click opens a link in the other of the two browsers, not always in that of the system.
     pub open_links_modifier_inverts: bool,
+    /// What a new tab of the browser view opens; an empty page without this.
+    pub home_page: String,
+    /// Where the address bar searches.
+    pub search_engine: SearchEngine,
+    /// The zoom in percent of the sites that have none of their own; 0 for 100.
+    #[serde(deserialize_with = "whole")]
+    pub default_zoom: u16,
+}
+
+/// A number that was typed, to the nearest whole one.
+fn whole<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u16, D::Error> {
+    let number = f64::deserialize(from)?
+        .round()
+        .clamp(0., f64::from(u16::MAX));
+    // Not negative and in range, after the clamp.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Ok(number as u16)
 }
 
 /// Whether `orcxide computer` may see and use the desktop.
