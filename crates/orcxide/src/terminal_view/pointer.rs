@@ -181,11 +181,9 @@ impl TerminalView {
 
     /// Put what is selected where a selection goes.
     pub(super) fn selection_made(&self, cx: &App) {
-        let selected = self
-            .session
-            .as_ref()
-            .and_then(orcxide_terminal::Session::selected_text);
-        let Some(text) = selected else { return };
+        let Some(text) = self.copied_text() else {
+            return;
+        };
         if self.settings.copy_on_select {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
         }

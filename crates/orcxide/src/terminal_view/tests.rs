@@ -499,3 +499,26 @@ fn a_picture_in_the_output_is_drawn(cx: &mut TestAppContext) {
     });
     assert_eq!(slices, Some(1));
 }
+
+#[gpui_kit::test]
+fn the_settings_say_what_reaches_the_clipboard(cx: &mut TestAppContext) {
+    let (view, cx) = pane("printf '  one\\n    two\\n'; sleep 30", cx);
+    wait_for(&view, "two", cx);
+    let copied = |cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| {
+            view.select_all(cx);
+            view.copy(cx);
+        });
+        let text = cx.read_from_clipboard().and_then(|item| item.text());
+        text.unwrap_or_default().trim_end().to_owned()
+    };
+    assert_eq!(copied(cx), "one\n  two");
+    view.update(cx, |view, cx| {
+        let settings = TerminalConfig {
+            trim_on_copy: false,
+            ..TerminalConfig::default()
+        };
+        view.configure(FontConfig::default(), settings, cx);
+    });
+    assert_eq!(copied(cx), "  one\n    two");
+}

@@ -6,6 +6,7 @@ use std::thread;
 
 use gpui_kit::*;
 use orcxide_core::{BranchPrefix, Scope};
+use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::floating::Floating;
@@ -15,6 +16,7 @@ use crate::config::{
     CompareBase, FloatingConfig, OpenInApplication, SourceControlConfig, WorkspacesConfig,
 };
 use crate::i18n::tr;
+use crate::shell_history;
 
 #[derive(Default)]
 pub(super) struct Prefs {
@@ -29,6 +31,8 @@ pub(super) struct Prefs {
     /// Where the secrets of projects are kept.
     pub(super) keyring: Keyring,
     pub(super) source_control: SourceControlConfig,
+    /// Where the histories of the shells of workspaces are kept; none until it is given.
+    history: Option<PathBuf>,
 }
 
 impl Prefs {
@@ -71,6 +75,30 @@ impl Workbench {
         match self.prefs.source_control.compare_base {
             CompareBase::RepositoryDefault => Scope::Branch,
             CompareBase::BranchUpstream => Scope::Upstream,
+        }
+    }
+
+    /// Keep the histories of the shells of workspaces under `directory`.
+    pub fn set_history_directory(&mut self, directory: PathBuf) {
+        self.prefs.history = Some(directory);
+    }
+
+    /// Have the shell that `options` starts keep the history of the workspace that is shown, when that is wanted.
+    pub(super) fn keep_history(&self, options: &mut SpawnOptions) {
+        if !self.terminal.history_per_workspace {
+            return;
+        }
+        let (Some(root), Some(workspace)) = (&self.prefs.history, &self.workspace().path) else {
+            return;
+        };
+        let shell = options.command.as_ref().map(|(program, _)| program.clone());
+        let Some(shell) = shell.or_else(|| std::env::var("SHELL").ok()) else {
+            return;
+        };
+        if let Some((name, value)) = shell_history::variable(&shell, workspace, root)
+            && !options.environment.iter().any(|(given, _)| *given == name)
+        {
+            options.environment.push((name, value));
         }
     }
 

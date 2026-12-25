@@ -40,6 +40,7 @@ mod remotes;
 mod requests;
 mod said;
 mod saved;
+mod shell_history;
 mod sounds;
 mod speech;
 mod ssh_target;
@@ -226,6 +227,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
     if let Some(places) = Places::of_user() {
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
+        workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
         workbench.set_speech_models(places.registry.with_file_name("speech-models"));

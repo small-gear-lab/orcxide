@@ -19,7 +19,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions};
+use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions, limit, reached, said_full};
 
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
@@ -742,7 +742,18 @@ impl Workbench {
         let beside = beside.and_then(|pane| pane.session);
         let status_file = self.report_from(&mut options);
         self.refuse_pictures(&mut options);
-        let (opened, session) = self.backend.spawn(options, beside);
+        self.keep_history(&mut options);
+        limit(&mut options, self.terminal.max_terminals);
+        // Without a daemon nothing else counts them.
+        let full = match self.backend {
+            Backend::Local(_) => reached(&mut options, self.panes.len()),
+            Backend::Daemon(_) => None,
+        };
+        let (opened, session) = if let Some(most) = full {
+            (Err(std::io::Error::other(said_full(most))), None)
+        } else {
+            self.backend.spawn(options, beside)
+        };
         let pane = self.add_pane(opened, session, window, cx);
         if let Some(added) = self.panes.get_mut(&pane) {
             added.status_file = status_file;

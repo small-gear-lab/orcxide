@@ -28,6 +28,7 @@ pub(super) fn options(settings: &TerminalConfig) -> Options {
         blink: settings.cursor_blink,
         word_separators: settings.word_separators.clone(),
         images: settings.inline_images,
+        scroll_on_input: settings.scroll_on_input,
     }
 }
 

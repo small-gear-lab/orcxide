@@ -909,6 +909,35 @@ pub struct TerminalConfig {
     pub shell: String,
     /// Sixel, iTerm2 and kitty pictures in the output are shown.
     pub inline_images: bool,
+    /// From 100, thin, to 900, black: the weight of bold text.
+    pub bold_weight: u16,
+    pub ligatures: Ligatures,
+    pub contrast: Contrast,
+    /// The contrast that is kept when `contrast` is custom, from 1 to 21.
+    pub contrast_ratio: f32,
+    /// From 0 to 1: how much of the background of the theme covers what is behind the terminal.
+    pub background_opacity: f32,
+    /// Programs may put text on the clipboard with OSC 52.
+    pub allow_osc52: bool,
+    /// The leading spaces that all selected lines share are not copied.
+    pub trim_on_copy: bool,
+    /// How many terminals may run at once; 0 for any number.
+    pub max_terminals: u16,
+    /// Bash, zsh and fish keep a history for each workspace.
+    pub history_per_workspace: bool,
+    /// Typing and pasting show the newest output.
+    pub scroll_on_input: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Contrast {
+    /// Enough to read what would be lost on the background.
+    #[default]
+    Auto,
+    /// The colors of the programs as they are.
+    Off,
+    Custom,
 }
 
 /// The fewest and the most rows of history.
@@ -951,6 +980,16 @@ impl Default for TerminalConfig {
             focus_follows_mouse: false,
             shell: String::new(),
             inline_images: true,
+            bold_weight: 700,
+            ligatures: Ligatures::Auto,
+            contrast: Contrast::Auto,
+            contrast_ratio: 4.5,
+            background_opacity: 1.0,
+            allow_osc52: true,
+            trim_on_copy: true,
+            max_terminals: 0,
+            history_per_workspace: true,
+            scroll_on_input: true,
         }
     }
 }
@@ -1031,6 +1070,15 @@ impl Default for FontConfig {
             line_height: 1.35,
         }
     }
+}
+
+/// The limit of terminals that the settings of the user have, for the commands that start one.
+pub fn terminal_limit() -> u16 {
+    // A test reads nothing of the user.
+    if cfg!(test) {
+        return 0;
+    }
+    Config::load().map_or(0, |config| config.terminal.max_terminals)
 }
 
 impl Config {

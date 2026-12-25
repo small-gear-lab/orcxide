@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use orcxide_protocol::SessionInfo;
-use orcxide_terminal::{Session, SpawnOptions};
+use orcxide_terminal::{Session, SpawnOptions, limit};
 use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
@@ -509,11 +509,12 @@ fn split(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, F
 
 /// A new shell of the daemon, with a command typed into it.
 fn spawn(client: &Client, directory: PathBuf, command: Option<&str>) -> Result<u64, Failure> {
-    let options = SpawnOptions {
+    let mut options = SpawnOptions {
         environment: Vec::new(),
         command: None,
         working_directory: Some(directory),
     };
+    limit(&mut options, crate::config::terminal_limit());
     let ((session, _events), id) = client
         .spawn(options, None, SIZE)
         .map_err(Failure::runtime)?;

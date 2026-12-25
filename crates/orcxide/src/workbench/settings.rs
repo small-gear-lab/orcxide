@@ -23,8 +23,9 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    CompareBase, Config, CursorStyle, DictationMode, FloatingTrigger, GroupOrder, KeyCasing,
-    Percentage, PrefixChoice, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+    CompareBase, Config, Contrast, CursorStyle, DictationMode, FloatingTrigger, GroupOrder,
+    KeyCasing, Ligatures, Percentage, PrefixChoice, ShortcutPriority, Surface, ThemeChoice,
+    UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -66,6 +67,8 @@ enum Control {
     Inverse(fn(&Config) -> bool),
     /// The state of the automatic cleanup, and the button that runs it.
     Cleanup,
+    /// The terminals that run, with the button that ends them all.
+    Sessions,
 }
 
 struct Setting {
@@ -567,6 +570,97 @@ const SETTINGS: &[Setting] = &[
         title: "Blinking cursor",
         said: "Make the selected cursor shape blink.",
         control: Control::Switch(|c| c.terminal.cursor_blink),
+    },
+    Setting {
+        key: "terminal.bold_weight",
+        section: Section::Terminal,
+        title: "Bold font weight",
+        said: "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.",
+        control: Control::Number(terminal::Number::BOLD_WEIGHT),
+    },
+    Setting {
+        key: "terminal.ligatures",
+        section: Section::Terminal,
+        title: "Font ligatures",
+        said: "Auto enables them in the fonts that are known to have them.",
+        control: Control::Named(
+            &[("auto", "Automatic"), ("on", "On"), ("off", "Off")],
+            |c| match c.terminal.ligatures {
+                Ligatures::Auto => "auto",
+                Ligatures::On => "on",
+                Ligatures::Off => "off",
+            },
+        ),
+    },
+    Setting {
+        key: "terminal.contrast",
+        section: Section::Terminal,
+        title: "Color contrast",
+        said: "Improve readability or keep the app’s original colors.",
+        control: Control::Named(
+            &[("auto", "Automatic"), ("off", "Off"), ("custom", "Custom")],
+            |c| match c.terminal.contrast {
+                Contrast::Auto => "auto",
+                Contrast::Off => "off",
+                Contrast::Custom => "custom",
+            },
+        ),
+    },
+    Setting {
+        key: "terminal.contrast_ratio",
+        section: Section::Terminal,
+        title: "Contrast target",
+        said: "Higher values increase contrast where possible. Background colors stay unchanged.",
+        control: Control::Number(terminal::Number::CONTRAST),
+    },
+    Setting {
+        key: "terminal.background_opacity",
+        section: Section::Terminal,
+        title: "Background opacity",
+        said: "Controls the transparency of the terminal background.",
+        control: Control::Number(terminal::Number::BACKGROUND_OPACITY),
+    },
+    Setting {
+        key: "terminal.allow_osc52",
+        section: Section::Terminal,
+        title: "Allow clipboard writes (OSC 52)",
+        said: "Let terminal apps write to your system clipboard, including over SSH.",
+        control: Control::Switch(|c| c.terminal.allow_osc52),
+    },
+    Setting {
+        key: "terminal.trim_on_copy",
+        section: Section::Terminal,
+        title: "Trim indentation on copy",
+        said: "Remove only the leading spaces shared by all selected lines.",
+        control: Control::Switch(|c| c.terminal.trim_on_copy),
+    },
+    Setting {
+        key: "terminal.scroll_on_input",
+        section: Section::Terminal,
+        title: "Scroll to bottom on input",
+        said: "Jump to the latest output when you type or paste.",
+        control: Control::Switch(|c| c.terminal.scroll_on_input),
+    },
+    Setting {
+        key: "terminal.history_per_workspace",
+        section: Section::Terminal,
+        title: "Save shell history by workspace",
+        said: "Applies to new Bash, zsh and fish sessions. Turn off for normal shell history.",
+        control: Control::Switch(|c| c.terminal.history_per_workspace),
+    },
+    Setting {
+        key: "terminal.max_terminals",
+        section: Section::Terminal,
+        title: "Maximum running terminals",
+        said: "Limits your running terminals across projects on this host. 0 is no limit.",
+        control: Control::Number(terminal::Number::MAX_TERMINALS),
+    },
+    Setting {
+        key: "terminal.sessions",
+        section: Section::Terminal,
+        title: "Manage sessions",
+        said: "Stop sessions to recover frozen terminals.",
+        control: Control::Sessions,
     },
     Setting {
         key: "terminal.cursor_opacity",
@@ -1131,7 +1225,8 @@ impl Setting {
             | Control::Test
             | Control::Agent
             | Control::Zoom
-            | Control::Cleanup => None,
+            | Control::Cleanup
+            | Control::Sessions => None,
         }
     }
 
@@ -1145,6 +1240,7 @@ impl Setting {
                 | Control::Agent
                 | Control::Zoom
                 | Control::Cleanup
+                | Control::Sessions
         )
     }
 
@@ -1253,6 +1349,8 @@ pub(super) struct Settings {
     /// The fields of the numbers of the terminal.
     numbers: Vec<terminal::Field>,
     colors: colors::Colors,
+    /// The theme files of Warp that are offered, once they were looked for.
+    themes: Vec<PathBuf>,
     /// Another length of the history than the usual ones is being typed.
     custom_rows: bool,
     said: Option<SharedString>,
@@ -1759,6 +1857,7 @@ impl Workbench {
         let control = match setting.control {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
             Control::Cleanup => self.cleanup_status(cx),
+            Control::Sessions => self.sessions_control(cx),
             Control::Choice(values, chosen) => {
                 let values: Vec<_> = values.iter().map(|&value| (value, value)).collect();
                 segments(key, &values, chosen(config), fixed, cx)
@@ -1871,8 +1970,8 @@ impl Workbench {
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),
             Section::Cleanup => self.cleanup_activity(cx),
-            Section::Terminal => [Source::Ghostty, Source::Kitty]
-                .map(|source| Self::import_row(source, cx).into_any_element())
+            Section::Terminal => [Source::Ghostty, Source::Kitty, Source::Warp]
+                .map(|source| self.import_row(source, cx).into_any_element())
                 .into(),
             _ => Vec::new(),
         }

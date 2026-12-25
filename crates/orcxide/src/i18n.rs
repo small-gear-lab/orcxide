@@ -331,6 +331,19 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // Names of fonts.
+        "fira code",
+        "fira mono",
+        "jetbrains mono",
+        "cascadia code",
+        "cascadia mono",
+        "victor mono",
+        "operator mono",
+        "dank mono",
+        "commit mono",
+        "geist mono",
+        "maple mono",
+        "departure mono",
         // Sent to an agent or a program.
         // The lines of a patch, which is read again.
         "new file mode ",

@@ -358,6 +358,39 @@ impl Workbench {
         self.ask_end((title, "Kill all sessions"), panes, &orphans, window, cx);
     }
 
+    /// What runs, as the settings list it, and the button that ends it all after asking.
+    pub(super) fn sessions_control(&self, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let mut running: Vec<String> = self
+            .resource_groups(cx)
+            .into_iter()
+            .flat_map(|group| {
+                let name = group.name;
+                let terminals = group.terminals.into_iter();
+                terminals.map(move |terminal| format!("{name}: {}", terminal.title))
+            })
+            .collect();
+        running.extend(self.usage.resources.orphans.iter().map(called));
+        let count = trf("{} running", &[&running.len().to_string()]);
+        div()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_1()
+            .max_w_96()
+            .child(count)
+            .children(
+                running
+                    .into_iter()
+                    .map(|line| div().max_w_full().truncate().text_color(muted).child(line)),
+            )
+            .child(
+                button("sessions-end-all", tr("Kill all sessions…"), false, cx)
+                    .debug_selector(|| "sessions-end-all".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_end_all(window, cx))),
+            )
+    }
+
     /// A row for each workspace, and under it its terminals.
     fn workspace_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let muted = cx.theme().muted_foreground;

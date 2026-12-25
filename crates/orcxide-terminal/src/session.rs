@@ -75,6 +75,37 @@ impl Dimensions for Size {
 /// A process started with this variable at `0` shows no pictures.
 pub const IMAGES_VARIABLE: &str = "ORCXIDE_INLINE_IMAGES";
 
+/// A process started with this variable is refused when as many terminals run as it says.
+pub const LIMIT_VARIABLE: &str = "ORCXIDE_TERMINAL_LIMIT";
+
+/// Have the start of `options` refused when `most` terminals run already; 0 is no limit.
+pub fn limit(options: &mut SpawnOptions, most: u16) {
+    if most > 0 {
+        options
+            .environment
+            .push((LIMIT_VARIABLE.to_owned(), most.to_string()));
+    }
+}
+
+/// Take the [`limit`] out of `options`, which the program is not to see, and give it when `running` terminals are
+/// as many already.
+pub fn reached(options: &mut SpawnOptions, running: usize) -> Option<u16> {
+    let at = options
+        .environment
+        .iter()
+        .position(|(name, _)| name == LIMIT_VARIABLE)?;
+    let (_, most) = options.environment.remove(at);
+    most.parse::<u16>()
+        .ok()
+        .filter(|&most| running >= usize::from(most))
+}
+
+/// Why a terminal beyond the limit is not started.
+#[must_use]
+pub fn said_full(most: u16) -> String {
+    format!("{most} terminals run already, which is the limit (terminal.max_terminals)")
+}
+
 /// What to run.
 #[derive(Debug, Clone, Default)]
 pub struct SpawnOptions {
@@ -97,6 +128,8 @@ pub struct Options {
     pub word_separators: String,
     /// Pictures in the output are shown.
     pub images: bool,
+    /// Input brings the view back to the newest output.
+    pub scroll_on_input: bool,
 }
 
 /// What happened in a session.
@@ -377,6 +410,8 @@ pub struct Session {
     size: Size,
     /// Set while the options change, for the listener.
     configuring: Arc<AtomicBool>,
+    /// Input leaves the view where it is.
+    stays_on_input: AtomicBool,
     /// The process was told `size`.
     told: bool,
     /// The first process of the terminal, when it is known.
@@ -476,6 +511,7 @@ impl Session {
             },
             size,
             configuring,
+            stays_on_input: AtomicBool::new(false),
             told: true,
             process: Arc::new(process.map_or_default(OnceLock::from)),
         };
@@ -511,6 +547,7 @@ impl Session {
             link: Link::Remote(remote),
             size,
             configuring,
+            stays_on_input: AtomicBool::new(false),
             told: false,
             process,
         };
@@ -582,9 +619,12 @@ impl Session {
         if bytes.is_empty() {
             return;
         }
+        let stays = self.stays_on_input.load(Ordering::Relaxed);
         self.with_term(|term| {
             term.selection = None;
-            term.scroll_display(Scroll::Bottom);
+            if !stays {
+                term.scroll_display(Scroll::Bottom);
+            }
         });
         self.send(bytes.into_owned());
     }
@@ -651,6 +691,8 @@ impl Session {
             ..settings()
         });
         self.configuring.store(false, Ordering::Relaxed);
+        self.stays_on_input
+            .store(!options.scroll_on_input, Ordering::Relaxed);
     }
 
     /// Move the view into the history: positive is towards older lines.

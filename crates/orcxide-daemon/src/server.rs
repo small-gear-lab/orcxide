@@ -17,7 +17,7 @@ use orcxide_protocol::{
     SessionId, SessionInfo, TerminalSize,
 };
 use orcxide_terminal::{
-    Event, SCROLLBACK_BYTES, SCROLLBACK_ROWS, Session, Size, SpawnOptions, Wipe,
+    Event, SCROLLBACK_BYTES, SCROLLBACK_ROWS, Session, Size, SpawnOptions, Wipe, reached, said_full,
 };
 
 use crate::client;
@@ -316,6 +316,14 @@ impl State {
             && let Some(directory) = kept.directory.filter(|directory| directory.is_dir())
         {
             options.working_directory = Some(directory);
+        }
+        // One that brings a lost terminal back takes no new place.
+        let running = locked(&self.sessions).len();
+        if let Some(most) = reached(&mut options, running)
+            && restores.is_none()
+        {
+            answer(outbox, &refused(request, said_full(most), None));
+            return;
         }
         add_project_environment(&self.projects, &mut options);
         let id = self.last_session.fetch_add(1, Ordering::Relaxed) + 1;

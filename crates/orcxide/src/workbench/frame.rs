@@ -204,11 +204,8 @@ impl Workbench {
                     return body.child(self.settings_nav(cx)).child(page);
                 }
                 let groups = &self.workspace().groups;
-                let panes = card.bg(rgb(self
-                    .terminal
-                    .palette(crate::terminal_view::scheme(cx))
-                    .background()
-                    .to_u32()));
+                let palette = crate::terminal_view::shown_palette(&self.terminal, cx);
+                let panes = card.bg(rgb(palette.background().to_u32()));
                 let panes = if self.split_shown() {
                     panes.child(
                         div()

@@ -4,6 +4,7 @@ mod cursor;
 mod drop;
 mod find;
 mod links;
+pub mod look;
 mod menu;
 pub use menu::{Asked, Conversation, Extra, Facts, Known};
 mod pictures;
@@ -21,7 +22,7 @@ use crate::layout::Direction;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
-use orcxide_terminal::Match;
+use orcxide_terminal::{Cell, Match, Rgb};
 use orcxide_terminal::{
     Event, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
     Size as CellSize, Snapshot, Stroke, Wipe, encode_stroke,
@@ -181,6 +182,28 @@ pub struct TerminalView {
     bar: scrollbar::State,
 }
 
+/// The colors of the terminals as they are drawn: the background of the theme over that of the window.
+pub fn shown_palette(settings: &TerminalConfig, cx: &App) -> Palette {
+    let mut palette = settings.palette(scheme(cx));
+    let opacity = settings.background_opacity;
+    if opacity < 1.0 {
+        let window = gpui_kit::Rgba::from(cx.theme().background);
+        // Parts of a color, each from 0 to 1.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let byte = |part: f32| (part.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let window = Rgb {
+            r: byte(window.r),
+            g: byte(window.g),
+            b: byte(window.b),
+        };
+        palette.set(
+            "background",
+            look::mix(window, palette.background(), opacity),
+        );
+    }
+    palette
+}
+
 impl TerminalView {
     pub fn new(
         opened: io::Result<Opened>,
@@ -219,7 +242,9 @@ impl TerminalView {
                                 }
                             }
                             Event::Copy(text) => {
-                                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                                if this.settings.allow_osc52 {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                                }
                             }
                             Event::Bell => cx.emit(PaneEvent::Bell),
                             Event::Exited => cx.emit(PaneEvent::Exited),
@@ -293,11 +318,17 @@ impl TerminalView {
 
     /// The colors of this terminal in the mode of the window.
     fn palette(&self, cx: &App) -> Palette {
-        self.settings.palette(scheme(cx))
+        shown_palette(&self.settings, cx)
     }
 
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    /// Why no program runs here.
+    #[cfg(test)]
+    pub fn failure(&self) -> Option<String> {
+        self.error.as_ref().map(ToString::to_string)
     }
 
     /// The rows of the screen, one per line.
@@ -456,9 +487,19 @@ impl TerminalView {
         }
     }
 
+    /// What is selected, as it is copied.
+    fn copied_text(&self) -> Option<String> {
+        let text = self.session.as_ref().and_then(Session::selected_text)?;
+        Some(if self.settings.trim_on_copy {
+            look::without_gutter(&text)
+        } else {
+            text
+        })
+    }
+
     /// Put what is selected on the clipboard.
     fn copy(&self, cx: &Context<Self>) {
-        if let Some(text) = self.session.as_ref().and_then(Session::selected_text) {
+        if let Some(text) = self.copied_text() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
     }
@@ -631,6 +672,11 @@ fn cell_origin(
 struct CellFont {
     font: Font,
     size: Pixels,
+    /// The weight of bold text.
+    bold: FontWeight,
+    ligatures: bool,
+    /// The contrast that text is to have on its background.
+    floor: f32,
 }
 
 fn shape(
@@ -778,6 +824,97 @@ struct Frame {
     pictures: Vec<pictures::Shown>,
 }
 
+/// The color of the character of a cell.
+fn text_color(frame: &Frame, c: &Cell, covered: Option<(u16, u16)>, floor: f32) -> Rgb {
+    let palette = &frame.palette;
+    if covered == Some((c.row, c.column)) {
+        return palette.cursor_accent();
+    }
+    if c.found.is_some() {
+        // The backgrounds of the matches are dark in both schemes.
+        return find::TEXT;
+    }
+    let (foreground, background) = if c.selected {
+        (
+            palette.selection_foreground(),
+            palette.selection_background(),
+        )
+    } else {
+        (c.foreground, c.background)
+    };
+    // Lines and blocks draw shapes with the colors beside them, not text.
+    let shape = c
+        .text
+        .starts_with(|first| ('\u{2500}'..='\u{259f}').contains(&first));
+    if shape {
+        foreground
+    } else {
+        look::readable(foreground, background, floor)
+    }
+}
+
+/// The characters, one cell after another; signs that the font joins are drawn as one piece.
+fn paint_cells(
+    frame: &Frame,
+    covered: Option<(u16, u16)>,
+    origin: Point<Pixels>,
+    cell: gpui_kit::Size<Pixels>,
+    style: &CellFont,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let cells = &frame.snapshot.cells;
+    let floor = style.floor;
+    let mut at_cell = 0;
+    while let Some(c) = cells.get(at_cell) {
+        let at = cell_origin(origin, cell, (c.row, c.column));
+        let foreground = text_color(frame, c, covered, floor);
+        let mut font = style.font.clone();
+        if c.bold {
+            font.weight = style.bold;
+        }
+        if c.italic {
+            font.style = FontStyle::Italic;
+        }
+        let color = rgb(foreground.to_u32()).into();
+        if let Some(separator) = separator(&c.text) {
+            paint_separator(separator, Bounds::new(at, cell), color, window);
+            at_cell += 1;
+            continue;
+        }
+        let mut text = c.text.clone();
+        let mut joined = 1;
+        if style.ligatures && look::joins(&c.text) {
+            let more = cells[at_cell + 1..].iter().take_while(|next| {
+                let apart = u16::try_from(text.len()).unwrap_or(u16::MAX);
+                let follows = next.row == c.row && next.column == c.column.saturating_add(apart);
+                let alike = next.bold == c.bold
+                    && next.italic == c.italic
+                    && next.underline == c.underline
+                    && next.strikeout == c.strikeout
+                    && text_color(frame, next, covered, floor) == foreground;
+                let more = follows && alike && look::joins(&next.text);
+                if more {
+                    text.push_str(&next.text);
+                }
+                more
+            });
+            joined += more.count();
+        }
+        let line = shape(
+            &text,
+            style.size,
+            font,
+            color,
+            c.underline,
+            c.strikeout,
+            window,
+        );
+        paint_text(&line, at, cell.height, window, cx);
+        at_cell += joined;
+    }
+}
+
 fn paint_screen(
     frame: &Frame,
     origin: Point<Pixels>,
@@ -811,42 +948,7 @@ fn paint_screen(
             window,
         );
     }
-    for c in &snapshot.cells {
-        let at = cell_origin(origin, cell, (c.row, c.column));
-        let foreground = if covered == Some((c.row, c.column)) {
-            palette.cursor_accent()
-        } else if c.found.is_some() {
-            // The backgrounds of the matches are dark in both schemes.
-            find::TEXT
-        } else if c.selected {
-            palette.selection_foreground()
-        } else {
-            c.foreground
-        };
-        let mut font = style.font.clone();
-        if c.bold {
-            // Bold stays apart from a text that is heavy already.
-            font.weight = FontWeight(FontWeight::BOLD.0.max(font.weight.0 + 200.0).min(900.0));
-        }
-        if c.italic {
-            font.style = FontStyle::Italic;
-        }
-        let color = rgb(foreground.to_u32()).into();
-        if let Some(separator) = separator(&c.text) {
-            paint_separator(separator, Bounds::new(at, cell), color, window);
-            continue;
-        }
-        let line = shape(
-            &c.text,
-            style.size,
-            font,
-            color,
-            c.underline,
-            c.strikeout,
-            window,
-        );
-        paint_text(&line, at, cell.height, window, cx);
-    }
+    paint_cells(frame, covered, origin, cell, style, window, cx);
 
     let Some(cursor) = snapshot.cursor else {
         return;
@@ -960,9 +1062,13 @@ impl Render for TerminalView {
         let mut font = font(family);
         font.fallbacks = Some(FontFallbacks::from_fonts(self.font.fallbacks.clone()));
         font.weight = FontWeight(f32::from(self.font.weight.clamp(100, 900)));
+        let settings = &self.settings;
         let style = CellFont {
+            ligatures: look::ligatures(settings.ligatures, &font.family),
             font,
             size: px(self.size()),
+            bold: FontWeight(f32::from(settings.bold_weight.clamp(100, 900))),
+            floor: look::floor(settings, self.palette(cx).background()),
         };
         let line_height = self.line_height();
 

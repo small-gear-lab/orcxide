@@ -427,3 +427,25 @@ fn what_was_cleared_does_not_come_back() {
     let replayed = second.output_until("\x1b[3J");
     assert!(replayed.find("secret") < replayed.find("\x1b[3J"));
 }
+
+#[test]
+fn no_more_sessions_run_than_the_limit_of_a_start() {
+    let daemon = Daemon::start("limit");
+    let mut client = daemon.client();
+    client.spawn("sleep 30");
+    client.send(&ClientMessage::Spawn {
+        environment: vec![("ORCXIDE_TERMINAL_LIMIT".to_owned(), "1".to_owned())],
+        request: 2,
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+        beside: None,
+        size: SIZE,
+        restores: None,
+    });
+    let reason = loop {
+        if let ServerMessage::Refused { reason, .. } = client.message() {
+            break reason;
+        }
+    };
+    assert!(reason.contains("terminal.max_terminals"), "{reason}");
+}

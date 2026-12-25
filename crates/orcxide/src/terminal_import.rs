@@ -1,10 +1,15 @@
+// The import of the themes of Warp is a port of parts of Orca (https://github.com/stablyai/orca),
+// commit 482c3f7633df:
+//   src/main/warp-themes/ (discovery, parser)
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+//
 // The import of the settings of Ghostty and Kitty is a port of parts of Orca (https://github.com/stablyai/orca),
 // commit f1b33602821c:
 //   src/main/ghostty/ (discovery, parser, mapper, theme resolution)
 //   src/main/kitty/ (discovery, parser, mapper)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! What the config of Ghostty or of Kitty says, as settings of orcxide.
+//! What the config of Ghostty or of Kitty, or a theme of Warp, says, as settings of orcxide.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,6 +25,8 @@ use crate::i18n::trf;
 pub enum Source {
     Ghostty,
     Kitty,
+    /// One theme of Warp, or a YAML file in its format.
+    Warp,
 }
 
 /// Where the configs are.
@@ -32,6 +39,8 @@ pub struct Places {
     pub kitty: Option<PathBuf>,
     /// Where the themes that come with Ghostty are.
     pub ghostty_themes: Option<PathBuf>,
+    /// `$XDG_DATA_HOME`, or `~/.local/share`.
+    pub data_home: Option<PathBuf>,
 }
 
 impl Places {
@@ -50,6 +59,9 @@ impl Places {
             config_home: path("XDG_CONFIG_HOME"),
             kitty: path("KITTY_CONFIG_DIRECTORY"),
             ghostty_themes: Some("/usr/share/ghostty/themes".into()),
+            data_home: path("XDG_DATA_HOME")
+                .filter(|data| data.is_absolute())
+                .or_else(|| path("HOME").map(|home| home.join(".local/share"))),
         }
     }
 
@@ -61,6 +73,9 @@ impl Places {
 
     /// The files of the config of `source` that are there.
     pub fn found(&self, source: Source) -> Vec<PathBuf> {
+        if source == Source::Warp {
+            return self.data_home.as_deref().map_or_default(warp_themes);
+        }
         let files = match source {
             // A later file stands over an earlier one.
             Source::Ghostty => self
@@ -72,6 +87,7 @@ impl Places {
                 .clone()
                 .or_else(|| self.config().map(|config| config.join("kitty")))
                 .map(|kitty| vec![kitty.join("kitty.conf")]),
+            Source::Warp => None,
         };
         files
             .unwrap_or_default()
@@ -154,9 +170,16 @@ fn color(said: &str) -> Option<String> {
 ///
 /// A file cannot be read, or is larger than a config is.
 pub fn read(source: Source, files: &[PathBuf], places: &Places) -> Result<Imported, String> {
+    if source == Source::Warp {
+        let file = files
+            .first()
+            .ok_or_else(|| trf("{}: too large to import", &[""]))?;
+        return warp(&text_of(file)?).map_err(|problem| format!("{}: {problem}", file.display()));
+    }
     let mut lines = Vec::new();
     for file in files {
         match source {
+            Source::Warp => {}
             Source::Ghostty => lines.extend(ghostty_lines(&text_of(file)?)),
             Source::Kitty => kitty_lines(file, &mut lines, &mut 0)?,
         }
@@ -164,6 +187,7 @@ pub fn read(source: Source, files: &[PathBuf], places: &Places) -> Result<Import
     Ok(match source {
         Source::Ghostty => ghostty(&lines, places),
         Source::Kitty => kitty(&lines),
+        Source::Warp => Imported::default(),
     })
 }
 
@@ -501,6 +525,106 @@ fn kitty_padding(imported: &mut Imported, value: &str, what: &str) {
     );
 }
 
+/// The theme files of the installations of Warp under `data`.
+fn warp_themes(data: &Path) -> Vec<PathBuf> {
+    let entries = |directory: &Path| {
+        let read = fs::read_dir(directory).into_iter().flatten();
+        let mut found: Vec<PathBuf> = read.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        found.sort();
+        found
+    };
+    let mut themes = Vec::new();
+    for installed in entries(data) {
+        let name = installed.file_name().unwrap_or_default().to_string_lossy();
+        if !name.starts_with("warp-") {
+            continue;
+        }
+        // Themes may be kept in directories of their own, one level down.
+        for path in entries(&installed.join("themes")) {
+            let inside = if path.is_dir() {
+                entries(&path)
+            } else {
+                vec![path]
+            };
+            themes.extend(inside.into_iter().filter(|file| {
+                let yaml = file.extension().is_some_and(|e| e == "yaml" || e == "yml");
+                yaml && file.is_file()
+            }));
+        }
+    }
+    themes.truncate(MOST_FILES);
+    themes
+}
+
+const WARP_COLORS: [(&str, &str, &str); 8] = [
+    ("black", "black", "bright_black"),
+    ("red", "red", "bright_red"),
+    ("green", "green", "bright_green"),
+    ("yellow", "yellow", "bright_yellow"),
+    ("blue", "blue", "bright_blue"),
+    ("magenta", "magenta", "bright_magenta"),
+    ("cyan", "cyan", "bright_cyan"),
+    ("white", "white", "bright_white"),
+];
+
+/// A theme of Warp. A gradient gives its first color. The colors go to the light theme when the background is
+/// light, else to the dark one.
+fn warp(text: &str) -> Result<Imported, String> {
+    let theme: serde_json::Value =
+        serde_saphyr::from_str(text).map_err(|error| error.to_string())?;
+    let mut imported = Imported::default();
+    let mut colors = BTreeMap::new();
+    let read = |value: &serde_json::Value| {
+        value.as_str().and_then(color).or_else(|| {
+            let sides = ["top", "bottom", "left", "right"].iter();
+            sides
+                .filter_map(|side| value[side].as_str())
+                .find_map(color)
+        })
+    };
+    for (name, said) in [
+        ("background", "background"),
+        ("foreground", "foreground"),
+        ("cursor", "cursor"),
+    ] {
+        let mut found = read(&theme[said]);
+        if found.is_none() && name == "cursor" {
+            found = read(&theme["accent"]);
+        }
+        colors.extend(found.map(|found| (name, found)));
+    }
+    for (said, normal, bright) in WARP_COLORS {
+        for (set, name) in [("normal", normal), ("bright", bright)] {
+            let found = theme["terminal_colors"][set][said].as_str().and_then(color);
+            colors.extend(found.map(|found| (name, found)));
+        }
+    }
+    let ansi = WARP_COLORS
+        .iter()
+        .any(|(_, normal, bright)| colors.contains_key(normal) || colors.contains_key(bright));
+    let (Some(background), true, true) = (
+        colors.get("background").and_then(|c| Rgb::parse(c)),
+        colors.contains_key("foreground"),
+        ansi,
+    ) else {
+        return Ok(imported);
+    };
+    for unsupported in ["background_image", "background_gradient"] {
+        if !theme[unsupported].is_null() {
+            imported.leave(unsupported);
+        }
+    }
+    let lightness = u32::from(background.r) * 299
+        + u32::from(background.g) * 587
+        + u32::from(background.b) * 114;
+    if lightness > 128_000 {
+        imported.colors_light = colors;
+    } else {
+        imported.colors = colors;
+    }
+    Ok(imported)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -601,6 +725,34 @@ mod tests {
         assert_eq!(said(&imported, "terminal.padding_y").as_deref(), Some("2"));
         assert_eq!(imported.colors["black"], "#000000");
         assert_eq!(imported.left, ["map"]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_theme_of_warp_becomes_the_colors_of_its_mode() {
+        let root = std::env::temp_dir().join(format!("orcxide-warp-{}", std::process::id()));
+        let themes = root.join("warp-terminal/themes/mine");
+        fs::create_dir_all(&themes).unwrap();
+        let theme = themes.join("night.yaml");
+        fs::write(
+            &theme,
+            "name: Night\naccent: '#ff0000'\nbackground: '#101010'\nforeground: '#eee'\n\
+             terminal_colors:\n  normal:\n    red: '#aa0000'\n  bright:\n    red: '#ff5555'\n",
+        )
+        .unwrap();
+        let places = Places {
+            data_home: Some(root.clone()),
+            ..Places::default()
+        };
+        assert_eq!(places.found(Source::Warp), std::slice::from_ref(&theme));
+        let imported = read(Source::Warp, std::slice::from_ref(&theme), &places).unwrap();
+        assert_eq!(imported.colors["foreground"], "#eeeeee");
+        assert_eq!(imported.colors["cursor"], "#ff0000");
+        assert_eq!(imported.colors["bright_red"], "#ff5555");
+        assert!(imported.colors_light.is_empty());
+
+        fs::write(&theme, "background: '#fafafa'\n").unwrap();
+        assert!(read(Source::Warp, &[theme], &places).unwrap().is_empty());
         let _ = fs::remove_dir_all(&root);
     }
 }

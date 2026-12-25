@@ -5,7 +5,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orcxide_terminal::{Event, Session, Size, SpawnOptions};
+use orcxide_terminal::{Event, Session, Size, SpawnOptions, limit};
 use serde_json::json;
 
 use super::usage;
@@ -113,11 +113,12 @@ fn create(
         )),
         _ => return Err(usage()),
     };
-    let options = SpawnOptions {
+    let mut options = SpawnOptions {
         environment: Vec::new(),
         command,
         working_directory: Some(directory),
     };
+    limit(&mut options, crate::config::terminal_limit());
     let (_, id) = client
         .spawn(options, None, SIZE)
         .map_err(|error| error.to_string())?;

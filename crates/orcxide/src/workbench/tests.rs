@@ -9464,3 +9464,48 @@ fn a_project_can_turn_the_cleanup_off_or_have_its_own_rules(cx: &mut TestAppCont
     assert!(rules().merged);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn no_more_terminals_run_than_the_settings_allow(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let refused = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.open_shell_tab(window, cx);
+                let pane = workbench.active_view().expect("a pane");
+                pane.read(cx).failure()
+            })
+        })
+    };
+    let limit = |most: u16, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |workbench, cx| {
+                let terminal = crate::config::TerminalConfig {
+                    max_terminals: most,
+                    ..crate::config::TerminalConfig::default()
+                };
+                workbench.set_terminal(FontConfig::default(), terminal, cx);
+            });
+        });
+    };
+    limit(2, cx);
+    assert_eq!(refused(cx), None);
+    let said = refused(cx).expect("refused");
+    assert!(said.contains("terminal.max_terminals"), "{said}");
+    limit(0, cx);
+    assert_eq!(refused(cx), None);
+}

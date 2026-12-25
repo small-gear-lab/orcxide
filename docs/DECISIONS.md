@@ -2571,3 +2571,17 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
 - The template of a branch name takes `{basePrompt}` and `{firstPrompt}`. `{assistantMessage}` is left empty: the
   name is asked for before the agent has answered.
 - Not built: the choice of the comparison base for one workspace, and the author of Git AI.
+
+## Terminal settings (#569)
+
+- The background opacity mixes the background of the terminal with the background of the window. The desktop is not
+  seen through it, as in Orca on Linux without a window material.
+- Ligatures are made of punctuation only, since each cell is placed by its column. "Automatic" goes by the name of the
+  font.
+- The contrast moves the color of the text towards white or black until it has the wanted WCAG ratio; lines and blocks
+  keep their colors. The automatic floors are those of Orca: 4.5 on a light background, 3 on a dark one.
+- The limit of terminals goes with each start, in `ORCXIDE_TERMINAL_LIMIT`, and the daemon counts its sessions. A
+  terminal that brings a lost one back is not counted against it.
+- The history of a workspace is a `HISTFILE` under the registry directory (`fish_history` for fish). A shell whose
+  startup files set `HISTFILE` keeps its own: orcxide does not wrap shells.
+- A theme of Warp is one mode: it goes to the light or the dark colors by the luminance of its background.

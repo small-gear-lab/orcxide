@@ -31,6 +31,9 @@ pub use running::{Running, running};
 pub use scrollback::{SCROLLBACK_BYTES, SCROLLBACK_ROWS};
 pub use search::{BadPattern, Found, MOST, Query, Towards};
 pub use selection::{Position, SelectionKind};
-pub use session::{Event, Feeder, IMAGES_VARIABLE, Options, Remote, Session, Size, SpawnOptions};
+pub use session::{
+    Event, Feeder, IMAGES_VARIABLE, LIMIT_VARIABLE, Options, Remote, Session, Size, SpawnOptions,
+    limit, reached, said_full,
+};
 pub use snapshot::{Cell, Cursor, Match, Slice, Snapshot};
 pub use wipe::Wipe;

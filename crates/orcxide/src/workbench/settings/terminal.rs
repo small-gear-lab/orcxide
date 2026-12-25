@@ -56,6 +56,26 @@ impl Number {
         range: (1.0, 3650.0),
         suffix: "days",
     };
+    pub(super) const BOLD_WEIGHT: Self = Self {
+        get: |c| f64::from(c.terminal.bold_weight),
+        range: (100.0, 900.0),
+        suffix: "100-900",
+    };
+    pub(super) const CONTRAST: Self = Self {
+        get: |c| f64::from(c.terminal.contrast_ratio),
+        range: (1.0, 21.0),
+        suffix: ":1",
+    };
+    pub(super) const BACKGROUND_OPACITY: Self = Self {
+        get: |c| f64::from(c.terminal.background_opacity),
+        range: (0.0, 1.0),
+        suffix: "0-1",
+    };
+    pub(super) const MAX_TERMINALS: Self = Self {
+        get: |c| f64::from(c.terminal.max_terminals),
+        range: (0.0, 1000.0),
+        suffix: "terminals",
+    };
     pub(super) const OPACITY: Self = Self {
         get: |c| f64::from(c.terminal.cursor_opacity),
         range: (0.0, 1.0),

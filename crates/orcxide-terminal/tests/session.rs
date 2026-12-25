@@ -282,6 +282,7 @@ fn the_history_and_the_cursor_are_as_chosen_until_a_program_asks_otherwise() {
         std::thread::sleep(Duration::from_millis(10));
     }
     session.configure(&Options {
+        scroll_on_input: true,
         scrollback: 30,
         cursor: Cursor::Bar,
         word_separators: " ".to_owned(),
