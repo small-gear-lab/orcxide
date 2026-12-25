@@ -381,8 +381,9 @@ impl Workbench {
                 let Some(this) = workbench.upgrade() else {
                     return menu;
                 };
-                let folders = this.read(cx).folder_choices(&key);
-                let menu = Self::move_to_folder_menu(&workbench, &key, folders, menu, window, cx);
+                let keys = vec![key.clone()];
+                let folders = this.read(cx).folder_choices(&keys);
+                let menu = Self::move_to_folder_menu(&workbench, keys, folders, menu, window, cx);
                 let members = entry(&workbench, "Manage members…", move |this, window, cx| {
                     this.ask_group(Some(id), window, cx);
                 });

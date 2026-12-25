@@ -64,6 +64,30 @@ pub struct FolderLayout {
     /// The order by hand from the first entry that is in no folder.
     #[serde(default)]
     pub loose: Vec<String>,
+    /// Which bots the list leaves out.
+    #[serde(default)]
+    pub hidden: HiddenBots,
+}
+
+/// The filters of the list of bots.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HiddenBots {
+    /// Those with nothing running, waiting on the owner or unread, and none of them shown.
+    #[serde(default)]
+    pub sleeping: bool,
+    #[serde(default)]
+    pub paused: bool,
+    /// Those whose home is in another window.
+    #[serde(default)]
+    pub popped_out: bool,
+}
+
+impl HiddenBots {
+    /// How many filters are on.
+    #[must_use]
+    pub fn count(self) -> usize {
+        usize::from(self.sleeping) + usize::from(self.paused) + usize::from(self.popped_out)
+    }
 }
 
 /// Where keys are moved to: into a folder or out of all, beside another key when one is said.

@@ -69,6 +69,9 @@ pub(super) struct Roster {
     pub(super) import: Option<super::bot_import::ImportAsk>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
+    /// The bots picked to act on together, and the one a range starts at.
+    pub(super) selected: std::collections::BTreeSet<String>,
+    pub(super) anchor: Option<String>,
     /// What the row of each bot says, by folder.
     pub(super) facts: HashMap<String, super::bot_row::Facts>,
     /// The items of all bots, the last changed first.
@@ -112,6 +115,8 @@ impl Default for Roster {
             import: None,
             permissions: None,
             facts: HashMap::new(),
+            selected: std::collections::BTreeSet::new(),
+            anchor: None,
             items: Vec::new(),
             layout: orcxide_core::FolderLayout::default(),
             groups: Vec::new(),
@@ -424,10 +429,11 @@ impl Workbench {
             toggle("Mute Notifications", |settings| settings.muted = true)
         };
         let at_window = bot.home.clone();
-        let folders = this.folder_choices(folder);
+        let keys = vec![folder.to_owned()];
+        let folders = this.folder_choices(&keys);
         let menu = Self::window_entries(workbench, &at_window, menu, window, cx);
         let menu = menu.separator().item(rename);
-        let menu = Self::move_to_folder_menu(workbench, folder, folders, menu, window, cx);
+        let menu = Self::move_to_folder_menu(workbench, keys, folders, menu, window, cx);
         menu.item(settings)
             .item(pause)
             .separator()
@@ -521,9 +527,31 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(bot) = self.bots.shown().and_then(|store| store.get(folder).ok()) else {
+        let Some((bot, losses, automations)) = self.losses_of(folder, cx) else {
             return;
         };
+        let mut lines = vec![Line::Text(trf(
+            "Its folder stays at {}, with its soul and memory.",
+            &[&bot.home.display().to_string()],
+        ))];
+        lines.extend(losses);
+        let title = trf("Delete {}?", &[&bot.name]);
+        let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
+            this.delete_bot(&bot, &automations, window, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// The bot of `folder`, what goes with it when it is deleted, and the names of its automations. None, having
+    /// said why, when it cannot be deleted now.
+    pub(super) fn losses_of(
+        &mut self,
+        folder: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<(Bot, Vec<Line>, Vec<String>)> {
+        let bot = self.bots.shown().and_then(|store| store.get(folder).ok())?;
         // Closing its terminals would close its files too.
         if self
             .files
@@ -535,7 +563,7 @@ impl Workbench {
                     .to_owned(),
             );
             cx.notify();
-            return;
+            return None;
         }
         let panes: Vec<_> = self
             .workspaces
@@ -544,10 +572,7 @@ impl Workbench {
             .flat_map(|w| &w.tabs)
             .flat_map(|tab| tab.layout.panes())
             .collect();
-        let mut lines = vec![Line::Text(trf(
-            "Its folder stays at {}, with its soul and memory.",
-            &[&bot.home.display().to_string()],
-        ))];
+        let mut lines = Vec::new();
         lines.extend(listed(
             "Running programs that will be stopped: {}",
             &self.running_in(&panes, cx),
@@ -558,7 +583,7 @@ impl Workbench {
             Err(error) => {
                 self.sidebar.report(error);
                 cx.notify();
-                return;
+                return None;
             }
         };
         lines.extend(listed(
@@ -585,13 +610,7 @@ impl Workbench {
             .map(|group| group.name.clone())
             .collect();
         lines.extend(listed("It leaves its group chats: {}", &groups));
-        let title = trf("Delete {}?", &[&bot.name]);
-        let delete = Choice::new("delete-bot", "Delete bot", true, move |this, window, cx| {
-            this.delete_bot(&bot, &automations, window, cx);
-        });
-        let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
+        Some((bot, lines, automations))
     }
 
     /// The names of the automations that run in `home`.
@@ -607,7 +626,7 @@ impl Workbench {
     }
 
     /// Delete the bot and the automations that the question named.
-    fn delete_bot(
+    pub(super) fn delete_bot(
         &mut self,
         bot: &Bot,
         automations: &[String],
@@ -789,7 +808,14 @@ impl Workbench {
             .rounded_lg()
             .cursor_pointer()
             .when(shown, |row| row.bg(cx.theme().sidebar_accent))
-            .on_click(cx.listener(move |this, _, window, cx| this.open_bot(&folder, window, cx)))
+            .when(self.bots.selected.contains(&bot.folder), |row| {
+                row.bg(cx.theme().sidebar_accent)
+                    .border_1()
+                    .border_color(cx.theme().primary)
+            })
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                this.click_bot(&folder, event.modifiers(), window, cx);
+            }))
             .when(bot.settings.paused, |row| row.opacity(0.6))
             .child(avatar(bot))
             .child(
@@ -823,6 +849,9 @@ impl Workbench {
                     .map(|age| div().text_xs().text_color(muted).child(age)),
             )
             .context_menu(move |menu, window, cx| {
+                if Self::picked_with(&workbench, &menued, cx) {
+                    return Self::batch_menu(&workbench, menu, window, cx);
+                }
                 Self::bot_menu(&workbench, &menued, menu, window, cx)
             });
         self.bot_card(number, bot, row, cx).into_any_element()

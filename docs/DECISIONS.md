@@ -2874,3 +2874,12 @@ has unsaved changes.
   one-shot waits; orcxide has none, so the same words name the automation that runs next.
 - The place a turn is in (a thread, a group) is not named: orcxide's bots have no chat services.
 - The faces on a folded section are at most six and a count; Orca pages through all of them.
+
+## Bots: several at once and the filters of the list (#653)
+
+- Ctrl picks a bot, Shift a range; the menu of a picked one acts on all, as Orca's. Deleting asks once and names,
+  under each bot, what a single deletion would name. One bot that cannot be deleted now (unsaved files) stops all.
+- Group chats are not picked: Orca's batch menu takes them too.
+- The filters are Orca's Hide sleeping, paused and popped-out bots, kept with the folders. A search shows what
+  matches whatever the filters are. "Hide sleeping workers", "Worker display" and collapsing all belong to the
+  chats and workers under a bot (#651).

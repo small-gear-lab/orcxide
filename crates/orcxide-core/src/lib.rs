@@ -76,7 +76,7 @@ pub use ask::{
 pub use bot_chats::ChatNotes;
 pub use bot_folders::{
     BotFolder, BotSort, FOLDER_ICON, FOLDER_NAME_MAX_LENGTH, FolderLayout, FolderPlace, FolderRow,
-    Folders,
+    Folders, HiddenBots,
 };
 pub use bot_github::{
     AskedIn, BotGitHub, GITHUB_ASK, GITHUB_ASKED, GITHUB_REPLY_MARK, GitHubAsk, GitHubRecords,

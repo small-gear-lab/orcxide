@@ -12,12 +12,14 @@
 //! Bots and group chats in folders and in an order set by hand or chosen.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{BotFolder, BotSort, FOLDER_ICON, FolderLayout, FolderPlace, FolderRow};
+use orcxide_core::{
+    BotFolder, BotSort, FOLDER_ICON, FolderLayout, FolderPlace, FolderRow, HiddenBots,
+};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
@@ -71,8 +73,8 @@ const SORTS: [(BotSort, &str); 4] = [
     (BotSort::Name, "Name"),
 ];
 
-/// A folder that something can be moved into: its id, its name and whether it holds it.
-pub(super) type FolderChoice = (String, String, bool);
+/// A folder that something can be moved into: its id, its name, and whether it holds all and any of what moves.
+pub(super) type FolderChoice = (String, String, bool, bool);
 
 /// What is asked about folders.
 #[derive(Clone)]
@@ -185,7 +187,9 @@ impl Workbench {
     pub(super) fn bot_rows(&self, query: &[String], cx: &Context<Self>) -> Vec<AnyElement> {
         let mut layout = self.bots.layout.clone();
         let mut keys = self.bot_keys();
-        if !query.is_empty() {
+        if query.is_empty() {
+            keys.retain(|key| !self.filtered_out(key, cx));
+        } else {
             keys.retain(|key| self.row_matches(key, query));
             layout.folders.iter_mut().for_each(|f| f.folded = false);
         }
@@ -471,56 +475,91 @@ impl Workbench {
     pub(super) fn bot_options_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
         let sort = self.bots.layout.sort;
+        let hidden = self.bots.layout.hidden;
+        let tip = SharedString::from(match hidden.count() {
+            0 => tr("Bot options").to_owned(),
+            1 => tr("Bot options (1 filter active)").to_owned(),
+            n => trf("Bot options ({} filters active)", &[&n.to_string()]),
+        });
         Button::new("bot-options")
             .debug_selector(|| "bot-options".to_owned())
             .icon(IconName::Ellipsis)
             .ghost()
             .xsmall()
-            .tooltip(tr("Bot options"))
+            .tooltip(tip)
+            .when(hidden.count() > 0, ButtonVariants::primary)
             .dropdown_menu(move |menu, _, _| {
                 let menu = menu.label(tr("Sort by"));
-                SORTS.iter().fold(menu, |menu, &(value, label)| {
+                let menu = SORTS.iter().fold(menu, |menu, &(value, label)| {
                     let item = entry(&workbench, label, move |this, _, cx| {
                         this.change_folders(|layout| layout.sort = value, cx);
                     });
                     menu.item(item.checked(sort == value))
-                })
+                });
+                let filter = |label, on: bool, set: fn(&mut HiddenBots, bool)| {
+                    entry(&workbench, label, move |this, _, cx| {
+                        this.change_folders(|layout| set(&mut layout.hidden, !on), cx);
+                    })
+                    .checked(on)
+                };
+                let menu = menu
+                    .separator()
+                    .item(filter("Hide sleeping bots", hidden.sleeping, |h, on| {
+                        h.sleeping = on;
+                    }))
+                    .item(filter("Hide paused bots", hidden.paused, |h, on| {
+                        h.paused = on;
+                    }))
+                    .item(filter(
+                        "Hide popped-out bots",
+                        hidden.popped_out,
+                        |h, on| {
+                            h.popped_out = on;
+                        },
+                    ));
+                if hidden.count() == 0 {
+                    return menu;
+                }
+                menu.item(entry(&workbench, "Clear filters", |this, _, cx| {
+                    this.change_folders(|layout| layout.hidden = HiddenBots::default(), cx);
+                }))
             })
     }
 
-    /// The folders, each with whether it holds `key`.
-    pub(super) fn folder_choices(&self, key: &str) -> Vec<FolderChoice> {
+    /// The folders, each with whether it holds all and any of `keys`.
+    pub(super) fn folder_choices(&self, keys: &[String]) -> Vec<FolderChoice> {
         let folders = self.bots.layout.folders.iter();
         folders
             .map(|f| {
+                let holds = |key: &String| f.keys.contains(key);
                 (
                     f.id.clone(),
                     f.name.clone(),
-                    f.keys.iter().any(|k| k == key),
+                    keys.iter().all(holds),
+                    keys.iter().any(holds),
                 )
             })
             .collect()
     }
 
-    /// "Move to folder" in the menu of a bot or a group chat.
+    /// "Move to folder" in the menu of bots and group chats.
     pub(super) fn move_to_folder_menu(
         workbench: &WeakEntity<Self>,
-        key: &str,
+        keys: Vec<String>,
         folders: Vec<FolderChoice>,
         menu: PopupMenu,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let workbench = workbench.clone();
-        let key = key.to_owned();
         menu.submenu(tr("Move to folder"), window, cx, move |menu, _, _| {
-            let moved = vec![key.clone()];
+            let moved = keys.clone();
             let new = entry(&workbench, "New folder", move |this, window, cx| {
                 this.ask_bot_folder(FolderAsk::New(moved.clone()), window, cx);
             });
             let mut menu = menu.item(new);
-            if folders.iter().any(|(_, _, holds)| *holds) {
-                let moved = key.clone();
+            if folders.iter().any(|(_, _, _, any)| *any) {
+                let moved = keys.clone();
                 menu = menu.item(entry(&workbench, "No folder", move |this, _, cx| {
                     this.move_into(&moved, None, cx);
                 }));
@@ -528,12 +567,12 @@ impl Workbench {
             if !folders.is_empty() {
                 menu = menu.separator();
             }
-            for (id, name, holds) in &folders {
-                let (workbench, key, id) = (workbench.clone(), key.clone(), id.clone());
+            for (id, name, holds, _) in &folders {
+                let (workbench, keys, id) = (workbench.clone(), keys.clone(), id.clone());
                 let item = PopupMenuItem::new(name.clone()).checked(*holds);
                 menu = menu.item(item.disabled(*holds).on_click(move |_, _, cx| {
                     let _ = workbench.update(cx, |this, cx| {
-                        this.move_into(&key, Some(id.clone()), cx);
+                        this.move_into(&keys, Some(id.clone()), cx);
                     });
                 }));
             }
@@ -541,9 +580,9 @@ impl Workbench {
         })
     }
 
-    fn move_into(&mut self, key: &str, folder: Option<String>, cx: &mut Context<Self>) {
+    fn move_into(&mut self, keys: &[String], folder: Option<String>, cx: &mut Context<Self>) {
         let entries = self.bot_keys();
-        let keys = vec![key.to_owned()];
+        let keys = keys.to_vec();
         let place = FolderPlace {
             folder,
             ..FolderPlace::default()

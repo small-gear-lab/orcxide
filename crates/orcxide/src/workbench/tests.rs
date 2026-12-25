@@ -10047,3 +10047,107 @@ fn the_row_of_a_bot_says_what_it_does_and_that_it_is_paused(cx: &mut TestAppCont
     assert!(cx.debug_bounds("face-scout").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn several_bots_are_picked_paused_hidden_and_deleted_together(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-batch", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    for name in ["Scout", "Sage", "Owl"] {
+        let settings = orcxide_core::BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+        };
+        store.create(name, settings).expect("made");
+    }
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    let ctrl = gpui_kit::Modifiers {
+        control: true,
+        ..gpui_kit::Modifiers::default()
+    };
+    for row in ["bot-0", "bot-1"] {
+        let at = cx.debug_bounds(row).expect("row").center();
+        cx.simulate_click(at, ctrl);
+    }
+    let picked = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let picked = workbench.bots.selected.iter().cloned();
+            picked.collect::<Vec<_>>()
+        })
+    };
+    let chosen = picked(cx);
+    assert_eq!(chosen.len(), 2, "{chosen:?}");
+    // Nothing is opened by picking.
+    assert_eq!(shape(&view, cx).1, 0);
+    cx.update(|window, cx| view.update(cx, |this, cx| this.ask_bots_deletion(window, cx)));
+    cx.run_until_parked();
+    let lines = cx.read_entity(&view, |workbench, _| {
+        let asked = workbench.confirmation.as_ref().expect("asked");
+        let lines = asked.lines.iter().map(|line| match line {
+            super::confirm::Line::Text(text)
+            | super::confirm::Line::Heading(text)
+            | super::confirm::Line::Warning(text)
+            | super::confirm::Line::Item(text) => text.as_str(),
+        });
+        lines.collect::<Vec<_>>().join("\n")
+    });
+    let names = cx.read_entity(&view, |workbench, _| {
+        let of = workbench.bots.list.iter();
+        of.filter(|bot| chosen.contains(&bot.folder))
+            .map(|bot| bot.name.clone())
+            .collect::<Vec<_>>()
+    });
+    for name in &names {
+        assert!(lines.contains(name.as_str()), "{lines}");
+    }
+    assert!(lines.contains("stay on disk"), "{lines}");
+    // Cancelling loses nothing.
+    cx.simulate_keystrokes("escape");
+    assert_eq!(store.list().len(), 3);
+
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.change_bot_settings(&chosen[0], |settings| settings.paused = true, cx);
+            workbench.change_folders(|layout| layout.hidden.paused = true, cx);
+        });
+    });
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        ["bot-0", "bot-1", "bot-2"]
+            .into_iter()
+            .filter(|row| cx.debug_bounds(row).is_some())
+            .count()
+    };
+    assert_eq!(shown(cx), 2);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.change_folders(
+                |layout| layout.hidden = orcxide_core::HiddenBots::default(),
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(cx), 3);
+
+    cx.update(|window, cx| view.update(cx, |this, cx| this.ask_bots_deletion(window, cx)));
+    cx.run_until_parked();
+    press("delete-bots", cx);
+    cx.run_until_parked();
+    let left = store.list();
+    assert_eq!(left.len(), 1);
+    assert!(!chosen.contains(&left[0].folder));
+    assert_eq!(picked(cx), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&root);
+}

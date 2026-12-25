@@ -76,6 +76,8 @@ pub(super) struct Other {
 pub(super) enum Moved {
     Tab(Id),
     Workspace(Option<PathBuf>),
+    /// Several workspaces at once, as the homes of the bots that are picked.
+    Workspaces(Vec<Option<PathBuf>>),
     All,
 }
 
@@ -373,6 +375,7 @@ impl Workbench {
             let goes = match moved {
                 Moved::Tab(id) => tab.id == *id,
                 Moved::Workspace(of) => path == of.as_deref(),
+                Moved::Workspaces(of) => of.iter().any(|of| path == of.as_deref()),
                 Moved::All => true,
             };
             goes && tab.host.is_some()
@@ -385,6 +388,10 @@ impl Workbench {
                 .files
                 .iter()
                 .any(|file| file.workspace == *of && file.unsaved(cx)),
+            Moved::Workspaces(of) => self
+                .files
+                .iter()
+                .any(|file| of.contains(&file.workspace) && file.unsaved(cx)),
             Moved::All => !self.unsaved_files(cx).is_empty(),
             Moved::Tab(_) => false,
         };
@@ -473,6 +480,7 @@ impl Workbench {
             let whole = match moved {
                 Moved::Tab(_) => false,
                 Moved::Workspace(of) => path == *of,
+                Moved::Workspaces(of) => of.contains(&path),
                 Moved::All => true,
             };
             let goes: Vec<usize> = (0..self.workspaces[at].tabs.len())
@@ -520,15 +528,20 @@ impl Workbench {
             });
         }
         // A workspace that was never opened goes too: it is opened there.
-        if parcel.is_empty()
-            && let Moved::Workspace(path) = moved
-        {
-            parcel.push(Packed {
-                path: path.clone(),
-                tabs: Vec::new(),
-                files: Vec::new(),
-                asleep: Vec::new(),
-            });
+        let named: &[Option<PathBuf>] = match moved {
+            Moved::Workspace(path) => std::slice::from_ref(path),
+            Moved::Workspaces(paths) => paths,
+            Moved::Tab(_) | Moved::All => &[],
+        };
+        for path in named {
+            if !parcel.iter().any(|packed| packed.path == *path) {
+                parcel.push(Packed {
+                    path: path.clone(),
+                    tabs: Vec::new(),
+                    files: Vec::new(),
+                    asleep: Vec::new(),
+                });
+            }
         }
         parcel
     }
@@ -704,7 +717,7 @@ impl Workbench {
     }
 
     /// The windows something can be moved to, with their names.
-    fn destinations(&self, cx: &App) -> Vec<(u32, String)> {
+    pub(super) fn destinations(&self, cx: &App) -> Vec<(u32, String)> {
         self.other_windows(cx)
             .iter()
             .map(|other| (other.number, self.window_name(other, cx)))
@@ -773,7 +786,7 @@ impl Workbench {
         Self::destination_entries(workbench, Moved::Tab(tab), destinations, menu, window, cx)
     }
 
-    fn destination_entries(
+    pub(super) fn destination_entries(
         workbench: &WeakEntity<Self>,
         moved: Moved,
         destinations: Vec<(u32, String)>,
