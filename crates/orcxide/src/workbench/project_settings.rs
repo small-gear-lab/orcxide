@@ -61,6 +61,9 @@ fn set(settings: &RepositorySettings) -> Vec<String> {
     // The names only: a value can be long, or not for showing.
     let names: Vec<&str> = settings.env.keys().map(String::as_str).collect();
     let env = (!names.is_empty()).then(|| names.join(", "));
+    let presets = settings.sparse_presets.iter().map(|p| p.name.as_str());
+    let presets: Vec<&str> = presets.collect();
+    let presets = (!presets.is_empty()).then(|| presets.join(", "));
     let run = SETUP_RUNS.iter().find(|r| r.0 == settings.setup_run);
     let run = run.filter(|_| settings.setup_run != SetupRun::default());
     [
@@ -70,6 +73,7 @@ fn set(settings: &RepositorySettings) -> Vec<String> {
         ("Archive script", settings.archive.clone()),
         ("When to run", run.map(|r| tr(r.1).to_owned())),
         ("Environment variables", env),
+        ("Sparse checkout presets", presets),
     ]
     .into_iter()
     .filter_map(|(title, value)| Some(format!("{}: {}", tr(title), value?)))
@@ -142,6 +146,8 @@ impl Workbench {
                 return;
             }
         };
+        let listed = self.listed(&form.repository);
+        let form_presets = listed.map_or_default(|p| p.repository.settings.sparse_presets.clone());
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let script = |input: &Entity<TextareaState>| {
             let value = input.read(cx).value().trim().to_owned();
@@ -156,6 +162,8 @@ impl Workbench {
             archive: script(&form.archive),
             setup_run: form.setup_run,
             env,
+            // They are saved as they are made, not with this form.
+            sparse_presets: form_presets,
         };
         let change = Change::Configure {
             repository: form.repository,
@@ -289,7 +297,7 @@ impl Workbench {
                         },
                     ))),
             )
-            .children(form.map(|form| Self::project_fields_of(form, project, cx)))
+            .children(form.map(|form| self.project_fields_of(form, project, cx)))
     }
 
     fn setup_run_choice(chosen: SetupRun, cx: &Context<Self>) -> Div {
@@ -316,7 +324,7 @@ impl Workbench {
             .children(said.map(|r| div().text_color(muted).child(tr(r.2))))
     }
 
-    fn project_fields_of(form: &Form, project: &Project, cx: &Context<Self>) -> Div {
+    fn project_fields_of(&self, form: &Form, project: &Project, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str, said: &'static str| {
             div()
@@ -360,6 +368,7 @@ impl Workbench {
             ))
             .child(Input::new(&form.name))
             .children(worktrees)
+            .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))
             .child(
                 div()

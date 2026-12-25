@@ -32,6 +32,8 @@ pub(super) struct Work {
     pub(super) branch: Entity<InputState>,
     pub(super) prompt: Entity<TextareaState>,
     pub(super) branches: Vec<Branch>,
+    /// The preset of a sparse checkout that is chosen; none is a full checkout.
+    pub(super) preset: Option<String>,
     /// What would run in the new workspace, once that is read.
     pub(super) setup: Option<SetupChoice>,
     /// What an empty base stands for.
@@ -193,6 +195,7 @@ impl Workbench {
             prompt,
             branches: Vec::new(),
             setup: None,
+            preset: None,
             base: String::new(),
             _events: [branch_events, prompt_events],
         });
@@ -310,7 +313,14 @@ impl Workbench {
             .filter_map(|w| Some(w.path.file_name()?.to_string_lossy().into_owned()))
             .chain(work.branches.iter().map(|b| b.name.clone()))
             .collect();
-        let wanted = asked(name, work.existing, branch.trim(), &work.branches, &taken)?;
+        let mut wanted = asked(name, work.existing, branch.trim(), &work.branches, &taken)?;
+        // Directories that were typed with the name are asked for in particular.
+        let preset = self.chosen_preset(work);
+        if let (Ok(wanted), Some(preset)) = (&mut wanted, preset)
+            && wanted.sparse.is_empty()
+        {
+            wanted.sparse.clone_from(&preset.directories);
+        }
         if work.setup.as_ref().is_some_and(|setup| setup.run.is_none()) {
             let said = tr("Choose whether to run setup before creating this workspace.");
             return Some(wanted.and_then(|_| Err(said.to_owned())));

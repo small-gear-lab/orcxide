@@ -72,6 +72,7 @@ fn modal(title: &str, content: AnyElement, cx: &App) -> Div {
         .flex()
         .items_center()
         .justify_center()
+        .py_4()
         .occlude()
         .bg(hsla(0., 0., 0., 0.4))
         .child(
@@ -95,7 +96,14 @@ fn modal(title: &str, content: AnyElement, cx: &App) -> Div {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(title.to_owned()),
                 )
-                .child(content),
+                // What is taller than the window can be scrolled to.
+                .child(
+                    div()
+                        .id("modal-body")
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(content),
+                ),
         )
 }
 
@@ -231,6 +239,7 @@ impl Workbench {
             )
             .children(completion_list(field, cx))
             .children(agents)
+            .children(self.preset_choice(field, cx))
             .children(Self::setup_section(field, cx))
             .children(self.bot_choice(&field.question, cx))
             .children(

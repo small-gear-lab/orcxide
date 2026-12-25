@@ -24,6 +24,7 @@ use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
 use super::setup_choice::usual;
+use super::sparse_presets::PresetForm;
 use crate::backend::Change;
 use crate::launch::Launch;
 
@@ -63,6 +64,16 @@ pub(super) struct Field {
     _events: Subscription,
 }
 
+impl Field {
+    /// The repository a new workspace is asked for.
+    pub(super) fn repository(&self) -> Option<&Path> {
+        match &self.question {
+            Question::Worktree(repository) => Some(repository),
+            _ => None,
+        }
+    }
+}
+
 /// What accepting the commands of a repository leads to.
 #[derive(Clone, Copy)]
 enum Purpose {
@@ -99,6 +110,8 @@ pub(super) struct Sidebar {
     pub(super) projects: Vec<Project>,
     /// The subagents and workers of the agent of each tab.
     pub(super) children: std::collections::BTreeMap<super::Id, Vec<super::children::Child>>,
+    /// The preset of a sparse checkout that is being made or edited.
+    pub(super) preset: Option<PresetForm>,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
     pub(super) agent: Option<String>,
@@ -515,6 +528,7 @@ impl Workbench {
 
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
+        self.sidebar.preset = None;
         if !self.focus_templates(window, cx) {
             self.focus_active(window, cx);
         }

@@ -50,6 +50,7 @@ mod search;
 mod sessions;
 mod skills;
 mod source;
+mod sparse;
 mod ssh;
 mod state;
 mod sync;
@@ -156,6 +157,7 @@ pub use source::{
     Source, branch_change, commit, fetch, push, source, stage, stage_all, stage_paths,
     staged_change, switch, unstage,
 };
+pub use sparse::{PresetProblem, SparsePreset, sparse_directories};
 pub use ssh::ssh_hosts;
 pub use state::{State, state};
 pub use sync::{

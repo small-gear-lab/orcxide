@@ -2105,3 +2105,12 @@ terminals.
   script and the default tab commands; default tabs without a command still open. Where there is no dialog (a
   workspace for a task), a project that asks does so before anything runs, also for accepted commands.
 - The choice does not replace the trust prompt: commands of `orca.yaml` still run only once accepted.
+
+## Sparse checkout presets (#517)
+
+- Presets follow Orca: a name of at most 80 characters, unique whatever its case, and directories under the root of
+  the repository. They are part of the settings of the project in the registry and are saved as they are made.
+- The dialog of a new workspace offers "Full checkout" (preset selected) and the presets, and makes or edits one in
+  place; the settings of the project do the same and delete. Directories typed with the name (`name: dirs`) win over
+  the preset.
+- Not built: Orca's picker that browses the folders of the repository; the directories are typed.

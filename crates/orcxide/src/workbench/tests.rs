@@ -1110,6 +1110,85 @@ fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppConte
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_sparse_preset_is_saved_and_checks_out_its_directories(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-sparse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    for directory in ["repo/web", "repo/server"] {
+        std::fs::create_dir_all(root.join(directory)).expect("directory");
+    }
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    std::fs::write(repository.join("web/a"), "a").expect("write");
+    std::fs::write(repository.join("server/b"), "b").expect("write");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(&repository, &["add", "."]);
+    git(&repository, &["commit", "-q", "-m", "first"]);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let projects = Arc::new(projects);
+    let backend = Backend::Local(Some(projects.clone()));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.ask_worktree(repository.clone(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let click = |name: &'static str, cx: &mut VisualTestContext| {
+        let found = cx.debug_bounds(name).expect(name);
+        cx.simulate_click(found.center(), gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+    };
+    ask(cx);
+    click("preset-new", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.fill_preset("Web", "web", window, cx);
+        });
+    });
+    click("preset-save", cx);
+    let saved = projects.list()[0]
+        .repository
+        .settings
+        .sparse_presets
+        .clone();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].directories, ["web"]);
+    // It is chosen once saved.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_workspace_name("part", window, cx);
+            workbench.confirm_field(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let part = root.join("workspaces/repo/part");
+    assert!(part.join("web/a").exists());
+    assert!(!part.join("server").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The second card of the board is dragged to another column, and onto the target that pins it.
 fn check_a_dragged_card(view: &Entity<Workbench>, path: &PathBuf, cx: &mut VisualTestContext) {
     let drag = |to: &'static str, cx: &mut VisualTestContext| {

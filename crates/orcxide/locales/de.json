@@ -2405,5 +2405,22 @@
   "Skip for now": "Vorerst überspringen",
   "Run commands now": "Befehle jetzt ausführen",
   "Skip commands": "Befehle überspringen",
-  "Choose whether to run setup before creating this workspace.": "Wähle vor dem Erstellen dieses Workspace, ob das Setup ausgeführt wird."
+  "Choose whether to run setup before creating this workspace.": "Wähle vor dem Erstellen dieses Workspace, ob das Setup ausgeführt wird.",
+  "Sparse checkout": "Sparse-Checkout",
+  "Sparse checkout presets": "Sparse-Checkout-Voreinstellungen",
+  "Full checkout": "Vollständiger Checkout",
+  "New preset": "Neue Voreinstellung",
+  "New sparse preset": "Neue Sparse-Voreinstellung",
+  "Edit sparse preset": "Sparse-Voreinstellung bearbeiten",
+  "Save preset": "Voreinstellung speichern",
+  "Web app and shared UI": "Web-App und gemeinsame UI",
+  "Directories": "Verzeichnisse",
+  "One repo-relative path on each line.": "Ein Pfad relativ zum Repository pro Zeile.",
+  "Git also keeps files at the repository root and along the parent folders of these directories.": "Git behält auch Dateien im Stammverzeichnis und in den übergeordneten Ordnern dieser Verzeichnisse.",
+  "Manage saved directory sets for sparse worktree creation.": "Gespeicherte Verzeichnissätze für Sparse-Worktrees verwalten.",
+  "No sparse presets saved for this repository.": "Für dieses Repository sind keine Sparse-Voreinstellungen gespeichert.",
+  "Give the preset a name.": "Gib der Voreinstellung einen Namen.",
+  "The name is too long.": "Der Name ist zu lang.",
+  "Use paths relative to the repository root.": "Verwende Pfade relativ zum Stammverzeichnis des Repositorys.",
+  "Add at least one directory.": "Füge mindestens ein Verzeichnis hinzu."
 }

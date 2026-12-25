@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::details::Details;
 use crate::env_vars::env_name_is_valid;
 use crate::git::Error;
+use crate::sparse::SparsePreset;
 use crate::worktree;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +50,7 @@ pub struct RepositorySettings {
     pub setup_run: SetupRun,
     /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
     pub env: BTreeMap<String, String>,
+    pub sparse_presets: Vec<SparsePreset>,
 }
 
 impl RepositorySettings {
@@ -71,6 +73,7 @@ impl RepositorySettings {
                 .into_iter()
                 .filter(|(name, value)| env_name_is_valid(name) && !value.contains('\0'))
                 .collect(),
+            sparse_presets: self.sparse_presets,
         }
     }
 }

@@ -2405,5 +2405,22 @@
   "Skip for now": "Пока пропустить",
   "Run commands now": "Выполнить команды сейчас",
   "Skip commands": "Пропустить команды",
-  "Choose whether to run setup before creating this workspace.": "Перед созданием рабочей области выберите, запускать ли настройку."
+  "Choose whether to run setup before creating this workspace.": "Перед созданием рабочей области выберите, запускать ли настройку.",
+  "Sparse checkout": "Разреженное извлечение",
+  "Sparse checkout presets": "Наборы разреженного извлечения",
+  "Full checkout": "Полное извлечение",
+  "New preset": "Новый набор",
+  "New sparse preset": "Новый разреженный набор",
+  "Edit sparse preset": "Изменить разреженный набор",
+  "Save preset": "Сохранить набор",
+  "Web app and shared UI": "Веб-приложение и общий UI",
+  "Directories": "Каталоги",
+  "One repo-relative path on each line.": "По одному пути от корня репозитория в строке.",
+  "Git also keeps files at the repository root and along the parent folders of these directories.": "Git также сохраняет файлы в корне репозитория и в родительских папках этих каталогов.",
+  "Manage saved directory sets for sparse worktree creation.": "Управление сохранёнными наборами каталогов для разреженных worktree.",
+  "No sparse presets saved for this repository.": "Для этого репозитория нет сохранённых наборов.",
+  "Give the preset a name.": "Задайте имя набора.",
+  "The name is too long.": "Имя слишком длинное.",
+  "Use paths relative to the repository root.": "Используйте пути от корня репозитория.",
+  "Add at least one directory.": "Добавьте хотя бы один каталог."
 }

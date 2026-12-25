@@ -2404,5 +2404,22 @@
   "Skip for now": "今はスキップ",
   "Run commands now": "今コマンドを実行",
   "Skip commands": "コマンドをスキップ",
-  "Choose whether to run setup before creating this workspace.": "このワークスペースを作成する前に、セットアップを実行するか選んでください。"
+  "Choose whether to run setup before creating this workspace.": "このワークスペースを作成する前に、セットアップを実行するか選んでください。",
+  "Sparse checkout": "スパースチェックアウト",
+  "Sparse checkout presets": "スパースチェックアウトのプリセット",
+  "Full checkout": "完全チェックアウト",
+  "New preset": "新しいプリセット",
+  "New sparse preset": "新しいスパースプリセット",
+  "Edit sparse preset": "スパースプリセットを編集",
+  "Save preset": "プリセットを保存",
+  "Web app and shared UI": "Web アプリと共通 UI",
+  "Directories": "ディレクトリ",
+  "One repo-relative path on each line.": "リポジトリからの相対パスを 1 行に 1 つ。",
+  "Git also keeps files at the repository root and along the parent folders of these directories.": "Git はリポジトリ直下と、これらのディレクトリの親フォルダーのファイルも残します。",
+  "Manage saved directory sets for sparse worktree creation.": "スパースな worktree を作るための、保存したディレクトリの組を管理する。",
+  "No sparse presets saved for this repository.": "このリポジトリに保存されたスパースプリセットはありません。",
+  "Give the preset a name.": "プリセットに名前を付けてください。",
+  "The name is too long.": "名前が長すぎます。",
+  "Use paths relative to the repository root.": "リポジトリのルートからの相対パスを使ってください。",
+  "Add at least one directory.": "ディレクトリを 1 つ以上追加してください。"
 }

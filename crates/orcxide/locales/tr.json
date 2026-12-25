@@ -2405,5 +2405,22 @@
   "Skip for now": "Şimdilik atla",
   "Run commands now": "Komutları şimdi çalıştır",
   "Skip commands": "Komutları atla",
-  "Choose whether to run setup before creating this workspace.": "Bu çalışma alanını oluşturmadan önce kurulumun çalıştırılıp çalıştırılmayacağını seçin."
+  "Choose whether to run setup before creating this workspace.": "Bu çalışma alanını oluşturmadan önce kurulumun çalıştırılıp çalıştırılmayacağını seçin.",
+  "Sparse checkout": "Seyrek checkout",
+  "Sparse checkout presets": "Seyrek checkout ön ayarları",
+  "Full checkout": "Tam checkout",
+  "New preset": "Yeni ön ayar",
+  "New sparse preset": "Yeni seyrek ön ayar",
+  "Edit sparse preset": "Seyrek ön ayarı düzenle",
+  "Save preset": "Ön ayarı kaydet",
+  "Web app and shared UI": "Web uygulaması ve ortak arayüz",
+  "Directories": "Dizinler",
+  "One repo-relative path on each line.": "Her satıra depoya göre bir yol.",
+  "Git also keeps files at the repository root and along the parent folders of these directories.": "Git, depo kökündeki ve bu dizinlerin üst klasörlerindeki dosyaları da tutar.",
+  "Manage saved directory sets for sparse worktree creation.": "Seyrek worktree oluşturmak için kayıtlı dizin kümelerini yönetin.",
+  "No sparse presets saved for this repository.": "Bu depo için kayıtlı seyrek ön ayar yok.",
+  "Give the preset a name.": "Ön ayara bir ad verin.",
+  "The name is too long.": "Ad çok uzun.",
+  "Use paths relative to the repository root.": "Depo köküne göre yollar kullanın.",
+  "Add at least one directory.": "En az bir dizin ekleyin."
 }

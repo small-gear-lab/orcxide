@@ -122,6 +122,7 @@ mod sidebar;
 mod sidebar_menu;
 mod skills;
 mod space;
+mod sparse_presets;
 mod ssh_hosts;
 mod stats;
 mod switching;

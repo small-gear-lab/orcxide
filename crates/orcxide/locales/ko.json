@@ -2405,5 +2405,22 @@
   "Skip for now": "지금은 건너뛰기",
   "Run commands now": "지금 명령 실행",
   "Skip commands": "명령 건너뛰기",
-  "Choose whether to run setup before creating this workspace.": "이 워크스페이스를 만들기 전에 설정 실행 여부를 선택하세요."
+  "Choose whether to run setup before creating this workspace.": "이 워크스페이스를 만들기 전에 설정 실행 여부를 선택하세요.",
+  "Sparse checkout": "스파스 체크아웃",
+  "Sparse checkout presets": "스파스 체크아웃 프리셋",
+  "Full checkout": "전체 체크아웃",
+  "New preset": "새 프리셋",
+  "New sparse preset": "새 스파스 프리셋",
+  "Edit sparse preset": "스파스 프리셋 편집",
+  "Save preset": "프리셋 저장",
+  "Web app and shared UI": "웹 앱과 공용 UI",
+  "Directories": "디렉터리",
+  "One repo-relative path on each line.": "저장소 기준 상대 경로를 한 줄에 하나씩.",
+  "Git also keeps files at the repository root and along the parent folders of these directories.": "Git은 저장소 루트와 이 디렉터리의 상위 폴더에 있는 파일도 유지합니다.",
+  "Manage saved directory sets for sparse worktree creation.": "스파스 worktree 생성을 위한 저장된 디렉터리 모음을 관리합니다.",
+  "No sparse presets saved for this repository.": "이 저장소에 저장된 스파스 프리셋이 없습니다.",
+  "Give the preset a name.": "프리셋 이름을 입력하세요.",
+  "The name is too long.": "이름이 너무 깁니다.",
+  "Use paths relative to the repository root.": "저장소 루트 기준 상대 경로를 사용하세요.",
+  "Add at least one directory.": "디렉터리를 하나 이상 추가하세요."
 }

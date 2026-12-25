@@ -2405,5 +2405,22 @@
   "Skip for now": "暂时跳过",
   "Run commands now": "立即运行命令",
   "Skip commands": "跳过命令",
-  "Choose whether to run setup before creating this workspace.": "创建此工作区前，请选择是否运行设置。"
+  "Choose whether to run setup before creating this workspace.": "创建此工作区前，请选择是否运行设置。",
+  "Sparse checkout": "稀疏检出",
+  "Sparse checkout presets": "稀疏检出预设",
+  "Full checkout": "完整检出",
+  "New preset": "新建预设",
+  "New sparse preset": "新建稀疏预设",
+  "Edit sparse preset": "编辑稀疏预设",
+  "Save preset": "保存预设",
+  "Web app and shared UI": "Web 应用和共享 UI",
+  "Directories": "目录",
+  "One repo-relative path on each line.": "每行一个相对于仓库的路径。",
+  "Git also keeps files at the repository root and along the parent folders of these directories.": "Git 还会保留仓库根目录及这些目录的上级文件夹中的文件。",
+  "Manage saved directory sets for sparse worktree creation.": "管理用于创建稀疏 worktree 的已保存目录组。",
+  "No sparse presets saved for this repository.": "此仓库没有已保存的稀疏预设。",
+  "Give the preset a name.": "请为预设命名。",
+  "The name is too long.": "名称过长。",
+  "Use paths relative to the repository root.": "请使用相对于仓库根目录的路径。",
+  "Add at least one directory.": "请至少添加一个目录。"
 }
