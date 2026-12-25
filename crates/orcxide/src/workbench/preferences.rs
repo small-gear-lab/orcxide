@@ -54,6 +54,7 @@ pub(super) struct Prefs {
 pub(super) struct Hidden {
     pub(super) tasks: bool,
     pub(super) automations: bool,
+    pub(super) status_bar: bool,
 }
 
 impl Prefs {
@@ -123,6 +124,7 @@ impl Workbench {
         self.prefs.hidden = Hidden {
             tasks: !config.appearance.show_tasks_button,
             automations: !config.appearance.show_automations_button,
+            status_bar: !config.appearance.show_status_bar,
         };
         self.prefs.icons = config
             .icon_theme

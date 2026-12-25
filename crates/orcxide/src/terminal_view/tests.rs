@@ -156,7 +156,7 @@ fn the_search_field_keeps_its_keys_from_the_program(cx: &mut TestAppContext) {
         cx,
     );
     wait_for(&view, "ready", cx);
-    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.simulate_keystrokes("ctrl-f");
     cx.simulate_input("needle");
     cx.simulate_keystrokes("enter");
     let selected = cx.read_entity(&view, |view, _| {
@@ -391,7 +391,7 @@ fn the_search_counts_its_matches_and_takes_case_and_expressions(cx: &mut TestApp
                 .map(|said| said.to_string())
         })
     };
-    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.simulate_keystrokes("ctrl-f");
     assert_eq!(status(cx), None);
     cx.simulate_input("needle");
     assert_eq!(status(cx).as_deref(), Some("1/2"));
@@ -414,7 +414,7 @@ fn the_search_counts_its_matches_and_takes_case_and_expressions(cx: &mut TestApp
     assert_eq!(marked, Some(12));
     // Escape closes the panel and takes the marks away; opened again, what was typed is replaced.
     cx.simulate_keystrokes("escape");
-    cx.simulate_keystrokes("ctrl-shift-f");
+    cx.simulate_keystrokes("ctrl-f");
     cx.simulate_input("zzz");
     assert_eq!(status(cx).as_deref(), Some("No results"));
 }

@@ -389,7 +389,7 @@ impl Workbench {
                     )
                     .child(self.messages_view(chat, cx))
                     .children(asks.then_some(tr(
-                        "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
+                        "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)",
                     )))
                     .children(
                         permission

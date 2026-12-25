@@ -361,7 +361,7 @@
   "Terminate sessions": "セッションを終了",
   "Test connection": "接続テスト",
   "Testing…": "テスト中…",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "エージェントが入力を待っています。ターミナルで答えてください (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "エージェントが入力を待っています。ターミナルで答えてください (Ctrl+Shift+J)",
   "The agent asks for permission": "エージェントが許可を求めています",
   "The connection to the daemon is lost": "デーモンとの接続が切れました",
   "The file is deleted: git does not have it.": "ファイルは削除されます。git に記録されていません。",
@@ -3177,5 +3177,17 @@
   "Open in Orcxide": "Orcxide で開く",
   "Use system browser": "システムブラウザを使用",
   "Pasted image": "貼り付けた画像",
-  "Open preview": "プレビューを開く"
+  "Open preview": "プレビューを開く",
+  "New browser tab": "新規ブラウザタブ",
+  "New markdown tab": "新規 Markdown タブ",
+  "Open markdown tab": "Markdown タブを開く",
+  "New agent tab (default agent)": "新規 Agent タブ（デフォルト Agent）",
+  "New browser tab in right split": "右の分割ペインに新規ブラウザタブ",
+  "Rename active tab": "アクティブなタブの名前を変更",
+  "Maximize floating workspace panel": "フローティングワークスペースパネルを最大化",
+  "Minimize floating workspace panel": "フローティングワークスペースパネルを最小化",
+  "Toggle Full Screen": "フルスクリーンの切り替え",
+  "Show Status Bar": "ステータスバーを表示",
+  "Show the status bar at the bottom of the window.": "ウィンドウの下部にステータスバーを表示します。",
+  "Selected file is not a markdown document.": "選択したファイルは Markdown ドキュメントではありません。"
 }

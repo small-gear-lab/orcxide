@@ -361,7 +361,7 @@
   "Telling GitHub…": "GitHub'a iletiliyor…",
   "Terminal": "Terminal",
   "Terminal {}": "Terminal {}",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "Ajan girdi bekliyor: terminalde yanıtlayın (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "Ajan girdi bekliyor: terminalde yanıtlayın (Ctrl+Shift+J)",
   "The agent asks for permission": "Ajan izin istiyor",
   "The connection to the daemon is lost": "Daemon ile bağlantı koptu",
   "The language of the window": "Pencerenin dili (system: sistemin dili)",
@@ -3178,5 +3178,17 @@
   "Open in Orcxide": "Orcxide'da aç",
   "Use system browser": "Sistem tarayıcısını kullan",
   "Pasted image": "Yapıştırılan görsel",
-  "Open preview": "Önizlemeyi aç"
+  "Open preview": "Önizlemeyi aç",
+  "New browser tab": "Yeni tarayıcı sekmesi",
+  "New markdown tab": "Yeni Markdown sekmesi",
+  "Open markdown tab": "Markdown sekmesi aç",
+  "New agent tab (default agent)": "Yeni ajan sekmesi (varsayılan ajan)",
+  "New browser tab in right split": "Sağdaki yeni bölmede tarayıcı sekmesi aç",
+  "Rename active tab": "Etkin sekmeyi yeniden adlandır",
+  "Maximize floating workspace panel": "Yüzen çalışma alanı panelini büyüt",
+  "Minimize floating workspace panel": "Yüzen çalışma alanı panelini küçült",
+  "Toggle Full Screen": "Tam ekranı aç veya kapat",
+  "Show Status Bar": "Durum Çubuğunu Göster",
+  "Show the status bar at the bottom of the window.": "Pencerenin altında durum çubuğunu göster.",
+  "Selected file is not a markdown document.": "Seçilen dosya bir Markdown belgesi değil."
 }

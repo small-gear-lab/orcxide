@@ -21,8 +21,21 @@ mod keys {
         workbench,
         [
             AddReviewNote,
+            AppZoomIn,
+            AppZoomOut,
+            AppZoomReset,
             CopyContext,
             FocusWorktreeList,
+            MaximizeFloating,
+            MinimizeFloating,
+            NewAgentTab,
+            NewBrowserSplitRight,
+            NewBrowserTab,
+            NewMarkdownTab,
+            OpenMarkdownTab,
+            RenameTab,
+            ToggleFullScreen,
+            ToggleStatusBar,
             MoveTabLeft,
             MoveTabRight,
             OpenPlugins,
@@ -41,36 +54,41 @@ pub(super) use keys::*;
 
 impl Workbench {
     pub(super) fn on_keybound(root: Div, cx: &Context<Self>) -> Div {
-        root.on_action(cx.listener(|this, _: &RenameWorktree, window, cx| {
-            this.rename_worktree(window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ShowChecks, window, cx| {
-            this.toggle_side(Side::Checks, window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ShowPorts, window, cx| {
-            this.toggle_side(Side::Ports, window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &ToggleSleeping, _, cx| {
-            this.arrange_window(|view| view.list.filters.toggle(Filter::HideSleeping), cx);
-        }))
-        .on_action(cx.listener(|this, _: &FocusWorktreeList, window, cx| {
-            this.sidebar.hidden = false;
-            this.list_focus.focus(window, cx);
-            cx.notify();
-        }))
-        .on_action(cx.listener(|this, _: &MoveTabLeft, window, cx| this.move_tab(-1, window, cx)))
-        .on_action(cx.listener(|this, _: &MoveTabRight, window, cx| this.move_tab(1, window, cx)))
-        .on_action(cx.listener(|this, _: &ToggleQuickCommands, window, cx| {
-            this.toggle_quick_menu(window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &OpenPlugins, window, cx| {
-            this.open_settings_at(Section::Plugins, window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &SendReviewNotes, window, cx| {
-            if this.open_changes(window, cx) {
-                this.send_notes(window, cx);
-            }
-        }))
+        Self::on_app_actions(root, cx)
+            .on_action(cx.listener(|this, _: &RenameWorktree, window, cx| {
+                this.rename_worktree(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowChecks, window, cx| {
+                this.toggle_side(Side::Checks, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowPorts, window, cx| {
+                this.toggle_side(Side::Ports, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleSleeping, _, cx| {
+                this.arrange_window(|view| view.list.filters.toggle(Filter::HideSleeping), cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusWorktreeList, window, cx| {
+                this.sidebar.hidden = false;
+                this.list_focus.focus(window, cx);
+                cx.notify();
+            }))
+            .on_action(
+                cx.listener(|this, _: &MoveTabLeft, window, cx| this.move_tab(-1, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &MoveTabRight, window, cx| this.move_tab(1, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ToggleQuickCommands, window, cx| {
+                this.toggle_quick_menu(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &OpenPlugins, window, cx| {
+                this.open_settings_at(Section::Plugins, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &SendReviewNotes, window, cx| {
+                if this.open_changes(window, cx) {
+                    this.send_notes(window, cx);
+                }
+            }))
     }
 
     /// The keys of the list of worktrees once it has the keyboard: arrows go through it, Enter and Escape leave it.

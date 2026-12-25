@@ -49,7 +49,7 @@ pub(super) fn chat<'a>(
         });
     });
     wait_for(&view, "started", cx);
-    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.simulate_keystrokes("ctrl-shift-j");
     cx.run_until_parked();
     cx.refresh().expect("drawn");
     (Place { root }, view, cx)

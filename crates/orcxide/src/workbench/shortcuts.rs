@@ -165,13 +165,29 @@ const YIELDING: &[&str] = &[
     "OpenPlugins",
     "CopyTerminalSelection",
     "PasteIntoTerminal",
+    "ToggleChat",
+    "SearchText",
+    "SearchTerminal",
+    "NewBrowserTab",
+    "NewMarkdownTab",
+    "OpenMarkdownTab",
+    "ToggleFullScreen",
+    "AppZoomIn",
+    "AppZoomOut",
+    "AppZoomReset",
 ];
 
 /// Of each pair the first is in one view, where it is used in place of the second, which works elsewhere. Orca has
 /// the same keys for them.
-const BENEATH: [(&str, &str); 2] = [
+const BENEATH: [(&str, &str); 8] = [
     ("BrowserAddressBar", "ToggleRightSidebar"),
     ("AddReviewNote", "StartAgent"),
+    ("ZoomIn", "AppZoomIn"),
+    ("ZoomOut", "AppZoomOut"),
+    ("ResetSize", "AppZoomReset"),
+    ("BrowserZoomIn", "AppZoomIn"),
+    ("BrowserZoomOut", "AppZoomOut"),
+    ("BrowserZoomReset", "AppZoomReset"),
 ];
 
 /// Where a text is shown that has lines to wrap.
@@ -231,9 +247,11 @@ mod shortcut_names {
     pub(super) use super::super::code::{GoToSymbol, NavigateBack, NavigateForward};
     pub(super) use super::super::dashboard::ToggleDashboard;
     pub(super) use super::super::keybound::{
-        AddReviewNote, CopyContext, FocusWorktreeList, MoveTabLeft, MoveTabRight, OpenPlugins,
-        RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts, ToggleChangesView,
-        ToggleQuickCommands, ToggleSleeping,
+        AddReviewNote, AppZoomIn, AppZoomOut, AppZoomReset, CopyContext, FocusWorktreeList,
+        MaximizeFloating, MinimizeFloating, MoveTabLeft, MoveTabRight, NewAgentTab,
+        NewBrowserSplitRight, NewBrowserTab, NewMarkdownTab, OpenMarkdownTab, OpenPlugins,
+        RenameTab, RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts,
+        ToggleChangesView, ToggleFullScreen, ToggleQuickCommands, ToggleSleeping, ToggleStatusBar,
     };
     pub(super) use super::super::switching::{
         HistoryBack, HistoryForward, NextTabSameType, NextTerminalTab, NextWorkspace,
@@ -268,7 +286,7 @@ mod shortcut_names {
 
 shortcuts! {
     "Global" {
-        NewWorktree, "Create worktree", CONTEXT, ["ctrl-n"];
+        NewWorktree, "Create worktree", CONTEXT, ["ctrl-n", "ctrl-shift-n"];
         DeleteWorktree, "Delete Selected Workspace", CONTEXT, ["ctrl-shift-backspace"];
         OpenFile, "Go to File", CONTEXT, ["ctrl-p"];
         ShowSettings, "Open Settings", CONTEXT, ["ctrl-,"];
@@ -282,18 +300,18 @@ shortcuts! {
         ToggleSidebar, "Toggle Sidebar", CONTEXT, ["ctrl-b"];
         ToggleRightSidebar, "Toggle Right Sidebar", CONTEXT, ["ctrl-l"];
         CollapseProjects, "Collapse / Expand All Projects", CONTEXT, ["ctrl-shift-h"];
-        ToggleBoard, "Toggle Workspace Board", CONTEXT, ["ctrl-shift-o"];
+        ToggleBoard, "Toggle Workspace Board", CONTEXT, [];
         ToggleDashboard, "Toggle Agent Dashboard", CONTEXT, [];
         ShowTasks, "Open Tasks", CONTEXT, ["ctrl-shift-u"];
         ShowFiles, "Show Explorer", CONTEXT, ["ctrl-shift-e"];
-        SearchText, "Show Search", CONTEXT, ["ctrl-shift-s"];
+        SearchText, "Show Search", CONTEXT, ["ctrl-shift-f"];
         ShowDiff, "Show Source Control", CONTEXT, ["ctrl-shift-g"];
         StartAgent, "Start an agent", CONTEXT, ["ctrl-shift-a"];
         ResumeSession, "Resume a session", CONTEXT, ["ctrl-alt-h"];
-        ShowActivity, "Show activity", CONTEXT, ["ctrl-shift-j"];
+        ShowActivity, "Show activity", CONTEXT, [];
         ToggleFloatingTerminal, "Toggle Floating Terminal", CONTEXT, ["ctrl-alt-a"];
-        ShowAutomations, "Open Automations", CONTEXT, ["ctrl-shift-n"];
-        ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-b"];
+        ShowAutomations, "Open Automations", CONTEXT, [];
+        ShowBrowser, "Open Browser", CONTEXT, [];
         ShowSkills, "Open Skills", CONTEXT, ["ctrl-shift-l"];
         OpenExternally, "Open in external editor", CONTEXT, ["ctrl-shift-x"];
         RenameWorktree, "Rename worktree", CONTEXT, [];
@@ -305,9 +323,23 @@ shortcuts! {
         SendReviewNotes, "Send Review Notes to Agent", CONTEXT, [];
         OpenPlugins, "Open Plugins", CONTEXT, ["ctrl-shift-y"];
         ToggleQuickCommands, "Toggle Quick Commands menu", CONTEXT, [];
+        ToggleFullScreen, "Toggle Full Screen", CONTEXT, ["f11"];
+        ToggleStatusBar, "Show Status Bar", CONTEXT, [];
+        // The size of the whole window, where no view has a size of its own.
+        AppZoomIn, "Zoom In", CONTEXT, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
+        AppZoomOut, "Zoom Out", CONTEXT, ["ctrl--"];
+        AppZoomReset, "Reset Size", CONTEXT, ["ctrl-0"];
+        MaximizeFloating, "Maximize floating workspace panel", CONTEXT, [];
+        MinimizeFloating, "Minimize floating workspace panel", CONTEXT, [];
     }
     "Tabs" {
         NewTab, "New terminal tab", CONTEXT, ["ctrl-t"];
+        NewAgentTab, "New agent tab (default agent)", CONTEXT, [];
+        NewBrowserTab, "New browser tab", CONTEXT, ["ctrl-shift-b"];
+        NewBrowserSplitRight, "New browser tab in right split", CONTEXT, [];
+        NewMarkdownTab, "New markdown tab", CONTEXT, ["ctrl-shift-m"];
+        OpenMarkdownTab, "Open markdown tab", CONTEXT, ["ctrl-shift-o"];
+        RenameTab, "Rename active tab", CONTEXT, [];
         ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-t"];
         CloseAllEditorTabs, "Close all editor tabs", CONTEXT, ["ctrl-alt-w"];
         MoveTabLeft, "Move active tab left", CONTEXT, [];
@@ -336,7 +368,7 @@ shortcuts! {
         AddReviewNote, "Add Review Note", diff::CONTEXT, ["ctrl-shift-a"];
         NavigateBack, "Navigate Back", IN_EDITOR, ["alt-left"];
         NavigateForward, "Navigate Forward", IN_EDITOR, ["alt-right"];
-        GoToSymbol, "Go to Symbol in Workspace", IN_EDITOR, ["ctrl-alt-o"];
+        GoToSymbol, "Go to Symbol in Workspace", IN_EDITOR, ["ctrl-shift-s"];
         GoToDefinition, "Go to Definition", IN_EDITOR, ["f12"];
         ShowCompletions, "Trigger Suggest", IN_EDITOR, ["ctrl-space"];
     }
@@ -388,7 +420,7 @@ shortcuts! {
         SearchSettings, "Search Settings", settings::CONTEXT, ["ctrl-f"];
     }
     "Chat" {
-        ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-m"];
+        ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-f11", "ctrl-shift-j"];
     }
 }
 

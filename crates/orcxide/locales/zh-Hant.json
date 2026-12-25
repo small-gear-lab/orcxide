@@ -361,7 +361,7 @@
   "Telling GitHub…": "正在傳送到 GitHub…",
   "Terminal": "終端機",
   "Terminal {}": "終端機 {}",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "代理程式要求輸入：請在終端機中回答 (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "代理程式要求輸入：請在終端機中回答 (Ctrl+Shift+J)",
   "The agent asks for permission": "代理程式要求權限",
   "The connection to the daemon is lost": "與常駐程式的連線已中斷",
   "The language of the window": "視窗語言（system：跟隨系統）",
@@ -3178,5 +3178,17 @@
   "Open in Orcxide": "在 Orcxide 中開啟",
   "Use system browser": "使用系統瀏覽器",
   "Pasted image": "貼上的圖片",
-  "Open preview": "開啟預覽"
+  "Open preview": "開啟預覽",
+  "New browser tab": "新增瀏覽器分頁",
+  "New markdown tab": "新增 Markdown 分頁",
+  "Open markdown tab": "開啟 Markdown 分頁",
+  "New agent tab (default agent)": "新增代理程式分頁（預設代理程式）",
+  "New browser tab in right split": "向右分割並新增瀏覽器分頁",
+  "Rename active tab": "重新命名目前分頁",
+  "Maximize floating workspace panel": "最大化浮動工作區面板",
+  "Minimize floating workspace panel": "最小化浮動工作區面板",
+  "Toggle Full Screen": "切換全螢幕",
+  "Show Status Bar": "顯示狀態列",
+  "Show the status bar at the bottom of the window.": "在視窗底部顯示狀態列。",
+  "Selected file is not a markdown document.": "所選檔案不是 Markdown 文件。"
 }

@@ -361,7 +361,7 @@
   "Telling GitHub…": "GitHub에 전달하는 중…",
   "Terminal": "터미널",
   "Terminal {}": "터미널 {}",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "에이전트가 입력을 요청합니다. 터미널에서 답하세요 (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "에이전트가 입력을 요청합니다. 터미널에서 답하세요 (Ctrl+Shift+J)",
   "The agent asks for permission": "에이전트가 권한을 요청합니다",
   "The connection to the daemon is lost": "데몬과의 연결이 끊어졌습니다",
   "The language of the window": "창의 언어 (system: 시스템 설정을 따름)",
@@ -3178,5 +3178,17 @@
   "Open in Orcxide": "Orcxide에서 열기",
   "Use system browser": "시스템 브라우저 사용",
   "Pasted image": "붙여넣은 이미지",
-  "Open preview": "미리보기 열기"
+  "Open preview": "미리보기 열기",
+  "New browser tab": "새 브라우저 탭",
+  "New markdown tab": "새 Markdown 탭",
+  "Open markdown tab": "Markdown 탭 열기",
+  "New agent tab (default agent)": "새 에이전트 탭(기본 에이전트)",
+  "New browser tab in right split": "오른쪽 분할에 새 브라우저 탭",
+  "Rename active tab": "활성 탭 이름 바꾸기",
+  "Maximize floating workspace panel": "플로팅 워크스페이스 패널 최대화",
+  "Minimize floating workspace panel": "플로팅 워크스페이스 패널 최소화",
+  "Toggle Full Screen": "전체 화면 전환",
+  "Show Status Bar": "상태 표시줄 표시",
+  "Show the status bar at the bottom of the window.": "창 아래쪽에 상태 표시줄을 표시합니다.",
+  "Selected file is not a markdown document.": "선택한 파일은 Markdown 문서가 아닙니다."
 }

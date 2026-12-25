@@ -41,7 +41,7 @@ pub const CONTEXT: &str = "Terminal";
 /// only while something is selected, and interrupts otherwise.
 pub const COPY_KEYS: [&str; 2] = ["ctrl-shift-c", "ctrl-c"];
 pub const PASTE_KEYS: [&str; 3] = ["ctrl-v", "ctrl-shift-v", "shift-insert"];
-pub const SEARCH_KEY: &str = "ctrl-shift-f";
+pub const SEARCH_KEY: &str = "ctrl-f";
 
 // The derives that `actions!` writes are not ours to change.
 #[allow(clippy::derive_partial_eq_without_eq)]

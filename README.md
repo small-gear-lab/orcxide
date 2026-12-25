@@ -46,7 +46,7 @@ every program in it. After rebuilding orcxide, stop the daemon to run the new on
 | Shift+PageUp, Shift+PageDown, Shift+Home, Shift+End | move through the history |
 | Wheel | the history; arrow keys for a full-screen program that asks for that |
 | Shift with any of the mouse | keeps it for the terminal when a program asks for the mouse |
-| Ctrl+Shift+F | search: Enter for older matches, Shift+Enter for newer ones, Escape to close |
+| Ctrl+F | search: Enter for older matches, Shift+Enter for newer ones, Escape to close |
 
 Files dropped onto a terminal, from a file manager or from the tree of the window, are typed as quoted paths; pictures
 among them are pasted, so that an agent attaches them. Pasting a picture saves it in the temporary directory and pastes
@@ -112,7 +112,7 @@ size on disk. A process counts for the workspace its working directory is in.
 
 **⋯** gives a workspace a name, a comment, a status (Todo, In progress, In review, Done) and a pin. **Filter** keeps the
 workspaces that have the typed words in their name, branch, comment or status; **Sort** orders them by name or status.
-Pinned ones stay first. Ctrl+Shift+O shows
+Pinned ones stay first. "Toggle Workspace Board" (no key unless one is set) shows
 the board: a column for each status, with the workspaces as cards that **‹** and **›** move.
 
 **Clean up…** lists the worktrees with how long they were idle, their size, and what they hold that is not committed or
@@ -184,7 +184,7 @@ directory = "/home/me/.claude-work"
 Settings → Accounts adds one (in a directory under `~/.local/share/orcxide/accounts`, with the sign-in of the agent in
 a tab), chooses the one new sessions use, renames and removes.
 
-Ctrl+Shift+J lists what every agent is doing, those that want you first; a click goes to it.
+The activity button of the status bar lists what every agent is doing, those that want you first; a click goes to it.
 
 The same list updates Claude Code and Codex, and installs a known agent that is missing with its maker's command,
 which is shown before it is chosen and runs in a tab.
@@ -199,7 +199,7 @@ puts its own `notify` command in front of yours for that run.
 The **+** of the tab bar offers a terminal and the installed agents, the clock of the right sidebar the history of sessions,
 and a button over the agent's terminal, or the menu of its tab, switches between terminal and chat.
 
-Ctrl+Shift+M shows the Claude Code or Codex of a tab as a chat: what was said, read from its session, and a field that
+Ctrl+Shift+J (or Ctrl+Shift+F11) shows the Claude Code or Codex of a tab as a chat: what was said, read from its session, and a field that
 types into its terminal. A Codex conversation appears after its first turn.
 
 In that field Enter sends and Shift+Enter starts a new line. `@` completes the files of the agent's directory, `/` its
@@ -473,7 +473,7 @@ recipes = { commit = "Write a commit message in Japanese for the change below." 
 # repositories."/home/me/project".pull_request = "…"
 ```
 
-Ctrl+Shift+S searches the text of the files of the workspace; a click opens the match in the editor of the window at
+Ctrl+Shift+F searches the text of the files of the workspace; a click opens the match in the editor of the window at
 its line.
 
 Ctrl+Shift+E shows the files of the workspace as a tree, marked with their git status; a click opens a file in the

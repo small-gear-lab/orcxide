@@ -361,7 +361,7 @@
   "Telling GitHub…": "Отправка в GitHub…",
   "Terminal": "Терминал",
   "Terminal {}": "Терминал {}",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "Агент ждёт ввода: ответьте в терминале (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "Агент ждёт ввода: ответьте в терминале (Ctrl+Shift+J)",
   "The agent asks for permission": "Агент запрашивает разрешение",
   "The connection to the daemon is lost": "Соединение с демоном потеряно",
   "The language of the window": "Язык окна (system — как в системе)",
@@ -3178,5 +3178,17 @@
   "Open in Orcxide": "Открыть в Orcxide",
   "Use system browser": "Использовать системный браузер",
   "Pasted image": "Вставленное изображение",
-  "Open preview": "Открыть предпросмотр"
+  "Open preview": "Открыть предпросмотр",
+  "New browser tab": "Создать вкладку браузера",
+  "New markdown tab": "Создать вкладку Markdown",
+  "Open markdown tab": "Открыть вкладку Markdown",
+  "New agent tab (default agent)": "Создать вкладку агента (агент по умолчанию)",
+  "New browser tab in right split": "Новая вкладка браузера в правой части",
+  "Rename active tab": "Переименовать активную вкладку",
+  "Maximize floating workspace panel": "Развернуть плавающую панель рабочего пространства",
+  "Minimize floating workspace panel": "Свернуть плавающую панель рабочего пространства",
+  "Toggle Full Screen": "Переключить полноэкранный режим",
+  "Show Status Bar": "Показать строку состояния",
+  "Show the status bar at the bottom of the window.": "Показывать строку состояния внизу окна.",
+  "Selected file is not a markdown document.": "Выбранный файл не является документом Markdown."
 }

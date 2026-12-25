@@ -361,7 +361,7 @@
   "Telling GitHub…": "正在发送到 GitHub…",
   "Terminal": "终端",
   "Terminal {}": "终端 {}",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "智能体请求输入：请在终端中回答 (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "智能体请求输入：请在终端中回答 (Ctrl+Shift+J)",
   "The agent asks for permission": "智能体请求权限",
   "The connection to the daemon is lost": "与守护进程的连接已断开",
   "The language of the window": "窗口语言（system：跟随系统）",
@@ -3178,5 +3178,17 @@
   "Open in Orcxide": "在 Orcxide 中打开",
   "Use system browser": "使用系统浏览器",
   "Pasted image": "粘贴的图片",
-  "Open preview": "打开预览"
+  "Open preview": "打开预览",
+  "New browser tab": "新建浏览器标签页",
+  "New markdown tab": "新建 Markdown 标签页",
+  "Open markdown tab": "打开 Markdown 标签页",
+  "New agent tab (default agent)": "新建智能体标签页（默认智能体）",
+  "New browser tab in right split": "在右侧拆分窗格中新建浏览器标签页",
+  "Rename active tab": "重命名当前标签页",
+  "Maximize floating workspace panel": "最大化浮动工作区面板",
+  "Minimize floating workspace panel": "最小化浮动工作区面板",
+  "Toggle Full Screen": "切换全屏",
+  "Show Status Bar": "显示状态栏",
+  "Show the status bar at the bottom of the window.": "在窗口底部显示状态栏。",
+  "Selected file is not a markdown document.": "所选文件不是 Markdown 文档。"
 }

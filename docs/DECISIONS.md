@@ -50,8 +50,13 @@ those need a person at a screen.
 Orca's defaults on Linux (#346): Ctrl+T, Ctrl+W, Ctrl+B, Ctrl+K and Ctrl+P too, which shells and editors use. A
 shortcut wins over the terminal, and the setting "Terminal shortcuts" turns that round (`shortcut_priority`), as in
 Orca; it replaces the earlier choice of asking for Shift. A key that the settings file already gives to another action
-stays with it. Not Orca's: Ctrl+, stays for the settings (Orca has no key for them on Linux), search in files is on
-Ctrl+Shift+S and search in a terminal on Ctrl+Shift+F, chat on Ctrl+Shift+M, and the actions Orca has no key for.
+stays with it. Since #631 the search of files is on Ctrl+Shift+F, the search in a terminal on Ctrl+F, the chat on
+Ctrl+Shift+J or Ctrl+Shift+F11, a new browser tab on Ctrl+Shift+B, a new and an opened Markdown tab on Ctrl+Shift+M
+and Ctrl+Shift+O, and F11 fills the screen; the board, the activity and the automations have no key, as in Orca. Not
+Orca's: Ctrl+, stays for the settings (Orca has no key for them on Linux), Ctrl+Shift+A starts an agent (in Orca it
+selects all of a terminal), and Ctrl+Shift+U, L, X and Ctrl+Alt+H, which Orca leaves free. Where no terminal or page
+is in front, Ctrl+=, Ctrl+- and Ctrl+0 zoom the window. Showing the status bar has no key, as in Orca: it is in the
+Appearance settings.
 Pane focus is on Ctrl+brackets as in Orca (Ctrl+Alt+brackets are Orca's tabs of
 the same kind, #346); with one pane the terminal keeps them, so Ctrl+[ stays its Escape there. Editable keys come with the settings (M10). The layout of the panes is our own tree; the dragging of their borders is
 `gpui-component`'s resizable group.
@@ -2416,7 +2421,7 @@ than that of the repository (that of a to-do) can be read too.
   a file runs nothing of the repository; plugins of the workspace are not loaded.
 - Problems are marked for the file that is shown, within a second.
 - A symbol of the workspace is found as Orca finds it, without a server: type `#` and two characters in Go to File,
-  or press Ctrl+Alt+O in the editor. Orca's Ctrl+Shift+S is the search of the window here. Orca parses the files with
+  or press Ctrl+Shift+S in the editor, as in Orca. Orca parses the files with
   tree-sitter; here declarations are read line by line, so a few are missed and a few are taken for one.
 - Alt+Left and Alt+Right go back and forward between places of the editor, with Orca's history for each workspace.
   Places in diffs are not kept.

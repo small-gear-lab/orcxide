@@ -114,9 +114,9 @@ struct Drag {
 
 #[derive(Default)]
 pub(super) struct Floating {
-    config: FloatingConfig,
-    open: bool,
-    maximized: bool,
+    pub(super) config: FloatingConfig,
+    pub(super) open: bool,
+    pub(super) maximized: bool,
     /// The panes of its tabs.
     tabs: Vec<Id>,
     current: usize,
@@ -162,7 +162,7 @@ impl Workbench {
         }))
     }
 
-    fn toggle_floating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_floating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let floating = &mut self.prefs.floating;
         floating.open = !floating.open;
         floating.drag = None;

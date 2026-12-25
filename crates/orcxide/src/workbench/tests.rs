@@ -1344,7 +1344,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
 
-    cx.simulate_keystrokes("ctrl-shift-o");
+    cx.dispatch_action(super::ToggleBoard);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.move_card(root.join("beta"), 1, window, cx);
@@ -1357,7 +1357,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
         Some(orcxide_core::Status::InReview)
     );
     check_a_dragged_card(&view, &root.join("beta"), cx);
-    cx.simulate_keystrokes("ctrl-shift-o");
+    cx.dispatch_action(super::ToggleBoard);
 
     cx.simulate_keystrokes("ctrl-k");
     cx.simulate_input("gamma");
@@ -1895,7 +1895,7 @@ echo \"$4|$5\" >> '{}'
         std::thread::sleep(Duration::from_millis(20));
     }
     // The list of all agents leads back to it.
-    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.dispatch_action(super::ShowActivity);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.open_activity(0, window, cx));
     });
@@ -2152,7 +2152,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
         });
     });
     wait_for(&view, "started", cx);
-    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.simulate_keystrokes("ctrl-shift-j");
     cx.run_until_parked();
     let said = cx.read_entity(&view, |workbench, _| {
         let chat = workbench.chat.as_ref().expect("chat");
@@ -2166,7 +2166,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(1));
-    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.simulate_keystrokes("ctrl-shift-j");
     wait_for(&view, "heard an answer", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -2209,12 +2209,12 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
         });
     });
     wait_for(&view, "started", cx);
-    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.simulate_keystrokes("ctrl-shift-j");
     cx.run_until_parked();
     press("always", cx);
     // What was answered here is not asked again.
     assert!(cx.debug_bounds("permission").is_none());
-    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.simulate_keystrokes("ctrl-shift-j");
     wait_for(&view, "pressed 2", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -2524,7 +2524,7 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
             cx,
         )
     });
-    cx.simulate_keystrokes("ctrl-shift-s");
+    cx.simulate_keystrokes("ctrl-shift-f");
     cx.run_until_parked();
     cx.simulate_input("NEEDLE");
     cx.simulate_keystrokes("enter");
@@ -4793,7 +4793,7 @@ fn chatting<'a>(
         });
     });
     wait_for(&view, "started", cx);
-    cx.simulate_keystrokes("ctrl-shift-m");
+    cx.simulate_keystrokes("ctrl-shift-j");
     cx.run_until_parked();
     (view, cx)
 }
@@ -8091,7 +8091,7 @@ fn a_search_follows_its_options_as_they_are_pressed(cx: &mut TestAppContext) {
             workbench.workspaces[workbench.active].path = Some(root.clone());
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-s");
+    cx.simulate_keystrokes("ctrl-shift-f");
     cx.run_until_parked();
     cx.simulate_input("needle");
     // It is searched for once the typing rests.
@@ -8898,7 +8898,7 @@ fn the_inbox_is_filtered_read_and_shows_what_an_agent_said(cx: &mut TestAppConte
             tabs.iter().map(|tab| tab.unread).collect::<Vec<_>>()
         })
     };
-    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.dispatch_action(super::ShowActivity);
     cx.run_until_parked();
     assert!(cx.debug_bounds("activity-row-1").is_some());
     press("filter-done", cx);
@@ -8948,7 +8948,7 @@ fn the_inbox_is_searched_by_what_an_agent_was_asked_and_said(cx: &mut TestAppCon
             tab.status_file = Some(file.clone());
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.dispatch_action(super::ShowActivity);
     for (query, found) in [("roof", true), ("tiles", true), ("chimney", false)] {
         cx.update(|window, cx| {
             view.update(cx, |this, cx| {

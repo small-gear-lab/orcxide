@@ -641,6 +641,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.show_automations_button),
     },
     Setting {
+        key: "appearance.show_status_bar",
+        section: Section::Appearance,
+        title: "Show Status Bar",
+        said: "Show the status bar at the bottom of the window.",
+        control: Control::Switch(|c| c.appearance.show_status_bar),
+    },
+    Setting {
         key: "appearance.ui_zoom",
         section: Section::Appearance,
         title: "UI zoom",

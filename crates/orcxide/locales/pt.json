@@ -361,7 +361,7 @@
   "Telling GitHub…": "Enviando ao GitHub…",
   "Terminal": "Terminal",
   "Terminal {}": "Terminal {}",
-  "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)": "O agente pede uma resposta: responda no terminal (Ctrl+Shift+M)",
+  "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "O agente pede uma resposta: responda no terminal (Ctrl+Shift+J)",
   "The agent asks for permission": "O agente pede permissão",
   "The connection to the daemon is lost": "A conexão com o daemon foi perdida",
   "The language of the window": "O idioma da janela (system: o do sistema)",
@@ -3178,5 +3178,17 @@
   "Open in Orcxide": "Abrir no Orcxide",
   "Use system browser": "Usar navegador do sistema",
   "Pasted image": "Imagem colada",
-  "Open preview": "Abrir prévia"
+  "Open preview": "Abrir prévia",
+  "New browser tab": "Nova aba do navegador",
+  "New markdown tab": "Nova aba de Markdown",
+  "Open markdown tab": "Abrir aba de Markdown",
+  "New agent tab (default agent)": "Nova aba de agente (agente padrão)",
+  "New browser tab in right split": "Nova aba do navegador na divisão direita",
+  "Rename active tab": "Renomear aba ativa",
+  "Maximize floating workspace panel": "Maximizar Painel do Espaço de Trabalho Flutuante",
+  "Minimize floating workspace panel": "Minimizar Painel do Espaço de Trabalho Flutuante",
+  "Toggle Full Screen": "Alternar Tela Cheia",
+  "Show Status Bar": "Mostrar Barra de Status",
+  "Show the status bar at the bottom of the window.": "Mostrar a barra de status na parte inferior da janela.",
+  "Selected file is not a markdown document.": "O arquivo selecionado não é um documento Markdown."
 }

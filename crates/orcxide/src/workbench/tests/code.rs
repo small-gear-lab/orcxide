@@ -159,7 +159,7 @@ fn a_symbol_of_the_workspace_is_found_from_quick_open(cx: &mut TestAppContext) {
     std::fs::write(root.join("a.rs"), "// first\nfn sought_after() {}\n").expect("written");
     std::fs::write(root.join("b.txt"), "here\n").expect("written");
     open(&view, &root.join("b.txt"), 1, 1, cx);
-    cx.simulate_keystrokes("ctrl-alt-o");
+    cx.simulate_keystrokes("ctrl-shift-s");
     cx.run_until_parked();
     cx.simulate_input("sought");
     cx.executor().advance_clock(Duration::from_secs(1));

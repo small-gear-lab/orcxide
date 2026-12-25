@@ -40,6 +40,7 @@ mod add_to_chat;
 mod admission;
 mod agents;
 mod annotate;
+mod app_actions;
 mod artifacts;
 mod attention;
 mod automations;

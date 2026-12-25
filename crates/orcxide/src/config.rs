@@ -203,6 +203,8 @@ impl WorkspacesConfig {
 /// The typeface and the size of the window.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
 pub struct AppearanceConfig {
     /// Geist when empty.
     pub font_family: String,
@@ -212,6 +214,8 @@ pub struct AppearanceConfig {
     pub reduce_visual_effects: bool,
     pub show_tasks_button: bool,
     pub show_automations_button: bool,
+    /// The line at the foot of the window.
+    pub show_status_bar: bool,
 }
 
 impl Default for AppearanceConfig {
@@ -222,6 +226,7 @@ impl Default for AppearanceConfig {
             reduce_visual_effects: false,
             show_tasks_button: true,
             show_automations_button: true,
+            show_status_bar: true,
         }
     }
 }

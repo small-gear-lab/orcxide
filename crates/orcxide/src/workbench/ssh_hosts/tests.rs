@@ -1072,7 +1072,7 @@ fn files_of_a_workspace_on_a_host_are_searched_and_opened_by_name(cx: &mut TestA
     open_files(&view, cx, &fixture.repository, "read.me");
     wait_until(&view, cx, |this| this.unsaved_drafts().is_some());
 
-    cx.simulate_keystrokes("ctrl-shift-s");
+    cx.simulate_keystrokes("ctrl-shift-f");
     cx.run_until_parked();
     cx.simulate_input("needle");
     cx.simulate_keystrokes("enter");

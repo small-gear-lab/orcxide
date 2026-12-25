@@ -259,7 +259,8 @@ impl Workbench {
         let card = self.usage_card(cx).map(IntoElement::into_any_element);
         let ports = self.ports_card(cx).map(IntoElement::into_any_element);
         let resources = self.resources_card(cx).map(IntoElement::into_any_element);
-        std::iter::once(self.status_bar(cx).into_any_element())
+        let line = (!self.prefs.hidden.status_bar).then(|| self.status_bar(cx).into_any_element());
+        line.into_iter()
             .chain(card)
             .chain(resources)
             .chain(ports)
