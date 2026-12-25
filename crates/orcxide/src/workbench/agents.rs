@@ -99,6 +99,7 @@ impl AgentsConfig {
         self.permissions = config.permissions;
         self.default.clone_from(&config.default);
         self.default_surface = config.default_surface;
+        self.trust_folders = config.trust_folders;
     }
 }
 
@@ -415,6 +416,9 @@ impl Workbench {
         }
         self.keep_on_host(&mut launch, None);
         let directory = self.workspace().path.clone();
+        if !resumed {
+            self.trust_folder(&launch, directory.as_deref());
+        }
         let (options, status) = self.launch_options(&launch, directory);
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
@@ -437,6 +441,24 @@ impl Workbench {
             self.open_as_chat(window, cx);
         }
         self.remember();
+    }
+
+    /// Say that the workspace Claude Code starts in is trusted, when its project wants that.
+    fn trust_folder(&self, launch: &Launch, directory: Option<&Path>) {
+        let directory = launch.directory.as_deref().or(directory);
+        let (Some(claude), Some(directory)) = (&self.claude_home, directory) else {
+            return;
+        };
+        if launch.id != Some("claude") || launch.host.is_some() || !self.agents.trust_folders {
+            return;
+        }
+        let repositories = self.sidebar.projects.iter().map(|p| &p.repository);
+        let trusted =
+            crate::folder_trust::before_start(claude, repositories, &launch.environment, directory);
+        // Claude Code asks then.
+        if let Err(error) = trusted {
+            eprintln!("orcxide: folder trust: {error}");
+        }
     }
 
     /// Give an agent that starts in the home of `bot` what the bot is.

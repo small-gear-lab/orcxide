@@ -2178,6 +2178,65 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_workspace_of_a_project_is_trusted_before_claude_starts_there(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-trusted-{}", std::process::id()));
+    let (bin, home, work) = (root.join("bin"), root.join("home"), root.join("work"));
+    for directory in [&bin, &home, &work] {
+        std::fs::create_dir_all(directory).expect("directory");
+    }
+    // Has the answer already when it starts.
+    let script = "#!/bin/sh\ngrep -q hasTrustDialogAccepted ../home/.claude.json && echo trusted\nexec cat\n";
+    crate::stand_in::write(bin.join("claude"), script);
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(bin.clone().into_os_string());
+            workbench.claude_home = Some(crate::folder_trust::ClaudeHome {
+                home: home.clone(),
+                config_directory: None,
+                custom_oauth: false,
+            });
+            workbench.sidebar.projects = vec![orcxide_core::Project {
+                repository: orcxide_core::Repository {
+                    path: work.clone(),
+                    name: "work".to_owned(),
+                    folder: true,
+                    settings: orcxide_core::RepositorySettings::default(),
+                },
+                worktrees: Vec::new(),
+                details: std::collections::BTreeMap::new(),
+                problem: None,
+            }];
+            let mut launch = workbench.launches().remove(0);
+            launch.directory = Some(work.clone());
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "trusted", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// With something staged, a draft of its commit message can be had.
 fn check_a_draft(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
     // A stand-in writes the draft from what it is handed.

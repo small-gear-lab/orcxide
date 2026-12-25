@@ -56,6 +56,8 @@ pub struct RepositorySettings {
     pub sparse_presets: Vec<SparsePreset>,
     /// Also given to them; only the names and where the values are.
     pub secrets: Vec<ProjectSecret>,
+    /// Let agents ask whether its workspaces are trusted, rather than saying so before they start.
+    pub agents_ask: bool,
 }
 
 impl RepositorySettings {
@@ -80,6 +82,7 @@ impl RepositorySettings {
                 .collect(),
             sparse_presets: self.sparse_presets,
             secrets: tidied_secrets(self.secrets),
+            agents_ask: self.agents_ask,
         }
     }
 }

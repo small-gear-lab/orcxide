@@ -18,6 +18,7 @@ mod connections;
 mod daemon;
 mod design;
 mod emoji;
+mod folder_trust;
 mod github;
 mod groups;
 mod hook_events;

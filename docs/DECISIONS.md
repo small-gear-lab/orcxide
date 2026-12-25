@@ -2302,3 +2302,14 @@ than that of the repository (that of a to-do) can be read too.
   once only the last one is shown, as in Orca; not checked with a signed-in agent.
 - Claude Code tells that it asks by its `PermissionRequest` hook, which now also reports that it waits, without waiting
   for the notification. The requests of Codex are shown too, where its hooks are trusted.
+
+## Trust of new workspaces for Claude Code (ported from Orca)
+
+- As in Orca, `hasTrustDialogAccepted` of the folder is written into the configuration of Claude Code before it starts
+  there, unless "Automatically trust folders for agents" is off or the project says "Let agents ask". Both are on by
+  default, and trust that was written stays. The file is the one Claude Code would read (`CLAUDE_CONFIG_DIR` of the
+  account too), replaced atomically under Claude Code's lock with everything else kept; one that cannot be read is
+  left.
+- Stricter than Orca: only the checkout and the worktrees of a project are trusted, not the home of a bot nor another
+  folder. A conversation that is resumed or restored is not written for.
+- Not built from Orca: Codex and the other agents, and SSH hosts.

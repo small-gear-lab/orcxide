@@ -346,6 +346,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.status_hooks),
     },
     Setting {
+        key: "agents.trust_folders",
+        section: Section::General,
+        title: "Automatically trust folders for agents",
+        said: "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.",
+        control: Control::Switch(|c| c.agents.trust_folders),
+    },
+    Setting {
         key: "drafts.auto_rename_branch",
         section: Section::General,
         title: "Automatically rename branches and worktrees",

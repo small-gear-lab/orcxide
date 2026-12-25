@@ -364,6 +364,8 @@ pub struct Workbench {
     requests: Option<std::os::unix::net::UnixListener>,
     /// What hooks run to report: orcxide itself.
     hook_program: String,
+    /// Where the configuration of Claude Code is, to trust a workspace in it; none in tests.
+    claude_home: Option<crate::folder_trust::ClaudeHome>,
     /// Where past sessions are read; absent without a home directory.
     session_roots: Option<Roots>,
     inbox: activity::Inbox,
@@ -516,6 +518,7 @@ impl Workbench {
             hook_places,
             status_directory,
             hook_program,
+            claude_home: crate::folder_trust::ClaudeHome::of_user(),
             session_roots,
             hibernate_after: None,
             inbox: activity::Inbox::default(),

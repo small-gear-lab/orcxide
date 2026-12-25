@@ -37,6 +37,7 @@ pub(super) struct Form {
     pub(super) setup_run: SetupRun,
     pub(super) env: EnvRows,
     pub(super) secrets: Secrets,
+    pub(super) agents_ask: bool,
 }
 
 /// The choices of when the setup script runs, as Orca words them.
@@ -81,6 +82,10 @@ fn set(settings: &RepositorySettings) -> Vec<String> {
         ("Environment variables", env),
         ("Sparse checkout presets", presets),
         ("Secrets", secrets),
+        (
+            "Agent folder trust",
+            settings.agents_ask.then(|| tr("Let agents ask").to_owned()),
+        ),
     ]
     .into_iter()
     .filter_map(|(title, value)| Some(format!("{}: {}", tr(title), value?)))
@@ -130,6 +135,7 @@ impl Workbench {
             setup_run: settings.setup_run,
             env,
             secrets: Secrets::default(),
+            agents_ask: settings.agents_ask,
         });
         cx.notify();
     }
@@ -174,6 +180,7 @@ impl Workbench {
             // They are saved as they are made, not with this form.
             sparse_presets: form_presets,
             secrets,
+            agents_ask: form.agents_ask,
         };
         let change = Change::Configure {
             repository: form.repository,
@@ -334,6 +341,24 @@ impl Workbench {
             .children(said.map(|r| div().text_color(muted).child(tr(r.2))))
     }
 
+    fn trust_choice(form: &Form, cx: &Context<Self>) -> Div {
+        let choose = |id: &'static str, label: &str, ask: bool| {
+            button(id, label.to_owned(), form.agents_ask == ask, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(form) = &mut this.project_form {
+                        form.agents_ask = ask;
+                        cx.notify();
+                    }
+                }))
+        };
+        div()
+            .flex()
+            .gap_2()
+            .child(choose("trust-project", tr("Trust project"), false))
+            .child(choose("let-agents-ask", tr("Let agents ask"), true))
+    }
+
     fn project_fields_of(&self, form: &Form, project: &Project, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str, said: &'static str| {
@@ -381,6 +406,16 @@ impl Workbench {
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))
             .child(Self::secrets_section(&form.secrets, project, cx))
+            .child(titled(
+                "Agent folder trust",
+                "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.",
+            ))
+            .child(Self::trust_choice(form, cx))
+            .children((!self.agents.trust_folders).then(|| {
+                div().text_color(muted).child(tr(
+                    "Folder trust is turned off in General settings, so agents always ask.",
+                ))
+            }))
             .child(
                 div()
                     .flex()

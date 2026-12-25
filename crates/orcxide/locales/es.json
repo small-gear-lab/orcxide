@@ -2600,5 +2600,12 @@
   "Its token is removed from this computer. Nothing changes at the service.": "Su token se elimina de este equipo. No cambia nada en el servicio.",
   "Disconnect {}?": "¿Desconectar {}?",
   "Pull requests, issues, and checks via the gh CLI.": "Pull requests, issues y checks mediante la CLI gh.",
-  "Merge requests, issues, and pipelines via the glab CLI.": "Merge requests, issues y pipelines mediante la CLI glab."
+  "Merge requests, issues, and pipelines via the glab CLI.": "Merge requests, issues y pipelines mediante la CLI glab.",
+  "Agent folder trust": "Confianza de carpetas para agentes",
+  "Automatically trust folders for agents": "Confiar automáticamente en las carpetas para los agentes",
+  "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.": "Claude Code iniciado por orcxide omite la pregunta de confianza y carga de inmediato los hooks y ajustes del proyecto. Desactívalo aquí o por proyecto para permitir la pregunta. Las ejecuciones desatendidas pueden pausarse hasta que respondas. La confianza existente se mantiene.",
+  "Folder trust is turned off in General settings, so agents always ask.": "La confianza de carpetas está desactivada en los ajustes generales, así que los agentes siempre preguntan.",
+  "Let agents ask": "Dejar que los agentes pregunten",
+  "Trust project": "Confiar en el proyecto",
+  "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.": "Si Claude Code, iniciado por orcxide en los espacios de trabajo de este proyecto, omite la pregunta «¿Confías en esta carpeta?» y carga de inmediato los ajustes de agente y los hooks del proyecto."
 }

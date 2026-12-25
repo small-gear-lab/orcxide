@@ -2600,5 +2600,12 @@
   "Its token is removed from this computer. Nothing changes at the service.": "其權杖將從這台電腦中移除。服務端不受影響。",
   "Disconnect {}?": "要中斷 {} 的連接嗎？",
   "Pull requests, issues, and checks via the gh CLI.": "透過 gh CLI 處理拉取要求、議題和檢查。",
-  "Merge requests, issues, and pipelines via the glab CLI.": "透過 glab CLI 處理合併請求、議題和管線。"
+  "Merge requests, issues, and pipelines via the glab CLI.": "透過 glab CLI 處理合併請求、議題和管線。",
+  "Agent folder trust": "代理資料夾信任",
+  "Automatically trust folders for agents": "自動信任代理的資料夾",
+  "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.": "由 orcxide 啟動的 Claude Code 會略過信任提示，立即載入專案的掛鉤和設定。可在此處或依專案關閉以允許提示。無人值守的執行可能會暫停等你回答。既有的信任維持不變。",
+  "Folder trust is turned off in General settings, so agents always ask.": "資料夾信任已在一般設定中關閉，代理一律詢問。",
+  "Let agents ask": "讓代理詢問",
+  "Trust project": "信任專案",
+  "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.": "orcxide 在此專案的工作區中啟動的 Claude Code 是否略過「是否信任此資料夾？」提示，並立即載入專案的代理設定和掛鉤。"
 }

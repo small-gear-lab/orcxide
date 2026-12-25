@@ -51,6 +51,7 @@ wayland-protocols = { version = "0.32", features = ["client", "staging", "unstab
 # Voice dictation: the engine Orca uses (transcribe.cpp, MIT), and the hash of a downloaded model.
 transcribe-cpp = { version = "0.6", default-features = false }
 sha2 = "0.11"
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 # A window without a display, to test the views.

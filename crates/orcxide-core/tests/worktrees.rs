@@ -585,6 +585,7 @@ fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made(
         location: Some("../beside".into()),
         setup: Some("make setup".to_owned()),
         archive: Some("  ".to_owned()),
+        agents_ask: true,
         ..RepositorySettings::default()
     };
     projects
@@ -600,6 +601,7 @@ fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made(
     let projects = Projects::open(places).expect("again");
     let kept = projects.list().remove(0).repository;
     assert_eq!(kept.name, "Shown");
+    assert!(kept.settings.agents_ask);
     assert_eq!(kept.settings.base.as_deref(), Some("older"));
     assert_eq!(kept.settings.archive, None);
 

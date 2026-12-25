@@ -2599,5 +2599,12 @@
   "Its token is removed from this computer. Nothing changes at the service.": "トークンはこのコンピューターから削除されます。サービス側は何も変わりません。",
   "Disconnect {}?": "{} を切断しますか？",
   "Pull requests, issues, and checks via the gh CLI.": "gh CLI によるプルリクエスト、イシュー、チェック。",
-  "Merge requests, issues, and pipelines via the glab CLI.": "glab CLI によるマージリクエスト、イシュー、パイプライン。"
+  "Merge requests, issues, and pipelines via the glab CLI.": "glab CLI によるマージリクエスト、イシュー、パイプライン。",
+  "Agent folder trust": "エージェントのフォルダー信頼",
+  "Automatically trust folders for agents": "エージェントのフォルダーを自動で信頼する",
+  "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.": "orcxide が起動する Claude Code は信頼確認を省略し、プロジェクトのフックと設定をすぐに読み込みます。確認を出すには、ここかプロジェクトごとにオフにします。無人の実行は回答するまで止まることがあります。既存の信頼はそのまま残ります。",
+  "Folder trust is turned off in General settings, so agents always ask.": "フォルダー信頼は一般設定でオフのため、エージェントは必ず確認します。",
+  "Let agents ask": "エージェントに確認させる",
+  "Trust project": "プロジェクトを信頼",
+  "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.": "orcxide がこのプロジェクトのワークスペースで起動する Claude Code が「このフォルダーを信頼しますか?」の確認を省略し、プロジェクトのエージェント設定とフックをすぐに読み込むかどうか。"
 }

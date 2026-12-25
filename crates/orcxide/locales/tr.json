@@ -2600,5 +2600,12 @@
   "Its token is removed from this computer. Nothing changes at the service.": "Belirteç bu bilgisayardan kaldırılır. Hizmette hiçbir şey değişmez.",
   "Disconnect {}?": "{} bağlantısı kesilsin mi?",
   "Pull requests, issues, and checks via the gh CLI.": "gh CLI ile pull request’ler, issue’lar ve denetimler.",
-  "Merge requests, issues, and pipelines via the glab CLI.": "glab CLI ile merge request’ler, issue’lar ve işlem hatları."
+  "Merge requests, issues, and pipelines via the glab CLI.": "glab CLI ile merge request’ler, issue’lar ve işlem hatları.",
+  "Agent folder trust": "Aracı klasör güveni",
+  "Automatically trust folders for agents": "Aracılar için klasörlere otomatik güven",
+  "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.": "orcxide'ın başlattığı Claude Code güven sorusunu atlar ve proje kancalarını ve ayarlarını hemen yükler. Soruya izin vermek için buradan veya proje bazında kapatın. Gözetimsiz çalışmalar siz yanıtlayana kadar durabilir. Mevcut güven korunur.",
+  "Folder trust is turned off in General settings, so agents always ask.": "Klasör güveni genel ayarlarda kapalı, bu yüzden aracılar her zaman sorar.",
+  "Let agents ask": "Aracılar sorsun",
+  "Trust project": "Projeye güven",
+  "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.": "orcxide'ın bu projenin çalışma alanlarında başlattığı Claude Code'un \"Bu klasöre güveniyor musunuz?\" sorusunu atlayıp projenin aracı ayarlarını ve kancalarını hemen yükleyip yüklemeyeceği."
 }

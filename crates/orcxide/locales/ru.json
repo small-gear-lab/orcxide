@@ -2600,5 +2600,12 @@
   "Its token is removed from this computer. Nothing changes at the service.": "Токен будет удалён с этого компьютера. В самом сервисе ничего не изменится.",
   "Disconnect {}?": "Отключить {}?",
   "Pull requests, issues, and checks via the gh CLI.": "Pull request’ы, задачи и проверки через gh CLI.",
-  "Merge requests, issues, and pipelines via the glab CLI.": "Merge request’ы, задачи и конвейеры через glab CLI."
+  "Merge requests, issues, and pipelines via the glab CLI.": "Merge request’ы, задачи и конвейеры через glab CLI.",
+  "Agent folder trust": "Доверие агентов к папкам",
+  "Automatically trust folders for agents": "Автоматически доверять папкам для агентов",
+  "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.": "Claude Code, запущенный orcxide, пропускает запрос доверия и сразу загружает хуки и настройки проекта. Отключите здесь или для проекта, чтобы разрешить запрос. Запуски без присмотра могут ждать вашего ответа. Уже выданное доверие сохраняется.",
+  "Folder trust is turned off in General settings, so agents always ask.": "Доверие к папкам отключено в общих настройках, поэтому агенты всегда спрашивают.",
+  "Let agents ask": "Пусть агенты спрашивают",
+  "Trust project": "Доверять проекту",
+  "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.": "Пропускает ли Claude Code, запущенный orcxide в рабочих областях этого проекта, вопрос «Доверяете ли вы этой папке?» и сразу загружает настройки агента и хуки проекта."
 }

@@ -571,6 +571,9 @@ pub struct AgentsConfig {
     /// Put hooks into the own settings of the installed agents, so that they say what they do; taken out again
     /// when false.
     pub status_hooks: bool,
+    /// Tell Claude Code that the workspaces of the projects are trusted before it starts there; a project can say
+    /// otherwise.
+    pub trust_folders: bool,
 }
 
 impl Default for AgentsConfig {
@@ -586,6 +589,7 @@ impl Default for AgentsConfig {
             custom: Vec::new(),
             mcp_servers: Vec::new(),
             status_hooks: true,
+            trust_folders: true,
         }
     }
 }

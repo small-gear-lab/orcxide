@@ -339,6 +339,9 @@ mod tests {
         "Explain the changes introduced by commit ",
         // Said by `gh` and in a log, and the line that stands in a cut log, as in Orca.
         "no pull requests found",
+        // Why a folder was not trusted for Claude Code, said on standard error only.
+        "`projects` is not an object",
+        "{}: held by another",
         "exit code",
         "… earlier errors …",
         "Read {} and answer in the group chat",

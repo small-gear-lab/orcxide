@@ -781,6 +781,7 @@ mod tests {
         let context = Context {
             client,
             directory: directory.clone(),
+            trusting: None,
             agents: AgentsConfig::default(),
             launches: vec![Launch {
                 directory: None,

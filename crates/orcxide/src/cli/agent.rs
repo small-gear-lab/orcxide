@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use orcxide_core::Roots;
+use orcxide_core::{Places, Registry, Roots};
 use orcxide_protocol::{RuntimeDirectory, runtime_directory};
 use serde_json::{Value, json};
 
@@ -15,6 +15,7 @@ use super::terminal::{self, SIZE};
 use super::usage;
 use crate::backend::{Backend, Client};
 use crate::config::{AgentsConfig, Config};
+use crate::folder_trust::{self, ClaudeHome};
 use crate::launch::{Launch, launches_of, select_account, terminal_command};
 
 /// What the commands act on; tests give their own.
@@ -27,6 +28,8 @@ pub struct Context {
     /// The program that the hooks of the agents run.
     pub program: String,
     pub roots: Option<Roots>,
+    /// Where workspaces are trusted for Claude Code, and the projects they are of.
+    pub trusting: Option<(ClaudeHome, PathBuf)>,
 }
 
 impl Context {
@@ -41,6 +44,7 @@ impl Context {
             agents: config.agents,
             program: program.to_string_lossy().into_owned(),
             roots: Roots::of_user(),
+            trusting: ClaudeHome::of_user().zip(Places::of_user().map(|places| places.registry)),
         })
     }
 
@@ -187,6 +191,7 @@ pub(super) fn start_in(
     }
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
     adjust(&mut launch)?;
+    trust_folder(context, &launch, &directory);
 
     let records = context.records();
     fs::DirBuilder::new()
@@ -219,6 +224,27 @@ pub(super) fn start_in(
     fs::write(records.join(id.to_string()), record.to_string())
         .map_err(|error| error.to_string())?;
     writeln!(out, "{id}").map_err(|error| error.to_string())
+}
+
+/// Say that the workspace Claude Code starts in is trusted, when its project wants that.
+fn trust_folder(context: &Context, launch: &Launch, directory: &Path) {
+    let Some((claude, registry)) = &context.trusting else {
+        return;
+    };
+    if launch.id != Some("claude") || !context.agents.trust_folders {
+        return;
+    }
+    let directory = launch.directory.as_deref().unwrap_or(directory);
+    let trusted = Registry::load(registry.clone())
+        .map_err(|error| error.to_string())
+        .and_then(|registry| {
+            let projects = registry.repositories();
+            folder_trust::before_start(claude, projects, &launch.environment, directory)
+        });
+    // Claude Code asks then.
+    if let Err(error) = trusted {
+        eprintln!("orcxide: folder trust: {error}");
+    }
 }
 
 fn ps(context: &Context, as_json: bool, out: &mut impl Write) -> Result<(), String> {
@@ -312,6 +338,7 @@ mod tests {
         let context = Context {
             client,
             directory: directory.clone(),
+            trusting: None,
             agents: AgentsConfig::default(),
             launches: vec![Launch {
                 directory: None,
