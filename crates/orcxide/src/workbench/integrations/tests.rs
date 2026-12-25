@@ -46,6 +46,8 @@ fn kept(file: &Path) -> Option<String> {
 
 #[gpui_kit::test]
 fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut TestAppContext) {
+    // The PTY is read on a real thread.
+    cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-integrations-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("directory");
@@ -109,6 +111,8 @@ fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut Tes
 
 #[gpui_kit::test]
 fn one_source_stays_visible_in_tasks(cx: &mut TestAppContext) {
+    // The PTY is read on a real thread.
+    cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-sources-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("directory");
