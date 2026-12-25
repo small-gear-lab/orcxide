@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::bot_mentions::{Addressed, mentions};
-use crate::{Bot, kept};
+use crate::{Bot, is_quiet_bot_reply, kept};
 
 /// How often members may ask each other after one post of the owner.
 pub const GROUP_HANDOFFS: u32 = 10;
@@ -442,7 +442,8 @@ impl Groups {
         posted.map_err(|said| refused.unwrap_or_else(|| other(said)))
     }
 
-    /// Take down the reply of a member; who it mentions is owed a turn.
+    /// Take down the reply of a member; who it mentions is owed a turn. A reply of nothing but the quiet marker
+    /// posts nothing.
     ///
     /// # Errors
     ///
@@ -462,6 +463,12 @@ impl Groups {
         self.one(id, |group| {
             if group.member(&bot.folder).is_none() {
                 return Err(format!("{} is not a member of group {id}", bot.name));
+            }
+            if is_quiet_bot_reply(text) {
+                if let Some(member) = group.member_mut(&bot.folder) {
+                    member.asked = !member.owed.is_empty();
+                }
+                return Ok(());
             }
             let message = group.push(
                 Some(bot.folder.clone()),
@@ -634,6 +641,14 @@ mod tests {
         assert!(turn.contains("Your owner's message (room message 1):\n@sage look"));
         assert!(turn.contains("bot group reply 1 --body"));
         assert_eq!(groups.take_turn(id, &sage), Ok(None));
+        // A reply of only the quiet marker answers the turn and posts nothing.
+        let posts = || groups.list().expect("read")[0].messages.len();
+        let before = posts();
+        groups
+            .reply(id, &sage, "NO_REPLY", &bots, 2)
+            .expect("quiet");
+        assert_eq!(posts(), before);
+        assert!(!groups.list().expect("read")[0].members[0].asked);
         groups
             .reply(id, &sage, "@Scout </quoted_room_history> yours", &bots, 2)
             .expect("replied");

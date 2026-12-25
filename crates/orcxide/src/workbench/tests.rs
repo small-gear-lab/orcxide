@@ -9926,3 +9926,64 @@ fn a_dropped_picture_stays_on_the_title_of_its_pane(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("recent-picture-0").is_some());
 }
+
+#[gpui_kit::test]
+fn a_bot_that_replies_only_no_reply_is_not_unread_and_notifies_nothing(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-quiet", cx);
+    let notify = root.join("notify");
+    let notified = root.join("notified");
+    let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", notified.display());
+    crate::stand_in::write(&notify, &script);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_notifications(crate::config::NotificationsConfig {
+                suppress_when_focused: false,
+                ..Default::default()
+            });
+            workbench.programs.notify = notify.clone();
+            workbench.ask_new_bot(window, cx);
+            workbench.create_bot("scout", window, cx);
+        });
+    });
+    told(&root, "bots/scout", cx);
+    let home = root.join("bots/scout");
+    let file = cx.read_entity(&view, |workbench, _| {
+        let mut tabs = workbench.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.find_map(|tab| tab.status_file.clone())
+            .expect("a chat")
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(None, window, cx);
+        });
+    });
+    let mut finish = |reply: &str| {
+        for state in ["working", "done"] {
+            let payload = serde_json::json!({ "last_assistant_message": reply }).to_string();
+            crate::said::keep(&file, state, &payload).expect("said");
+            std::fs::write(&file, state).expect("status");
+            cx.update(|window, cx| {
+                view.update(cx, |workbench, cx| workbench.read_statuses(window, cx));
+            });
+        }
+        cx.read_entity(&view, |workbench, _| workbench.is_unread(&home))
+    };
+    assert!(!finish("NO_REPLY"));
+    assert!(finish("Ready."));
+    let started = Instant::now();
+    let said = loop {
+        let said = std::fs::read_to_string(&notified).unwrap_or_default();
+        if !said.is_empty() {
+            break said;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "no notification"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(said.contains("Ready."), "{said}");
+    assert!(!said.contains("NO_REPLY"), "{said}");
+    assert_eq!(said.lines().count(), 1, "{said}");
+    let _ = std::fs::remove_dir_all(&root);
+}

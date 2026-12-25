@@ -189,6 +189,11 @@ impl Said {
         serde_json::from_str(&fs::read_to_string(said_file(file)).ok()?).ok()
     }
 
+    /// Whether it is a bot's reply of only the quiet marker.
+    pub fn quiet(&self) -> bool {
+        matches!(self, Self::Reply(text) if orcxide_core::is_quiet_bot_reply(text))
+    }
+
     /// The text of a notification, none when there is nothing but marks.
     pub fn body(&self) -> Option<String> {
         let body = match self {

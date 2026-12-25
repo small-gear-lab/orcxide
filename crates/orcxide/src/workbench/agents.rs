@@ -613,13 +613,22 @@ impl Workbench {
                 if let Some(status) = found
                     && !(seen && quiet_when_seen)
                 {
+                    let said = spoke.as_deref().and_then(Said::read);
+                    // A bot that ends a turn with only the quiet marker has nothing to tell.
+                    let bot_home = workspace
+                        .path
+                        .as_ref()
+                        .is_some_and(|path| self.bots.list.iter().any(|bot| &bot.home == path));
+                    if bot_home && status == Status::Done && said.as_ref().is_some_and(Said::quiet)
+                    {
+                        continue;
+                    }
                     tab.unread = !seen && !matches!(status, Status::Working | Status::Running);
                     let agent = tab
                         .name
                         .clone()
                         .or_else(|| typed.map(|id| presence::name_of(id).to_owned()))
                         .unwrap_or_else(|| tr("An agent").to_owned());
-                    let said = spoke.as_deref().and_then(Said::read);
                     calls.push((tab.id, agent, workspace.path.clone(), status, said));
                 }
             }

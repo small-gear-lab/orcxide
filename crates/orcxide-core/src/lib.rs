@@ -11,6 +11,7 @@ mod bot_import;
 mod bot_items;
 mod bot_memory;
 mod bot_mentions;
+mod bot_quiet;
 mod bot_skills;
 mod bot_templates;
 mod bot_text_scan;
@@ -99,6 +100,7 @@ pub use bot_memory::{
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_home_file,
     replace_memory,
 };
+pub use bot_quiet::{BOT_QUIET_MARKER, is_quiet_bot_reply};
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
 pub use bot_templates::{
     TEMPLATE_CATEGORIES, TEMPLATES, Template, TemplateMatch, TemplateSchedule, connector_name,
