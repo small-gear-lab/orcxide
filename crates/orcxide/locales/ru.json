@@ -2243,5 +2243,8 @@
   "No activity matches these filters": "Нет действий по этим фильтрам",
   "Last reply": "Последний ответ",
   "Asks to use {}": "Просит использовать {}",
-  "First request": "Первый запрос"
+  "First request": "Первый запрос",
+  "Subagent": "Субагент",
+  "Subagent: {}": "Субагент: {}",
+  "the terminal of this worker is closed": "терминал этого исполнителя закрыт"
 }

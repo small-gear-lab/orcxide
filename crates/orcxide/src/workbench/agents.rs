@@ -427,6 +427,7 @@ impl Workbench {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
+                    this.read_children(cx);
                     this.open_asked(window, cx);
                     this.follow_disk(window, cx);
                     this.save_when_quiet(cx);

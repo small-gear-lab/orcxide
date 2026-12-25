@@ -18,8 +18,8 @@ use orcxide_protocol::{
 };
 use orcxide_terminal::{Session, SpawnOptions};
 
-pub use remote::Client;
 use remote::LostSession;
+pub use remote::{Client, daemon_since};
 
 use crate::saved::Saved;
 use crate::terminal_view::{FIRST_SIZE, Opened};

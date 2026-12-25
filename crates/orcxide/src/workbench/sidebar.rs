@@ -94,6 +94,8 @@ pub(super) struct Sidebar {
     /// What waits in the field of a chat that is not shown, by the pane of its agent.
     pub(super) unsent: std::collections::HashMap<super::Id, String>,
     pub(super) projects: Vec<Project>,
+    /// The subagents and workers of the agent of each tab.
+    pub(super) children: std::collections::BTreeMap<super::Id, Vec<super::children::Child>>,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
     pub(super) agent: Option<String>,

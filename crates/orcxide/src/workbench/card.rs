@@ -458,36 +458,44 @@ impl Workbench {
         let tabs = workspace
             .into_iter()
             .flat_map(|w| w.tabs.iter().enumerate());
-        tabs.filter(|(_, tab)| tab.agent.is_some() || tab.status.is_some())
-            .map(|(index, tab)| {
-                let id = (entry.project * 1000 + entry.place) * 100 + index;
-                let path = path.to_owned();
-                div()
-                    .id(("card-agent", id))
-                    .debug_selector(move || format!("card-agent-{id}"))
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .text_xs()
-                    .cursor_pointer()
-                    .children(
-                        tab.status
-                            .map(|status| crate::look::status_icon(status, cx)),
-                    )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .child(self.tab_title(tab, index, cx)),
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.show_workspace(Some(path.clone()), window, cx);
-                        this.show_tab(index, window, cx);
-                    }))
-                    .into_any_element()
-            })
-            .collect()
+        let workers = self.worker_sessions();
+        tabs.filter(|(_, tab)| {
+            let has = tab.agent.is_some()
+                || tab.status.is_some()
+                || self.sidebar.children.contains_key(&tab.id);
+            has && !self.is_worker(tab, &workers)
+        })
+        .flat_map(|(index, tab)| {
+            let id = (entry.project * 1000 + entry.place) * 100 + index;
+            let below = self.child_lines(tab, id, path, cx);
+            let path = path.to_owned();
+            let row = div()
+                .id(("card-agent", id))
+                .debug_selector(move || format!("card-agent-{id}"))
+                .flex()
+                .items_center()
+                .gap_1()
+                .text_xs()
+                .cursor_pointer()
+                .children(
+                    tab.status
+                        .map(|status| crate::look::status_icon(status, cx)),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(self.tab_title(tab, index, cx)),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.show_workspace(Some(path.clone()), window, cx);
+                    this.show_tab(index, window, cx);
+                }))
+                .into_any_element();
+            std::iter::once(row).chain(below)
+        })
+        .collect()
     }
 }
 

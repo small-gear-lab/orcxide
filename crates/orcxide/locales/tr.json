@@ -2243,5 +2243,8 @@
   "No activity matches these filters": "Bu filtrelerle eşleşen etkinlik yok",
   "Last reply": "Son yanıt",
   "Asks to use {}": "{} kullanmak istiyor",
-  "First request": "İlk istek"
+  "First request": "İlk istek",
+  "Subagent": "Alt aracı",
+  "Subagent: {}": "Alt aracı: {}",
+  "the terminal of this worker is closed": "bu çalışanın terminali kapalı"
 }

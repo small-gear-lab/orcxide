@@ -226,6 +226,8 @@ const CLAUDE: Events = &[
     ("PostToolUse", Some("*")),
     ("Notification", Some("permission_prompt")),
     ("Stop", Some("")),
+    ("SubagentStart", Some("*")),
+    ("SubagentStop", Some("*")),
 ];
 const CODEBUDDY: Events = &[
     ("SessionStart", None),

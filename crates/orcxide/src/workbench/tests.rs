@@ -8381,3 +8381,118 @@ fn the_inbox_is_searched_by_what_an_agent_was_asked_and_said(cx: &mut TestAppCon
     }
     let _ = std::fs::remove_dir_all(directory);
 }
+
+/// A terminal of the daemon that nobody shows: the command that started it is gone.
+fn unwatched(directory: &RuntimeDirectory, there: &Path) -> u64 {
+    let client = Client::connect(directory).expect("connect");
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("cat".to_owned(), Vec::new())),
+        working_directory: Some(there.to_owned()),
+    };
+    let size = orcxide_terminal::Size {
+        columns: 80,
+        rows: 24,
+        cell_width: 8,
+        cell_height: 16,
+    };
+    client.spawn(options, None, size).expect("spawn").1
+}
+
+#[gpui_kit::test]
+fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-children-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    let first = ["commit", "-q", "--allow-empty", "-m", "first"];
+    git(&repository, &first);
+    let directory = RuntimeDirectory::new(root.join("run"));
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, cx);
+    let added = Client::connect(&directory)
+        .expect("connect")
+        .change(|request| orcxide_protocol::ClientMessage::AddRepository {
+            request,
+            directory: repository.clone(),
+        });
+    added.expect("added");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let store = crate::automations::Store::new(root.join("store"));
+            this.bots.automations = Some(store);
+            this.refresh(window, cx);
+            this.show_workspace(Some(repository.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+
+    // The agent of the tab, a subagent it runs, and a worker that its terminal started.
+    let session = unwatched(&directory, &repository);
+    let file = root.join("status");
+    std::fs::write(&file, "working").expect("status");
+    crate::subagents::keep(
+        &file,
+        "SubagentStart",
+        r#"{"agent_id":"a1","agent_type":"Explore"}"#,
+    )
+    .expect("kept");
+    let parent = cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let tab = this.tab_mut().expect("a tab");
+            tab.status = Some(crate::status::Status::Working);
+            tab.status_file = Some(file.clone());
+            let pane = tab.active;
+            this.panes[&pane].session.expect("in the daemon")
+        })
+    });
+    let since = cx.read_entity(&view, |this, _| match &this.backend {
+        Backend::Daemon(client) => client.since.clone(),
+        Backend::Local(_) => unreachable!(),
+    });
+    let orphans = |count: usize, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.read_terminals(window, cx)));
+        cx.run_until_parked();
+        cx.read_entity(&view, |this, _| this.terminal_counts().1 == count)
+    };
+    until(cx, "seen", |cx| orphans(1, cx));
+    std::fs::create_dir_all(root.join("store")).expect("store");
+    let state = serde_json::json!({
+        "tasks": [{"id": "task_1", "spec": "mend the roof"}],
+        "dispatches": [{
+            "id": "ctx_1", "task_id": "task_1", "daemon": since, "status": "dispatched",
+            "creator": format!("term_{parent}"), "assignee_handle": format!("term_{session}"),
+            "worker": {"state": "ready", "agent": "codex", "directory": repository},
+        }],
+    });
+    std::fs::write(
+        root.join("store/orchestration-state.json"),
+        state.to_string(),
+    )
+    .expect("state");
+    cx.update(|_, cx| view.update(cx, Workbench::read_children));
+    cx.run_until_parked();
+
+    assert!(cx.debug_bounds("card-child-0-0").is_some(), "subagent");
+    // A worker that works is not a terminal left over.
+    until(cx, "not left over", |cx| orphans(0, cx));
+    // The worker's row opens its terminal, which stays a row under its agent.
+    press("card-child-0-1", cx);
+    cx.read_entity(&view, |this, _| {
+        let tab = this.tab().expect("a tab");
+        assert_eq!(this.panes[&tab.active].session, Some(session));
+        assert_eq!(this.workspace().tabs.len(), 2);
+    });
+    assert!(cx.debug_bounds("card-agent-1").is_none());
+    press("card-child-0-1", cx);
+    cx.read_entity(&view, |this, _| assert_eq!(this.workspace().tabs.len(), 2));
+    press("card-child-0-0", cx);
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.workspace().current, 0);
+    });
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}

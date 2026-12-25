@@ -2243,5 +2243,8 @@
   "No activity matches these filters": "Aucune activité ne correspond à ces filtres",
   "Last reply": "Dernière réponse",
   "Asks to use {}": "Demande à utiliser {}",
-  "First request": "Première demande"
+  "First request": "Première demande",
+  "Subagent": "Sous-agent",
+  "Subagent: {}": "Sous-agent : {}",
+  "the terminal of this worker is closed": "le terminal de ce worker est fermé"
 }

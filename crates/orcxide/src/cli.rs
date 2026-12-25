@@ -20,7 +20,7 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
-pub use orchestration::{hold_approval, wake_idle, workers_of};
+pub use orchestration::{Started, hold_approval, started, wake_idle, workers_of};
 
 use std::ffi::OsStr;
 use std::io::Write;

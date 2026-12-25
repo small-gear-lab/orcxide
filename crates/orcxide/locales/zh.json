@@ -2243,5 +2243,8 @@
   "No activity matches these filters": "没有符合筛选条件的活动",
   "Last reply": "最后一次回复",
   "Asks to use {}": "请求使用 {}",
-  "First request": "第一个请求"
+  "First request": "第一个请求",
+  "Subagent": "子代理",
+  "Subagent: {}": "子代理：{}",
+  "the terminal of this worker is closed": "该工作代理的终端已关闭"
 }

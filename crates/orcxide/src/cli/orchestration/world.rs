@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::Duration;
 
 use orcxide_protocol::runtime_directory;
 use serde_json::Value;
@@ -54,12 +54,10 @@ struct Daemon;
 
 impl Terminals for Daemon {
     fn daemon(&self) -> String {
-        runtime_directory()
-            .and_then(|directory| std::fs::metadata(directory.socket()).ok())
-            .and_then(|socket| socket.modified().ok())
-            .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |since| since.as_nanos())
-            .to_string()
+        runtime_directory().map_or_else(
+            || "0".to_owned(),
+            |directory| crate::backend::daemon_since(&directory),
+        )
     }
 
     fn state(&self, id: u64) -> Option<String> {

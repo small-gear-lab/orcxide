@@ -58,6 +58,9 @@ pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
 /// `orcxide hook from AGENT EVENT`: write what an event of an agent means, if it means anything.
 pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Result<()> {
     let payload: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    if matches!(agent, "claude" | "openclaude") {
+        crate::subagents::keep(file, event, input)?;
+    }
     let Some(state) = crate::hook_events::state(agent, event, &payload) else {
         return Ok(());
     };

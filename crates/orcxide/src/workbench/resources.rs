@@ -147,7 +147,8 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let (sessions, memory) = reading.await;
             let _ = this.update(cx, |this, cx| {
-                let mine = this.own_sessions();
+                let mut mine = this.own_sessions();
+                mine.extend(this.working_sessions());
                 this.usage.resources.orphans = left_over(sessions, &mine);
                 this.usage.resources.memory = memory;
                 cx.notify();
@@ -263,7 +264,8 @@ impl Workbench {
         let Some(daemon) = self.daemon().filter(|_| !orphans.is_empty()) else {
             return;
         };
-        let mine = self.own_sessions();
+        let mut mine = self.own_sessions();
+        mine.extend(self.working_sessions());
         // Asked again: someone may have opened one since the question was put.
         let ending = cx.background_spawn(async move {
             let still = left_over(daemon.terminals().unwrap_or_default(), &mine);

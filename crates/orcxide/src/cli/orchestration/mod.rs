@@ -93,6 +93,51 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
         .collect()
 }
 
+/// A worker that a terminal of this daemon started.
+pub struct Started {
+    /// The terminal that started it.
+    pub creator: u64,
+    /// Its own terminal.
+    pub terminal: Option<u64>,
+    pub title: String,
+    pub agent: String,
+    pub directory: String,
+    pub status: crate::status::Status,
+}
+
+/// The workers of the daemon `daemon` that run, or whose terminal is still kept.
+pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
+    use crate::status::Status;
+
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let number = |handle: &str| handle.strip_prefix("term_")?.parse().ok();
+    let shown = state.dispatches.iter().filter(|d| d.daemon == daemon);
+    shown
+        .filter_map(|d| {
+            let worker = d.worker.as_ref().filter(|worker| !worker.released)?;
+            let asks = state
+                .approvals
+                .iter()
+                .any(|a| a.dispatch_id == d.id && a.is_open());
+            Some(Started {
+                creator: number(d.creator.as_deref()?)?,
+                terminal: number(&d.assignee_handle),
+                title: state.task(&d.task_id).map_or_default(state::Task::title),
+                agent: worker.agent.clone(),
+                directory: worker.directory.clone(),
+                status: match d.status.as_str() {
+                    "completed" => Status::Done,
+                    "failed" | "circuit_broken" => Status::Failed,
+                    _ if asks => Status::Waiting,
+                    _ => Status::Working,
+                },
+            })
+        })
+        .collect()
+}
+
 /// The help of the flags of these commands.
 pub fn flag_help(flag: &str) -> Option<&'static str> {
     Some(match flag {

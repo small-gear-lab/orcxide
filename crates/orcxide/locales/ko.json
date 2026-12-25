@@ -2243,5 +2243,8 @@
   "No activity matches these filters": "필터에 맞는 활동이 없습니다",
   "Last reply": "마지막 응답",
   "Asks to use {}": "{} 사용을 요청합니다",
-  "First request": "첫 요청"
+  "First request": "첫 요청",
+  "Subagent": "서브에이전트",
+  "Subagent: {}": "서브에이전트: {}",
+  "the terminal of this worker is closed": "이 워커의 터미널은 닫혔습니다"
 }

@@ -65,6 +65,7 @@ mod browser;
 mod card;
 mod chat;
 mod checks;
+mod children;
 mod cleanup;
 mod closing;
 mod commands;

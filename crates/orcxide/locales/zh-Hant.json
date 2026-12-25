@@ -2243,5 +2243,8 @@
   "No activity matches these filters": "沒有符合篩選條件的活動",
   "Last reply": "最後一次回覆",
   "Asks to use {}": "要求使用 {}",
-  "First request": "第一個要求"
+  "First request": "第一個要求",
+  "Subagent": "子代理",
+  "Subagent: {}": "子代理：{}",
+  "the terminal of this worker is closed": "此工作代理的終端機已關閉"
 }

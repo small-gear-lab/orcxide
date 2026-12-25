@@ -2010,3 +2010,13 @@ The status bar card and the Ports panel follow Orca, except:
 - The detail is what the hooks of the agent kept: its first request and its last reply, question or requested tool.
   Orca shows the live terminal there; here "Open" goes to the terminal.
 - Not taken from Orca: the bots' items, choosing several rows and clearing them, and the grouping of threads.
+
+## Subagents and workers in the sidebar (#530)
+
+- Claude Code is now also asked for `SubagentStart` and `SubagentStop`. The subagents are kept beside the status of
+  the agent, one line for each event, and are forgotten when the agent is given its next prompt or ends.
+- A worker is listed under the terminal that started it, as long as it works or its terminal is kept. Its own tab,
+  once opened from that row, gets no row of its own. Workers of workers are listed one level deep, as in Orca.
+- The Resource Manager does not count the terminal of a worker that still works among those with no tab.
+- Not taken from Orca: the description of a subagent and the roster read from transcripts, subagents of other
+  agents, and teammates that idle between turns.

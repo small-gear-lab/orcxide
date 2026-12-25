@@ -66,6 +66,18 @@ pub struct Client {
     outbox: mpsc::Sender<Frame>,
     waiting: Arc<Mutex<Waiting>>,
     last_request: AtomicU64,
+    /// Which daemon this is, as the orchestration names it: its sessions are numbered anew by the next one.
+    pub since: String,
+}
+
+/// When the daemon that serves `directory` was started.
+pub fn daemon_since(directory: &RuntimeDirectory) -> String {
+    std::fs::metadata(directory.socket())
+        .ok()
+        .and_then(|socket| socket.modified().ok())
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |since| since.as_nanos())
+        .to_string()
 }
 
 /// One session, as its terminal sees it.
@@ -139,6 +151,7 @@ impl Client {
             outbox,
             waiting,
             last_request: AtomicU64::new(0),
+            since: daemon_since(directory),
         })
     }
 
