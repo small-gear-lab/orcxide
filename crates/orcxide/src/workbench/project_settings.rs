@@ -5,6 +5,7 @@
 //   src/renderer/src/components/settings/repository/worktrees/RepositoryWorktreeDefaultsSection.tsx
 //   src/renderer/src/components/settings/repository/hooks/RepositoryHookPolicySettings.tsx
 //   src/renderer/src/components/settings/repository/project/ProjectEnvVarsSection.tsx
+//   src/renderer/src/components/settings/repository/project/ProjectSecretsSection.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
@@ -21,6 +22,7 @@ use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::project_env::EnvRows;
+use super::project_secrets::Secrets;
 use crate::backend::Change;
 use crate::i18n::{tr, trf};
 
@@ -34,6 +36,7 @@ pub(super) struct Form {
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
     pub(super) env: EnvRows,
+    pub(super) secrets: Secrets,
 }
 
 /// The choices of when the setup script runs, as Orca words them.
@@ -64,6 +67,9 @@ fn set(settings: &RepositorySettings) -> Vec<String> {
     let presets = settings.sparse_presets.iter().map(|p| p.name.as_str());
     let presets: Vec<&str> = presets.collect();
     let presets = (!presets.is_empty()).then(|| presets.join(", "));
+    let secrets = settings.secrets.iter().map(|s| s.name.as_str());
+    let secrets: Vec<&str> = secrets.collect();
+    let secrets = (!secrets.is_empty()).then(|| secrets.join(", "));
     let run = SETUP_RUNS.iter().find(|r| r.0 == settings.setup_run);
     let run = run.filter(|_| settings.setup_run != SetupRun::default());
     [
@@ -74,6 +80,7 @@ fn set(settings: &RepositorySettings) -> Vec<String> {
         ("When to run", run.map(|r| tr(r.1).to_owned())),
         ("Environment variables", env),
         ("Sparse checkout presets", presets),
+        ("Secrets", secrets),
     ]
     .into_iter()
     .filter_map(|(title, value)| Some(format!("{}: {}", tr(title), value?)))
@@ -122,6 +129,7 @@ impl Workbench {
             archive,
             setup_run: settings.setup_run,
             env,
+            secrets: Secrets::default(),
         });
         cx.notify();
     }
@@ -148,6 +156,7 @@ impl Workbench {
         };
         let listed = self.listed(&form.repository);
         let form_presets = listed.map_or_default(|p| p.repository.settings.sparse_presets.clone());
+        let secrets = listed.map_or_default(|p| p.repository.settings.secrets.clone());
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let script = |input: &Entity<TextareaState>| {
             let value = input.read(cx).value().trim().to_owned();
@@ -164,6 +173,7 @@ impl Workbench {
             env,
             // They are saved as they are made, not with this form.
             sparse_presets: form_presets,
+            secrets,
         };
         let change = Change::Configure {
             repository: form.repository,
@@ -370,6 +380,7 @@ impl Workbench {
             .children(worktrees)
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))
+            .child(Self::secrets_section(&form.secrets, project, cx))
             .child(
                 div()
                     .flex()

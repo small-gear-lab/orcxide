@@ -9,6 +9,7 @@ use orcxide_core::BranchPrefix;
 
 use super::Workbench;
 use super::floating::Floating;
+use super::project_secrets::Keyring;
 use crate::backend::Change;
 use crate::config::{FloatingConfig, OpenInApplication, WorkspacesConfig};
 use crate::i18n::tr;
@@ -23,6 +24,8 @@ pub(super) struct Prefs {
     workspaces: Option<WorkspacesConfig>,
     /// The floating terminal, with what the settings say of it.
     pub(super) floating: Floating,
+    /// Where the secrets of projects are kept.
+    pub(super) keyring: Keyring,
 }
 
 impl Prefs {

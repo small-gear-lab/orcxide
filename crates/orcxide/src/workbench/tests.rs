@@ -8871,3 +8871,116 @@ fn the_floating_terminal_has_tabs_of_its_own_over_the_workspace(cx: &mut TestApp
     assert_eq!(floating(cx), None);
     assert!(cx.debug_bounds("floating-panel").is_none());
 }
+
+/// A keyring that keeps the one value it is given in a file of `root`.
+fn keyring_in(root: &std::path::Path) -> orcxide_core::SecretTools {
+    let keyring = root.join("secret-tool");
+    crate::stand_in::write(
+        &keyring,
+        "#!/bin/sh\nkept=$(dirname \"$0\")/kept\ncase $1 in store) cat > \"$kept\" ;; \
+         lookup) cat \"$kept\" ;; clear) rm -f \"$kept\" ;; esac\n",
+    );
+    orcxide_core::SecretTools {
+        secret_tool: keyring,
+        ..orcxide_core::SecretTools::default()
+    }
+}
+
+#[gpui_kit::test]
+fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
+    cx: &mut TestAppContext,
+) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-ui-secret-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let tools = keyring_in(&root);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects")
+    .with_secret_tools(tools.clone());
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2400.)));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.prefs.keyring.0 = tools;
+            this.set_settings_files(Some(super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+        });
+    });
+    while view.read_with(cx, |workbench, _| workbench.sidebar.projects.is_empty()) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let projects = super::settings::Section::Projects;
+            this.open_settings_at(projects, window, cx);
+            this.edit_project(repository.clone(), window, cx);
+        });
+    });
+    press("secret-add", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.fill_secret(&repository, "api_token", "s3cret-typed", window, cx);
+        });
+    });
+    press("secret-save", cx);
+    let saved = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let project = this.sidebar.projects.first();
+            project.map_or_default(|p| p.repository.settings.secrets.clone())
+        })
+    };
+    while saved(cx).is_empty() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    assert_eq!(saved(cx)[0].name, "API_TOKEN");
+    let kept = std::fs::read_to_string(root.join("kept")).expect("kept");
+    assert_eq!(kept, "s3cret-typed");
+    let written = std::fs::read_to_string(root.join("registry.json")).expect("written");
+    assert!(!written.contains("s3cret"), "{written}");
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let shell = SpawnOptions {
+                environment: Vec::new(),
+                command: Some((
+                    "sh".to_owned(),
+                    vec!["-c".to_owned(), "echo got=$API_TOKEN; cat".to_owned()],
+                )),
+                working_directory: Some(repository.clone()),
+            };
+            this.open_tab(shell, None, window, cx);
+        });
+    });
+    wait_for(&view, "got=s3cret-typed", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}

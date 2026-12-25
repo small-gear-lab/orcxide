@@ -529,7 +529,7 @@ fn environment_step(
         .find(|p| p.worktrees.iter().any(|w| w.path == path))
         .ok_or("this is no worktree of a listed repository")?
         .repository;
-    let (repository, own) = (listed.path, listed.settings.env);
+    let (repository, settings) = (listed.path, listed.settings);
     let hooks = repositories.hooks(repository.clone(), path.to_owned())?;
     let name = step.name();
     let script = hooks
@@ -540,7 +540,13 @@ fn environment_step(
             "the {name} script is not accepted; run it from the window once"
         ));
     }
-    orcxide_core::run_script(&repository, path, name, script, &own)
+    let secrets = orcxide_core::secret_environment(
+        &orcxide_core::SecretTools::default(),
+        &std::sync::Arc::default(),
+        &repository,
+        &settings.secrets,
+    );
+    orcxide_core::run_script(&repository, path, name, script, &settings.env, &secrets)
         .map_err(|error| error.to_string())
 }
 

@@ -2099,8 +2099,7 @@ terminals.
   and scripts of the checkouts of the project. They are passed in the environment of the process, not on its command
   line; what a terminal is asked with itself wins over them. The daemon adds them, so that terminals made by the CLI
   have them too; a daemon from before this gives none until it is restarted.
-- Secrets are not built. Orca seals them with a key of the OS keychain and refuses to keep them without it; orcxide
-  has no such store yet, and keeps no secret rather than a weaker one.
+- Values that must not be in a plain file are secrets; see below.
 - "When to run" is "Ask every time", "Run by default" (the usual) or "Skip by default". Skipping leaves out the setup
   script and the default tab commands; default tabs without a command still open. Where there is no dialog (a
   workspace for a task), a project that asks does so before anything runs, also for accepted commands.
@@ -2133,3 +2132,21 @@ terminals.
   and for closing are about its tabs.
 - Closing the last tab of all workspaces closes the window as before; the tabs of the panel come back with the next.
 - Not built: Orca's notes and browser tabs in the panel, resizing by the edges, and reaching it from the CLI.
+
+## Secrets of a project (#516)
+
+- As in Orca, a project has named secrets, and each is a typed value or a reference to AWS Secrets Manager or
+  1Password. They are resolved when a terminal of the project is opened (waiting 3.5 s at most, as in Orca) and for
+  its setup and archive scripts. `projects.json`, now readable by its owner alone, holds the names and references.
+- A typed value is in the keyring. Orca seals it with a key from the keyring and refuses to keep it where that key is
+  not protected; orcxide gives the value itself to the Secret Service with `secret-tool` (libsecret), on its input.
+  Without `secret-tool` or a keyring nothing is saved and the reason is shown. No value is put on a command line or
+  in a file or log of orcxide; the output of a failing script has the values replaced before it is shown.
+- The programs of a terminal, and whatever runs as the same user, can read what the terminal was given, as in Orca.
+  What a program prints into its terminal is kept with the saved screen like any other output.
+- `op read` and `aws secretsmanager get-secret-value` are run as they are on the computer; what they give is kept in
+  memory for 5 minutes. Orca's names that a secret cannot take are refused, and those starting with `ORCXIDE_`.
+- Not built from Orca: the page that connects a provider to a project (account, region and profile are fields of the
+  secret instead), declarations in `orca.yaml` and which secrets are required, the banner about missing secrets,
+  secrets of another host, one `op inject` for several references, and a command line for them. A secret that cannot
+  be had in time is left out of the terminal without a word; "Check" says why.

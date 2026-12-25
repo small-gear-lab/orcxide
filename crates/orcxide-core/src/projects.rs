@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +11,7 @@ use crate::git::Error;
 use crate::hooks::{self, Hooks, Trust};
 use crate::registry::{Registry, Repository, RepositorySettings};
 use crate::review_notes::ReviewNotes;
+use crate::secrets::{ProjectSecret, SecretCache, SecretSource, SecretTools, secret_environment};
 use crate::worktree::{self, NewWorktree, Removal, Removed, Worktree};
 
 /// Where things are kept.
@@ -87,6 +88,8 @@ pub struct Projects {
     root: PathBuf,
     trust: Mutex<Trust>,
     notes: ReviewNotes,
+    secret_tools: SecretTools,
+    secret_cache: Arc<SecretCache>,
 }
 
 impl Projects {
@@ -97,34 +100,51 @@ impl Projects {
         let trust = places.registry.with_file_name("trusted.json");
         Ok(Self {
             notes: ReviewNotes::beside(&places.registry),
+            secret_tools: SecretTools::default(),
+            secret_cache: Arc::default(),
             trust: Mutex::new(Trust::new(trust)),
             registry: Mutex::new(Registry::load(places.registry)?),
             root: places.worktrees,
         })
     }
 
+    /// Use other programs for the secrets than those of the search path.
+    #[must_use]
+    pub fn with_secret_tools(mut self, tools: SecretTools) -> Self {
+        self.secret_tools = tools;
+        self
+    }
+
+    fn secrets_of(&self, repository: &Path, secrets: &[ProjectSecret]) -> Vec<(String, String)> {
+        secret_environment(&self.secret_tools, &self.secret_cache, repository, secrets)
+    }
+
     fn registry(&self) -> MutexGuard<'_, Registry> {
         self.registry.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The variables of the project that `directory` is in a checkout of.
+    /// The variables and secrets of the project that `directory` is in a checkout of.
     #[must_use]
     pub fn environment(&self, directory: &Path) -> Vec<(String, String)> {
         let repositories = self.registry().repositories().to_vec();
         let held = repositories
             .iter()
-            .filter(|repository| !repository.settings.env.is_empty())
+            .filter(|r| !r.settings.env.is_empty() || !r.settings.secrets.is_empty())
             .flat_map(|repository| {
                 let worktrees = worktrees_of(repository).unwrap_or_default();
                 worktrees
                     .into_iter()
                     .filter(|worktree| directory.starts_with(&worktree.path))
-                    .map(move |worktree| (worktree.path, &repository.settings.env))
+                    .map(move |worktree| (worktree.path, repository))
             })
             // A worktree can be inside another checkout.
             .max_by_key(|(path, _)| path.components().count());
-        held.map_or_else(Vec::new, |(_, env)| {
-            env.iter().map(|(n, v)| (n.clone(), v.clone())).collect()
+        held.map_or_else(Vec::new, |(_, repository)| {
+            let env = repository.settings.env.iter();
+            let mut variables: Vec<_> = env.map(|(n, v)| (n.clone(), v.clone())).collect();
+            // A secret stands over a variable of its name, being later.
+            variables.extend(self.secrets_of(&repository.path, &repository.settings.secrets));
+            variables
         })
     }
 
@@ -171,7 +191,15 @@ impl Projects {
     ///
     /// As [`Registry::forget`].
     pub fn forget(&self, repository: &Path) -> Result<(), Error> {
-        self.registry().forget(repository)
+        let secrets = self.registry().settings(repository).secrets;
+        self.registry().forget(repository)?;
+        for secret in secrets {
+            if secret.source == Some(SecretSource::Value) {
+                // The project is forgotten by now; a keyring that cannot be asked keeps the value.
+                let _ = self.secret_tools.clear(repository, &secret.name);
+            }
+        }
+        Ok(())
     }
 
     /// # Errors
@@ -264,8 +292,10 @@ impl Projects {
                         "the archive script is not accepted".to_owned(),
                     ));
                 }
-                let own = self.registry().settings(repository).env;
-                if let Err(error) = hooks::run(repository, path, "archive", script, &own)
+                let settings = self.registry().settings(repository);
+                let secrets = self.secrets_of(repository, &settings.secrets);
+                let ran = hooks::run(repository, path, "archive", script, &settings.env, &secrets);
+                if let Err(error) = ran
                     && !how.force
                 {
                     return Err(error);

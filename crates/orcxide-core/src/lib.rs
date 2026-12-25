@@ -47,6 +47,7 @@ mod remote_url;
 mod repository;
 mod review_notes;
 mod search;
+mod secrets;
 mod sessions;
 mod skills;
 mod source;
@@ -145,6 +146,10 @@ pub use remote_url::commit_url;
 pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
 pub use search::{HITS, Hit, Query, search};
+pub use secrets::{
+    ProjectSecret, SecretCache, SecretSource, SecretTools, check_secrets, secret_environment,
+    secret_name_is_allowed,
+};
 pub use sessions::{
     Call as ToolCall, Change as EditKind, FileEdit, Line as EditLine, Message, Roots, Session,
     add_resume_arguments, conversation, resume_arguments, session_cache, session_file_of, sessions,

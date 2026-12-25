@@ -105,6 +105,7 @@ mod ports;
 mod preferences;
 mod presence;
 mod project_env;
+mod project_secrets;
 mod project_settings;
 mod projects;
 mod question;

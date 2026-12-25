@@ -1,8 +1,10 @@
 //! The repositories the user has added, kept in a file.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
+use std::io::Write as _;
+use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -10,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::details::Details;
 use crate::env_vars::env_name_is_valid;
 use crate::git::Error;
+use crate::secrets::{ProjectSecret, secret_name_is_allowed};
 use crate::sparse::SparsePreset;
 use crate::worktree;
 
@@ -51,6 +54,8 @@ pub struct RepositorySettings {
     /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
     pub env: BTreeMap<String, String>,
     pub sparse_presets: Vec<SparsePreset>,
+    /// Also given to them; only the names and where the values are.
+    pub secrets: Vec<ProjectSecret>,
 }
 
 impl RepositorySettings {
@@ -74,8 +79,16 @@ impl RepositorySettings {
                 .filter(|(name, value)| env_name_is_valid(name) && !value.contains('\0'))
                 .collect(),
             sparse_presets: self.sparse_presets,
+            secrets: tidied_secrets(self.secrets),
         }
     }
+}
+
+/// One of each allowed name.
+fn tidied_secrets(mut secrets: Vec<ProjectSecret>) -> Vec<ProjectSecret> {
+    let mut names = BTreeSet::new();
+    secrets.retain(|s| secret_name_is_allowed(&s.name) && names.insert(s.name.clone()));
+    secrets
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -237,7 +250,15 @@ impl Registry {
         let beside = self.file.with_extension("new");
         let bytes = serde_json::to_vec_pretty(&self.data)
             .map_err(|error| Error::Invalid(error.to_string()))?;
-        fs::write(&beside, bytes)?;
+        // It names where the secrets are and holds the variables of the projects: for its owner alone.
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&beside)?;
+        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+        file.write_all(&bytes)?;
         fs::rename(&beside, &self.file)?;
         Ok(())
     }

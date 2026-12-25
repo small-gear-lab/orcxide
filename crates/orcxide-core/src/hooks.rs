@@ -168,18 +168,24 @@ pub fn run(
     what: &str,
     script: &str,
     own: &BTreeMap<String, String>,
+    secrets: &[(String, String)],
 ) -> Result<(), Error> {
     let output = Command::new("bash")
         .args(["-e", "-c", script])
         .current_dir(worktree)
         .envs(own)
+        .envs(secrets.iter().map(|(name, value)| (name, value)))
         .envs(environment(primary, worktree))
         .stdin(Stdio::null())
         .output()?;
     if output.status.success() {
         return Ok(());
     }
-    let said = String::from_utf8_lossy(&output.stderr);
+    let mut said = String::from_utf8_lossy(&output.stderr).into_owned();
+    // A script can print what it got; the problem is shown and can be kept.
+    for (_, value) in secrets.iter().filter(|(_, value)| !value.is_empty()) {
+        said = said.replace(value.as_str(), "***");
+    }
     let last = said.trim().lines().next_back().unwrap_or("no message");
     Err(Error::Invalid(format!("the {what} script failed: {last}")))
 }
