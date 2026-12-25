@@ -522,3 +522,23 @@ fn the_settings_say_what_reaches_the_clipboard(cx: &mut TestAppContext) {
     });
     assert_eq!(copied(cx), "  one\n    two");
 }
+
+#[gpui_kit::test]
+fn control_c_copies_a_selection_and_interrupts_without_one(cx: &mut TestAppContext) {
+    let (view, cx) = pane(&format!("echo pick; {}", dump(3)), cx);
+    wait_for(&view, "ready", cx);
+    // Nothing selected: Ctrl+Shift+C is nobody's, Ctrl+C is the program's.
+    cx.simulate_keystrokes("ctrl-shift-c ctrl-c");
+    cx.write_to_clipboard(ClipboardItem::new_string("old".to_owned()));
+    cx.dispatch_action(super::SelectAll);
+    cx.simulate_keystrokes("ctrl-c");
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert!(
+        copied.is_some_and(|text| text.contains("pick")),
+        "not copied"
+    );
+    // The key that copied was not sent; Shift+Insert and Ctrl+V paste.
+    cx.write_to_clipboard(ClipboardItem::new_string("a".to_owned()));
+    cx.simulate_keystrokes("shift-insert ctrl-v");
+    wait_for(&view, "03 61 61", cx);
+}

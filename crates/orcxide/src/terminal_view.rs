@@ -33,9 +33,10 @@ pub use zoom::{ResetSize, ZoomIn, ZoomOut};
 
 pub const CONTEXT: &str = "Terminal";
 
-/// The keys of what a terminal does itself, unless the configuration says otherwise.
-pub const COPY_KEY: &str = "ctrl-shift-c";
-pub const PASTE_KEY: &str = "ctrl-shift-v";
+/// The keys of what a terminal does itself, unless the configuration says otherwise: Orca's on Linux. Ctrl+C copies
+/// only while something is selected, and interrupts otherwise.
+pub const COPY_KEYS: [&str; 2] = ["ctrl-shift-c", "ctrl-c"];
+pub const PASTE_KEYS: [&str; 3] = ["ctrl-v", "ctrl-shift-v", "shift-insert"];
 pub const SEARCH_KEY: &str = "ctrl-shift-f";
 
 // The derives that `actions!` writes are not ours to change.
@@ -62,10 +63,10 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("tab", SendTab, Some(CONTEXT)),
         KeyBinding::new("shift-tab", SendBackTab, Some(CONTEXT)),
-        KeyBinding::new(COPY_KEY, CopySelection, Some(CONTEXT)),
-        KeyBinding::new(PASTE_KEY, Paste, Some(CONTEXT)),
         KeyBinding::new(SEARCH_KEY, Search, Some(CONTEXT)),
     ]);
+    cx.bind_keys(COPY_KEYS.map(|key| KeyBinding::new(key, CopySelection, Some(CONTEXT))));
+    cx.bind_keys(PASTE_KEYS.map(|key| KeyBinding::new(key, Paste, Some(CONTEXT))));
 }
 
 /// The colors that go with the theme of the window.
@@ -535,11 +536,14 @@ impl TerminalView {
         })
     }
 
-    /// Put what is selected on the clipboard.
-    fn copy(&self, cx: &Context<Self>) {
-        if let Some(text) = self.copied_text() {
+    /// Put what is selected on the clipboard; false when nothing is.
+    fn copy(&self, cx: &Context<Self>) -> bool {
+        let text = self.copied_text();
+        let selected = text.is_some();
+        if let Some(text) = text {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
+        selected
     }
 
     /// Enter the text of the clipboard into the program; of a picture, where it was saved.
@@ -631,6 +635,15 @@ impl TerminalView {
             if handled {
                 cx.stop_propagation();
                 cx.notify();
+                return;
+            }
+        }
+        // Ctrl+Shift+C that found nothing to copy would be sent as Ctrl+C. Only a program that asked for the keyboard
+        // of kitty can tell the two apart, and it gets the key.
+        if pressed.control && pressed.shift && !pressed.alt && key == "c" {
+            let keyboard = session.keyboard();
+            if !(keyboard.disambiguate || keyboard.all_as_escapes) {
+                cx.stop_propagation();
                 return;
             }
         }
@@ -1185,9 +1198,10 @@ impl Render for TerminalView {
             .on_action(cx.listener(|this, _: &ResetSize, _, cx| this.zoom_by(None, cx)))
             .on_action(cx.listener(|this, _: &Search, window, cx| this.open_find(window, cx)))
             .on_action(cx.listener(|this, _: &CopySelection, _, cx| {
-                // While a text is composed, the keys are the input method's.
-                if this.preedit.is_empty() {
-                    this.copy(cx);
+                // While a text is composed, the keys are the input method's. Without a selection the key is the
+                // program's: Ctrl+C interrupts it.
+                if !this.preedit.is_empty() || !this.copy(cx) {
+                    cx.propagate();
                 }
             }))
             .on_action(cx.listener(|this, _: &Paste, _, cx| {

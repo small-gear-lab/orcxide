@@ -2804,3 +2804,11 @@ Not as in Orca yet:
   copy. It rests on Claude Code resuming a shortened conversation, which was not tried with a signed-in agent.
 - Codex is not covered: its sessions are listed in more places than the file. Claude Code's records of what sub-agents
   did are not copied, so their rows in the new conversation have no steps.
+
+## Copy and paste keys of a terminal (#630)
+
+Orca's keys on Linux. Ctrl+C copies while something is selected and interrupts otherwise; the selection stays after the
+copy and goes with the next thing that is typed. Ctrl+V and Shift+Insert paste like Ctrl+Shift+V, so a program no longer
+gets Ctrl+V (Vim's blockwise selection is also on Ctrl+Q there): Orca takes it too, and the key can be changed. Without a
+selection, Ctrl+Shift+C is sent only to a program that asked for the keyboard of kitty; in the usual encoding it could
+not be told from Ctrl+C.

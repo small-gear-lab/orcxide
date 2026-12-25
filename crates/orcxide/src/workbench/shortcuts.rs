@@ -163,6 +163,8 @@ const YIELDING: &[&str] = &[
     "ToggleDotfiles",
     "SearchSettings",
     "OpenPlugins",
+    "CopyTerminalSelection",
+    "PasteIntoTerminal",
 ];
 
 /// Of each pair the first is in one view, where it is used in place of the second, which works elsewhere. Orca has
@@ -347,8 +349,8 @@ shortcuts! {
         ExplorerRedo, "Redo file operation", operations::CONTEXT, ["ctrl-shift-z", "ctrl-y"];
     }
     "Terminal Panes" {
-        CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEY];
-        PasteIntoTerminal, "Paste into terminal", terminal_view::CONTEXT, [terminal_view::PASTE_KEY];
+        CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEYS[0], terminal_view::COPY_KEYS[1]];
+        PasteIntoTerminal, "Paste into terminal", terminal_view::CONTEXT, [terminal_view::PASTE_KEYS[0], terminal_view::PASTE_KEYS[1], terminal_view::PASTE_KEYS[2]];
         SearchTerminal, "Search active pane", terminal_view::CONTEXT, [terminal_view::SEARCH_KEY];
         // Orca's Ctrl+Shift+A starts an agent here.
         SelectAllTerminal, "Select all terminal text", terminal_view::CONTEXT, [];

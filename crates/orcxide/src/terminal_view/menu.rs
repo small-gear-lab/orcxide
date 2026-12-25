@@ -72,7 +72,12 @@ impl TerminalView {
             PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| view.update(cx, run))
         };
         let menu = menu
-            .item(item("Copy", |this, cx| this.copy(cx)).disabled(!selected))
+            .item(
+                item("Copy", |this, cx| {
+                    this.copy(cx);
+                })
+                .disabled(!selected),
+            )
             .item(
                 item("Add to chat", |this, cx| {
                     let session = this.session.as_ref();
