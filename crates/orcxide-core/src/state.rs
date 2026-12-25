@@ -44,3 +44,13 @@ pub fn state(worktree: &Path, base: &str) -> Result<State, Error> {
         idle_seconds: now.saturating_sub(committed.max(touched)),
     })
 }
+
+/// Whether merging the worktree's `HEAD` into `base` would change nothing: its commits are there already, as after a
+/// squash or a rebase. A merge that conflicts is no proof.
+#[must_use]
+pub fn landed(worktree: &Path, base: &str) -> bool {
+    let merged = git::run(worktree, &["merge-tree", "--write-tree", base, "HEAD"]);
+    let tree = format!("{base}^{{tree}}");
+    let there = git::run(worktree, &["rev-parse", "--verify", "--quiet", &tree]);
+    matches!((merged, there), (Ok(merged), Ok(there)) if merged.trim() == there.trim())
+}

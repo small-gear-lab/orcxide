@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::browser::address::SearchEngine;
+use crate::cleanup_rules::{MAX_DAYS, Rules};
 
 mod editor;
 use crate::i18n::{Language, tr, trf};
@@ -711,9 +712,20 @@ pub struct CustomAgent {
 /// When worktrees are removed without being asked. Off unless turned on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct CleanupConfig {
+    /// The rule of the inactive workspaces: those left alone for `idle_days`.
     pub enabled: bool,
     pub idle_days: u32,
+    /// Those whose commits reached the base by a squash or a rebase.
+    pub merged: bool,
+    /// Those with no commit ahead of the base, left alone for `unchanged_days`.
+    pub unchanged: bool,
+    pub unchanged_days: u32,
+    /// Those a bot had made for a worker that is released.
+    pub bot_workspaces: bool,
+    /// Those made for a worker of the orchestration that is released.
+    pub orchestration_workers: bool,
     /// Also remove a worktree that holds files git ignores, which are deleted with it. On unless turned off.
     pub delete_ignored: bool,
     /// What differs for one repository, by the path of its primary checkout.
@@ -726,6 +738,11 @@ pub struct RepositoryCleanup {
     pub enabled: Option<bool>,
     pub idle_days: Option<u32>,
     pub delete_ignored: Option<bool>,
+    pub merged: Option<bool>,
+    pub unchanged: Option<bool>,
+    pub unchanged_days: Option<u32>,
+    pub bot_workspaces: Option<bool>,
+    pub orchestration_workers: Option<bool>,
 }
 
 impl Default for CleanupConfig {
@@ -734,12 +751,42 @@ impl Default for CleanupConfig {
             enabled: false,
             idle_days: 30,
             delete_ignored: true,
+            merged: false,
+            unchanged: false,
+            unchanged_days: 1,
+            bot_workspaces: false,
+            orchestration_workers: false,
             repositories: BTreeMap::new(),
         }
     }
 }
 
 impl CleanupConfig {
+    /// Every rule that applies to the workspaces of a repository.
+    #[must_use]
+    pub fn rules(&self, repository: &Path) -> Rules {
+        let own = self
+            .repositories
+            .get(repository)
+            .copied()
+            .unwrap_or_default();
+        let unchanged_days = own.unchanged_days.unwrap_or(self.unchanged_days);
+        let (inactive, idle_days) = self.of(repository);
+        Rules {
+            bot_workspaces: own.bot_workspaces.unwrap_or(self.bot_workspaces),
+            merged: own.merged.unwrap_or(self.merged),
+            orchestration_workers: own
+                .orchestration_workers
+                .unwrap_or(self.orchestration_workers),
+            unchanged: own
+                .unchanged
+                .unwrap_or(self.unchanged)
+                .then_some(unchanged_days),
+            inactive: inactive.then_some(idle_days),
+            delete_ignored: self.deletes_ignored(repository),
+        }
+    }
+
     /// Whether the rules of a repository are on, and after how many idle days they match.
     #[must_use]
     pub fn of(&self, repository: &Path) -> (bool, u32) {
@@ -966,6 +1013,16 @@ impl Config {
     ///
     /// As [`Self::load`].
     pub fn load_from(user: Option<&Path>, managed: &Path) -> Result<Self, String> {
+        Self::load_with(user, None, managed)
+    }
+
+    /// [`Self::load_from`], with `text` for what the file of the user would hold: to judge a change before it is
+    /// written.
+    pub(crate) fn load_with(
+        user: Option<&Path>,
+        text: Option<&str>,
+        managed: &Path,
+    ) -> Result<Self, String> {
         let read = |path: &Path| match std::fs::read_to_string(path) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -976,6 +1033,9 @@ impl Config {
             let Some(path) = user else {
                 return Ok(None);
             };
+            if let Some(text) = text {
+                return Ok(Some((path, text.to_owned())));
+            }
             Ok(read(path)?.map(|text| (path, text)))
         };
         let Some(set) = read(managed)? else {
@@ -1044,9 +1104,15 @@ impl Config {
             ));
         }
         let repositories = config.cleanup.repositories.values();
-        if config.cleanup.idle_days == 0 || repositories.filter_map(|r| r.idle_days).any(|d| d == 0)
+        let cleanup = &config.cleanup;
+        let waits = |days: u32| (1..=MAX_DAYS).contains(&days);
+        let own = repositories.flat_map(|r| [r.idle_days, r.unchanged_days]);
+        if ![cleanup.idle_days, cleanup.unchanged_days]
+            .into_iter()
+            .chain(own.flatten())
+            .all(waits)
         {
-            return Err(tr("cleanup.idle_days must be at least 1").to_owned());
+            return Err(tr("The days of a cleanup rule are from 1 to 3650").to_owned());
         }
         config
             .agents

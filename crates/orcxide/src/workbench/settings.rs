@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use toml_edit::{DocumentMut, Item, Table, value};
 
+mod cleanup;
 mod colors;
 mod general;
 mod import;
@@ -26,6 +27,8 @@ use crate::config::{
     ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
+#[cfg(test)]
+pub(super) use cleanup::Policy as CleanupPolicy;
 
 /// What the page of the settings adds to its key context.
 pub(super) const CONTEXT: &str = "SettingsPage";
@@ -59,6 +62,10 @@ enum Control {
     Agent,
     /// The buttons of the zoom of the window.
     Zoom,
+    /// A switch that is on when its key is off.
+    Inverse(fn(&Config) -> bool),
+    /// The state of the automatic cleanup, and the button that runs it.
+    Cleanup,
 }
 
 struct Setting {
@@ -91,12 +98,14 @@ pub(super) enum Section {
     Browser,
     Integrations,
     Tasks,
+    /// "Workspace Cleanup".
+    Cleanup,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
@@ -114,6 +123,7 @@ impl Section {
         Self::Browser,
         Self::Integrations,
         Self::Tasks,
+        Self::Cleanup,
         Self::Values,
     ];
 
@@ -136,6 +146,7 @@ impl Section {
             Self::Browser => "Browser",
             Self::Integrations => "Integrations",
             Self::Tasks => "Tasks",
+            Self::Cleanup => "Workspace Cleanup",
             Self::Values => "All values",
         }
     }
@@ -174,6 +185,7 @@ impl Section {
             Self::Browser => IconName::Globe,
             Self::Integrations => IconName::Link,
             Self::Tasks => IconName::ListChecks,
+            Self::Cleanup => IconName::BrushCleaning,
             Self::Values => IconName::List,
         }
     }
@@ -938,6 +950,69 @@ const SETTINGS: &[Setting] = &[
             c.editor.markdown_default_view.name()
         }),
     },
+    Setting {
+        key: "cleanup.status",
+        section: Section::Cleanup,
+        title: "Automatic cleanup",
+        said: "Check cleanup status, see the next run or run the rules now.",
+        control: Control::Cleanup,
+    },
+    Setting {
+        key: "cleanup.bot_workspaces",
+        section: Section::Cleanup,
+        title: "Delete finished bot workspaces",
+        said: "Delete once the worker a bot started is released. Keep workspaces with uncommitted changes and unmerged commits.",
+        control: Control::Switch(|c| c.cleanup.bot_workspaces),
+    },
+    Setting {
+        key: "cleanup.merged",
+        section: Section::Cleanup,
+        title: "Delete merged workspaces",
+        said: "All changes reached the base branch via squash or rebase.",
+        control: Control::Switch(|c| c.cleanup.merged),
+    },
+    Setting {
+        key: "cleanup.unchanged",
+        section: Section::Cleanup,
+        title: "Delete unchanged workspaces",
+        said: "No edits or commits ahead of the base branch. Includes fast-forwards without a PR.",
+        control: Control::Switch(|c| c.cleanup.unchanged),
+    },
+    Setting {
+        key: "cleanup.unchanged_days",
+        section: Section::Cleanup,
+        title: "Unchanged for",
+        said: "Days since the workspace was last active.",
+        control: Control::Number(terminal::Number::UNCHANGED_DAYS),
+    },
+    Setting {
+        key: "cleanup.enabled",
+        section: Section::Cleanup,
+        title: "Delete inactive workspaces",
+        said: "No activity for a number of days.",
+        control: Control::Switch(|c| c.cleanup.enabled),
+    },
+    Setting {
+        key: "cleanup.idle_days",
+        section: Section::Cleanup,
+        title: "Inactive for",
+        said: "Days since the workspace was last active.",
+        control: Control::Number(terminal::Number::IDLE_DAYS),
+    },
+    Setting {
+        key: "cleanup.orchestration_workers",
+        section: Section::Cleanup,
+        title: "Delete released worker workspaces",
+        said: "Delete once the orchestration coordinator releases the worker.",
+        control: Control::Switch(|c| c.cleanup.orchestration_workers),
+    },
+    Setting {
+        key: "cleanup.delete_ignored",
+        section: Section::Cleanup,
+        title: "Keep workspaces with ignored files",
+        said: "Doesn’t protect finished bot workspaces. Deleted .env and local config files can’t be recovered.",
+        control: Control::Inverse(|c| !c.cleanup.delete_ignored),
+    },
 ];
 
 impl Setting {
@@ -949,6 +1024,8 @@ impl Setting {
         };
         match self.control {
             Control::Switch(on) => Some((!on(config)).into()),
+            // The key is the other way around.
+            Control::Inverse(on) => Some(on(config).into()),
             Control::Choice(values, chosen) => Some(after(values, chosen(config))),
             Control::Named(values, chosen) => {
                 let values: Vec<&str> = values.iter().map(|&(value, _)| value).collect();
@@ -962,7 +1039,8 @@ impl Setting {
             | Control::Volume
             | Control::Test
             | Control::Agent
-            | Control::Zoom => None,
+            | Control::Zoom
+            | Control::Cleanup => None,
         }
     }
 
@@ -970,7 +1048,12 @@ impl Setting {
     const fn pressed_by_its_row(&self) -> bool {
         !matches!(
             self.control,
-            Control::Sound | Control::Volume | Control::Test | Control::Agent | Control::Zoom
+            Control::Sound
+                | Control::Volume
+                | Control::Test
+                | Control::Agent
+                | Control::Zoom
+                | Control::Cleanup
         )
     }
 
@@ -1129,9 +1212,19 @@ pub(super) fn save_document(file: &Path, document: &DocumentMut) -> Result<(), S
 /// read afterwards is not written.
 fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
     let mut document = read_document(file)?;
-    let mut tables: Vec<&str> = key.split('.').collect();
+    place(&mut document, &key.split('.').collect::<Vec<_>>(), new)?;
+    save_document(file, &document)
+}
+
+/// [`write`], in a document that was read, of the key with these parts.
+fn place(
+    document: &mut DocumentMut,
+    parts: &[&str],
+    new: Option<toml_edit::Value>,
+) -> Result<(), String> {
+    let mut tables = parts.to_vec();
     // A key has at least one part.
-    let key = tables.pop().unwrap_or(key);
+    let key = tables.pop().unwrap_or_default();
     let mut table = document.as_table_mut() as &mut dyn toml_edit::TableLike;
     for name in tables {
         table = table
@@ -1154,7 +1247,7 @@ fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), St
             table.insert(key, value(new));
         }
     }
-    save_document(file, &document)
+    Ok(())
 }
 
 /// Give the window the colors of the choice.
@@ -1387,8 +1480,23 @@ impl Workbench {
         if managed(&files.managed, key) {
             return;
         }
+        // What can remove workspaces is asked about first.
+        if key.starts_with("cleanup.") {
+            self.change_cleanup_key(key, new, window, cx);
+            return;
+        }
         let changed = write(&files.user, key, new)
             .and_then(|()| Config::load_from(Some(&files.user), &files.managed));
+        self.follow_settings(changed, window, cx);
+    }
+
+    /// Make the window follow the settings as they were read after a change.
+    fn follow_settings(
+        &mut self,
+        changed: Result<Config, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match changed {
             Ok(config) => {
                 self.set_terminal(config.font.clone(), config.terminal.clone(), cx);
@@ -1415,6 +1523,7 @@ impl Workbench {
                 self.set_updates(config.updates, cx);
                 self.agents.follow(&config.agents);
                 self.set_voice(config.voice.clone());
+                self.follow_cleanup(config.cleanup.clone());
                 self.set_artifact_service(config.artifacts.url.clone());
                 self.read_bots();
                 if self.agents.status_hooks != config.agents.status_hooks {
@@ -1556,7 +1665,8 @@ impl Workbench {
     ) -> Stateful<Div> {
         let key = setting.key;
         let control = match setting.control {
-            Control::Switch(on) => switch(on(config), cx),
+            Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
+            Control::Cleanup => self.cleanup_status(cx),
             Control::Choice(values, chosen) => {
                 let values: Vec<_> = values.iter().map(|&value| (value, value)).collect();
                 segments(key, &values, chosen(config), fixed, cx)
@@ -1668,6 +1778,7 @@ impl Workbench {
                 .collect(),
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),
+            Section::Cleanup => self.cleanup_activity(cx),
             Section::Terminal => [Source::Ghostty, Source::Kitty]
                 .map(|source| Self::import_row(source, cx).into_any_element())
                 .into(),

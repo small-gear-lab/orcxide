@@ -9,7 +9,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Changes, Loss, Removal, State, base_ref, loss, state};
+use orcxide_core::{Changes, Loss, Removal, State, base_ref, landed, loss, state};
+use serde::{Deserialize, Serialize};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
@@ -17,19 +18,23 @@ use super::details::name_of;
 use super::dialog::button;
 use super::removal::found_lines;
 use super::space::Space;
+use crate::automations::Store;
 use crate::backend::Change;
-use crate::cleanup_rules::{Facts, kept_because};
+use crate::cleanup_rules::{Facts, Kept, Made, Reason, Rules, evaluate};
 use crate::config::CleanupConfig;
 
-struct Candidate {
-    repository: PathBuf,
-    path: PathBuf,
+pub(super) struct Candidate {
+    pub(super) repository: PathBuf,
+    pub(super) path: PathBuf,
     title: String,
     /// Absent when git could not say.
     state: Option<State>,
     /// What removing it would throw away; absent when git could not say.
     loss: Option<Loss>,
     pinned: bool,
+    /// Its commits are all in the base already.
+    landed: bool,
+    made: Option<Made>,
 }
 
 /// How often the rules run.
@@ -38,6 +43,58 @@ const EVERY: Duration = Duration::from_secs(3600);
 const FIRST: Duration = Duration::from_secs(60);
 /// How many past removals the list shows.
 const SHOWN: usize = 10;
+
+/// What one run of the rules did.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Record {
+    /// Seconds since 1970.
+    pub(super) at: u64,
+    pub(super) removed: Vec<String>,
+    /// The workspaces a rule looked at and left, each with why.
+    pub(super) kept: Vec<(String, String)>,
+    pub(super) failed: Vec<String>,
+}
+
+/// The runs of the rules.
+#[derive(Default)]
+pub(super) struct Rounds {
+    /// When the next one by itself is due.
+    pub(super) next: Option<SystemTime>,
+    pub(super) last: Option<Record>,
+    pub(super) running: bool,
+}
+
+/// The file of the last run, beside the log of the removals.
+const LAST_RUN: &str = "cleanup-run.json";
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// Why it stays, as the page words it.
+fn why(kept: Kept) -> String {
+    let said = match kept {
+        Kept::RulesOff => "No rule on",
+        Kept::Pinned => "Pinned",
+        Kept::NoRuleMatched => "No rule matched",
+        Kept::Waiting(elapsed, days) => {
+            return trf(
+                "Waiting {} of {} days",
+                &[&elapsed.to_string(), &days.to_string()],
+            );
+        }
+        Kept::RecentlyActive => "Used in the last hour",
+        Kept::InUse => "In use",
+        Kept::Unknown => "Couldn't read Git status",
+        Kept::Changes => "Uncommitted changes",
+        Kept::Unmerged => "Commits not merged",
+        Kept::Ignored => "Ignored files",
+    };
+    tr(said).to_owned()
+}
 
 /// The repository, path and name of a workspace chosen for removal.
 type Chosen = (PathBuf, PathBuf, String);
@@ -109,9 +166,20 @@ impl Workbench {
     ) {
         self.rules = rules;
         self.cleanup_log = log;
+        self.rounds.last = self
+            .last_run_file()
+            .and_then(|file| fs::read(file).ok())
+            .and_then(|text| serde_json::from_slice(&text).ok());
         cx.spawn_in(window, async move |this, cx| {
             let mut wait = FIRST;
             loop {
+                let due = SystemTime::now() + wait;
+                if this
+                    .update(cx, |this, _| this.rounds.next = Some(due))
+                    .is_err()
+                {
+                    break;
+                }
                 cx.background_executor().timer(wait).await;
                 wait = EVERY;
                 let run = this.update_in(cx, |this, window, cx| this.run_rules(window, cx));
@@ -121,6 +189,42 @@ impl Workbench {
             }
         })
         .detach();
+    }
+
+    /// Follow rules that were changed in the window.
+    pub(super) fn follow_cleanup(&mut self, rules: CleanupConfig) {
+        self.rules = rules;
+    }
+
+    pub(super) const fn cleanup_rules(&self) -> &CleanupConfig {
+        &self.rules
+    }
+
+    fn last_run_file(&self) -> Option<PathBuf> {
+        Some(self.cleanup_log.as_ref()?.with_file_name(LAST_RUN))
+    }
+
+    /// Keep what a run did, to be shown until the next.
+    fn finish_run(&mut self, mut record: Record) {
+        record.at = now();
+        if let Some(file) = self.last_run_file() {
+            let written = serde_json::to_vec(&record)
+                .map_err(std::io::Error::other)
+                .and_then(|text| fs::write(&file, text));
+            if let Err(error) = written {
+                eprintln!("orcxide: {}: {error}", file.display());
+            }
+        }
+        self.rounds.last = Some(record);
+        self.rounds.running = false;
+    }
+
+    /// The worktrees that were made for workers, which are released since.
+    fn made_for_workers(&self) -> Vec<(PathBuf, Made)> {
+        let directory = self.cleanup_log.as_ref().and_then(|log| log.parent());
+        directory.map_or_else(Vec::new, |directory| {
+            crate::cli::made_worktrees(&Store::new(directory.to_path_buf()))
+        })
     }
 
     /// Show the list, or leave it.
@@ -152,12 +256,13 @@ impl Workbench {
     }
 
     /// Ask git about every worktree that could go, and then do `then` with them.
-    fn read_candidates(
+    pub(super) fn read_candidates(
         &self,
         window: &Window,
         cx: &Context<Self>,
         then: impl FnOnce(&mut Self, Vec<Candidate>, &mut Window, &mut Context<Self>) + 'static,
     ) {
+        let made = self.made_for_workers();
         // The primary checkout and folders stay.
         let listed: Vec<Candidate> = self
             .sidebar
@@ -178,6 +283,11 @@ impl Workbench {
                         .details
                         .get(&worktree.path)
                         .is_some_and(|d| d.pinned),
+                    landed: false,
+                    made: made
+                        .iter()
+                        .find(|(path, _)| *path == worktree.path)
+                        .map(|&(_, made)| made),
                 })
             })
             .collect();
@@ -185,9 +295,13 @@ impl Workbench {
             listed
                 .into_iter()
                 .map(|candidate| {
-                    let found = base_ref(&candidate.repository)
-                        .and_then(|base| state(&candidate.path, &base))
-                        .ok();
+                    let base = base_ref(&candidate.repository).ok();
+                    let found = base
+                        .as_ref()
+                        .and_then(|base| state(&candidate.path, base).ok());
+                    // Asked only of a branch with commits, which the others have none of.
+                    let landed = found.is_some_and(|s| s.ahead > 0)
+                        && base.is_some_and(|base| landed(&candidate.path, &base));
                     let loss = loss(&candidate.path).ok();
                     // `loss` also sees untracked files that the settings of git hide from `state`.
                     let hidden = loss.as_ref().is_some_and(holds_changes);
@@ -197,6 +311,7 @@ impl Workbench {
                             ..state
                         }),
                         loss,
+                        landed,
                         ..candidate
                     }
                 })
@@ -226,42 +341,77 @@ impl Workbench {
                 .any(|file| file.starts_with(path))
     }
 
-    /// Whether the rules would remove it: nothing is in it that would be lost, nobody is using it, and it was left
-    /// alone long enough. Ignored files count as lost unless the settings say otherwise. With `only_enabled`, also
-    /// whether the rules are on.
-    fn matches(&self, candidate: &Candidate, only_enabled: bool, cx: &App) -> bool {
-        let (enabled, days) = self.rules.of(&candidate.repository);
-        let ignored = self.rules.deletes_ignored(&candidate.repository);
-        (enabled || !only_enabled)
-            && kept_because(&Facts {
-                pinned: candidate.pinned,
-                in_use: self.in_use(&candidate.path, cx),
-                state: candidate.state,
-                loss: candidate.loss.as_ref(),
-                idle_days: days,
-                delete_ignored: ignored,
-            })
-            .is_none()
+    /// The rule of `rules` that would remove it now, or why it stays.
+    pub(super) fn judge(
+        &self,
+        candidate: &Candidate,
+        rules: Rules,
+        cx: &App,
+    ) -> Result<Reason, Kept> {
+        let facts = Facts {
+            pinned: candidate.pinned,
+            in_use: self.in_use(&candidate.path, cx),
+            state: candidate.state,
+            loss: candidate.loss.as_ref(),
+            landed: candidate.landed,
+            made: candidate.made,
+        };
+        evaluate(rules, &facts)
+    }
+
+    /// What the rules that are on say of `candidates`: those to remove, and a record with those they leave.
+    pub(super) fn sorted_out(
+        &self,
+        candidates: Vec<Candidate>,
+        cx: &App,
+    ) -> (Vec<Candidate>, Record) {
+        let mut record = Record::default();
+        let mut matching = Vec::new();
+        for candidate in candidates {
+            let rules = self.rules.rules(&candidate.repository);
+            match self.judge(&candidate, rules, cx) {
+                Ok(_) => matching.push(candidate),
+                Err(Kept::RulesOff | Kept::NoRuleMatched) => {}
+                Err(kept) => record.kept.push((candidate.title, why(kept))),
+            }
+        }
+        (matching, record)
+    }
+
+    /// Whether any project has a rule on.
+    pub(super) fn any_rule(&self) -> bool {
+        self.sidebar
+            .projects
+            .iter()
+            .any(|p| self.rules.rules(&p.repository.path).any())
     }
 
     /// Remove what the rules that are on match.
-    pub(super) fn run_rules(&self, window: &Window, cx: &Context<Self>) {
-        let any = self
-            .sidebar
-            .projects
-            .iter()
-            .any(|p| self.rules.of(&p.repository.path).0);
-        if !any {
+    pub(super) fn run_rules(&mut self, window: &Window, cx: &Context<Self>) {
+        if self.rounds.running || !self.any_rule() {
             return;
         }
+        self.rounds.running = true;
         self.read_candidates(window, cx, |this, candidates, window, cx| {
-            let queue = candidates
-                .iter()
-                .filter(|candidate| this.matches(candidate, true, cx))
-                .map(|c| (c.repository.clone(), c.path.clone()))
-                .collect();
-            this.remove_queued(queue, true, Vec::new(), window, cx);
+            let (matching, record) = this.sorted_out(candidates, cx);
+            this.remove_by_rules(&matching, record, window, cx);
         });
+    }
+
+    /// Remove `matching` as a run of the rules, which is written down.
+    pub(super) fn remove_by_rules(
+        &mut self,
+        matching: &[Candidate],
+        record: Record,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.rounds.running = true;
+        let queue = matching
+            .iter()
+            .map(|c| (c.repository.clone(), c.path.clone()))
+            .collect();
+        self.remove_queued(queue, Some(record), Vec::new(), window, cx);
     }
 
     /// Choose what the rules match, on or off: to see it before anything goes.
@@ -269,10 +419,18 @@ impl Workbench {
         let Some(cleanup) = &self.cleanup else {
             return;
         };
+        // With no rule on, the one of the inactive workspaces shows what there is to clear out.
+        let asked = |candidate: &&Candidate| {
+            let mut rules = self.rules.rules(&candidate.repository);
+            if !rules.any() {
+                rules.inactive = Some(self.rules.of(&candidate.repository).1);
+            }
+            self.judge(candidate, rules, cx).is_ok()
+        };
         let matching = cleanup
             .candidates
             .iter()
-            .filter(|candidate| self.matches(candidate, false, cx))
+            .filter(asked)
             .map(|c| c.path.clone())
             .collect();
         if let Some(cleanup) = &mut self.cleanup {
@@ -285,9 +443,7 @@ impl Workbench {
         let Some(file) = &self.cleanup_log else {
             return;
         };
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
+        let now = now();
         let written = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -401,28 +557,37 @@ impl Workbench {
         };
         let queue = std::mem::take(&mut cleanup.asked);
         cleanup.chosen.clear();
-        self.remove_queued(queue, false, Vec::new(), window, cx);
+        self.remove_queued(queue, None, Vec::new(), window, cx);
     }
 
     /// Remove the queued ones from the last on, and then say all that failed: each change forgets the problem of
-    /// the one before.
+    /// the one before. With a `record`, the rules remove them.
     fn remove_queued(
         &mut self,
         mut queue: Vec<(PathBuf, PathBuf)>,
-        by_rules: bool,
+        mut record: Option<Record>,
         mut failures: Vec<String>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
         let Some((repository, path)) = queue.pop() else {
+            if let Some(mut record) = record {
+                record.failed.clone_from(&failures);
+                self.finish_run(record);
+            }
             if !failures.is_empty() {
                 self.sidebar.report(failures.join("\n"));
             }
+            cx.notify();
             return;
         };
         // The ones before may have taken long, and someone may have started to use it since.
-        if by_rules && self.in_use(&path, cx) {
-            self.remove_queued(queue, by_rules, failures, window, cx);
+        if let Some(run) = &mut record
+            && self.in_use(&path, cx)
+        {
+            run.kept
+                .push((path.display().to_string(), why(Kept::InUse)));
+            self.remove_queued(queue, record, failures, window, cx);
             return;
         }
         let how = Removal {
@@ -439,8 +604,9 @@ impl Workbench {
         self.change(change, window, cx, move |this, result, window, cx| {
             match result {
                 Ok(_) => {
-                    if by_rules {
+                    if let Some(run) = &mut record {
                         this.write_log(&path);
+                        run.removed.push(path.display().to_string());
                     }
                     if let Some(cleanup) = &mut this.cleanup {
                         cleanup.candidates.retain(|c| c.path != path);
@@ -452,8 +618,20 @@ impl Workbench {
                 }
                 Err(problem) => failures.push(format!("{}: {problem}", path.display())),
             }
-            this.remove_queued(queue, by_rules, failures, window, cx);
+            this.remove_queued(queue, record, failures, window, cx);
         });
+    }
+
+    /// For each of them, what a removal would take with it.
+    pub(super) fn lines_of(&self, candidates: &[Candidate], cx: &App) -> Vec<Line> {
+        let mut lines = Vec::new();
+        for candidate in candidates {
+            lines.push(Line::Heading(candidate.title.clone()));
+            lines.push(Line::Text(candidate.path.display().to_string()));
+            lines.extend(found_lines(candidate.loss.as_ref()));
+            lines.extend(self.going_with(&candidate.path, cx));
+        }
+        lines
     }
 
     fn cleanup_rows(&self, cleanup: &Cleanup, cx: &Context<Self>) -> Vec<AnyElement> {

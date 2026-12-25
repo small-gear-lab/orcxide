@@ -46,6 +46,16 @@ impl Number {
         range: (1.0, 100.0),
         suffix: "levels",
     };
+    pub(super) const IDLE_DAYS: Self = Self {
+        get: |c| f64::from(c.cleanup.idle_days),
+        range: (1.0, 3650.0),
+        suffix: "days",
+    };
+    pub(super) const UNCHANGED_DAYS: Self = Self {
+        get: |c| f64::from(c.cleanup.unchanged_days),
+        range: (1.0, 3650.0),
+        suffix: "days",
+    };
     pub(super) const OPACITY: Self = Self {
         get: |c| f64::from(c.terminal.cursor_opacity),
         range: (0.0, 1.0),

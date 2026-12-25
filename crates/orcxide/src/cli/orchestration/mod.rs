@@ -4,11 +4,14 @@
 //! `src/cli/specs/orchestration-send-spec.ts` and `src/cli/specs/orchestration-gate-specs.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, text_or_file};
 use crate::automations::Store;
+use crate::cleanup_rules::Made;
 use world::World;
 
 mod approvals;
@@ -92,6 +95,33 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
             (title, status, terminal.and_then(|n| n.parse().ok()))
         })
         .collect()
+}
+
+/// The worktrees that were made for workers that are all released since, and whether a bot started one of them.
+pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let workers = || {
+        state
+            .dispatches
+            .iter()
+            .filter_map(|d| Some((d, d.worker.as_ref()?)))
+    };
+    let mut made: BTreeMap<PathBuf, Made> = BTreeMap::new();
+    for (dispatch, worker) in workers().filter(|(_, w)| w.made_worktree) {
+        let by = made
+            .entry(PathBuf::from(&worker.directory))
+            .or_insert(Made::Coordinator);
+        if dispatch.bot.is_some() {
+            *by = Made::Bot;
+        }
+    }
+    // One that still works there holds it, whoever had it made.
+    for (_, worker) in workers().filter(|(_, w)| !w.released) {
+        made.remove(Path::new(&worker.directory));
+    }
+    made.into_iter().collect()
 }
 
 /// A worker that a terminal of this daemon started.

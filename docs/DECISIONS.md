@@ -2182,8 +2182,8 @@ terminals.
 
 - `automation edit` changes only what is named. Writing over a value, and marking a run failed with `cancel-run`, need
   `--force`; switching an automation on or off does not.
-- `workspace cleanup` has Orca's commands over the one rule orcxide has, `inactive`. Turning it on and `run` need
-  `--force`, which Orca does not ask.
+- `workspace cleanup` has Orca's commands over the rules of orcxide, which are judged as the window does. Turning one
+  on and `run` need `--force`, which Orca does not ask.
 - `run` judges as the window does, and takes a worktree for used when the saved layout, a terminal of the daemon, a
   running process, review notes or a draft is in it.
 - Not built: `automations watch-pr`, which needs a bot to be woken by the events of one pull request.
@@ -2535,3 +2535,22 @@ fork, the command for a GitHub issue, the default Jira project, the trust of age
 - `worktree ps` has no `--since` and `--agent-wait`: no time of last activity is kept.
 - Still not built: `project`, `repo set` and `hide`, the advanced browser commands, the rest of the Linear and Jira
   flags and the accessibility commands of computer use.
+
+## Automatic cleanup rules (#567)
+
+- As in Orca each kind of workspace has its own rule: finished bot workspaces, merged, unchanged (1 day), inactive
+  (30 days) and released workers. All are off until turned on; Orca turns the one of bots on. `cleanup.enabled` and
+  `cleanup.idle_days` stay the inactive rule.
+- "Merged" is a branch with commits whose merge into the base would change nothing (`git merge-tree`), as after a squash
+  or a rebase. A branch merged with a merge commit counts as unchanged. The state of a pull request is not asked.
+- A worktree is a worker's when `worker-start` made it (`new-child`, `new-top-level`) and every worker that was started in
+  it is released. It is a bot's when a bot started one of them. `orchestration reset` forgets this.
+- What keeps a workspace is Orca's list. Unmerged commits keep it except under the merged rule, and there the branch
+  stays, as git does not take it for merged. The rules of merged and of workers leave what was touched in the last hour.
+- A change that can remove more (a rule turned on, fewer days, protection off) is asked about with what would go and what
+  each would lose, and removes those when agreed to. "Run rules now" asks in the same way.
+- The page shows the next run, the removals of the last one and what a rule looked at and left. The log of removals
+  keeps its format.
+- A project follows the rules of all, has none, or has its own (`cleanup.repositories`).
+- Not built: the rule of finished automation workspaces (an automation here runs in a directory and makes no workspace of
+  its own), archiving, Orca's "pin and keep" in the question, its setup dialog and its preview under each rule.

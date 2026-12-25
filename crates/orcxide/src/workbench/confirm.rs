@@ -127,6 +127,13 @@ impl Confirmation {
         }
     }
 
+    /// Say what would be lost, now that it is known, and offer the answers.
+    pub(super) fn answerable(&mut self, lines: Vec<Line>, choices: Vec<Choice>) {
+        self.lines = lines;
+        self.choices = choices;
+        self.waiting = false;
+    }
+
     /// Give the keys back to what had them when it is cancelled.
     pub(super) fn back_to(mut self, focus: FocusHandle) -> Self {
         self.back = Some(focus);

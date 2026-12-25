@@ -95,11 +95,14 @@ pub struct Dispatch {
 /// The agent that `worker-start` gave a Dispatch.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Worker {
     /// `starting`, `ready`, `succeeded`, `failed`, `stopped` or `abandoned`.
     pub state: String,
     pub agent: String,
     pub directory: String,
+    /// The worktree it works in was made for it.
+    pub made_worktree: bool,
     /// Its terminal was opened for it, and is closed with it.
     pub own_terminal: bool,
     pub keep_open: bool,

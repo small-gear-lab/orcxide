@@ -174,7 +174,7 @@ pub use source::{
 };
 pub use sparse::{PresetProblem, SparsePreset, sparse_directories};
 pub use ssh::ssh_hosts;
-pub use state::{State, state};
+pub use state::{State, landed, state};
 pub use symbols::{Symbol, symbols};
 pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_merging,

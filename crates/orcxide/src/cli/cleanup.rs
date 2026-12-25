@@ -8,19 +8,30 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use orcxide_core::{Changes, Places, Removal, ReviewNotes, base_ref, loss, running, state};
+use orcxide_core::{
+    Changes, Places, Removal, ReviewNotes, State, base_ref, landed, loss, running, state,
+};
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::{Value, json};
 use toml_edit::{DocumentMut, Item, Table, value};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use super::repositories;
+use crate::automations::Store;
 use crate::backend::{Change, Client, Repositories};
-use crate::cleanup_rules::{Facts, Kept, kept_because};
+use crate::cleanup_rules::{Facts, Kept, Reason, evaluate};
 use crate::config::{CleanupConfig, Config};
 use crate::saved::Saved;
 
 const UNCHANGED: &str = "Rules are changed in the settings or with `workspace cleanup rules set`; this command never changes them.";
+/// The rules that `rules set` takes, each with its key in the configuration.
+const RULES: [(&str, &str); 5] = [
+    ("inactive", "enabled"),
+    ("merged", "merged"),
+    ("unchanged", "unchanged"),
+    ("bot-workspaces", "bot_workspaces"),
+    ("orchestration-workers", "orchestration_workers"),
+];
 const ASKED: &str = "Agents: run this only when the user explicitly asks for it.";
 
 pub const SPECS: &[Spec] = &[
@@ -34,14 +45,14 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "workspace cleanup rules set",
-        summary: "Turn the automatic cleanup rule on or off",
-        usage: "workspace cleanup rules set --rule inactive --on|--off [--force] [--json]",
+        summary: "Turn an automatic cleanup rule on or off",
+        usage: "workspace cleanup rules set --rule RULE --on|--off [--force] [--json]",
         flags: "rule on off force",
         switches: "on off force",
         notes: &[
             ASKED,
-            "orcxide has one rule, inactive: a worktree left alone with nothing in it that would be lost.",
-            "Turning it on lets an open window remove worktrees by itself, so it is refused without --force.",
+            "The rules are inactive, merged, unchanged, bot-workspaces and orchestration-workers.",
+            "Turning one on lets an open window remove worktrees by itself, so it is refused without --force.",
         ],
         run: set,
         ..SPEC
@@ -148,32 +159,50 @@ impl World {
             .flat_map(|p| p.worktrees.iter().map(|w| w.path.clone()))
             .collect();
         let used = self.used(&worktrees)?;
+        let beside = self.places.registry.parent().map(Path::to_path_buf);
+        let made = beside.map_or_else(Vec::new, |directory| {
+            crate::cli::made_worktrees(&Store::new(directory))
+        });
         Ok(projects
             .iter()
             .flat_map(|project| {
                 let repository = &project.repository.path;
+                let (used, made) = (&used, &made);
                 // The primary checkout and folders stay.
-                project.worktrees.iter().skip(1).map(|worktree| {
-                    let (enabled, idle_days) = self.rules.of(repository);
-                    let found = base_ref(repository)
-                        .and_then(|base| state(&worktree.path, &base))
-                        .ok();
+                project.worktrees.iter().skip(1).map(move |worktree| {
+                    let rules = self.rules.rules(repository);
+                    let base = base_ref(repository).ok();
+                    let found = base
+                        .as_ref()
+                        .and_then(|base| state(&worktree.path, base).ok());
+                    // Asked only of a branch with commits, which the others have none of.
+                    let in_base = found.is_some_and(|s| s.ahead > 0)
+                        && base.is_some_and(|base| landed(&worktree.path, &base));
                     let held = loss(&worktree.path).ok();
+                    // `loss` also sees untracked files that the settings of git hide from `state`.
+                    let hidden = held
+                        .as_ref()
+                        .is_some_and(|l| !l.changed.is_empty() || !l.untracked.is_empty());
                     let pinned = project.details.get(&worktree.path);
                     let facts = Facts {
                         pinned: pinned.is_some_and(|d| d.pinned),
                         in_use: used.iter().any(|path| path.starts_with(&worktree.path)),
-                        state: found,
+                        state: found.map(|found| State {
+                            changed: found.changed || hidden,
+                            ..found
+                        }),
                         loss: held.as_ref(),
-                        idle_days,
-                        delete_ignored: self.rules.deletes_ignored(repository),
+                        landed: in_base,
+                        made: made
+                            .iter()
+                            .find(|(path, _)| *path == worktree.path)
+                            .map(|&(_, made)| made),
                     };
                     Found {
                         repository: repository.clone(),
                         path: worktree.path.clone(),
                         branch: worktree.branch.clone(),
-                        enabled,
-                        kept: kept_because(&facts),
+                        judged: evaluate(rules, &facts),
                         ignored: held.map_or_default(|loss| loss.ignored.len()),
                     }
                 })
@@ -186,28 +215,32 @@ struct Found {
     repository: PathBuf,
     path: PathBuf,
     branch: Option<String>,
-    /// Whether the rules of its repository are on.
-    enabled: bool,
-    kept: Option<Kept>,
+    /// The rule that removes it, or why it stays.
+    judged: Result<Reason, Kept>,
     ignored: usize,
 }
 
 impl Found {
     const fn goes(&self) -> bool {
-        self.enabled && self.kept.is_none()
+        self.judged.is_ok()
     }
 
     const fn why(&self) -> &'static str {
-        match self.kept {
-            Some(Kept::Pinned) => "pinned",
-            Some(Kept::InUse) => "in use",
-            Some(Kept::Unknown) => "git cannot say what it holds",
-            Some(Kept::Changes) => "uncommitted changes",
-            Some(Kept::Unmerged) => "commits not merged",
-            Some(Kept::Recent) => "used too recently",
-            Some(Kept::Ignored) => "ignored files",
-            None if self.enabled => "matches",
-            None => "rule off",
+        match self.judged {
+            Ok(Reason::BotWorkspace) => "a finished workspace of a bot",
+            Ok(Reason::Merged) => "merged into the base",
+            Ok(Reason::OrchestrationWorker) => "a finished workspace of a worker",
+            Ok(Reason::Unchanged) => "unchanged",
+            Ok(Reason::Inactive) => "inactive",
+            Err(Kept::RulesOff) => "rule off",
+            Err(Kept::Pinned) => "pinned",
+            Err(Kept::NoRuleMatched) => "no rule matches",
+            Err(Kept::Waiting(..) | Kept::RecentlyActive) => "used too recently",
+            Err(Kept::InUse) => "in use",
+            Err(Kept::Unknown) => "git cannot say what it holds",
+            Err(Kept::Changes) => "uncommitted changes",
+            Err(Kept::Unmerged) => "commits not merged",
+            Err(Kept::Ignored) => "ignored files",
         }
     }
 
@@ -254,11 +287,37 @@ fn said(rules: &CleanupConfig) -> Reply {
             "keep a worktree"
         },
     );
+    text.extend([
+        "\nmerged: ",
+        on(rules.merged),
+        "\nunchanged: ",
+        on(rules.unchanged),
+        ", after ",
+        &rules.unchanged_days.to_string(),
+        " days\nbot-workspaces: ",
+        on(rules.bot_workspaces),
+        "\norchestration-workers: ",
+        on(rules.orchestration_workers),
+    ]);
     for repository in rules.repositories.keys() {
-        let (enabled, days) = rules.of(repository);
+        let own = rules.rules(repository);
         text.push_str("\n  ");
         text.push_str(&repository.display().to_string());
-        text.extend([": ", on(enabled), ", ", &days.to_string(), " days"]);
+        let set = [
+            own.inactive.is_some(),
+            own.merged,
+            own.unchanged.is_some(),
+            own.bot_workspaces,
+            own.orchestration_workers,
+        ];
+        let names = RULES.iter().zip(set).filter(|(_, set)| *set);
+        let names: Vec<&str> = names.map(|((name, _), _)| *name).collect();
+        let names = if names.is_empty() {
+            "off".to_owned()
+        } else {
+            names.join(", ")
+        };
+        text.extend([": ", &names]);
     }
     Reply {
         result: json!({"rules": rules}),
@@ -272,9 +331,12 @@ fn set(call: &Call) -> Result<Reply, Failure> {
 }
 
 fn set_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
-    if call.required("rule")? != "inactive" {
-        return Err(Failure::argument("The only rule is inactive."));
-    }
+    let rule = call.required("rule")?;
+    let Some(&(rule, key)) = RULES.iter().find(|(name, _)| *name == rule) else {
+        return Err(Failure::argument(
+            "The rules are inactive, merged, unchanged, bot-workspaces and orchestration-workers.",
+        ));
+    };
     let on = call.has("on");
     if on == call.has("off") {
         return Err(Failure::argument("Pass exactly one of --on and --off."));
@@ -282,8 +344,7 @@ fn set_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
     if on {
         confirmed(
             call,
-            "every worktree that is left alone long enough, with its merged branch and ignored files, once a window \
-             is open",
+            "every worktree that the rule matches, with its merged branch and ignored files, once a window is open",
         )?;
     }
     let text = match fs::read_to_string(file) {
@@ -297,14 +358,14 @@ fn set_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
         .or_insert_with(|| Item::Table(Table::new()))
         .as_table_like_mut()
         .ok_or_else(|| Failure::runtime("cleanup is not a table"))?
-        .insert("enabled", value(on));
+        .insert(key, value(on));
     if let Some(directory) = file.parent() {
         fs::create_dir_all(directory).map_err(Failure::runtime)?;
     }
     fs::write(file, document.to_string()).map_err(Failure::runtime)?;
     Ok(Reply {
-        result: json!({"rule": "inactive", "enabled": on}),
-        text: format!("inactive is {}.", if on { "on" } else { "off" }),
+        result: json!({"rule": rule, "enabled": on}),
+        text: format!("{rule} is {}.", if on { "on" } else { "off" }),
     })
 }
 

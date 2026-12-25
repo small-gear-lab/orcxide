@@ -117,6 +117,27 @@ fn what_the_rules_match_is_removed_only_with_force_and_the_rest_is_kept() {
 }
 
 #[test]
+fn each_rule_has_its_own_key() {
+    let root = std::env::temp_dir().join(format!("orcxide-cleanup-keys-{}", std::process::id()));
+    let file = root.join("config.toml");
+    fs::create_dir_all(&root).expect("directory");
+    for (rule, _) in RULES {
+        let words = ["--rule", rule, "--on", "--force"];
+        set_in(
+            &test_call("workspace cleanup rules set", &root, &words),
+            &file,
+        )
+        .expect("set");
+    }
+    let text = fs::read_to_string(&file).expect("read");
+    let config: Config = toml::from_str(&text).expect("configuration");
+    let rules = config.cleanup.rules(Path::new("/r"));
+    assert!(rules.bot_workspaces && rules.merged && rules.orchestration_workers);
+    assert!(rules.unchanged.is_some() && rules.inactive.is_some());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn the_rule_is_turned_on_only_with_force_and_the_rest_of_the_file_stays() {
     let root = std::env::temp_dir().join(format!("orcxide-cleanup-set-{}", std::process::id()));
     let file = root.join("config.toml");
@@ -125,7 +146,7 @@ fn the_rule_is_turned_on_only_with_force_and_the_rest_of_the_file_stays() {
     let call = |words: &[&str]| test_call("workspace cleanup rules set", &root, words);
     let refused = set_in(&call(&["--rule", "inactive", "--on"]), &file);
     assert_eq!(refused.err().map(|f| f.code), Some("confirmation_required"));
-    assert!(set_in(&call(&["--rule", "merged", "--on", "--force"]), &file).is_err());
+    assert!(set_in(&call(&["--rule", "nothing", "--on", "--force"]), &file).is_err());
     assert!(set_in(&call(&["--rule", "inactive"]), &file).is_err());
     set_in(&call(&["--rule", "inactive", "--on", "--force"]), &file).expect("set");
     let text = fs::read_to_string(&file).expect("read");

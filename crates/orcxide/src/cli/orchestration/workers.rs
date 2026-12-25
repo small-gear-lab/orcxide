@@ -440,12 +440,20 @@ fn claim(
             &daemon,
             world.settings.depth(),
         )?;
+        // Made now, or by the attempt whose folder is taken over.
+        let made_worktree = ["new-child", "new-top-level"]
+            .iter()
+            .any(|&new| call.optional("worktree") == Some(new))
+            || (there.is_none()
+                && !call.has("worktree")
+                && before.as_ref().is_some_and(|w| w.made_worktree));
         let elsewhere = there
             .map(|(_, folder)| folder)
             .or_else(|| before.map(|w| w.directory))
             .filter(|_| !call.has("worktree"));
         let worker = Worker {
             state: "starting".to_owned(),
+            made_worktree,
             agent,
             directory: elsewhere.unwrap_or_else(|| directory.to_string_lossy().into_owned()),
             own_terminal: start.terminal.is_none(),

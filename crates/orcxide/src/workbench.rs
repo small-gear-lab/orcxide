@@ -360,6 +360,7 @@ pub struct Workbench {
     cleanup: Option<cleanup::Cleanup>,
     /// When worktrees are removed without being asked.
     rules: CleanupConfig,
+    rounds: cleanup::Rounds,
     agents: AgentsConfig,
     /// Where agents are looked for; `PATH` when absent.
     agent_path: Option<OsString>,
@@ -522,6 +523,7 @@ impl Workbench {
             side: None,
             cleanup: None,
             rules: CleanupConfig::default(),
+            rounds: cleanup::Rounds::default(),
             agents: AgentsConfig::default(),
             agent_path: None,
             requests: None,
@@ -595,10 +597,21 @@ impl Workbench {
             backend,
         };
         set_up(&mut this, window, cx);
-        this.first_tabs(saved.as_ref(), options, window, cx);
-        this.refresh(window, cx);
-        Self::watch(window, cx);
+        this.begin(saved.as_ref(), options, window, cx);
         this
+    }
+
+    /// Open the tabs, read what is shown and keep watch.
+    fn begin(
+        &mut self,
+        saved: Option<&Saved>,
+        options: SpawnOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.first_tabs(saved, options, window, cx);
+        self.refresh(window, cx);
+        Self::watch(window, cx);
     }
 
     /// The variables the forges are asked with. Tests must not see those of whoever runs them.

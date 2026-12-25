@@ -16,7 +16,7 @@ use orcxide_terminal::{Running, SpawnOptions};
 use super::design::Grabbed;
 use super::new_project::Kind;
 use super::review;
-use super::settings::{Section, SettingsFiles};
+use super::settings::{CleanupPolicy, Section, SettingsFiles};
 use super::write::Field;
 use super::{Workbench, bind_keys};
 use crate::backend::{Backend, Client};
@@ -9241,5 +9241,226 @@ fn the_editor_takes_the_keys_of_its_operations(cx: &mut TestAppContext) {
     press(cx, "ctrl-home ctrl-d ctrl-shift-l");
     cx.simulate_input("z");
     assert_eq!(text(cx), "z xs = y;\ng();\nf(y);\n");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A repository with one workspace that holds an ignored file, and the settings of the window.
+fn cleanable<'a>(
+    cx: &'a mut TestAppContext,
+    name: &str,
+) -> (
+    PathBuf,
+    PathBuf,
+    Entity<Workbench>,
+    &'a mut VisualTestContext,
+) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    // Old, so that only the index says when a worktree was worked in.
+    git(
+        &repository,
+        &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "first",
+            "--date=2020-01-01T00:00:00Z",
+        ],
+    );
+    let old = std::process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(["commit", "-q", "--amend", "--no-edit", "--allow-empty"])
+        .env("GIT_COMMITTER_DATE", "2020-01-01T00:00:00Z")
+        .current_dir(&repository)
+        .status()
+        .expect("git");
+    assert!(old.success());
+    std::fs::write(repository.join(".git/info/exclude"), "*.log\n").expect("write");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let wanted = orcxide_core::NewWorktree {
+        name: "done".to_owned(),
+        ..orcxide_core::NewWorktree::default()
+    };
+    let done = projects.create(&repository, &wanted).expect("create").path;
+    std::fs::write(done.join("run.log"), "log").expect("write");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    let files = crate::workbench::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let log = root.join("cleanup.log");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            let rules = crate::config::CleanupConfig::default();
+            workbench.set_cleanup(rules, Some(log), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    (root, done, view, cx)
+}
+
+#[gpui_kit::test]
+fn a_cleanup_rule_is_turned_on_only_after_saying_what_goes(cx: &mut TestAppContext) {
+    let (root, done, view, cx) = cleanable(cx, "rule-on");
+    let file = root.join("config.toml");
+    let change = |key: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.change_setting(key, None, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    // Orca's unchanged rule waits a day, so the new workspace stays; nothing is said to go.
+    change("cleanup.unchanged", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.starts_with("Turn on Delete unchanged workspaces?"),
+        "{said}"
+    );
+    assert!(said.contains("No additional workspaces match"), "{said}");
+    assert!(!file.exists());
+    cx.simulate_keystrokes("escape");
+    assert!(asked(&view, cx).is_none() && !file.exists());
+    change("cleanup.unchanged", cx);
+    press("cleanup-agree", cx);
+    let written = std::fs::read_to_string(&file).expect("written");
+    assert!(written.contains("unchanged = true"), "{written}");
+    assert!(done.exists());
+    // Turning it off asks nothing.
+    change("cleanup.unchanged", cx);
+    assert!(asked(&view, cx).is_none());
+    let written = std::fs::read_to_string(&file).expect("written");
+    assert!(written.contains("unchanged = false"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_rules_run_now_after_naming_what_is_lost(cx: &mut TestAppContext) {
+    let (root, done, view, cx) = cleanable(cx, "run-now");
+    // A day has not passed, so only the rule of a finished worker takes it: a released one made this worktree.
+    let state = serde_json::json!({"dispatches": [{"id": "d", "worker": {
+        "directory": done, "made_worktree": true, "released": true}}]});
+    std::fs::write(root.join("orchestration-state.json"), state.to_string()).expect("write");
+    let rules = crate::config::CleanupConfig {
+        orchestration_workers: true,
+        ..crate::config::CleanupConfig::default()
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.follow_cleanup(rules));
+    });
+    let run = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.ask_to_run_rules(window, cx));
+        });
+        cx.run_until_parked();
+        asked(&view, cx).expect("asked")
+    };
+    // Just made, it is taken for in use.
+    let said = run(cx);
+    assert!(said.contains("No workspace matches"), "{said}");
+    cx.simulate_keystrokes("escape");
+    make_old(&done);
+    let said = run(cx);
+    assert!(said.contains("run.log"), "{said}");
+    assert!(said.contains(&done.display().to_string()), "{said}");
+    assert!(done.exists());
+    press("cleanup-run", cx);
+    cx.run_until_parked();
+    assert!(!done.exists());
+    let record = std::fs::read_to_string(root.join("cleanup-run.json")).expect("record");
+    assert!(record.contains(&done.display().to_string()), "{record}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Take the worktree for one that nobody worked in for two hours.
+fn make_old(worktree: &Path) {
+    let index = std::process::Command::new("git")
+        .args(["rev-parse", "--git-path", "index"])
+        .current_dir(worktree)
+        .output()
+        .expect("git");
+    let index = String::from_utf8(index.stdout).expect("a path");
+    let index = std::fs::File::options()
+        .write(true)
+        .open(worktree.join(index.trim()))
+        .expect("index");
+    let then = std::time::SystemTime::now() - Duration::from_secs(7200);
+    index.set_modified(then).expect("set");
+}
+
+#[gpui_kit::test]
+fn a_project_can_turn_the_cleanup_off_or_have_its_own_rules(cx: &mut TestAppContext) {
+    let (root, _done, view, cx) = cleanable(cx, "own-rules");
+    let file = root.join("config.toml");
+    std::fs::write(&file, "[cleanup]\nmerged = true\n").expect("write");
+    let repository = root.join("repo");
+    let choose = |wanted, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let rules =
+                    crate::config::Config::load_from(Some(&file), &root.join("managed.toml"));
+                workbench.follow_cleanup(rules.expect("read").cleanup);
+                workbench.set_cleanup_policy(&repository, wanted, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let rules = || {
+        let read = crate::config::Config::load_from(Some(&file), &root.join("managed.toml"));
+        read.expect("read").cleanup.rules(&repository)
+    };
+    choose(CleanupPolicy::Off, cx);
+    assert!(asked(&view, cx).is_none());
+    assert!(!rules().any());
+    // Its own start from what it has now, which is nothing: no question.
+    choose(CleanupPolicy::Custom, cx);
+    assert!(asked(&view, cx).is_none() && !rules().any());
+    // Back to the rules of all, which turns one on here.
+    choose(CleanupPolicy::Global, cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.starts_with("Turn on cleanup rules of the project?"),
+        "{said}"
+    );
+    assert!(!rules().merged);
+    press("cleanup-agree", cx);
+    assert!(rules().merged);
     let _ = std::fs::remove_dir_all(&root);
 }

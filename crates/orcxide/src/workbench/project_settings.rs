@@ -18,7 +18,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 use orcxide_core::{Project, RepositorySettings, SetupRun};
 
@@ -44,6 +44,9 @@ pub(super) struct Form {
     pub(super) env: EnvRows,
     pub(super) secrets: Secrets,
     pub(super) agents_ask: bool,
+    /// The days of the project's own cleanup rules: unchanged and inactive.
+    pub(super) days: [Entity<InputState>; 2],
+    _days: [Subscription; 2],
 }
 
 /// The choices of when the setup script runs, as Orca words them.
@@ -148,6 +151,24 @@ impl Workbench {
         let setup = script(settings.setup);
         let archive = script(settings.archive);
         let env = EnvRows::new(&settings.env, window, cx);
+        let rules = self.cleanup_rules();
+        let own = rules.repositories.get(&repository);
+        let unchanged = own.and_then(|o| o.unchanged_days);
+        let now = [
+            unchanged.unwrap_or(rules.unchanged_days),
+            rules.of(&repository).1,
+        ];
+        let days = now
+            .map(|days| cx.new(|cx| InputState::new(window, cx).default_value(days.to_string())));
+        let entered = [(0, "unchanged_days"), (1, "idle_days")].map(|(at, key)| {
+            let repository = repository.clone();
+            cx.subscribe_in(&days[at], window, move |this, input, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                    let typed = input.read(cx).value().to_string();
+                    this.enter_project_days(&repository, key, &typed, window, cx);
+                }
+            })
+        });
         self.project_form = Some(Form {
             repository,
             name,
@@ -161,6 +182,8 @@ impl Workbench {
             env,
             secrets: Secrets::default(),
             agents_ask: settings.agents_ask,
+            days,
+            _days: entered,
         });
         cx.notify();
     }
@@ -499,6 +522,13 @@ impl Workbench {
                 div().text_color(muted).child(tr(
                     "Folder trust is turned off in General settings, so agents always ask.",
                 ))
+            }))
+            .children(git.then(|| {
+                let days = [
+                    ("Unchanged for", &form.days[0]),
+                    ("Inactive for", &form.days[1]),
+                ];
+                self.project_cleanup(&form.repository, &days, cx)
             }))
             .child(
                 div()
