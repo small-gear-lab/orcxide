@@ -2,6 +2,7 @@
 
 mod shortcuts;
 
+use super::keybound::SearchSettings;
 use crate::i18n::{Language, set_language, tr, trf};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -25,6 +26,9 @@ use crate::config::{
     ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
+
+/// What the page of the settings adds to its key context.
+pub(super) const CONTEXT: &str = "SettingsPage";
 
 /// How a setting is shown and changed.
 enum Control {
@@ -895,7 +899,7 @@ pub struct SettingsFiles {
 #[derive(Default)]
 pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
-    search: Option<(Entity<InputState>, Subscription)>,
+    pub(super) search: Option<(Entity<InputState>, Subscription)>,
     custom_app: Option<general::App>,
     /// A field for each of [`VALUES`], while the settings are shown.
     values: Vec<(&'static str, Entity<InputState>, Subscription)>,
@@ -905,7 +909,7 @@ pub(super) struct Settings {
     /// Another length of the history than the usual ones is being typed.
     custom_rows: bool,
     said: Option<SharedString>,
-    section: Section,
+    pub(super) section: Section,
     shortcuts: shortcuts::Editing,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
@@ -1496,6 +1500,13 @@ impl Workbench {
         }
     }
 
+    fn on_settings_keys(page: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
+        page.key_context(CONTEXT)
+            .on_action(cx.listener(|this, _: &SearchSettings, window, cx| {
+                this.focus_settings(window, cx);
+            }))
+    }
+
     pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(files) = &self.settings.files else {
             return div().into_any_element();
@@ -1563,6 +1574,7 @@ impl Workbench {
         div()
             .id("settings")
             .track_focus(&self.overlay_focus)
+            .map(|page| Self::on_settings_keys(page, cx))
             .size_full()
             .overflow_y_scroll()
             .flex()

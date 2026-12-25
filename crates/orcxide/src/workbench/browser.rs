@@ -44,6 +44,24 @@ const PAGE: (u32, u32) = (900, 600);
 /// The key context of the whole view.
 pub(super) const VIEW: &str = "Browser";
 
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod view_keys {
+    gpui_kit::actions!(
+        browser,
+        [
+            BrowserBack,
+            BrowserForward,
+            BrowserReload,
+            BrowserHardReload,
+            BrowserAddressBar,
+            BrowserGrab,
+            BrowserAnnotate
+        ]
+    );
+}
+pub(super) use view_keys::*;
+
 /// The key context of the page: there Tab is the page's.
 const CONTEXT: &str = "BrowserPage";
 
@@ -255,6 +273,8 @@ enum Ask {
     /// Open the page of a link: in a new tab, or in the one shown while that is empty.
     Link(String),
     Reload,
+    /// Without what the browser has kept of the page.
+    HardReload,
     Back,
     Forward,
     NewTab,
@@ -451,6 +471,7 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
             page.navigate(&url)?;
         }
         Ask::Reload => page.reload()?,
+        Ask::HardReload => page.hard_reload()?,
         Ask::Back => page.go(-1)?,
         Ask::Forward => page.go(1)?,
         Ask::NewTab => {
@@ -981,9 +1002,10 @@ impl Workbench {
         } else {
             self.browser.said.clone()
         };
-        div()
+        let view = div()
             .id("browser")
-            .when(focused, |view| view.track_focus(&self.overlay_focus))
+            .when(focused, |view| view.track_focus(&self.overlay_focus));
+        Self::on_browser_keys(view, cx)
             .key_context(VIEW)
             .on_action(cx.listener(|this, _: &FindInBrowser, window, cx| {
                 this.open_find(window, cx);
@@ -1150,17 +1172,6 @@ impl Workbench {
             return cx.stop_propagation();
         }
         let what = match stroke.key.as_str() {
-            "left" if held.alt => Ask::Back,
-            "right" if held.alt => Ask::Forward,
-            "l" if held.control && !held.shift && !held.alt => {
-                if let Some(fields) = &self.browser.fields {
-                    fields.address.update(cx, |input, cx| {
-                        input.focus(window, cx);
-                        input.select_all(window, cx);
-                    });
-                }
-                return cx.stop_propagation();
-            }
             "t" if held.control && !held.shift && !held.alt => {
                 self.new_tab(window, cx);
                 return cx.stop_propagation();
@@ -1307,6 +1318,46 @@ impl Workbench {
     }
 
     /// The buttons and the address over the page.
+    fn toggle_picking(&mut self, cx: &mut Context<Self>) {
+        self.browser.picking = !self.browser.picking;
+        self.browser.annotations.on = false;
+        self.browser.annotations.card = None;
+        self.drop_grab(cx);
+    }
+
+    /// What the keys bound in the browser do.
+    fn on_browser_keys(view: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
+        view.on_action(cx.listener(|this, _: &BrowserBack, window, cx| {
+            this.browse(Ask::Back, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &BrowserForward, window, cx| {
+            this.browse(Ask::Forward, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &BrowserReload, window, cx| {
+            this.browse(Ask::Reload, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &BrowserHardReload, window, cx| {
+            this.browse(Ask::HardReload, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &BrowserAddressBar, window, cx| {
+            if let Some(fields) = &this.browser.fields {
+                fields.address.update(cx, |input, cx| {
+                    input.focus(window, cx);
+                    input.select_all(window, cx);
+                });
+            }
+        }))
+        .on_action(cx.listener(|this, _: &BrowserGrab, window, cx| {
+            // In the page the key copies, as it does everywhere.
+            let fields = this.browser.fields.as_ref();
+            if fields.is_some_and(|fields| fields.page.is_focused(window)) {
+                return cx.propagate();
+            }
+            this.toggle_picking(cx);
+        }))
+        .on_action(cx.listener(|this, _: &BrowserAnnotate, _, cx| this.toggle_annotating(cx)))
+    }
+
     fn browser_bar(&self, fields: &Fields, cx: &Context<Self>) -> Div {
         let button = |id: &'static str, label: &'static str, on: bool| {
             let shown = div()
@@ -1374,14 +1425,8 @@ impl Workbench {
                 )
             })
             .child(
-                button("browser-pick", tr("Pick an element"), self.browser.picking).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.browser.picking = !this.browser.picking;
-                        this.browser.annotations.on = false;
-                        this.browser.annotations.card = None;
-                        this.drop_grab(cx);
-                    }),
-                ),
+                button("browser-pick", tr("Pick an element"), self.browser.picking)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_picking(cx))),
             )
             .child(self.browser_menu(cx))
     }

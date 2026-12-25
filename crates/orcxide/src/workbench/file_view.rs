@@ -20,7 +20,9 @@ pub(super) use viewer::size_text;
 pub(super) use drafts::Drafts;
 pub(super) use editing::bind_keys;
 
+use super::add_to_chat::context;
 use super::add_to_chat::reference;
+use super::keybound::{CopyContext, ToggleChangesView};
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
@@ -31,6 +33,7 @@ use preview::Preview;
 use reading::Reading;
 use std::fs;
 use std::io;
+use std::ops::Range;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -761,27 +764,37 @@ impl Workbench {
             })
     }
 
-    fn add_selection_to_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(file) = self.file() else {
-            return;
-        };
+    /// The selection of the shown file with where it is from, as `text_of` words it.
+    fn selected_reference(
+        &self,
+        text_of: fn(&str, &str, &str, Range<usize>) -> String,
+        cx: &App,
+    ) -> Option<String> {
+        let file = self.file()?;
         let Content::Text { editor, .. } = &file.content else {
-            return;
+            return None;
         };
         let editor = editor.read(cx);
         let selected = editor.selected_range();
         if selected.is_empty() {
-            return;
+            return None;
         }
         let path = inside(&file.path, self.workspace().path.as_deref());
         let language = language::detect(&name(&file.path), &editor.value());
-        let text = reference(
-            &path.display().to_string(),
-            language,
-            &editor.value(),
-            selected,
-        );
-        self.add_to_chat(&text, window, cx);
+        let path = path.display().to_string();
+        Some(text_of(&path, language, &editor.value(), selected))
+    }
+
+    fn add_selection_to_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = self.selected_reference(reference, cx) {
+            self.add_to_chat(&text, window, cx);
+        }
+    }
+
+    fn copy_context(&mut self, _: &CopyContext, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = self.selected_reference(context, cx) {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
     }
 
     fn toggle_markdown_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1149,6 +1162,10 @@ impl Workbench {
         })
         .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
         .on_action(cx.listener(Self::toggle_word_wrap))
+        .on_action(cx.listener(Self::copy_context))
+        .on_action(cx.listener(|this, _: &ToggleChangesView, window, cx| {
+            this.toggle_changes_view(window, cx);
+        }))
         .on_action(cx.listener(|this, _: &AddSelectionToChat, window, cx| {
             this.add_selection_to_chat(window, cx);
         }))

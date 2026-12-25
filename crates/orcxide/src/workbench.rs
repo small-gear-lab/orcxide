@@ -90,6 +90,7 @@ mod handoff;
 mod hosts;
 mod integrations;
 mod jump;
+mod keybound;
 mod listing;
 mod mcp_servers;
 mod new_project;
@@ -426,6 +427,7 @@ pub struct Workbench {
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     overlay_focus: FocusHandle,
+    list_focus: FocusHandle,
     /// The workspaces that were shown, the last first.
     recent: Vec<PathBuf>,
     /// How `sh` opens the file `$1`.
@@ -545,11 +547,7 @@ impl Workbench {
             review: review::Review::default(),
             gh_program: crate::github::Gh::program(),
             glab_program: crate::github::Gh::glab_program(),
-            forge_vars: if cfg!(test) {
-                crate::github::hosted::Vars::only([])
-            } else {
-                crate::github::hosted::Vars::default()
-            },
+            forge_vars: Self::forge_variables(),
             automations: automations::Automations::default(),
             checks: checks::Checks::default(),
             browser: browser::Browser::default(),
@@ -570,6 +568,7 @@ impl Workbench {
             awake: None,
             cleanup_log: None,
             overlay_focus: cx.focus_handle(),
+            list_focus: cx.focus_handle(),
             recent: Vec::new(),
             editor: EDITOR,
             panes: HashMap::new(),
@@ -589,6 +588,15 @@ impl Workbench {
         this.refresh(window, cx);
         Self::watch(window, cx);
         this
+    }
+
+    /// The variables the forges are asked with. Tests must not see those of whoever runs them.
+    fn forge_variables() -> crate::github::hosted::Vars {
+        if cfg!(test) {
+            crate::github::hosted::Vars::only([])
+        } else {
+            crate::github::hosted::Vars::default()
+        }
     }
 
     /// What the window starts with: what is remembered, and else, or when a program is to be run, a tab.
@@ -1545,6 +1553,7 @@ impl Render for Workbench {
             }))
             .map(|root| Self::on_commands(root, cx))
             .map(|root| Self::floating_actions(root, cx))
+            .map(|root| Self::on_keybound(root, cx))
             .flex_col()
             .children(frame::title_bar(window.window_decorations()).map(|bar| {
                 bar.on_close_window(cx.listener(|this, _, window, cx| {
@@ -1558,6 +1567,7 @@ impl Render for Workbench {
             .children(self.floating_layer(window, cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
+            .children(self.quick_menu())
             .children(self.switcher(cx))
             .children(self.update_card(cx))
             .children(self.dictation_pill(cx))

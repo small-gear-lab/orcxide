@@ -1,5 +1,6 @@
 //! The diffs in the middle of the window: of one file or of all, in one column or side by side.
 
+use crate::workbench::keybound::{AddReviewNote, ToggleChangesView};
 use crate::workbench::{NextChange, PreviousChange};
 use std::path::Path;
 
@@ -211,6 +212,12 @@ impl Workbench {
             .on_action(cx.listener(|this, _: &NextChange, _, cx| this.step_change(true, cx)))
             .on_action(cx.listener(|this, _: &PreviousChange, _, cx| this.step_change(false, cx)))
             .on_action(cx.listener(Self::toggle_word_wrap))
+            .on_action(cx.listener(|this, _: &ToggleChangesView, window, cx| {
+                this.toggle_changes_view(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &AddReviewNote, window, cx| {
+                this.note_on_selection(window, cx);
+            }))
             .when(focused, |view| {
                 view.key_context(super::CONTEXT)
                     .track_focus(&self.overlay_focus)

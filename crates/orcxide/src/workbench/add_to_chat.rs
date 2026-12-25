@@ -45,6 +45,15 @@ pub(super) fn reference(path: &str, language: &str, text: &str, selected: Range<
     format!("{path}:{lines}\n{}", fenced(&text[selected], language))
 }
 
+/// The selected part of a file as Orca's Copy Context gives it.
+pub(super) fn context(path: &str, language: &str, text: &str, selected: Range<usize>) -> String {
+    let named = reference(path, language, text, selected);
+    let (head, code) = named.split_once('\n').unwrap_or((&named, ""));
+    let lines = head.rsplit_once(':').map_or("", |(_, lines)| lines);
+    let line = if lines.contains('-') { "Lines" } else { "Line" };
+    format!("File: {path}\n{line}: {lines}\n\n{code}")
+}
+
 /// What was selected in the terminal named `title`.
 pub(super) fn terminal_reference(title: &str, selected: &str) -> String {
     format!("{title}\n{}", fenced(selected.trim_end(), ""))
@@ -122,7 +131,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{fenced, quote, reference, terminal_reference};
+    use super::{context, fenced, quote, reference, terminal_reference};
 
     #[test]
     fn a_selection_is_named_by_its_lines_and_quoted() {
@@ -137,6 +146,10 @@ mod tests {
         );
         assert_eq!(fenced("```\n", ""), "````\n```\n````");
         assert_eq!(terminal_reference("zsh", "ls  \n\n"), "zsh\n```\nls\n```");
+        assert_eq!(
+            context("a", "plaintext", text, 0..3),
+            "File: a\nLine: 1\n\n```\none\n```"
+        );
         assert_eq!(quote("a\r\n\nb\n"), "> a\n>\n> b\n\n");
     }
 }

@@ -364,6 +364,12 @@ impl Session {
         self.settle()
     }
 
+    /// Load the page again from where it is, not from what was kept of it.
+    pub fn hard_reload(&mut self) -> Result<(), String> {
+        self.call("Page.reload", &json!({ "ignoreCache": true }))?;
+        self.settle()
+    }
+
     /// Copy or cut what is selected in the page, giving the text. None where the page is to be given the key.
     pub fn copy(&mut self, cut: bool) -> Result<Option<String>, String> {
         let (command, key, code) = if cut {

@@ -215,7 +215,12 @@ impl Workbench {
     }
 
     /// The workspace above or below the shown one in the sidebar: the bots, then the projects.
-    fn step_workspace(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn step_workspace(
+        &mut self,
+        step: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let bots = self.listed_bots();
         let paths: Vec<PathBuf> = bots
             .iter()

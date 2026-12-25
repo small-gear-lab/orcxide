@@ -24,7 +24,7 @@ use crate::github::trackers::Tracker;
 use crate::groups::Item;
 use crate::layout::Node;
 
-fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
+pub(super) fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
     // The PTY is read on a real thread.
     cx.executor().allow_parking();
     cx.update(|cx| {

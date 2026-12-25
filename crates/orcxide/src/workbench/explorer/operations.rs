@@ -65,10 +65,10 @@ mod keys {
     );
     gpui_kit::actions!(explorer_menu, [MenuUp, MenuDown, MenuChoose, MenuDismiss]);
 }
-pub(in crate::workbench) use keys::{CopyPath, CopyRelativePath, DeleteChosen};
+pub(in crate::workbench) use keys::{CopyPath, CopyRelativePath, DeleteChosen, ToggleDotfiles};
 use keys::{
     Down, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, Open, RenameChosen, ShowMenu,
-    ToggleDotfiles, Unfold, Up,
+    Unfold, Up,
 };
 
 /// The keys of a list and a menu. Those that can be changed are with the other shortcuts.
@@ -85,8 +85,6 @@ pub(in crate::workbench) fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-f10", ShowMenu, list),
         KeyBinding::new("menu", ShowMenu, list),
         KeyBinding::new("escape", Leave, list),
-        KeyBinding::new("ctrl-shift-.", ToggleDotfiles, list),
-        KeyBinding::new("ctrl->", ToggleDotfiles, list),
         KeyBinding::new("up", MenuUp, menu),
         KeyBinding::new("down", MenuDown, menu),
         KeyBinding::new("enter", MenuChoose, menu),

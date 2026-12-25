@@ -181,6 +181,20 @@ impl Workbench {
         self.open_note(note, typed.unwrap_or_default(), window, cx);
     }
 
+    /// Start a note on the selected lines; without a selection the key goes on to what else has it.
+    pub(in crate::workbench) fn note_on_selection(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.diff.view.as_ref();
+        let Some(range) = view.and_then(|view| view.read(cx).selected_lines()) else {
+            return cx.propagate();
+        };
+        let end = DiffLinePosition::new(range.path().clone(), range.end_side(), range.end());
+        self.write_note(&end, false, window, cx);
+    }
+
     /// Change a note that was kept.
     pub(in crate::workbench) fn edit_note(
         &mut self,

@@ -37,6 +37,8 @@ pub(super) const KEY: &str = "quick_commands";
 
 #[derive(Default)]
 pub(super) struct Quick {
+    /// The menu that a key opened.
+    pub(super) menu: Option<(Entity<PopupMenu>, Subscription)>,
     pub(super) commands: Vec<QuickCommand>,
     pub(super) form: Option<Form>,
     said: Option<SharedString>,
@@ -139,7 +141,7 @@ impl Workbench {
     }
 
     /// The saved commands that are offered here.
-    fn quick_here(&self) -> Vec<QuickCommand> {
+    pub(super) fn quick_here(&self) -> Vec<QuickCommand> {
         let project = self.quick_project();
         let commands = self.quick.commands.iter();
         commands
@@ -206,14 +208,18 @@ impl Workbench {
             .small()
             .icon(IconName::Zap)
             .tooltip(tr("Quick Commands"))
-            .dropdown_menu(move |menu, _, cx| Self::quick_entries(&workbench, menu, cx))
+            .dropdown_menu(move |menu, _, cx| {
+                let this = workbench.upgrade();
+                let commands = this.map(|this| this.read(cx).quick_here());
+                Self::quick_entries(&workbench, commands.unwrap_or_default(), menu)
+            })
     }
 
-    fn quick_entries(workbench: &WeakEntity<Self>, menu: PopupMenu, cx: &App) -> PopupMenu {
-        let Some(this) = workbench.upgrade() else {
-            return menu;
-        };
-        let commands = this.read(cx).quick_here();
+    pub(super) fn quick_entries(
+        workbench: &WeakEntity<Self>,
+        commands: Vec<QuickCommand>,
+        menu: PopupMenu,
+    ) -> PopupMenu {
         let menu = if commands.is_empty() {
             menu.label(tr("No commands"))
         } else {

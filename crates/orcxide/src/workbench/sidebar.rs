@@ -1183,24 +1183,27 @@ impl Workbench {
                 .child(self.projects_heading(cx))
                 // Only the list scrolls: what is above it and below it stays in place.
                 .child(
-                    div()
-                        .id("sidebar-list")
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_h_0()
-                        .gap_1()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.sidebar.scroll)
-                        .children(rows)
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_none()
-                                .gap_1()
-                                .children(self.host_rows(cx)),
-                        ),
+                    self.worktree_list_keys(
+                        div()
+                            .id("sidebar-list")
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_h_0()
+                            .gap_1()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.sidebar.scroll)
+                            .children(rows)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .flex_none()
+                                    .gap_1()
+                                    .children(self.host_rows(cx)),
+                            ),
+                        cx,
+                    ),
                 )
                 .children(
                     self.sidebar

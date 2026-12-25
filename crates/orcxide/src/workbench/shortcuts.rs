@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
-use super::{CONTEXT, browser, diff, file_view};
+use super::{CONTEXT, browser, diff, file_view, settings};
 use crate::config::ShortcutPriority;
 use crate::i18n::trf;
 use crate::terminal_view;
@@ -145,6 +145,26 @@ const YIELDING: &[&str] = &[
     "ToggleWordWrap",
     "PreviousChange",
     "NextChange",
+    "FocusWorktreeList",
+    "BrowserBack",
+    "BrowserForward",
+    "BrowserReload",
+    "BrowserHardReload",
+    "BrowserAddressBar",
+    "BrowserGrab",
+    "BrowserAnnotate",
+    "AddReviewNote",
+    "CopyContext",
+    "ToggleDotfiles",
+    "SearchSettings",
+    "OpenPlugins",
+];
+
+/// Of each pair the first is in one view, where it is used in place of the second, which works elsewhere. Orca has
+/// the same keys for them.
+const BENEATH: [(&str, &str); 2] = [
+    ("BrowserAddressBar", "ToggleRightSidebar"),
+    ("AddReviewNote", "StartAgent"),
 ];
 
 /// Where a text is shown that has lines to wrap.
@@ -195,7 +215,14 @@ fn bindings(name: &str, key: &str, cx: &App) -> Vec<KeyBinding> {
 /// The actions under the names that the configuration uses.
 mod shortcut_names {
     pub(super) use super::super::browser::{
-        BrowserZoomIn, BrowserZoomOut, BrowserZoomReset, FindInBrowser, ShowBrowserHistory,
+        BrowserAddressBar, BrowserAnnotate, BrowserBack, BrowserForward, BrowserGrab,
+        BrowserHardReload, BrowserReload, BrowserZoomIn, BrowserZoomOut, BrowserZoomReset,
+        FindInBrowser, ShowBrowserHistory,
+    };
+    pub(super) use super::super::keybound::{
+        AddReviewNote, CopyContext, FocusWorktreeList, MoveTabLeft, MoveTabRight, OpenPlugins,
+        RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts, ToggleChangesView,
+        ToggleQuickCommands, ToggleSleeping,
     };
     pub(super) use super::super::switching::{
         HistoryBack, HistoryForward, NextTabSameType, NextTerminalTab, NextWorkspace,
@@ -217,7 +244,7 @@ mod shortcut_names {
     pub(super) use super::file_view::Save;
     pub(super) use super::operations::{
         CopyPath as ExplorerCopyPath, CopyRelativePath as ExplorerCopyRelativePath,
-        DeleteChosen as ExplorerDelete,
+        DeleteChosen as ExplorerDelete, ToggleDotfiles,
     };
     pub(super) use super::terminal_view::{
         ClearScreen as ClearTerminal, CopySelection as CopyTerminalSelection,
@@ -255,11 +282,22 @@ shortcuts! {
         ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-b"];
         ShowSkills, "Open Skills", CONTEXT, ["ctrl-shift-l"];
         OpenExternally, "Open in external editor", CONTEXT, ["ctrl-shift-x"];
+        RenameWorktree, "Rename worktree", CONTEXT, [];
+        ShowChecks, "Show Checks", CONTEXT, [];
+        ShowPorts, "Show Ports", CONTEXT, [];
+        ToggleSleeping, "Toggle Sleeping Workspaces", CONTEXT, [];
+        // With Shift, some keyboards report the character above the digit.
+        FocusWorktreeList, "Focus worktree list", CONTEXT, ["ctrl-shift-0", "ctrl-)"];
+        SendReviewNotes, "Send Review Notes to Agent", CONTEXT, [];
+        OpenPlugins, "Open Plugins", CONTEXT, ["ctrl-shift-y"];
+        ToggleQuickCommands, "Toggle Quick Commands menu", CONTEXT, [];
     }
     "Tabs" {
         NewTab, "New terminal tab", CONTEXT, ["ctrl-t"];
         ReopenClosedTab, "Reopen closed tab", CONTEXT, ["ctrl-shift-t"];
         CloseAllEditorTabs, "Close all editor tabs", CONTEXT, ["ctrl-alt-w"];
+        MoveTabLeft, "Move active tab left", CONTEXT, [];
+        MoveTabRight, "Move active tab right", CONTEXT, [];
     }
     "Tab Navigation" {
         NextTabSameType, "Next tab (same type)", CONTEXT, ["ctrl-alt-]"];
@@ -279,11 +317,15 @@ shortcuts! {
         ToggleWordWrap, "Toggle Word Wrap", TEXT_SHOWN, ["alt-z"];
         PreviousChange, "Go to Previous Change", diff::CONTEXT, ["shift-f7"];
         NextChange, "Go to Next Change", diff::CONTEXT, ["f7"];
+        ToggleChangesView, "Toggle Changes View", TEXT_SHOWN, [];
+        CopyContext, "Copy Context", file_view::CONTEXT, ["ctrl-alt-c"];
+        AddReviewNote, "Add Review Note", diff::CONTEXT, ["ctrl-shift-a"];
     }
     "File Explorer" {
         ExplorerCopyPath, "Copy file path", operations::CONTEXT, ["alt-shift-c"];
         ExplorerCopyRelativePath, "Copy relative file path", operations::CONTEXT, ["ctrl-alt-shift-c"];
         ExplorerDelete, "Delete file", operations::CONTEXT, ["delete"];
+        ToggleDotfiles, "Toggle dotfiles", operations::CONTEXT, ["ctrl-shift-.", "ctrl->"];
     }
     "Terminal Panes" {
         CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEY];
@@ -313,6 +355,16 @@ shortcuts! {
         BrowserZoomIn, "Zoom In", browser::VIEW, ["ctrl-=", "ctrl-+", "ctrl-shift-+"];
         BrowserZoomOut, "Zoom Out", browser::VIEW, ["ctrl--"];
         BrowserZoomReset, "Reset Size", browser::VIEW, ["ctrl-0"];
+        BrowserBack, "Go Back in Browser", browser::VIEW, ["alt-left"];
+        BrowserForward, "Go Forward in Browser", browser::VIEW, ["alt-right"];
+        BrowserReload, "Reload Browser Page", browser::VIEW, ["ctrl-r"];
+        BrowserHardReload, "Hard Reload Browser Page", browser::VIEW, ["ctrl-shift-r"];
+        BrowserAddressBar, "Focus Browser Address Bar", browser::VIEW, ["ctrl-l"];
+        BrowserGrab, "Grab Page Element", browser::VIEW, ["ctrl-c"];
+        BrowserAnnotate, "Annotate Page Element", browser::VIEW, ["alt-shift-n"];
+    }
+    "Settings" {
+        SearchSettings, "Search Settings", settings::CONTEXT, ["ctrl-f"];
     }
     "Chat" {
         ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-m"];
@@ -355,13 +407,19 @@ fn meet(one: &str, other: &str) -> bool {
     let context = |name| shortcut(name).map(|shortcut| shortcut.context);
     let (one_context, other_context) = (context(one), context(other));
     // The two rows of digits may have the same modifiers: the workspaces are taken then.
-    !(DIGITS.contains(&one) && DIGITS.contains(&other))
-        && (one_context.is_some_and(|one| {
-            let other = other_context.unwrap_or_default();
-            one.split(" || ")
-                .any(|one| other.split(" || ").any(|o| o == one))
-        }) || one_context == Some(CONTEXT)
-            || other_context == Some(CONTEXT))
+    let digits = DIGITS.contains(&one) && DIGITS.contains(&other);
+    let beneath = BENEATH
+        .iter()
+        .any(|&(a, b)| [a, b] == [one, other] || [b, a] == [one, other]);
+    if digits || beneath {
+        return false;
+    }
+    one_context.is_some_and(|one| {
+        let other = other_context.unwrap_or_default();
+        one.split(" || ")
+            .any(|one| other.split(" || ").any(|o| o == one))
+    }) || one_context == Some(CONTEXT)
+        || other_context == Some(CONTEXT)
 }
 
 /// The action that `chosen` gives `key` to, or a part of it, where `name` would take it.

@@ -2313,3 +2313,11 @@ than that of the repository (that of a to-do) can be read too.
 - Stricter than Orca: only the checkout and the worktrees of a project are trusted, not the home of a bot nor another
   folder. A conversation that is resumed or restored is not written for.
 - Not built from Orca: Codex and the other agents, and SSH hosts.
+
+## Keys for what could only be clicked (ported from Orca)
+
+- The names and default keys are Orca's on Linux. Orca has the same key twice for two pairs, and the one of the view
+  wins: Ctrl+L is the address bar in the browser and the right sidebar elsewhere; Ctrl+Shift+A adds a review note on
+  selected lines of a diff and starts an agent elsewhere (also in a diff with nothing selected).
+- Ctrl+C grabs an element only while the page does not have the keyboard: in the page it copies, as in Orca.
+- A key that the user gave to another action stays with that one.
