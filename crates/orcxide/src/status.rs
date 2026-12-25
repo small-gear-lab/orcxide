@@ -66,7 +66,7 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     };
     let mut words = vec![state.to_owned()];
     report_session(file, agent, input)?;
-    if agent == "claude" {
+    if matches!(agent, "claude" | "codex") {
         words = report_question(file, input, words)?;
     }
     if let Some(state) = words.first() {
@@ -85,8 +85,14 @@ pub fn question_file(file: &Path) -> PathBuf {
     file.with_extension("ask")
 }
 
+/// Where what an agent asks permission for is kept while it waits, beside its status.
+pub fn permission_file(file: &Path) -> PathBuf {
+    file.with_extension("permission")
+}
+
 /// Keep the question from what Claude Code gives the hook before `AskUserQuestion`, and say that it waits; no hook of
-/// its own tells that. What a later hook says, `words`, means that it went on.
+/// its own tells that. Keep also what a `PermissionRequest` hook is given. What a later hook says, `words`, means that
+/// it went on.
 pub fn report_question(file: &Path, input: &str, words: Vec<String>) -> io::Result<Vec<String>> {
     let value: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
     let field = |name| value.get(name).and_then(serde_json::Value::as_str);
@@ -97,10 +103,21 @@ pub fn report_question(file: &Path, input: &str, words: Vec<String>) -> io::Resu
         fs::write(question_file(file), asked.to_string())?;
         return Ok(vec!["waiting".to_owned()]);
     }
+    // A question has its own card.
+    if field("hook_event_name") == Some("PermissionRequest")
+        && field("tool_name").is_some_and(|tool| tool != "AskUserQuestion")
+    {
+        // The chat reads it while the hook writes.
+        let beside = file.with_extension("asking");
+        fs::write(&beside, input)?;
+        fs::rename(beside, permission_file(file))?;
+    }
     if words.first().is_some_and(|word| word != "waiting") {
-        match fs::remove_file(question_file(file)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
+        for kept in [question_file(file), permission_file(file)] {
+            match fs::remove_file(kept) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
         }
     }
     Ok(words)

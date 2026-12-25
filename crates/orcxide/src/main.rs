@@ -247,21 +247,30 @@ fn look_as(plugin_theme: Option<&str>, cx: &mut gpui_kit::App) {
     }
 }
 
-/// What the hooks of agents run, with the words after `hook`.
-/// The hook of Claude Code before it asks for permission: the coordinator of a worker may answer.
+/// The hook of Claude Code before it asks for permission: the chat shows what is asked, and the coordinator of a worker
+/// may answer.
 fn approval() -> ExitCode {
     let mut input = String::new();
     if std::io::stdin()
         .take(1 << 20)
         .read_to_string(&mut input)
         .is_ok()
-        && let Some(answer) = cli::hold_approval(&input)
     {
-        println!("{answer}");
+        // A hook that fails must not stand in the way of the dialog of the agent.
+        if let Some(file) = std::env::var_os(status::FILE_VARIABLE)
+            && let Err(error) =
+                status::report_hook(file.as_ref(), "claude", "PermissionRequest", &input)
+        {
+            eprintln!("orcxide: {error}");
+        }
+        if let Some(answer) = cli::hold_approval(&input) {
+            println!("{answer}");
+        }
     }
     ExitCode::SUCCESS
 }
 
+/// What the hooks of agents run, with the words after `hook`.
 fn hook(words: Vec<String>) -> ExitCode {
     if words.first().is_some_and(|word| word == "statusline") {
         return status_line(words.get(1).map(String::as_str));

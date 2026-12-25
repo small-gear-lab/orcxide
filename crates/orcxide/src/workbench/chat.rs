@@ -5,6 +5,7 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
+mod approval;
 mod find;
 pub(super) mod queue;
 mod tools;
@@ -25,7 +26,6 @@ use gpui_kit::*;
 use orcxide_core::{Message, Question, Roots, codex_questions_in, conversation, session_file_of};
 
 use super::composer::Composer;
-use super::dialog::button;
 use super::question::Asked;
 use super::{Id, Overlay, Tab, Workbench};
 use crate::status::{Status, session_file};
@@ -43,6 +43,8 @@ pub(super) struct Chat {
     /// What the session of Codex waits to be answered.
     pub(super) codex_asks: Vec<Question>,
     pub(super) asked: Option<Asked>,
+    /// What the agent asks permission for, as its hook told it.
+    approval: Option<approval::Approval>,
     scroll: ScrollHandle,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
@@ -96,6 +98,7 @@ impl Workbench {
             composer,
             codex_asks: Vec::new(),
             asked: None,
+            approval: None,
             scroll: ScrollHandle::new(),
             opened: HashSet::new(),
             find: None,
@@ -195,12 +198,6 @@ impl Workbench {
         .detach();
     }
 
-    /// Whether Claude Code shows its permission prompt, which its hooks report as waiting.
-    fn asks_permission(chat: &Chat) -> bool {
-        chat.agent.split(':').next() == Some("claude")
-            && Status::read(&chat.status_file) == Some(Status::Waiting)
-    }
-
     /// Whether the agent of the chat is busy with a turn.
     fn works(chat: &Chat) -> bool {
         Status::read(&chat.status_file) == Some(Status::Working)
@@ -218,34 +215,6 @@ impl Workbench {
         // What waits is not for an agent that was stopped.
         self.pause_queue();
         true
-    }
-
-    /// Answer the permission prompt with the keys it takes: its first choice allows once, Escape refuses.
-    pub(super) fn answer_permission(&self, allow: bool, cx: &App) {
-        let Some(chat) = self.chat.as_ref().filter(|c| Self::asks_permission(c)) else {
-            return;
-        };
-        if let Some(pane) = self.panes.get(&chat.pane) {
-            pane.view
-                .read(cx)
-                .send_key(if allow { b"1" } else { b"\x1b" });
-        }
-    }
-
-    fn permission_bar(cx: &Context<Self>) -> Div {
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(div().flex_1().child(tr("The agent asks for permission")))
-            .child(
-                button("allow", tr("Allow"), true, cx)
-                    .on_click(cx.listener(|this, _, _, cx| this.answer_permission(true, cx))),
-            )
-            .child(
-                button("deny", tr("Deny"), false, cx)
-                    .on_click(cx.listener(|this, _, _, cx| this.answer_permission(false, cx))),
-            )
     }
 
     pub(super) fn chat_view(&self, cx: &Context<Self>) -> AnyElement {
@@ -334,7 +303,11 @@ impl Workbench {
             .children(asks.then_some(tr(
                 "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
             )))
-            .children(permission.then(|| Self::permission_bar(cx)))
+            .children(
+                permission
+                    .then(|| Self::permission_card(chat, cx))
+                    .flatten(),
+            )
             .children(question)
             .children(self.queue_view(chat, cx))
             .child(Self::composer_view(&chat.composer, Self::works(chat), cx))

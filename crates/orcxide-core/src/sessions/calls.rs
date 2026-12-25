@@ -122,6 +122,8 @@ impl Call {
             .as_str()
             .or_else(|| text("input"))
             .or_else(|| text("patch"))
+            // What the hooks of Codex are given of a patch.
+            .or_else(|| text("command"))
             .filter(|_| name == "apply_patch");
         let files = patched.map_or_else(
             || text("file_path").map_or_default(|path| edits_of(name, path, input)),

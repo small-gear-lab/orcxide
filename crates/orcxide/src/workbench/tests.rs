@@ -2142,8 +2142,8 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-permission-{}", std::process::id()));
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).expect("directory");
-    // Says that it asks, then reads one key.
-    let script = "#!/bin/sh\necho waiting > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\necho started\nkey=$(dd bs=1 count=1 2>/dev/null)\necho \"pressed $key\"\nexec cat\n";
+    // Says what it asks for and that it waits, then reads one key.
+    let script = "#!/bin/sh\nprintf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"},\"permission_suggestions\":[{\"destination\":\"session\"}]}' > \"$ORCXIDE_STATUS.permission\"\necho waiting > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\necho started\nkey=$(dd bs=1 count=1 2>/dev/null)\necho \"pressed $key\"\nexec cat\n";
     crate::stand_in::write(bin.join("claude"), script);
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -2170,9 +2170,11 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     wait_for(&view, "started", cx);
     cx.simulate_keystrokes("ctrl-shift-m");
     cx.run_until_parked();
-    cx.read_entity(&view, |workbench, cx| workbench.answer_permission(true, cx));
+    press("always", cx);
+    // What was answered here is not asked again.
+    assert!(cx.debug_bounds("permission").is_none());
     cx.simulate_keystrokes("ctrl-shift-m");
-    wait_for(&view, "pressed 1", cx);
+    wait_for(&view, "pressed 2", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 

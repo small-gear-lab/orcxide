@@ -58,7 +58,7 @@ fn has_detail(call: &ToolCall) -> bool {
         || call.command.as_ref().is_some_and(|c| c.contains('\n'))
 }
 
-fn change_card(file: &FileEdit, cx: &App) -> Div {
+pub(super) fn change_card(file: &FileEdit, cx: &App) -> Div {
     let theme = cx.theme();
     let kind = match file.change {
         EditKind::Added => "Added",

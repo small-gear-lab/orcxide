@@ -2288,3 +2288,17 @@ than that of the repository (that of a to-do) can be read too.
   is typed. git does not see that directory. Each copy gets a directory of its own, so nothing is overwritten; the
   copies stay until they are removed there. Folders, and files over 256 MiB, are refused.
 - An agent of a host shown as a chat, and the history and usage of its sessions, are not built yet.
+
+## Permission requests in the chat (ported from Orca)
+
+- The card names the tool and shows the whole command, or the changes as the rows of tools show them. Orca's card for
+  an agent in a terminal shows a summary of 200 characters.
+- Allow and Deny are the keys of Orca's card (`1` and Escape). The second choice of Claude Code (`2`, as Orca's keys on
+  the phone have it) is offered only when the hook suggests what it would allow, and the card says what that is. Orca
+  offers it also when the hook says nothing about suggestions.
+- For `ExitPlanMode` the digits allow more than once, so the card shows the plan and offers only the terminal and
+  "Keep planning".
+- A choice is sent only while the request that is shown is still the one the hook told last. Of several requests at
+  once only the last one is shown, as in Orca; not checked with a signed-in agent.
+- Claude Code tells that it asks by its `PermissionRequest` hook, which now also reports that it waits, without waiting
+  for the notification. The requests of Codex are shown too, where its hooks are trusted.

@@ -36,6 +36,7 @@ pub(super) struct Asked {
 impl Workbench {
     /// Look for a question of the agent of the chat.
     pub(super) fn read_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.read_approval(cx);
         let Some(chat) = &self.chat else {
             return;
         };
