@@ -3014,5 +3014,18 @@
   "1 changed file": "1 değişen dosya",
   "{} changed files": "{} değişen dosya",
   "Partial diff": "Kısmi fark",
-  "Show {} more": "{} tane daha göster"
+  "Show {} more": "{} tane daha göster",
+  "No tasks": "Görev yok",
+  "Added {}": "Eklendi: {}",
+  "Started {}": "Başlandı: {}",
+  "Completed {}": "Tamamlandı: {}",
+  "Skipped {}": "Atlandı: {}",
+  "Failed {}": "Başarısız: {}",
+  "Marked pending: {}": "Beklemede olarak işaretlendi: {}",
+  "Tasks unchanged": "Görevler değişmedi",
+  "Full task list": "Tüm görev listesi",
+  "1 background task": "1 arka plan görevi",
+  "{} background tasks": "{} arka plan görevi",
+  "Background agent": "Arka plan ajanı",
+  "Background command": "Arka plan komutu"
 }

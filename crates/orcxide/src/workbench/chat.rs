@@ -11,6 +11,7 @@ mod find;
 pub(super) mod queue;
 mod rows;
 mod runs;
+mod tasks;
 mod tools;
 
 use crate::config::ChatWidth;
@@ -53,6 +54,9 @@ pub(super) struct Chat {
     opened: HashSet<String>,
     /// The search, while it is open.
     find: Option<find::Find>,
+    /// The task list of the agent and what it runs in the background.
+    plan: Option<orcxide_core::Plan>,
+    background: Vec<orcxide_core::Background>,
     /// The pictures of each message.
     pictures: Vec<Vec<rows::Drawn>>,
     /// How many of the last messages are read, and whether there are earlier ones.
@@ -121,6 +125,8 @@ impl Workbench {
             scroll: ScrollHandle::new(),
             opened: HashSet::new(),
             find: None,
+            plan: None,
+            background: Vec::new(),
             pictures: Vec::new(),
             limit: rows::FIRST,
             more: false,
@@ -202,19 +208,19 @@ impl Workbench {
                 return None;
             }
             let asks = (agent == "codex").then(|| codex_questions_in(&file));
-            let (messages, more) = chat_window(&agent, &file, limit);
-            let pictures = rows::drawn(&messages);
-            Some(((messages, pictures, more), (file, modified), asks))
+            let shown = chat_window(&agent, &file, limit);
+            let pictures = rows::drawn(&shown.messages);
+            Some(((shown, pictures), (file, modified), asks))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some(((messages, pictures, more), read, asks)) = reading.await else {
+            let Some(((shown, pictures), read, asks)) = reading.await else {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 if let Some(chat) = this.chat.as_mut().filter(|c| c.pane == pane) {
                     // What was read before earlier messages were asked for does not answer that.
                     if chat.limit == limit {
-                        chat.show(messages, pictures, more);
+                        chat.show(shown, pictures);
                         chat.read = Some(read);
                     }
                     chat.codex_asks = asks.unwrap_or_default();
@@ -273,6 +279,7 @@ impl Workbench {
                 runs::Row::One(index) => one(index),
                 runs::Row::Run(start, end) => Self::run_row(chat, start, end, working, found, cx),
                 runs::Row::Changes(end) => Self::turn_changes(chat, end, cx),
+                runs::Row::Plan(start, end) => Self::plan_card(chat, start, end, cx),
             })
             .collect()
     }
@@ -355,6 +362,7 @@ impl Workbench {
                             .text_color(cx.theme().warning)
                             .child(notice)
                     }))
+                    .children(Self::docked(chat, cx))
                     .children(self.queue_view(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
             )

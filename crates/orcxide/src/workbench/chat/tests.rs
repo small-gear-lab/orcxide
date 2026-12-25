@@ -392,3 +392,26 @@ fn a_turn_ends_with_what_it_changed(cx: &mut TestAppContext) {
     click_selector("changed-2-0", cx);
     assert!(cx.debug_bounds("turn-diff").is_some());
 }
+
+#[gpui_kit::test]
+fn the_task_list_is_shown_where_it_changed_and_above_the_field(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[{"content":"a","status":"pending"}]}}]}}"#,
+        "\n",
+        r#"{"type":"assistant","message":{"content":[{"type":"text","text":"on it"}]}}"#,
+        "\n",
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"TodoWrite","input":{"todos":[{"content":"a","status":"in_progress"}]}},{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"serve","run_in_background":true}}]}}"#,
+        "\n",
+        r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t3","content":"Command running in background with ID: b1."}]}}"#,
+        "\n",
+    );
+    let (_place, _view, cx) = chat("chat-plan", said, "exec cat", cx);
+    assert!(cx.debug_bounds("plan-0").is_some() && cx.debug_bounds("plan-2").is_some());
+    assert!(cx.debug_bounds("whole-plan").is_none());
+    click_selector("full-list-2", cx);
+    assert!(cx.debug_bounds("whole-plan").is_some());
+    assert!(cx.debug_bounds("docked-list").is_none());
+    click_selector("docked-tasks", cx);
+    assert!(cx.debug_bounds("docked-list").is_some());
+    assert!(cx.debug_bounds("docked-background").is_some());
+}

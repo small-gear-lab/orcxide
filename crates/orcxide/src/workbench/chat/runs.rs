@@ -140,9 +140,17 @@ fn continued(clause: &str) -> String {
     })
 }
 
+/// A call that changed the task list: its card is shown in place.
+fn lists(message: &Message) -> bool {
+    message
+        .call
+        .as_ref()
+        .is_some_and(|call| call.plan.is_some())
+}
+
 /// The end of the run of calls that begins at `start`, when it folds: two calls or more.
 pub(super) fn run_from(messages: &[Message], start: usize) -> Option<usize> {
-    let calls = |message: &Message| message.tool && message.call.is_some();
+    let calls = |message: &Message| message.tool && message.call.is_some() && !lists(message);
     let end = start + messages[start..].iter().take_while(|m| calls(m)).count();
     (end - start >= 2).then_some(end)
 }
@@ -155,6 +163,8 @@ pub(super) enum Row {
     Run(usize, usize),
     /// The changes of the turn that ends before this message.
     Changes(usize),
+    /// Calls in a row that each changed the task list, shown as one card.
+    Plan(usize, usize),
 }
 
 /// The rows of these messages, in their order.
@@ -162,9 +172,15 @@ pub(super) fn rows(messages: &[Message], working: bool) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut index = 0;
     while index < messages.len() {
+        let lists = messages[index..].iter().take_while(|m| lists(m)).count();
         let run = run_from(messages, index);
-        rows.push(run.map_or(Row::One(index), |end| Row::Run(index, end)));
-        index = run.unwrap_or(index + 1);
+        if lists > 0 {
+            rows.push(Row::Plan(index, index + lists));
+            index += lists;
+        } else {
+            rows.push(run.map_or(Row::One(index), |end| Row::Run(index, end)));
+            index = run.unwrap_or(index + 1);
+        }
         if turn_ends(messages, index - 1, working) {
             let began = turn_start(messages, index).unwrap_or_default();
             if !changes(&messages[began..index]).is_empty() {
@@ -179,7 +195,7 @@ pub(super) fn rows(messages: &[Message], working: bool) -> Vec<Row> {
 pub(super) fn row_of(messages: &[Message], working: bool, message: usize) -> usize {
     let holds = |row: &Row| match *row {
         Row::One(at) => at == message,
-        Row::Run(start, end) => (start..end).contains(&message),
+        Row::Run(start, end) | Row::Plan(start, end) => (start..end).contains(&message),
         Row::Changes(_) => false,
     };
     rows(messages, working)

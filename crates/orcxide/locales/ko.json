@@ -3014,5 +3014,18 @@
   "1 changed file": "변경된 파일 1개",
   "{} changed files": "변경된 파일 {}개",
   "Partial diff": "일부 diff",
-  "Show {} more": "{}개 더 보기"
+  "Show {} more": "{}개 더 보기",
+  "No tasks": "작업 없음",
+  "Added {}": "추가: {}",
+  "Started {}": "시작: {}",
+  "Completed {}": "완료: {}",
+  "Skipped {}": "건너뜀: {}",
+  "Failed {}": "실패: {}",
+  "Marked pending: {}": "대기로 표시: {}",
+  "Tasks unchanged": "작업 변경 없음",
+  "Full task list": "전체 작업 목록",
+  "1 background task": "백그라운드 작업 1개",
+  "{} background tasks": "백그라운드 작업 {}개",
+  "Background agent": "백그라운드 에이전트",
+  "Background command": "백그라운드 명령"
 }

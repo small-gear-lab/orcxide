@@ -16,7 +16,9 @@ pub use limit::{LimitCut, limit_cut};
 mod opencode;
 mod others;
 mod pictures;
+mod tasks;
 pub use pictures::Picture;
+pub use tasks::{Background, Plan, Task, TaskStatus};
 #[cfg(test)]
 mod testing;
 mod within;
@@ -271,20 +273,38 @@ pub fn session_file_of(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> 
 /// What was said in a session, the oldest first, as far as it is shown.
 #[must_use]
 pub fn conversation(agent: &str, file: &Path) -> Vec<Message> {
-    window(agent, file, MESSAGES, false).0
+    window(agent, file, MESSAGES, false).messages
 }
 
-/// What a chat shows: the last `limit` messages with the reasoning of the agent and what happened between them.
+/// What a chat shows of a session.
+#[derive(Debug, Default)]
+pub struct Shown {
+    /// The last messages, with the reasoning of the agent and what happened between them.
+    pub messages: Vec<Message>,
+    /// There are earlier ones.
+    pub more: bool,
+    /// The task list of the agent, as it is now.
+    pub plan: Option<Plan>,
+    /// What it started in the background and runs still.
+    pub background: Vec<Background>,
+}
+
+/// What a chat shows of a session, with its last `limit` messages.
 #[must_use]
-pub fn chat_window(agent: &str, file: &Path, limit: usize) -> (Vec<Message>, bool) {
+pub fn chat_window(agent: &str, file: &Path, limit: usize) -> Shown {
     window(agent, file, limit, true)
 }
 
-fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> (Vec<Message>, bool) {
+fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
     let mut reading = reading_of(agent, file, limit, chat).unwrap_or_default();
     let extra = reading.messages.len().saturating_sub(limit);
-    let messages = reading.messages.split_off(extra);
-    (messages, extra > 0 || reading.dropped)
+    let plan = reading.kept.plan;
+    Shown {
+        messages: reading.messages.split_off(extra),
+        more: extra > 0 || reading.dropped,
+        plan: (!plan.tasks.is_empty()).then_some(plan),
+        background: reading.kept.background,
+    }
 }
 
 /// The `.jsonl` files at most `depth` directories under `directory`, with their times.
@@ -373,6 +393,8 @@ struct Reading {
     at: Option<i64>,
     /// Read for a chat, which shows the reasoning and the events too.
     chat: bool,
+    /// The tasks of the agent, for a chat.
+    kept: tasks::Kept,
     /// The message of Gemini that was read last, and whether it said something.
     last: Option<(String, bool)>,
 }
@@ -476,10 +498,12 @@ impl Reading {
         if let Some(message) = self.messages.last_mut() {
             message.call = Some(Box::new(Call::new(id.unwrap_or_default(), name, input)));
         }
+        self.keep_call(id.unwrap_or_default(), name, input);
     }
 
     /// What came of the call with this id.
     fn answered(&mut self, id: &str, output: &str, failed: bool) {
+        self.keep_answer(id, output, failed);
         let mut calls = self
             .messages
             .iter_mut()
@@ -519,6 +543,7 @@ impl Reading {
             self.pictured(paths);
             return;
         }
+        self.keep_notes(line);
         if self.chat && self.claude_aside(line) {
             return;
         }

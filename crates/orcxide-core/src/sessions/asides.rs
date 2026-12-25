@@ -95,7 +95,7 @@ mod tests {
         let file = place.path("t.jsonl");
         // What is not said is not told to others than a chat.
         assert!(conversation(agent, &file).iter().all(|m| m.aside.is_none()));
-        let shown = chat_window(agent, &file, 100).0;
+        let shown = chat_window(agent, &file, 100).messages;
         shown.into_iter().map(|m| (m.aside, m.text)).collect()
     }
 

@@ -104,6 +104,8 @@ pub struct Call {
     /// Absent until the call has answered.
     pub output: Option<String>,
     pub failed: bool,
+    /// The task list as this call left it, when it changed the list.
+    pub plan: Option<Box<super::Plan>>,
 }
 
 impl Call {
@@ -136,6 +138,7 @@ impl Call {
             files,
             output: None,
             failed: false,
+            plan: None,
         }
     }
 

@@ -2667,3 +2667,12 @@ Not as in Orca yet:
 - A turn ends with the files its calls changed, five shown before "Show N more"; a file opens to every edit of it, in
   order. As with the rows, the changes are what was asked of the tools: calls that failed or have not answered are left
   out, and what a command changed is not known. The turn that runs has no card yet.
+
+## Task lists and background work (ported from Orca)
+
+- `TodoWrite` of Claude Code and `update_plan` of Codex are a card where they were called: the whole list the first
+  time, then what changed, as in Orca. The list stays above the field while something of it is left.
+- Claude Code also keeps its list with `TaskCreate` and `TaskUpdate`, one task at a time; orcxide follows these too.
+- What was started with `run_in_background` is listed above the field until a task notification or a stop of it is in
+  the conversation. Orca asks a chat of its own transport and can stop one there; an agent in a terminal can not be
+  asked, so there is no Stop button, and work that died without a note stays listed. Codex tells nothing of this.

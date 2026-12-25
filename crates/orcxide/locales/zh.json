@@ -3014,5 +3014,18 @@
   "1 changed file": "1 个文件已更改",
   "{} changed files": "{} 个文件已更改",
   "Partial diff": "部分差异",
-  "Show {} more": "再显示 {} 个"
+  "Show {} more": "再显示 {} 个",
+  "No tasks": "没有任务",
+  "Added {}": "已添加 {}",
+  "Started {}": "已开始 {}",
+  "Completed {}": "已完成 {}",
+  "Skipped {}": "已跳过 {}",
+  "Failed {}": "失败 {}",
+  "Marked pending: {}": "已标记为待处理：{}",
+  "Tasks unchanged": "任务未变更",
+  "Full task list": "完整任务列表",
+  "1 background task": "1 个后台任务",
+  "{} background tasks": "{} 个后台任务",
+  "Background agent": "后台代理",
+  "Background command": "后台命令"
 }

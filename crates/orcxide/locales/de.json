@@ -3014,5 +3014,18 @@
   "1 changed file": "1 geänderte Datei",
   "{} changed files": "{} geänderte Dateien",
   "Partial diff": "Teilweiser Diff",
-  "Show {} more": "{} weitere anzeigen"
+  "Show {} more": "{} weitere anzeigen",
+  "No tasks": "Keine Aufgaben",
+  "Added {}": "Hinzugefügt: {}",
+  "Started {}": "Begonnen: {}",
+  "Completed {}": "Abgeschlossen: {}",
+  "Skipped {}": "Übersprungen: {}",
+  "Failed {}": "Fehlgeschlagen: {}",
+  "Marked pending: {}": "Als ausstehend markiert: {}",
+  "Tasks unchanged": "Aufgaben unverändert",
+  "Full task list": "Vollständige Aufgabenliste",
+  "1 background task": "1 Hintergrundaufgabe",
+  "{} background tasks": "{} Hintergrundaufgaben",
+  "Background agent": "Hintergrundagent",
+  "Background command": "Hintergrundbefehl"
 }

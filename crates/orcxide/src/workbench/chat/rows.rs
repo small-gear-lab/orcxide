@@ -24,7 +24,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
-use orcxide_core::{Message, Picture};
+use orcxide_core::{Message, Picture, Shown};
 
 use super::Chat;
 use crate::i18n::{tr, trf};
@@ -185,12 +185,14 @@ pub(super) fn said_row(
 impl Chat {
     /// Take what was read. It is shown at its end, except that what was at the top stays there when earlier messages
     /// come above it.
-    pub(super) fn show(&mut self, messages: Vec<Message>, pictures: Vec<Vec<Drawn>>, more: bool) {
+    pub(super) fn show(&mut self, shown: Shown, pictures: Vec<Vec<Drawn>>) {
         let earlier = self.earlier.take();
-        let added = earlier.map(|before| messages.len().saturating_sub(before));
-        self.messages = messages;
+        let added = earlier.map(|before| shown.messages.len().saturating_sub(before));
+        self.messages = shown.messages;
         self.pictures = pictures;
-        self.more = more;
+        self.more = shown.more;
+        self.plan = shown.plan;
+        self.background = shown.background;
         match added {
             // At rest or not, the rows above a message are the same.
             Some(added) => {

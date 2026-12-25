@@ -3013,5 +3013,18 @@
   "1 changed file": "1 件のファイルを変更",
   "{} changed files": "{} 件のファイルを変更",
   "Partial diff": "差分は一部のみ",
-  "Show {} more": "他 {} 件を表示"
+  "Show {} more": "他 {} 件を表示",
+  "No tasks": "タスクはありません",
+  "Added {}": "追加: {}",
+  "Started {}": "開始: {}",
+  "Completed {}": "完了: {}",
+  "Skipped {}": "スキップ: {}",
+  "Failed {}": "失敗: {}",
+  "Marked pending: {}": "保留に戻しました: {}",
+  "Tasks unchanged": "タスクは変わっていません",
+  "Full task list": "すべてのタスク",
+  "1 background task": "バックグラウンドタスク 1 件",
+  "{} background tasks": "バックグラウンドタスク {} 件",
+  "Background agent": "バックグラウンドのエージェント",
+  "Background command": "バックグラウンドのコマンド"
 }

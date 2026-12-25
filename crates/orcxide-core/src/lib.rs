@@ -161,10 +161,10 @@ pub use secrets::{
     secret_name_is_allowed,
 };
 pub use sessions::{
-    Aside, Call as ToolCall, Change as EditKind, ChatWithin, FileEdit, LimitCut, Line as EditLine,
-    Message, Picture, Roots, Session, add_resume_arguments, chat_window, chats_within,
-    conversation, delete_chat, limit_cut, resume_arguments, session_cache, session_file_of,
-    sessions, sessions_where,
+    Aside, Background, Call as ToolCall, Change as EditKind, ChatWithin, FileEdit, LimitCut,
+    Line as EditLine, Message, Picture, Plan, Roots, Session, Shown, Task, TaskStatus,
+    add_resume_arguments, chat_window, chats_within, conversation, delete_chat, limit_cut,
+    resume_arguments, session_cache, session_file_of, sessions, sessions_where,
 };
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,

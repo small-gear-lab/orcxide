@@ -3014,5 +3014,18 @@
   "1 changed file": "1 изменённый файл",
   "{} changed files": "Изменённых файлов: {}",
   "Partial diff": "Неполный diff",
-  "Show {} more": "Показать ещё {}"
+  "Show {} more": "Показать ещё {}",
+  "No tasks": "Нет задач",
+  "Added {}": "Добавлено: {}",
+  "Started {}": "Начато: {}",
+  "Completed {}": "Завершено: {}",
+  "Skipped {}": "Пропущено: {}",
+  "Failed {}": "Не выполнено: {}",
+  "Marked pending: {}": "Помечено как ожидающее: {}",
+  "Tasks unchanged": "Задачи не изменились",
+  "Full task list": "Полный список задач",
+  "1 background task": "1 фоновая задача",
+  "{} background tasks": "Фоновых задач: {}",
+  "Background agent": "Фоновый агент",
+  "Background command": "Фоновая команда"
 }
