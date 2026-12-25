@@ -107,6 +107,9 @@ pub enum Trigger {
     ChecksFailed,
     /// Not of GitHub: something on this machine asks for it.
     Webhook,
+    /// What happens to one pull request, which a wait watches.
+    #[serde(rename = "pr-watch")]
+    Pr,
 }
 
 impl Trigger {
@@ -116,6 +119,7 @@ impl Trigger {
             "github:pr" => Some(Self::PullRequest),
             "github:checks-failed" => Some(Self::ChecksFailed),
             "webhook" => Some(Self::Webhook),
+            "github:pr-watch" => Some(Self::Pr),
             _ => None,
         }
     }
@@ -126,13 +130,15 @@ impl Trigger {
             Self::PullRequest => "github:pr",
             Self::ChecksFailed => "github:checks-failed",
             Self::Webhook => "webhook",
+            Self::Pr => "github:pr-watch",
         }
     }
 
     /// What `gh` is asked; nothing for what is not of GitHub.
     const fn question(self) -> &'static [&'static str] {
         match self {
-            Self::Webhook => &[],
+            // The pull request is named in the question; see `ask_pr`.
+            Self::Webhook | Self::Pr => &[],
             // Pull requests are among the issues here, and each says who its author is to the repository.
             Self::Issue | Self::PullRequest => &[
                 "api",

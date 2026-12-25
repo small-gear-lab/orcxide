@@ -172,10 +172,15 @@ fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
             .ok()
             .and_then(|schedule| schedule.next(now, zone)),
     }
+    .or_else(|| automation.wait_due())
     .filter(|_| !automation.paused);
     let time = |at: i64| Timestamp::from_second(at).map(|at| zone.to_datetime(at));
     let when = match (&event, next.map(time).zip(Some(time(now)))) {
         _ if automation.paused => tr("Paused").to_owned(),
+        _ if let Some(once) = automation.once => match once.by.map(time).zip(Some(time(now))) {
+            Some((Ok(by), Ok(now))) => trf("Until {}", &[&at_words(by, now)]),
+            _ => tr("No deadline").to_owned(),
+        },
         (Some(event), _) => trf("On {}", &[event]),
         (None, Some((Ok(at), Ok(now)))) => at_words(at, now),
         _ => tr("Never").to_owned(),
@@ -484,6 +489,24 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
+    /// A wait that is cancelled never wakes the bot: it is always asked first.
+    fn ask_wait_cancel(
+        &mut self,
+        name: String,
+        lines: [String; 2],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = trf("Cancel waiting for {}?", &[&name]);
+        let lines = lines.into_iter().map(Line::Item).collect();
+        let cancel = Choice::new("cancel-wait", "Cancel waiting", true, move |this, _, cx| {
+            this.delete_automation(&name, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![cancel], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
     fn delete_automation(&mut self, name: &str, cx: &mut Context<Self>) {
         let removed = self.bots.automations.as_ref().map(|store| {
             store.change(|all| {
@@ -553,6 +576,7 @@ impl Workbench {
                 .tooltip(move |window, cx| Tooltip::new(tr(said)).build(window, cx))
         };
         let automation = &row.automation;
+        let waits = automation.once.is_some();
         let run = automation.name.clone();
         let started = automation
             .on
@@ -580,7 +604,10 @@ impl Workbench {
                     .child(row.when.clone()),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.write_automation(Some(was.clone()), window, cx);
+                // A wait is not changed: it is cancelled, and the bot makes another.
+                if !waits {
+                    this.write_automation(Some(was.clone()), window, cx);
+                }
             }));
         let (icon, word) = if paused {
             (IconName::CirclePlay, "Resume")
@@ -602,11 +629,18 @@ impl Workbench {
                 cx.listener(move |this, _, _, cx| this.pause_automation(&name, !paused, cx)),
             ))
             .child(
-                action("delete-automation", IconName::Trash, "Delete").on_click(cx.listener(
-                    move |this, _, window, cx| {
+                action(
+                    "delete-automation",
+                    IconName::Trash,
+                    if waits { "Cancel waiting" } else { "Delete" },
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if waits {
+                        this.ask_wait_cancel(gone.clone(), lines.clone(), window, cx);
+                    } else {
                         this.ask_automation_deletion(gone.clone(), lines.clone(), window, cx);
-                    },
-                )),
+                    }
+                })),
             )
     }
 

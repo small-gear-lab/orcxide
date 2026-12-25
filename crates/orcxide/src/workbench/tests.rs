@@ -10570,3 +10570,45 @@ fn the_results_of_a_bots_automations_land_in_its_home_chat(cx: &mut TestAppConte
     assert_eq!(active_path(&view, cx), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_wait_of_a_bot_is_cancelled_only_when_confirmed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-waits", cx);
+    let store = || crate::automations::Store::new(root.join("automations"));
+    let home = root.join("bots/scout");
+    crate::cli::automation::add(
+        &store(),
+        &home,
+        "stretch",
+        &[
+            "--once",
+            "--by",
+            &jiff::Timestamp::from_second(jiff::Timestamp::now().as_second() + 3600)
+                .expect("time")
+                .to_string(),
+            "--prompt",
+            "Remind me to stretch.",
+        ],
+    )
+    .expect("added");
+    view.update(cx, |workbench, _| workbench.set_automations(store()));
+    press("bot-banner", cx);
+    // Cancelling is asked even when removing an automation is not.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.prefs.confirmations.automations = false;
+        });
+    });
+    press("delete-automation-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Cancel waiting for stretch?"), "{said}");
+    assert!(said.contains("Remind me to stretch."), "{said}");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(store().automations().expect("read").len(), 1);
+    press("delete-automation-0", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(store().automations().expect("read"), []);
+    let _ = std::fs::remove_dir_all(&root);
+}

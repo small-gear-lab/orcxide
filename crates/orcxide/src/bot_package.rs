@@ -307,6 +307,10 @@ fn pack_automations(
     let own = format!("{}: ", bot.name);
     let mut packed = Vec::new();
     for automation in all.iter().filter(|a| a.directory == bot.home) {
+        // A wait is for one moment of this bot.
+        if automation.once.is_some() {
+            continue;
+        }
         let name = automation.name.strip_prefix(&own);
         let name = name.unwrap_or(&automation.name).to_owned();
         if automation.precheck.is_some() {
@@ -467,6 +471,8 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 from: Vec::new(),
                 except_from: Vec::new(),
                 token: None,
+                once: None,
+                subject: None,
                 since: now,
                 runs_in: packed.runs_in,
                 // Nothing that arrived from elsewhere starts turns by itself.

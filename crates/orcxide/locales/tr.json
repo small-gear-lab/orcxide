@@ -3330,5 +3330,9 @@
   "Arrived before the chat was cleared. It won't go to {}.": "Sohbet temizlenmeden önce ulaştı. {} bunu görmeyecek.",
   "{} hasn't read this yet. It goes with your next message.": "{} bunu henüz okumadı. Sonraki mesajınızla birlikte gönderilecek.",
   "Open run": "Çalıştırmayı aç",
-  "asked": "istendi"
+  "asked": "istendi",
+  "No deadline": "Son tarih yok",
+  "Until {}": "{} zamanına kadar",
+  "Cancel waiting": "Beklemeyi iptal et",
+  "Cancel waiting for {}?": "{} için bekleme iptal edilsin mi?"
 }

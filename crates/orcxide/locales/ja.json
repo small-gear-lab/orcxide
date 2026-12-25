@@ -3329,5 +3329,9 @@
   "Arrived before the chat was cleared. It won't go to {}.": "チャットがクリアされる前に届きました。{} には送られません。",
   "{} hasn't read this yet. It goes with your next message.": "{} はまだこれを読んでいません。次のメッセージと一緒に送られます。",
   "Open run": "実行を開く",
-  "asked": "依頼済み"
+  "asked": "依頼済み",
+  "No deadline": "期限なし",
+  "Until {}": "{} まで",
+  "Cancel waiting": "待機をキャンセル",
+  "Cancel waiting for {}?": "{} の待機をキャンセルしますか？"
 }

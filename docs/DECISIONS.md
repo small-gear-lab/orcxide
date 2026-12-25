@@ -2969,6 +2969,23 @@ send --to bot:<name>` writes to a bot.
   sending turn is for, and is not mailed to a bot on another computer. Nothing limits bots that answer each other
   without end but what their preamble says.
 
+## Bots: waits (#654)
+
+After Orca, a wait is an automation of a bot that runs at most once and is then deleted: `orcxide automation add
+NAME --once` with `--by TIME`, `--on EVENT` or both, and `orcxide automation watch-pr OWNER/REPO#N`. It wakes the
+bot in its Home Chat. Without `--by`, one that waits for an event ends after seven days. The bot's page lists its
+waits with "Until …", and cancels one after asking; the row of the bot says what it waits for.
+
+- The events are those orcxide has: a webhook, the GitHub triggers, and for one pull request the end of its checks, a
+  conflict, its merge or closing, and each review and comment, read with `gh pr view` every few minutes. Which of them
+  is already so when the wait is made does not wake it: the deadline does.
+- **Not as Orca:** a wait always runs in the Home Chat, not in the chat that made it, and there is no card when it
+  ends: the message says why it woke. A wait is not changed, only removed and made again. It takes no `--precheck`.
+- A paused bot's waits stay until it is resumed.
+- Waiting for Slack, mail or a calendar is not there, since orcxide is not connected to them. What can call a webhook
+  on this computer can wake a bot.
+- Not verified: `watch-pr` against GitHub itself; its test reads a stand-in's answer.
+
 ## Bots: the chats and workers under a bot (#651, #653)
 
 Under each bot are its Home Chat, its other open chats and, under the chat that started them, the workspaces of its

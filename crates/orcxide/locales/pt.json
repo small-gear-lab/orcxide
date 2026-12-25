@@ -3330,5 +3330,9 @@
   "Arrived before the chat was cleared. It won't go to {}.": "Chegou antes de o chat ser limpo. Não será enviado para {}.",
   "{} hasn't read this yet. It goes with your next message.": "{} ainda não leu isto. Irá junto com sua próxima mensagem.",
   "Open run": "Abrir execução",
-  "asked": "pedido"
+  "asked": "pedido",
+  "No deadline": "Sem prazo",
+  "Until {}": "Até {}",
+  "Cancel waiting": "Cancelar espera",
+  "Cancel waiting for {}?": "Cancelar a espera de {}?"
 }

@@ -46,10 +46,11 @@ fn show(automation: &Automation, as_json: bool, out: &mut impl Write) -> Result<
     if as_json {
         return writeln!(out, "{}", json!(shown)).map_err(|error| error.to_string());
     }
-    let when = shown.on.map_or_else(
-        || format!("schedule: {}", shown.schedule),
-        |on| format!("on: {}", on.name()),
-    );
+    let when = match (shown.once, shown.on) {
+        (Some(_), _) => format!("wait: {}", super::described_start(&shown)),
+        (None, Some(on)) => format!("on: {}", on.name()),
+        (None, None) => format!("schedule: {}", shown.schedule),
+    };
     let lines = [
         format!("name: {}", shown.name),
         when,
@@ -140,6 +141,9 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
 
 /// The automation that `was` becomes with what is wanted.
 fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, String> {
+    if was.once.is_some() {
+        return Err("a wait is not changed: remove it and make it again".to_owned());
+    }
     let given = |option| wanted.values.iter().any(|(name, _)| *name == option);
     let mut options: Vec<String> = Vec::new();
     for option in [

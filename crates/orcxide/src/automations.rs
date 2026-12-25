@@ -142,6 +142,17 @@ impl Schedule {
     }
 }
 
+/// How long a wait without a deadline waits for its event, and the furthest a deadline may be, in seconds.
+pub const WAIT_EXPIRY: i64 = 7 * 24 * 3600;
+pub const WAIT_MAX: i64 = 360 * 24 * 3600;
+
+/// A wait: an automation that runs at most once, on its first event or at its deadline, and is then deleted.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Once {
+    /// The deadline, in seconds since 1970. Without one it runs after seven days if no event came.
+    pub by: Option<i64>,
+}
+
 /// Where the runs of a bot's automation happen.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -194,6 +205,11 @@ pub struct Automation {
     /// Never the events of these.
     #[serde(default)]
     pub except_from: Vec<String>,
+    #[serde(default)]
+    pub once: Option<Once>,
+    /// The pull request that `github:pr-watch` watches, as `owner/repo#n`.
+    #[serde(default)]
+    pub subject: Option<String>,
     /// The secret that a webhook has to show.
     #[serde(default)]
     pub token: Option<String>,
@@ -216,6 +232,14 @@ pub enum Outcome {
     Failed(String),
     /// Its prompt is to be typed into the bot's Home Chat.
     Asked,
+}
+
+impl Automation {
+    /// When a wait is over whether or not anything happened.
+    pub fn wait_due(&self) -> Option<i64> {
+        self.once
+            .map(|once| once.by.unwrap_or(self.since + WAIT_EXPIRY))
+    }
 }
 
 /// What was done, by the name of the automation.
@@ -326,6 +350,18 @@ impl Store {
         })
     }
 
+    /// Take away an automation that is to run for the last time; whether it was still there.
+    pub fn claim(&self, name: &str) -> Result<bool, String> {
+        let mut found = false;
+        self.change(|all| {
+            let before = all.len();
+            all.retain(|a| a.name != name);
+            found = all.len() < before;
+            Ok(())
+        })?;
+        Ok(found)
+    }
+
     /// Change the definitions.
     pub fn change(
         &self,
@@ -379,6 +415,13 @@ impl Store {
         Ok(if first { Vec::new() } else { new })
     }
 
+    /// The waits whose time has come.
+    pub fn due_waits(&self, now: i64) -> Result<Vec<Automation>, String> {
+        let mut all = self.automations()?;
+        all.retain(|a| !a.paused && a.wait_due().is_some_and(|at| at <= now));
+        Ok(all)
+    }
+
     /// The automations that are due now, each only once. Those that are too late are written down as missed.
     pub fn take_due(&self, now: i64, zone: &TimeZone) -> Result<Vec<Automation>, String> {
         let all = self.automations()?;
@@ -389,7 +432,10 @@ impl Store {
         let mut history = self.history()?;
         let mut due = Vec::new();
         let mut changed = false;
-        for automation in all.into_iter().filter(|a| a.on.is_none() && !a.paused) {
+        for automation in all
+            .into_iter()
+            .filter(|a| a.on.is_none() && a.once.is_none() && !a.paused)
+        {
             let checked = history.checked.get(&automation.name);
             let after = checked.copied().unwrap_or(0).max(automation.since);
             let Some(at) = Schedule::parse(&automation.schedule)?.due(after, now, zone) else {
@@ -497,6 +543,8 @@ mod tests {
         let one = |name: &str, grace_minutes| Automation {
             runs_in: RunsIn::New,
             results_to: ResultsTo::Chat,
+            once: None,
+            subject: None,
             name: name.to_owned(),
             schedule: "30 9 * * *".to_owned(),
             agent: "claude".to_owned(),

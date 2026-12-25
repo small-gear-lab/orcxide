@@ -389,6 +389,11 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
          **Other bots:** ask another of your owner's bots with `\"$ORCXIDE_CLI\" orchestration send --to bot:<name> \
          --subject '<title>' --body '...'` (`\"$ORCXIDE_CLI\" bot list` names them); it reads it in its Home Chat and \
          answers in yours.\n\n\
+         **Waiting:** do not poll or sleep for what comes later: `\"$ORCXIDE_CLI\" automation add '<name>' --once \
+         --by <time with its offset> --prompt '...'` wakes you then, with `--on webhook` or `--on \
+         github:checks-failed` also on that; `\"$ORCXIDE_CLI\" automation watch-pr <owner/repo#n> [--for 2h]` \
+         wakes you on a pull request's checks, review, merge or close. It runs once in your Home Chat; `automation \
+         remove '<name>'` cancels it.\n\n\
          ## Core rules\n\n\
          - Silence: to stay silent (nobody waits, or you already replied), make your final message only \
          `{BOT_QUIET_MARKER}`, even where SOUL.md or MEMORY.md asks for a status line; orcxide then posts and notifies \

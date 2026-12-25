@@ -2,6 +2,7 @@
 
 mod edit;
 mod results;
+mod watch;
 pub use results::RUN_KEY;
 
 use std::io::Write;
@@ -18,7 +19,8 @@ use serde_json::json;
 use super::agent::{self, Context};
 use super::{bot, terminal, usage};
 use crate::automations::{
-    Automation, Cause, Ended, GRACE, Outcome, ResultsTo, Run, RunsIn, Schedule, Store, passes,
+    Automation, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunsIn, Schedule, Store,
+    WAIT_MAX, passes,
 };
 use crate::github::{self, Gh, Trigger};
 use crate::launch::bots_of_user;
@@ -124,6 +126,10 @@ fn complain(error: &str) {
 }
 
 fn run_now(store: &Store, automation: &Automation, cause: Cause) -> Result<(), String> {
+    if automation.once.is_some() {
+        let bots = bots_of_user().ok_or("there is no directory of bots")?;
+        return wake(store, &bots, automation, cause);
+    }
     let context = Context::of_user();
     let outcome = context
         .as_ref()
@@ -211,8 +217,46 @@ fn last_lines(mut lines: Vec<String>) -> String {
     lines[first..].join("\n")
 }
 
+/// A wait is over: its prompt goes to the Home Chat of its bot, and it is gone. A paused bot's waits on.
+fn wake(store: &Store, bots: &Bots, automation: &Automation, cause: Cause) -> Result<(), String> {
+    let bot = bots.of_home(&automation.directory);
+    if bot.as_ref().is_some_and(|bot| bot.settings.paused) {
+        return Ok(());
+    }
+    // Whoever claims it first runs it, and a cancelled one is not run.
+    if !store.claim(&automation.name)? {
+        return Ok(());
+    }
+    let Some(bot) = bot else {
+        return Ok(());
+    };
+    let why = match (cause, automation.on) {
+        (Cause::Event, _) => "what it waited for happened",
+        (_, None) => "the time it was set for came",
+        (_, Some(_)) => "its deadline came first, and no event",
+    };
+    let words = format!(
+        "{}\n\n[orcxide: This is your wait \"{}\": {why}. The wait is over and gone.]",
+        automation.prompt, automation.name
+    );
+    let key = format!("wait:{}", automation.name);
+    ChatResults::new(&bot.home)
+        .owe(&key, &words)
+        .map_err(|error| {
+            // It waits on rather than be lost.
+            let back = store.change(|all| {
+                all.push(automation.clone());
+                Ok(())
+            });
+            back.err().unwrap_or_else(|| error.to_string())
+        })
+}
+
 fn run_due(store: &Store) -> Result<(), String> {
     let now = Timestamp::now().as_second();
+    for automation in store.due_waits(now)? {
+        run_now(store, &automation, Cause::Scheduled)?;
+    }
     for automation in store.take_due(now, &TimeZone::system())? {
         run_now(store, &automation, Cause::Scheduled)?;
     }
@@ -248,7 +292,11 @@ fn run_events(
             from: &automation.from,
             except_from: &automation.except_from,
         };
-        let events = match github::ask(gh, trigger, &repository, askers) {
+        let asked_of = automation.subject.as_ref().map_or_else(
+            || github::ask(gh, trigger, &repository, askers),
+            |subject| watch::ask_pr(gh, subject, &repository),
+        );
+        let events = match asked_of {
             Ok(events) => events,
             Err(error) => {
                 complain(&format!("{}: {error}", automation.name));
@@ -258,6 +306,9 @@ fn run_events(
         // What happens while it is paused is remembered, and not run later.
         let anyone = automation.anyone;
         let mut asked = format!("{} {anyone} {}", trigger.name(), repository.display());
+        if let Some(subject) = &automation.subject {
+            asked = format!("{asked} {subject}");
+        }
         // Other people who count are a new question: what is open now is past.
         if !automation.from.is_empty() || !automation.except_from.is_empty() {
             let lists = format!(" {:?} {:?}", automation.from, automation.except_from);
@@ -392,10 +443,13 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         from: Vec::new(),
         except_from: Vec::new(),
         token: None,
+        once: None,
+        subject: None,
         runs_in: RunsIn::New,
         results_to: ResultsTo::Chat,
     };
     let mut react = false;
+    let (mut once, mut by) = (false, None);
     let mut words = options.iter();
     while let Some(&option) = words.next() {
         match option {
@@ -403,6 +457,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
             "--anyone" => automation.anyone = true,
             "--disabled" => automation.paused = true,
             "--let-react" => react = true,
+            "--once" => once = true,
             _ => {
                 let value = (*words.next().ok_or_else(usage)?).to_owned();
                 match option {
@@ -428,6 +483,13 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                             _ => return Err("--results-to must be chat or none".to_owned()),
                         };
                     }
+                    "--by" => {
+                        let at: Timestamp = value.parse().map_err(|_| {
+                            "--by takes a time with its offset, such as 2026-05-01T09:00:00+09:00"
+                        })?;
+                        by = Some(at.as_second());
+                    }
+                    "--subject" => automation.subject = Some(value),
                     "--cwd" => automation.directory = here.join(value),
                     "--prompt" => automation.prompt = value,
                     "--precheck" => automation.precheck = Some(value),
@@ -441,13 +503,167 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
     if react && automation.results_to == ResultsTo::Chat {
         automation.results_to = ResultsTo::React;
     }
+    if once {
+        automation.once = Some(Once { by });
+    } else if by.is_some() {
+        return Err("--by goes with --once".to_owned());
+    }
     Ok(automation)
+}
+
+/// What a wait cannot be. Without an event it is a reminder for its deadline.
+fn waits(automation: &Automation, once: Once, options: &[&str]) -> Result<(), String> {
+    if !automation.schedule.is_empty() {
+        return Err("a wait runs once: give --on or --by, not --schedule".to_owned());
+    }
+    if automation.on.is_none() && once.by.is_none() {
+        return Err("a wait needs --on <event> or --by <time>".to_owned());
+    }
+    if automation.precheck.is_some() || automation.reuse {
+        return Err("a wait takes no --precheck or --reuse".to_owned());
+    }
+    if options.windows(2).any(|pair| pair == ["--runs-in", "new"]) {
+        return Err("a wait runs in the bot's Home Chat".to_owned());
+    }
+    let now = automation.since;
+    if once.by.is_some_and(|by| by <= now || by > now + WAIT_MAX) {
+        return Err("--by must be a time to come, within a year".to_owned());
+    }
+    Ok(())
+}
+
+/// The length of `--for`, in seconds: `45m`, `2h` or `1h30m`.
+fn length(text: &str) -> Option<i64> {
+    let (hours, rest) = text
+        .split_once('h')
+        .map_or(("0", text), |(h, rest)| (h, rest));
+    let minutes = match rest {
+        "" => "0",
+        rest => rest.strip_suffix('m')?,
+    };
+    let seconds = hours
+        .parse::<u32>()
+        .ok()
+        .zip(minutes.parse::<u32>().ok())
+        .map(|(h, m)| i64::from(h) * 3600 + i64::from(m) * 60)?;
+    (seconds > 0 && seconds <= WAIT_MAX).then_some(seconds)
+}
+
+/// Without `--by` or `--for`, a watch wakes this long after it is made, whatever has happened.
+const WATCH_FOR: i64 = 2 * 3600;
+
+/// `watch-pr`: one wait on everything that can need a pull request's next step, as the options of `add` it stands for.
+/// Ported from Orca (<https://github.com/stablyai/orca>) at commit 1809e79ac12c:
+/// `src/cli/automations/automation-watch-pr.ts`. Copyright (c) 2026 Lovecast Inc., MIT License: see
+/// `licenses/orca-MIT.txt`.
+fn watch_pr(pr: &str, options: &[&str], now: i64) -> Result<(String, Vec<String>), String> {
+    let (repository, number) = watch::pr_ref(pr).ok_or(
+        "watch-pr takes one pull request: owner/repo#123 or its https://github.com/owner/repo/pull/123 link",
+    )?;
+    let pr = format!("{repository}#{number}");
+    let (mut name, mut prompt, mut by, mut lasts) = (None, None, None, None);
+    let mut others = Vec::new();
+    let mut words = options.iter();
+    while let Some(&option) = words.next() {
+        let value = *words.next().ok_or_else(usage)?;
+        match option {
+            "--name" => name = Some(value.to_owned()),
+            "--prompt" => prompt = Some(value),
+            "--by" => by = Some(value.to_owned()),
+            "--for" => {
+                let seconds = length(value)
+                    .ok_or("--for takes a length like 45m, 2h or 1h30m, up to a year")?;
+                lasts = Some(seconds);
+            }
+            _ => others.extend([option.to_owned(), value.to_owned()]),
+        }
+    }
+    if by.is_some() && lasts.is_some() {
+        return Err("Use --by or --for, not both".to_owned());
+    }
+    let by = match by {
+        Some(by) => by,
+        None => Timestamp::from_second(now + lasts.unwrap_or(WATCH_FOR))
+            .map_err(|error| error.to_string())?
+            .to_string(),
+    };
+    let prompt = prompt.map_or_else(
+        || {
+            format!(
+                "Pull request {pr}: whether an event or the deadline woke you, read it fresh with gh (state, \
+                 mergeable, checks, unresolved review threads), then say what it needs next."
+            )
+        },
+        |asked| {
+            format!(
+                "{asked}\n\nIf orcxide says the deadline came first, no event came in time: read {pr} fresh with gh \
+                 (state, mergeable, checks) before acting."
+            )
+        },
+    );
+    let name = name.unwrap_or_else(|| format!("PR {pr}"));
+    let mut added: Vec<String> = [
+        "--once",
+        "--on",
+        "github:pr-watch",
+        "--subject",
+        &pr,
+        "--by",
+        &by,
+        "--prompt",
+        &prompt,
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    added.extend(others);
+    Ok((name, added))
+}
+
+/// Add a wait; only a bot has a chat that it can wake.
+fn add_for_bot(
+    store: &Store,
+    bots: Option<&Bots>,
+    here: &Path,
+    name: &str,
+    options: &[&str],
+) -> Result<(), String> {
+    // A bot's wait is made in its home, wherever the bot asks from.
+    let own = std::env::var(crate::launch::BOT_VARIABLE)
+        .ok()
+        .and_then(|folder| bots?.get(&folder).ok())
+        .filter(|_| options.contains(&"--once"));
+    let here = own.as_ref().map_or(here, |bot| bot.home.as_path());
+    let automation = checked(here, name, options)?;
+    if automation.once.is_some()
+        && bots
+            .and_then(|b| b.of_home(&automation.directory))
+            .is_none()
+    {
+        return Err("a wait is of a bot: make it from the bot's home, or give --cwd".to_owned());
+    }
+    add(store, here, name, options)
 }
 
 /// The automation that the options describe, when it is one that can run.
 fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = described(here, name, options)?;
-    if automation.on.is_none() {
+    let watches = automation.on == Some(Trigger::Pr);
+    if watches != automation.subject.is_some() || (watches && automation.once.is_none()) {
+        return Err(
+            "github:pr-watch is a wait, with --once and --subject <owner/repo#n>".to_owned(),
+        );
+    }
+    if let Some(subject) = &automation.subject
+        && watch::pr_ref(subject).is_none()
+    {
+        return Err(format!(
+            "{subject:?} is not a pull request: owner/repo#n or its link"
+        ));
+    }
+    if let Some(once) = automation.once {
+        waits(&automation, once, options)?;
+        automation.runs_in = RunsIn::Chat;
+    } else if automation.on.is_none() {
         Schedule::parse(&automation.schedule)?;
     } else if !automation.schedule.is_empty() {
         return Err("give --schedule or --on, not both".to_owned());
@@ -485,6 +701,23 @@ pub fn add(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(
     })
 }
 
+/// What starts an automation, as `list` says it.
+fn described_start(a: &Automation) -> String {
+    let started: &str = match a.on {
+        Some(on) => on.name(),
+        None => &a.schedule,
+    };
+    let Some(once) = a.once else {
+        return started.to_owned();
+    };
+    let mut words = vec!["once".to_owned()];
+    words.extend(Some(started).filter(|s| !s.is_empty()).map(str::to_owned));
+    words.extend(a.subject.clone());
+    let by = once.by.and_then(|by| Timestamp::from_second(by).ok());
+    words.extend(by.map(|by| format!("by {by}")));
+    words.join(" ")
+}
+
 fn act(
     store: &Store,
     context: impl FnOnce() -> Result<Context, String>,
@@ -502,8 +735,14 @@ fn act(
             .ok_or_else(|| format!("there is no automation {name:?}"))
     };
     match words[..] {
+        ["watch-pr", pr, ref options @ ..] => {
+            let (name, options) = watch_pr(pr, options, Timestamp::now().as_second())?;
+            let options: Vec<&str> = options.iter().map(String::as_str).collect();
+            add_for_bot(store, bots_of_user().as_ref(), here, &name, &options)?;
+            writeln!(out, "{name}").map_err(|error| error.to_string())
+        }
         ["add", name, ref options @ ..] => {
-            add(store, here, name, options)?;
+            add_for_bot(store, bots_of_user().as_ref(), here, name, options)?;
             let Some(token) = find(name)?.token else {
                 return Ok(());
             };
@@ -525,7 +764,7 @@ fn act(
             }
             all.iter()
                 .try_for_each(|a| {
-                    let when = a.on.map_or(a.schedule.as_str(), |on| on.name());
+                    let when = described_start(a);
                     let directory = a.directory.display();
                     writeln!(out, "{}\t{when}\t{}\t{directory}", a.name, a.agent)
                 })
@@ -886,5 +1125,105 @@ mod tests {
         write_frame(&mut stream, &Frame::message(&ClientMessage::Stop)).expect("stop");
         daemon.join().expect("thread").expect("serve");
         let _ = std::fs::remove_dir_all(&path);
+    }
+
+    #[test]
+    fn a_wait_runs_once_on_its_time_or_event_and_is_gone() {
+        let root = std::env::temp_dir().join(format!("orcxide-wait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bots = Bots::new(root.join("bots"));
+        let settings = orcxide_core::BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+        };
+        let scout = bots.create("Scout", settings).expect("made");
+        let store = Store::new(root.join("automations"));
+        let add = |name: &str, options: &[&str]| {
+            add_for_bot(&store, Some(&bots), &scout.home, name, options)
+        };
+        let soon = |seconds| {
+            Timestamp::from_second(Timestamp::now().as_second() + seconds)
+                .expect("time")
+                .to_string()
+        };
+        // What is not a wait, or is of no bot.
+        assert!(add("x", &["--once", "--prompt", "p"]).is_err());
+        assert!(add("x", &["--by", &soon(60), "--prompt", "p"]).is_err());
+        assert!(add("x", &["--once", "--by", &soon(-60), "--prompt", "p"]).is_err());
+        assert!(
+            add(
+                "x",
+                &[
+                    "--once",
+                    "--by",
+                    &soon(60),
+                    "--runs-in",
+                    "new",
+                    "--prompt",
+                    "p"
+                ]
+            )
+            .is_err()
+        );
+        assert!(
+            add(
+                "x",
+                &[
+                    "--on",
+                    "github:pr-watch",
+                    "--subject",
+                    "o/r#1",
+                    "--prompt",
+                    "p"
+                ]
+            )
+            .is_err()
+        );
+        let there = [
+            "--once",
+            "--by",
+            &soon(60),
+            "--prompt",
+            "p",
+            "--cwd",
+            "/tmp",
+        ];
+        assert!(add("x", &there).is_err());
+
+        add(
+            "stretch",
+            &["--once", "--by", &soon(60), "--prompt", "Remind me."],
+        )
+        .expect("added");
+        let (name, options) =
+            watch_pr("https://github.com/o/r/pull/3", &["--for", "45m"], 1_000).expect("watch");
+        assert_eq!(name, "PR o/r#3");
+        assert!(options.contains(&"1970-01-01T01:01:40Z".to_owned()));
+        assert!(watch_pr("o/r#3", &["--for", "0m"], 0).is_err());
+        assert!(watch_pr("o/r#3", &["--for", "1h", "--by", "x"], 0).is_err());
+
+        let now = Timestamp::now().as_second();
+        assert_eq!(store.due_waits(now).expect("read"), []);
+        let due = store.due_waits(now + 61).expect("read");
+        assert_eq!(due.len(), 1);
+        let results = ChatResults::new(&scout.home);
+        wake(&store, &bots, &due[0], Cause::Scheduled).expect("woken");
+        // A second claim, as of a deadline and an event at once, finds nothing.
+        wake(&store, &bots, &due[0], Cause::Event).expect("claimed already");
+        let owed = results.owed();
+        assert_eq!(owed.len(), 1);
+        assert_eq!(
+            owed[0].words,
+            "Remind me.\n\n[orcxide: This is your wait \"stretch\": the time it was set for came. The wait is over and \
+             gone.]"
+        );
+        assert_eq!(store.automations().expect("read"), []);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

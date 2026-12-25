@@ -3330,5 +3330,9 @@
   "Arrived before the chat was cleared. It won't go to {}.": "Поступило до очистки чата. {} не получит этот результат.",
   "{} hasn't read this yet. It goes with your next message.": "{} ещё не видит этот результат. Он будет передан с вашим следующим сообщением.",
   "Open run": "Открыть запуск",
-  "asked": "передано"
+  "asked": "передано",
+  "No deadline": "Без срока",
+  "Until {}": "До {}",
+  "Cancel waiting": "Отменить ожидание",
+  "Cancel waiting for {}?": "Отменить ожидание {}?"
 }

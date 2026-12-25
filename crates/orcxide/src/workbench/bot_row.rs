@@ -148,8 +148,13 @@ impl Workbench {
                 let next = automations
                     .iter()
                     .flatten()
-                    .filter(|a| a.directory == bot.home && !a.paused && a.on.is_none())
+                    .filter(|a| {
+                        a.directory == bot.home && !a.paused && (a.on.is_none() || a.once.is_some())
+                    })
                     .filter_map(|a| {
+                        if let Some(due) = a.wait_due() {
+                            return Some((a.name.clone(), due));
+                        }
                         let schedule = Schedule::parse(&a.schedule).ok()?;
                         Some((a.name.clone(), schedule.next(now, &zone)?))
                     })

@@ -3330,5 +3330,9 @@
   "Arrived before the chat was cleared. It won't go to {}.": "채팅을 지우기 전에 도착했습니다. {}에게는 전달되지 않습니다.",
   "{} hasn't read this yet. It goes with your next message.": "{}이(가) 아직 이 내용을 읽지 않았습니다. 다음 메시지와 함께 전달됩니다.",
   "Open run": "실행 열기",
-  "asked": "요청함"
+  "asked": "요청함",
+  "No deadline": "기한 없음",
+  "Until {}": "{}까지",
+  "Cancel waiting": "대기 취소",
+  "Cancel waiting for {}?": "{} 대기를 취소할까요?"
 }

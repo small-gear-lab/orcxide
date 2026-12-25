@@ -3330,5 +3330,9 @@
   "Arrived before the chat was cleared. It won't go to {}.": "在聊天清除前已送達，不會傳給 {}。",
   "{} hasn't read this yet. It goes with your next message.": "{} 尚未讀取此內容，將隨你的下一則訊息一併送出。",
   "Open run": "開啟執行紀錄",
-  "asked": "已交給"
+  "asked": "已交給",
+  "No deadline": "無期限",
+  "Until {}": "至 {}",
+  "Cancel waiting": "取消等待",
+  "Cancel waiting for {}?": "取消等待 {}？"
 }

@@ -158,6 +158,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
           [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse] [--disabled]
   orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
   orcxide automation add NAME --on webhook --prompt TEXT   prints how to call it
+  orcxide automation add NAME --once [--by TIME] [--on EVENT] --prompt TEXT    a wait of a bot, which wakes it once
+  orcxide automation watch-pr OWNER/REPO#N [--by TIME|--for 2h] [--prompt TEXT]    wait for a pull request
   orcxide automation list|remove NAME|run NAME|runs NAME|pause NAME|resume NAME
   orcxide automation show NAME
   orcxide automation edit NAME [--name NEW] [--schedule CRON|--on EVENT] [--prompt TEXT] [--agent NAME]
