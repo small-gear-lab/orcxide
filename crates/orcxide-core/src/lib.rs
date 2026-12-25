@@ -154,7 +154,10 @@ pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_merging,
     pull_plan, rebase, rebase_plan, sync,
 };
-pub use usage::{Running, TICKS_PER_SECOND, disk_use, running};
+pub use usage::{
+    Listener, Refused, Running, Seen, TICKS_PER_SECOND, disk_use, listening, running, scan,
+    stop_listener,
+};
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches,
     choose_base_ref, chosen_base_ref, create, create_beside, list, list_with, loss, loss_with,

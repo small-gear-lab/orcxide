@@ -1976,3 +1976,16 @@ command.
   in Orcxide" (`browser.open_links_modifier_inverts`), to the other of the two. An address that asks to sign in for a
   program (OAuth) always goes to the system browser. The links elsewhere in the window, Orca's "Open links as" and
   "in the background", and its question at the first link are not there.
+
+## Ports (#521)
+
+The status bar card and the Ports panel follow Orca, except:
+
+- **Stop Process asks first**, and names the process, the address and the workspace. The process is looked at again
+  behind a `pidfd`, so one that took over its number is not signalled, and it gets `SIGTERM` as in Orca.
+- A port is opened in the built-in browser. Orca's address as a terminal advertised it, the titles and icons of pages,
+  the labels on `localhost` and "Copy Details" are not taken.
+- **SSH hosts.** What listens on a host is read from its `/proc/net/tcp`, so a port has no program name there and only
+  Linux hosts are read. A forward is an `ssh -N -L` of its own, bound to `127.0.0.1`; it is held by the window and
+  ends with it. Orca saves forwards and restores them; here the lasting ones are `forward` of a repository in the
+  configuration.

@@ -54,7 +54,7 @@ impl Workbench {
     }
 
     /// The name the list gives a workspace.
-    fn workspace_name(&self, path: &Path) -> String {
+    pub(super) fn workspace_name(&self, path: &Path) -> String {
         self.sidebar
             .projects
             .iter()

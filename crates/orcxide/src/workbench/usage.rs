@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use gpui_kit::*;
-use orcxide_core::{Running, TICKS_PER_SECOND, disk_use, running};
+use orcxide_core::{Listener, Running, TICKS_PER_SECOND, disk_use, scan};
 
 use super::Workbench;
 use crate::i18n::trf;
@@ -23,6 +23,8 @@ pub(super) struct Usage {
     sizes: HashMap<PathBuf, u64>,
     read: Option<Instant>,
     sized: Option<Instant>,
+    external: Vec<Listener>,
+    pub(super) ports: super::ports::Ports,
 }
 
 impl Usage {
@@ -32,6 +34,19 @@ impl Usage {
             .values()
             .map(|running| running.ports.len())
             .sum()
+    }
+
+    /// The workspaces that listen on a port, with those ports.
+    pub(super) fn workspaces_with_ports(&self) -> impl Iterator<Item = (&PathBuf, &[Listener])> {
+        self.running
+            .iter()
+            .filter(|(_, running)| !running.listeners.is_empty())
+            .map(|(path, running)| (path, running.listeners.as_slice()))
+    }
+
+    /// The ports of no workspace.
+    pub(super) fn external_ports(&self) -> &[Listener] {
+        &self.external
     }
 
     /// The ports listened to in a workspace, as `:3000 :5173`.
@@ -119,7 +134,7 @@ impl Workbench {
         self.usage.line(path, true, true)
     }
 
-    fn listed_paths(&self) -> Vec<PathBuf> {
+    pub(super) fn listed_paths(&self) -> Vec<PathBuf> {
         self.sidebar
             .projects
             .iter()
@@ -157,9 +172,14 @@ impl Workbench {
             (this.listed_paths(), due && !this.listed_paths().is_empty())
         })?;
         let watched = paths.clone();
-        let found = cx.background_spawn(async move { running(&watched) }).await;
-        this.update(cx, |this, cx| {
-            this.usage.take(found);
+        let found = cx.background_spawn(async move { scan(&watched) }).await;
+        this.update_in(cx, |this, window, cx| {
+            this.usage.external = found.external;
+            this.usage.take(found.running);
+            this.check_forwards();
+            if this.side == Some(super::side::Side::Ports) {
+                this.detect_ports(true, window, cx);
+            }
             this.look_up_pulls(cx);
             cx.notify();
         })?;

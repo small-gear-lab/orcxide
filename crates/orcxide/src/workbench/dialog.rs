@@ -115,6 +115,9 @@ impl Workbench {
         if let Some((title, content)) = self.host_form_view(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some((title, content)) = self.forward_form_view(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some((title, content)) = self.question(cx) {
             return Some(modal(title, content, cx));
         }

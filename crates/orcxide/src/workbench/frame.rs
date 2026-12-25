@@ -239,8 +239,10 @@ impl Workbench {
     /// The status bar, and the card that opens from it over the window.
     pub(super) fn foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let card = self.usage_card(cx).map(IntoElement::into_any_element);
+        let ports = self.ports_card(cx).map(IntoElement::into_any_element);
         std::iter::once(self.status_bar(cx).into_any_element())
             .chain(card)
+            .chain(ports)
             .collect()
     }
 
@@ -307,9 +309,17 @@ impl Workbench {
                             .cursor_pointer()
                             .child(Icon::new(IconName::Plug).size_3())
                             .child(self.usage.ports().to_string())
-                            .on_click(|_, window, cx| {
-                                window.dispatch_action(Box::new(ShowActivity), cx);
-                            }),
+                            .debug_selector(|| "status-ports".to_owned())
+                            .tooltip({
+                                let said = crate::i18n::trf(
+                                    "Ports — {} workspace ports",
+                                    &[&self.usage.ports().to_string()],
+                                );
+                                move |window, cx| Tooltip::new(said.clone()).build(window, cx)
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_ports_card(window, cx);
+                            })),
                     ),
             )
     }

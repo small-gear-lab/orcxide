@@ -16,6 +16,7 @@ pub(super) enum Side {
     /// The pull request of the branch.
     Checks,
     Sessions,
+    Ports,
     /// The page of the bot whose home is shown, and its chats.
     BotHome,
     BotChats,
@@ -59,12 +60,34 @@ impl Workbench {
                 self.open_past(window, cx);
                 true
             }
+            Some(Side::Ports) => {
+                Self::scan_ports_now(window, cx);
+                self.detect_ports(false, window, cx);
+                true
+            }
             Some(Side::BotHome | Side::BotChats) => self.open_bot_page(window, cx),
             None => true,
         };
         if !found {
             self.side = None;
         }
+    }
+
+    /// The ports of the SSH host that is worked on, or of this machine.
+    fn ports_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let rows = self
+            .ssh_host_here()
+            .map_or_else(|| self.port_lists(cx), |host| self.ssh_ports(&host, cx));
+        div()
+            .id("ports-panel")
+            .debug_selector(|| "ports-panel".to_owned())
+            .size_full()
+            .p_1()
+            .flex()
+            .flex_col()
+            .overflow_y_scroll()
+            .children(rows)
+            .into_any_element()
     }
 
     pub(super) fn side_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -95,6 +118,7 @@ impl Workbench {
             Side::Changes => self.changes_panel(cx).into_any_element(),
             Side::Checks => self.checks_panel(cx).into_any_element(),
             Side::Sessions => self.past_panel(cx).into_any_element(),
+            Side::Ports => self.ports_panel(cx),
             Side::BotHome => self.bot_home_panel(cx).into_any_element(),
             Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
         };
@@ -144,6 +168,7 @@ impl Workbench {
                             Side::Checks,
                             "Checks",
                         ))
+                        .child(named("side-ports", IconName::Plug, Side::Ports, "Ports"))
                         .child(
                             tab("side-sessions", IconName::RotateCcwClock, Side::Sessions)
                                 .debug_selector(|| "side-sessions".to_owned())

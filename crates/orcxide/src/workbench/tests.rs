@@ -8052,3 +8052,154 @@ fn the_pin_of_a_file_is_kept_from_closing_all_editor_tabs(cx: &mut TestAppContex
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A window over a project of its own, in a new temporary directory named for `name`.
+fn with_project<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (
+    Entity<Workbench>,
+    &'a mut VisualTestContext,
+    PathBuf,
+    PathBuf,
+) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(repository.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    (view, cx, root, repository)
+}
+
+/// Wait, with what happens on other threads, until `done`.
+fn until(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !done(cx) {
+        assert!(Instant::now() < deadline, "not {what}");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
+fn what_listens_on_a_port_of_a_workspace_is_stopped_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("ports", cx);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+    let port = listener.local_addr().expect("address").port();
+    let mut server = std::process::Command::new("sleep")
+        .arg("60")
+        .current_dir(&repository)
+        .stdin(std::os::fd::OwnedFd::from(listener))
+        .spawn()
+        .expect("sleep");
+
+    press("status-ports", cx);
+    until(cx, "listed", |cx| cx.debug_bounds("port-stop-0").is_some());
+    press("port-stop-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    for wanted in [
+        format!("Stop the process on port {port}?"),
+        format!("sleep (PID {})", server.id()),
+        format!("127.0.0.1:{port}"),
+        repository.display().to_string(),
+    ] {
+        assert!(said.contains(&wanted), "no {wanted:?} in {said:?}");
+    }
+    // Return presses Cancel.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(server.try_wait().expect("status").is_none());
+
+    press("status-ports", cx);
+    press("port-stop-0", cx);
+    press("stop-port", cx);
+    until(cx, "stopped", |_| {
+        server.try_wait().expect("status").is_some()
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_port_of_an_ssh_host_is_forwarded_and_the_forward_removed_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root, _) = with_project("forward", cx);
+    // A free port here, which the stand-in host says that it listens on.
+    let port = {
+        let free = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+        free.local_addr().expect("address").port()
+    };
+    let bin = root.join("bin");
+    std::fs::create_dir(&bin).expect("directory");
+    crate::stand_in::write(
+        bin.join("ssh"),
+        &format!(
+            "#!/bin/sh\ncase \"$1\" in\n-N) echo \"$@\" > {0}/tunnel; exec sleep 60;;\n\
+             *) echo '  sl  local_address'; \
+             echo '   0: 0100007F:{port:04X} 00000000:0000 0A 0:0 0:0 0 0 0 7';;\nesac\n",
+            root.display()
+        ),
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.agent_path = Some(format!("{}:/usr/bin:/bin", bin.display()).into());
+            this.tab_mut().expect("a tab").host = Some(crate::saved::OnHost {
+                host: "box".to_owned(),
+                directory: None,
+            });
+            this.toggle_side(super::side::Side::Ports, window, cx);
+        });
+    });
+    until(cx, "detected", |cx| {
+        cx.debug_bounds("forward-detected-0").is_some()
+    });
+    press("forward-detected-0", cx);
+    press("forward-submit", cx);
+    let tunnel = root.join("tunnel");
+    until(cx, "started", |_| tunnel.exists());
+    let started = std::fs::read_to_string(&tunnel).expect("read");
+    let forwarded = format!("-L 127.0.0.1:{port}:localhost:{port} -- box");
+    assert!(started.contains(&forwarded), "{started}");
+
+    press("forward-remove-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.contains("Connections through this forward are closed."),
+        "{said}"
+    );
+    press("cancel", cx);
+    assert!(cx.debug_bounds("forward-remove-0").is_some());
+    press("forward-remove-0", cx);
+    press("remove-forward", cx);
+    assert_eq!(cx.debug_bounds("forward-remove-0"), None);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -1046,6 +1046,17 @@ impl Workbench {
         }
     }
 
+    /// Show `url` in a tab of the browser view.
+    pub(super) fn open_in_browser(
+        &mut self,
+        url: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_browser_tab(window, cx);
+        self.browse(Ask::Open(url), window, cx);
+    }
+
     fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(fields) = &self.browser.fields {
             fields

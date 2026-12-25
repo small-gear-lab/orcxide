@@ -55,6 +55,12 @@ pub(in crate::workbench) struct HostView {
     read_for: u64,
 }
 
+impl HostView {
+    pub(in crate::workbench) fn host(&self) -> &str {
+        &self.remote.host
+    }
+}
+
 /// What the host told about the chosen file.
 enum Answer {
     Text(Option<String>),

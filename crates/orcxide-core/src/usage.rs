@@ -4,8 +4,11 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
+
+use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 
 /// The unit of the times in `/proc/<pid>/stat`: the same on every Linux.
 pub const TICKS_PER_SECOND: u64 = 100;
@@ -14,6 +17,8 @@ pub const TICKS_PER_SECOND: u64 = 100;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Running {
     pub ports: BTreeSet<u16>,
+    /// Those ports with what listens on each, the lowest first.
+    pub listeners: Vec<Listener>,
     pub processes: usize,
     /// Resident memory, in bytes.
     pub memory: u64,
@@ -29,20 +34,106 @@ fn holder<'a>(workspaces: &'a [PathBuf], directory: &Path) -> Option<&'a PathBuf
         .max_by_key(|w| w.as_os_str().len())
 }
 
-/// The sockets that listen, by inode, from the text of `/proc/net/tcp` or `tcp6`.
-fn listening(table: &str) -> impl Iterator<Item = (u64, u16)> + '_ {
+/// A port that something listens on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listener {
+    pub port: u16,
+    /// Where it is reached from this machine: `localhost` for one that listens everywhere.
+    pub host: String,
+    /// Absent when the process is one of another user.
+    pub pid: Option<u32>,
+    /// The name of its program; empty when it is not known.
+    pub process: String,
+}
+
+impl Listener {
+    /// The port with its host, as it is copied and opened.
+    #[must_use]
+    pub fn address(&self) -> String {
+        if self.host.contains(':') {
+            format!("[{}]:{}", self.host, self.port)
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
+    }
+}
+
+/// The host of an address as `/proc/net/tcp` writes it: words of 32 bits, each in the order of the machine.
+fn host_of(written: &str) -> Option<String> {
+    let bytes: Vec<u8> = written
+        .as_bytes()
+        .chunks(8)
+        .map(|word| {
+            let word = std::str::from_utf8(word).ok()?;
+            Some(u32::from_str_radix(word, 16).ok()?.to_ne_bytes())
+        })
+        .collect::<Option<Vec<_>>>()?
+        .concat();
+    let address = match bytes.len() {
+        4 => IpAddr::V4(Ipv4Addr::from(<[u8; 4]>::try_from(bytes).ok()?)),
+        16 => IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(bytes).ok()?)).to_canonical(),
+        _ => return None,
+    };
+    Some(if address.is_unspecified() {
+        "localhost".to_owned()
+    } else {
+        address.to_string()
+    })
+}
+
+/// The sockets that listen, by inode, from the text of `/proc/net/tcp` or `tcp6`: their port and host.
+pub fn listening(table: &str) -> impl Iterator<Item = (u64, u16, String)> + '_ {
     table.lines().skip(1).filter_map(|line| {
         let fields: Vec<&str> = line.split_whitespace().collect();
         // 0A is the listening state.
         if *fields.get(3)? != "0A" {
             return None;
         }
-        let port = fields.get(1)?.rsplit_once(':')?.1;
+        let (host, port) = fields.get(1)?.rsplit_once(':')?;
         Some((
             fields.get(9)?.parse().ok()?,
             u16::from_str_radix(port, 16).ok()?,
+            host_of(host)?,
         ))
     })
+}
+
+fn sockets() -> HashMap<u64, (u16, String)> {
+    ["/proc/net/tcp", "/proc/net/tcp6"]
+        .iter()
+        .filter_map(|table| fs::read_to_string(table).ok())
+        .flat_map(|table| {
+            listening(&table)
+                .map(|(inode, port, host)| (inode, (port, host)))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The inodes of the sockets a process holds.
+fn held_by(process: &Path) -> Vec<u64> {
+    let Ok(files) = fs::read_dir(process.join("fd")) else {
+        return Vec::new();
+    };
+    files
+        .flatten()
+        .filter_map(|file| {
+            let link = fs::read_link(file.path()).ok()?;
+            let inode = link.to_str()?.strip_prefix("socket:[")?.strip_suffix(']')?;
+            inode.parse::<u64>().ok()
+        })
+        .collect()
+}
+
+fn name_of(process: &Path) -> String {
+    fs::read_to_string(process.join("comm"))
+        .map_or_default(|name| name.trim().chars().filter(|c| !c.is_control()).collect())
+}
+
+/// Each port once, held by the process with the lowest number: a server comes before the workers it forks.
+fn tidy(listeners: &mut Vec<Listener>) {
+    listeners.sort_by_key(|l| (l.port, l.pid.is_none(), l.pid));
+    listeners.dedup_by_key(|l| l.port);
 }
 
 fn memory_of(process: &Path) -> u64 {
@@ -68,15 +159,26 @@ fn ticks_of(process: &Path) -> u64 {
         .sum()
 }
 
+/// What runs in the workspaces, and the ports that are listened on outside of them.
+#[derive(Debug, Clone, Default)]
+pub struct Seen {
+    pub running: HashMap<PathBuf, Running>,
+    pub external: Vec<Listener>,
+}
+
 /// What runs in each of the workspaces now. Processes of other users cannot be read and are left out.
 #[must_use]
 pub fn running(workspaces: &[PathBuf]) -> HashMap<PathBuf, Running> {
-    let ports: HashMap<u64, u16> = ["/proc/net/tcp", "/proc/net/tcp6"]
-        .iter()
-        .filter_map(|table| fs::read_to_string(table).ok())
-        .flat_map(|table| listening(&table).collect::<Vec<_>>())
-        .collect();
-    let mut found: HashMap<PathBuf, Running> = HashMap::new();
+    scan(workspaces).running
+}
+
+/// [`running`], and the ports of everything else.
+#[must_use]
+pub fn scan(workspaces: &[PathBuf]) -> Seen {
+    let sockets = sockets();
+    let mut found = Seen::default();
+    let mut claimed = HashSet::new();
+    let mut outside = Vec::new();
     let Ok(entries) = fs::read_dir("/proc") else {
         return found;
     };
@@ -89,29 +191,101 @@ pub fn running(workspaces: &[PathBuf]) -> HashMap<PathBuf, Running> {
             continue;
         };
         let process = entry.path();
-        let Some(workspace) = fs::read_link(process.join("cwd"))
+        let workspace = fs::read_link(process.join("cwd"))
             .ok()
-            .and_then(|cwd| holder(workspaces, &cwd))
-        else {
+            .and_then(|cwd| holder(workspaces, &cwd));
+        let held: Vec<(u64, u16, String)> = held_by(&process)
+            .into_iter()
+            .filter_map(|inode| {
+                let (port, host) = sockets.get(&inode)?;
+                Some((inode, *port, host.clone()))
+            })
+            .collect();
+        let listener = |(_, port, host): &(u64, u16, String)| Listener {
+            port: *port,
+            host: host.clone(),
+            pid: Some(pid),
+            process: name_of(&process),
+        };
+        let Some(workspace) = workspace else {
+            outside.extend(held.iter().map(|one| (one.0, listener(one))));
             continue;
         };
-        let running = found.entry(workspace.clone()).or_default();
+        let running = found.running.entry(workspace.clone()).or_default();
         running.processes += 1;
         running.memory += memory_of(&process);
         running.ticks.insert(pid, ticks_of(&process));
-        let Ok(files) = fs::read_dir(process.join("fd")) else {
-            continue;
-        };
-        let inodes = files.flatten().filter_map(|file| {
-            let link = fs::read_link(file.path()).ok()?;
-            let inode = link.to_str()?.strip_prefix("socket:[")?.strip_suffix(']')?;
-            inode.parse::<u64>().ok()
-        });
-        running
-            .ports
-            .extend(inodes.filter_map(|inode| ports.get(&inode)));
+        claimed.extend(held.iter().map(|one| one.0));
+        running.ports.extend(held.iter().map(|one| one.1));
+        running.listeners.extend(held.iter().map(listener));
     }
     found
+        .running
+        .values_mut()
+        .for_each(|r| tidy(&mut r.listeners));
+    // A socket that a workspace shares with a process outside is the workspace's.
+    found.external = outside
+        .into_iter()
+        .filter_map(|(inode, listener)| claimed.insert(inode).then_some(listener))
+        .collect();
+    found.external.extend(
+        sockets
+            .iter()
+            .filter(|(inode, _)| !claimed.contains(inode))
+            .map(|(_, (port, host))| Listener {
+                port: *port,
+                host: host.clone(),
+                pid: None,
+                process: String::new(),
+            }),
+    );
+    tidy(&mut found.external);
+    found
+}
+
+/// Why a process was not stopped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// Nothing listens there any more.
+    Gone,
+    /// The process is not one of the workspace.
+    NotOwned,
+    Failed(String),
+}
+
+/// Ask the process `pid`, which listens on `port` for `workspace`, to end (`SIGTERM`).
+///
+/// It is looked at again here, after a handle on it was taken: a process that took over its number since is not
+/// signalled.
+///
+/// # Errors
+///
+/// When it no longer listens there, does not run in the workspace, is this process, or cannot be signalled.
+pub fn stop_listener(
+    workspaces: &[PathBuf],
+    workspace: &Path,
+    pid: u32,
+    port: u16,
+) -> Result<(), Refused> {
+    let named = i32::try_from(pid)
+        .ok()
+        .filter(|_| pid != std::process::id())
+        .and_then(Pid::from_raw)
+        .ok_or(Refused::NotOwned)?;
+    let handle = pidfd_open(named, PidfdFlags::empty()).map_err(|_| Refused::Gone)?;
+    let process = PathBuf::from(format!("/proc/{pid}"));
+    let cwd = fs::read_link(process.join("cwd")).map_err(|_| Refused::NotOwned)?;
+    if holder(workspaces, &cwd).map(PathBuf::as_path) != Some(workspace) {
+        return Err(Refused::NotOwned);
+    }
+    let sockets = sockets();
+    if !held_by(&process)
+        .iter()
+        .any(|inode| sockets.get(inode).is_some_and(|(at, _)| *at == port))
+    {
+        return Err(Refused::Gone);
+    }
+    pidfd_send_signal(&handle, Signal::TERM).map_err(|error| Refused::Failed(error.to_string()))
 }
 
 /// The bytes a directory takes on disk. Links are not followed, a file with several names counts once, and the
@@ -153,7 +327,20 @@ mod tests {
     #[test]
     fn listening_sockets_are_read() {
         let table = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n   0: 0100007F:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 42 1\n   1: 0100007F:0BB9 0100007F:1F90 01 00000000:00000000 00:00000000 00000000  1000        0 43 1\n";
-        assert_eq!(listening(table).collect::<Vec<_>>(), [(42, 3000)]);
+        let found: Vec<_> = listening(table).collect();
+        assert_eq!(found, [(42, 3000, "127.0.0.1".to_owned())]);
+        assert_eq!(host_of("00000000").as_deref(), Some("localhost"));
+        assert_eq!(
+            host_of("00000000000000000000000001000000").as_deref(),
+            Some("::1")
+        );
+        let v6 = Listener {
+            port: 80,
+            host: "::1".to_owned(),
+            pid: None,
+            process: String::new(),
+        };
+        assert_eq!(v6.address(), "[::1]:80");
     }
 
     #[test]
