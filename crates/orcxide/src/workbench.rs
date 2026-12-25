@@ -60,6 +60,8 @@ mod bot_page;
 mod bot_row;
 mod bot_section;
 mod bot_select;
+mod bot_tree;
+pub use bot_tree::Work;
 mod bot_settings;
 mod bot_share;
 mod bot_soul;

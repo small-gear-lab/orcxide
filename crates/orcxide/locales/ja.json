@@ -3244,5 +3244,15 @@
   "A goal of at most {} characters": "目標は {} 文字以内にしてください",
   "Pick a bot": "ボットを選んでください",
   "It no longer holds these workspaces, which stay: {}": "これらのワークスペースは担当から外れます（残ります）: {}",
-  "Home Chat": "ホームチャット"
+  "Home Chat": "ホームチャット",
+  "Hide older": "古いチャットを隠す",
+  "Show {} more worker": "ワーカーをもう {} 件表示",
+  "Show {} more workers": "ワーカーをもう {} 件表示",
+  "Fold {}": "{} を折りたたむ",
+  "Unfold {}": "{} を展開",
+  "Side chat": "サイドチャット",
+  "Automation run": "自動化の実行",
+  "Hide sleeping workers": "休止中のワーカーを隠す",
+  "Collapse all bots": "すべてのボットを折りたたむ",
+  "Expand all bots": "すべてのボットを展開"
 }

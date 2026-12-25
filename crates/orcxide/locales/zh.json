@@ -3245,5 +3245,15 @@
   "A goal of at most {} characters": "目标最多 {} 个字符",
   "Pick a bot": "请选择机器人",
   "It no longer holds these workspaces, which stay: {}": "它不再持有这些工作区（工作区保留）：{}",
-  "Home Chat": "主聊天"
+  "Home Chat": "主聊天",
+  "Hide older": "隐藏较早的",
+  "Show {} more worker": "再显示 {} 个工作代理",
+  "Show {} more workers": "再显示 {} 个工作代理",
+  "Fold {}": "折叠 {}",
+  "Unfold {}": "展开 {}",
+  "Side chat": "旁支聊天",
+  "Automation run": "自动化运行",
+  "Hide sleeping workers": "隐藏休眠的工作代理",
+  "Collapse all bots": "折叠所有机器人",
+  "Expand all bots": "展开所有机器人"
 }

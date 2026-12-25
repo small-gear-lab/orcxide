@@ -25,7 +25,9 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
-pub use orchestration::{Started, hold_approval, made_worktrees, started, wake_idle, workers_of};
+pub use orchestration::{
+    Started, bot_workers, hold_approval, made_worktrees, started, wake_idle, workers_of,
+};
 
 use std::ffi::OsStr;
 use std::io::Write;

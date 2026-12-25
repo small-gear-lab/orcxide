@@ -204,6 +204,7 @@ impl Workbench {
                         div()
                             .when(inside, gpui_kit::Styled::pl_3)
                             .child(row)
+                            .children(self.bot_tree(&key, cx))
                             .into_any_element(),
                     )
                 }
@@ -476,7 +477,9 @@ impl Workbench {
         let workbench = cx.weak_entity();
         let sort = self.bots.layout.sort;
         let hidden = self.bots.layout.hidden;
-        let tip = SharedString::from(match hidden.count() {
+        let hide_workers = self.bots.layout.hide_sleeping_workers;
+        let filters = hidden.count() + usize::from(hide_workers);
+        let tip = SharedString::from(match filters {
             0 => tr("Bot options").to_owned(),
             1 => tr("Bot options (1 filter active)").to_owned(),
             n => trf("Bot options ({} filters active)", &[&n.to_string()]),
@@ -487,7 +490,7 @@ impl Workbench {
             .ghost()
             .xsmall()
             .tooltip(tip)
-            .when(hidden.count() > 0, ButtonVariants::primary)
+            .when(filters > 0, ButtonVariants::primary)
             .dropdown_menu(move |menu, _, _| {
                 let menu = menu.label(tr("Sort by"));
                 let menu = SORTS.iter().fold(menu, |menu, &(value, label)| {
@@ -516,12 +519,32 @@ impl Workbench {
                         |h, on| {
                             h.popped_out = on;
                         },
-                    ));
-                if hidden.count() == 0 {
+                    ))
+                    .item({
+                        let on = hide_workers;
+                        entry(&workbench, "Hide sleeping workers", move |this, _, cx| {
+                            this.change_folders(|layout| layout.hide_sleeping_workers = !on, cx);
+                        })
+                        .checked(on)
+                    })
+                    .separator()
+                    .item(entry(&workbench, "Collapse all bots", |this, _, cx| {
+                        this.fold_all_bots(true, cx);
+                    }))
+                    .item(entry(&workbench, "Expand all bots", |this, _, cx| {
+                        this.fold_all_bots(false, cx);
+                    }));
+                if filters == 0 {
                     return menu;
                 }
                 menu.item(entry(&workbench, "Clear filters", |this, _, cx| {
-                    this.change_folders(|layout| layout.hidden = HiddenBots::default(), cx);
+                    this.change_folders(
+                        |layout| {
+                            layout.hidden = HiddenBots::default();
+                            layout.hide_sleeping_workers = false;
+                        },
+                        cx,
+                    );
                 }))
             })
     }

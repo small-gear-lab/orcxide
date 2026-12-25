@@ -2907,3 +2907,16 @@ new terminal, else a new one is started. Which conversation it is, is kept in th
 - Answers to items whose chat is gone, and hand-overs, are said in the Home Chat.
 - **Not as Orca:** an automation of a bot still runs in a chat of its own, and leaves no note in the Home Chat.
   Writing into a terminal would start a turn of the agent, which a note must not.
+
+## Bots: the chats and workers under a bot (#651, #653)
+
+Under each bot are its Home Chat, its other open chats and, under the chat that started them, the workspaces of its
+workers and those that were handed to it, after Orca. A workspace whose chat is not listed is under the Home Chat.
+
+- A chat's workspaces are folded until opened: five that run and two more, then eight more at each "Show more".
+- Chats that settled a day ago are behind "Show N older" once there are two of them. When a chat settled is taken
+  from the file its agent reports in.
+- Which bots are folded, and "Hide sleeping workers", are kept with the folders of the bots. Which chats are unfolded
+  is not kept across a restart.
+- **Not as Orca:** only chats with a terminal are listed, so a closed conversation is found on the bot's page and not
+  here. A bot has no settings for what a worker's line shows (project, agent, time).

@@ -71,6 +71,13 @@ pub(super) struct Roster {
     pub(super) permissions: Option<Permissions>,
     /// The workspace that the bot being made takes over, and what it should do with it.
     pub(super) hand_over: Option<(std::path::PathBuf, String)>,
+    /// The chats and workers listed under each bot, by folder.
+    pub(super) trees: HashMap<String, Vec<super::bot_tree::ChatRow>>,
+    /// The chats whose workers are listed, how often "Show more" was pressed for each, and the bots whose older
+    /// chats are listed.
+    pub(super) open_chats: std::collections::BTreeSet<String>,
+    pub(super) steps: HashMap<String, usize>,
+    pub(super) older_shown: std::collections::BTreeSet<String>,
     /// The bots picked to act on together, and the one a range starts at.
     pub(super) selected: std::collections::BTreeSet<String>,
     pub(super) anchor: Option<String>,
@@ -119,6 +126,10 @@ impl Default for Roster {
             facts: HashMap::new(),
             selected: std::collections::BTreeSet::new(),
             anchor: None,
+            trees: HashMap::new(),
+            open_chats: std::collections::BTreeSet::new(),
+            steps: HashMap::new(),
+            older_shown: std::collections::BTreeSet::new(),
             hand_over: None,
             items: Vec::new(),
             layout: orcxide_core::FolderLayout::default(),
@@ -847,6 +858,7 @@ impl Workbench {
                 this.click_bot(&folder, event.modifiers(), window, cx);
             }))
             .when(bot.settings.paused, |row| row.opacity(0.6))
+            .child(self.tree_fold(bot, cx))
             .child(avatar(bot))
             .child(
                 div()

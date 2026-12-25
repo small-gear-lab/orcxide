@@ -3245,5 +3245,15 @@
   "A goal of at most {} characters": "Un objetivo de como máximo {} caracteres",
   "Pick a bot": "Elige un bot",
   "It no longer holds these workspaces, which stay: {}": "Deja de tener estos espacios de trabajo, que permanecen: {}",
-  "Home Chat": "Chat principal"
+  "Home Chat": "Chat principal",
+  "Hide older": "Ocultar antiguos",
+  "Show {} more worker": "Mostrar {} trabajador más",
+  "Show {} more workers": "Mostrar {} trabajadores más",
+  "Fold {}": "Plegar {}",
+  "Unfold {}": "Desplegar {}",
+  "Side chat": "Chat lateral",
+  "Automation run": "Ejecución de automatización",
+  "Hide sleeping workers": "Ocultar trabajadores inactivos",
+  "Collapse all bots": "Contraer todos los bots",
+  "Expand all bots": "Expandir todos los bots"
 }

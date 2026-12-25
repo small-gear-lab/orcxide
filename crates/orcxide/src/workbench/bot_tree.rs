@@ -1,0 +1,658 @@
+// The chats and workers under a bot in the sidebar follow Orca (https://github.com/stablyai/orca), commit 482c3f7633df:
+//   src/renderer/src/components/bots/BotSidebarChats.tsx
+//   src/renderer/src/components/bots/BotChatOriginIcon.tsx
+//   src/renderer/src/components/bots/use-bot-sidebar-older-chats.ts
+//   src/shared/bots/bot-sidebar-tree.ts and bot-chat-tree.ts (order, folds and paging)
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Under each bot: its Home Chat, its other open chats, and the workspaces of the workers each of them started.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{Bot, ChatNotes, HomeChat};
+
+use super::{Backend, Workbench, now};
+use crate::automations::Outcome;
+use crate::i18n::{tr, trf};
+use crate::status::{Status, session_file};
+
+/// How many workers of a chat are listed before "Show more": those that run, those that do not, and each step.
+const RUNNING_SHOWN: usize = 5;
+const FINISHED_SHOWN: usize = 2;
+const STEP: usize = 8;
+/// A chat that settled this long ago is older; two or more of them are folded away.
+const DAY: i64 = 24 * 60 * 60;
+const OLDER_MIN: usize = 2;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Origin {
+    Home,
+    Automation,
+    Side,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ChatRow {
+    origin: Origin,
+    name: String,
+    /// Where its terminal reports, which tells its tab from the others.
+    tab: Option<PathBuf>,
+    status: Option<Status>,
+    /// When its agent last told of itself.
+    at: Option<i64>,
+    workers: Vec<WorkerRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct WorkerRow {
+    directory: PathBuf,
+    name: String,
+    /// None: nothing runs there.
+    status: Option<Status>,
+}
+
+/// A workspace that a chat of a bot has a worker in.
+pub struct Work {
+    /// The terminal that started the worker, when known.
+    pub creator: Option<u64>,
+    pub directory: PathBuf,
+    pub status: Option<Status>,
+}
+
+impl ChatRow {
+    fn goes(&self) -> bool {
+        matches!(self.status, Some(Status::Working | Status::Waiting))
+            || self.workers.iter().any(|worker| live(worker.status))
+    }
+
+    fn settled_long_ago(&self, now: i64) -> bool {
+        self.origin != Origin::Home && !self.goes() && self.at.is_some_and(|at| now - at > DAY)
+    }
+}
+
+const fn live(status: Option<Status>) -> bool {
+    matches!(status, Some(Status::Working | Status::Waiting))
+}
+
+/// Put each workspace under the chat that started its worker, else under the Home Chat, which is the first. A
+/// workspace is listed once, those that run first.
+fn place(chats: &mut [(ChatRow, Vec<u64>)], works: Vec<Work>, name: impl Fn(&Path) -> String) {
+    for work in works {
+        let listed = chats
+            .iter_mut()
+            .flat_map(|(chat, _)| chat.workers.iter_mut())
+            .find(|worker| worker.directory == work.directory);
+        if let Some(worker) = listed {
+            if live(work.status) || worker.status.is_none() {
+                worker.status = work.status;
+            }
+            continue;
+        }
+        let creator = work.creator;
+        let at = chats
+            .iter()
+            .position(|(_, sessions)| creator.is_some_and(|c| sessions.contains(&c)));
+        if let Some((chat, _)) = chats.get_mut(at.unwrap_or(0)) {
+            chat.workers.push(WorkerRow {
+                name: name(&work.directory),
+                directory: work.directory,
+                status: work.status,
+            });
+        }
+    }
+    for (chat, _) in chats {
+        chat.workers.sort_by_key(|worker| !live(worker.status));
+    }
+}
+
+/// How many of the workers of an open chat are listed after `steps` of "Show more".
+fn shown_workers(workers: &[&WorkerRow], steps: usize) -> usize {
+    let running = workers.iter().filter(|w| live(w.status)).count();
+    let first = running.min(RUNNING_SHOWN) + FINISHED_SHOWN;
+    workers.len().min(first + steps * STEP)
+}
+
+impl Workbench {
+    /// Read the chats and workers of every bot again.
+    pub(super) fn read_bot_trees(&mut self) -> bool {
+        let daemon = match &self.backend {
+            Backend::Daemon(client) => Some(client.since.clone()),
+            Backend::Local(_) => None,
+        };
+        let store = self.bots.automations.as_ref();
+        let works = store.zip(daemon.as_deref());
+        let works = works.map_or_default(|(store, daemon)| crate::cli::bot_workers(store, daemon));
+        let history = store.and_then(|store| store.history().ok());
+        // The automation that each of the terminals of this daemon was opened for.
+        let runs: Vec<(u64, String)> = history
+            .into_iter()
+            .flat_map(|history| history.runs)
+            .flat_map(|(name, runs)| {
+                let daemon = daemon.clone();
+                runs.into_iter().filter_map(move |run| match run.outcome {
+                    Outcome::Started(session) if run.daemon == daemon => {
+                        Some((session, name.clone()))
+                    }
+                    _ => None,
+                })
+            })
+            .collect();
+        let handed = self
+            .bots
+            .shown()
+            .and_then(|store| store.handed().read().ok());
+        let handed = handed.unwrap_or_default();
+        let trees = self
+            .bots
+            .list
+            .iter()
+            .map(|bot| {
+                let of_bot = works.iter().filter(|(folder, _)| *folder == bot.folder);
+                let mut of_bot: Vec<Work> = of_bot
+                    .map(|(_, work)| Work {
+                        creator: work.creator,
+                        directory: work.directory.clone(),
+                        status: work.status,
+                    })
+                    .collect();
+                let held = handed.iter().filter(|(_, folder)| **folder == bot.folder);
+                of_bot.extend(held.map(|(path, _)| Work {
+                    creator: None,
+                    directory: path.clone(),
+                    status: None,
+                }));
+                (bot.folder.clone(), self.tree_of(bot, of_bot, &runs))
+            })
+            .collect();
+        let changed = trees != self.bots.trees;
+        self.bots.trees = trees;
+        changed
+    }
+
+    fn tree_of(&self, bot: &Bot, mut works: Vec<Work>, runs: &[(u64, String)]) -> Vec<ChatRow> {
+        let home = HomeChat::read(&bot.home);
+        let notes = ChatNotes::read(&bot.home).unwrap_or_default();
+        let mut chats = vec![(
+            ChatRow {
+                origin: Origin::Home,
+                name: tr("Home Chat").to_owned(),
+                tab: None,
+                status: None,
+                at: None,
+                workers: Vec::new(),
+            },
+            Vec::new(),
+        )];
+        let tabs = self
+            .workspaces
+            .iter()
+            .filter(|w| w.path.as_ref() == Some(&bot.home))
+            .flat_map(|w| &w.tabs)
+            .filter(|tab| tab.agent.is_some());
+        for tab in tabs {
+            let Some(file) = tab.status_file.clone() else {
+                continue;
+            };
+            let sessions = tab.layout.panes();
+            let sessions: Vec<u64> = sessions
+                .iter()
+                .filter_map(|pane| self.panes.get(pane)?.session)
+                .collect();
+            let conversation = fs::read_to_string(session_file(&file)).ok();
+            let conversation = conversation.as_deref().map(str::trim);
+            let is_home = home.as_ref().is_some_and(|home| {
+                home.tab.as_ref() == Some(&file)
+                    || home
+                        .session
+                        .as_deref()
+                        .is_some_and(|s| Some(s) == conversation)
+            });
+            let at = fs::metadata(&file)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+                .and_then(|at| i64::try_from(at.as_secs()).ok());
+            if is_home && chats[0].0.tab.is_none() {
+                let (chat, of) = &mut chats[0];
+                (chat.tab, chat.status, chat.at, *of) = (Some(file), tab.status, at, sessions);
+                continue;
+            }
+            let run = runs.iter().find(|(s, _)| sessions.contains(s));
+            let named = conversation
+                .and_then(|id| notes.name(id))
+                .map(str::to_owned);
+            let name = named
+                .or_else(|| run.map(|(_, name)| name.clone()))
+                .or_else(|| tab.name.clone())
+                .unwrap_or_else(|| tr("New chat").to_owned());
+            let origin = if run.is_some() {
+                Origin::Automation
+            } else {
+                Origin::Side
+            };
+            let row = ChatRow {
+                origin,
+                name,
+                tab: Some(file),
+                status: tab.status,
+                at,
+                workers: Vec::new(),
+            };
+            chats.push((row, sessions));
+        }
+        works.retain(|work| work.directory != bot.home);
+        // What has a terminal is not asleep, whether or not its worker still works.
+        for work in &mut works {
+            let open = self
+                .workspaces
+                .iter()
+                .any(|w| w.path.as_ref() == Some(&work.directory) && !w.tabs.is_empty());
+            if open && !live(work.status) {
+                work.status = Some(Status::Done);
+            } else if !live(work.status) {
+                work.status = None;
+            }
+        }
+        place(&mut chats, works, |path| self.labels_of(path).1);
+        chats.into_iter().map(|(chat, _)| chat).collect()
+    }
+
+    /// What folds the list under a bot, with how many workspaces are in it.
+    pub(super) fn tree_fold(&self, bot: &Bot, cx: &Context<Self>) -> Stateful<Div> {
+        let folded = self.bots.layout.folded_bots.contains(&bot.folder);
+        let tree = self.bots.trees.get(&bot.folder);
+        let workspaces: usize = tree.map_or(0, |chats| chats.iter().map(|c| c.workers.len()).sum());
+        let said = if folded {
+            trf("Unfold {}", &[&bot.name])
+        } else {
+            trf("Fold {}", &[&bot.name])
+        };
+        let of = bot.folder.clone();
+        let selector = format!("fold-{of}");
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex()
+            .items_center()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(
+                Icon::new(if folded {
+                    IconName::ChevronRight
+                } else {
+                    IconName::ChevronDown
+                })
+                .xsmall(),
+            )
+            .when(folded && workspaces > 0, |fold| {
+                fold.child(workspaces.to_string())
+            })
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.fold_bot(&of, cx);
+            }))
+    }
+
+    /// The rows under the row of the bot.
+    pub(super) fn bot_tree(&self, folder: &str, cx: &Context<Self>) -> Vec<AnyElement> {
+        let Some(chats) = self.bots.trees.get(folder) else {
+            return Vec::new();
+        };
+        if self.bots.layout.folded_bots.contains(folder) {
+            return Vec::new();
+        }
+        let now = now().cast_signed();
+        let older = chats.iter().filter(|c| c.settled_long_ago(now)).count();
+        let older = if older >= OLDER_MIN { older } else { 0 };
+        let is_older = |chat: &&ChatRow| older > 0 && chat.settled_long_ago(now);
+        let mut rows = Vec::new();
+        for (at, chat) in chats.iter().enumerate().filter(|(_, c)| !is_older(c)) {
+            self.tree_chat_rows(folder, at, chat, &mut rows, cx);
+        }
+        if older == 0 {
+            return rows;
+        }
+        let open = self.bots.older_shown.contains(folder);
+        let said = if open {
+            tr("Hide older").to_owned()
+        } else {
+            trf("Show {} older", &[&older.to_string()])
+        };
+        let of = folder.to_owned();
+        rows.push(
+            more_row(format!("older-{folder}"), said, cx)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !this.bots.older_shown.remove(&of) {
+                        this.bots.older_shown.insert(of.clone());
+                    }
+                    cx.notify();
+                }))
+                .into_any_element(),
+        );
+        if open {
+            for (at, chat) in chats.iter().enumerate().filter(|(_, c)| is_older(c)) {
+                self.tree_chat_rows(folder, at, chat, &mut rows, cx);
+            }
+        }
+        rows
+    }
+
+    /// The row of a chat, and those of its workers when it is unfolded.
+    fn tree_chat_rows(
+        &self,
+        folder: &str,
+        at: usize,
+        chat: &ChatRow,
+        rows: &mut Vec<AnyElement>,
+        cx: &Context<Self>,
+    ) {
+        let hidden = self.bots.layout.hide_sleeping_workers;
+        let workers: Vec<&WorkerRow> = chat
+            .workers
+            .iter()
+            .filter(|w| !hidden || w.status.is_some())
+            .collect();
+        let key = format!(
+            "{folder}/{}",
+            chat.tab.as_deref().map_or_default(Path::to_string_lossy)
+        );
+        let open = self.bots.open_chats.contains(&key);
+        let (icon, kind) = match chat.origin {
+            Origin::Home => (IconName::House, tr("Home Chat")),
+            Origin::Automation => (IconName::CalendarClock, tr("Automation run")),
+            Origin::Side => (IconName::MessageSquare, tr("Side chat")),
+        };
+        let fold = (!workers.is_empty()).then(|| {
+            Self::fold_workers(
+                &key,
+                format!("fold-{folder}-{at}"),
+                &chat.name,
+                workers.len(),
+                open,
+                cx,
+            )
+        });
+        let (of, tab, origin) = (folder.to_owned(), chat.tab.clone(), chat.origin);
+        let selector = format!("tree-{folder}-{at}");
+        rows.push(
+            tree_row(selector, px(20.), cx)
+                .child(div().id("kind").child(Icon::new(icon).xsmall()).tooltip(
+                    move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(kind).build(window, cx)
+                    },
+                ))
+                .child(div().flex_1().min_w_0().truncate().child(chat.name.clone()))
+                .children(status_dot(chat.status, cx))
+                .children(fold)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_tree_chat(&of, origin, tab.as_deref(), window, cx);
+                }))
+                .into_any_element(),
+        );
+        if open {
+            self.worker_rows(&key, &format!("{folder}-{at}"), &workers, rows, cx);
+        }
+    }
+
+    /// The workspaces of a chat that is unfolded, as many as "Show more" asked for.
+    fn worker_rows(
+        &self,
+        key: &str,
+        of: &str,
+        workers: &[&WorkerRow],
+        rows: &mut Vec<AnyElement>,
+        cx: &Context<Self>,
+    ) {
+        let steps = self.bots.steps.get(key).copied().unwrap_or_default();
+        let shown = shown_workers(workers, steps);
+        for (index, worker) in workers.iter().take(shown).enumerate() {
+            let directory = worker.directory.clone();
+            rows.push(
+                tree_row(format!("worker-{of}-{index}"), px(36.), cx)
+                    .child(Icon::new(IconName::GitBranch).xsmall())
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(worker.name.clone()),
+                    )
+                    .children(status_dot(worker.status, cx))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.show_workspace(Some(directory.clone()), window, cx);
+                    }))
+                    .into_any_element(),
+            );
+        }
+        let rest = (workers.len() - shown).min(STEP);
+        let key = key.to_owned();
+        if rest > 0 {
+            let said = if rest == 1 {
+                trf("Show {} more worker", &["1"])
+            } else {
+                trf("Show {} more workers", &[&rest.to_string()])
+            };
+            rows.push(
+                more_row(format!("more-{of}"), said, cx)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        *this.bots.steps.entry(key.clone()).or_default() += 1;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        } else if steps > 0 {
+            rows.push(
+                more_row(format!("fewer-{of}"), tr("Show fewer").to_owned(), cx)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.bots.steps.remove(&key);
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
+    }
+
+    /// The count and the arrow that fold the workers of a chat.
+    fn fold_workers(
+        key: &str,
+        selector: String,
+        name: &str,
+        count: usize,
+        open: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let said = if open {
+            trf("Fold {}", &[name])
+        } else {
+            trf("Unfold {}", &[name])
+        };
+        let key = key.to_owned();
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex()
+            .items_center()
+            .gap_1()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .when(!open, |fold| fold.child(count.to_string()))
+            .child(
+                Icon::new(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .xsmall(),
+            )
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                if !this.bots.open_chats.remove(&key) {
+                    this.bots.open_chats.insert(key.clone());
+                }
+                cx.notify();
+            }))
+    }
+
+    fn open_tree_chat(
+        &mut self,
+        folder: &str,
+        origin: Origin,
+        tab: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if origin == Origin::Home {
+            self.open_bot(folder, window, cx);
+            return;
+        }
+        let Some(home) = self.bots.list.iter().find(|b| b.folder == folder) else {
+            return;
+        };
+        self.enter_workspace(Some(home.home.clone()));
+        let at = self
+            .workspace()
+            .tabs
+            .iter()
+            .position(|t| t.status_file.as_deref() == tab);
+        if let Some(at) = at {
+            self.show_tab(at, window, cx);
+        }
+        self.focus_active(window, cx);
+    }
+
+    /// Fold or unfold the list under one bot, or under all of them.
+    pub(super) fn fold_bot(&mut self, folder: &str, cx: &mut Context<Self>) {
+        let folder = folder.to_owned();
+        self.change_folders(
+            move |layout| {
+                if !layout.folded_bots.remove(&folder) {
+                    layout.folded_bots.insert(folder);
+                }
+            },
+            cx,
+        );
+    }
+
+    pub(super) fn fold_all_bots(&mut self, folded: bool, cx: &mut Context<Self>) {
+        let bots: Vec<String> = self.bots.list.iter().map(|b| b.folder.clone()).collect();
+        self.change_folders(
+            move |layout| {
+                layout.folded_bots.clear();
+                if folded {
+                    layout.folded_bots.extend(bots);
+                }
+            },
+            cx,
+        );
+    }
+}
+
+fn tree_row(selector: String, inset: Pixels, cx: &Context<Workbench>) -> Stateful<Div> {
+    let hover = cx.theme().sidebar_accent;
+    div()
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector)
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .mx_2()
+        .pl(inset)
+        .pr_2()
+        .py_0p5()
+        .rounded_md()
+        .text_xs()
+        .cursor_pointer()
+        .hover(move |row| row.bg(hover))
+}
+
+fn more_row(selector: String, said: String, cx: &Context<Workbench>) -> Stateful<Div> {
+    tree_row(selector, px(36.), cx)
+        .text_color(cx.theme().muted_foreground)
+        .child(said)
+}
+
+fn status_dot(status: Option<Status>, cx: &Context<Workbench>) -> Option<Div> {
+    let color = match status? {
+        Status::Working => cx.theme().primary,
+        Status::Waiting => cx.theme().warning,
+        Status::Failed => cx.theme().danger,
+        Status::Done | Status::Running => return None,
+    };
+    Some(div().size_1p5().rounded_full().bg(color))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{ChatRow, Origin, Work, place, shown_workers};
+    use crate::status::Status;
+
+    fn chat(origin: Origin, sessions: &[u64]) -> (ChatRow, Vec<u64>) {
+        let row = ChatRow {
+            origin,
+            name: String::new(),
+            tab: None,
+            status: None,
+            at: Some(0),
+            workers: Vec::new(),
+        };
+        (row, sessions.to_vec())
+    }
+
+    fn work(creator: Option<u64>, directory: &str, status: Option<Status>) -> Work {
+        Work {
+            creator,
+            directory: directory.into(),
+            status,
+        }
+    }
+
+    #[test]
+    fn a_worker_is_listed_once_under_the_chat_that_started_it_else_under_the_home_chat() {
+        let mut chats = vec![chat(Origin::Home, &[1]), chat(Origin::Side, &[2])];
+        let works = vec![
+            work(Some(9), "/w/gone", None),
+            work(Some(2), "/w/side", None),
+            work(None, "/w/side", Some(Status::Working)),
+            work(Some(1), "/w/mine", Some(Status::Waiting)),
+        ];
+        place(&mut chats, works, |path: &Path| path.display().to_string());
+        let names = |at: usize| {
+            let workers: &[super::WorkerRow] = &chats[at].0.workers;
+            workers.iter().map(|w| w.name.as_str()).collect::<Vec<_>>()
+        };
+        // Those that run first.
+        assert_eq!(names(0), ["/w/mine", "/w/gone"]);
+        assert_eq!(names(1), ["/w/side"]);
+        assert_eq!(chats[1].0.workers[0].status, Some(Status::Working));
+        assert!(chats[1].0.goes() && !chats[1].0.settled_long_ago(1_000_000));
+    }
+
+    #[test]
+    fn five_that_run_and_two_more_are_listed_and_each_step_adds_eight() {
+        let works = (0..20).map(|n| {
+            let status = (n < 9).then_some(Status::Working);
+            work(None, &format!("/w/{n}"), status)
+        });
+        let mut chats = vec![chat(Origin::Home, &[])];
+        place(&mut chats, works.collect(), |_| String::new());
+        let workers: Vec<&super::WorkerRow> = chats[0].0.workers.iter().collect();
+        let workers = &workers;
+        assert_eq!(shown_workers(workers, 0), 7);
+        assert_eq!(shown_workers(workers, 1), 15);
+        assert_eq!(shown_workers(workers, 2), 20);
+    }
+}

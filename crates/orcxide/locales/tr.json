@@ -3245,5 +3245,15 @@
   "A goal of at most {} characters": "En fazla {} karakterlik bir hedef",
   "Pick a bot": "Bir bot seçin",
   "It no longer holds these workspaces, which stay: {}": "Bu çalışma alanlarını artık tutmaz, alanlar kalır: {}",
-  "Home Chat": "Ana sohbet"
+  "Home Chat": "Ana sohbet",
+  "Hide older": "Eskileri gizle",
+  "Show {} more worker": "{} çalışan daha göster",
+  "Show {} more workers": "{} çalışan daha göster",
+  "Fold {}": "{} daralt",
+  "Unfold {}": "{} genişlet",
+  "Side chat": "Yan sohbet",
+  "Automation run": "Otomasyon çalıştırması",
+  "Hide sleeping workers": "Uyuyan çalışanları gizle",
+  "Collapse all bots": "Tüm botları daralt",
+  "Expand all bots": "Tüm botları genişlet"
 }

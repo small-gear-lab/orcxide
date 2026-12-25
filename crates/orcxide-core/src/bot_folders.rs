@@ -8,6 +8,7 @@
 //! Folders of bots and group chats, and their order. A bot or a group is told apart by a key; a folder lists the keys
 //! in it, and `loose` the order set by hand of what is in none, folders among them as `folder:ID`.
 
+use std::collections::BTreeSet;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -67,6 +68,12 @@ pub struct FolderLayout {
     /// Which bots the list leaves out.
     #[serde(default)]
     pub hidden: HiddenBots,
+    /// The bots whose chats and workers are not listed under them.
+    #[serde(default)]
+    pub folded_bots: BTreeSet<String>,
+    /// Leave out the workspaces of workers that have nothing running.
+    #[serde(default)]
+    pub hide_sleeping_workers: bool,
 }
 
 /// The filters of the list of bots.

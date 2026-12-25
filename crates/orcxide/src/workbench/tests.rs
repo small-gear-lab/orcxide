@@ -10276,3 +10276,61 @@ fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAp
     assert_eq!(tabs(cx), 1);
     told(&root, "--resume 0a1b2c", cx);
 }
+
+#[gpui_kit::test]
+fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx, root) = with_bots("bot-tree", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+    };
+    let scout = store.create("Scout", settings).expect("made");
+    let work = root.join("fix-relay");
+    std::fs::create_dir_all(&work).expect("directory");
+    store.handed().give(&work, &scout.folder).expect("handed");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+
+    // The Home Chat is listed before there is one, and what the bot holds is folded under it.
+    assert!(cx.debug_bounds("tree-scout-0").is_some());
+    assert!(cx.debug_bounds("worker-scout-0-0").is_none());
+    press("fold-scout-0", cx);
+    assert!(cx.debug_bounds("worker-scout-0-0").is_some());
+    press("tree-scout-0", cx);
+    assert_eq!(active_path(&view, cx), Some(scout.home));
+
+    // The whole list of a bot folds, and stays so.
+    press("fold-scout", cx);
+    assert!(cx.debug_bounds("tree-scout-0").is_none());
+    assert!(
+        store
+            .folders()
+            .read()
+            .expect("read")
+            .folded_bots
+            .contains("scout")
+    );
+    press("fold-scout", cx);
+
+    // A workspace where nothing runs can be left out.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.change_folders(|layout| layout.hide_sleeping_workers = true, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("fold-scout-0").is_none());
+}

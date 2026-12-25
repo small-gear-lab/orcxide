@@ -159,7 +159,7 @@ impl Workbench {
             .collect();
         let changed = facts != self.bots.facts;
         self.bots.facts = facts;
-        changed
+        self.read_bot_trees() || changed
     }
 
     fn facts_of(&self, bot: &Bot, next: Option<(String, i64)>) -> Facts {

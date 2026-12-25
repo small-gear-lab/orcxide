@@ -3245,5 +3245,15 @@
   "A goal of at most {} characters": "目標最多 {} 個字元",
   "Pick a bot": "請選擇機器人",
   "It no longer holds these workspaces, which stay: {}": "它不再持有這些工作區（工作區保留）：{}",
-  "Home Chat": "主聊天"
+  "Home Chat": "主聊天",
+  "Hide older": "隱藏較早的",
+  "Show {} more worker": "再顯示 {} 個工作代理",
+  "Show {} more workers": "再顯示 {} 個工作代理",
+  "Fold {}": "收合 {}",
+  "Unfold {}": "展開 {}",
+  "Side chat": "旁支聊天",
+  "Automation run": "自動化執行",
+  "Hide sleeping workers": "隱藏休眠的工作代理",
+  "Collapse all bots": "收合所有機器人",
+  "Expand all bots": "展開所有機器人"
 }

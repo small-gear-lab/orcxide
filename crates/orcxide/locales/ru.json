@@ -3245,5 +3245,15 @@
   "A goal of at most {} characters": "Цель не длиннее {} символов",
   "Pick a bot": "Выберите бота",
   "It no longer holds these workspaces, which stay: {}": "Он больше не держит эти пространства, они остаются: {}",
-  "Home Chat": "Домашний чат"
+  "Home Chat": "Домашний чат",
+  "Hide older": "Скрыть старые",
+  "Show {} more worker": "Показать ещё {} воркера",
+  "Show {} more workers": "Показать ещё воркеров: {}",
+  "Fold {}": "Свернуть {}",
+  "Unfold {}": "Развернуть {}",
+  "Side chat": "Боковой чат",
+  "Automation run": "Запуск автоматизации",
+  "Hide sleeping workers": "Скрыть спящих воркеров",
+  "Collapse all bots": "Свернуть всех ботов",
+  "Expand all bots": "Развернуть всех ботов"
 }

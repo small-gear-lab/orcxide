@@ -3245,5 +3245,15 @@
   "A goal of at most {} characters": "목표는 최대 {}자",
   "Pick a bot": "봇을 선택하세요",
   "It no longer holds these workspaces, which stay: {}": "다음 작업 공간은 더 이상 담당하지 않으며 그대로 남습니다: {}",
-  "Home Chat": "홈 채팅"
+  "Home Chat": "홈 채팅",
+  "Hide older": "이전 항목 숨기기",
+  "Show {} more worker": "워커 {}개 더 보기",
+  "Show {} more workers": "워커 {}개 더 보기",
+  "Fold {}": "{} 접기",
+  "Unfold {}": "{} 펼치기",
+  "Side chat": "사이드 채팅",
+  "Automation run": "자동화 실행",
+  "Hide sleeping workers": "잠든 워커 숨기기",
+  "Collapse all bots": "모든 봇 접기",
+  "Expand all bots": "모든 봇 펼치기"
 }

@@ -97,6 +97,36 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
         .collect()
 }
 
+/// The workspaces that the workers of the bots of the daemon `daemon` are in, with the folder of each bot.
+pub fn bot_workers(store: &Store, daemon: &str) -> Vec<(String, crate::workbench::Work)> {
+    let workers = started(store, daemon);
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let of_bots = state.dispatches.iter().filter(|d| d.daemon == daemon);
+    of_bots
+        .filter_map(|d| {
+            let worker = d.worker.as_ref().filter(|worker| !worker.released)?;
+            let terminal = d
+                .assignee_handle
+                .strip_prefix("term_")
+                .and_then(|n| n.parse().ok());
+            let now = workers
+                .iter()
+                .find(|w| w.terminal == terminal && w.directory == worker.directory);
+            let creator = d.creator.as_deref().and_then(|c| c.strip_prefix("term_"));
+            Some((
+                d.bot.clone()?,
+                crate::workbench::Work {
+                    creator: creator.and_then(|n| n.parse().ok()),
+                    directory: PathBuf::from(&worker.directory),
+                    status: now.map(|w| w.status),
+                },
+            ))
+        })
+        .collect()
+}
+
 /// The worktrees that were made for workers that are all released since, and whether a bot started one of them.
 pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
     let Ok(state) = store.read::<state::State>(world::FILE) else {
