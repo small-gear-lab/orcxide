@@ -2,6 +2,7 @@
 
 mod cursor;
 mod drop;
+mod ended;
 mod find;
 mod links;
 pub mod look;
@@ -107,6 +108,8 @@ pub enum PaneEvent {
     /// The menu of the pane asked for one of these.
     Split(Direction),
     Close,
+    /// The program ended and is to be started again.
+    Restart,
     Ask(Asked),
     /// What is selected goes to the field of an agent.
     AddToChat(String),
@@ -173,6 +176,8 @@ pub struct TerminalView {
     pub host: Option<HostFiles>,
     /// The keys that were sent and are still down.
     held: Vec<String>,
+    /// What has happened to the program, for when it ends.
+    life: ended::Life,
     link: Option<links::Found>,
     /// A press opened a link, so its release is not for the program.
     opening: bool,
@@ -325,6 +330,7 @@ impl TerminalView {
             images: pictures::Images::default(),
             host: None,
             held: Vec::new(),
+            life: ended::Life::default(),
             link: None,
             opening: false,
             heard_focus: focus_events.into(),
@@ -506,6 +512,7 @@ impl TerminalView {
 
     fn send(&self, bytes: Vec<u8>) {
         if let Some(session) = &self.session {
+            self.life.typed.set(true);
             session.input(bytes);
         }
     }
@@ -553,6 +560,7 @@ impl TerminalView {
         };
         if let Some(text) = item.text().filter(|text| !text.is_empty()) {
             if let Some(session) = &self.session {
+                self.life.typed.set(true);
                 session.paste(&text);
                 cx.notify();
             }
@@ -654,6 +662,7 @@ impl TerminalView {
         };
         let key = event.keystroke.key.clone();
         if let Some(bytes) = encode_stroke(&key, held_with(pressed), session.keyboard(), stroke) {
+            self.life.typed.set(true);
             session.input(bytes);
             if stroke == Stroke::Press {
                 self.held.push(key);
@@ -685,6 +694,7 @@ impl TerminalView {
             ..KeyModifiers::default()
         };
         if let Some(bytes) = encode_stroke(key, modifiers, session.keyboard(), Stroke::Press) {
+            self.life.typed.set(true);
             session.input(bytes);
         }
     }
@@ -1229,6 +1239,7 @@ impl Render for TerminalView {
             // Over the terminal and not inside it: its keys must not reach the program.
             .children(self.find_bar(cx))
             .children(self.zoom_said(cx))
+            .children(self.ended_card(cx))
     }
 }
 

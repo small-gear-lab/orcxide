@@ -9802,3 +9802,52 @@ fn a_worktree_made_outside_can_be_left_out(cx: &mut TestAppContext) {
     assert_eq!(listed(true, cx), 2);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The panes of the tab that is shown that stayed after their program ended.
+fn wait_until_ended(view: &Entity<Workbench>, cx: &VisualTestContext) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.executor().run_until_parked();
+        let ended = cx.read_entity(view, |workbench, cx| {
+            let view = workbench.active_view();
+            view.is_some_and(|view| view.read(cx).ended())
+        });
+        if ended {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the pane did not stay");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[gpui_kit::test]
+fn a_program_that_ends_at_once_keeps_its_pane_to_be_restarted_or_closed(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some((
+            "sh".to_owned(),
+            vec!["-c".to_owned(), "echo gone".to_owned()],
+        )),
+        working_directory: Some("/".into()),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_tab(options, None, window, cx);
+        });
+    });
+    wait_until_ended(&view, cx);
+    wait_for(&view, "gone", cx);
+    let tabs = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.workspace().tabs.len())
+    };
+    assert_eq!(tabs(cx), 2);
+
+    click_selector("ended-restart", cx);
+    wait_until_ended(&view, cx);
+    assert_eq!(tabs(cx), 2);
+
+    click_selector("ended-close", cx);
+    cx.run_until_parked();
+    assert_eq!(tabs(cx), 1);
+}

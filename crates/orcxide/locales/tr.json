@@ -3153,5 +3153,8 @@
   "Imported from Ghostty.": "Ghostty'den aktarıldı.",
   "More task sources": "Diğer görev kaynakları",
   "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea ve Jira, Ayarlar > Entegrasyonlar bölümündedir.",
-  "Copying to the host…": "Ana makineye kopyalanıyor…"
+  "Copying to the host…": "Ana makineye kopyalanıyor…",
+  "Terminal exited": "Terminal sonlandı",
+  "The terminal is no longer running.": "Terminal artık çalışmıyor.",
+  "Restart": "Yeniden Başlat"
 }

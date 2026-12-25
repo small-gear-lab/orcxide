@@ -3153,5 +3153,8 @@
   "Imported from Ghostty.": "已從 Ghostty 匯入。",
   "More task sources": "更多任務來源",
   "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位於「設定 > 整合」。",
-  "Copying to the host…": "正在複製到主機…"
+  "Copying to the host…": "正在複製到主機…",
+  "Terminal exited": "終端機已結束",
+  "The terminal is no longer running.": "終端機已不再執行。",
+  "Restart": "重新啟動"
 }

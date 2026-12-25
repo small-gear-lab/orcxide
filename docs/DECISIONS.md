@@ -2812,3 +2812,10 @@ copy and goes with the next thing that is typed. Ctrl+V and Shift+Insert paste l
 gets Ctrl+V (Vim's blockwise selection is also on Ctrl+Q there): Orca takes it too, and the key can be changed. Without a
 selection, Ctrl+Shift+C is sent only to a program that asked for the keyboard of kitty; in the usual encoding it could
 not be told from Ctrl+C.
+
+## A terminal whose program ended at once (#630)
+
+As in Orca, a pane stays with "Restart" and "Close" when its program was started for it, ended, and nothing was ever
+typed, pasted or dropped into it, so that what it said can be read. Beside other panes it stays only when it printed
+nothing at all. A pane that was brought back closes as before. "Restart" runs the same command again in the same place.
+Orca's other two cards (no terminal could be started, its input was closed) are of Windows and are left out.

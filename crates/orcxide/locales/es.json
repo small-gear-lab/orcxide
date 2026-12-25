@@ -3153,5 +3153,8 @@
   "Imported from Ghostty.": "Importado de Ghostty.",
   "More task sources": "Más orígenes de tareas",
   "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea y Jira están en Ajustes > Integraciones.",
-  "Copying to the host…": "Copiando al host…"
+  "Copying to the host…": "Copiando al host…",
+  "Terminal exited": "La terminal se cerró",
+  "The terminal is no longer running.": "La terminal ya no se está ejecutando.",
+  "Restart": "Reiniciar"
 }

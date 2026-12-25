@@ -279,6 +279,8 @@ struct Pane {
     banner: Option<restore::Banner>,
     /// What the user called it, shown over it.
     title: Option<String>,
+    /// What started its program, when it was started for this pane and not brought back.
+    born: Option<SpawnOptions>,
     _events: Subscription,
 }
 
@@ -757,6 +759,19 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Id {
         let id = self.next_id();
+        self.put_pane(id, opened, session, window, cx);
+        id
+    }
+
+    /// Show the terminal that was opened as the pane `id`.
+    fn put_pane(
+        &mut self,
+        id: Id,
+        opened: io::Result<Opened>,
+        session: Option<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let font = self.font.clone();
         let terminal = self.terminal.clone();
         let workbench = cx.weak_entity();
@@ -782,10 +797,10 @@ impl Workbench {
                 recognised: None,
                 banner: None,
                 title: None,
+                born: None,
                 _events: events,
             },
         );
-        id
     }
 
     /// Start a program in a new pane, where the program of the pane `beside` is.
@@ -813,6 +828,7 @@ impl Workbench {
             Backend::Local(_) => reached(&mut options, self.panes.len()),
             Backend::Daemon(_) => None,
         };
+        let born = full.is_none().then(|| options.clone());
         let (opened, session) = if let Some(most) = full {
             (Err(std::io::Error::other(said_full(most))), None)
         } else {
@@ -821,6 +837,7 @@ impl Workbench {
         let pane = self.add_pane(opened, session, window, cx);
         if let Some(added) = self.panes.get_mut(&pane) {
             added.status_file = status_file;
+            added.born = born;
         }
         pane
     }
@@ -1347,6 +1364,57 @@ impl Workbench {
         }
     }
 
+    /// Close the pane of a program that ended, unless it ended before anything was done with it: then what it said
+    /// stays to be read.
+    fn pane_ended(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let split = self
+            .workspaces
+            .iter()
+            .flat_map(|workspace| &workspace.tabs)
+            .any(|tab| {
+                let panes = tab.layout.panes();
+                panes.len() > 1 && panes.contains(&id)
+            });
+        let kept = self.panes.get(&id).is_some_and(|pane| {
+            let view = pane.view.read(cx);
+            // Beside other panes only one that never said a word stays.
+            pane.born.is_some()
+                && !view.typed()
+                && (!split || view.retained_text().trim().is_empty())
+        });
+        if !kept {
+            self.close_pane(id, window, cx);
+            return;
+        }
+        if let Some(pane) = self.panes.get_mut(&id) {
+            pane.status = None;
+            pane.since = None;
+            pane.recognised = None;
+            pane.view.update(cx, TerminalView::keep_ended);
+        }
+        cx.notify();
+    }
+
+    /// Start the program of the pane `id` again, in its place.
+    fn restart_pane(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(old) = self.panes.get(&id) else {
+            return;
+        };
+        let Some(options) = old.born.clone() else {
+            return;
+        };
+        let (title, status_file) = (old.title.clone(), old.status_file.clone());
+        old.view.clone().update(cx, |view, _| view.close());
+        let (opened, session) = self.backend.spawn(options.clone(), None);
+        self.put_pane(id, opened, session, window, cx);
+        if let Some(pane) = self.panes.get_mut(&id) {
+            pane.title = title;
+            pane.status_file = status_file;
+            pane.born = Some(options);
+        }
+        self.focus_active(window, cx);
+    }
+
     /// An agent whose hooks cannot write here said its state through its terminal.
     fn told(&mut self, pane: Id, state: &str, window: &mut Window, cx: &mut Context<Self>) {
         let file = self
@@ -1369,7 +1437,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         match event {
-            PaneEvent::Exited => self.close_pane(id, window, cx),
+            PaneEvent::Exited => self.pane_ended(id, window, cx),
+            PaneEvent::Restart => self.restart_pane(id, window, cx),
             PaneEvent::Bell => self.rung(id, window, cx),
             PaneEvent::AddToChat(selected) => {
                 if let Some(pane) = self.panes.get(&id) {
