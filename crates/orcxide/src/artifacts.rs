@@ -291,6 +291,49 @@ impl Sharing {
     }
 }
 
+impl Sharing {
+    /// The link of a file that is published, or nothing.
+    pub fn link(&self, file: &Path) -> Option<String> {
+        Some(self.record(file).share_url).filter(|url| !url.is_empty())
+    }
+
+    /// A page of the artifacts of the account that the token is of.
+    pub fn list(&self, cursor: Option<&str>) -> Result<Value, String> {
+        let mut query = String::new();
+        if let Some(cursor) = cursor {
+            query.push_str("?cursor=");
+            for byte in cursor.bytes() {
+                // Writing into a string does not fail.
+                let _ = write!(query, "%{byte:02X}");
+            }
+        }
+        let answer = self.request("GET", &query, &[], None)?;
+        match answer.status {
+            200 => Ok(answer.body),
+            status => Err(format!("HTTP {status}")),
+        }
+    }
+
+    /// Delete an artifact of the account, and forget the files that were published as it.
+    pub fn delete(&self, id: &str) -> Result<(), String> {
+        let plain = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
+        if id.is_empty() || !id.chars().all(plain) {
+            return Err(id.to_owned());
+        }
+        let answer = self.request("DELETE", &format!("/{id}"), &[], None)?;
+        if !matches!(answer.status, 200 | 204) {
+            return Err(format!("HTTP {}", answer.status));
+        }
+        let mut records = self.records();
+        let files = records.services.remove(&self.url).unwrap_or_default();
+        let published = files.into_iter().filter(|(_, record)| record.slug == id);
+        for (file, _) in published {
+            self.keep(&file, None)?;
+        }
+        Ok(())
+    }
+}
+
 fn write_private(file: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(directory) = file.parent() {
         fs::create_dir_all(directory)?;

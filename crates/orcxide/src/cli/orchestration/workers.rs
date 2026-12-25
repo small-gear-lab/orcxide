@@ -219,7 +219,11 @@ fn checked(call: &Call) -> Result<Start, Failure> {
 }
 
 /// How the model and effort are given to the agent on its command line.
-fn model_arguments(agent: &str, model: &str, effort: Option<&str>) -> Result<Vec<String>, Failure> {
+pub fn model_arguments(
+    agent: &str,
+    model: &str,
+    effort: Option<&str>,
+) -> Result<Vec<String>, Failure> {
     let mut arguments = vec!["--model".to_owned(), model.to_owned()];
     match (agent, effort) {
         ("claude", Some(effort)) => arguments.extend(["--effort".to_owned(), effort.to_owned()]),

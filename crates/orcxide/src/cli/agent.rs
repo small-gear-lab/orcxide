@@ -11,6 +11,8 @@ use orcxide_core::{Places, Registry, Roots};
 use orcxide_protocol::{RuntimeDirectory, runtime_directory};
 use serde_json::{Value, json};
 
+use super::orca::{Call, Failure, Reply, SPEC, Spec, worktree_path};
+use super::orchestration::model_arguments;
 use super::terminal::{self, SIZE};
 use super::usage;
 use crate::backend::{Backend, Client};
@@ -308,6 +310,68 @@ fn wait(context: &Context, id: &str, options: &[&str], out: &mut impl Write) -> 
     }
 }
 
+pub const SPECS: &[Spec] = &[Spec {
+    path: "agent launch",
+    summary: "Start an agent in an existing workspace",
+    usage: "agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--json]",
+    flags: "agent worktree prompt model effort surface",
+    notes: &[
+        "--worktree defaults to the workspace of the current directory, else to the directory itself.",
+        "--model takes a model id of claude or codex and --effort a reasoning effort for it; --effort requires --model.",
+        "The agent starts in a terminal of the daemon. Chat is a view of the window, so --surface chat is refused.",
+    ],
+    examples: &["orcxide agent launch --agent codex --prompt \"Write the design doc\" --json"],
+    run: |call| launch(&Context::of_user().map_err(Failure::runtime)?, call),
+    ..SPEC
+}];
+
+fn launch(context: &Context, call: &Call) -> Result<Reply, Failure> {
+    let agent = call.required("agent")?;
+    let (model, effort) = (call.optional("model"), call.optional("effort"));
+    if effort.is_some() && model.is_none() {
+        return Err(Failure::argument("--effort requires --model."));
+    }
+    match call.optional("surface") {
+        None | Some("terminal") => {}
+        Some("chat") => {
+            return Err(Failure::argument(
+                "orcxide starts agents in terminals; switch the tab to chat in the window.",
+            ));
+        }
+        Some(_) => return Err(Failure::argument("--surface is chat or terminal.")),
+    }
+    let directory = match call.optional("worktree") {
+        Some(selector) => worktree_path(call.here, selector)?,
+        None => call.here.to_owned(),
+    };
+    let chosen = model
+        .map(|model| model_arguments(agent.split(':').next().unwrap_or(agent), model, effort))
+        .transpose()?
+        .unwrap_or_default();
+    let prompt = call.optional("prompt").map(str::to_owned);
+    let mut out = Vec::new();
+    let adjust = |launch: &mut Launch| {
+        launch.arguments.extend(chosen);
+        // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
+        if let Some(prompt) = &prompt
+            && !orcxide_core::prompt_is_argument(launch.id, prompt)
+        {
+            launch.arguments.extend(["--".to_owned(), prompt.clone()]);
+        }
+        launch.prompt = prompt;
+        Ok(())
+    };
+    start_in(context, &directory, &[agent], adjust, &mut out)
+        .map_err(|error| Failure::new("agent_launch_failed", error))?;
+    let id = String::from_utf8_lossy(&out).trim().to_owned();
+    let handle = format!("term_{id}");
+    Ok(Reply {
+        result: json!({"outcome": {"kind": "terminal", "terminal": handle},
+            "worktreePath": directory}),
+        text: format!("Started {agent} in a terminal: {handle}"),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use orcxide_core::Places;
@@ -382,6 +446,18 @@ mod tests {
         fs::write(status, "exited 0").expect("write");
         assert_eq!(ask(&["wait", id]).expect("wait"), "done\n");
         assert!(ask(&["wait", "999"]).is_err());
+
+        let call = |words: &[&str]| super::super::orca::test_call("agent launch", &path, words);
+        let started = |words: &[&str]| launch(&context, &call(words)).map(|reply| reply.text);
+        let said = started(&["--agent", "echoer", "--prompt", "look"]).expect("launch");
+        assert!(
+            said.starts_with("Started echoer in a terminal: term_"),
+            "{said}"
+        );
+        assert!(started(&["--agent", "nobody"]).is_err());
+        assert!(started(&["--agent", "echoer", "--effort", "high"]).is_err());
+        assert!(started(&["--agent", "echoer", "--surface", "chat"]).is_err());
+        assert!(started(&["--agent", "echoer", "--model", "x"]).is_err());
 
         let mut stream = orcxide_protocol::connect(&directory).expect("connect");
         write_frame(&mut stream, &Frame::message(&ClientMessage::Stop)).expect("stop");

@@ -19,6 +19,7 @@ mod runs;
 mod state;
 mod tasks;
 mod workers;
+pub(super) use workers::model_arguments;
 mod world;
 
 #[cfg(test)]

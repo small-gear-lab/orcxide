@@ -194,6 +194,8 @@ pub enum DictationMode {
 pub struct ArtifactsConfig {
     /// The origin of a service that speaks the protocol of Orca's.
     pub url: String,
+    /// Whether `orcxide artifacts share` and `update`, which agents can run too, may publish.
+    pub from_commands: bool,
 }
 
 /// The window of orcxide.

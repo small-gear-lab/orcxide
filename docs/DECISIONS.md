@@ -2500,3 +2500,16 @@ fork, the command for a GitHub issue, the default Jira project, the trust of age
 - `memory forget` needs `--force` and names the lines that go.
 - Not built: `asks`, `post`, `reply`, `suggest`, `connectors`, `work` and `look-around`, which stand on waits between
   agents, the paired DM services, connectors and Look around, none of which orcxide has.
+
+## `agent launch`, `artifacts`, `host` and `window` as in Orca (#579)
+
+- `artifacts share` and `update` publish only with `from_commands = true` under `[artifacts]`, off by default, as an
+  agent can run them; Orca has a switch in its settings. `update`, `unshare` and `delete` need `--force`, and `share`
+  refuses a file that is shared already. There is no `--api-url`: the token of the configured service is not sent
+  elsewhere.
+- `agent launch` starts in a terminal of the daemon. There is no chat surface to start in, and no `--focus` or
+  `--retry-launch`.
+- `host name` only shows. `host list` has this machine and the SSH hosts of the configuration; `window` knows the one
+  window.
+- Not built: `webhooks` (no call of a webhook is recorded), `chat rename`, `tab move` (one window) and `speech
+  openai-key` (dictation runs on this machine).

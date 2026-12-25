@@ -3,6 +3,7 @@
 mod accounts;
 mod agent;
 mod app;
+mod artifacts;
 pub mod automation;
 pub mod bot;
 mod browser;
@@ -12,6 +13,7 @@ mod computer;
 mod github;
 mod host;
 mod inspect;
+mod machine;
 mod mcp;
 mod orca;
 mod orchestration;
@@ -39,7 +41,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 32] = [
+pub const COMMANDS: [&str; 35] = [
     "jira",
     "linear",
     "tracker",
@@ -71,6 +73,9 @@ pub const COMMANDS: [&str; 32] = [
     "status",
     "open",
     "reference",
+    "artifacts",
+    "host",
+    "window",
     teams::SHIM_COMMAND,
 ];
 
@@ -117,6 +122,12 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide terminal wait ID [--for TEXT] [--timeout SECONDS]
   orcxide terminal close ID --force           what runs in it is stopped
 
+  orcxide agent launch --agent ID [--worktree SEL] [--prompt TEXT] [--model ID]
+                                   start an agent in a workspace, as Orca has it; `orcxide help agent launch`
+  orcxide artifacts share|update|unshare|list|delete
+                                   share HTML or Markdown files by a link; `orcxide help artifacts`
+  orcxide host name|list           this machine and the SSH hosts
+  orcxide window list|focus        the window that is open
   orcxide agent list                           the agents and commands that can be started
   orcxide agent start NAME [--cwd DIR] [-- ARGS...]
   orcxide agent ps                             the agents started from here

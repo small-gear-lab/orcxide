@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 /// What is asked of the window.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Asked {
+    /// Come to the front.
+    Front,
     /// Show a file.
     File(PathBuf),
     /// Show the terminal of `session` in a new pane beside that of `beside`.
@@ -62,9 +64,9 @@ pub fn tell(socket: &Path, asked: &Asked) -> Result<(), String> {
     write(socket, &said)
 }
 
-/// A request is the name of a file, or else JSON, which no absolute path starts like.
+/// A request is the name of a file, or else JSON: an object, or a word alone. No absolute path starts like either.
 fn understood(said: String) -> Option<Asked> {
-    if said.starts_with('{') {
+    if said.starts_with(['{', '"']) {
         return serde_json::from_str(&said)
             .ok()
             .filter(|asked| !matches!(asked, Asked::File(_)));
@@ -106,10 +108,11 @@ mod tests {
         ask(&socket, Path::new("/a b")).expect("asked");
         ask(&socket, Path::new("relative")).expect("asked");
         tell(&socket, &Asked::Focus(7)).expect("told");
+        tell(&socket, &Asked::Front).expect("told");
         tell(&socket, &Asked::File("relative".into())).expect("told");
         assert_eq!(
             take(&listener),
-            [Asked::File("/a b".into()), Asked::Focus(7)]
+            [Asked::File("/a b".into()), Asked::Focus(7), Asked::Front]
         );
         fs::remove_dir_all(socket.parent().expect("directory")).expect("remove");
     }

@@ -63,7 +63,10 @@ pub const SPEC: Spec = Spec {
 
 const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
+    crate::cli::agent::SPECS,
+    crate::cli::artifacts::SPECS,
     crate::cli::bot::orca::SPECS,
+    crate::cli::machine::SPECS,
     crate::cli::cleanup::SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
@@ -454,13 +457,30 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
 
 /// The flags of the groups of commands that say some in their own words.
 fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
-    if command.starts_with("bot ") {
+    if command.starts_with("artifacts") || command == "agent launch" {
+        misc_flag_help(flag)
+    } else if command.starts_with("bot ") {
         bot_flag_help(flag)
     } else if command.starts_with("reference") {
         reference_flag_help(flag)
     } else {
         None
     }
+}
+
+/// The flags of `agent launch` and `artifacts`.
+fn misc_flag_help(flag: &str) -> Option<&'static str> {
+    Some(match flag {
+        "agent" => "--agent <id>           Agent to start, as `orcxide agent list` shows it",
+        "prompt" => "--prompt <text>        What the agent is to do",
+        "model" => "--model <id>           Model of claude or codex",
+        "effort" => "--effort <level>       Reasoning effort; needs --model",
+        "surface" => "--surface terminal     Agents are started in terminals only",
+        "file" => "--file <file>          HTML or Markdown file",
+        "cursor" => "--cursor <cursor>      The next page",
+        "id" => "--id <id>              Artifact, as `artifacts list` shows it",
+        _ => return None,
+    })
 }
 
 /// The flags that the bot commands say in their own words.

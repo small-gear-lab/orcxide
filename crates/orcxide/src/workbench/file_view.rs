@@ -278,6 +278,7 @@ impl Workbench {
         let asked = asked.unwrap_or_default();
         for request in asked {
             match request {
+                Asked::Front => window.activate_window(),
                 Asked::File(file) => {
                     self.view_file(&file, window, cx);
                     window.activate_window();

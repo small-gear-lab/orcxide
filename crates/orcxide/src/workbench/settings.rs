@@ -1005,6 +1005,8 @@ const VALUES: &[&str] = &[
     "plugin_theme",
     "voice.model",
     "artifacts.url",
+    // A person allows it in the file, on purpose.
+    "artifacts.from_commands",
     "browser.program",
     "browser.profile",
     "font.size",
