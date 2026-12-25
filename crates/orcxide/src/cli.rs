@@ -16,6 +16,7 @@ mod orchestration;
 mod plugin;
 mod remote;
 mod skill;
+mod teams;
 mod terminal;
 mod tracker;
 
@@ -25,6 +26,7 @@ pub use orchestration::{Started, hold_approval, started, wake_idle, workers_of};
 use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use orcxide_core::{
     NewWorktree, Places, Projects, Query, Removal, Status, find_command, running, search,
@@ -35,7 +37,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 26] = [
+pub const COMMANDS: [&str; 28] = [
     "jira",
     "linear",
     "tracker",
@@ -62,6 +64,8 @@ pub const COMMANDS: [&str; 26] = [
     "computer",
     "browser",
     "plugin",
+    "claude-teams",
+    teams::SHIM_COMMAND,
 ];
 
 pub const HELP: &str = "orcxide — work with agents in git worktrees
@@ -103,6 +107,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide agent wait ID [--timeout SECONDS]    until it is done, waits for you or failed
   orcxide agent send|read ID ...               as `terminal send` and `terminal read`
 
+  orcxide claude-teams [claude args...]
+                                   Claude Code with Agent Teams in this terminal; teammates become panes beside it
   orcxide file changes             what changed here since the last commit
   orcxide file diff PATH           the changed lines of a file
   orcxide file open PATH           show a file in the window that is open
@@ -187,6 +193,16 @@ pub fn refusal(words: &[String], here: &Path, search: &OsStr) -> Option<String> 
     find_command(first, search)
         .is_none()
         .then(|| format!("Unknown command: {first}"))
+}
+
+/// The commands whose words are all for another program, and whose exit code is theirs.
+pub fn passed_through(words: &[String]) -> Option<ExitCode> {
+    let (first, rest) = words.split_first()?;
+    match first.as_str() {
+        "claude-teams" => Some(teams::launch(rest)),
+        teams::SHIM_COMMAND => Some(teams::shim(rest)),
+        _ => None,
+    }
 }
 
 /// Run a command, and write what it answers to `out`.

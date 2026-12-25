@@ -24,7 +24,7 @@ use super::add_to_chat::reference;
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
-use crate::requests;
+use crate::requests::{self, Asked};
 use crate::vim;
 pub(in crate::workbench) use external::Outside;
 use preview::Preview;
@@ -252,11 +252,20 @@ impl Workbench {
     pub(super) fn open_asked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = self.requests.as_ref().map(requests::take);
         let asked = asked.unwrap_or_default();
-        for file in &asked {
-            self.view_file(file, window, cx);
-        }
-        if !asked.is_empty() {
-            window.activate_window();
+        for request in asked {
+            match request {
+                Asked::File(file) => {
+                    self.view_file(&file, window, cx);
+                    window.activate_window();
+                }
+                // What a team of agents does is not a reason to come to the front.
+                Asked::Split {
+                    beside,
+                    below,
+                    session,
+                } => self.show_beside(beside, below, session, window, cx),
+                Asked::Focus(session) => self.go_to_session(session, window, cx),
+            }
             cx.notify();
         }
     }

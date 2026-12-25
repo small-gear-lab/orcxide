@@ -132,6 +132,7 @@ mod switching;
 mod tab_groups;
 mod tabs;
 mod tasks;
+mod teams;
 #[cfg(test)]
 mod tests;
 mod ticket;

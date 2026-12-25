@@ -20,7 +20,7 @@ pub mod older;
 
 pub use worktree::path_of_user as worktree_path;
 mod repo;
-mod terminal;
+pub(super) mod terminal;
 mod worktree;
 
 /// One command: what Orca calls it, what it takes, and what does it.

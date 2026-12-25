@@ -2158,3 +2158,16 @@ terminals.
 - In the text of a file they come before the keys of the window: Ctrl+Shift+L does not open Skills there, and
   Ctrl+Shift+Enter does not zoom the pane.
 - Not built: select line (Ctrl+L stays with the sidebar), undo of the cursor (Ctrl+U), and joining lines.
+
+## Claude Agent Teams (#548)
+
+- `orcxide claude-teams` works as `orca claude-teams` does: Claude Code is run with Agent Teams and a `tmux` on its PATH
+  that is orcxide. Nothing is written into the configuration of Claude Code.
+- The team is served by the command itself, not by the window or the daemon: it ends with the leader. The panes are
+  terminals of the daemon, and stay when it ends.
+- The window is told to show a pane and does not answer. With no window open, the pane is refused; a window that does not
+  show the leader leaves the teammate running without a pane.
+- A teammate's pane runs its command in `$SHELL -c` without a login shell, so that the PATH stays, and does not report a
+  status of its own.
+- `kill-server`, `kill-pane -a` and other commands of tmux that Orca does not take are refused.
+- Not built: the "Claude Agent Teams" entry of Orca in the list of agents.

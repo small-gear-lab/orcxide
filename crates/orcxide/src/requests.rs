@@ -7,6 +7,23 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
+/// What is asked of the window.
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Asked {
+    /// Show a file.
+    File(PathBuf),
+    /// Show the terminal of `session` in a new pane beside that of `beside`.
+    Split {
+        beside: u64,
+        below: bool,
+        session: u64,
+    },
+    /// Go to the pane of a session.
+    Focus(u64),
+}
+
 /// Where the window listens.
 pub fn socket() -> Option<PathBuf> {
     Some(
@@ -27,16 +44,35 @@ pub fn listen(socket: &Path) -> std::io::Result<UnixListener> {
     Ok(listener)
 }
 
-/// Ask the window to show `file`.
-pub fn ask(socket: &Path, file: &Path) -> Result<(), String> {
+fn write(socket: &Path, said: &[u8]) -> Result<(), String> {
     let mut stream = UnixStream::connect(socket).map_err(|_| tr("no window is open").to_owned())?;
-    stream
-        .write_all(file.as_os_str().as_encoded_bytes())
-        .map_err(|error| error.to_string())
+    stream.write_all(said).map_err(|error| error.to_string())
 }
 
-/// The files that were asked for since the last look.
-pub fn take(listener: &UnixListener) -> Vec<PathBuf> {
+/// Ask the window to show `file`.
+pub fn ask(socket: &Path, file: &Path) -> Result<(), String> {
+    write(socket, file.as_os_str().as_encoded_bytes())
+}
+
+/// Ask the window for something that is not a file.
+pub fn tell(socket: &Path, asked: &Asked) -> Result<(), String> {
+    let said = serde_json::to_vec(asked).map_err(|error| error.to_string())?;
+    write(socket, &said)
+}
+
+/// A request is the name of a file, or else JSON, which no absolute path starts like.
+fn understood(said: String) -> Option<Asked> {
+    if said.starts_with('{') {
+        return serde_json::from_str(&said)
+            .ok()
+            .filter(|asked| !matches!(asked, Asked::File(_)));
+    }
+    let file = PathBuf::from(said);
+    file.is_absolute().then_some(Asked::File(file))
+}
+
+/// What was asked for since the last look.
+pub fn take(listener: &UnixListener) -> Vec<Asked> {
     std::iter::from_fn(|| listener.accept().ok())
         .filter_map(|(stream, _)| {
             stream.set_nonblocking(false).ok()?;
@@ -45,7 +81,7 @@ pub fn take(listener: &UnixListener) -> Vec<PathBuf> {
                 .ok()?;
             let mut said = String::new();
             stream.take(4096).read_to_string(&mut said).ok()?;
-            Some(PathBuf::from(said)).filter(|file| file.is_absolute())
+            understood(said)
         })
         .collect()
 }
@@ -64,10 +100,15 @@ mod tests {
             Err("no window is open".into())
         );
         let listener = listen(&socket).expect("listen");
-        assert_eq!(take(&listener), Vec::<PathBuf>::new());
+        assert_eq!(take(&listener), Vec::<Asked>::new());
         ask(&socket, Path::new("/a b")).expect("asked");
         ask(&socket, Path::new("relative")).expect("asked");
-        assert_eq!(take(&listener), [PathBuf::from("/a b")]);
+        tell(&socket, &Asked::Focus(7)).expect("told");
+        tell(&socket, &Asked::File("relative".into())).expect("told");
+        assert_eq!(
+            take(&listener),
+            [Asked::File("/a b".into()), Asked::Focus(7)]
+        );
         fs::remove_dir_all(socket.parent().expect("directory")).expect("remove");
     }
 }

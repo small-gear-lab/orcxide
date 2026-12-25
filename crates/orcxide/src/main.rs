@@ -325,7 +325,8 @@ fn main() -> ExitCode {
     if arguments.peek().is_some_and(|first| {
         cli::COMMANDS.contains(&first.as_str()) || first == "--help" || first == "-h"
     }) {
-        return command(&arguments.collect::<Vec<_>>());
+        let words: Vec<String> = arguments.collect();
+        return cli::passed_through(&words).unwrap_or_else(|| command(&words));
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {
