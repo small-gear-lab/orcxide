@@ -23,6 +23,7 @@ mod conflict;
 mod details;
 mod diff;
 mod discard;
+mod disk;
 mod env_vars;
 mod files;
 mod first_work;
@@ -124,6 +125,7 @@ pub use diff::{
     patch_files, patch_lines, top_of,
 };
 pub use discard::{Discard, discard, discard_plan};
+pub use disk::disk_space;
 pub use env_vars::{Dotenv, env_name_is_valid, parse_dotenv};
 pub use files::{empty_directories, files, files_apart};
 pub use first_work::{

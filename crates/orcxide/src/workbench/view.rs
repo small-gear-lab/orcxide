@@ -130,7 +130,7 @@ impl Workbench {
     }
 
     /// What only the window knows of the workspace of `path`.
-    fn facts(&self, path: &Path) -> Facts {
+    pub(super) fn facts(&self, path: &Path) -> Facts {
         let workspace = self
             .workspaces
             .iter()

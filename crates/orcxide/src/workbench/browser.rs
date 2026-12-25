@@ -151,6 +151,12 @@ fn page_key(stroke: &Keystroke) -> Option<Key> {
 /// How far a notch of a wheel scrolls, per line that it says.
 const LINE: Pixels = px(40.);
 
+impl Browser {
+    pub(super) fn tab_ids(&self) -> Vec<String> {
+        self.tabs.iter().map(|tab| tab.id.clone()).collect()
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Browser {
     fields: Option<Fields>,
@@ -921,7 +927,10 @@ impl Workbench {
                         }
                         this.browser.tabs = in_order(&this.browser.tabs, shown.tabs);
                         let other = this.browser.shown != shown.current;
-                        this.browser.shown = shown.current;
+                        let left = std::mem::replace(&mut this.browser.shown, shown.current);
+                        if other {
+                            this.notices.saw(left);
+                        }
                         let title = this
                             .browser
                             .tabs
@@ -1086,6 +1095,17 @@ impl Workbench {
                 .update(cx, |input, cx| input.focus(window, cx));
         }
         self.browse(Ask::NewTab, window, cx);
+    }
+
+    pub(super) fn close_browser_tabs(
+        &mut self,
+        ids: Vec<String>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        for id in ids {
+            self.close_browser_tab(id, window, cx);
+        }
     }
 
     fn close_browser_tab(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {

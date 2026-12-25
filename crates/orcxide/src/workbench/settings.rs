@@ -748,6 +748,34 @@ const SETTINGS: &[Setting] = &[
         control: Control::Test,
     },
     Setting {
+        key: "notifications.sources.hidden_workspaces",
+        section: Section::Notifications,
+        title: "Notify about hidden workspaces",
+        said: "Turn off to mute desktop alerts for workspaces hidden by the sidebar's Hide switches.",
+        control: Control::Switch(|c| c.notifications.sources.hidden_workspaces),
+    },
+    Setting {
+        key: "notifications.warnings.disk_almost_full",
+        section: Section::Notifications,
+        title: "Disk almost full",
+        said: "Suggest cleaning up workspaces when your disk is almost full.",
+        control: Control::Switch(|c| c.notifications.warnings.disk_almost_full),
+    },
+    Setting {
+        key: "notifications.warnings.hidden_browser_tabs",
+        section: Section::Notifications,
+        title: "Hidden browser tabs",
+        said: "Suggest closing tabs when many hidden browser tabs stay loaded.",
+        control: Control::Switch(|c| c.notifications.warnings.hidden_browser_tabs),
+    },
+    Setting {
+        key: "notifications.warnings.large_chat_history",
+        section: Section::Notifications,
+        title: "Large chat history",
+        said: "Suggest deleting old chats when history takes up too much space.",
+        control: Control::Switch(|c| c.notifications.warnings.large_chat_history),
+    },
+    Setting {
         key: "notifications.keep_awake",
         section: Section::Notifications,
         title: "Keep awake",
@@ -829,6 +857,7 @@ impl Setting {
 
 /// The settings that no switch or choice gives, lists and tables among them.
 const VALUES: &[&str] = &[
+    "notifications.sources.muted_hosts",
     "font.family",
     "font.fallbacks",
     "plugin_theme",
@@ -1493,11 +1522,61 @@ impl Workbench {
                 .chain([self.update_row(cx).into_any_element()])
                 .collect(),
             Section::Voice => self.speech_model_rows(cx),
+            Section::Notifications => self.machine_rows(cx),
             Section::Terminal => [Source::Ghostty, Source::Kitty]
                 .map(|source| Self::import_row(source, cx).into_any_element())
                 .into(),
             _ => Vec::new(),
         }
+    }
+
+    /// A switch for each SSH host: whether it can notify here.
+    fn machine_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let muted = self.notifications.sources.muted_hosts.clone();
+        let hosts = self.hosts.targets.iter().map(|t| &t.label);
+        // What was muted stays within reach after its host was taken out.
+        let gone = muted
+            .iter()
+            .filter(|&name| self.hosts.targets.iter().all(|t| t.label != *name));
+        let names: Vec<String> = hosts.chain(gone).cloned().collect();
+        let rows = names.into_iter().enumerate().map(|(at, name)| {
+            let on = !muted.contains(&name);
+            let mut wanted: toml_edit::Array = muted
+                .iter()
+                .filter(|&m| *m != name)
+                .map(String::as_str)
+                .collect();
+            if on {
+                wanted.push(name.as_str());
+            }
+            div()
+                .id(("machine", at))
+                .debug_selector(move || format!("machine-{at}"))
+                .flex()
+                .items_center()
+                .gap_4()
+                .px_4()
+                .py_3()
+                .cursor_pointer()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().font_weight(FontWeight::MEDIUM).child(name.clone()))
+                        .child(
+                            div()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(tr("Whether this machine can notify you here.")),
+                        ),
+                )
+                .child(switch(on, cx))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let new = Some(wanted.clone().into());
+                    this.put_setting("notifications.sources.muted_hosts", new, window, cx);
+                }))
+                .into_any_element()
+        });
+        rows.collect()
     }
 
     fn on_settings_keys(page: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {

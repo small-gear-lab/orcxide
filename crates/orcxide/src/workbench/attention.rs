@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::{Context, Window};
 use orcxide_core::BotSettings;
 
-use super::listing::name_of;
+use super::listing::{hidden, name_of};
 use super::{Id, Workbench};
 use crate::config::{NotificationsConfig, UnreadBadge};
 use crate::said::{Said, cut};
@@ -154,14 +154,33 @@ impl Workbench {
             .unwrap_or_else(|| (None, file_name(path)))
     }
 
-    /// Whether nothing is to be said of the workspace at `path`.
-    fn muted(&self, path: Option<&Path>) -> bool {
-        path.is_some_and(|path| {
-            self.sidebar
-                .projects
-                .iter()
-                .any(|project| project.details.get(path).is_some_and(|d| d.muted))
-        })
+    /// Whether nothing is to be said of the workspace at `path`, or of the SSH host `host`: the workspace was
+    /// muted or is hidden from the list, or the host was muted.
+    fn muted(&self, path: Option<&Path>, host: Option<&str>) -> bool {
+        let of = &self.notifications;
+        let of_host =
+            host.is_some_and(|host| of.sources.muted_hosts.iter().any(|muted| muted == host));
+        of_host
+            || path.is_some_and(|path| {
+                let projects = &self.sidebar.projects;
+                projects
+                    .iter()
+                    .any(|project| project.details.get(path).is_some_and(|d| d.muted))
+                    || !of.sources.hidden_workspaces
+                        && hidden(
+                            projects,
+                            path,
+                            &self.kept.view.list.filters,
+                            self.facts(path),
+                        )
+            })
+    }
+
+    /// The SSH host of the tab `id`.
+    fn host_of(&self, id: Id) -> Option<&str> {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let tab = tabs.find(|tab| tab.id == id)?;
+        tab.host.as_ref().map(|on| on.host.as_str())
     }
 
     /// An agent came to `status` in the tab `tab`; `said` is what it said last.
@@ -179,7 +198,7 @@ impl Workbench {
         };
         let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
         let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
-        if self.muted(workspace) || unwanted || !self.notifications.enabled {
+        if self.muted(workspace, self.host_of(tab)) || unwanted || !self.notifications.enabled {
             return;
         }
         let place = workspace.map_or_else(
@@ -233,7 +252,7 @@ impl Workbench {
         );
         let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
         let shown = seen && self.notifications.suppress_when_focused;
-        if off || lately || shown || self.muted(workspace.as_deref()) {
+        if off || lately || shown || self.muted(workspace.as_deref(), self.host_of(id)) {
             return;
         }
         let terminal = named.unwrap_or_else(|| {
@@ -372,7 +391,56 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::{BotSettings, NotificationsConfig, Status, notify, says, wants_the_user};
+    use crate::workbench::listing::Filter;
+    use crate::workbench::tests::workbench;
+    use gpui_kit::TestAppContext;
     use orcxide_core::BotNotifications;
+
+    #[gpui_kit::test]
+    fn hidden_workspaces_and_muted_machines_say_nothing(cx: &mut TestAppContext) {
+        let (view, cx) = workbench(cx);
+        let worktree = |path: &str| orcxide_core::Worktree {
+            path: path.into(),
+            branch: Some("b".to_owned()),
+            bare: false,
+            locked: false,
+            missing: false,
+        };
+        let project = orcxide_core::Project {
+            repository: orcxide_core::Repository {
+                path: "/nowhere/main".into(),
+                name: "main".to_owned(),
+                folder: false,
+                settings: orcxide_core::RepositorySettings::default(),
+            },
+            worktrees: vec![worktree("/nowhere/main"), worktree("/nowhere/other")],
+            details: std::collections::BTreeMap::new(),
+            problem: None,
+        };
+        cx.update(|_, cx| {
+            view.update(cx, |this, _| {
+                this.sidebar.projects = vec![project];
+                let primary = std::path::Path::new("/nowhere/main");
+                assert!(!this.muted(Some(primary), None));
+                this.kept
+                    .view
+                    .list
+                    .filters
+                    .toggle(Filter::HideDefaultBranch);
+                assert!(this.muted(Some(primary), None));
+                assert!(!this.muted(Some(std::path::Path::new("/nowhere/other")), None));
+                // A project that is not listed is not muted by that.
+                this.kept.view.list.filters.projects = vec!["/elsewhere".into()];
+                assert!(!this.muted(Some(std::path::Path::new("/nowhere/other")), None));
+                this.notifications.sources.hidden_workspaces = true;
+                assert!(!this.muted(Some(primary), None));
+                this.notifications.sources.muted_hosts = vec!["box".to_owned()];
+                assert!(this.muted(None, Some("box")));
+                assert!(!this.muted(None, Some("other")));
+            });
+        });
+    }
+
     #[test]
     fn a_click_is_told_and_a_program_without_actions_still_notifies() {
         let root = std::env::temp_dir().join(format!("orcxide-notify-{}", std::process::id()));

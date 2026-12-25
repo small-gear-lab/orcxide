@@ -2321,3 +2321,14 @@ than that of the repository (that of a to-do) can be read too.
   selected lines of a diff and starts an agent elsewhere (also in a diff with nothing selected).
 - Ctrl+C grabs an element only while the page does not have the keyboard: in the page it copies, as in Orca.
 - A key that the user gave to another action stays with that one.
+
+## Muted notifications and warnings of the machine (ported from Orca)
+
+- As in Orca, "Notify about hidden workspaces" is off: a worktree that a Hide switch of the list takes out says nothing;
+  choosing which projects are listed mutes none. SSH hosts can be muted one by one.
+- A disk under 10 GB free (5% on small disks), 10 browser tabs unseen for 4 hours and 5 GB of chat history are each
+  said on a card, at most one a day, then by the week (the disk by the day, the history once). Only the disk is said in
+  the first 10 minutes. Each can be turned off.
+- Not as in Orca: without Memory Saver the card of the tabs closes them; without the deleting of chats with their
+  workspace the card of the history, of Claude Code's and Codex's, opens its folder. Unread marks of muted workspaces
+  are kept.

@@ -102,6 +102,7 @@ mod pane_look;
 mod pane_menu;
 mod panel;
 mod past;
+mod perf_notices;
 mod pins;
 mod plugin_market;
 mod ports;
@@ -428,6 +429,7 @@ pub struct Workbench {
     /// Where the keys go while the board is shown.
     overlay_focus: FocusHandle,
     list_focus: FocusHandle,
+    notices: perf_notices::Notices,
     /// The workspaces that were shown, the last first.
     recent: Vec<PathBuf>,
     /// How `sh` opens the file `$1`.
@@ -569,6 +571,7 @@ impl Workbench {
             cleanup_log: None,
             overlay_focus: cx.focus_handle(),
             list_focus: cx.focus_handle(),
+            notices: perf_notices::Notices::default(),
             recent: Vec::new(),
             editor: EDITOR,
             panes: HashMap::new(),
@@ -1570,6 +1573,7 @@ impl Render for Workbench {
             .children(self.quick_menu())
             .children(self.switcher(cx))
             .children(self.update_card(cx))
+            .children(self.notice_card(cx))
             .children(self.dictation_pill(cx))
     }
 }

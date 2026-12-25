@@ -231,6 +231,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.set_artifact_records(places.registry.with_file_name("artifact-shares.json"));
         workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
+        workbench.watch_for_notices(places.registry.with_file_name("notices.json"), cx);
     }
     Workbench::show_in_tray(window, cx);
     match requests::socket().map(|socket| requests::listen(&socket)) {

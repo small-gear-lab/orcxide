@@ -302,6 +302,21 @@ fn listed(
     !kind && !swept
 }
 
+/// Whether the filters that hide a kind of worktree take the one at `path` out of the list. Which projects are
+/// listed is a matter of the view, not of this.
+pub(super) fn hidden(projects: &[Project], path: &Path, filters: &Filters, facts: Facts) -> bool {
+    let every = Filters {
+        on: filters.on.clone(),
+        projects: Vec::new(),
+    };
+    projects.iter().any(|project| {
+        let mut worktrees = project.worktrees.iter().enumerate();
+        worktrees.any(|(place, worktree)| {
+            worktree.path == path && !listed(project, place, worktree, &every, facts)
+        })
+    })
+}
+
 /// How text is compared: without regard to case, and runs of digits as numbers.
 pub(super) fn natural(text: &str) -> Vec<(u64, String)> {
     let mut parts = Vec::new();

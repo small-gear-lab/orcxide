@@ -501,6 +501,33 @@ pub enum UnreadBadge {
     Count,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sources {
+    /// Tell also of the workspaces that the filters of the list hide.
+    pub hidden_workspaces: bool,
+    /// The SSH hosts that nothing is told of.
+    pub muted_hosts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Warnings {
+    pub disk_almost_full: bool,
+    pub hidden_browser_tabs: bool,
+    pub large_chat_history: bool,
+}
+
+impl Default for Warnings {
+    fn default() -> Self {
+        Self {
+            disk_almost_full: true,
+            hidden_browser_tabs: true,
+            large_chat_history: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NotificationsConfig {
@@ -520,6 +547,10 @@ pub struct NotificationsConfig {
     pub unread_badge: UnreadBadge,
     /// Do not sleep while an agent works.
     pub keep_awake: bool,
+    /// Which workspaces and machines can notify.
+    pub sources: Sources,
+    /// Which warnings of the machine are shown in the window.
+    pub warnings: Warnings,
 }
 
 impl Default for NotificationsConfig {
@@ -533,6 +564,8 @@ impl Default for NotificationsConfig {
             sound_volume: 100,
             unread_badge: UnreadBadge::Off,
             keep_awake: true,
+            sources: Sources::default(),
+            warnings: Warnings::default(),
         }
     }
 }
