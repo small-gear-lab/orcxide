@@ -146,10 +146,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> bool {
         match self.home_chat_of(bot) {
-            // One line, so that no part of it is entered by itself.
             To::Pane(view) => {
-                let said: String = words.chars().filter(|c| !c.is_control()).collect();
-                view.read(cx).say(&said);
+                view.read(cx).say(&one_line(words));
                 if let Some(at) = Self::home_of(bot).and_then(|home| self.home_tab(&home)) {
                     self.show_tab(at, window, cx);
                 }
@@ -190,5 +188,21 @@ impl Workbench {
                 self.keep_home(&bot, &home);
             }
         }
+    }
+}
+
+/// The words on one line, so that no part of them is entered by itself.
+fn one_line(words: &str) -> String {
+    let parts = words
+        .split(char::is_control)
+        .filter(|part| !part.is_empty());
+    parts.collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_lines_of_what_is_typed_stay_apart() {
+        assert_eq!(super::one_line("stand.\n\nThen\ttell"), "stand. Then tell");
     }
 }
