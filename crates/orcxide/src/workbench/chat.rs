@@ -17,6 +17,7 @@ mod place;
 pub(super) mod queue;
 mod rail;
 mod reply;
+mod viewer;
 pub(super) use reply::Reply;
 mod rows;
 mod runs;
@@ -76,6 +77,8 @@ pub(super) struct Chat {
     selected: Option<(String, Point<Pixels>)>,
     /// The words of each message that names files, with links to them.
     linked: Vec<Option<String>>,
+    /// The picture that is enlarged over the chat.
+    enlarged: Option<viewer::Place>,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -174,6 +177,7 @@ impl Workbench {
             rail: rail::Rail::default(),
             selected: None,
             linked: Vec::new(),
+            enlarged: None,
             opened: HashSet::new(),
             find: None,
             plan: None,
@@ -370,6 +374,7 @@ impl Workbench {
                                 quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest)
                             }),
                         opens: Self::link_opener(cx),
+                        enlarges: Self::picture_opener(index, cx),
                         quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
                     };
@@ -427,6 +432,10 @@ impl Workbench {
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let keys = &event.keystroke;
+                if !keys.modifiers.modified() && this.picture_key(&keys.key, window, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if keys.key == "down" && keys.modifiers.alt && !keys.modifiers.control {
                     cx.stop_propagation();
                     this.filter_prompts(window, cx);
@@ -486,6 +495,8 @@ impl Workbench {
                     .children(self.queue_view(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
             )
+            .relative()
+            .children(Self::enlarged_view(chat, cx))
             .into_any_element()
     }
 

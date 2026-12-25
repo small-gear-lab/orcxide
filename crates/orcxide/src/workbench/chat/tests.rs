@@ -856,3 +856,28 @@ fn a_file_that_is_named_is_a_link_to_it(cx: &mut TestAppContext) {
         Some(format!("see [notes.txt:1](file://{}#L1)", file.display()))
     );
 }
+
+#[gpui_kit::test]
+fn a_picture_is_enlarged_and_gone_through(cx: &mut TestAppContext) {
+    // Two pictures of one pixel.
+    let pixel = r#"{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}}"#;
+    let said = format!("{{\"type\":\"user\",\"message\":{{\"content\":[{pixel},{pixel}]}}}}\n");
+    let (_place, view, cx) = chat("chat-pictures", &said, "exec cat", cx);
+    drawn(cx);
+    click_selector("picture-0-0", cx);
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("enlarged-picture").is_some());
+    let shown =
+        |cx: &VisualTestContext| cx.read_entity(&view, |workbench, _| workbench.chat_enlarged());
+    assert_eq!(shown(cx), Some((0, 0)));
+    cx.simulate_keystrokes("right");
+    assert_eq!(shown(cx), Some((0, 1)));
+    // The ends are ends.
+    cx.simulate_keystrokes("right");
+    assert_eq!(shown(cx), Some((0, 1)));
+    cx.simulate_keystrokes("left");
+    assert_eq!(shown(cx), Some((0, 0)));
+    cx.simulate_keystrokes("escape");
+    assert_eq!(shown(cx), None);
+}

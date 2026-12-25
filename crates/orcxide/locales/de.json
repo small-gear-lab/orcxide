@@ -3434,5 +3434,7 @@
   "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "Unterbrochene Chats beim Neustart von orcxide fortsetzen. Nach einem Neustart dieses Computers auch unterstützte Terminal-Agenten wieder öffnen und zuvor arbeitende Agenten zum Fortfahren auffordern.",
   "Replying to your message": "Antwort auf deine Nachricht",
   "Cancel reply": "Antwort abbrechen",
-  "Add to Chat": "Zum Chat hinzufügen"
+  "Add to Chat": "Zum Chat hinzufügen",
+  "Previous image": "Vorheriges Bild",
+  "Next image": "Nächstes Bild"
 }

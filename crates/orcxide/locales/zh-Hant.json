@@ -3434,5 +3434,7 @@
   "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "orcxide 重新啟動時會恢復中斷的聊天。這部電腦重新啟動後，也會重新開啟支援的終端機代理程式，並要求當時正在工作的代理程式繼續執行任務。",
   "Replying to your message": "正在回覆你的訊息",
   "Cancel reply": "取消回覆",
-  "Add to Chat": "新增到聊天"
+  "Add to Chat": "新增到聊天",
+  "Previous image": "上一張圖片",
+  "Next image": "下一張圖片"
 }

@@ -3434,5 +3434,7 @@
   "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "orcxide를 다시 시작하면 중단된 채팅을 재개합니다. 이 컴퓨터를 재부팅하면 지원되는 터미널 에이전트도 다시 열고 작업 중이던 에이전트에 계속 진행하도록 요청합니다.",
   "Replying to your message": "내 메시지에 답장 중",
   "Cancel reply": "답장 취소",
-  "Add to Chat": "채팅에 추가"
+  "Add to Chat": "채팅에 추가",
+  "Previous image": "이전 이미지",
+  "Next image": "다음 이미지"
 }

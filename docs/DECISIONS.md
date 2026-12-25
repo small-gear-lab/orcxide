@@ -3173,3 +3173,9 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 - An address of the web opens as one in a terminal does, and a link shows where it leads.
 - Not built: the card of a GitHub pull request or issue and the preview of a web page under the pointer.
 
+## Pictures in the chat (ported from Orca)
+
+- A press on a picture shows it over the chat; the arrows (and buttons) go through the pictures of the loaded
+  messages, stopping at the ends, Escape closes, and Download asks where to save, starting in the download directory.
+- Not built: zooming and panning inside the enlarged picture.
+

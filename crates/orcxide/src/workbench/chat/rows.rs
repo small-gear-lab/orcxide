@@ -136,11 +136,15 @@ fn picture(source: &Drawn, cx: &App) -> AnyElement {
 /// What a press on a link does.
 pub(super) type LinkOpener = Box<dyn Fn(&str, &ClickEvent, &mut Window, &mut App) + Send + Sync>;
 
+/// What a press on the picture at a place among those of a message does.
+pub(super) type PictureOpener = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
 /// What stands in the row of a message beside what the message itself has.
 pub(super) struct Said<'a> {
     /// The words without the quote of a reply.
     pub(super) words: &'a str,
     pub(super) opens: LinkOpener,
+    pub(super) enlarges: PictureOpener,
     pub(super) quoted: Option<AnyElement>,
     pub(super) reply: Option<Div>,
 }
@@ -174,7 +178,20 @@ pub(super) fn said_row(
         .flex_col()
         .child(div().font_weight(FontWeight::BOLD).child(who))
         .when(!pictures.is_empty(), |row| {
-            let pictures = pictures.iter().map(|source| picture(source, cx));
+            let pictures = pictures.iter().enumerate().map(|(at, source)| {
+                let enlarges = said.enlarges.clone();
+                let frame = div()
+                    .id(("picture", index * 100 + at))
+                    .debug_selector(move || format!("picture-{index}-{at}"))
+                    .child(picture(source, cx));
+                match source {
+                    Some(_) => frame
+                        .cursor_pointer()
+                        .on_click(move |_, window, cx| enlarges(at, window, cx))
+                        .into_any_element(),
+                    None => frame.into_any_element(),
+                }
+            });
             row.child(div().flex().flex_wrap().gap_2().children(pictures))
         })
         .children(said.quoted)

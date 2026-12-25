@@ -47,6 +47,11 @@ impl Workbench {
     }
 
     #[cfg(test)]
+    pub(in crate::workbench) fn chat_enlarged(&self) -> Option<(usize, usize)> {
+        self.chat.as_ref()?.enlarged
+    }
+
+    #[cfg(test)]
     pub(in crate::workbench) fn chat_linked(&self, index: usize) -> Option<String> {
         self.chat.as_ref()?.linked.get(index)?.clone()
     }

@@ -3434,5 +3434,7 @@
   "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "orcxide yeniden başladığında kesintiye uğrayan sohbetleri sürdür. Bu bilgisayar yeniden başladığında desteklenen terminal ajanlarını da yeniden aç ve çalışmakta olanlardan devam etmelerini iste.",
   "Replying to your message": "Kendi mesajınıza yanıt veriliyor",
   "Cancel reply": "Yanıtı iptal et",
-  "Add to Chat": "Sohbete ekle"
+  "Add to Chat": "Sohbete ekle",
+  "Previous image": "Önceki görsel",
+  "Next image": "Sonraki görsel"
 }
