@@ -1,6 +1,6 @@
 //! What the user says about a workspace, which git does not know.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// Where the work stands: Orca's default statuses.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -58,8 +58,24 @@ pub struct Details {
     pub muted: bool,
     /// It was made from the command line.
     pub from_cli: bool,
-    pub link: Option<Link>,
+    /// The issues and reviews it is about, the one it was made for first. `link` is what an older list said.
+    #[serde(alias = "link", deserialize_with = "one_or_many")]
+    pub links: Vec<Link>,
     pub naming: Naming,
+}
+
+/// The list of links, or the one link or nothing that was kept before there could be several.
+fn one_or_many<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Link>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Kept {
+        Many(Vec<Link>),
+        One(Option<Link>),
+    }
+    Ok(match Kept::deserialize(from)? {
+        Kept::Many(links) => links,
+        Kept::One(link) => link.into_iter().collect(),
+    })
 }
 
 /// Where the name of a workspace comes from.
@@ -71,4 +87,23 @@ pub enum Naming {
     Kept,
     /// It was made without a name: the first request of an agent in it names it.
     FromFirstRequest,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Details;
+
+    #[test]
+    fn the_one_link_that_was_kept_before_is_read() {
+        let link = r##"{"source":"Issue","key":"#1","url":"u"}"##;
+        let read = |text: &str| {
+            serde_json::from_str::<Details>(text)
+                .expect("details")
+                .links
+        };
+        assert_eq!(read(&format!(r#"{{"link":{link}}}"#)).len(), 1);
+        assert_eq!(read(&format!(r#"{{"links":[{link},{link}]}}"#)).len(), 2);
+        assert_eq!(read(r#"{"link":null}"#), Vec::new());
+        assert_eq!(read("{}"), Vec::new());
+    }
 }

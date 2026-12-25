@@ -17,7 +17,7 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{LinkSource, Project, Status, Worktree};
+use orcxide_core::{Link, LinkSource, Project, Status, Worktree};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -467,7 +467,8 @@ impl Workbench {
         let worktree = &project.worktrees[entry.place];
         let details = project.details.get(&worktree.path);
         let id = entry.project * 1000 + entry.place;
-        let link = details.and_then(|d| d.link.as_ref()).filter(|link| {
+        let links = details.map_or_default(|d| d.links.as_slice());
+        let links = links.iter().filter(|link| {
             cards.shows(match link.source {
                 LinkSource::Issue => Property::Issue,
                 LinkSource::Pull => Property::Pull,
@@ -509,9 +510,12 @@ impl Workbench {
             badges.push(badge(format!("pull-{id}"), text, pull.url.clone()).into_any_element());
         }
         // A pull request that GitHub tells of says more than the one that was noted when the workspace was made.
-        if let Some(link) = link.filter(|link| pull.is_none() || link.source != LinkSource::Pull) {
-            let text = link.key.clone();
-            badges.push(badge(format!("link-{id}"), text, link.url.clone()).into_any_element());
+        let told = |link: &&Link| {
+            pull.is_some_and(|pull| link.source == LinkSource::Pull && pull.url == link.url)
+        };
+        for (at, link) in links.filter(|link| !told(link)).enumerate() {
+            let selector = format!("link-{id}-{at}");
+            badges.push(badge(selector, link.key.clone(), link.url.clone()).into_any_element());
         }
         if details.is_some_and(|d| d.from_cli) {
             badges.push(
@@ -523,6 +527,7 @@ impl Workbench {
         (!badges.is_empty()).then(|| {
             div()
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .gap_2()
                 .text_xs()

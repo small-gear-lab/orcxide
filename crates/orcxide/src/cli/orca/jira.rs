@@ -287,6 +287,29 @@ const FIELDS: &str =
     "summary,status,issuetype,project,assignee,reporter,priority,labels,updated,description";
 
 /// An issue as Orca tells it.
+/// The address of the issue `key`, which Jira has to know. orcxide keeps one site, which `site` has to be.
+pub(super) fn browse_url(env: Env, key: &str, site: Option<&str>) -> Result<String, Failure> {
+    let base = service(env)?.base;
+    let base = base.trim_end_matches('/');
+    let own = env("ORCXIDE_JIRA_URL").unwrap_or_default();
+    let own = own.trim_end_matches('/');
+    if let Some(site) = site.filter(|site| site.trim_end_matches('/') != own) {
+        return Err(Failure::argument(format!(
+            "orcxide has one Jira site: --reference-site {site} is not {own}."
+        )));
+    }
+    let found = get(env, &format!("/rest/api/3/issue/{key}?fields=summary"))?;
+    let title = found["fields"]["summary"].as_str().unwrap_or_default();
+    if found["key"].as_str() != Some(key) || title.trim().is_empty() {
+        return Err(Failure::new(
+            "jira_issue_unavailable",
+            format!("Jira did not return issue {key} with a title on the selected site."),
+        ));
+    }
+    let site = if own.is_empty() { base } else { own };
+    Ok(format!("{site}/browse/{key}"))
+}
+
 fn record(env: Env, issue: &Value) -> Value {
     let fields = &issue["fields"];
     let base = env("ORCXIDE_JIRA_URL").unwrap_or_default();

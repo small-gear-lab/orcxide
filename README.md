@@ -425,6 +425,9 @@ program of a terminal.
 
 ## Checkpoints
 
+`orcxide reference add <url>... --worktree active` links issues and reviews to a workspace, several of them; its card
+shows each, and `reference list`, `remove` and `find` read and change them.
+
 In a workspace, `orcxide worktree set --comment "tests pass" --status in-review` writes what the window shows about it.
 Agents started from the list find the program in `$ORCXIDE_CLI`.
 

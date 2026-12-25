@@ -6730,6 +6730,27 @@ fn a_card_says_the_pull_request_of_its_branch_and_lanes_follow_it(cx: &mut TestA
     cx.run_until_parked();
     assert!(calls(&root).contains("pr list --state all"));
     assert!(cx.debug_bounds("pull-1").is_some());
+    // Every reference of the workspace is on its card; the pull request that GitHub tells of only once.
+    let links = [
+        "https://github.com/o/n/pull/12",
+        "https://github.com/o/n/issues/3",
+        "https://linear.app/acme/issue/STA-1",
+    ];
+    let details = orcxide_core::Details {
+        links: links
+            .map(|url| orcxide_core::parse_reference(url).expect("a reference"))
+            .to_vec(),
+        ..orcxide_core::Details::default()
+    };
+    let path = PathBuf::from(second);
+    view.update_in(cx, |this, window, cx| {
+        let change = crate::backend::Change::Details { path, details };
+        this.change(change, window, cx, |_, _, _, _| {});
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("link-1-0").is_some());
+    assert!(cx.debug_bounds("link-1-1").is_some());
+    assert!(cx.debug_bounds("link-1-2").is_none());
     // By pull request, the workspaces go to the lanes of theirs.
     view.update(cx, |this, cx| {
         let group_by = super::listing::GroupBy::Pr;

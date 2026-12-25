@@ -2476,3 +2476,14 @@ Settings, where it is shown again, and what runs in it keeps running.
 
 Not as in Orca yet: icons and emoji of a project, hiding it from the pickers too, its GitHub account, following a
 fork, the command for a GitHub issue, the default Jira project, the trust of agents, and its browser profile.
+
+## A workspace references several issues and reviews (#578)
+
+- The `reference` commands and the reading of addresses are ported from Orca. The list is `links` in the details of a
+  workspace; the one `link` that was kept before is read as a list of one. The first is what the workspace was made for.
+- `reference remove` needs `--force` when it would detach something, and names what. Orca does not ask.
+- Bare keys are asked of the one Jira site of orcxide; `--reference-site` takes its address, where Orca takes the id of
+  one of several sites.
+- `find` lists as agents the terminals of the workspace in which an agent that orcxide started runs, all as
+  `linked: false`: orcxide records no link between an agent and a reference. No workspace is archived, so
+  `--include-archived` changes nothing.

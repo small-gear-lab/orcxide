@@ -227,8 +227,8 @@ impl Workbench {
         );
         let pull = self.pull_title(&project.repository.path, worktree);
         known.extend(pull.map(|pull| ("PR", pull)));
-        let link = details.and_then(|d| d.link.as_ref());
-        known.extend(link.map(|link| ("Issue", format!("{} {}", link.key, link.url))));
+        let links = details.into_iter().flat_map(|d| &d.links);
+        known.extend(links.map(|link| ("Issue", format!("{} {}", link.key, link.url))));
         let ports = self.usage.ports_of(&worktree.path);
         known.extend(ports.map(|ports| ("Ports", ports)));
         known

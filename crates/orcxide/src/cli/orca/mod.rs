@@ -17,6 +17,7 @@ mod browser;
 mod jira;
 mod linear;
 pub mod older;
+mod reference;
 
 pub use worktree::path_of_user as worktree_path;
 mod repo;
@@ -36,7 +37,7 @@ pub struct Spec {
     pub flags: &'static str,
     /// Those of them that take no value.
     pub switches: &'static str,
-    /// The names of the words that may stand in place of flags.
+    /// The names of the words that may stand in place of flags. A name that ends in `...` takes every word left.
     pub positional: &'static [&'static str],
     pub notes: &'static [&'static str],
     pub examples: &'static [&'static str],
@@ -68,6 +69,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::bundled::SPECS,
     jira::SPECS,
     linear::SPECS,
+    reference::SPECS,
     crate::cli::orchestration::SPECS,
     repo::SPECS,
     terminal::SPECS,
@@ -269,7 +271,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
             .map(|value| (*value).to_owned());
         // A flag that is given more than once, as --label, keeps all of its values.
         let value = match (flags.remove(flag), value) {
-            (Some(Some(before)), Some(value)) if flag == "label" => {
+            (Some(Some(before)), Some(value)) if ["label", "url", "key"].contains(&flag) => {
                 Some(format!("{before}{REPEATED}{value}"))
             }
             (_, value) => value,
@@ -281,7 +283,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
 
 /// The flags of `words`, or why they are not those of the command.
 fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Failure> {
-    let (mut flags, positionals) = parse(spec, words);
+    let (mut flags, mut positionals) = parse(spec, words);
     let allowed: Vec<&str> = spec.flags.split(' ').chain(["help", "json"]).collect();
     if let Some(unknown) = flags.keys().find(|f| !allowed.contains(&f.as_str())) {
         return Err(Failure::argument(format!(
@@ -290,7 +292,19 @@ fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Fai
         ))
         .next(format!("Run `orcxide {} --help`.", spec.path)));
     }
-    if let Some(extra) = positionals.get(spec.positional.len()) {
+    let many = spec
+        .positional
+        .last()
+        .and_then(|name| name.strip_suffix("..."));
+    if let Some(name) = many {
+        let fixed = spec.positional.len() - 1;
+        let rest = positionals.split_off(fixed.min(positionals.len()));
+        let given = flags.remove(name).flatten();
+        let all: Vec<String> = given.into_iter().chain(rest).collect();
+        if !all.is_empty() {
+            flags.insert(name.to_owned(), Some(all.join(&REPEATED.to_string())));
+        }
+    } else if let Some(extra) = positionals.get(spec.positional.len()) {
         return Err(Failure::argument(format!("Unexpected argument: {extra}")));
     }
     for (name, value) in spec.positional.iter().zip(positionals) {
@@ -307,7 +321,8 @@ fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Fai
 fn former(spec: &Spec, rest: &[&str]) -> bool {
     let (flags, positionals) = parse(spec, rest);
     !flags.contains_key("help")
-        && (positionals.len() > spec.positional.len()
+        && ((positionals.len() > spec.positional.len()
+            && !spec.positional.iter().any(|name| name.ends_with("...")))
             || rest.contains(&"--")
             || (spec.path == "terminal create" && flags.contains_key("cwd"))
             || (spec.path == "worktree set" && !flags.contains_key("worktree")))
@@ -434,7 +449,25 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
     })
 }
 
+/// The flags that the reference commands say in their own words.
+fn reference_flag_help(flag: &str) -> Option<&'static str> {
+    Some(match flag {
+        "key" => {
+            "--key <key>            Key of a reference, as `reference list` shows it (repeatable)"
+        }
+        "url" => "--url <url>            Address of an issue or review (repeatable)",
+        "reference-site" => "--reference-site <url> The Jira site of bare issue keys",
+        "include-archived" => {
+            "--include-archived     orcxide archives no workspace, so it changes nothing"
+        }
+        _ => return None,
+    })
+}
+
 fn flag_help(command: &str, flag: &str) -> String {
+    if let Some(text) = reference_flag_help(flag).filter(|_| command.starts_with("reference")) {
+        return text.to_owned();
+    }
     if command.starts_with("orchestration")
         && let Some(text) = crate::cli::orchestration::flag_help(flag)
     {

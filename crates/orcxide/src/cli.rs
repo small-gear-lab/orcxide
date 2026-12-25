@@ -39,7 +39,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 31] = [
+pub const COMMANDS: [&str; 32] = [
     "jira",
     "linear",
     "tracker",
@@ -70,6 +70,7 @@ pub const COMMANDS: [&str; 31] = [
     "workspace",
     "status",
     "open",
+    "reference",
     teams::SHIM_COMMAND,
 ];
 
@@ -95,6 +96,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done] [--force]
                                    a comment or name that there is already is replaced only with --force
 
+  orcxide reference list|add|remove|find
+                                   the issues and reviews of a workspace, as Orca has them; `orcxide help reference`
   orcxide workspace cleanup rules|rules set|preview|run|report
                                    the automatic cleanup rules, as Orca has them; `orcxide help workspace`
   orcxide status | open            whether a window and the daemon run; start a window when none does
