@@ -5,6 +5,9 @@
 //   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerHandlers.ts
 //   src/renderer/src/components/terminal/workspace-files/unsaved-close-queue.ts
 //   src/renderer/src/components/terminal/workbench/TerminalWorkspaceDialogs.tsx
+// and, at commit 51bdb5677fed:
+//   src/renderer/src/components/tab-bar/editor-tabs/EditorFileTabContextMenu.tsx
+//   src/renderer/src/lib/editor/file-operations/rename-file.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The files that are open: which tab each has, and what closing one asks.
@@ -23,7 +26,8 @@ use super::file_view::{FileView, Outside};
 use super::frame::pill;
 use super::pins::close_glyph;
 use super::removal::file_name;
-use super::tabs::Dragged;
+use super::tabs::{Dragged, Named};
+use super::windows::Moved;
 use super::{Overlay, Workbench};
 use crate::groups::{Group, Item};
 use crate::i18n::{tr, trf};
@@ -309,13 +313,28 @@ impl Workbench {
             .collect()
     }
 
-    fn file_menu(workbench: &WeakEntity<Self>, id: Id, menu: PopupMenu, cx: &App) -> PopupMenu {
+    /// What the menu of a right click on the tab of the file `id` offers, in Orca's order.
+    fn file_menu(
+        workbench: &WeakEntity<Self>,
+        id: Id,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
         let Some(this) = workbench.upgrade() else {
             return menu;
         };
+        let menu = Self::split_entries(workbench, Item::File(id), menu, window, cx);
+        let menu = Self::moved_entries(workbench, Moved::File(id), menu, window, cx);
         let here = this.read(cx);
-        let pinned = here.files.iter().any(|file| file.id == id && file.pinned);
+        let Some(file) = here.files.iter().find(|file| file.id == id) else {
+            return menu;
+        };
+        let pinned = file.pinned;
         let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
+        let markdown = file.is_markdown();
+        // A file that is gone has no name to change.
+        let gone = file.outside == Outside::Deleted;
         // What closes many passes over the pinned ones.
         let beside = here.files_beside(id);
         let alone = (here.files.iter()).all(|f| f.id == id || f.pinned || !beside.contains(&f.id));
@@ -340,11 +359,73 @@ impl Workbench {
                 });
             })
         };
-        menu.item(one(pin, |this, id, _, cx| this.toggle_file_pin(id, cx)))
+        let menu = menu
+            .separator()
+            .item(one("Rename", Self::rename_file_from_menu).disabled(gone))
+            .separator()
+            .item(one(pin, |this, id, _, cx| this.toggle_file_pin(id, cx)))
+            .item(one("Copy Tab ID", Self::copy_file_tab_id))
             .separator()
             .item(one("Close", Self::request_close_file))
             .item(many("Close Others", |id, other| other != id).disabled(alone))
             .item(many("Close All Editor Tabs", |_, _| true))
+            .separator();
+        let menu = if markdown {
+            menu.item(one("Open Markdown Preview", Self::open_markdown_preview))
+                .separator()
+        } else {
+            menu
+        };
+        menu.item(one("Copy Path", |this, id, _, cx| {
+            this.copy_file_path(id, false, cx);
+        }))
+        .item(one("Copy Relative Path", |this, id, _, cx| {
+            this.copy_file_path(id, true, cx);
+        }))
+        .separator()
+        .item(one("Open Containing Folder", |this, id, _, cx| {
+            let file = this.files.iter().find(|file| file.id == id);
+            if let Some(folder) = file.and_then(|file| file.path.parent()) {
+                cx.open_with_system(folder);
+            }
+        }))
+    }
+
+    /// Take the name of the file into a field on its tab, with its stem chosen.
+    fn rename_file_from_menu(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter().find(|file| file.id == id) else {
+            return;
+        };
+        let name = file_name(&file.path);
+        let stem = name.rfind('.').filter(|&at| at > 0).unwrap_or(name.len());
+        self.type_name(Named::File(id), name, window, cx);
+        if let Some(rename) = &self.renaming {
+            rename.input.clone().update(cx, |input, cx| {
+                input.set_selected_range(0..stem, cx);
+            });
+        }
+    }
+
+    fn copy_file_tab_id(&mut self, id: Id, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(file) = self.files.iter().find(|file| file.id == id) {
+            let path = file.path.display();
+            let reference = format!("orcxideTabId: {id}\ntabKind: editor\nfilePath: {path}");
+            self.copy_tab_reference(reference, cx);
+        }
+    }
+
+    /// Put the path of the file on the clipboard, whole or from the top of its workspace.
+    fn copy_file_path(&self, id: Id, relative: bool, cx: &Context<Self>) {
+        let Some(file) = self.files.iter().find(|file| file.id == id) else {
+            return;
+        };
+        let inside = file
+            .workspace
+            .as_deref()
+            .filter(|_| relative)
+            .and_then(|workspace| file.path.strip_prefix(workspace).ok());
+        let path = inside.unwrap_or(&file.path).display().to_string();
+        cx.write_to_clipboard(ClipboardItem::new_string(path));
     }
 
     /// The tab of a file.
@@ -364,6 +445,7 @@ impl Workbench {
             title.push_str(" •");
         }
         let workbench = cx.weak_entity();
+        let renaming = self.renaming.as_ref().filter(|r| r.of == Named::File(id));
         let over = SharedString::from(format!("file-tab-{id}"));
         let dragged = Dragged {
             item: Item::File(id),
@@ -376,34 +458,42 @@ impl Workbench {
             .overflow_hidden()
             .cursor_pointer()
             .map(|pill| self.pill_look(pill, shown, group, cx))
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                if event.click_count() == 2
-                    && let Some(file) = this.files.iter_mut().find(|file| file.id == id)
-                {
-                    file.preview = false;
-                }
-                this.follow_file(id, true, window, cx);
-                this.show_file_tab(id, window, cx);
-            }))
-            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
-            .on_aux_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let pinned = this.files.iter().any(|file| file.id == id && file.pinned);
-                if event.is_middle_click() && !pinned {
-                    this.request_close_file(id, window, cx);
-                }
-            }))
+            // While its name is typed, a tab does not move or close.
+            .when(renaming.is_none(), |pill| {
+                pill.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    if event.click_count() == 2
+                        && let Some(file) = this.files.iter_mut().find(|file| file.id == id)
+                    {
+                        file.preview = false;
+                    }
+                    this.follow_file(id, true, window, cx);
+                    this.show_file_tab(id, window, cx);
+                }))
+                .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                .on_aux_click(cx.listener(
+                    move |this, event: &ClickEvent, window, cx| {
+                        let pinned = this.files.iter().any(|file| file.id == id && file.pinned);
+                        if event.is_middle_click() && !pinned {
+                            this.request_close_file(id, window, cx);
+                        }
+                    },
+                ))
+            })
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                 this.move_item(dragged.item, group, place, window, cx);
             }))
             .child(Icon::new(IconName::File).size_3p5().flex_none())
-            .child(
-                div()
-                    .overflow_hidden()
-                    .when(file.preview && !unsaved, Styled::italic)
-                    .when(deleted, Styled::line_through)
-                    .child(title),
-            )
+            .child(renaming.map_or_else(
+                || {
+                    div()
+                        .overflow_hidden()
+                        .when(file.preview && !unsaved, Styled::italic)
+                        .when(deleted, Styled::line_through)
+                        .child(title)
+                },
+                |rename| Self::name_field(rename, cx).w_40(),
+            ))
             .child(
                 div()
                     .id(("close-file", id))
@@ -415,9 +505,6 @@ impl Workbench {
                         this.request_close_file(id, window, cx);
                     })),
             )
-            .context_menu(move |menu, window, cx| {
-                let menu = Self::file_menu(&workbench, id, menu, cx);
-                Self::split_entries(&workbench, Item::File(id), menu.separator(), window, cx)
-            })
+            .context_menu(move |menu, window, cx| Self::file_menu(&workbench, id, menu, window, cx))
     }
 }

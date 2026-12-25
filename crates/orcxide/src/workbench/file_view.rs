@@ -260,6 +260,11 @@ impl FileView {
     }
 
     /// The view that it has beside its source.
+    /// Whether there is a Markdown preview of it.
+    pub(super) fn is_markdown(&self) -> bool {
+        self.preview_view() == Some(Preview::Markdown)
+    }
+
     fn preview_view(&self) -> Option<Preview> {
         matches!(self.content, Content::Text { .. })
             .then(|| Preview::of(&self.path))
@@ -998,6 +1003,17 @@ impl Workbench {
         if let Some(text) = self.selected_reference(context, cx) {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
+    }
+
+    /// Show the preview of the Markdown file of the tab `id`.
+    pub(super) fn open_markdown_preview(
+        &mut self,
+        id: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_file_tab(id, window, cx);
+        self.look_at(Look::Preview, window, cx);
     }
 
     fn toggle_markdown_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -3352,5 +3352,8 @@
   "Split Pane Right": "Dividir terminal a la derecha",
   "Split Pane Down": "Dividir terminal hacia abajo",
   "Copy Tab ID": "Copiar ID de pestaña",
-  "Tab ID copied": "ID de pestaña copiado"
+  "Tab ID copied": "ID de pestaña copiado",
+  "Open Markdown Preview": "Abrir vista previa de Markdown",
+  "Save the file before moving it": "Guarda el archivo antes de moverlo",
+  "Failed to rename '{}'.": "No se pudo cambiar el nombre de '{}'."
 }

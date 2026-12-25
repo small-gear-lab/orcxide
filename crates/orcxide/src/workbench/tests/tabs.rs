@@ -48,6 +48,60 @@ fn open_tab_menu(view: &Entity<Workbench>, index: usize, cx: &mut VisualTestCont
 }
 
 #[gpui_kit::test]
+fn the_menu_of_a_file_tab_copies_its_path_and_renames_it_on_disk(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-file-tab-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let (old, taken) = (root.join("notes.md"), root.join("taken.md"));
+    std::fs::write(&old, "text").expect("write");
+    std::fs::write(&taken, "other").expect("write");
+    let (view, cx) = workbench(cx);
+    edit(&view, &old, cx);
+    // A Markdown file opens as its preview: type into its source.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.show_source(window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_input("new ");
+    let unsaved = cx.read_entity(&view, Workbench::unsaved_files);
+    assert_eq!(unsaved, std::slice::from_ref(&old));
+    let copied = |cx: &mut VisualTestContext| cx.read_from_clipboard().and_then(|c| c.text());
+    let path = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        cx.read_entity(view, |workbench, _| workbench.files[0].path.clone())
+    };
+    // Move Tab to Split, Move to New Window, Rename, Pin Tab, Copy Tab ID, Close, Close All Editor Tabs, Open
+    // Markdown Preview, Copy Path. Close Others is not to be had with one file.
+    choose_of_tab(&view, 1, 9, cx);
+    assert_eq!(copied(cx), Some(old.display().to_string()));
+    choose_of_tab(&view, 1, 5, cx);
+    let said = copied(cx).expect("copied");
+    assert!(
+        said.ends_with(&format!("\ntabKind: editor\nfilePath: {}", old.display())),
+        "{said:?}"
+    );
+
+    // A name that is taken is refused, and neither file is touched.
+    choose_of_tab(&view, 1, 3, cx);
+    cx.simulate_input("taken");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(path(&view, cx), old);
+    assert_eq!(std::fs::read_to_string(&taken).expect("read"), "other");
+    assert_eq!(std::fs::read_to_string(&old).expect("read"), "text");
+
+    // What is not saved goes with the file.
+    choose_of_tab(&view, 1, 3, cx);
+    cx.simulate_input("renamed");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let new = root.join("renamed.md");
+    assert_eq!(path(&view, cx), new);
+    assert!(!old.exists() && new.exists());
+    let unsaved = cx.read_entity(&view, Workbench::unsaved_files);
+    assert_eq!(unsaved, [new]);
+    std::fs::remove_dir_all(root).expect("removed");
+}
+
+#[gpui_kit::test]
 fn a_middle_click_closes_a_tab_and_asks_when_something_runs(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t ctrl-t");

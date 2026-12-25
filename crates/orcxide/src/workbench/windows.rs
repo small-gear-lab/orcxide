@@ -78,6 +78,8 @@ pub(super) enum Moved {
     Workspace(Option<PathBuf>),
     /// Several workspaces at once, as the homes of the bots that are picked.
     Workspaces(Vec<Option<PathBuf>>),
+    /// The tab of a file, by its number.
+    File(Id),
     All,
 }
 
@@ -94,6 +96,8 @@ struct Packed {
     tabs: Vec<(Tab, Vec<(Id, Pane)>)>,
     files: Vec<SavedFile>,
     asleep: Vec<Asleep>,
+    /// The file that was moved on its own, which is shown where it arrives.
+    shows_file: bool,
 }
 
 impl Workbench {
@@ -364,6 +368,31 @@ impl Workbench {
 
     /// Why what is asked to move stays.
     fn refuses_to_move(&self, moved: &Moved, to: Destination, cx: &App) -> Option<String> {
+        // Wherever it goes: what is typed and not saved stays with its editor.
+        let unsaved = match moved {
+            Moved::Workspace(of) => self
+                .files
+                .iter()
+                .any(|file| file.workspace == *of && file.unsaved(cx)),
+            Moved::Workspaces(of) => self
+                .files
+                .iter()
+                .any(|file| of.contains(&file.workspace) && file.unsaved(cx)),
+            Moved::All => !self.unsaved_files(cx).is_empty(),
+            Moved::File(id) => self
+                .files
+                .iter()
+                .any(|file| file.id == *id && file.unsaved(cx)),
+            Moved::Tab(_) => false,
+        };
+        if unsaved {
+            let why = if matches!(moved, Moved::File(_)) {
+                "Save the file before moving it"
+            } else {
+                "Save the files of the workspace before moving it"
+            };
+            return Some(tr(why).to_owned());
+        }
         if to == Destination::Window(MAIN) {
             return None;
         }
@@ -376,26 +405,12 @@ impl Workbench {
                 Moved::Tab(id) => tab.id == *id,
                 Moved::Workspace(of) => path == of.as_deref(),
                 Moved::Workspaces(of) => of.iter().any(|of| path == of.as_deref()),
+                Moved::File(_) => false,
                 Moved::All => true,
             };
             goes && tab.host.is_some()
         });
-        if remote {
-            return Some(tr("Terminals of SSH hosts stay in the main window").to_owned());
-        }
-        let unsaved = match moved {
-            Moved::Workspace(of) => self
-                .files
-                .iter()
-                .any(|file| file.workspace == *of && file.unsaved(cx)),
-            Moved::Workspaces(of) => self
-                .files
-                .iter()
-                .any(|file| of.contains(&file.workspace) && file.unsaved(cx)),
-            Moved::All => !self.unsaved_files(cx).is_empty(),
-            Moved::Tab(_) => false,
-        };
-        unsaved.then(|| tr("Save the files of the workspace before moving it").to_owned())
+        remote.then(|| tr("Terminals of SSH hosts stay in the main window").to_owned())
     }
 
     /// Move a tab, a workspace or all there is to another window.
@@ -474,11 +489,14 @@ impl Workbench {
 
     /// Take out of this window what moves, with its programs running.
     fn pack(&mut self, moved: &Moved, cx: &mut Context<Self>) -> Vec<Packed> {
+        if let Moved::File(id) = *moved {
+            return self.pack_file(id, cx).into_iter().collect();
+        }
         let mut parcel = Vec::new();
         for at in 0..self.workspaces.len() {
             let path = self.workspaces[at].path.clone();
             let whole = match moved {
-                Moved::Tab(_) => false,
+                Moved::Tab(_) | Moved::File(_) => false,
                 Moved::Workspace(of) => path == *of,
                 Moved::Workspaces(of) => of.contains(&path),
                 Moved::All => true,
@@ -525,13 +543,14 @@ impl Workbench {
                 tabs,
                 files,
                 asleep,
+                shows_file: false,
             });
         }
         // A workspace that was never opened goes too: it is opened there.
         let named: &[Option<PathBuf>] = match moved {
             Moved::Workspace(path) => std::slice::from_ref(path),
             Moved::Workspaces(paths) => paths,
-            Moved::Tab(_) | Moved::All => &[],
+            Moved::Tab(_) | Moved::File(_) | Moved::All => &[],
         };
         for path in named {
             if !parcel.iter().any(|packed| packed.path == *path) {
@@ -540,15 +559,33 @@ impl Workbench {
                     tabs: Vec::new(),
                     files: Vec::new(),
                     asleep: Vec::new(),
+                    shows_file: false,
                 });
             }
         }
         parcel
     }
 
+    /// Take the tab of one file, which has nothing unsaved, out of this window.
+    fn pack_file(&mut self, id: Id, cx: &mut Context<Self>) -> Option<Packed> {
+        let file = self.files.iter().find(|file| file.id == id)?;
+        let (path, workspace) = (file.path.clone(), file.workspace.clone());
+        let mut files = self.saved_files(workspace.as_deref());
+        files.retain(|file| file.path == path);
+        self.drop_files(|file| file.id == id, cx);
+        Some(Packed {
+            path: workspace,
+            tabs: Vec::new(),
+            files,
+            asleep: Vec::new(),
+            shows_file: true,
+        })
+    }
+
     /// Put into this window what came from another.
     fn unpack(&mut self, parcel: Vec<Packed>, window: &mut Window, cx: &mut Context<Self>) {
         let mut shown = None;
+        let mut shown_file = None;
         for packed in parcel {
             let at = self.workspace_of(packed.path.clone());
             let came = !packed.tabs.is_empty();
@@ -583,9 +620,12 @@ impl Workbench {
             for file in &packed.files {
                 let id = self.reopen_file(at, &file.path, file.preview, window, cx);
                 self.restore_pin(id, file.pinned);
+                if packed.shows_file {
+                    shown_file = Some((at, id));
+                }
             }
             self.workspaces[at].asleep.extend(packed.asleep);
-            if came || shown.is_none() {
+            if !packed.shows_file && (came || shown.is_none()) {
                 shown = Some(packed.path);
             }
         }
@@ -595,6 +635,13 @@ impl Workbench {
             if let Some(index) = self.tab().map(|_| self.workspace().current) {
                 self.show_tab(index, window, cx);
             }
+        }
+        // Not `show_workspace`: that would open a shell beside the file.
+        if let Some((at, id)) = shown_file {
+            self.active = at;
+            self.sidebar.reveal();
+            self.refresh_side(window, cx);
+            self.show_file_tab(id, window, cx);
         }
         self.remember();
         cx.notify();
@@ -767,9 +814,9 @@ impl Workbench {
     }
 
     /// The entries of the menu of a tab that move it to another window.
-    pub(super) fn tab_window_entries(
+    pub(super) fn moved_entries(
         workbench: &WeakEntity<Self>,
-        tab: Id,
+        moved: Moved,
         menu: PopupMenu,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
@@ -778,12 +825,11 @@ impl Workbench {
             return menu;
         };
         let destinations = this.read(cx).destinations(cx);
-        let menu = menu.item(entry(
-            workbench,
-            "Move to New Window",
-            move |this, _, cx| this.move_to_window(Moved::Tab(tab), Destination::New, cx),
-        ));
-        Self::destination_entries(workbench, Moved::Tab(tab), destinations, menu, window, cx)
+        let menu = menu.item(entry(workbench, "Move to New Window", {
+            let moved = moved.clone();
+            move |this, _, cx| this.move_to_window(moved.clone(), Destination::New, cx)
+        }));
+        Self::destination_entries(workbench, moved, destinations, menu, window, cx)
     }
 
     pub(super) fn destination_entries(

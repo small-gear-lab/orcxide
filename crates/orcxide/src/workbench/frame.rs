@@ -496,7 +496,7 @@ impl Workbench {
     }
 
     /// The field a name is typed into; Escape leaves the name as it was.
-    fn name_field(rename: &Rename, cx: &Context<Self>) -> Div {
+    pub(super) fn name_field(rename: &Rename, cx: &Context<Self>) -> Div {
         div()
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {

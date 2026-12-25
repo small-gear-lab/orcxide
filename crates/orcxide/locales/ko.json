@@ -3352,5 +3352,8 @@
   "Split Pane Right": "터미널을 오른쪽으로 분할",
   "Split Pane Down": "터미널을 아래로 분할",
   "Copy Tab ID": "탭 ID 복사",
-  "Tab ID copied": "탭 ID 복사됨"
+  "Tab ID copied": "탭 ID 복사됨",
+  "Open Markdown Preview": "Markdown 미리보기 열기",
+  "Save the file before moving it": "옮기기 전에 파일을 저장하세요",
+  "Failed to rename '{}'.": "'{}'의 이름을 바꾸지 못했습니다."
 }

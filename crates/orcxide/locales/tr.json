@@ -3352,5 +3352,8 @@
   "Split Pane Right": "Terminali Sağa Böl",
   "Split Pane Down": "Terminali Aşağı Böl",
   "Copy Tab ID": "Sekme kimliğini kopyala",
-  "Tab ID copied": "Sekme kimliği kopyalandı"
+  "Tab ID copied": "Sekme kimliği kopyalandı",
+  "Open Markdown Preview": "Markdown Önizlemesini Aç",
+  "Save the file before moving it": "Taşımadan önce dosyayı kaydedin",
+  "Failed to rename '{}'.": "“{}” yeniden adlandırılamadı."
 }

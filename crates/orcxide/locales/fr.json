@@ -3352,5 +3352,8 @@
   "Split Pane Right": "Scinder le terminal vers la droite",
   "Split Pane Down": "Scinder le terminal vers le bas",
   "Copy Tab ID": "Copier l'ID de l'onglet",
-  "Tab ID copied": "ID de l'onglet copié"
+  "Tab ID copied": "ID de l'onglet copié",
+  "Open Markdown Preview": "Ouvrir l'aperçu Markdown",
+  "Save the file before moving it": "Enregistrez le fichier avant de le déplacer",
+  "Failed to rename '{}'.": "Impossible de renommer « {} »."
 }

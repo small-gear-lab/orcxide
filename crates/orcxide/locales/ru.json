@@ -3352,5 +3352,8 @@
   "Split Pane Right": "Разделить терминал вправо",
   "Split Pane Down": "Разделить терминал вниз",
   "Copy Tab ID": "Копировать ID вкладки",
-  "Tab ID copied": "ID вкладки скопирован"
+  "Tab ID copied": "ID вкладки скопирован",
+  "Open Markdown Preview": "Открыть предпросмотр Markdown",
+  "Save the file before moving it": "Сохраните файл перед перемещением",
+  "Failed to rename '{}'.": "Не удалось переименовать «{}»."
 }

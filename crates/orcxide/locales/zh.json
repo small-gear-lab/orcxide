@@ -3352,5 +3352,8 @@
   "Split Pane Right": "向右拆分终端",
   "Split Pane Down": "向下拆分终端",
   "Copy Tab ID": "复制标签页 ID",
-  "Tab ID copied": "已复制标签页 ID"
+  "Tab ID copied": "已复制标签页 ID",
+  "Open Markdown Preview": "打开 Markdown 预览",
+  "Save the file before moving it": "移动前请先保存文件",
+  "Failed to rename '{}'.": "重命名“{}”失败"
 }

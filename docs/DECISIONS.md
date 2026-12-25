@@ -3063,3 +3063,11 @@ brings the tab to the front and splits its current pane, and has "Copy Tab ID". 
 tab is shown as a chat. The ID is in Orca's form (`orcxideTabId:` and `tabKind:`); no command of `orcxide` takes it
 yet.
 
+The menu of a file tab has Orca's entries in Orca's order: "Move Tab to Split", "Move to New Window", "Move to
+Window", "Rename", "Pin Tab", "Copy Tab ID", the closing ones, "Open Markdown Preview", "Copy Path", "Copy Relative
+Path" and "Open Containing Folder". "Rename" types the name on the tab with its stem chosen, never writes over another
+file, keeps what is not saved, and can be undone in the explorer when the file is in the folder it shows. Unlike Orca,
+"Open Markdown Preview" shows the preview in the same tab, as orcxide has one tab for a file, and a file with changes
+that are not saved is not moved to another window: it says to save it first. The same now holds on the way to the main
+window, where a moved workspace dropped what was not saved.
+

@@ -21,6 +21,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
+use super::windows::Moved;
 use super::{Overlay, Workbench};
 use crate::groups::Item;
 use crate::i18n::tr;
@@ -46,6 +47,8 @@ pub(super) struct Closed {
 pub(super) enum Named {
     Tab(Id),
     Pane(Id),
+    /// The file of a tab, which is renamed on disk.
+    File(Id),
 }
 
 /// The name of a tab or a pane while it is typed.
@@ -136,7 +139,7 @@ impl Workbench {
                 })
                 .disabled(none_closed),
             );
-        let menu = Self::tab_window_entries(workbench, id, menu.separator(), window, cx);
+        let menu = Self::moved_entries(workbench, Moved::Tab(id), menu.separator(), window, cx);
         Self::split_entries(workbench, Item::Terminal(id), menu.separator(), window, cx)
     }
 
@@ -271,11 +274,11 @@ impl Workbench {
         let input = cx.new(|cx| InputState::new(window, cx).default_value(initial.clone()));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::PressEnter { .. } => {
-                this.commit_rename(cx);
+                this.commit_rename(window, cx);
                 this.focus_active(window, cx);
             }
             // The keys went elsewhere: keep what was typed.
-            InputEvent::Blur => this.commit_rename(cx),
+            InputEvent::Blur => this.commit_rename(window, cx),
             InputEvent::Change | InputEvent::Focus => {}
         });
         input.update(cx, |input, cx| {
@@ -291,7 +294,7 @@ impl Workbench {
         cx.notify();
     }
 
-    fn commit_rename(&mut self, cx: &mut Context<Self>) {
+    fn commit_rename(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(rename) = self.renaming.take() else {
             return;
         };
@@ -300,6 +303,14 @@ impl Workbench {
             Named::Tab(id) => id,
             Named::Pane(id) => {
                 self.title_pane(id, (!typed.is_empty()).then_some(typed), cx);
+                return;
+            }
+            Named::File(id) => {
+                // A name that was only looked at renames nothing.
+                if typed != rename.initial.trim() {
+                    self.rename_file_tab(id, &typed, window, cx);
+                }
+                cx.notify();
                 return;
             }
         };

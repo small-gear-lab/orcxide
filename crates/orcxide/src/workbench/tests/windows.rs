@@ -127,6 +127,50 @@ fn a_workspace_that_is_elsewhere_is_shown_there_and_named_when_it_is_removed(
 }
 
 #[gpui_kit::test]
+fn the_tab_of_a_file_goes_to_another_window_only_once_saved(cx: &mut TestAppContext) {
+    let file = std::env::temp_dir().join(format!("orcxide-move-file-{}", std::process::id()));
+    std::fs::write(&file, "text").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| view.update(cx, |this, cx| this.view_file(&file, window, cx)));
+    cx.run_until_parked();
+    let id = cx.read_entity(&view, |this, _| this.files[0].id);
+    move_to(&view, Moved::File(id), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    let files = |of: &Entity<Workbench>, cx: &VisualTestContext| {
+        cx.read_entity(of, |this, _| {
+            this.files
+                .iter()
+                .map(|f| f.path.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(files(&view, cx), Vec::<PathBuf>::new());
+    assert_eq!(files(&other, cx), std::slice::from_ref(&file));
+    // No terminal was opened there for it.
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 0));
+
+    // With changes that are not saved it stays, also on the way back to the main window.
+    let handle = cx.read_entity(&view, |this, cx| this.other_windows(cx)[0].window);
+    cx.cx
+        .update_window(handle, |_, window, _| window.activate_window())
+        .expect("the window");
+    let mut there = VisualTestContext::from_window(handle, &cx.cx);
+    there.simulate_input("new ");
+    there.run_until_parked();
+    let id = there.read_entity(&other, |this, _| this.files[0].id);
+    move_to(&other, Moved::File(id), Destination::Window(0), &mut there);
+    move_to(
+        &other,
+        Moved::Workspace(None),
+        Destination::Window(0),
+        &mut there,
+    );
+    assert_eq!(files(&other, &there), std::slice::from_ref(&file));
+    assert_eq!(files(&view, &there), Vec::<PathBuf>::new());
+    std::fs::remove_file(&file).expect("removed");
+}
+
+#[gpui_kit::test]
 fn the_main_window_keeps_a_shell_when_its_last_tab_goes(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     let tab = cx.read_entity(&view, |this, _| this.tab().expect("a tab").id);

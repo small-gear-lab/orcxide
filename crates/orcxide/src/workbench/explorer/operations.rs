@@ -21,7 +21,8 @@ use super::selection::{Mode, Selection};
 use super::undo::Op;
 use super::view::folder_glob;
 use super::{Row, Workbench};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
+use crate::layout::Id;
 use crate::workbench::removal::file_name;
 use crate::workbench::shortcuts;
 use crate::workbench::side::Side;
@@ -606,6 +607,49 @@ impl Workbench {
             window,
             cx,
         );
+    }
+
+    /// Rename the file of the tab `id` to `typed`, never over another file.
+    pub(in crate::workbench) fn rename_file_tab(
+        &mut self,
+        id: Id,
+        typed: &str,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(file) = self.files.iter().find(|file| file.id == id) else {
+            return;
+        };
+        let path = file.path.clone();
+        let (Some(folder), Some(old)) = (path.parent(), path.file_name()) else {
+            return;
+        };
+        let old = old.to_string_lossy().into_owned();
+        if typed.is_empty() || typed == old {
+            return;
+        }
+        match operations::rename(folder, &old, typed) {
+            Ok(_) => {
+                let root = self.explorer.root.clone();
+                let new = folder.join(typed);
+                // What the explorer shows follows, and can be undone there.
+                if let (Ok(from), Ok(to)) = (path.strip_prefix(&root), new.strip_prefix(&root)) {
+                    let (from, to) = (from.display().to_string(), to.display().to_string());
+                    self.follow_move(&from, &to);
+                    self.explorer.history.commit(Op::Rename { from, to });
+                } else {
+                    self.follow_files(folder, &old, typed);
+                }
+                self.keep_drafts(cx);
+                self.remember();
+                self.read_tree(window, cx).detach();
+            }
+            Err(error) => {
+                let failed = trf("Failed to rename '{}'.", &[&old]);
+                self.sidebar.report(format!("{failed} {error}"));
+            }
+        }
+        cx.notify();
     }
 
     /// What was at `from` is at `to` now: the unfolded folders, the choice and the editors go with it.

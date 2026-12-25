@@ -3352,5 +3352,8 @@
   "Split Pane Right": "Terminal nach rechts teilen",
   "Split Pane Down": "Terminal nach unten teilen",
   "Copy Tab ID": "Tab-ID kopieren",
-  "Tab ID copied": "Tab-ID kopiert"
+  "Tab ID copied": "Tab-ID kopiert",
+  "Open Markdown Preview": "Markdown-Vorschau öffnen",
+  "Save the file before moving it": "Speichern Sie die Datei, bevor Sie sie verschieben",
+  "Failed to rename '{}'.": "„{}“ konnte nicht umbenannt werden."
 }

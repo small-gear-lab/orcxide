@@ -3352,5 +3352,8 @@
   "Split Pane Right": "向右分割終端機",
   "Split Pane Down": "向下分割終端機",
   "Copy Tab ID": "複製分頁 ID",
-  "Tab ID copied": "已複製分頁 ID"
+  "Tab ID copied": "已複製分頁 ID",
+  "Open Markdown Preview": "開啟 Markdown 預覽",
+  "Save the file before moving it": "移動前請先儲存檔案",
+  "Failed to rename '{}'.": "無法重新命名「{}」。"
 }
