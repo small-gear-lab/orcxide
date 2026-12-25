@@ -3027,5 +3027,16 @@
   "1 background task": "1 фоновая задача",
   "{} background tasks": "Фоновых задач: {}",
   "Background agent": "Фоновый агент",
-  "Background command": "Фоновая команда"
+  "Background command": "Фоновая команда",
+  "Context {} of {} tokens, {}% used": "Контекст: {} из {} токенов, использовано {}%",
+  "Estimated from the last response.": "Оценка по последнему ответу.",
+  "The size of the window is assumed.": "Размер окна предположительный.",
+  "Account limit hit": "Достигнут лимит аккаунта",
+  "{} can continue now": "{} может продолжить",
+  "Reset time unknown.": "Время сброса неизвестно.",
+  "Back at {}": "Снова с {}",
+  "Auto at {}": "Авто в {}",
+  "Don't auto-continue": "Не продолжать автоматически",
+  "Continue automatically": "Продолжить автоматически",
+  "Switch account": "Сменить аккаунт"
 }

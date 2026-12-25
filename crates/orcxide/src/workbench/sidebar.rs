@@ -110,6 +110,7 @@ pub(super) struct Sidebar {
     pub(super) unsent: std::collections::HashMap<super::Id, String>,
     /// What waits for the turn of an agent to end, by its pane.
     pub(super) queued: std::collections::HashMap<super::Id, super::chat::queue::Queue>,
+    /// The usage limits the agents of the panes wait for.
     pub(super) projects: Vec<Project>,
     /// The subagents and workers of the agent of each tab.
     pub(super) children: std::collections::BTreeMap<super::Id, Vec<super::children::Child>>,

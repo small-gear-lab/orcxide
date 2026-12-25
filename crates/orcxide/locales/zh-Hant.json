@@ -3027,5 +3027,16 @@
   "1 background task": "1 個背景任務",
   "{} background tasks": "{} 個背景任務",
   "Background agent": "背景代理",
-  "Background command": "背景指令"
+  "Background command": "背景指令",
+  "Context {} of {} tokens, {}% used": "內容已使用 {} / {} 個權杖（{}%）",
+  "Estimated from the last response.": "依最後一次回應估算。",
+  "The size of the window is assumed.": "視窗大小為假設值。",
+  "Account limit hit": "已達帳戶上限",
+  "{} can continue now": "{} 現在可以繼續",
+  "Reset time unknown.": "重設時間不明。",
+  "Back at {}": "{} 恢復",
+  "Auto at {}": "{} 自動繼續",
+  "Don't auto-continue": "不要自動繼續",
+  "Continue automatically": "自動繼續",
+  "Switch account": "切換帳戶"
 }

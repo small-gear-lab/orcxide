@@ -3027,5 +3027,16 @@
   "1 background task": "백그라운드 작업 1개",
   "{} background tasks": "백그라운드 작업 {}개",
   "Background agent": "백그라운드 에이전트",
-  "Background command": "백그라운드 명령"
+  "Background command": "백그라운드 명령",
+  "Context {} of {} tokens, {}% used": "컨텍스트 {} / {} 토큰, {}% 사용",
+  "Estimated from the last response.": "마지막 응답에서 추정한 값입니다.",
+  "The size of the window is assumed.": "창 크기는 가정한 값입니다.",
+  "Account limit hit": "계정 한도에 도달함",
+  "{} can continue now": "{}가 지금 계속할 수 있음",
+  "Reset time unknown.": "재설정 시간을 알 수 없습니다.",
+  "Back at {}": "{}에 다시 사용 가능",
+  "Auto at {}": "{}에 자동 계속",
+  "Don't auto-continue": "자동으로 계속하지 않기",
+  "Continue automatically": "자동으로 계속",
+  "Switch account": "계정 전환"
 }

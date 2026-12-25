@@ -3027,5 +3027,16 @@
   "1 background task": "1 个后台任务",
   "{} background tasks": "{} 个后台任务",
   "Background agent": "后台代理",
-  "Background command": "后台命令"
+  "Background command": "后台命令",
+  "Context {} of {} tokens, {}% used": "上下文已使用 {} / {} 个令牌（{}%）",
+  "Estimated from the last response.": "根据最后一次响应估算。",
+  "The size of the window is assumed.": "窗口大小为假定值。",
+  "Account limit hit": "已达账户上限",
+  "{} can continue now": "{} 现在可以继续",
+  "Reset time unknown.": "重置时间未知。",
+  "Back at {}": "{} 恢复",
+  "Auto at {}": "{} 自动继续",
+  "Don't auto-continue": "不要自动继续",
+  "Continue automatically": "自动继续",
+  "Switch account": "切换账户"
 }

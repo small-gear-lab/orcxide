@@ -35,6 +35,8 @@ pub(super) struct Watched {
     /// When the limit of the cut resets.
     pub(super) at: Option<u64>,
     sent: bool,
+    /// The user does not want it to go on by itself.
+    refused: bool,
 }
 
 /// An agent of a pane.
@@ -105,7 +107,8 @@ impl Workbench {
             let cut = limit_cut(&agent.kind, &file);
             // A cut that was told of keeps what is known of it.
             let old = known.filter(|w| w.cut == cut);
-            let (at, sent) = old.map_or((None, false), |w| (w.at, w.sent));
+            let (at, sent, refused) =
+                old.map_or((None, false, false), |w| (w.at, w.sent, w.refused));
             let at = at.or_else(|| cut.as_ref()?.resets);
             let session = (id, file);
             self.care.limits.insert(
@@ -116,6 +119,7 @@ impl Workbench {
                     cut,
                     at,
                     sent,
+                    refused,
                 },
             );
             cx.notify();
@@ -158,7 +162,7 @@ impl Workbench {
             return;
         }
         let due = self.care.limits.get(&agent.pane).is_some_and(|w| {
-            let at = w.at.filter(|_| w.cut.is_some() && !w.sent);
+            let at = w.at.filter(|_| w.cut.is_some() && !w.sent && !w.refused);
             at.is_some_and(|at| now() >= at + GRACE && now() - at <= OVERDUE)
         });
         // Never into the shell that is left when an agent ends, nor into a question of it.
@@ -185,6 +189,24 @@ impl Workbench {
         ];
         self.write_to(agent.pane, writes, cx);
         cx.notify();
+    }
+
+    /// When the agent of `pane` goes on by itself, and whether that was refused.
+    pub(super) fn limit_resumption(&self, pane: Id) -> Option<(u64, bool)> {
+        let watched = self.care.limits.get(&pane)?;
+        let at = watched
+            .at
+            .filter(|_| watched.cut.is_some() && !watched.sent)?;
+        self.prefs
+            .chat
+            .resume_after_limit
+            .then_some((at, watched.refused))
+    }
+
+    pub(super) fn refuse_resumption(&mut self, pane: Id, refused: bool) {
+        if let Some(watched) = self.care.limits.get_mut(&pane) {
+            watched.refused = refused;
+        }
     }
 
     /// What the chat says of a limit that ended the turn of its agent.

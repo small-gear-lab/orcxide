@@ -3027,5 +3027,16 @@
   "1 background task": "1 tarea en segundo plano",
   "{} background tasks": "{} tareas en segundo plano",
   "Background agent": "Agente en segundo plano",
-  "Background command": "Comando en segundo plano"
+  "Background command": "Comando en segundo plano",
+  "Context {} of {} tokens, {}% used": "Contexto: {} de {} tokens, {}% usado",
+  "Estimated from the last response.": "Estimado a partir de la última respuesta.",
+  "The size of the window is assumed.": "El tamaño de la ventana es supuesto.",
+  "Account limit hit": "Límite de la cuenta alcanzado",
+  "{} can continue now": "{} ya puede continuar",
+  "Reset time unknown.": "Hora de restablecimiento desconocida.",
+  "Back at {}": "Vuelve a las {}",
+  "Auto at {}": "Automático a las {}",
+  "Don't auto-continue": "No continuar automáticamente",
+  "Continue automatically": "Continuar automáticamente",
+  "Switch account": "Cambiar de cuenta"
 }

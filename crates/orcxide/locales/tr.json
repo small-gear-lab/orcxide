@@ -3027,5 +3027,16 @@
   "1 background task": "1 arka plan görevi",
   "{} background tasks": "{} arka plan görevi",
   "Background agent": "Arka plan ajanı",
-  "Background command": "Arka plan komutu"
+  "Background command": "Arka plan komutu",
+  "Context {} of {} tokens, {}% used": "Bağlam: {} / {} token, %{} kullanıldı",
+  "Estimated from the last response.": "Son yanıttan tahmin edildi.",
+  "The size of the window is assumed.": "Pencere boyutu varsayılmıştır.",
+  "Account limit hit": "Hesap sınırına ulaşıldı",
+  "{} can continue now": "{} artık devam edebilir",
+  "Reset time unknown.": "Sıfırlanma zamanı bilinmiyor.",
+  "Back at {}": "{} itibarıyla geri",
+  "Auto at {}": "{} saatinde otomatik",
+  "Don't auto-continue": "Otomatik devam etme",
+  "Continue automatically": "Otomatik devam et",
+  "Switch account": "Hesap değiştir"
 }

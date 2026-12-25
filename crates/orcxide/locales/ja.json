@@ -3026,5 +3026,16 @@
   "1 background task": "バックグラウンドタスク 1 件",
   "{} background tasks": "バックグラウンドタスク {} 件",
   "Background agent": "バックグラウンドのエージェント",
-  "Background command": "バックグラウンドのコマンド"
+  "Background command": "バックグラウンドのコマンド",
+  "Context {} of {} tokens, {}% used": "コンテキスト: {} / {} トークン（{}% 使用）",
+  "Estimated from the last response.": "直近の応答からの推定です。",
+  "The size of the window is assumed.": "ウィンドウの大きさは仮定です。",
+  "Account limit hit": "アカウントの上限に達しました",
+  "{} can continue now": "{} は続行できます",
+  "Reset time unknown.": "リセット時刻は不明です。",
+  "Back at {}": "{} に再開できます",
+  "Auto at {}": "{} に自動で続行",
+  "Don't auto-continue": "自動で続行しない",
+  "Continue automatically": "自動で続行する",
+  "Switch account": "アカウントを切り替える"
 }

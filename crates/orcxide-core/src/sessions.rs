@@ -13,6 +13,8 @@ mod graphs;
 mod hermes;
 mod limit;
 pub use limit::{LimitCut, limit_cut};
+mod meters;
+pub use meters::{Context, UsageLimit};
 mod opencode;
 mod others;
 mod pictures;
@@ -287,6 +289,10 @@ pub struct Shown {
     pub plan: Option<Plan>,
     /// What it started in the background and runs still.
     pub background: Vec<Background>,
+    /// How full the context was on its last request.
+    pub context: Option<Context>,
+    /// The usage limit that ended its last turn.
+    pub limit: Option<UsageLimit>,
 }
 
 /// What a chat shows of a session, with its last `limit` messages.
@@ -304,6 +310,8 @@ fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
         more: extra > 0 || reading.dropped,
         plan: (!plan.tasks.is_empty()).then_some(plan),
         background: reading.kept.background,
+        context: reading.context,
+        limit: reading.spent,
     }
 }
 
@@ -395,6 +403,8 @@ struct Reading {
     chat: bool,
     /// The tasks of the agent, for a chat.
     kept: tasks::Kept,
+    context: Option<Context>,
+    spent: Option<UsageLimit>,
     /// The message of Gemini that was read last, and whether it said something.
     last: Option<(String, bool)>,
 }
@@ -544,6 +554,9 @@ impl Reading {
             return;
         }
         self.keep_notes(line);
+        if self.chat {
+            self.claude_meters(line);
+        }
         if self.chat && self.claude_aside(line) {
             return;
         }
@@ -596,9 +609,15 @@ impl Reading {
                     self.aside(Aside::Reasoning, &thought);
                 }
             }
+            Some("event_msg") if self.chat && field("type") == Some("token_count") => {
+                self.codex_meters(payload);
+            }
             Some("event_msg") => match field("type") {
                 Some("turn_aborted") => self.aside(Aside::Interrupted, ""),
-                Some("context_compacted") => self.aside(Aside::Compaction, ""),
+                Some("context_compacted") => {
+                    self.codex_meters(payload);
+                    self.aside(Aside::Compaction, "");
+                }
                 _ => {}
             },
             Some("response_item") if field("type") == Some("function_call") => {

@@ -324,7 +324,9 @@ fn a_turn_that_a_limit_ended_is_continued_once_the_limit_resets(cx: &mut TestApp
     reset(&view, cx, now + 3600);
     pass(cx);
     cx.refresh().expect("drawn");
-    assert!(cx.debug_bounds("usage-limit").is_some());
+    // The card says when it goes on, and offers not to.
+    assert!(cx.debug_bounds("limit-card").is_some());
+    assert!(cx.debug_bounds("limit-auto").is_some());
     assert_eq!(sent(), "");
     // Turned off, it is left to the user also after the reset.
     set(&view, cx, |c| c.resume_after_limit = false);
@@ -414,4 +416,43 @@ fn the_task_list_is_shown_where_it_changed_and_above_the_field(cx: &mut TestAppC
     click_selector("docked-tasks", cx);
     assert!(cx.debug_bounds("docked-list").is_some());
     assert!(cx.debug_bounds("docked-background").is_some());
+}
+
+#[gpui_kit::test]
+fn a_usage_limit_is_a_card_and_the_context_a_ring(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","message":{"model":"m","content":"ok","usage":{"input_tokens":100000}}}"#,
+        "\n",
+        r#"{"type":"assistant","isApiErrorMessage":true,"timestamp":"2026-03-02T09:00:00Z","message":{"content":[{"type":"text","text":"You've hit your session limit · resets 3pm (UTC)"}]}}"#,
+        "\n",
+    );
+    let script = "read -r said; printf '%s' \"$said\" > \"${ORCXIDE_STATUS%.*}.heard\"; exec cat";
+    let (place, _view, cx) = chat("chat-limit-card", said, script, cx);
+    assert!(cx.debug_bounds("context-ring").is_some());
+    assert!(cx.debug_bounds("limit-card").is_some());
+    // Its reset has passed: nothing is sent until the user says so.
+    assert!(cx.debug_bounds("limit-auto").is_none());
+    let heard = || {
+        let files = std::fs::read_dir(place.root.join("status"))
+            .into_iter()
+            .flatten()
+            .flatten();
+        files
+            .map(|file| file.path())
+            .find(|path| path.extension().is_some_and(|e| e == "heard"))
+            .and_then(|path| std::fs::read_to_string(path).ok())
+    };
+    assert_eq!(heard(), None);
+    click_selector("limit-continue", cx);
+    let started = Instant::now();
+    while heard().is_none_or(|text| !text.contains("Continue where you left off")) {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "heard {:?}",
+            heard()
+        );
+        cx.executor().advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

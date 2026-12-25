@@ -8,6 +8,7 @@
 mod approval;
 mod asides;
 mod find;
+pub(super) mod meters;
 pub(super) mod queue;
 mod rows;
 mod runs;
@@ -57,6 +58,9 @@ pub(super) struct Chat {
     /// The task list of the agent and what it runs in the background.
     plan: Option<orcxide_core::Plan>,
     background: Vec<orcxide_core::Background>,
+    /// How full its context is, and the usage limit it ran into.
+    context: Option<orcxide_core::Context>,
+    spent: Option<orcxide_core::UsageLimit>,
     /// The pictures of each message.
     pictures: Vec<Vec<rows::Drawn>>,
     /// How many of the last messages are read, and whether there are earlier ones.
@@ -127,6 +131,8 @@ impl Workbench {
             find: None,
             plan: None,
             background: Vec::new(),
+            context: None,
+            spent: None,
             pictures: Vec::new(),
             limit: rows::FIRST,
             more: false,
@@ -340,7 +346,7 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(Self::show_terminal_row(cx))
+                    .child(Self::show_terminal_row(chat, cx))
                     .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
                     .children(
                         chat.more
@@ -356,12 +362,14 @@ impl Workbench {
                             .flatten(),
                     )
                     .children(question)
-                    .children(self.limit_notice(chat.pane).map(|notice| {
-                        div()
-                            .debug_selector(|| "usage-limit".to_owned())
-                            .text_color(cx.theme().warning)
-                            .child(notice)
-                    }))
+                    .children(self.limit_card(chat, cx))
+                    // Where the record of the chat does not say it, the watched session does.
+                    .children(
+                        chat.spent
+                            .is_none()
+                            .then(|| self.limit_line(chat.pane, cx))
+                            .flatten(),
+                    )
                     .children(Self::docked(chat, cx))
                     .children(self.queue_view(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
@@ -369,8 +377,9 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn show_terminal_row(cx: &Context<Self>) -> Div {
-        div().flex().justify_end().child(
+    fn show_terminal_row(chat: &Chat, cx: &Context<Self>) -> Div {
+        let row = div().flex().justify_end().items_center().gap_2();
+        row.children(chat.context.map(meters::ring)).child(
             Button::new("show-terminal")
                 .debug_selector(|| "show-terminal".to_owned())
                 .ghost()
@@ -379,6 +388,13 @@ impl Workbench {
                 .label(tr("Show terminal"))
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
         )
+    }
+
+    fn limit_line(&self, pane: Id, cx: &Context<Self>) -> Option<Div> {
+        let line = div()
+            .debug_selector(|| "usage-limit".to_owned())
+            .text_color(cx.theme().warning);
+        self.limit_notice(pane).map(|notice| line.child(notice))
     }
 
     /// What was said, as far as it is shown.

@@ -3027,5 +3027,16 @@
   "1 background task": "1 Hintergrundaufgabe",
   "{} background tasks": "{} Hintergrundaufgaben",
   "Background agent": "Hintergrundagent",
-  "Background command": "Hintergrundbefehl"
+  "Background command": "Hintergrundbefehl",
+  "Context {} of {} tokens, {}% used": "Kontext: {} von {} Tokens, {}% belegt",
+  "Estimated from the last response.": "Aus der letzten Antwort geschätzt.",
+  "The size of the window is assumed.": "Die Fenstergröße ist angenommen.",
+  "Account limit hit": "Kontolimit erreicht",
+  "{} can continue now": "{} kann jetzt fortfahren",
+  "Reset time unknown.": "Zeitpunkt des Zurücksetzens unbekannt.",
+  "Back at {}": "Wieder ab {}",
+  "Auto at {}": "Automatisch um {}",
+  "Don't auto-continue": "Nicht automatisch fortfahren",
+  "Continue automatically": "Automatisch fortfahren",
+  "Switch account": "Konto wechseln"
 }

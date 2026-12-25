@@ -357,6 +357,7 @@ mod tests {
         "{picture}: not",
         "Continue where you left off.",
         // Sent to an agent or a program.
+        "Continue where you left off. ",
         // The lines of a patch, which is read again.
         "new file mode ",
         "deleted file mode ",

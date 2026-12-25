@@ -2676,3 +2676,14 @@ Not as in Orca yet:
 - What was started with `run_in_background` is listed above the field until a task notification or a stop of it is in
   the conversation. Orca asks a chat of its own transport and can stop one there; an agent in a terminal can not be
   asked, so there is no Stop button, and work that died without a note stays listed. Codex tells nothing of this.
+
+## Context and usage limits in the chat (ported from Orca)
+
+- Orca shows the ring and the card in the chats of its own transport; orcxide reads the same facts from the
+  conversation of the terminal agent.
+- The context used is what the last request read. Codex says the size of its window. Claude Code does not: it is taken
+  to be 200k, or 1M when the model ends with `[1m]` or more than 200k was read, and the ring says so.
+- A limit is Claude Code's limit line, or a window of Codex's `rate_limits` at 100 %. The card offers, as Orca's does,
+  to go on (Orca's words to the agent), to switch the account and to hand off. As in Orca, a chat goes on by itself at
+  the reset unless that is refused; it does so only while the window lives, not when the agent reported since, and never
+  into a permission prompt or the shell of an agent that ended.
