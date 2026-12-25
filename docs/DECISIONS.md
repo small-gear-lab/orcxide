@@ -2513,3 +2513,14 @@ fork, the command for a GitHub issue, the default Jira project, the trust of age
   window.
 - Not built: `webhooks` (no call of a webhook is recorded), `chat rename`, `tab move` (one window) and `speech
   openai-key` (dictation runs on this machine).
+
+## `--setup`, `--item` and `--pending-questions` of orchestration (#580)
+
+- `worker-start --setup` runs the setup script of a new worktree before its agent starts; `inherit`, the default, runs
+  it when the project runs it by default. Commands that nobody accepted do not run, with `--setup run` either, and the
+  reply says so: the command line is what agents run. A setup that fails is told, and the worker still starts.
+- `worker-start --item` links the worker to an item of a bot, from the chat of a bot only, as in Orca.
+- `inbox --pending-questions` keeps the questions of workers that are still unanswered.
+- Not built: `worker-start --on`, `worker-list --include-remote` and `request-show --on` need paired servers;
+  `worker-start --for` needs the asks of bots; `run-use --takeover-legacy` and `--dispatch-capability` belong to
+  Orca's own older runs and worker tokens, which orcxide never had.

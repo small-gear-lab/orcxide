@@ -148,6 +148,9 @@ pub fn flag_help(flag: &str) -> Option<&'static str> {
         "model" => "--model <id>           Model of the worker",
         "effort" => "--effort <level>       Reasoning effort; needs --model",
         "worktree" => "--worktree <where>     current, a selector, new-child or new-top-level",
+        "setup" => "--setup <run|skip|inherit> Whether the setup script of a new worktree runs",
+        "item" => "--item <n>             Link the worker to an item of your bot",
+        "pending-questions" => "--pending-questions    Worker questions no one has answered",
         "retry-of" => "--retry-of <id>        The failed Dispatch that is tried again",
         "prompt" => "--prompt <id>          The approval id from the escalation",
         "reason" => "--reason <text>        Why, which the worker is told",
@@ -255,9 +258,9 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration inbox",
         summary: "Show messages across (or for) recipients",
-        usage: "orchestration inbox [--limit <n>] [--terminal <handle>] [--run <run_id>] [--full] [--json]",
-        flags: "limit terminal run full",
-        switches: "full",
+        usage: "orchestration inbox [--limit <n>] [--terminal <handle>] [--run <run_id>] [--pending-questions] [--full] [--json]",
+        flags: "limit terminal run pending-questions full",
+        switches: "pending-questions full",
         notes: &["Rows preview each body in 200 characters; --full prints them whole."],
         run: real!(mail::inbox),
         ..SPEC
@@ -362,8 +365,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration worker-start",
         summary: "Start one supervised worker",
-        usage: "orchestration worker-start (--task <task_id> | --spec <text> | --spec-file <path|->) (--agent <agent> | --terminal <handle>) [--keep-open] [--worktree <current|selector|new-child|new-top-level>] [--task-title <text>] [--deps <json_array>] [--parent <task_id>] [--model <id>] [--effort <level>] [--name <name>] [--repo <selector>] [--base-branch <ref>] [--display-name <text>] [--comment <text>] [--retry-of <dispatch_id>] [--timeout-ms <n>] [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]",
-        flags: "task spec spec-file keep-open task-title display-name deps parent worktree name repo base-branch comment agent model effort terminal retry-of timeout-ms run from retry-request",
+        usage: "orchestration worker-start (--task <task_id> | --spec <text> | --spec-file <path|->) (--agent <agent> | --terminal <handle>) [--keep-open] [--worktree <current|selector|new-child|new-top-level>] [--task-title <text>] [--deps <json_array>] [--parent <task_id>] [--model <id>] [--effort <level>] [--name <name>] [--repo <selector>] [--base-branch <ref>] [--display-name <text>] [--comment <text>] [--setup <run|skip|inherit>] [--item <n>] [--retry-of <dispatch_id>] [--timeout-ms <n>] [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "task spec spec-file keep-open task-title display-name deps parent worktree name repo base-branch comment agent model effort terminal retry-of timeout-ms run from retry-request setup item",
         switches: "keep-open",
         notes: &[
             "With --spec and no bound Run, a coordinator gets a new Run bound to it, named after the Task title.",

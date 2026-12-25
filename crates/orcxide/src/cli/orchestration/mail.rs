@@ -503,11 +503,13 @@ pub fn inbox(world: &World, call: &Call) -> Result<Reply, Failure> {
     let limit = usize::try_from(call.positive("limit")?.unwrap_or(20)).unwrap_or(usize::MAX);
     let state = world.read()?;
     let run = call.optional("run");
+    let pending = call.has("pending-questions");
     let mut found: Vec<&Message> = state
         .messages
         .iter()
         .filter(|m| run.is_none_or(|run| m.run_id.as_deref() == Some(run)))
         .filter(|m| call.optional("terminal").is_none_or(|to| to == m.to_handle))
+        .filter(|m| !pending || question_status(&state, m) == Some("pending"))
         .rev()
         .take(limit)
         .collect();
@@ -515,10 +517,18 @@ pub fn inbox(world: &World, call: &Call) -> Result<Reply, Failure> {
     let views: Vec<Value> = found
         .iter()
         .map(|message| {
+            let status = question_status(&state, message);
             if call.has("full") {
-                return json!(message);
+                let mut full = json!(message);
+                if let Some(status) = status {
+                    full["questionStatus"] = status.into();
+                }
+                return full;
             }
             let mut view = view(message, true);
+            if let Some(status) = status {
+                view["questionStatus"] = status.into();
+            }
             if message.body.chars().count() > PREVIEW {
                 let start: String = message.body.chars().take(PREVIEW).collect();
                 view["body"] = format!("{start}… (truncated; --full)").into();
@@ -589,6 +599,26 @@ fn question(world: &World, call: &Call, text: &str, sender: &str) -> Result<Stri
         .as_str()
         .unwrap_or_default()
         .to_owned())
+}
+
+/// What became of the question of a worker: still to be answered, answered, or closed because its worker is done
+/// with. Nothing for other messages.
+fn question_status(state: &State, message: &Message) -> Option<&'static str> {
+    let asker = message.from_handle.strip_prefix("dispatch:")?;
+    if message.kind != "question" {
+        return None;
+    }
+    let answered = state
+        .messages
+        .iter()
+        .any(|m| m.thread_id.as_deref() == Some(&message.id) && m.kind == "status");
+    Some(if answered {
+        "answered"
+    } else if state.dispatch(asker).is_some_and(Dispatch::is_active) {
+        "pending"
+    } else {
+        "closed"
+    })
 }
 
 /// The answer to the question, taken out of the mail of whoever asked.

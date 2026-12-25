@@ -6,10 +6,13 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use orcxide_core::AGENTS;
+use orcxide_core::{AGENTS, ItemChange, ItemStatus, SetupRun};
 use serde_json::{Value, json};
+
+use crate::backend::Repositories;
+use crate::cli::repositories;
 
 use super::preamble::preamble;
 use super::state::{Dispatch, Message, State, Worker};
@@ -110,10 +113,17 @@ fn worker_reply(dispatch: &Dispatch) -> Reply {
 }
 
 /// The folder where the worker is to work.
-fn placed(call: &Call) -> Result<PathBuf, Failure> {
+fn placed(call: &Call, setup: &mut Option<String>) -> Result<PathBuf, Failure> {
     let wanted = call.optional("worktree").unwrap_or("current");
     let creating = ["new-child", "new-top-level"].contains(&wanted);
-    let only_new = ["name", "repo", "base-branch", "display-name", "comment"];
+    let only_new = [
+        "name",
+        "repo",
+        "base-branch",
+        "display-name",
+        "comment",
+        "setup",
+    ];
     if !creating && let Some(flag) = only_new.into_iter().find(|flag| call.has(flag)) {
         return Err(Failure::argument(format!(
             "--{flag} is only for --worktree new-child or new-top-level."
@@ -121,9 +131,110 @@ fn placed(call: &Call) -> Result<PathBuf, Failure> {
     }
     match wanted {
         "current" => Ok(call.here.to_path_buf()),
-        _ if creating => created(call),
+        _ if creating => {
+            let wanted = setup_wanted(call)?;
+            let directory = created(call)?;
+            *setup = set_up(
+                &repositories().map_err(Failure::runtime)?,
+                &directory,
+                wanted,
+            )?;
+            Ok(directory)
+        }
         selector => super::super::orca::worktree_path(call.here, selector),
     }
+}
+
+/// What `--setup` asks for: run it, skip it, or what the project does.
+fn setup_wanted(call: &Call) -> Result<Option<bool>, Failure> {
+    match call.optional("setup") {
+        None | Some("inherit") => Ok(None),
+        Some("run") => Ok(Some(true)),
+        Some("skip") => Ok(Some(false)),
+        Some(_) => Err(Failure::argument("--setup is run, skip or inherit.")),
+    }
+}
+
+/// Run the setup script of a new worktree before its worker starts, and say why when it was not run.
+///
+/// Without `wanted`, the project decides. A script that nobody accepted does not run.
+fn set_up(
+    repositories: &Repositories,
+    path: &Path,
+    wanted: Option<bool>,
+) -> Result<Option<String>, Failure> {
+    if wanted == Some(false) {
+        return Ok(None);
+    }
+    let listed = repositories
+        .list()
+        .into_iter()
+        .find(|p| p.worktrees.iter().any(|w| w.path == path));
+    let Some(listed) = listed.map(|p| p.repository) else {
+        return Ok(None);
+    };
+    let (repository, settings) = (listed.path, listed.settings);
+    if wanted.is_none() && settings.setup_run != SetupRun::RunByDefault {
+        return Ok(None);
+    }
+    let hooks = repositories
+        .hooks(repository.clone(), path.to_owned())
+        .map_err(Failure::runtime)?;
+    let Some(script) = hooks.setup.as_deref() else {
+        return Ok(None);
+    };
+    if !hooks.trusted {
+        return Ok(Some(
+            "setup skipped: its commands are not accepted; accept them in the window".to_owned(),
+        ));
+    }
+    let secrets = orcxide_core::secret_environment(
+        &orcxide_core::SecretTools::default(),
+        &std::sync::Arc::default(),
+        &repository,
+        &settings.secrets,
+    );
+    let done =
+        orcxide_core::run_script(&repository, path, "setup", script, &settings.env, &secrets);
+    Ok(done.err().map(|error| format!("setup failed: {error}")))
+}
+
+/// The item that `--item` names, which only the chat of a bot can.
+fn wanted_item(world: &World, call: &Call) -> Result<Option<u64>, Failure> {
+    let Some(number) = call.positive("item")? else {
+        return Ok(None);
+    };
+    if world.environment.bot.is_none() {
+        return Err(Failure::argument("--item is for the chat of a bot."));
+    }
+    let items = world.environment.items.as_ref();
+    let list = items
+        .ok_or_else(|| Failure::runtime("HOME is not set"))?
+        .list()
+        .map_err(Failure::runtime)?;
+    if list.iter().any(|item| item.number == number) {
+        Ok(Some(number))
+    } else {
+        Err(Failure::argument(format!("There is no item {number}.")))
+    }
+}
+
+/// Link the worker to the item. An own item moves to In progress, unless it still asks the owner something.
+fn link_item(world: &World, number: u64, dispatch: &str) -> Result<(), String> {
+    let (Some(items), Some(bot)) = (&world.environment.items, &world.environment.bot) else {
+        return Ok(());
+    };
+    let list = items.list().map_err(|error| error.to_string())?;
+    let Some(item) = list.into_iter().find(|item| item.number == number) else {
+        return Err(format!("There is no item {number}."));
+    };
+    let moves = &item.bot == bot && item.status.open() && item.asked().next().is_none();
+    let change = ItemChange {
+        status: moves.then_some(ItemStatus::InProgress),
+        links: vec![dispatch.to_owned()],
+        ..ItemChange::default()
+    };
+    items.set(&item.bot, number, change, None, seconds())
 }
 
 /// Make a worktree for the worker, as `worktree create` does.
@@ -376,10 +487,12 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
         });
     }
     let start = checked(call)?;
+    let item = wanted_item(world, call)?;
+    let mut setup = None;
     let directory = if start.terminal.is_some() && !call.has("worktree") {
         call.here.to_path_buf()
     } else {
-        placed(call)?
+        placed(call, &mut setup)?
     };
     let (claimed, spec) = claim(world, call, &start, &directory)?;
     let worker = claimed.worker.clone().unwrap_or_default();
@@ -415,20 +528,19 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
         }
         Ok(found(state, &claimed.id)?.clone())
     })?;
+    let mut notes: Vec<String> = setup.into_iter().collect();
+    if let (Some(number), Ok(_)) = (item, &started)
+        && let Err(error) = link_item(world, number, &dispatch.id)
+    {
+        notes.push(format!("item {number} was not linked: {error}"));
+    }
     if let Err(error) = started {
         return Err(Failure::new("worker_start_failed", error).next(format!(
             "Retry with --task {} --retry-of {}.",
             dispatch.task_id, dispatch.id
         )));
     }
-    let reply = Reply {
-        result: json!({"runId": dispatch.run_id, "taskId": dispatch.task_id, "dispatchId": dispatch.id,
-            "worker": shown(&dispatch)}),
-        text: format!(
-            "Started {} for {} in {} [ready]",
-            dispatch.id, dispatch.task_id, dispatch.assignee_handle
-        ),
-    };
+    let reply = started_reply(&dispatch, &notes);
     if let Some(request) = request {
         world.change(|state| {
             let receipt = (
@@ -441,6 +553,24 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
         })?;
     }
     Ok(reply)
+}
+
+fn started_reply(dispatch: &Dispatch, notes: &[String]) -> Reply {
+    let mut reply = Reply {
+        result: json!({"runId": dispatch.run_id, "taskId": dispatch.task_id, "dispatchId": dispatch.id,
+            "worker": shown(dispatch)}),
+        text: format!(
+            "Started {} for {} in {} [ready]",
+            dispatch.id, dispatch.task_id, dispatch.assignee_handle
+        ),
+    };
+    if !notes.is_empty() {
+        reply.result["warnings"] = json!(notes);
+        for note in notes {
+            reply.text = format!("{}\n{note}", reply.text);
+        }
+    }
+    reply
 }
 
 pub fn show(world: &World, call: &Call) -> Result<Reply, Failure> {
@@ -772,4 +902,45 @@ pub fn tend(world: &World) -> Result<(), Failure> {
         release_now(world, &id, terminal)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod setup_tests {
+    use std::sync::Arc;
+
+    use orcxide_core::{Places, Projects};
+
+    use super::*;
+
+    #[test]
+    fn a_setup_script_runs_only_when_accepted_and_wanted() {
+        let root = std::env::temp_dir().join(format!("orcxide-setup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repository = root.join("repo");
+        std::fs::create_dir_all(&repository).expect("directory");
+        let made = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&repository)
+            .env_remove("GIT_DIR")
+            .status();
+        assert!(made.is_ok_and(|status| status.success()));
+        std::fs::write(
+            repository.join("orca.yaml"),
+            "scripts:\n  setup: touch done\n",
+        )
+        .expect("orca.yaml");
+        let places = Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("worktrees"),
+        };
+        let projects = Arc::new(Projects::open(places).expect("projects"));
+        projects.add(&repository).expect("add");
+        let repositories = Repositories::Local(Some(projects));
+        let repository = repository.canonicalize().expect("path");
+        let said = set_up(&repositories, &repository, Some(true)).expect("asked");
+        assert!(said.is_some_and(|said| said.contains("not accepted")));
+        assert_eq!(set_up(&repositories, &repository, Some(false)), Ok(None));
+        assert!(!repository.join("done").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

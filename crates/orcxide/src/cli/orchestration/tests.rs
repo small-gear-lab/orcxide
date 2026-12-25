@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use orcxide_core::{Bots, ItemChange, ItemStatus};
 use serde_json::Value;
 
 use super::world::{Environment, Launching, Terminals, World};
@@ -112,6 +113,7 @@ impl Orchestration {
                 handle: Some(format!("term_{term}")),
                 status_file: Some(self.root.join(format!("status-{term}"))),
                 bot: None,
+                items: Some(Bots::new(self.root.join("bots")).items()),
             },
             settings: OrchestrationConfig::default(),
             pause: Duration::from_millis(1),
@@ -284,6 +286,8 @@ fn a_worker_asks_and_the_answer_comes_back_to_it() {
     );
     assert_eq!(asked["pending"], true);
     let id = text(&asked["messageId"]);
+    let pending = o.ok(1, "inbox", &["--pending-questions"]);
+    assert_eq!(pending["messages"][0]["questionStatus"], "pending");
     let timed = o.run(2, "ask", &["--resume", &id, "--timeout-ms", "1"]);
     assert_eq!(timed.expect_err("unanswered").code, "ask_timeout");
     let seen = o.ok(1, "check", &["--wait", "--types", "question"]);
@@ -292,6 +296,7 @@ fn a_worker_asks_and_the_answer_comes_back_to_it() {
     o.ok(1, "reply", &["--id", &id, "--body", "left"]);
     assert!(o.stand.typed.lock().expect("typed").contains_key(&2));
     assert_eq!(o.ok(2, "ask", &["--resume", &id])["answer"], "left");
+    assert_eq!(o.ok(1, "inbox", &["--pending-questions"])["count"], 0);
 
     // Progress is noted without waking anyone, and a failed report fails the task.
     let noted = o.ok(2, "task-update", &["--note", "half way"]);
@@ -728,4 +733,29 @@ fn a_terminal_that_is_there_is_given_the_task_and_stays() {
         "retained"
     );
     assert!(o.stand.closed.lock().expect("closed").is_empty());
+}
+
+#[test]
+fn a_worker_is_linked_to_an_item_of_the_bot_that_starts_it() {
+    let o = Orchestration::new("item");
+    let items = Bots::new(o.root.join("bots")).items();
+    let change = ItemChange {
+        title: Some("Fix the build".to_owned()),
+        ..ItemChange::default()
+    };
+    let number = items.add("scout", change, None, 1).expect("added");
+    let words = ["--spec", "fix", "--agent", "claude", "--item", "1"];
+    let refused = o.run(1, "worker-start", &words).expect_err("no bot");
+    assert_eq!(refused.code, "invalid_argument");
+
+    let mut world = o.world(1);
+    world.environment.bot = Some("scout".to_owned());
+    let call = test_call("orchestration worker-start", Path::new("/"), &words);
+    let reply = workers::start(&world, &call).expect("started");
+    let item = items.list().expect("items").remove(0);
+    assert_eq!((item.number, item.status), (number, ItemStatus::InProgress));
+    assert_eq!(item.links, [text(&reply.result["dispatchId"])]);
+    let words = ["--spec", "x", "--agent", "claude", "--item", "7"];
+    let call = test_call("orchestration worker-start", Path::new("/"), &words);
+    assert!(workers::start(&world, &call).is_err());
 }
