@@ -1517,6 +1517,8 @@ const VALUES: &[&str] = &[
     "artifacts.from_commands",
     "browser.program",
     "browser.profile",
+    // Written when it was asked or chosen.
+    "browser.open_links_prompted",
     "font.size",
     "orchestration.max_depth",
     "font.line_height",
@@ -1837,6 +1839,11 @@ impl Workbench {
                 }
                 if let Some(new) = wanted.map(Into::into).or_else(|| setting.next(&config)) {
                     self.put_setting(key, Some(new), window, cx);
+                    // A browser that is chosen here is not asked about again.
+                    if key == "browser.open_links_in_app" {
+                        let asked = toml_edit::Value::from(true);
+                        self.put_setting("browser.open_links_prompted", Some(asked), window, cx);
+                    }
                 }
             }
             Err(error) => {

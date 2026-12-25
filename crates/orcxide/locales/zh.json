@@ -3164,5 +3164,17 @@
   "Continue in chat": "在聊天中继续",
   "Terminal ID copied": "已复制终端 ID",
   "Pane ID copied": "已复制窗格 ID",
-  "Unable to copy terminal ID": "无法复制终端 ID"
+  "Unable to copy terminal ID": "无法复制终端 ID",
+  "Terminal link settings": "终端链接设置",
+  "Open file": "打开文件",
+  "Open with default app": "用默认应用打开",
+  "System Browser": "系统浏览器",
+  "Orcxide Browser": "Orcxide 浏览器",
+  "Open link": "打开链接",
+  "Keep terminal links in Orcxide?": "继续在 Orcxide 中打开终端链接？",
+  "Open terminal links in Orcxide?": "在 Orcxide 中打开终端链接？",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-点击可改用系统浏览器打开一次。可在设置中更改",
+  "Keep Orcxide": "继续使用 Orcxide",
+  "Open in Orcxide": "在 Orcxide 中打开",
+  "Use system browser": "使用系统浏览器"
 }

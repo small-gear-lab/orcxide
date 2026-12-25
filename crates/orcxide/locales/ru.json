@@ -3164,5 +3164,17 @@
   "Continue in chat": "Продолжить в чате",
   "Terminal ID copied": "ID терминала скопирован",
   "Pane ID copied": "ID панели скопирован",
-  "Unable to copy terminal ID": "Не удалось скопировать ID терминала"
+  "Unable to copy terminal ID": "Не удалось скопировать ID терминала",
+  "Terminal link settings": "Настройки ссылок терминала",
+  "Open file": "Открыть файл",
+  "Open with default app": "Открыть приложением по умолчанию",
+  "System Browser": "Системный браузер",
+  "Orcxide Browser": "Браузер Orcxide",
+  "Open link": "Открыть ссылку",
+  "Keep terminal links in Orcxide?": "Продолжать открывать ссылки из терминала в Orcxide?",
+  "Open terminal links in Orcxide?": "Открывать ссылки из терминала в Orcxide?",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-щелчок один раз открывает системный браузер. Это можно изменить в настройках.",
+  "Keep Orcxide": "Оставить Orcxide",
+  "Open in Orcxide": "Открыть в Orcxide",
+  "Use system browser": "Использовать системный браузер"
 }

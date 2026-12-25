@@ -3164,5 +3164,17 @@
   "Continue in chat": "Sohbette devam et",
   "Terminal ID copied": "Terminal kimliği kopyalandı",
   "Pane ID copied": "Bölme kimliği kopyalandı",
-  "Unable to copy terminal ID": "Terminal kimliği kopyalanamadı"
+  "Unable to copy terminal ID": "Terminal kimliği kopyalanamadı",
+  "Terminal link settings": "Terminal bağlantı ayarları",
+  "Open file": "Dosyayı aç",
+  "Open with default app": "Varsayılan uygulamayla aç",
+  "System Browser": "Sistem Tarayıcısı",
+  "Orcxide Browser": "Orcxide Tarayıcı",
+  "Open link": "Bağlantıyı aç",
+  "Keep terminal links in Orcxide?": "Terminal bağlantıları Orcxide'da açılmaya devam etsin mi?",
+  "Open terminal links in Orcxide?": "Terminal bağlantıları Orcxide'da açılsın mı?",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-tıklama sistem tarayıcınızı bir kez açar. Bunu Ayarlar'dan değiştirebilirsiniz.",
+  "Keep Orcxide": "Orcxide'da kalsın",
+  "Open in Orcxide": "Orcxide'da aç",
+  "Use system browser": "Sistem tarayıcısını kullan"
 }

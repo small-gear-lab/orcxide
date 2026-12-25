@@ -3164,5 +3164,17 @@
   "Continue in chat": "Continuer dans le chat",
   "Terminal ID copied": "ID du terminal copié",
   "Pane ID copied": "ID du volet copié",
-  "Unable to copy terminal ID": "Impossible de copier l'ID du terminal"
+  "Unable to copy terminal ID": "Impossible de copier l'ID du terminal",
+  "Terminal link settings": "Paramètres des liens du terminal",
+  "Open file": "Ouvrir le fichier",
+  "Open with default app": "Ouvrir avec l'application par défaut",
+  "System Browser": "Navigateur système",
+  "Orcxide Browser": "Navigateur Orcxide",
+  "Open link": "Ouvrir le lien",
+  "Keep terminal links in Orcxide?": "Continuer à ouvrir les liens du terminal dans Orcxide ?",
+  "Open terminal links in Orcxide?": "Ouvrir les liens du terminal dans Orcxide ?",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-clic ouvre votre navigateur système une fois. Modifiez cela dans les Réglages.",
+  "Keep Orcxide": "Garder Orcxide",
+  "Open in Orcxide": "Ouvrir dans Orcxide",
+  "Use system browser": "Utiliser le navigateur système"
 }

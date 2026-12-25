@@ -2826,3 +2826,14 @@ Orca's other two cards (no terminal could be started, its input was closed) are 
 terminal ID is the `term_N` handle that `orcxide terminal` takes, so there is none without the daemon; the pane ID is
 `tab:pane`, which names the pane within the running window. "Continue in chat" is offered where the pane header already
 has "Switch to chat view".
+
+## Links of a terminal (#630)
+
+A plain click on a link that selects nothing opens a card with the link, a button that copies it, one that opens the
+settings of links, and the places it can open in, as in Orca; Ctrl+click still opens at once. A program that takes the
+mouse keeps its clicks. A path that names a directory is a link too: one in the workspace is unfolded in the file list,
+another one is opened in the file manager. Shift+Ctrl+click on a file opens it with its default application.
+
+The first Ctrl+click (without Shift) on a web link asks which browser the links of terminals open in, unless it was
+chosen in the settings before. Orca has the same question and wording, but its terminal panes pass a fixed destination
+and seldom reach it; the issue asks for it. Left out: "Open in new tab" and the rows of files on other hosts.

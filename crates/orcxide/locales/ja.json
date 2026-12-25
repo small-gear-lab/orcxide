@@ -3163,5 +3163,17 @@
   "Continue in chat": "チャットで続行",
   "Terminal ID copied": "ターミナル ID をコピーしました",
   "Pane ID copied": "ペイン ID をコピーしました",
-  "Unable to copy terminal ID": "ターミナル ID をコピーできません"
+  "Unable to copy terminal ID": "ターミナル ID をコピーできません",
+  "Terminal link settings": "ターミナルリンク設定",
+  "Open file": "ファイルを開く",
+  "Open with default app": "デフォルトのアプリで開く",
+  "System Browser": "システムブラウザ",
+  "Orcxide Browser": "Orcxide ブラウザ",
+  "Open link": "リンクを開く",
+  "Keep terminal links in Orcxide?": "ターミナルのリンクを引き続き Orcxide で開きますか?",
+  "Open terminal links in Orcxide?": "ターミナルのリンクを Orcxide で開きますか?",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-クリックで一度だけシステムブラウザで開きます。設定で変更できます。",
+  "Keep Orcxide": "Orcxide のままにする",
+  "Open in Orcxide": "Orcxide で開く",
+  "Use system browser": "システムブラウザを使用"
 }

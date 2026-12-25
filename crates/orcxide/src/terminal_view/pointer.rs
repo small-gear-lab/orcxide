@@ -67,6 +67,7 @@ impl TerminalView {
         if event.button == MouseButton::Left && self.press_scrollbar(event.position, cx) {
             return;
         }
+        self.pressed_link = None;
         // Before the program hears of the press: a link is opened also when the program takes the mouse.
         if event.button == MouseButton::Left
             && event.modifiers.control
@@ -88,7 +89,15 @@ impl TerminalView {
             return;
         }
         match event.button {
-            MouseButton::Left => self.start_selecting(event, cx),
+            MouseButton::Left => {
+                let plain = !event.modifiers.modified() && event.click_count <= 1;
+                if plain {
+                    self.pressed_link = self
+                        .link_at(event.position)
+                        .map(|found| (found, event.position));
+                }
+                self.start_selecting(event, cx);
+            }
             MouseButton::Right
                 if self.settings.right_click_to_paste && !event.modifiers.control =>
             {
@@ -177,6 +186,7 @@ impl TerminalView {
             return;
         }
         self.selection_made(cx);
+        self.offer_link_actions(event.position, cx);
     }
 
     /// Put what is selected where a selection goes.

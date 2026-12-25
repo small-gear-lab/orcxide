@@ -3164,5 +3164,17 @@
   "Continue in chat": "채팅에서 계속",
   "Terminal ID copied": "터미널 ID를 복사했습니다",
   "Pane ID copied": "창 ID가 복사되었습니다.",
-  "Unable to copy terminal ID": "터미널 ID를 복사할 수 없습니다"
+  "Unable to copy terminal ID": "터미널 ID를 복사할 수 없습니다",
+  "Terminal link settings": "터미널 링크 설정",
+  "Open file": "파일 열기",
+  "Open with default app": "기본 앱으로 열기",
+  "System Browser": "시스템 브라우저",
+  "Orcxide Browser": "Orcxide 브라우저",
+  "Open link": "링크 열기",
+  "Keep terminal links in Orcxide?": "터미널 링크를 계속 Orcxide에서 열까요?",
+  "Open terminal links in Orcxide?": "터미널 링크를 Orcxide에서 열까요?",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-클릭하면 시스템 브라우저에서 한 번 엽니다. 설정에서 변경할 수 있습니다.",
+  "Keep Orcxide": "Orcxide에서 계속 열기",
+  "Open in Orcxide": "Orcxide에서 열기",
+  "Use system browser": "시스템 브라우저 사용"
 }

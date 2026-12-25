@@ -81,10 +81,20 @@ fn file(
     };
     // Without the `.` of `./src`.
     let path: PathBuf = path.components().collect();
-    path.is_file().then_some(path)
+    // A directory too, but not the root, which every lone slash would name.
+    (path.is_file() || path.is_dir() && path.parent().is_some()).then_some(path)
 }
 
 impl TerminalView {
+    /// The link under a point of the window.
+    pub(super) fn link_at(&self, point: Point<Pixels>) -> Option<Found> {
+        let Some((position, 0)) = self.position_at(point) else {
+            return None;
+        };
+        let session = self.session.as_ref()?;
+        found_at(session, position)
+    }
+
     /// Open what is under a point of the window, if that is a link.
     pub(super) fn open_link(
         &self,
@@ -92,19 +102,14 @@ impl TerminalView {
         shift: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some((position, 0)) = self.position_at(point) else {
-            return false;
-        };
-        let found = self
-            .session
-            .as_ref()
-            .and_then(|session| found_at(session, position));
-        match found.map(|found| found.destination) {
+        match self.link_at(point).map(|found| found.destination) {
             // Which browser a web page opens in is a setting of the window.
             Some(Destination::Address(url)) if self.web_links == WebLinks::Window && web(&url) => {
                 cx.emit(PaneEvent::OpenLink { url, shift });
             }
             Some(Destination::Address(address)) => cx.open_url(&address),
+            // With Shift a file goes to its own application.
+            Some(Destination::File { path, .. }) if shift => cx.open_with_system(&path),
             Some(Destination::File { path, line, column }) => {
                 cx.emit(PaneEvent::OpenFile { path, line, column });
             }
@@ -131,7 +136,8 @@ mod tests {
         assert_eq!(file("./a.rs", false, Some(&inside), None), there);
         assert_eq!(file("src/a.rs", true, Some(&inside), None), there);
         assert_eq!(file("~/src/a.rs", false, None, Some(&root)), there);
-        assert_eq!(file("src", false, Some(&root), None), None);
+        assert_eq!(file("src", false, Some(&root), None), Some(inside));
+        assert_eq!(file("/", false, None, None), None);
         assert_eq!(file("src/b.rs", false, Some(&root), None), None);
         assert_eq!(file("src/a.rs", false, None, None), None);
         std::fs::remove_dir_all(root).expect("removed");

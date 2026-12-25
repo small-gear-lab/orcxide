@@ -3164,5 +3164,17 @@
   "Continue in chat": "在聊天中繼續",
   "Terminal ID copied": "已複製終端機 ID",
   "Pane ID copied": "已複製窗格 ID",
-  "Unable to copy terminal ID": "無法複製終端機 ID"
+  "Unable to copy terminal ID": "無法複製終端機 ID",
+  "Terminal link settings": "終端機連結設定",
+  "Open file": "開啟檔案",
+  "Open with default app": "使用預設應用程式開啟",
+  "System Browser": "系統瀏覽器",
+  "Orcxide Browser": "Orcxide 瀏覽器",
+  "Open link": "開啟連結",
+  "Keep terminal links in Orcxide?": "繼續在 Orcxide 中開啟終端機連結？",
+  "Open terminal links in Orcxide?": "在 Orcxide 中開啟終端機連結？",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-按一下可改用系統瀏覽器開啟一次。可在設定中變更。",
+  "Keep Orcxide": "繼續使用 Orcxide",
+  "Open in Orcxide": "在 Orcxide 中開啟",
+  "Use system browser": "使用系統瀏覽器"
 }

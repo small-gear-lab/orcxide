@@ -9888,3 +9888,22 @@ fn the_menu_of_a_pane_expands_it_and_copies_its_ids(cx: &mut TestAppContext) {
     ask(Asked::CopyTerminalId, cx);
     assert_eq!(copied(cx), Some(format!("{tab}:{pane}")));
 }
+
+#[gpui_kit::test]
+fn a_directory_of_a_terminal_link_is_unfolded_in_the_file_list(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-folder-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("outer/inner")).expect("created");
+    std::fs::write(root.join("outer/inner/file"), "").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.show_folder(&root.join("outer/inner"), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let rows = cx.read_entity(&view, |workbench, _| workbench.listed_rows());
+    assert!(rows.iter().any(|row| row.ends_with("file")), "{rows:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

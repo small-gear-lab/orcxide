@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::annotate::Annotations;
+use super::confirm::{Choice, Confirmation, Line};
 use super::design::Grabbed;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
@@ -646,7 +647,63 @@ impl Workbench {
     ) {
         let config = Config::load().unwrap_or_default().browser;
         let inverts = config.open_links_modifier_inverts;
-        if !opens_in_app(&url, shift, config.open_links_in_app, inverts) {
+        // Asked once, and only when no key already chose.
+        if !config.open_links_prompted && !shift && opens_in_app(&url, false, true, inverts) {
+            self.ask_browser(&url, config.open_links_in_app, window, cx);
+            return;
+        }
+        let in_app = opens_in_app(&url, shift, config.open_links_in_app, inverts);
+        self.open_link_in(url, in_app, window, cx);
+    }
+
+    /// Ask which browser the links of terminals open in, and open `url` there.
+    fn ask_browser(
+        &mut self,
+        url: &str,
+        in_app: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (title, orcxide) = if in_app {
+            ("Keep terminal links in Orcxide?", "Keep Orcxide")
+        } else {
+            ("Open terminal links in Orcxide?", "Open in Orcxide")
+        };
+        let lines = vec![Line::Text(trf(
+            "{}-click opens your system browser once. Change this in Settings.",
+            &["\u{21e7}+Ctrl"],
+        ))];
+        let choice = |id, label, in_app: bool| {
+            let url = url.to_owned();
+            Choice::new(id, label, false, move |this, window, cx| {
+                let value = toml_edit::Value::from(in_app);
+                this.put_setting("browser.open_links_in_app", Some(value), window, cx);
+                let asked = toml_edit::Value::from(true);
+                this.put_setting("browser.open_links_prompted", Some(asked), window, cx);
+                if this.overlay != Some(Overlay::Settings) {
+                    this.focus_active(window, cx);
+                }
+                this.open_link_in(url.clone(), in_app, window, cx);
+            })
+        };
+        let choices = vec![
+            choice("system-browser", "Use system browser", false),
+            choice("orcxide-browser", orcxide, true),
+        ];
+        let ticket = self.next_id();
+        let asked = Confirmation::new(tr(title).to_owned(), lines, choices, ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// Open a web link in the browser of the window or in that of the system.
+    pub(super) fn open_link_in(
+        &mut self,
+        url: String,
+        in_app: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !in_app {
             return cx.open_url(&url);
         }
         if self.overlay != Some(Overlay::Browser) {

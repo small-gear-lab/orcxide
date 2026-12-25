@@ -1453,8 +1453,18 @@ impl Workbench {
             PaneEvent::OpenLink { url, shift } => {
                 self.open_terminal_link(url, shift, window, cx);
             }
+            PaneEvent::OpenLinkIn { url, in_app } => {
+                self.open_link_in(url, in_app, window, cx);
+            }
+            PaneEvent::LinkSettings => {
+                self.open_settings_at(settings::Section::Browser, window, cx);
+            }
             PaneEvent::OpenFile { path, line, column } => {
-                self.view_file_at(&path, line, column, window, cx);
+                if path.is_dir() {
+                    self.show_folder(&path, window, cx);
+                } else {
+                    self.view_file_at(&path, line, column, window, cx);
+                }
             }
             PaneEvent::Split(direction) => {
                 if let Some(tab) = self.tab_mut()

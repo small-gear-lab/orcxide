@@ -24,6 +24,7 @@ use super::{Row, Workbench};
 use crate::i18n::tr;
 use crate::workbench::removal::file_name;
 use crate::workbench::shortcuts;
+use crate::workbench::side::Side;
 
 pub(in crate::workbench) const CONTEXT: &str = "Explorer";
 const MENU: &str = "ExplorerMenu";
@@ -221,6 +222,38 @@ impl Workbench {
             return chosen.active.iter().cloned().collect();
         }
         chosen.paths.iter().cloned().collect()
+    }
+
+    /// Show a directory of the workspace unfolded in the file list; one outside of it in the file manager.
+    pub(in crate::workbench) fn show_folder(
+        &mut self,
+        folder: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.shown_side() != Some(Side::Files) {
+            self.toggle_side(Side::Files, window, cx);
+        }
+        let inside = folder
+            .strip_prefix(&self.explorer.root)
+            .ok()
+            .and_then(Path::to_str)
+            .filter(|_| self.shown_side() == Some(Side::Files))
+            .map(str::to_owned);
+        let Some(path) = inside else {
+            cx.open_with_system(folder);
+            return;
+        };
+        if !path.is_empty() {
+            self.reveal(&path);
+            self.explorer.open.insert(path.clone());
+        }
+        let read = self.read_tree(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            read.await;
+            let _ = this.update(cx, |this, cx| this.select(path, cx));
+        })
+        .detach();
     }
 
     /// Unfold the directories above `path`, so that it is seen.

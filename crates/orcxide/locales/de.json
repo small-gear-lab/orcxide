@@ -3164,5 +3164,17 @@
   "Continue in chat": "Im Chat fortsetzen",
   "Terminal ID copied": "Terminal-ID kopiert",
   "Pane ID copied": "Bereichs-ID kopiert",
-  "Unable to copy terminal ID": "Terminal-ID konnte nicht kopiert werden"
+  "Unable to copy terminal ID": "Terminal-ID konnte nicht kopiert werden",
+  "Terminal link settings": "Einstellungen für Terminal-Links",
+  "Open file": "Datei öffnen",
+  "Open with default app": "Mit Standard-App öffnen",
+  "System Browser": "System-Browser",
+  "Orcxide Browser": "Orcxide-Browser",
+  "Open link": "Link öffnen",
+  "Keep terminal links in Orcxide?": "Terminal-Links weiter in Orcxide öffnen?",
+  "Open terminal links in Orcxide?": "Terminal-Links in Orcxide öffnen?",
+  "{}-click opens your system browser once. Change this in Settings.": "{}-Klick öffnet einmalig deinen Systembrowser. Du kannst das in den Einstellungen ändern.",
+  "Keep Orcxide": "Orcxide beibehalten",
+  "Open in Orcxide": "In Orcxide öffnen",
+  "Use system browser": "Systembrowser verwenden"
 }

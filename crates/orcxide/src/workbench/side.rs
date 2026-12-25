@@ -24,7 +24,7 @@ pub(super) enum Side {
 
 impl Workbench {
     /// What the right sidebar shows here: the page of a bot is only in its home, the files are elsewhere.
-    fn shown_side(&self) -> Option<Side> {
+    pub(super) fn shown_side(&self) -> Option<Side> {
         match self.side? {
             Side::BotHome | Side::BotChats if self.bot_here().is_none() => Some(Side::Files),
             side => Some(side),

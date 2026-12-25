@@ -590,6 +590,8 @@ pub struct BrowserConfig {
     pub profile: Option<String>,
     /// Open the web links of terminals in the built-in browser.
     pub open_links_in_app: bool,
+    /// It was asked once which browser the links of terminals open in, or chosen in the settings.
+    pub open_links_prompted: bool,
     /// Shift with Ctrl+click opens a link in the other of the two browsers, not always in that of the system.
     pub open_links_modifier_inverts: bool,
     /// What a new tab of the browser view opens; an empty page without this.

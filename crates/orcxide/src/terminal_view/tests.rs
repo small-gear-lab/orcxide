@@ -542,3 +542,26 @@ fn control_c_copies_a_selection_and_interrupts_without_one(cx: &mut TestAppConte
     cx.simulate_keystrokes("shift-insert ctrl-v");
     wait_for(&view, "03 61 61", cx);
 }
+
+#[gpui_kit::test]
+fn a_plain_click_on_a_link_offers_to_open_or_copy_it(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'see https://example.com/x now'; sleep 30", cx);
+    wait_for(&view, "see https://example.com/x now", cx);
+    let link = cell(&view, 0, 8.5, cx);
+    cx.simulate_click(link, Modifiers::default());
+    assert_eq!(cx.opened_url(), None);
+    let press = |selector: &'static str, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        let at = cx.debug_bounds(selector).expect("shown").center();
+        cx.simulate_click(at, Modifiers::default());
+    };
+    press("link-copy", cx);
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("https://example.com/x".to_owned())
+    );
+    press("link-row-0", cx);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/x"));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("link-card").is_none());
+}

@@ -4,6 +4,7 @@ mod cursor;
 mod drop;
 mod ended;
 mod find;
+mod link_actions;
 mod links;
 pub mod look;
 mod menu;
@@ -105,6 +106,13 @@ pub enum PaneEvent {
         url: String,
         shift: bool,
     },
+    /// A web link is to be opened in the browser of the window, or in that of the system.
+    OpenLinkIn {
+        url: String,
+        in_app: bool,
+    },
+    /// The settings of the links were asked for.
+    LinkSettings,
     /// The menu of the pane asked for one of these.
     Split(Direction),
     Close,
@@ -179,6 +187,10 @@ pub struct TerminalView {
     /// What has happened to the program, for when it ends.
     life: ended::Life,
     link: Option<links::Found>,
+    /// A link that was pressed with no key held, whose actions its release offers.
+    pressed_link: Option<(links::Found, Point<Pixels>)>,
+    /// The card with what can be done with a link.
+    actions: Option<link_actions::LinkActions>,
     /// A press opened a link, so its release is not for the program.
     opening: bool,
     /// What hears the focus in the window the view is in.
@@ -333,6 +345,8 @@ impl TerminalView {
             life: ended::Life::default(),
             link: None,
             opening: false,
+            pressed_link: None,
+            actions: None,
             heard_focus: focus_events.into(),
             listening,
             layout: None,
@@ -613,6 +627,14 @@ impl TerminalView {
             return;
         }
         self.show_cursor(cx);
+        // Escape closes the card of a link; every other key closes it and goes on.
+        if self.actions.take().is_some() {
+            cx.notify();
+            if key == "escape" {
+                cx.stop_propagation();
+                return;
+            }
+        }
         // The keys of a composition belong to the input method. One that still arrives here must not be typed: it would
         // replace the composition.
         if !self.preedit.is_empty() {
@@ -1240,6 +1262,7 @@ impl Render for TerminalView {
             .children(self.find_bar(cx))
             .children(self.zoom_said(cx))
             .children(self.ended_card(cx))
+            .children(self.link_card(cx))
     }
 }
 
