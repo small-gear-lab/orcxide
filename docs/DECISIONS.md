@@ -361,7 +361,9 @@ terminals and agents, running programs, an unsaved file of the editor.
 
 Ignored files are the exception, as by Orca's default (`keepWhen: 'uncommitted'`): the rules delete them with the workspace, because builds leave ignored directories in
 most repositories and the rules would otherwise find little to remove. A file that exists only there, as an `.env` or
-local data, is lost with them. `cleanup.delete_ignored = false`, also per repository, keeps such workspaces. The list
+local data, is lost with them. `cleanup.delete_ignored = false`, also per repository, keeps such workspaces, except
+finished workspaces of bots, which go with their ignored files as in Orca; `cleanup.bot_workspaces = false` keeps those.
+The list
 names ignored files before it removes anything.
 
 ## Asking before a running terminal is closed (#264)
