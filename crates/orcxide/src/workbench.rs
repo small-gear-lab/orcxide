@@ -57,6 +57,7 @@ mod bot_import;
 mod bot_items;
 mod bot_memory;
 mod bot_page;
+mod bot_results;
 mod bot_row;
 mod bot_section;
 mod bot_select;
@@ -1687,10 +1688,20 @@ impl Workbench {
 impl Workbench {
     /// The panes of a tab, or the one that takes their place.
     fn terminals(&self, tab: &Tab, cx: &Context<Self>) -> AnyElement {
-        if tab.zoomed {
+        let panes = if tab.zoomed {
             self.tree(&Node::Pane(tab.active), cx)
         } else {
             self.tree(&tab.layout, cx)
+        };
+        match self.unread_results(tab, cx) {
+            Some(notes) => div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(notes)
+                .child(div().flex_1().min_h_0().child(panes))
+                .into_any_element(),
+            None => panes,
         }
     }
 }

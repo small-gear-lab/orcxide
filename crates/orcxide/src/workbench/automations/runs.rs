@@ -51,7 +51,7 @@ pub(super) fn read(
 /// How it went, in the words of Orca.
 const fn status(run: &Run) -> &'static str {
     match (&run.outcome, run.ended) {
-        (Outcome::Started(_), Some(Ended::Completed)) => "Done",
+        (Outcome::Started(_), Some(Ended::Completed)) | (Outcome::Asked, _) => "Done",
         (Outcome::Started(_), Some(Ended::Closed)) => "Closed",
         (Outcome::Started(_), Some(Ended::Failed)) | (Outcome::Failed(_), _) => "Failed",
         (Outcome::Started(_), None) => "Launched",
@@ -78,7 +78,12 @@ fn when(at: i64) -> String {
 
 impl Workbench {
     /// Show the runs of the automation `name`, or one of them.
-    pub(super) fn show_runs(&mut self, name: String, opened: Option<&Run>, cx: &mut Context<Self>) {
+    pub(in crate::workbench) fn show_runs(
+        &mut self,
+        name: String,
+        opened: Option<&Run>,
+        cx: &mut Context<Self>,
+    ) {
         match read(self.bots.automations.as_ref(), name, opened) {
             Ok(shown) => self.automations.shown = Some(shown),
             Err(error) => self.automations.said = Some(error.into()),

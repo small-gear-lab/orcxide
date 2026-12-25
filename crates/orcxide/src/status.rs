@@ -241,6 +241,9 @@ pub fn claude_settings(program: &str, status_line: Option<serde_json::Value>) ->
     // Waits while a coordinator of orchestration may answer; Claude Code shows its dialog meanwhile.
     hooks["PermissionRequest"] = serde_json::json!([{ "matcher": "*", "hooks": [
         { "type": "command", "command": told("approval"), "timeout": 130 }] }]);
+    // What arrived for a Home Chat before it was cleared is not read after.
+    hooks["SessionStart"] = serde_json::json!([{ "matcher": "clear", "hooks": [
+        { "type": "command", "command": told("cleared") }] }]);
     serde_json::json!({ "statusLine": line, "hooks": hooks }).to_string()
 }
 

@@ -246,18 +246,35 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
+        self.in_home(&bot.home, window, cx, |this, window, cx| {
+            this.start_bot_chat(bot, Some(first), window, cx);
+            this.tab().and_then(|tab| tab.status_file.clone())
+        })
+    }
+
+    /// Do `act` in the workspace of the home of a bot, and come back to what is shown.
+    pub(super) fn in_home<T>(
+        &mut self,
+        home: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) -> T,
+    ) -> T {
         let (back, overlay) = (self.active, self.overlay);
-        self.active = self.workspace_of(Some(bot.home.clone()));
+        // A chat that opens with the new agent does not take the place of the shown one.
+        let chat = self.chat.take();
+        self.active = self.workspace_of(Some(home.to_owned()));
         let shown = self.workspace().current;
         let before = self.workspace().tabs.len();
-        self.start_bot_chat(bot, Some(first), window, cx);
-        let chat = self.tab().and_then(|tab| tab.status_file.clone());
+        let done = act(self, window, cx);
         // The tab that was shown in that home stays the shown one.
         if before > 0 {
             self.workspace_mut().current = shown;
         }
         self.active = back;
         self.overlay = overlay;
+        self.close_chat(cx);
+        self.chat = chat;
         match (overlay, &self.bots.room.input) {
             (Some(Overlay::Group), Some(input)) => {
                 input
@@ -266,7 +283,7 @@ impl Workbench {
             }
             _ => self.focus_active(window, cx),
         }
-        chat
+        done
     }
 
     /// Show the room of a group.

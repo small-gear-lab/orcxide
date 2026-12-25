@@ -90,6 +90,19 @@ impl Chat {
     }
 }
 
+/// When the first message of each row of the chat was said.
+pub(super) fn row_times(messages: &[Message], working: bool) -> Vec<Option<i64>> {
+    let rows = runs::rows(messages, working).into_iter();
+    rows.map(|row| {
+        let first = match row {
+            runs::Row::One(at) | runs::Row::Run(at, _) | runs::Row::Plan(at, _) => at,
+            runs::Row::Changes(end) => end.saturating_sub(1),
+        };
+        messages.get(first).and_then(|message| message.at)
+    })
+    .collect()
+}
+
 /// Orca's widths of the chat: none for one as wide as its place.
 const fn chat_width(width: ChatWidth) -> Option<Rems> {
     match width {
@@ -438,6 +451,12 @@ impl Workbench {
     /// What was said, as far as it is shown.
     fn messages_view(&self, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
         let found = self.found_in_chat(cx).map(|(message, ..)| message);
+        let mut rows = Self::chat_rows(chat, found, cx);
+        // What the automations of a bot left in its Home Chat stands among what was said, by its time.
+        let notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
+        for (added, (place, note)) in notes.into_iter().enumerate() {
+            rows.insert(place + added, note);
+        }
         div()
             .id("messages")
             .flex_1()
@@ -447,7 +466,7 @@ impl Workbench {
             .gap_3()
             .overflow_y_scroll()
             .track_scroll(&chat.scroll)
-            .children(Self::chat_rows(chat, found, cx))
+            .children(rows)
             .children(
                 chat.messages
                     .is_empty()

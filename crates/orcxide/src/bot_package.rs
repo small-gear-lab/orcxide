@@ -18,7 +18,7 @@ use orcxide_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::automations::{Automation, Schedule, Store};
+use crate::automations::{Automation, ResultsTo, RunsIn, Schedule, Store};
 use crate::github::Trigger;
 use crate::i18n::{tr, trf};
 
@@ -55,6 +55,10 @@ pub struct PackedAutomation {
     #[serde(default)]
     pub on: Option<Trigger>,
     pub prompt: String,
+    #[serde(default)]
+    pub runs_in: RunsIn,
+    #[serde(default)]
+    pub results_to: ResultsTo,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -315,6 +319,8 @@ fn pack_automations(
                 schedule: automation.schedule.clone(),
                 on: automation.on,
                 prompt: automation.prompt.clone(),
+                runs_in: automation.runs_in,
+                results_to: automation.results_to,
             });
         }
     }
@@ -462,6 +468,12 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 except_from: Vec::new(),
                 token: None,
                 since: now,
+                runs_in: packed.runs_in,
+                // Nothing that arrived from elsewhere starts turns by itself.
+                results_to: match packed.results_to {
+                    ResultsTo::React => ResultsTo::Chat,
+                    to => to,
+                },
             });
         }
         Ok(())

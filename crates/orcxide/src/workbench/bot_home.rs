@@ -16,7 +16,7 @@ use crate::status::{keep_session, session_file};
 
 impl Workbench {
     /// The tab of the shown home that holds the chat.
-    fn home_tab(&self, home: &HomeChat) -> Option<usize> {
+    pub(super) fn home_tab(&self, home: &HomeChat) -> Option<usize> {
         self.workspace().tabs.iter().position(|tab| {
             let Some(file) = tab.status_file.as_deref() else {
                 return false;
@@ -30,7 +30,7 @@ impl Workbench {
     }
 
     /// The Home Chat of `bot`, unless it is of another agent than the bot has now, or was deleted.
-    fn home_of(bot: &Bot) -> Option<HomeChat> {
+    pub(super) fn home_of(bot: &Bot) -> Option<HomeChat> {
         let home = HomeChat::read(&bot.home)?;
         let notes = ChatNotes::read(&bot.home).unwrap_or_default();
         let deleted = home.session.as_deref().is_some_and(|id| notes.removed(id));
@@ -192,7 +192,7 @@ impl Workbench {
 }
 
 /// The words on one line, so that no part of them is entered by itself.
-fn one_line(words: &str) -> String {
+pub(super) fn one_line(words: &str) -> String {
     let parts = words
         .split(char::is_control)
         .filter(|part| !part.is_empty());

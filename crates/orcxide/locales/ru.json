@@ -3317,5 +3317,18 @@
   "GitLab merge request": "merge request GitLab",
   "GitLab issue": "задача GitLab",
   "No project here has {} as its origin.": "Здесь нет проекта, у которого origin — {}.",
-  "Couldn't create the worktree.": "Не удалось создать рабочее дерево."
+  "Couldn't create the worktree.": "Не удалось создать рабочее дерево.",
+  "{}'s Chat": "Чат {}",
+  "A new conversation each time": "Каждый раз новый разговор",
+  "Nowhere": "Никуда",
+  "Let {} react": "Позволить {} реагировать",
+  "Each result starts a turn so {} can act on it.": "Каждый результат запускает ход, чтобы {} мог на него отреагировать.",
+  "Runs in": "Где выполняется",
+  "Send results to": "Куда отправлять результаты",
+  "couldn't finish": "не удалось завершить",
+  "{} read this with your next message.": "{}: прочитано с вашим следующим сообщением.",
+  "Arrived before the chat was cleared. It won't go to {}.": "Поступило до очистки чата. {} не получит этот результат.",
+  "{} hasn't read this yet. It goes with your next message.": "{} ещё не видит этот результат. Он будет передан с вашим следующим сообщением.",
+  "Open run": "Открыть запуск",
+  "asked": "передано"
 }

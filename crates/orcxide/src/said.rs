@@ -90,7 +90,7 @@ fn reply(file: &Path, payload: &Value) -> Option<Said> {
     text(payload, &fields)
         .map(str::to_owned)
         .or_else(|| last_of_transcript(file))
-        .map(|reply| Said::Reply(cut(&reply, SCANNED)))
+        .map(|reply| Said::Reply(cut(&reply, orcxide_core::RESULT_NOTE_MAX)))
 }
 
 fn asked(payload: &Value) -> Option<Said> {

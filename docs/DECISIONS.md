@@ -2929,8 +2929,28 @@ new terminal, else a new one is started. Which conversation it is, is kept in th
 - A bot whose agent was changed starts a new Home Chat; the old conversation stays an ordinary chat.
 - A Home Chat that was deleted from the list of chats is replaced by a new one.
 - Answers to items whose chat is gone, and hand-overs, are said in the Home Chat.
-- **Not as Orca:** an automation of a bot still runs in a chat of its own, and leaves no note in the Home Chat.
-  Writing into a terminal would start a turn of the agent, which a note must not.
+
+## Bots: the results of automation runs (#651)
+
+After Orca, an automation of a bot says where it runs ("A new conversation each time", or the bot's Chat), where its
+results go (the bot's Chat, or nowhere) and whether the bot is to react to them. By default a run is a new
+conversation, and its last message waits in the Home Chat as a note.
+
+- A note is not typed into the chat, which would start a turn. It is kept in the bot's home
+  (`.chat-results.json`), shown in the chat view by its time and, while it is unread, above the terminal, and the agent
+  reads it with what it is told next: the hook for `UserPromptSubmit` of the Home Chat prints Orca's preamble, which
+  Claude Code and Codex add to what the model reads. A `/clear` before that leaves it unread for good (Claude Code
+  only, which says so to a hook).
+- Other agents, and Codex before its hooks are trusted with `/hooks`, do not read notes: they stay "hasn't read
+  this yet".
+- "Let the bot react" types `Result of "name":` and the message into the Home Chat instead. So does an automation
+  that runs in the Chat, with its prompt. Both are typed by the window: while it is closed, or while the chat asks to
+  be allowed something, they wait. A chat whose terminal is gone is continued without leaving what is shown.
+- A run that could not start or ended without finishing is noted also when results go nowhere; a reply of only
+  `NO_REPLY` leaves nothing. Which run it is, is told by its terminal's agent; Orca also waits up to 30 minutes for
+  what a run left in the background, which is not done here.
+- **Not as Orca:** results go to no chat service (Slack, Linear, a thread), and a run cannot continue another chat of
+  the bot than the Home Chat.
 
 ## Bots: the chats and workers under a bot (#651, #653)
 

@@ -534,6 +534,7 @@ impl Workbench {
                     this.follow_cache(cx);
                     this.follow_souls(window, cx);
                     this.follow_home_chats();
+                    this.follow_results(window, cx);
                     // What the bots are owed is given once, by the main window.
                     if !this.is_secondary() {
                         this.follow_items(window, cx);

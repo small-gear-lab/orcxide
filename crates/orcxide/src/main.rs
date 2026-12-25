@@ -6,6 +6,7 @@ mod artifacts;
 mod askpass;
 mod automations;
 mod backend;
+mod bot_hook;
 mod bot_package;
 mod bot_template;
 mod bot_tool_paste;
@@ -65,7 +66,7 @@ use orcxide_core::{Places, ReviewNotes};
 use orcxide_protocol::runtime_directory;
 use std::io::Write as _;
 use std::io::{IsTerminal as _, Read as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::process::{Command, Stdio};
 
@@ -280,6 +281,12 @@ fn approval() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// What the agent of a bot's Home Chat is to read with this hook.
+fn bot_context(file: &Path, input: &str) -> Option<String> {
+    let folder = std::env::var(launch::BOT_VARIABLE).ok()?;
+    bot_hook::context(&launch::bots_of_user()?, &folder, file, input)
+}
+
 /// What the hooks of agents run, with the words after `hook`.
 fn hook(words: Vec<String>) -> ExitCode {
     if words.first().is_some_and(|word| word == "statusline") {
@@ -308,6 +315,13 @@ fn hook(words: Vec<String>) -> ExitCode {
             {
                 let agent = std::env::var(status::AGENT_VARIABLE).unwrap_or_default();
                 status::report_session(file.as_ref(), &agent, &input)?;
+                if let Some(read) = bot_context(file.as_ref(), &input) {
+                    println!("{read}");
+                }
+                // A cleared conversation says nothing of the status.
+                if words == ["cleared"] {
+                    return Ok(());
+                }
                 words = status::report_question(file.as_ref(), &input, words)?;
                 if let Some(state) = words.first() {
                     said::keep(file.as_ref(), state, &input)?;

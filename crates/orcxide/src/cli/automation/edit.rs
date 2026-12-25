@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::json;
 
 use super::{Automation, checked};
-use crate::automations::{Ended, Outcome, Store};
+use crate::automations::{Ended, Outcome, ResultsTo, RunsIn, Store};
 use crate::cli::usage;
 use crate::github::Trigger;
 
@@ -60,6 +60,18 @@ fn show(automation: &Automation, as_json: bool, out: &mut impl Write) -> Result<
         format!("grace: {} minutes", shown.grace_minutes),
         format!("reuse session: {}", shown.reuse),
         format!("enabled: {}", !shown.paused),
+        format!(
+            "runs in: {}",
+            value_of(&shown, "--runs-in").unwrap_or_else(|| "new".to_owned())
+        ),
+        format!(
+            "results to: {}",
+            match shown.results_to {
+                ResultsTo::Chat => "chat",
+                ResultsTo::React => "chat, and the bot reacts",
+                ResultsTo::None => "none",
+            }
+        ),
     ];
     writeln!(out, "{}", lines.join("\n")).map_err(|error| error.to_string())
 }
@@ -72,6 +84,7 @@ struct Wanted<'a> {
     paused: Option<bool>,
     reuse: Option<bool>,
     anyone: bool,
+    let_react: Option<bool>,
     force: bool,
 }
 
@@ -86,9 +99,11 @@ fn wanted<'a>(options: &[&'a str]) -> Result<Wanted<'a>, String> {
             "--reuse" => wanted.reuse = Some(true),
             "--fresh" => wanted.reuse = Some(false),
             "--anyone" => wanted.anyone = true,
+            "--let-react" => wanted.let_react = Some(true),
+            "--no-let-react" => wanted.let_react = Some(false),
             "--name" => wanted.name = Some(words.next().ok_or_else(usage)?),
             "--schedule" | "--on" | "--from" | "--except-from" | "--agent" | "--cwd"
-            | "--prompt" | "--precheck" | "--grace" => {
+            | "--prompt" | "--precheck" | "--grace" | "--runs-in" | "--results-to" => {
                 let value = words.next().ok_or_else(usage)?;
                 wanted.values.push((option, value));
             }
@@ -109,6 +124,15 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
         "--cwd" => automation.directory.display().to_string(),
         "--prompt" => automation.prompt.clone(),
         "--precheck" => automation.precheck.clone()?,
+        "--runs-in" => match automation.runs_in {
+            RunsIn::New => return None,
+            RunsIn::Chat => "chat".to_owned(),
+        },
+        "--results-to" => match automation.results_to {
+            // `--let-react` says which of the two.
+            ResultsTo::Chat | ResultsTo::React => return None,
+            ResultsTo::None => "none".to_owned(),
+        },
         _ => automation.grace_minutes.to_string(),
     };
     Some(text).filter(|text| !text.is_empty())
@@ -128,6 +152,8 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
         "--prompt",
         "--precheck",
         "--grace",
+        "--runs-in",
+        "--results-to",
     ] {
         // A new way of starting takes the place of the old one.
         let replaced =
@@ -149,6 +175,12 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
     }
     if wanted.anyone || was.anyone {
         options.push("--anyone".to_owned());
+    }
+    if wanted
+        .let_react
+        .unwrap_or(was.results_to == ResultsTo::React)
+    {
+        options.push("--let-react".to_owned());
     }
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let new = checked(here, wanted.name.unwrap_or(&was.name), &options)?;
@@ -187,6 +219,8 @@ fn overwritten(was: &Automation, new: &Automation) -> Vec<String> {
         "--prompt",
         "--precheck",
         "--grace",
+        "--runs-in",
+        "--results-to",
     ] {
         let before = value_of(was, option);
         if before != value_of(new, option)

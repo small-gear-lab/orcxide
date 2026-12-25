@@ -30,7 +30,7 @@ use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::settings::switch;
 use super::sidebar::small;
-use crate::automations::{Automation, Outcome, Schedule, Store};
+use crate::automations::{Automation, Outcome, ResultsTo, RunsIn, Schedule, Store};
 use crate::cli::automation::{add, change, logins};
 use crate::github::Trigger;
 use crate::i18n::{tr, trf};
@@ -132,6 +132,8 @@ pub(super) struct Form {
     time: Entity<InputState>,
     minute: Entity<InputState>,
     cron: Entity<InputState>,
+    runs_in: RunsIn,
+    results_to: ResultsTo,
 }
 
 /// The five fields of cron for what the form says; `time` is `HH:MM`, `minute` that of an hourly one.
@@ -225,6 +227,8 @@ struct Written {
     from: String,
     except_from: String,
     schedule: Option<String>,
+    runs_in: RunsIn,
+    results_to: ResultsTo,
 }
 
 impl Written {
@@ -239,6 +243,8 @@ impl Written {
             from,
             except_from,
             schedule,
+            runs_in,
+            results_to,
         } = self;
         if name.is_empty() {
             return Err(tr("Give it a name.").to_owned());
@@ -287,6 +293,15 @@ impl Written {
             "--schedule"
         };
         options.extend([option, &schedule]);
+        if runs_in == RunsIn::Chat {
+            options.extend(["--runs-in", "chat"]);
+        }
+        if results_to == ResultsTo::None {
+            options.extend(["--results-to", "none"]);
+        }
+        if results_to == ResultsTo::React {
+            options.push("--let-react");
+        }
         if anyone && from_github {
             options.push("--anyone");
         }
@@ -354,6 +369,8 @@ impl Workbench {
         }
         name.update(cx, |input, cx| input.focus(window, cx));
         let form = Form {
+            runs_in: was.as_ref().map_or_default(|a| a.runs_in),
+            results_to: was.as_ref().map_or_default(|a| a.results_to),
             from,
             except_from,
             start: was.as_ref().and_then(|a| a.on),
@@ -408,6 +425,8 @@ impl Workbench {
             from: value(&form.from),
             except_from: value(&form.except_from),
             schedule,
+            runs_in: form.runs_in,
+            results_to: form.results_to,
         };
         let (bot, store) = (bot.clone(), self.bots.automations.as_ref());
         let had_hook = written.editing.as_ref().is_some_and(|old| {
@@ -735,6 +754,86 @@ impl Workbench {
             .child(Input::new(&form.except_from).small())
     }
 
+    /// Where its runs happen and where their results go.
+    fn target_fields(bot: &Bot, form: &Form, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
+        let chat = trf("{}'s Chat", &[&bot.name]);
+        let choice = |id: &'static str, said: String, chosen: bool| {
+            button(id, said, chosen, cx).debug_selector(move || id.to_owned())
+        };
+        let runs = [
+            (
+                RunsIn::New,
+                "runs-in-new",
+                tr("A new conversation each time").to_owned(),
+            ),
+            (RunsIn::Chat, "runs-in-chat", chat.clone()),
+        ]
+        .map(|(runs_in, id, said)| {
+            choice(id, said, form.runs_in == runs_in).on_click(
+                cx.listener(move |this, _, _, cx| this.set_form(|form| form.runs_in = runs_in, cx)),
+            )
+        });
+        let results = [
+            (ResultsTo::Chat, "results-to-chat", chat),
+            (ResultsTo::None, "results-to-none", tr("Nowhere").to_owned()),
+        ]
+        .map(|(to, id, said)| {
+            // The bot's Chat is where they go with and without a reaction.
+            let chosen = (form.results_to == ResultsTo::None) == (to == ResultsTo::None);
+            choice(id, said, chosen).on_click(cx.listener(move |this, _, _, cx| {
+                // Choosing what is chosen keeps whether the bot reacts.
+                if !chosen {
+                    this.set_form(|form| form.results_to = to, cx);
+                }
+            }))
+        });
+        // A run in the Chat itself has left its result there for the bot.
+        let react =
+            (form.results_to != ResultsTo::None && form.runs_in == RunsIn::New).then(|| {
+                div()
+                    .id("let-react")
+                    .debug_selector(|| "let-react".to_owned())
+                    .flex()
+                    .flex_col()
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .flex()
+                            .justify_between()
+                            .items_center()
+                            .child(trf("Let {} react", &[&bot.name]))
+                            .child(switch(form.results_to == ResultsTo::React, cx)),
+                    )
+                    .child(div().text_xs().text_color(muted).child(trf(
+                        "Each result starts a turn so {} can act on it.",
+                        &[&bot.name],
+                    )))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.set_form(
+                            |form| {
+                                form.results_to = if form.results_to == ResultsTo::React {
+                                    ResultsTo::Chat
+                                } else {
+                                    ResultsTo::React
+                                };
+                            },
+                            cx,
+                        );
+                    }))
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(titled(tr("Runs in")))
+            .child(div().flex().flex_wrap().gap_1().children(runs))
+            .child(titled(tr("Send results to")))
+            .child(div().flex().flex_wrap().gap_1().children(results))
+            .children(react)
+    }
+
     /// The form of a new automation, in place of the home of the bot's page.
     pub(super) fn automation_form(
         bot: &Bot,
@@ -786,6 +885,7 @@ impl Workbench {
                 || Self::schedule_fields(form, cx),
                 |trigger| Self::event_fields(form, trigger, cx),
             ))
+            .child(Self::target_fields(bot, form, cx))
             .children(
                 page.problem
                     .clone()

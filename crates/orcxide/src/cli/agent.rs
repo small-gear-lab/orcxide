@@ -139,6 +139,12 @@ pub(super) fn state_of(context: &Context, id: u64) -> Option<String> {
     context.record(id).map(|record| state(&record))
 }
 
+/// The file in which the agent of a terminal that was started from here reports.
+pub(super) fn status_file(context: &Context, id: u64) -> Option<PathBuf> {
+    let record = context.record(id)?;
+    record["status"].as_str().map(PathBuf::from)
+}
+
 /// Whether the program of the agent has ended, whatever it ended with.
 pub(super) fn has_exited(context: &Context, id: u64) -> bool {
     let file = context

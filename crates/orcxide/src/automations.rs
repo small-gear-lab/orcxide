@@ -142,6 +142,29 @@ impl Schedule {
     }
 }
 
+/// Where the runs of a bot's automation happen.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunsIn {
+    /// A new conversation in the bot's home each time.
+    #[default]
+    New,
+    /// The bot's Home Chat.
+    Chat,
+}
+
+/// Where the result of a run in a new conversation goes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResultsTo {
+    /// The bot's Home Chat.
+    #[default]
+    Chat,
+    /// The Home Chat too, where each result starts a turn of the bot.
+    React,
+    None,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Automation {
     pub name: String,
@@ -176,6 +199,10 @@ pub struct Automation {
     pub token: Option<String>,
     /// When it was made or last looked at, so that the past is not run.
     pub since: i64,
+    #[serde(default)]
+    pub runs_in: RunsIn,
+    #[serde(default)]
+    pub results_to: ResultsTo,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,6 +214,8 @@ pub enum Outcome {
     /// Nothing could run it in time.
     Missed,
     Failed(String),
+    /// Its prompt is to be typed into the bot's Home Chat.
+    Asked,
 }
 
 /// What was done, by the name of the automation.
@@ -466,6 +495,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("orcxide-auto-{}", std::process::id()));
         let store = Store::new(root.clone());
         let one = |name: &str, grace_minutes| Automation {
+            runs_in: RunsIn::New,
+            results_to: ResultsTo::Chat,
             name: name.to_owned(),
             schedule: "30 9 * * *".to_owned(),
             agent: "claude".to_owned(),

@@ -3316,5 +3316,18 @@
   "GitLab merge request": "GitLab マージリクエスト",
   "GitLab issue": "GitLab Issue",
   "No project here has {} as its origin.": "{} を origin に持つプロジェクトはここにありません。",
-  "Couldn't create the worktree.": "ワークツリーを作成できませんでした。"
+  "Couldn't create the worktree.": "ワークツリーを作成できませんでした。",
+  "{}'s Chat": "{} のチャット",
+  "A new conversation each time": "毎回新規の会話",
+  "Nowhere": "送信しない",
+  "Let {} react": "{} に反応させる",
+  "Each result starts a turn so {} can act on it.": "結果ごとにターンが始まり、{} がそれに対応できます。",
+  "Runs in": "実行場所",
+  "Send results to": "結果の送信先",
+  "couldn't finish": "完了できませんでした",
+  "{} read this with your next message.": "{} は次のメッセージと一緒にこれを読みました。",
+  "Arrived before the chat was cleared. It won't go to {}.": "チャットがクリアされる前に届きました。{} には送られません。",
+  "{} hasn't read this yet. It goes with your next message.": "{} はまだこれを読んでいません。次のメッセージと一緒に送られます。",
+  "Open run": "実行を開く",
+  "asked": "依頼済み"
 }

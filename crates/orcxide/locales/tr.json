@@ -3317,5 +3317,18 @@
   "GitLab merge request": "GitLab merge request",
   "GitLab issue": "GitLab issue",
   "No project here has {} as its origin.": "Burada origin'i {} olan bir proje yok.",
-  "Couldn't create the worktree.": "Worktree oluşturulamadı."
+  "Couldn't create the worktree.": "Worktree oluşturulamadı.",
+  "{}'s Chat": "{} sohbeti",
+  "A new conversation each time": "Her seferinde yeni bir sohbet",
+  "Nowhere": "Hiçbir yere",
+  "Let {} react": "{} tepki verebilsin",
+  "Each result starts a turn so {} can act on it.": "Her sonuç yeni bir sohbet turu başlatır; böylece {} sonuca göre işlem yapabilir.",
+  "Runs in": "Çalıştığı yer",
+  "Send results to": "Sonuçları şuraya gönder",
+  "couldn't finish": "tamamlanamadı",
+  "{} read this with your next message.": "{} bunu sonraki mesajınızla birlikte okudu.",
+  "Arrived before the chat was cleared. It won't go to {}.": "Sohbet temizlenmeden önce ulaştı. {} bunu görmeyecek.",
+  "{} hasn't read this yet. It goes with your next message.": "{} bunu henüz okumadı. Sonraki mesajınızla birlikte gönderilecek.",
+  "Open run": "Çalıştırmayı aç",
+  "asked": "istendi"
 }

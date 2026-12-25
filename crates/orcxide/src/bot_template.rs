@@ -7,7 +7,7 @@ use std::fs;
 
 use orcxide_core::{Bot, BotSettings, Bots, Template};
 
-use crate::automations::{Automation, Store};
+use crate::automations::{Automation, ResultsTo, RunsIn, Store};
 use crate::i18n::{tr, trf};
 
 /// Make a bot named `name` from `template`, for `purpose`, without the skills of `skills_off`. A half-made one does
@@ -57,6 +57,8 @@ fn furnish(
                 return Err(trf("there is already an automation named {}", &[&name]));
             }
             all.push(Automation {
+                runs_in: RunsIn::New,
+                results_to: ResultsTo::Chat,
                 name,
                 schedule: schedule.cron.to_owned(),
                 agent: bot.settings.agent.clone(),

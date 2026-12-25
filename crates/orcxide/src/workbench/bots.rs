@@ -83,6 +83,9 @@ pub(super) struct Roster {
     pub(super) anchor: Option<String>,
     /// What the row of each bot says, by folder.
     pub(super) facts: HashMap<String, super::bot_row::Facts>,
+    /// The automation results of each bot's Home Chat, by folder, and the rows that are open.
+    pub(super) results: HashMap<String, super::bot_results::HomeNotes>,
+    pub(super) opened_results: std::collections::BTreeSet<String>,
     /// The items of all bots, the last changed first.
     pub(super) items: Vec<orcxide_core::Item>,
     /// The folders, and how the bots are sorted.
@@ -110,6 +113,8 @@ impl Default for Roster {
             list: Vec::new(),
             enabled: true,
             tidies: HashMap::new(),
+            results: HashMap::new(),
+            opened_results: std::collections::BTreeSet::new(),
             tidying: None,
             folded: false,
             height: None,

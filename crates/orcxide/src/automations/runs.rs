@@ -60,16 +60,21 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(at: i64, outcome: Outcome, cause: Cause) -> Self {
+    /// An id that no other run has.
+    pub fn id() -> String {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_nanos());
         let number = MADE.fetch_add(1, Ordering::Relaxed);
+        format!("{now}-{}-{number}", std::process::id())
+    }
+
+    pub fn new(at: i64, outcome: Outcome, cause: Cause) -> Self {
         Self {
             at,
             outcome,
-            id: format!("{now}-{}-{number}", std::process::id()),
+            id: Self::id(),
             cause: Some(cause),
             daemon: None,
             ended: None,

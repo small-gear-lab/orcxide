@@ -1,6 +1,8 @@
 //! `orcxide automation ...`, and the starting of what is due.
 
 mod edit;
+mod results;
+pub use results::RUN_KEY;
 
 use std::io::Write;
 use std::net::TcpListener;
@@ -10,12 +12,14 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::Places;
+use orcxide_core::{Bots, ChatResults, Places};
 use serde_json::json;
 
 use super::agent::{self, Context};
 use super::{bot, terminal, usage};
-use crate::automations::{Automation, Cause, Ended, GRACE, Outcome, Run, Schedule, Store, passes};
+use crate::automations::{
+    Automation, Cause, Ended, GRACE, Outcome, ResultsTo, Run, RunsIn, Schedule, Store, passes,
+};
 use crate::github::{self, Gh, Trigger};
 use crate::launch::bots_of_user;
 use crate::webhook;
@@ -126,6 +130,12 @@ fn run_now(store: &Store, automation: &Automation, cause: Cause) -> Result<(), S
         .map_err(Clone::clone)
         .and_then(|context| start(context, store, automation))
         .unwrap_or_else(Outcome::Failed);
+    if let Outcome::Failed(why) = &outcome
+        && let Some(bots) = bots_of_user()
+    {
+        let ended = results::How::CouldNotStart(why);
+        results::deliver(&bots, automation, &Run::id(), ended);
+    }
     record(
         store,
         context.ok().as_ref(),
@@ -156,10 +166,10 @@ fn collect(store: &Store) -> Result<(), String> {
     if store.unfinished()?.is_empty() {
         return Ok(());
     }
-    collect_with(&Context::of_user()?, store)
+    collect_with(&Context::of_user()?, store, bots_of_user().as_ref())
 }
 
-fn collect_with(context: &Context, store: &Store) -> Result<(), String> {
+fn collect_with(context: &Context, store: &Store, bots: Option<&Bots>) -> Result<(), String> {
     let sessions = context
         .client
         .sessions()
@@ -172,6 +182,7 @@ fn collect_with(context: &Context, store: &Store) -> Result<(), String> {
         // The numbers of another daemon are of other terminals.
         if run.daemon.as_ref() != Some(&daemon) {
             store.finish(&name, &run.id, Ended::Closed)?;
+            results::finished(bots, store, context, &name, &run.id, None, Ended::Closed)?;
             continue;
         }
         let state = agent::state_of(context, id);
@@ -179,12 +190,14 @@ fn collect_with(context: &Context, store: &Store) -> Result<(), String> {
         if alive && let Ok((session, _events)) = context.client.attach(id, terminal::SIZE) {
             store.keep_output(&name, &run.id, &last_lines(session.lines()))?;
         }
-        match state.as_deref() {
-            Some("done") => store.finish(&name, &run.id, Ended::Completed)?,
-            Some("failed") => store.finish(&name, &run.id, Ended::Failed)?,
-            _ if !alive => store.finish(&name, &run.id, Ended::Closed)?,
-            _ => {}
-        }
+        let ended = match state.as_deref() {
+            Some("done") => Ended::Completed,
+            Some("failed") => Ended::Failed,
+            _ if !alive => Ended::Closed,
+            _ => continue,
+        };
+        store.finish(&name, &run.id, ended)?;
+        results::finished(bots, store, context, &name, &run.id, Some(id), ended)?;
     }
     Ok(())
 }
@@ -272,6 +285,16 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
     let precheck = automation.precheck.as_deref();
     if precheck.is_some_and(|check| !passes(check, &automation.directory)) {
         return Ok(Outcome::Skipped);
+    }
+    // The window types it into the Home Chat.
+    if let Some((owner, _)) = &owner
+        && automation.runs_in == RunsIn::Chat
+    {
+        let key = format!("{}{}", results::RUN_KEY, automation.name);
+        ChatResults::new(&owner.home)
+            .owe(&key, &automation.prompt)
+            .map_err(|error| error.to_string())?;
+        return Ok(Outcome::Asked);
     }
     if automation.reuse {
         let last = store
@@ -369,13 +392,17 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         from: Vec::new(),
         except_from: Vec::new(),
         token: None,
+        runs_in: RunsIn::New,
+        results_to: ResultsTo::Chat,
     };
+    let mut react = false;
     let mut words = options.iter();
     while let Some(&option) = words.next() {
         match option {
             "--reuse" => automation.reuse = true,
             "--anyone" => automation.anyone = true,
             "--disabled" => automation.paused = true,
+            "--let-react" => react = true,
             _ => {
                 let value = (*words.next().ok_or_else(usage)?).to_owned();
                 match option {
@@ -387,6 +414,20 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                     "--from" => automation.from = logins(&value)?,
                     "--except-from" => automation.except_from = logins(&value)?,
                     "--agent" => automation.agent = value,
+                    "--runs-in" => {
+                        automation.runs_in = match value.as_str() {
+                            "new" => RunsIn::New,
+                            "chat" => RunsIn::Chat,
+                            _ => return Err("--runs-in must be new or chat".to_owned()),
+                        };
+                    }
+                    "--results-to" => {
+                        automation.results_to = match value.as_str() {
+                            "chat" => ResultsTo::Chat,
+                            "none" => ResultsTo::None,
+                            _ => return Err("--results-to must be chat or none".to_owned()),
+                        };
+                    }
                     "--cwd" => automation.directory = here.join(value),
                     "--prompt" => automation.prompt = value,
                     "--precheck" => automation.precheck = Some(value),
@@ -395,6 +436,10 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                 }
             }
         }
+    }
+    // Results that go nowhere start nothing.
+    if react && automation.results_to == ResultsTo::Chat {
+        automation.results_to = ResultsTo::React;
     }
     Ok(automation)
 }
@@ -822,7 +867,7 @@ mod tests {
         {
             assert!(Instant::now() < deadline, "nothing was kept");
             thread::sleep(Duration::from_millis(20));
-            collect_with(&context, &store).expect("collected");
+            collect_with(&context, &store, None).expect("collected");
         }
         assert_eq!(run().ended, None);
         // The terminal is closed before the agent says it is done: what it printed stays.
@@ -832,7 +877,7 @@ mod tests {
             assert!(Instant::now() < deadline, "not closed");
             thread::sleep(Duration::from_millis(20));
         }
-        collect_with(&context, &store).expect("collected");
+        collect_with(&context, &store, None).expect("collected");
         assert_eq!(run().ended, Some(Ended::Closed));
         assert!(store.output(&run().id).expect("kept").contains("said this"));
         assert_eq!(store.unfinished().expect("runs"), []);

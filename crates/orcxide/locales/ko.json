@@ -3317,5 +3317,18 @@
   "GitLab merge request": "GitLab 머지 리퀘스트",
   "GitLab issue": "GitLab 이슈",
   "No project here has {} as its origin.": "{}을(를) origin으로 하는 프로젝트가 없습니다.",
-  "Couldn't create the worktree.": "워크트리를 만들지 못했습니다."
+  "Couldn't create the worktree.": "워크트리를 만들지 못했습니다.",
+  "{}'s Chat": "{}의 채팅",
+  "A new conversation each time": "매번 새 대화",
+  "Nowhere": "보내지 않음",
+  "Let {} react": "{}이(가) 결과에 반응하기",
+  "Each result starts a turn so {} can act on it.": "결과마다 턴을 시작해 {}이(가) 결과에 따라 행동할 수 있게 합니다.",
+  "Runs in": "실행 위치",
+  "Send results to": "결과 보낼 곳",
+  "couldn't finish": "완료하지 못함",
+  "{} read this with your next message.": "{}이(가) 다음 메시지와 함께 이 내용을 읽었습니다.",
+  "Arrived before the chat was cleared. It won't go to {}.": "채팅을 지우기 전에 도착했습니다. {}에게는 전달되지 않습니다.",
+  "{} hasn't read this yet. It goes with your next message.": "{}이(가) 아직 이 내용을 읽지 않았습니다. 다음 메시지와 함께 전달됩니다.",
+  "Open run": "실행 열기",
+  "asked": "요청함"
 }

@@ -3317,5 +3317,18 @@
   "GitLab merge request": "merge request GitLab",
   "GitLab issue": "issue GitLab",
   "No project here has {} as its origin.": "Aucun projet ici n'a {} comme origin.",
-  "Couldn't create the worktree.": "Impossible de créer le worktree."
+  "Couldn't create the worktree.": "Impossible de créer le worktree.",
+  "{}'s Chat": "Chat de {}",
+  "A new conversation each time": "Une nouvelle conversation à chaque fois",
+  "Nowhere": "Nulle part",
+  "Let {} react": "Laisser {} réagir",
+  "Each result starts a turn so {} can act on it.": "Chaque résultat lance un tour pour que {} puisse agir en conséquence.",
+  "Runs in": "S’exécute dans",
+  "Send results to": "Envoyer les résultats vers",
+  "couldn't finish": "n’a pas pu finir",
+  "{} read this with your next message.": "{} l’a lu avec votre message suivant.",
+  "Arrived before the chat was cleared. It won't go to {}.": "Arrivé avant que le chat ne soit effacé. Il ne sera pas transmis à {}.",
+  "{} hasn't read this yet. It goes with your next message.": "{} ne l’a pas encore lu. Il sera envoyé avec votre prochain message.",
+  "Open run": "Ouvrir l'exécution",
+  "asked": "demandé"
 }

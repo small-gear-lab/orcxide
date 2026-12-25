@@ -5298,8 +5298,10 @@ fn with_bots<'a>(
     let root = root.canonicalize().expect("canonical");
     for agent in ["claude", "codex"] {
         let script = format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$*\" >> {}\nexec cat\n",
-            root.join("told").display()
+            "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$*\" >> {}\nexec tee -a {}\n",
+            root.join("told").display(),
+            // What is typed to them.
+            root.join("typed").display()
         );
         let file = root.join("bin").join(agent);
         crate::stand_in::write(&file, &script);
@@ -10451,4 +10453,120 @@ fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestA
     });
     cx.run_until_parked();
     assert!(cx.debug_bounds("fold-scout-0").is_none());
+}
+
+/// What was typed to the stand-in agents, once it has `expected`.
+fn sent_to(root: &Path, expected: &str, cx: &VisualTestContext) -> String {
+    let started = Instant::now();
+    loop {
+        cx.run_until_parked();
+        let typed = std::fs::read_to_string(root.join("typed")).unwrap_or_default();
+        if typed.contains(expected) {
+            return typed;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "no {expected:?} in {typed:?}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[gpui_kit::test]
+fn the_results_of_a_bots_automations_land_in_its_home_chat(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx, root) = with_bots("bot-results", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+    };
+    let scout = store.create("Scout", settings).expect("made");
+    let automations = crate::automations::Store::new(root.join("automations"));
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_automations(crate::automations::Store::new(root.join("automations")));
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    press("bot-0", cx);
+    told(&root, "--append-system-prompt-file", cx);
+    let results = orcxide_core::ChatResults::new(&scout.home);
+    results
+        .leave(orcxide_core::ResultNote {
+            run: "1".to_owned(),
+            automation: "nightly".to_owned(),
+            finished: true,
+            result: "All is well.".to_owned(),
+            at: 100,
+            ..orcxide_core::ResultNote::default()
+        })
+        .expect("left");
+    let follow = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.follow_results(window, cx)));
+        cx.run_until_parked();
+    };
+    // It stands above the terminal of the Home Chat until the agent has read it.
+    follow(cx);
+    assert!(cx.debug_bounds("unread-results").is_some());
+    assert!(cx.debug_bounds("result-caption").is_none());
+    press("result-100", cx);
+    assert!(cx.debug_bounds("result-caption").is_some());
+    press("open-run", cx);
+    assert!(cx.read_entity(&view, |this, _| this.overlay
+        == Some(super::Overlay::Automations)));
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_automations(window, cx)));
+    results.read_now().expect("read");
+    follow(cx);
+    assert!(cx.debug_bounds("unread-results").is_none());
+
+    // What is owed is typed into the chat that is open.
+    results
+        .owe("2", "Result of \"nightly\":\n\nTwo wait.")
+        .expect("owed");
+    follow(cx);
+    sent_to(&root, "Result of \"nightly\": Two wait.", cx);
+    assert_eq!(results.owed(), []);
+
+    // The prompt of an automation that is not there any more is dropped.
+    results.owe("run:gone", "never said").expect("owed");
+    follow(cx);
+    assert_eq!(results.owed(), []);
+
+    // Without its terminal a new chat is told of it, and what is shown stays.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let panes = workbench.workspace().tabs[0].layout.panes();
+            workbench.close_panes(&panes, window, cx);
+            workbench.enter_workspace(None);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    crate::cli::automation::add(
+        &automations,
+        &scout.home,
+        "nightly",
+        &[
+            "--schedule",
+            "0 3 * * *",
+            "--runs-in",
+            "chat",
+            "--prompt",
+            "look around",
+        ],
+    )
+    .expect("added");
+    results.owe("run:nightly", "look around").expect("owed");
+    follow(cx);
+    told(&root, "look around", cx);
+    assert_eq!(active_path(&view, cx), None);
+    let _ = std::fs::remove_dir_all(&root);
 }

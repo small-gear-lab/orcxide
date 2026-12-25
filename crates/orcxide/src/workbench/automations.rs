@@ -31,6 +31,7 @@ const fn ended(outcome: &Outcome) -> &'static str {
         Outcome::Skipped => "skipped",
         Outcome::Failed(_) => "failed",
         Outcome::Missed => "missed",
+        Outcome::Asked => "asked",
     }
 }
 

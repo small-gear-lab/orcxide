@@ -3317,5 +3317,18 @@
   "GitLab merge request": "GitLab 合并请求",
   "GitLab issue": "GitLab 议题",
   "No project here has {} as its origin.": "这里没有以 {} 为 origin 的项目。",
-  "Couldn't create the worktree.": "无法创建工作树。"
+  "Couldn't create the worktree.": "无法创建工作树。",
+  "{}'s Chat": "{} 的聊天",
+  "A new conversation each time": "每次新建对话",
+  "Nowhere": "不发送",
+  "Let {} react": "让 {} 做出回应",
+  "Each result starts a turn so {} can act on it.": "每个结果都会开启一个新回合，让 {} 据此采取行动",
+  "Runs in": "运行位置",
+  "Send results to": "结果发送到",
+  "couldn't finish": "未能完成",
+  "{} read this with your next message.": "{} 已随你的下一条消息读取此结果",
+  "Arrived before the chat was cleared. It won't go to {}.": "此结果在聊天被清除前送达，不会发送给 {}",
+  "{} hasn't read this yet. It goes with your next message.": "{} 尚未读取此结果，它会随你的下一条消息一起发送",
+  "Open run": "打开运行",
+  "asked": "已交给"
 }
