@@ -3156,5 +3156,13 @@
   "Copying to the host…": "正在複製到主機…",
   "Terminal exited": "終端機已結束",
   "The terminal is no longer running.": "終端機已不再執行。",
-  "Restart": "重新啟動"
+  "Restart": "重新啟動",
+  "Expand Pane": "展開窗格",
+  "Collapse Pane": "收合窗格",
+  "Copy Terminal ID": "複製終端機 ID",
+  "Copy Pane ID": "複製窗格 ID",
+  "Continue in chat": "在聊天中繼續",
+  "Terminal ID copied": "已複製終端機 ID",
+  "Pane ID copied": "已複製窗格 ID",
+  "Unable to copy terminal ID": "無法複製終端機 ID"
 }

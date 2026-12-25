@@ -2819,3 +2819,10 @@ As in Orca, a pane stays with "Restart" and "Close" when its program was started
 typed, pasted or dropped into it, so that what it said can be read. Beside other panes it stays only when it printed
 nothing at all. A pane that was brought back closes as before. "Restart" runs the same command again in the same place.
 Orca's other two cards (no terminal could be started, its input was closed) are of Windows and are left out.
+
+## The menu of a terminal pane (#630)
+
+"Expand Pane"/"Collapse Pane", "Copy Terminal ID", "Copy Pane ID" and "Continue in chat" are where Orca has them. The
+terminal ID is the `term_N` handle that `orcxide terminal` takes, so there is none without the daemon; the pane ID is
+`tab:pane`, which names the pane within the running window. "Continue in chat" is offered where the pane header already
+has "Switch to chat view".

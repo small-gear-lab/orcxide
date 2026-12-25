@@ -1,5 +1,6 @@
 // The entries of the menu and their order follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/terminal-pane/context-menu/TerminalContextMenu.tsx
+//     ("Expand Pane", "Copy Terminal ID", "Copy Pane ID" and "Continue in chat" at commit 482c3f7633df)
 //   src/renderer/src/components/terminal-pane/titles/ClearPaneTitleMenuItem.tsx
 // "Hand off to agent" is as at commit f1b336028.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
@@ -25,6 +26,8 @@ pub struct Facts {
     pub beside_others: bool,
     /// The pane has a title of its own.
     pub titled: bool,
+    /// The pane is shown over the whole tab.
+    pub expanded: bool,
     pub conversation: Conversation,
 }
 
@@ -35,6 +38,8 @@ pub struct Conversation {
     pub session: bool,
     /// An agent was started in its tab, whose conversation can be handed off.
     pub agent: bool,
+    /// The conversation can be gone on with as a chat.
+    pub chat: bool,
 }
 
 pub type Known = Rc<dyn Fn(&App) -> Facts>;
@@ -47,6 +52,10 @@ pub enum Asked {
     ClearTitle,
     CopySessionId,
     HandOff,
+    Expand,
+    CopyTerminalId,
+    CopyPaneId,
+    Chat,
 }
 
 impl TerminalView {
@@ -93,7 +102,13 @@ impl TerminalView {
             Some(extra) => extra(menu, window, cx),
             None => menu,
         };
-        let mut menu = menu
+        let mut menu = menu;
+        if facts.conversation.chat {
+            menu = menu.separator().item(item("Continue in chat", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::Chat));
+            }));
+        }
+        menu = menu
             .separator()
             .item(item("Split Terminal Right", |_, cx| {
                 cx.emit(PaneEvent::Split(Direction::Right));
@@ -104,6 +119,14 @@ impl TerminalView {
         if facts.beside_others {
             menu = menu.item(item("Equalize Pane Sizes", |_, cx| {
                 cx.emit(PaneEvent::Ask(Asked::Equalize));
+            }));
+            let label = if facts.expanded {
+                "Collapse Pane"
+            } else {
+                "Expand Pane"
+            };
+            menu = menu.item(item(label, |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::Expand));
             }));
         }
         menu = menu.separator().item(item("Set Title…", |_, cx| {
@@ -124,6 +147,13 @@ impl TerminalView {
                 cx.emit(PaneEvent::Ask(Asked::HandOff));
             }));
         }
+        menu = menu
+            .item(item("Copy Terminal ID", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::CopyTerminalId));
+            }))
+            .item(item("Copy Pane ID", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::CopyPaneId));
+            }));
         menu.separator()
             .item(item("Close Pane", |_, cx| cx.emit(PaneEvent::Close)))
             .separator()

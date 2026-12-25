@@ -3156,5 +3156,13 @@
   "Copying to the host…": "호스트로 복사하는 중…",
   "Terminal exited": "터미널이 종료되었습니다",
   "The terminal is no longer running.": "터미널이 더 이상 실행되고 있지 않습니다.",
-  "Restart": "다시 시작"
+  "Restart": "다시 시작",
+  "Expand Pane": "창 확장",
+  "Collapse Pane": "창 축소",
+  "Copy Terminal ID": "터미널 ID 복사",
+  "Copy Pane ID": "창 ID 복사",
+  "Continue in chat": "채팅에서 계속",
+  "Terminal ID copied": "터미널 ID를 복사했습니다",
+  "Pane ID copied": "창 ID가 복사되었습니다.",
+  "Unable to copy terminal ID": "터미널 ID를 복사할 수 없습니다"
 }

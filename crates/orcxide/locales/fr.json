@@ -3156,5 +3156,13 @@
   "Copying to the host…": "Copie vers l’hôte…",
   "Terminal exited": "Terminal terminé",
   "The terminal is no longer running.": "Le terminal ne s'exécute plus.",
-  "Restart": "Redémarrer"
+  "Restart": "Redémarrer",
+  "Expand Pane": "Agrandir le volet",
+  "Collapse Pane": "Réduire le volet",
+  "Copy Terminal ID": "Copier l'ID du terminal",
+  "Copy Pane ID": "Copier l'ID du volet",
+  "Continue in chat": "Continuer dans le chat",
+  "Terminal ID copied": "ID du terminal copié",
+  "Pane ID copied": "ID du volet copié",
+  "Unable to copy terminal ID": "Impossible de copier l'ID du terminal"
 }

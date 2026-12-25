@@ -3156,5 +3156,13 @@
   "Copying to the host…": "Ana makineye kopyalanıyor…",
   "Terminal exited": "Terminal sonlandı",
   "The terminal is no longer running.": "Terminal artık çalışmıyor.",
-  "Restart": "Yeniden Başlat"
+  "Restart": "Yeniden Başlat",
+  "Expand Pane": "Bölmeyi genişlet",
+  "Collapse Pane": "Bölmeyi daralt",
+  "Copy Terminal ID": "Terminal Kimliğini Kopyala",
+  "Copy Pane ID": "Bölme kimliğini kopyala",
+  "Continue in chat": "Sohbette devam et",
+  "Terminal ID copied": "Terminal kimliği kopyalandı",
+  "Pane ID copied": "Bölme kimliği kopyalandı",
+  "Unable to copy terminal ID": "Terminal kimliği kopyalanamadı"
 }

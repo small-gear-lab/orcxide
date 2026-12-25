@@ -3156,5 +3156,13 @@
   "Copying to the host…": "Копирование на хост…",
   "Terminal exited": "Терминал завершил работу",
   "The terminal is no longer running.": "Терминал больше не работает.",
-  "Restart": "Перезапустить"
+  "Restart": "Перезапустить",
+  "Expand Pane": "Развернуть панель",
+  "Collapse Pane": "Свернуть панель",
+  "Copy Terminal ID": "Копировать ID терминала",
+  "Copy Pane ID": "Копировать ID панели",
+  "Continue in chat": "Продолжить в чате",
+  "Terminal ID copied": "ID терминала скопирован",
+  "Pane ID copied": "ID панели скопирован",
+  "Unable to copy terminal ID": "Не удалось скопировать ID терминала"
 }

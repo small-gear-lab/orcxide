@@ -3999,8 +3999,8 @@ fn the_menu_of_a_pane_splits_and_closes_it(cx: &mut TestAppContext) {
     assert_eq!(shape(&view, cx), (vec![2], 0));
     choose(5, cx);
     assert_eq!(shape(&view, cx), (vec![3], 0));
-    // With panes beside it, Equalize Pane Sizes and Set Title come before Close Pane.
-    choose(8, cx);
+    // With panes beside it, Equalize Pane Sizes, Expand Pane, Set Title and the two IDs come before Close Pane.
+    choose(11, cx);
     assert_eq!(shape(&view, cx), (vec![2], 0));
 }
 
@@ -9850,4 +9850,41 @@ fn a_program_that_ends_at_once_keeps_its_pane_to_be_restarted_or_closed(cx: &mut
     click_selector("ended-close", cx);
     cx.run_until_parked();
     assert_eq!(tabs(cx), 1);
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_pane_expands_it_and_copies_its_ids(cx: &mut TestAppContext) {
+    use crate::terminal_view::Asked;
+
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::SplitRight);
+    let ask = |asked: Asked, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let id = workbench.active_pane().expect("a pane");
+                workbench.pane_asked(id, asked, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let zoomed = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.tab().is_some_and(|tab| tab.zoomed)
+        })
+    };
+    ask(Asked::Expand, cx);
+    assert!(zoomed(cx));
+    ask(Asked::Expand, cx);
+    assert!(!zoomed(cx));
+
+    let copied = |cx: &mut VisualTestContext| cx.read_from_clipboard().and_then(|item| item.text());
+    ask(Asked::CopyPaneId, cx);
+    let (tab, pane) = cx.read_entity(&view, |workbench, _| {
+        let tab = workbench.tab().expect("a tab");
+        (tab.id, tab.active)
+    });
+    assert_eq!(copied(cx), Some(format!("{tab}:{pane}")));
+    // Without a daemon no terminal has a handle.
+    ask(Asked::CopyTerminalId, cx);
+    assert_eq!(copied(cx), Some(format!("{tab}:{pane}")));
 }

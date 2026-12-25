@@ -3155,5 +3155,13 @@
   "Copying to the host…": "ホストにコピーしています…",
   "Terminal exited": "ターミナルが終了しました",
   "The terminal is no longer running.": "ターミナルはもう実行されていません。",
-  "Restart": "再起動"
+  "Restart": "再起動",
+  "Expand Pane": "ペインを展開",
+  "Collapse Pane": "ペインを折りたたむ",
+  "Copy Terminal ID": "ターミナル ID をコピー",
+  "Copy Pane ID": "ペイン ID をコピー",
+  "Continue in chat": "チャットで続行",
+  "Terminal ID copied": "ターミナル ID をコピーしました",
+  "Pane ID copied": "ペイン ID をコピーしました",
+  "Unable to copy terminal ID": "ターミナル ID をコピーできません"
 }

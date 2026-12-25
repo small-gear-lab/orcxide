@@ -3156,5 +3156,13 @@
   "Copying to the host…": "正在复制到主机…",
   "Terminal exited": "终端已退出",
   "The terminal is no longer running.": "终端已不再运行",
-  "Restart": "重新启动"
+  "Restart": "重新启动",
+  "Expand Pane": "展开窗格",
+  "Collapse Pane": "折叠窗格",
+  "Copy Terminal ID": "复制终端 ID",
+  "Copy Pane ID": "复制窗格 ID",
+  "Continue in chat": "在聊天中继续",
+  "Terminal ID copied": "已复制终端 ID",
+  "Pane ID copied": "已复制窗格 ID",
+  "Unable to copy terminal ID": "无法复制终端 ID"
 }

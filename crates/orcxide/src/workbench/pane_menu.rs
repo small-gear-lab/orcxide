@@ -12,7 +12,7 @@ use std::rc::Rc;
 use gpui_kit::*;
 
 use super::tabs::Named;
-use super::{ClearPaneTitle, CopySessionId, EqualizePanes, SetPaneTitle, Workbench};
+use super::{ClearPaneTitle, CopySessionId, EqualizePanes, Overlay, SetPaneTitle, Workbench};
 use crate::i18n::tr;
 use crate::layout::{Id, Node};
 use crate::saved::SavedTab;
@@ -34,11 +34,15 @@ impl Workbench {
                     .map(|tab| tab.layout.panes())
                     .any(|panes| panes.len() > 1 && panes.contains(&id)),
                 titled: this.panes.get(&id).is_some_and(|p| p.title.is_some()),
+                expanded: tabs.clone().any(|tab| tab.zoomed && tab.active == id),
                 conversation: Conversation {
                     session: this.conversation_of(id).is_some(),
                     agent: tabs
                         .clone()
                         .any(|tab| tab.agent.is_some() && tab.layout.panes().first() == Some(&id)),
+                    chat: tabs
+                        .clone()
+                        .any(|tab| tab.layout.panes().first() == Some(&id) && Self::can_chat(tab)),
                 },
             }
         })
@@ -60,6 +64,60 @@ impl Workbench {
             Asked::ClearTitle => self.title_pane(id, None, cx),
             Asked::CopySessionId => self.copy_conversation_id(id, cx),
             Asked::HandOff => self.hand_off_pane(id, window, cx),
+            Asked::Expand => self.expand_pane(id, window, cx),
+            Asked::CopyTerminalId => self.copy_terminal_id(id, cx),
+            Asked::CopyPaneId => self.copy_pane_id(id, cx),
+            Asked::Chat => {
+                self.make_active(id, window, cx);
+                if self.overlay != Some(Overlay::Chat) {
+                    self.toggle_chat(window, cx);
+                }
+            }
+        }
+    }
+
+    /// Make the pane `id` the one of its tab that has the keys.
+    fn make_active(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let tabs = &mut self.workspace_mut().tabs;
+        if let Some(tab) = tabs.iter_mut().find(|tab| tab.layout.panes().contains(&id)) {
+            tab.active = id;
+        }
+        self.focus_active(window, cx);
+    }
+
+    /// Show the pane `id` over its whole tab, or beside the others again.
+    fn expand_pane(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let tabs = &mut self.workspace_mut().tabs;
+        if let Some(tab) = tabs.iter_mut().find(|tab| tab.layout.panes().contains(&id)) {
+            tab.zoomed = !(tab.zoomed && tab.active == id);
+            tab.active = id;
+        }
+        self.focus_active(window, cx);
+    }
+
+    /// The handle of the terminal, which the command line takes.
+    fn copy_terminal_id(&mut self, id: Id, cx: &mut Context<Self>) {
+        // Without a daemon the command line knows no terminals.
+        let session = self.panes.get(&id).and_then(|pane| pane.session);
+        let said = session.map_or("Unable to copy terminal ID", |session| {
+            let handle = format!("term_{session}");
+            cx.write_to_clipboard(ClipboardItem::new_string(handle));
+            "Terminal ID copied"
+        });
+        self.sidebar.report(tr(said).to_owned());
+        cx.notify();
+    }
+
+    fn copy_pane_id(&mut self, id: Id, cx: &mut Context<Self>) {
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let tab = tabs
+            .clone()
+            .find(|tab| tab.layout.panes().contains(&id))
+            .map(|tab| tab.id);
+        if let Some(tab) = tab {
+            cx.write_to_clipboard(ClipboardItem::new_string(format!("{tab}:{id}")));
+            self.sidebar.report(tr("Pane ID copied").to_owned());
+            cx.notify();
         }
     }
 
