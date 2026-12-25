@@ -261,7 +261,8 @@ pub fn file_diff(
 
 /// The patches of `files`, in their order.
 ///
-/// Each has all of its file around the changes where that is not too long. There are fewer than asked for when together they are too long: the files left out are those at the end.
+/// Each has all of its file around the changes where that is not too long. Without `whitespace`, changes of the amount
+/// of white space are left out, unless a file has no other. There are fewer than asked for when together they are too long: the files left out are those at the end.
 ///
 /// # Errors
 ///
@@ -270,8 +271,9 @@ pub fn file_patches(
     directory: &Path,
     scope: Scope,
     files: &[ChangedFile],
+    whitespace: bool,
 ) -> Result<Vec<String>, Error> {
-    file_patches_with(&Local, directory, scope, files)
+    file_patches_with(&Local, directory, scope, files, whitespace)
 }
 
 /// [`file_patches`], asked of `git`.
@@ -284,6 +286,7 @@ pub fn file_patches_with(
     directory: &Path,
     scope: Scope,
     files: &[ChangedFile],
+    whitespace: bool,
 ) -> Result<Vec<String>, Error> {
     let top = top(git, directory)?;
     let base = against(git, &top, scope)?;
@@ -297,12 +300,24 @@ pub fn file_patches_with(
             new_patch(git, &top, &file.path)?
         } else {
             let path = format!(":(literal){}", file.path);
-            let around = |context| between(git, &top, &[context], &base, &[&path]);
-            let whole = around("--unified=100000")?;
+            let around = |context, space: &[&str]| {
+                between(git, &top, &[&[context], space].concat(), &base, &[&path])
+            };
+            let mut space: &[&str] = if whitespace {
+                &[]
+            } else {
+                &["--ignore-space-change"]
+            };
+            let mut whole = around("--unified=100000", space)?;
+            // A file whose only changes are of white space is shown with them, not as unchanged.
+            if !space.is_empty() && !whole.contains("\n@@ ") {
+                space = &[];
+                whole = around("--unified=100000", space)?;
+            }
             if whole.lines().count() <= LINES {
                 whole
             } else {
-                cut(&around("--unified=3")?)
+                cut(&around("--unified=3", space)?)
             }
         };
         lines += patch.lines().count();
@@ -556,6 +571,51 @@ mod tests {
     use super::*;
 
     #[test]
+    fn changes_of_white_space_are_left_out_unless_there_are_no_others() {
+        let root = std::env::temp_dir().join(format!("orcxide-space-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("directory");
+        let run = |arguments: &[&str]| {
+            let fixed = [
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ];
+            git::run(&root, &[&fixed, arguments].concat()).expect("git")
+        };
+        run(&["init", "-q", "-b", "main"]);
+        fs::write(root.join("mixed"), "a b\nc\n").expect("write");
+        fs::write(root.join("only"), "a b\n").expect("write");
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "one"]);
+        fs::write(root.join("mixed"), "a    b\nd\n").expect("write");
+        fs::write(root.join("only"), "a    b\n").expect("write");
+        let files = changed_files(&root, Scope::Uncommitted).expect("files");
+        let changed = |whitespace| {
+            let patches = file_patches(&root, Scope::Uncommitted, &files, whitespace);
+            patches
+                .expect("patches")
+                .iter()
+                .map(|patch| {
+                    let lines = patch_lines(patch);
+                    lines
+                        .iter()
+                        .filter(|line| line.kind == LineKind::Added)
+                        .count()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(changed(true), [2, 1]);
+        assert_eq!(changed(false), [1, 1]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn the_two_sides_of_a_file_are_read_as_they_are() {
         let root = std::env::temp_dir().join(format!("orcxide-versions-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -686,7 +746,7 @@ mod tests {
         // Patches hold the whole file, and a new one is written as git writes it.
         fs::write(root.join("a b"), "x\ny").expect("write");
         let files = changed_files(&root, Scope::Uncommitted).expect("files");
-        let patches = file_patches(&root, Scope::Uncommitted, &files).expect("patches");
+        let patches = file_patches(&root, Scope::Uncommitted, &files, true).expect("patches");
         assert_eq!(patches.len(), 4);
         assert_eq!(patch_lines(&patches[0]).len(), 5);
         assert!(patches[1].contains("+++ b/a b\t\n@@ -0,0 +1,2 @@\n+x\n+y\n\\ No newline"));

@@ -1,6 +1,7 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
 mod code;
+mod editing;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -2549,6 +2550,9 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     };
     quiet(cx);
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "theirs\n");
+    // The delay of the settings, a second unless told otherwise.
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
     quiet(cx);
     let written = std::fs::read_to_string(&file).expect("read");
     assert!(written.contains("own "), "{written:?}");

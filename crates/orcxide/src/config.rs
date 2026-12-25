@@ -5,10 +5,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::browser::address::SearchEngine;
+
+mod editor;
 use crate::i18n::{Language, tr, trf};
 use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use crate::ssh_target::SshTarget;
+pub use editor::{AUTOSAVE_DELAYS, EditorConfig, Ligatures, MarkdownView};
 use orcxide_core::{AGENTS, BranchPrefix, NewWorktree, Permissions, QuickCommand};
 use orcxide_terminal::{COLORS, Palette, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
@@ -17,6 +20,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub font: FontConfig,
+    pub editor: EditorConfig,
     pub terminal: TerminalConfig,
     pub cleanup: CleanupConfig,
     pub agents: AgentsConfig,

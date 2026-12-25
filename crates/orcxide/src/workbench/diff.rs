@@ -55,7 +55,7 @@ pub(super) struct Review {
     pub(super) shown: Vec<view::Shown>,
     /// How many files are too many to be shown with the others.
     left_out: usize,
-    view: Option<Entity<DiffState>>,
+    pub(super) view: Option<Entity<DiffState>>,
     /// Shown in place of the diff, for a picture.
     pictures: Option<picture::Pictures>,
     pub(super) problem: Option<SharedString>,
@@ -230,6 +230,7 @@ impl Workbench {
         self.diff.reads.set(number);
         let (directory, scope) = (self.diff.directory.clone(), self.diff.scope);
         let (chosen, all) = (self.diff.chosen.clone(), self.diff.all);
+        let whitespace = self.editing.config.diff_whitespace;
         let requested = chosen.clone();
         let listing = self.diff.log.wanted();
         let reading = cx.background_spawn({
@@ -250,7 +251,7 @@ impl Workbench {
                 } else {
                     file.map_or_else(Default::default, std::slice::from_ref)
                 };
-                let read = view::read(&directory, scope, wanted, all)?;
+                let read = view::read(&directory, scope, wanted, all, whitespace)?;
                 let listed = listing.then(|| {
                     orcxide_core::history(&directory)
                         .map_err(|error| SharedString::from(error.to_string()))

@@ -460,6 +460,7 @@ fn apply(
     look::set_interface(cx, &config.appearance);
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
+    workbench.set_editing(config.editor, window, cx);
     workbench.set_tabs(config.tabs);
     workbench.set_vim(config.vim, window, cx);
     workbench.set_side_by_side(config.side_by_side_diff, cx);

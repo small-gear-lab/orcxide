@@ -318,7 +318,7 @@ impl Workbench {
             let answer = match file {
                 None => Answer::Text(git.text(&path.join(&chosen))?),
                 Some(file) => {
-                    let patches = file_patches_with(&git, &path, scope, &[file])?;
+                    let patches = file_patches_with(&git, &path, scope, &[file], true)?;
                     Answer::Patch(patches.concat())
                 }
             };

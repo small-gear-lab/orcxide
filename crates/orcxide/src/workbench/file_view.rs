@@ -25,6 +25,7 @@ use super::add_to_chat::reference;
 use super::code::{self, GoToSymbol, NavigateBack, NavigateForward};
 use super::keybound::{CopyContext, ToggleChangesView};
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
+use crate::config::MarkdownView;
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests::{self, Asked};
@@ -39,6 +40,7 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::DiffState;
@@ -130,8 +132,9 @@ pub(super) struct FileView {
     diagram: Option<Result<Vec<PathBuf>, String>>,
     /// What the schema of a JSON file finds wrong, and the text that was looked at.
     problems: (String, Vec<String>),
-    /// The text as it was a moment ago, and the one that autosave tried last.
+    /// The text as it was a moment ago, since when, and the one that autosave tried last.
     seen: String,
+    seen_at: Option<Instant>,
     tried: String,
 }
 
@@ -316,8 +319,7 @@ impl Workbench {
         Some((file.path.clone(), at.line + 1, at.character + 1))
     }
 
-    /// The text of the editor of the file that is open, and what is marked wrong there.
-    #[cfg(test)]
+    /// The text of the editor of the file that is open.
     pub(super) fn text_in_file(&self, cx: &App) -> Option<String> {
         match &self.file()?.content {
             Content::Text { editor, .. } => Some(editor.read(cx).value().to_string()),
@@ -429,7 +431,10 @@ impl Workbench {
             }
         };
         let preview = Preview::of(&path).filter(|_| matches!(content, Content::Text { .. }));
-        let look = if preview.is_some_and(Preview::first) {
+        let source_first = self.editing.config.markdown_default_view == MarkdownView::Source;
+        let look = if preview.is_some_and(|preview| {
+            preview.first() && !(source_first && preview == Preview::Markdown)
+        }) {
             Look::Preview
         } else {
             Look::Source
@@ -466,6 +471,7 @@ impl Workbench {
             diagram: None,
             problems: (String::new(), Vec::new()),
             seen: String::new(),
+            seen_at: None,
             tried: String::new(),
         }
     }
@@ -643,13 +649,33 @@ impl Workbench {
         }
     }
 
-    /// Called every second: save what has not changed since the last call. The formatter is left to an asked for
+    /// Save once the typing stops, when autosave is on and the text of the file that is shown changed.
+    pub(super) fn autosave_soon(&mut self, cx: &mut Context<Self>) {
+        let typed = self.autosave
+            && self.text_in_file(cx).is_some_and(|text| {
+                self.file()
+                    .is_some_and(|file| file.seen != text && file.unsaved(cx))
+            });
+        if !typed {
+            return;
+        }
+        self.save_when_quiet(cx);
+        let delay = self.editing.autosave_delay();
+        self.editing.saving = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = this.update(cx, Self::save_when_quiet);
+        }));
+    }
+
+    /// Save what has not changed for as long as the settings say. The formatter is left to an asked for
     /// save, as reading its work back would move the cursor under the typing.
     pub(super) fn save_when_quiet(&mut self, cx: &mut Context<Self>) {
         if !self.autosave {
             return;
         }
         let mut quiet_ones = Vec::new();
+        let now = cx.background_executor().now();
+        let delay = self.editing.autosave_delay();
         for file in &mut self.files {
             // What was written to disk meanwhile waits for an answer, and what was removed is not made again.
             if !file.unsaved(cx) || file.outside != Outside::Same {
@@ -659,8 +685,13 @@ impl Workbench {
                 continue;
             };
             let text = editor.read(cx).value().to_string();
-            let quiet = file.seen == text;
-            file.seen.clone_from(&text);
+            if file.seen != text || file.seen_at.is_none() {
+                file.seen.clone_from(&text);
+                file.seen_at = Some(now);
+            }
+            let quiet = file
+                .seen_at
+                .is_some_and(|at| now.duration_since(at) >= delay);
             // A save that failed is not tried again for the same text.
             if quiet && file.tried != text {
                 file.tried = text;
@@ -789,9 +820,9 @@ impl Workbench {
     }
 
     /// The editor, whose menu can quote the selection into a chat.
-    fn source_editor(editor: &Entity<EditorState>) -> Editor {
+    fn source_editor(&self, editor: &Entity<EditorState>, cx: &App) -> Editor {
         let state = editor.clone();
-        Editor::new(editor)
+        self.styled_editor(Editor::new(editor), cx)
             .h(relative(1.0))
             .context_menu(move |menu, _, cx| {
                 let state = state.read(cx);
@@ -887,9 +918,14 @@ impl Workbench {
                         .flex_1()
                         .min_w_0()
                         .h_full()
-                        .child(Self::source_editor(editor)),
+                        .child(self.source_editor(editor, cx)),
                 )
-                .child(Self::minimap(editor, cx))
+                .children(
+                    self.editing
+                        .config
+                        .minimap
+                        .then(|| Self::minimap(editor, cx)),
+                )
                 .into_any_element(),
             (Content::Text { .. }, Look::Preview) if file.notebook.is_some() => {
                 self.notebook_view(file, cx)
@@ -1204,7 +1240,8 @@ impl Workbench {
                 vim::Mode::Normal => "NORMAL".to_owned(),
                 vim::Mode::Insert => "INSERT".to_owned(),
             }))
-            .children(file.said.clone());
+            .children(file.said.clone())
+            .children(self.inline_blame(file.look == Look::Source));
         let view = Self::code_actions(Self::editing_actions(div().id("file"), cx), cx);
         view.when(focused, |view| {
             view.key_context(CONTEXT).track_focus(&self.overlay_focus)

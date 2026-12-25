@@ -36,8 +36,9 @@ pub(super) fn read(
     scope: Scope,
     wanted: &[ChangedFile],
     all: bool,
+    whitespace: bool,
 ) -> Result<Read, orcxide_core::Error> {
-    let patches = file_patches(directory, scope, wanted)?;
+    let patches = file_patches(directory, scope, wanted, whitespace)?;
     let left_out = wanted.len() - patches.len();
     // A long patch is cut where it is, inside a part.
     let options = DiffParseOptions::new().truncated_hunks(true);
@@ -92,13 +93,21 @@ impl Workbench {
         self.diff.pictures = read.pictures;
         // What did not change keeps its place and what is selected in it.
         if same {
+            let lines = self.diff_context();
+            if let Some(view) = &self.diff.view {
+                view.update(cx, |view, cx| view.set_context_lines(lines, cx));
+            }
             return;
         }
         let side_by_side = self.side_by_side;
+        let lines = self.diff_context();
         let view = self.diff.view.get_or_insert_with(|| {
             cx.new(|cx| DiffState::new([], cx).with_mode(mode(side_by_side)))
         });
-        view.update(cx, |view, cx| view.set_files(read.files, cx));
+        view.update(cx, |view, cx| {
+            view.set_context_lines(lines, cx);
+            view.set_files(read.files, cx);
+        });
         self.diff.shown = read.shown;
     }
 
@@ -175,14 +184,10 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let this = cx.weak_entity();
-        let font = self.font.family.clone();
         let diff = self.diff.view.as_ref().map(|view| {
-            Diff::new(view)
+            self.styled_diff(Diff::new(view))
                 .size_full()
                 .soft_wrap(self.kept.view.diff_wrap)
-                .when_some(font, |diff, font| {
-                    diff.font_family(SharedString::from(font))
-                })
                 .on_line_click(move |position, click, window, cx| {
                     let extend = click.modifiers().shift;
                     let _ = this.update(cx, |this, cx| {
@@ -243,7 +248,27 @@ impl Workbench {
                     .child(self.mode_button(cx)),
             )
             .children(left_out)
-            .child(div().flex_1().min_h_0().children(diff).children(pictures))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .gap_2()
+                    .children(
+                        self.diff
+                            .view
+                            .as_ref()
+                            .and_then(|view| self.diff_tree(view, cx)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .children(diff)
+                            .children(pictures),
+                    ),
+            )
             .children(self.note_rows(cx))
             .children(self.note_field(cx))
     }

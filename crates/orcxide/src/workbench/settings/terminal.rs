@@ -82,6 +82,29 @@ impl Number {
         Self { get, range, suffix }
     }
 
+    pub(super) const EDITOR_SIZE: Self = Self::of(
+        |c| {
+            let own = c.editor.font_size;
+            f64::from(if own > 0.0 { own } else { c.font.size })
+        },
+        FONT_SIZES,
+        "px",
+    );
+    pub(super) const EDITOR_WEIGHT: Self = Self::of(
+        |c| {
+            let own = c.editor.font_weight;
+            f64::from(if own > 0.0 { own } else { 400.0 })
+        },
+        (100.0, 900.0),
+        "",
+    );
+    pub(super) const EDITOR_LINE_HEIGHT: Self =
+        Self::of(|c| f64::from(c.editor.line_height), (1.0, 3.0), "x");
+    pub(super) const AUTOSAVE_DELAY: Self = Self::of(
+        |c| f64::from(c.editor.autosave_delay_ms),
+        crate::config::AUTOSAVE_DELAYS,
+        "ms",
+    );
     pub(super) const DEFAULT_ZOOM: Self = Self::of(
         |c| f64::from(crate::browser::zoom::preset(c.browser.default_zoom)),
         (25.0, 500.0),

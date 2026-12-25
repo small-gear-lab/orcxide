@@ -2360,3 +2360,17 @@ than that of the repository (that of a to-do) can be read too.
 - Alt+Left and Alt+Right go back and forward between places of the editor, with Orca's history for each workspace.
   Places in diffs are not kept.
 - Orca's own navigation through imports without a language service, peek, references and signature help are not built.
+
+## Settings of the editor (#559, ported from Orca)
+
+- `[editor]` holds them, with Orca's names, defaults and words. So the minimap is now off unless switched on, and the
+  diff of one file shows the whole file unless unchanged lines are collapsed.
+- Ligatures "auto" joins letters only in the fonts of Orca's list.
+- Without "Show whitespace in diffs", Orca's Monaco ignores white space at the ends of lines. git has no option for
+  just that; `--ignore-space-change` is used, which also ignores a change of the amount of space inside a line. A file
+  with no other change is shown with them.
+- Blame of the line of the cursor is in the status bar, and beside the editor when asked for; Orca writes the latter at
+  the end of the line, which the editor component cannot.
+- An editor theme apart from that of the window is not built: the editor component takes its colors from the theme of
+  the whole window.
+

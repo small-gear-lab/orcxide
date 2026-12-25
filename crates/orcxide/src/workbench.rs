@@ -77,6 +77,7 @@ mod dialog;
 mod dictation;
 mod diff;
 mod draft;
+mod editing;
 mod emoji_field;
 mod explorer;
 mod file_tabs;
@@ -379,6 +380,7 @@ pub struct Workbench {
     /// The files that are open in tabs, in the order of the tabs, and the one that was shown last.
     files: Vec<file_view::FileView>,
     code: code::Code,
+    editing: editing::Editing,
     shown_file: Option<Id>,
     chat: Option<chat::Chat>,
     dictation: dictation::Dictation,
@@ -534,6 +536,7 @@ impl Workbench {
             drafts: DraftsConfig::default(),
             files: Vec::new(),
             code: code::Code::default(),
+            editing: editing::Editing::default(),
             shown_file: None,
             chat: None,
             dictation: dictation::Dictation::default(),

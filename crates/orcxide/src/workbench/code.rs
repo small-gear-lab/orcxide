@@ -470,7 +470,7 @@ impl Workbench {
         Document {
             help,
             seen: Cell::new(0),
-            _moved: cx.observe(editor, |this, _, cx| this.note_place(cx)),
+            _moved: cx.observe(editor, |this, _, cx| this.moved(cx)),
         }
     }
 

@@ -75,6 +75,7 @@ pub(super) enum Section {
     #[default]
     General,
     Appearance,
+    Editor,
     Terminal,
     Notifications,
     Voice,
@@ -95,9 +96,10 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 18] = [
         Self::General,
         Self::Appearance,
+        Self::Editor,
         Self::Terminal,
         Self::Notifications,
         Self::Voice,
@@ -119,6 +121,7 @@ impl Section {
         match self {
             Self::General => "General",
             Self::Appearance => "Appearance",
+            Self::Editor => "Editor",
             Self::Terminal => "Terminal",
             Self::Notifications => "Notifications",
             Self::Voice => "Voice",
@@ -156,6 +159,7 @@ impl Section {
         match self {
             Self::General => IconName::House,
             Self::Appearance => IconName::Palette,
+            Self::Editor => IconName::File,
             Self::Terminal => IconName::SquareTerminal,
             Self::Notifications => IconName::Bell,
             Self::Voice => IconName::Mic,
@@ -825,6 +829,101 @@ const SETTINGS: &[Setting] = &[
         said: "Zoom for sites you haven't zoomed.",
         control: Control::Number(terminal::Number::DEFAULT_ZOOM),
     },
+    Setting {
+        key: "editor.font_family",
+        section: Section::Editor,
+        title: "Editor font family",
+        said: "Applies to editors and diffs. Leave blank to use the terminal font.",
+        control: Control::Text(|c| c.editor.font_family.clone()),
+    },
+    Setting {
+        key: "editor.font_size",
+        section: Section::Editor,
+        title: "Font size",
+        said: "Of the text of editors.",
+        control: Control::Number(terminal::Number::EDITOR_SIZE),
+    },
+    Setting {
+        key: "editor.font_weight",
+        section: Section::Editor,
+        title: "Font weight",
+        said: "Of the text of editors.",
+        control: Control::Number(terminal::Number::EDITOR_WEIGHT),
+    },
+    Setting {
+        key: "editor.line_height",
+        section: Section::Editor,
+        title: "Line height",
+        said: "As a multiple of the font size.",
+        control: Control::Number(terminal::Number::EDITOR_LINE_HEIGHT),
+    },
+    Setting {
+        key: "editor.ligatures",
+        section: Section::Editor,
+        title: "Ligatures",
+        said: "Auto joins letters in the fonts that are known to have ligatures.",
+        control: Control::Named(&[("auto", "Auto"), ("on", "On"), ("off", "Off")], |c| {
+            c.editor.ligatures.name()
+        }),
+    },
+    Setting {
+        key: "editor.autosave_delay_ms",
+        section: Section::Editor,
+        title: "Auto save delay",
+        said: "How long to wait after your last edit before saving automatically.",
+        control: Control::Number(terminal::Number::AUTOSAVE_DELAY),
+    },
+    Setting {
+        key: "editor.minimap",
+        section: Section::Editor,
+        title: "Minimap",
+        said: "Show the minimap overview when editing a file.",
+        control: Control::Switch(|c| c.editor.minimap),
+    },
+    Setting {
+        key: "editor.inline_blame",
+        section: Section::Editor,
+        title: "Inline Git blame",
+        said: "Show who last changed the cursor line, and when, beside the editor.",
+        control: Control::Switch(|c| c.editor.inline_blame),
+    },
+    Setting {
+        key: "editor.status_bar_blame",
+        section: Section::Editor,
+        title: "Git Blame in the status bar",
+        said: "Show who last changed the cursor line in the status bar.",
+        control: Control::Switch(|c| c.editor.status_bar_blame),
+    },
+    Setting {
+        key: "editor.collapse_unchanged",
+        section: Section::Editor,
+        title: "Collapse unchanged lines",
+        said: "Show changes with surrounding lines. All changes always collapses unchanged lines.",
+        control: Control::Switch(|c| c.editor.collapse_unchanged),
+    },
+    Setting {
+        key: "editor.diff_file_tree",
+        section: Section::Editor,
+        title: "Default diff file tree",
+        said: "Show or hide the file tree when opening combined diff views.",
+        control: Control::Switch(|c| c.editor.diff_file_tree),
+    },
+    Setting {
+        key: "editor.diff_whitespace",
+        section: Section::Editor,
+        title: "Show whitespace in diffs",
+        said: "Show leading and trailing whitespace differences in diffs.",
+        control: Control::Switch(|c| c.editor.diff_whitespace),
+    },
+    Setting {
+        key: "editor.markdown_default_view",
+        section: Section::Editor,
+        title: "Default Markdown view",
+        said: "How a Markdown file is shown when it is opened.",
+        control: Control::Named(&[("preview", "Preview"), ("source", "Source")], |c| {
+            c.editor.markdown_default_view.name()
+        }),
+    },
 ];
 
 impl Setting {
@@ -1281,6 +1380,7 @@ impl Workbench {
                 crate::workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
+                self.set_editing(config.editor.clone(), window, cx);
                 self.set_tabs(config.tabs);
                 self.set_task_sources(config.tasks);
                 self.set_vim(config.vim, window, cx);

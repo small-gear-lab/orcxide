@@ -288,6 +288,7 @@ impl Workbench {
                     .items_center()
                     .gap_3()
                     .children(self.floating_status(cx))
+                    .children(self.blame_segment())
                     // Only while the machine is kept awake for a working agent.
                     .children(
                         self.awake
