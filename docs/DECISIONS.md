@@ -1989,3 +1989,16 @@ The status bar card and the Ports panel follow Orca, except:
   Linux hosts are read. A forward is an `ssh -N -L` of its own, bound to `127.0.0.1`; it is held by the window and
   ends with it. Orca saves forwards and restores them; here the lasting ones are `forward` of a repository in the
   configuration.
+
+## Resource Manager (#522)
+
+- The segment of the status bar says how many terminals run, with those of no tab in brackets, and opens the card.
+  The memory of a terminal is that of the processes of its session in the process table; that of a workspace also
+  counts what runs in its directory. Linux only.
+- A terminal has no tab when the daemon runs it, no tab of this window shows it, and no window or command receives
+  its output. So one that a command of the CLI started and left is listed, and one that another window shows is not.
+  The daemon is asked again before they are ended. A daemon from before this says neither, so it lists none.
+- Every ending asks first, also that of an idle shell, and names what runs. "Kill all sessions" leaves the window
+  with one new shell.
+- Not taken from Orca: the processor time of each terminal, history graphs, the groups of its own processes,
+  remote machines, and choosing several terminals.

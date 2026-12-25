@@ -90,6 +90,11 @@ impl Log {
         self.clients.remove(&client);
     }
 
+    /// Whether anyone receives the output.
+    pub fn watched(&self) -> bool {
+        !self.clients.is_empty()
+    }
+
     /// What is written from here on is for `size`.
     pub fn resized(&mut self, size: TerminalSize) {
         let at = self.dropped + self.bytes.len();

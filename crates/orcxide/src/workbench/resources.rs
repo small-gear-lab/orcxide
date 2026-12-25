@@ -1,0 +1,672 @@
+// The Resource Manager, its questions and their wording follow Orca (https://github.com/stablyai/orca), commit
+// f1b33602821c:
+//   src/renderer/src/components/status-bar/resources/popover/resource-usage-popover-summary.tsx
+//   src/renderer/src/components/status-bar/resources/popover/resource-usage-popover-body.tsx
+//   src/renderer/src/components/status-bar/resources/popover/resource-usage-kill-dialog.tsx
+//   src/renderer/src/components/status-bar/resources/popover/resource-usage-cleanup-panel.tsx
+//   src/renderer/src/components/status-bar/resources/popover/resource-memory-format.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The Resource Manager of the status bar: what each workspace and each terminal takes, and ending the terminals
+//! that are left over.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::{machine_memory, own_memory, terminal_memory};
+use orcxide_protocol::{SessionId, SessionInfo};
+use orcxide_terminal::{Running, running};
+
+use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line, listed};
+use super::dialog::button;
+use super::ports::action;
+use crate::backend::{Backend, Client};
+use crate::i18n::{tr, trf};
+use crate::layout::Id;
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Sort {
+    Name,
+    Cpu,
+    #[default]
+    Memory,
+}
+
+#[derive(Default)]
+pub(super) struct Resources {
+    card: bool,
+    sort: Sort,
+    /// The memory of each terminal, by its first process.
+    memory: HashMap<u32, u64>,
+    /// The terminals of the daemon that no tab and nobody else shows.
+    orphans: Vec<SessionInfo>,
+}
+
+/// A terminal of this window.
+struct Held {
+    pane: Id,
+    title: String,
+    memory: u64,
+}
+
+/// A workspace with its terminals.
+struct Group {
+    name: String,
+    memory: u64,
+    busy: u64,
+    terminals: Vec<Held>,
+}
+
+/// Memory as Orca writes it in its Resource Manager.
+fn compact(bytes: u64) -> String {
+    let mb = (bytes + 512 * 1024) / (1024 * 1024);
+    if mb < 1024 {
+        format!("{mb} MB")
+    } else {
+        let tenths = (bytes * 10 + (1 << 29)) / (1 << 30);
+        if tenths.is_multiple_of(10) {
+            format!("{} GB", tenths / 10)
+        } else {
+            format!("{}.{} GB", tenths / 10, tenths % 10)
+        }
+    }
+}
+
+/// The sessions that may be ended as left over: shown by nobody, and not those of this window. A daemon that does not
+/// say who shows a session has none.
+fn left_over(sessions: Vec<SessionInfo>, mine: &HashSet<SessionId>) -> Vec<SessionInfo> {
+    sessions
+        .into_iter()
+        .filter(|s| s.shown == Some(false) && !mine.contains(&s.session))
+        .collect()
+}
+
+/// What a session is called in a list.
+fn called(session: &SessionInfo) -> String {
+    let place = session
+        .working_directory
+        .as_ref()
+        .map(|p| p.display().to_string());
+    let name = session.title.clone().filter(|title| !title.is_empty());
+    match (name, place) {
+        (Some(name), Some(place)) => format!("{name} — {place}"),
+        (Some(one), None) | (None, Some(one)) => one,
+        (None, None) => format!("term_{}", session.session),
+    }
+}
+
+impl Workbench {
+    fn daemon(&self) -> Option<Arc<Client>> {
+        match &self.backend {
+            Backend::Daemon(client) => Some(client.clone()),
+            Backend::Local(_) => None,
+        }
+    }
+
+    fn own_sessions(&self) -> HashSet<SessionId> {
+        self.panes
+            .values()
+            .filter_map(|pane| pane.session)
+            .collect()
+    }
+
+    /// How many terminals run, and how many of them no tab shows.
+    pub(super) fn terminal_counts(&self) -> (usize, usize) {
+        let orphans = self.usage.resources.orphans.len();
+        (self.panes.len() + orphans, orphans)
+    }
+
+    /// Read what terminals there are, aside; their memory only while it is shown.
+    pub(super) fn read_terminals(&self, window: &Window, cx: &Context<Self>) {
+        let daemon = self.daemon();
+        let shown = self.usage.resources.card;
+        let mut leaders: Vec<u32> = if shown {
+            self.panes
+                .values()
+                .filter_map(|pane| pane.view.read(cx).process())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let reading = cx.background_spawn(async move {
+            let sessions = daemon.and_then(|daemon| daemon.terminals().ok());
+            let memory = if shown {
+                leaders.extend(sessions.iter().flatten().filter_map(|s| s.process));
+                terminal_memory(&leaders)
+            } else {
+                HashMap::new()
+            };
+            (sessions.unwrap_or_default(), memory)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (sessions, memory) = reading.await;
+            let _ = this.update(cx, |this, cx| {
+                let mine = this.own_sessions();
+                this.usage.resources.orphans = left_over(sessions, &mine);
+                this.usage.resources.memory = memory;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn toggle_resources(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.usage.resources.card = !self.usage.resources.card;
+        if self.usage.resources.card {
+            self.usage_focus.focus(window, cx);
+            self.read_terminals(window, cx);
+        } else {
+            self.focus_active(window, cx);
+        }
+        cx.notify();
+    }
+
+    fn close_resources(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.usage.resources.card = false;
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    /// The workspaces that have a terminal or a running program, in the order that is chosen.
+    fn resource_groups(&self, cx: &App) -> Vec<Group> {
+        let mut groups: BTreeMap<Option<PathBuf>, Group> = BTreeMap::new();
+        let empty = |path: Option<&PathBuf>| Group {
+            name: path.map_or_else(|| tr("Other").to_owned(), |p| self.workspace_name(p)),
+            memory: path.map_or(0, |p| self.usage.memory_of(p)),
+            busy: path.map_or(0, |p| self.usage.busy_of(p)),
+            terminals: Vec::new(),
+        };
+        for path in self.usage.running_paths() {
+            groups.insert(Some(path.clone()), empty(Some(path)));
+        }
+        for workspace in &self.workspaces {
+            for (index, tab) in workspace.tabs.iter().enumerate() {
+                let title = self.tab_title(tab, index, cx);
+                for pane in tab.layout.panes() {
+                    let memory = self
+                        .panes
+                        .get(&pane)
+                        .and_then(|p| p.view.read(cx).process())
+                        .and_then(|process| self.usage.resources.memory.get(&process))
+                        .copied()
+                        .unwrap_or(0);
+                    groups
+                        .entry(workspace.path.clone())
+                        .or_insert_with(|| empty(workspace.path.as_ref()))
+                        .terminals
+                        .push(Held {
+                            pane,
+                            title: title.clone(),
+                            memory,
+                        });
+                }
+            }
+        }
+        let mut groups: Vec<Group> = groups.into_values().collect();
+        for group in &mut groups {
+            // Outside a workspace there is nothing else to count than the terminals.
+            let terminals: u64 = group.terminals.iter().map(|t| t.memory).sum();
+            group.memory = group.memory.max(terminals);
+        }
+        match self.usage.resources.sort {
+            Sort::Name => groups.sort_by(|a, b| a.name.cmp(&b.name)),
+            Sort::Cpu => groups.sort_by_key(|g| std::cmp::Reverse(g.busy)),
+            Sort::Memory => groups.sort_by_key(|g| std::cmp::Reverse(g.memory)),
+        }
+        groups
+    }
+
+    /// Show the terminal of `pane`.
+    fn go_to_terminal(&mut self, pane: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let found = self.workspaces.iter().find_map(|w| {
+            let index = w
+                .tabs
+                .iter()
+                .position(|t| t.layout.panes().contains(&pane))?;
+            Some((w.path.clone(), index))
+        });
+        let Some((path, index)) = found else {
+            return;
+        };
+        self.usage.resources.card = false;
+        self.show_workspace(path, window, cx);
+        self.show_tab(index, window, cx);
+        if let Some(tab) = self.tab_mut() {
+            tab.active = pane;
+        }
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    /// End these panes and these sessions of no tab, as was agreed to. The window stays with a new shell when they
+    /// were all it had.
+    fn end_terminals(
+        &mut self,
+        panes: &[Id],
+        orphans: Vec<SessionId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let all = !panes.is_empty() && self.panes.keys().all(|pane| panes.contains(pane));
+        if all {
+            self.open_shell_tab(window, cx);
+        }
+        if !panes.is_empty() {
+            self.close_panes(panes, window, cx);
+        }
+        let Some(daemon) = self.daemon().filter(|_| !orphans.is_empty()) else {
+            return;
+        };
+        let mine = self.own_sessions();
+        // Asked again: someone may have opened one since the question was put.
+        let ending = cx.background_spawn(async move {
+            let still = left_over(daemon.terminals().unwrap_or_default(), &mine);
+            for session in still {
+                if orphans.contains(&session.session) {
+                    daemon.close(session.session);
+                }
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            ending.await;
+            let _ = this.update_in(cx, |this, window, cx| this.read_terminals(window, cx));
+        })
+        .detach();
+    }
+
+    /// Ask before terminals are ended, naming those of no tab and what runs in the others.
+    fn ask_end(
+        &mut self,
+        (title, label): (String, &'static str),
+        panes: Vec<Id>,
+        orphans: &[SessionInfo],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut lines = listed(
+            "Running programs that will be stopped: {}",
+            &self.running_in(&panes, cx),
+        );
+        let named: Vec<String> = orphans
+            .iter()
+            .map(|session| {
+                let program = session.process.map(running);
+                match program {
+                    Some(Running::Program(name)) => format!("{} ({name})", called(session)),
+                    _ => called(session),
+                }
+            })
+            .collect();
+        lines.extend(listed(
+            "Terminals with no tab that will be ended: {}",
+            &named,
+        ));
+        lines.push(Line::Warning(
+            tr("Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.")
+                .to_owned(),
+        ));
+        let orphans: Vec<SessionId> = orphans.iter().map(|s| s.session).collect();
+        self.usage.resources.card = false;
+        let end = Choice::new("end-terminals", label, true, move |this, window, cx| {
+            this.end_terminals(&panes, orphans.clone(), window, cx);
+        });
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![end], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn ask_end_pane(&mut self, pane: Id, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let title = trf("Kill {}?", &[name]);
+        self.ask_end((title, "Kill session"), vec![pane], &[], window, cx);
+    }
+
+    fn ask_end_orphans(
+        &mut self,
+        only: Option<SessionId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let orphans: Vec<SessionInfo> = self
+            .usage
+            .resources
+            .orphans
+            .iter()
+            .filter(|s| only.is_none_or(|one| one == s.session))
+            .cloned()
+            .collect();
+        let title = tr("End the terminals with no tab?").to_owned();
+        self.ask_end((title, "End all"), Vec::new(), &orphans, window, cx);
+    }
+
+    fn ask_end_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let panes: Vec<Id> = self
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .flat_map(|tab| tab.layout.panes())
+            .collect();
+        let orphans = self.usage.resources.orphans.clone();
+        let title = tr("Kill all sessions?").to_owned();
+        self.ask_end((title, "Kill all sessions"), panes, &orphans, window, cx);
+    }
+
+    /// A row for each workspace, and under it its terminals.
+    fn workspace_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let muted = cx.theme().muted_foreground;
+        let figures = |busy: Option<u64>, memory: u64, last: AnyElement| {
+            div()
+                .flex()
+                .gap_2()
+                .text_color(muted)
+                .child(
+                    div()
+                        .w_10()
+                        .text_right()
+                        .children(busy.map(|busy| format!("{busy}%"))),
+                )
+                .child(div().w_16().text_right().child(compact(memory)))
+                .child(div().w_5().child(last))
+        };
+        let mut rows = Vec::new();
+        let mut at = 0;
+        for group in self.resource_groups(cx) {
+            rows.push(
+                div()
+                    .flex()
+                    .justify_between()
+                    .px_2()
+                    .pt_2()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(div().flex_1().truncate().child(group.name))
+                    .child(figures(
+                        Some(group.busy),
+                        group.memory,
+                        Empty.into_any_element(),
+                    ))
+                    .into_any_element(),
+            );
+            for terminal in group.terminals {
+                let (pane, name) = (terminal.pane, terminal.title.clone());
+                let end = action(
+                    ("terminal-end", at),
+                    IconName::Close,
+                    trf("End {}", &[&terminal.title]),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.ask_end_pane(pane, &name, window, cx);
+                }));
+                rows.push(
+                    div()
+                        .id(("terminal-row", at))
+                        .debug_selector(move || format!("terminal-row-{at}"))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .pl_4()
+                        .pr_2()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .hover(|row| row.bg(cx.theme().sidebar_accent))
+                        .child(div().flex_1().truncate().child(terminal.title))
+                        .child(figures(None, terminal.memory, end.into_any_element()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.go_to_terminal(pane, window, cx);
+                        }))
+                        .into_any_element(),
+                );
+                at += 1;
+            }
+        }
+        rows
+    }
+
+    /// The terminals of no tab, each of which can be ended, and all of them together.
+    fn orphan_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let orphans = &self.usage.resources.orphans;
+        if orphans.is_empty() {
+            return Vec::new();
+        }
+        let all = button("orphans-end", tr("End all"), false, cx)
+            .debug_selector(|| "orphans-end".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.ask_end_orphans(None, window, cx)));
+        let mut rows = vec![
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px_2()
+                .pt_2()
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(trf("{} orphan terminals", &[&orphans.len().to_string()]))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::NORMAL)
+                                .text_color(cx.theme().muted_foreground)
+                                .child(tr("Running with no open tab")),
+                        ),
+                )
+                .child(all)
+                .into_any_element(),
+        ];
+        for (at, session) in orphans.iter().enumerate() {
+            let memory = session
+                .process
+                .and_then(|p| self.usage.resources.memory.get(&p))
+                .copied()
+                .unwrap_or(0);
+            let id = session.session;
+            let end = action(
+                ("orphan-end", at),
+                IconName::Close,
+                trf("End {}", &[&called(session)]),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.ask_end_orphans(Some(id), window, cx);
+            }));
+            rows.push(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .pl_4()
+                    .pr_2()
+                    .child(div().flex_1().truncate().child(called(session)))
+                    .child(compact(memory))
+                    .child(end)
+                    .into_any_element(),
+            );
+        }
+        rows
+    }
+
+    fn resource_header(&self, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let tracked: u64 = self
+            .resource_groups(cx)
+            .iter()
+            .map(|g| g.memory)
+            .sum::<u64>()
+            + own_memory();
+        let column = |id: &'static str, name: &'static str, sort: Sort| {
+            let chosen = self.usage.resources.sort == sort;
+            div()
+                .id(id)
+                .debug_selector(move || id.to_owned())
+                .flex()
+                .justify_end()
+                .items_center()
+                .cursor_pointer()
+                .child(tr(name))
+                .when(chosen, |column| {
+                    column.child(Icon::new(IconName::ArrowDown).size_3())
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.usage.resources.sort = sort;
+                    cx.notify();
+                }))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .px_2()
+            .child(
+                div()
+                    .py_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("Resource Manager")),
+            )
+            .child(div().text_color(muted).child(trf(
+                "{} tracked out of {} physical RAM",
+                &[&compact(tracked), &compact(machine_memory())],
+            )))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .pt_2()
+                    .text_color(muted)
+                    .child(
+                        column("sort-name", "Name", Sort::Name)
+                            .justify_start()
+                            .flex_1(),
+                    )
+                    .child(column("sort-cpu", "CPU", Sort::Cpu).w_10())
+                    .child(column("sort-memory", "Memory", Sort::Memory).w_16())
+                    .child(div().w_5()),
+            )
+    }
+
+    /// The Resource Manager, while it is shown.
+    pub(super) fn resources_card(&self, cx: &Context<Self>) -> Option<Deferred> {
+        if !self.usage.resources.card {
+            return None;
+        }
+        let rows = self.workspace_rows(cx);
+        let idle = rows.is_empty().then(|| {
+            div()
+                .px_2()
+                .py_3()
+                .child(tr("No workspaces or agents running"))
+        });
+        let card = div()
+            .id("resources-card")
+            .debug_selector(|| "resources-card".to_owned())
+            .track_focus(&self.usage_focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.close_resources(window, cx);
+                }
+            }))
+            .occlude()
+            .absolute()
+            .right_2()
+            .bottom_7()
+            .w(px(420.))
+            .max_h(relative(0.8))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .p_1()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground)
+            .text_xs()
+            .shadow_lg()
+            .child(self.resource_header(cx))
+            .children(rows)
+            .children(idle)
+            .children(self.orphan_rows(cx))
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .p_2()
+                    .child(
+                        button("resources-clean-up", tr("Clean up"), false, cx)
+                            .debug_selector(|| "resources-clean-up".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.usage.resources.card = false;
+                                this.toggle_cleanup(window, cx);
+                            })),
+                    )
+                    .child(
+                        button("resources-end-all", tr("Kill all sessions…"), false, cx)
+                            .debug_selector(|| "resources-end-all".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask_end_all(window, cx);
+                            })),
+                    ),
+            );
+        // A press beside the card closes it.
+        let around = div()
+            .id("resources-around")
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| this.close_resources(window, cx)),
+            );
+        Some(deferred(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(around)
+                .child(card),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HashSet, SessionInfo, compact, left_over};
+
+    #[test]
+    fn memory_is_said_as_orca_says_it() {
+        assert_eq!(compact(0), "0 MB");
+        assert_eq!(compact(300 << 20), "300 MB");
+        assert_eq!(compact(2 << 30), "2 GB");
+        assert_eq!(compact(1536 << 20), "1.5 GB");
+    }
+
+    #[test]
+    fn only_what_nobody_shows_is_left_over() {
+        let session = |session, shown| SessionInfo {
+            session,
+            size: orcxide_protocol::TerminalSize {
+                columns: 80,
+                rows: 24,
+                cell_width: 8,
+                cell_height: 16,
+            },
+            working_directory: None,
+            title: None,
+            process: None,
+            shown,
+        };
+        let all = vec![
+            session(1, Some(false)),
+            session(2, Some(true)),
+            session(3, None),
+            session(4, Some(false)),
+        ];
+        let found = left_over(all, &HashSet::from([4]));
+        assert_eq!(found.iter().map(|s| s.session).collect::<Vec<_>>(), [1]);
+    }
+}

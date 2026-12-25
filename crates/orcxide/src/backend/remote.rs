@@ -241,6 +241,11 @@ impl Client {
         Ok(terminals.into_iter().map(|t| t.session).collect())
     }
 
+    /// Hang a session up, without having attached to it.
+    pub fn close(&self, session: SessionId) {
+        self.send(&ClientMessage::Close { session });
+    }
+
     /// The sessions that run, with where each is and what it is called.
     pub fn terminals(&self) -> io::Result<Vec<SessionInfo>> {
         self.ask(ANSWER, Pending::Sessions, |request| ClientMessage::List {

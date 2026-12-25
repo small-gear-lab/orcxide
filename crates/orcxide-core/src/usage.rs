@@ -159,6 +159,44 @@ fn ticks_of(process: &Path) -> u64 {
         .sum()
 }
 
+/// The session of a process, as in `/proc/<pid>/stat`: that of the shell of a terminal holds what runs in it.
+fn session_of(process: &Path) -> Option<u32> {
+    let stat = fs::read_to_string(process.join("stat")).ok()?;
+    let (_, rest) = stat.rsplit_once(')')?;
+    rest.split_whitespace().nth(3)?.parse().ok()
+}
+
+/// The resident memory of each terminal, by its first process: that of every process of its session.
+#[must_use]
+pub fn terminal_memory(leaders: &[u32]) -> HashMap<u32, u64> {
+    let wanted: HashSet<u32> = leaders.iter().copied().collect();
+    let mut found = HashMap::new();
+    for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let process = entry.path();
+        if let Some(leader) = session_of(&process).filter(|leader| wanted.contains(leader)) {
+            *found.entry(leader).or_default() += memory_of(&process);
+        }
+    }
+    found
+}
+
+/// The memory of the machine, in bytes; 0 when it cannot be told.
+#[must_use]
+pub fn machine_memory() -> u64 {
+    fs::read_to_string("/proc/meminfo")
+        .unwrap_or_default()
+        .lines()
+        .find_map(|line| line.strip_prefix("MemTotal:"))
+        .and_then(|rest| rest.split_whitespace().next()?.parse::<u64>().ok())
+        .map_or(0, |kilobytes| kilobytes * 1024)
+}
+
+/// The resident memory of this process.
+#[must_use]
+pub fn own_memory() -> u64 {
+    memory_of(Path::new("/proc/self"))
+}
+
 /// What runs in the workspaces, and the ports that are listened on outside of them.
 #[derive(Debug, Clone, Default)]
 pub struct Seen {

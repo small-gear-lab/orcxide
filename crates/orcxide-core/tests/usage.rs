@@ -99,3 +99,27 @@ fn only_a_process_of_the_workspace_that_listens_there_is_stopped() {
     }
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn the_memory_of_a_terminal_is_that_of_its_session() {
+    // A shell that leads a session of its own, with a program under it.
+    let mut shell = Command::new("setsid")
+        .args(["sh", "-c", "sleep 30 & echo ready; wait"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("setsid");
+    let mut line = String::new();
+    std::io::BufRead::read_line(
+        &mut std::io::BufReader::new(shell.stdout.take().expect("output")),
+        &mut line,
+    )
+    .expect("ready");
+    let of_session = orcxide_core::terminal_memory(&[shell.id()]);
+    let _ = Command::new("pkill")
+        .args(["-s", &shell.id().to_string()])
+        .status();
+    let _ = shell.wait();
+    assert!(of_session[&shell.id()] > 0);
+    assert!(orcxide_core::machine_memory() > of_session[&shell.id()]);
+    assert!(orcxide_core::own_memory() > 0);
+}

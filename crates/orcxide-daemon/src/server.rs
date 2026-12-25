@@ -164,6 +164,8 @@ impl State {
                         size: terminal_size(entry.session.size()),
                         working_directory: entry.session.working_directory(),
                         title: entry.title.clone(),
+                        process: entry.session.process(),
+                        shown: Some(locked(&entry.log).watched()),
                     })
                     .collect();
                 answer(outbox, &ServerMessage::Sessions { request, sessions });

@@ -25,6 +25,7 @@ pub(super) struct Usage {
     sized: Option<Instant>,
     external: Vec<Listener>,
     pub(super) ports: super::ports::Ports,
+    pub(super) resources: super::resources::Resources,
 }
 
 impl Usage {
@@ -34,6 +35,20 @@ impl Usage {
             .values()
             .map(|running| running.ports.len())
             .sum()
+    }
+
+    /// The workspaces in which a program runs.
+    pub(super) fn running_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        self.running.keys()
+    }
+
+    pub(super) fn memory_of(&self, path: &PathBuf) -> u64 {
+        self.running.get(path).map_or(0, |running| running.memory)
+    }
+
+    /// Percent of one processor.
+    pub(super) fn busy_of(&self, path: &PathBuf) -> u64 {
+        self.busy.get(path).copied().unwrap_or(0)
     }
 
     /// The workspaces that listen on a port, with those ports.
@@ -177,6 +192,7 @@ impl Workbench {
             this.usage.external = found.external;
             this.usage.take(found.running);
             this.check_forwards();
+            this.read_terminals(window, cx);
             if this.side == Some(super::side::Side::Ports) {
                 this.detect_ports(true, window, cx);
             }

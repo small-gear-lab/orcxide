@@ -8203,3 +8203,93 @@ fn a_port_of_an_ssh_host_is_forwarded_and_the_forward_removed_once_agreed(cx: &m
     assert_eq!(cx.debug_bounds("forward-remove-0"), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_terminal_is_ended_from_the_resource_manager_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    press("status-resources", cx);
+    press("terminal-end-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("Kill Terminal 1?"), "{said}");
+    assert!(said.contains("Any unsaved work in them is lost."), "{said}");
+    cx.simulate_keystrokes("enter");
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+
+    // All of them: the window stays with a new shell.
+    let before = cx.read_entity(&view, |this, _| {
+        this.panes.keys().copied().collect::<Vec<_>>()
+    });
+    press("status-resources", cx);
+    press("resources-end-all", cx);
+    press("end-terminals", cx);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    cx.read_entity(&view, |this, _| {
+        assert!(before.iter().all(|pane| !this.panes.contains_key(pane)));
+    });
+}
+
+#[gpui_kit::test]
+fn a_terminal_with_no_tab_is_ended_and_one_another_shows_is_not(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-orphan-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let directory = RuntimeDirectory::new(root.clone());
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, cx);
+
+    // One that a command started and left, and one that it still shows.
+    let spawn = |client: &Client| {
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some("/".into()),
+        };
+        let size = orcxide_terminal::Size {
+            columns: 80,
+            rows: 24,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        client.spawn(options, None, size).expect("spawn")
+    };
+    let leaving = Client::connect(&directory).expect("connect");
+    let (_, left) = spawn(&leaving);
+    drop(leaving);
+    let keeping = Client::connect(&directory).expect("connect");
+    let (_shown, kept) = spawn(&keeping);
+
+    until(cx, "seen", |cx| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.read_terminals(window, cx)));
+        cx.run_until_parked();
+        cx.read_entity(&view, |this, _| this.terminal_counts().1 == 1)
+    });
+    press("status-resources", cx);
+    press("orphans-end", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.contains("Terminals with no tab that will be ended: "),
+        "{said}"
+    );
+    press("end-terminals", cx);
+    until(cx, "ended", |_| {
+        !keeping.sessions().expect("sessions").contains(&left)
+    });
+    assert!(keeping.sessions().expect("sessions").contains(&kept));
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_resource_manager_goes_to_a_terminal_and_to_the_clean_up(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    press("status-resources", cx);
+    press("sort-name", cx);
+    press("terminal-row-0", cx);
+    assert_eq!(shape(&view, cx), (vec![1, 1], 0));
+    press("status-resources", cx);
+    press("resources-clean-up", cx);
+    cx.read_entity(&view, |this, _| assert!(this.cleanup.is_some()));
+}

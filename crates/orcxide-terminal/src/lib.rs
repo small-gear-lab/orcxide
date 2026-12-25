@@ -27,7 +27,7 @@ pub use links::{ScreenLink, Target};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
 pub use palette::{COLORS, Palette, Rgb, Scheme};
 pub use restore::Restoring;
-pub use running::Running;
+pub use running::{Running, running};
 pub use scrollback::{SCROLLBACK_BYTES, SCROLLBACK_ROWS};
 pub use search::{BadPattern, Found, MOST, Query, Towards};
 pub use selection::{Position, SelectionKind};

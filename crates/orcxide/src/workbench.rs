@@ -107,6 +107,7 @@ mod quick;
 mod rates;
 mod removal;
 mod reopen;
+mod resources;
 mod restore;
 mod review;
 mod search;

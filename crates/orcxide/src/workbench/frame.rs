@@ -240,8 +240,10 @@ impl Workbench {
     pub(super) fn foot(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let card = self.usage_card(cx).map(IntoElement::into_any_element);
         let ports = self.ports_card(cx).map(IntoElement::into_any_element);
+        let resources = self.resources_card(cx).map(IntoElement::into_any_element);
         std::iter::once(self.status_bar(cx).into_any_element())
             .chain(card)
+            .chain(resources)
             .chain(ports)
             .collect()
     }
@@ -291,6 +293,7 @@ impl Workbench {
                             .is_some()
                             .then(|| Icon::new(IconName::Coffee).size_3()),
                     )
+                    .child(self.terminals_segment(cx))
                     .child(
                         div()
                             .id("status-activity")
@@ -322,6 +325,29 @@ impl Workbench {
                             })),
                     ),
             )
+    }
+
+    /// How many terminals run, which opens the Resource Manager.
+    fn terminals_segment(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let (terminals, orphans) = self.terminal_counts();
+        div()
+            .id("status-resources")
+            .debug_selector(|| "status-resources".to_owned())
+            .flex()
+            .items_center()
+            .gap_1()
+            .cursor_pointer()
+            .child(Icon::new(IconName::Cpu).size_3())
+            .child(terminals.to_string())
+            .children((orphans > 0).then(|| {
+                div()
+                    .text_color(cx.theme().warning)
+                    .child(format!("({orphans})"))
+            }))
+            .tooltip(|window, cx| {
+                Tooltip::new(crate::i18n::tr("Resource Manager")).build(window, cx)
+            })
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_resources(window, cx)))
     }
 
     /// The line over a pane: what runs in it, and buttons to split it and close it.

@@ -34,6 +34,12 @@ pub struct SessionInfo {
     /// What the program calls the terminal.
     #[serde(default)]
     pub title: Option<String>,
+    /// Its first process; a daemon from before this does not say.
+    #[serde(default)]
+    pub process: Option<u32>,
+    /// Whether a window or a command receives its output; unknown to a daemon from before this.
+    #[serde(default)]
+    pub shown: Option<bool>,
 }
 
 /// A conversation of an agent that was running in a terminal.
