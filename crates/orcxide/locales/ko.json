@@ -3038,5 +3038,10 @@
   "Auto at {}": "{}에 자동 계속",
   "Don't auto-continue": "자동으로 계속하지 않기",
   "Continue automatically": "자동으로 계속",
-  "Switch account": "계정 전환"
+  "Switch account": "계정 전환",
+  "completed": "완료",
+  "1 tool call": "도구 호출 1회",
+  "{} tool calls": "도구 호출 {}회",
+  "1 agent working": "에이전트 1개 작업 중",
+  "{} agents working": "에이전트 {}개 작업 중"
 }

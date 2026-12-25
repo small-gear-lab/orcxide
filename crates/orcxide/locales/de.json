@@ -3038,5 +3038,10 @@
   "Auto at {}": "Automatisch um {}",
   "Don't auto-continue": "Nicht automatisch fortfahren",
   "Continue automatically": "Automatisch fortfahren",
-  "Switch account": "Konto wechseln"
+  "Switch account": "Konto wechseln",
+  "completed": "abgeschlossen",
+  "1 tool call": "1 Werkzeugaufruf",
+  "{} tool calls": "{} Werkzeugaufrufe",
+  "1 agent working": "1 Agent arbeitet",
+  "{} agents working": "{} Agenten arbeiten"
 }

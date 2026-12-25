@@ -3038,5 +3038,10 @@
   "Auto at {}": "{} saatinde otomatik",
   "Don't auto-continue": "Otomatik devam etme",
   "Continue automatically": "Otomatik devam et",
-  "Switch account": "Hesap değiştir"
+  "Switch account": "Hesap değiştir",
+  "completed": "tamamlandı",
+  "1 tool call": "1 araç çağrısı",
+  "{} tool calls": "{} araç çağrısı",
+  "1 agent working": "1 ajan çalışıyor",
+  "{} agents working": "{} ajan çalışıyor"
 }

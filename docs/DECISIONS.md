@@ -2687,3 +2687,14 @@ Not as in Orca yet:
   to go on (Orca's words to the agent), to switch the account and to hand off. As in Orca, a chat goes on by itself at
   the reset unless that is refused; it does so only while the window lives, not when the agent reported since, and never
   into a permission prompt or the shell of an agent that ended.
+
+  into a permission prompt. A limit whose reset had passed when it was first read sends nothing.
+- A limit of a pane is noticed while its chat is read; a chat that was never opened does not go on by itself.
+
+## Sub-agents in the chat (ported from Orca)
+
+- A call that started a sub-agent is a row of its own with the agent's description, kind, state and number of tool
+  calls; it opens to what the sub-agent was told, did and answered, read from the transcripts Claude Code writes beside
+  the conversation (`subagents/agent-*.jsonl` and their `.meta.json`, matched by the call). The last 100 are kept.
+- The number of sub-agents at work stands above the field. Orca's dock of them, its sheet and stopping one are its own
+  transport's; sub-agents of Codex, which are rollouts of their own, are not shown yet.

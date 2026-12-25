@@ -3038,5 +3038,10 @@
   "Auto at {}": "Авто в {}",
   "Don't auto-continue": "Не продолжать автоматически",
   "Continue automatically": "Продолжить автоматически",
-  "Switch account": "Сменить аккаунт"
+  "Switch account": "Сменить аккаунт",
+  "completed": "завершён",
+  "1 tool call": "1 вызов инструмента",
+  "{} tool calls": "Вызовов инструментов: {}",
+  "1 agent working": "1 агент работает",
+  "{} agents working": "Работает агентов: {}"
 }

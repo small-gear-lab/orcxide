@@ -106,6 +106,8 @@ pub struct Call {
     pub failed: bool,
     /// The task list as this call left it, when it changed the list.
     pub plan: Option<Box<super::Plan>>,
+    /// The sub-agent this call started.
+    pub subagent: Option<Box<super::Subagent>>,
 }
 
 impl Call {
@@ -139,6 +141,7 @@ impl Call {
             output: None,
             failed: false,
             plan: None,
+            subagent: None,
         }
     }
 

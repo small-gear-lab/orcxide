@@ -3038,5 +3038,10 @@
   "Auto at {}": "Automático a las {}",
   "Don't auto-continue": "No continuar automáticamente",
   "Continue automatically": "Continuar automáticamente",
-  "Switch account": "Cambiar de cuenta"
+  "Switch account": "Cambiar de cuenta",
+  "completed": "completado",
+  "1 tool call": "1 llamada a herramienta",
+  "{} tool calls": "{} llamadas a herramientas",
+  "1 agent working": "1 agente trabajando",
+  "{} agents working": "{} agentes trabajando"
 }

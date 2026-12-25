@@ -1,0 +1,136 @@
+// The sub-agents of a chat follow Orca (https://github.com/stablyai/orca), commit f1b336028:
+//   src/shared/native-chat/transcript/subagents/native-chat-subagent-items.ts
+//   src/shared/native-chat/transcript/subagents/native-chat-subagent-summary.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! What the sub-agents of a conversation do, read from the transcripts Claude Code keeps beside it.
+
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use super::{Message, Reading, document, entries, reading_of_side};
+
+/// How many of the last messages of a sub-agent are kept.
+const STEPS: usize = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubagentState {
+    Working,
+    Completed,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subagent {
+    /// What kind of agent it is, as Claude Code names it.
+    pub kind: String,
+    pub description: String,
+    pub state: SubagentState,
+    /// What it was told, did and answered.
+    pub steps: Vec<Message>,
+}
+
+impl Subagent {
+    /// How many tools it called.
+    #[must_use]
+    pub fn calls(&self) -> usize {
+        self.steps.iter().filter(|step| step.tool).count()
+    }
+}
+
+/// The directory of the transcripts of the sub-agents of the conversation in `file`.
+fn beside(file: &Path) -> PathBuf {
+    file.with_extension("").join("subagents")
+}
+
+/// When the conversation or one of its sub-agents was written last.
+#[must_use]
+pub fn chat_modified(file: &Path) -> Option<SystemTime> {
+    let of = |file: &Path| file.metadata().and_then(|m| m.modified()).ok();
+    let main = of(file)?;
+    let side = entries(&beside(file)).iter().filter_map(|f| of(f)).max();
+    Some(side.map_or(main, |side| side.max(main)))
+}
+
+impl Reading {
+    /// Give each call that started a sub-agent what that one does.
+    pub(super) fn add_subagents(&mut self, file: &Path) {
+        for meta in entries(&beside(file)) {
+            let Some(name) = meta.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let Some(agent) = name.strip_suffix(".meta.json") else {
+                continue;
+            };
+            let Some(about) = document(&meta) else {
+                continue;
+            };
+            let text = |key| about.get(key).and_then(serde_json::Value::as_str);
+            let Some(used) = text("toolUseId") else {
+                continue;
+            };
+            let running = self.kept.background.iter().any(|b| b.started_by(used));
+            let Some(call) = self
+                .messages
+                .iter_mut()
+                .filter_map(|m| m.call.as_mut())
+                .find(|call| call.id == used)
+            else {
+                continue;
+            };
+            let state = if call.failed {
+                SubagentState::Failed
+            } else if call.output.is_none() || running {
+                SubagentState::Working
+            } else {
+                SubagentState::Completed
+            };
+            let transcript = meta.with_file_name(format!("{agent}.jsonl"));
+            let mut steps = reading_of_side(&transcript, STEPS)
+                .unwrap_or_default()
+                .messages;
+            steps.drain(..steps.len().saturating_sub(STEPS));
+            call.subagent = Some(Box::new(Subagent {
+                kind: text("agentType").unwrap_or_default().to_owned(),
+                description: text("description").unwrap_or_default().to_owned(),
+                state,
+                steps,
+            }));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::chat_window;
+    use super::super::testing::Place;
+    use super::SubagentState;
+
+    #[test]
+    fn a_call_of_an_agent_holds_what_its_sub_agent_did() {
+        let place = Place::new("subagents");
+        place.write(
+            "s.jsonl",
+            "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"Agent\",\"input\":{\"description\":\"Survey\"}}]}}\n",
+        );
+        place.write(
+            "s/subagents/agent-a.meta.json",
+            r#"{"toolUseId":"t1","agentType":"Explore","description":"Survey"}"#,
+        );
+        place.write(
+            "s/subagents/agent-a.jsonl",
+            concat!(
+                r#"{"type":"user","isSidechain":true,"message":{"content":"Look around"}}"#,
+                "\n",
+                r#"{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"ls"}}]}}"#,
+                "\n",
+            ),
+        );
+        let shown = chat_window("claude", &place.path("s.jsonl"), 10);
+        let call = shown.messages[0].call.as_ref().expect("call");
+        let agent = call.subagent.as_ref().expect("sub-agent");
+        assert_eq!((agent.kind.as_str(), agent.calls()), ("Explore", 1));
+        assert_eq!(agent.state, SubagentState::Working);
+        assert_eq!(agent.steps[0].text, "Look around");
+    }
+}

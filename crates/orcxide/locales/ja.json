@@ -3037,5 +3037,10 @@
   "Auto at {}": "{} に自動で続行",
   "Don't auto-continue": "自動で続行しない",
   "Continue automatically": "自動で続行する",
-  "Switch account": "アカウントを切り替える"
+  "Switch account": "アカウントを切り替える",
+  "completed": "完了",
+  "1 tool call": "ツール呼び出し 1 回",
+  "{} tool calls": "ツール呼び出し {} 回",
+  "1 agent working": "エージェント 1 件が実行中",
+  "{} agents working": "エージェント {} 件が実行中"
 }

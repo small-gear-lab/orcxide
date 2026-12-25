@@ -162,9 +162,10 @@ pub use secrets::{
 };
 pub use sessions::{
     Aside, Background, Call as ToolCall, Change as EditKind, ChatWithin, Context, FileEdit,
-    LimitCut, Line as EditLine, Message, Picture, Plan, Roots, Session, Shown, Task, TaskStatus,
-    UsageLimit, add_resume_arguments, chat_window, chats_within, conversation, delete_chat,
-    limit_cut, resume_arguments, session_cache, session_file_of, sessions, sessions_where,
+    LimitCut, Line as EditLine, Message, Picture, Plan, Roots, Session, Shown, Subagent,
+    SubagentState, Task, TaskStatus, UsageLimit, add_resume_arguments, chat_modified, chat_window,
+    chats_within, conversation, delete_chat, limit_cut, resume_arguments, session_cache,
+    session_file_of, sessions, sessions_where,
 };
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,

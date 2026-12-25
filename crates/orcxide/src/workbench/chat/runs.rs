@@ -150,7 +150,11 @@ fn lists(message: &Message) -> bool {
 
 /// The end of the run of calls that begins at `start`, when it folds: two calls or more.
 pub(super) fn run_from(messages: &[Message], start: usize) -> Option<usize> {
-    let calls = |message: &Message| message.tool && message.call.is_some() && !lists(message);
+    // A sub-agent is shown in its place, not folded away.
+    let calls = |message: &Message| {
+        let alone = lists(message) || message.call.as_ref().is_some_and(|c| c.subagent.is_some());
+        message.tool && message.call.is_some() && !alone
+    };
     let end = start + messages[start..].iter().take_while(|m| calls(m)).count();
     (end - start >= 2).then_some(end)
 }

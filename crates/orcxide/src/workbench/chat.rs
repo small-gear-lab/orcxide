@@ -12,6 +12,7 @@ pub(super) mod meters;
 pub(super) mod queue;
 mod rows;
 mod runs;
+mod subagents;
 mod tasks;
 mod tools;
 
@@ -28,7 +29,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Message, Question, Roots, chat_window, codex_questions_in, session_file_of};
+use orcxide_core::{
+    Message, Question, Roots, chat_modified, chat_window, codex_questions_in, session_file_of,
+};
 
 use super::composer::Composer;
 use super::question::Asked;
@@ -209,7 +212,7 @@ impl Workbench {
                 Some((file, _)) => file.clone(),
                 None => session_file_of(&roots, &agent, id.trim())?,
             };
-            let modified = file.metadata().and_then(|m| m.modified()).ok()?;
+            let modified = chat_modified(&file)?;
             if last.is_some_and(|(_, read)| read == modified) {
                 return None;
             }
@@ -370,6 +373,7 @@ impl Workbench {
                             .then(|| self.limit_line(chat.pane, cx))
                             .flatten(),
                     )
+                    .children(Self::agents_at_work(chat))
                     .children(Self::docked(chat, cx))
                     .children(self.queue_view(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),

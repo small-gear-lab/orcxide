@@ -36,7 +36,7 @@ fn words(name: &str) -> Option<[&'static str; 3]> {
 }
 
 /// The line of a call: what was done, and to what.
-fn title(message: &Message) -> String {
+pub(super) fn title(message: &Message) -> String {
     let Some(call) = &message.call else {
         return message.text.clone();
     };
@@ -111,7 +111,7 @@ pub(super) fn change_card(file: &FileEdit, cx: &App) -> Div {
 }
 
 /// What the row opens to.
-fn detail(key: &str, call: &ToolCall, cx: &App) -> Div {
+pub(super) fn detail(key: &str, call: &ToolCall, cx: &App) -> Div {
     let theme = cx.theme();
     let text = |id: &'static str, text: &str, failed: bool| {
         div()
@@ -150,6 +150,11 @@ impl Workbench {
         message: &Message,
         cx: &Context<Self>,
     ) -> AnyElement {
+        if let Some(call) = message.call.as_deref()
+            && let Some(agent) = &call.subagent
+        {
+            return Self::subagent_row(chat, index, &call.id, agent, cx);
+        }
         let call = message.call.as_deref().filter(|call| has_detail(call));
         let key = call
             .map(|call| call.id.clone())

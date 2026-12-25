@@ -456,3 +456,39 @@ fn a_usage_limit_is_a_card_and_the_context_a_ring(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(20));
     }
 }
+
+#[gpui_kit::test]
+fn a_sub_agent_opens_to_what_it_does(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"description":"Survey"}}]}}"#,
+        "\n",
+    );
+    // The sub-agent writes beside the conversation, which itself does not change.
+    let script = concat!(
+        "d=\"$(dirname \"$ORCXIDE_STATUS\")/../claude/projects/p/s-9/subagents\"\n",
+        "mkdir -p \"$d\"\n",
+        "printf '%s' '{\"toolUseId\":\"t1\",\"agentType\":\"Explore\",\"description\":\"Survey\"}' > \"$d/agent-a.meta.json\"\n",
+        "printf '%s' '{\"type\":\"user\",\"isSidechain\":true,\"message\":{\"content\":\"Look around\"}}' > \"$d/agent-a.jsonl\"\n",
+        "exec cat",
+    );
+    let (_place, view, cx) = chat("chat-agents", said, script, cx);
+    let started = Instant::now();
+    let found = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let chat = workbench.chat.as_ref().expect("chat");
+            let call = chat.messages.first().and_then(|m| m.call.as_ref());
+            call.is_some_and(|c| c.subagent.is_some())
+        })
+    };
+    while !found(cx) {
+        assert!(started.elapsed() < Duration::from_secs(10), "no sub-agent");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("agents-working").is_some());
+    assert!(cx.debug_bounds("subagent-steps").is_none());
+    click_selector("subagent-0", cx);
+    assert!(cx.debug_bounds("subagent-steps").is_some());
+}

@@ -3038,5 +3038,10 @@
   "Auto at {}": "{} 自動繼續",
   "Don't auto-continue": "不要自動繼續",
   "Continue automatically": "自動繼續",
-  "Switch account": "切換帳戶"
+  "Switch account": "切換帳戶",
+  "completed": "已完成",
+  "1 tool call": "1 次工具呼叫",
+  "{} tool calls": "{} 次工具呼叫",
+  "1 agent working": "1 個代理執行中",
+  "{} agents working": "{} 個代理執行中"
 }

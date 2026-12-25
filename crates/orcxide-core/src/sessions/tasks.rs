@@ -43,6 +43,13 @@ impl Plan {
     }
 }
 
+impl Background {
+    /// Whether this call started it.
+    pub(super) fn started_by(&self, call: &str) -> bool {
+        self.call == call
+    }
+}
+
 /// Something the agent started and has not been told the end of.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Background {

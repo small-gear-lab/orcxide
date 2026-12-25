@@ -18,6 +18,8 @@ pub use meters::{Context, UsageLimit};
 mod opencode;
 mod others;
 mod pictures;
+mod subagents;
+pub use subagents::{Subagent, SubagentState, chat_modified};
 mod tasks;
 pub use pictures::Picture;
 pub use tasks::{Background, Plan, Task, TaskStatus};
@@ -303,6 +305,9 @@ pub fn chat_window(agent: &str, file: &Path, limit: usize) -> Shown {
 
 fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
     let mut reading = reading_of(agent, file, limit, chat).unwrap_or_default();
+    if chat && agent == "claude" {
+        reading.add_subagents(file);
+    }
     let extra = reading.messages.len().saturating_sub(limit);
     let plan = reading.kept.plan;
     Shown {
@@ -401,6 +406,8 @@ struct Reading {
     at: Option<i64>,
     /// Read for a chat, which shows the reasoning and the events too.
     chat: bool,
+    /// The transcript of a sub-agent is read, whose records say they are beside the conversation.
+    side: bool,
     /// The tasks of the agent, for a chat.
     kept: tasks::Kept,
     context: Option<Context>,
@@ -563,7 +570,9 @@ impl Reading {
         match field("type") {
             Some("ai-title") => self.named = field("aiTitle").map(str::to_owned),
             Some("custom-title") => self.named = field("customTitle").map(str::to_owned),
-            Some(role @ ("user" | "assistant")) if !flag("isMeta") && !flag("isSidechain") => {
+            Some(role @ ("user" | "assistant"))
+                if !flag("isMeta") && (self.side || !flag("isSidechain")) =>
+            {
                 if self.directory.is_none() {
                     self.directory = field("cwd").map(PathBuf::from);
                 }
@@ -691,6 +700,21 @@ impl Reading {
 
 fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
     reading_of(agent, file, MESSAGES, false)?.session(agent, file, modified)
+}
+
+/// What a sub-agent of Claude Code wrote.
+fn reading_of_side(file: &Path, limit: usize) -> Option<Reading> {
+    let mut reading = Reading {
+        limit,
+        chat: true,
+        side: true,
+        ..Reading::default()
+    };
+    each_line(file, |value| {
+        reading.at = written(&value);
+        reading.claude(&value);
+    })?;
+    Some(reading)
 }
 
 fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Reading> {
