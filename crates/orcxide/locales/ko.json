@@ -3425,5 +3425,6 @@
   "Search {}": "{} 검색",
   "Search open tabs, history, files, URLs, agents…": "열린 탭, 방문 기록, 파일, URL, 에이전트 검색…",
   "Move Up": "위로 이동",
-  "Move Down": "아래로 이동"
+  "Move Down": "아래로 이동",
+  "Jump to latest": "최신으로 이동"
 }

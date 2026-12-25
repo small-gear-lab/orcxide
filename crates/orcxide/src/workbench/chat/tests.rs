@@ -637,3 +637,96 @@ fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
     // The name as it is, without quotes: the whole of it is looked for after the `@`.
     assert_eq!(super::chat_typed(&view, cx), "ask @Scout Two ");
 }
+
+/// A conversation that is higher than the window.
+fn long_talk(turns: usize) -> String {
+    let mut said = String::new();
+    for turn in 0..turns {
+        let _ = writeln!(
+            said,
+            r#"{{"type":"user","message":{{"content":"prompt {turn}"}}}}"#
+        );
+        let _ = writeln!(
+            said,
+            r#"{{"type":"assistant","message":{{"content":[{{"type":"text","text":"answer {turn}"}}]}}}}"#
+        );
+    }
+    said
+}
+
+fn drawn(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    cx.run_until_parked();
+}
+
+fn below(view: &Entity<Workbench>, cx: &VisualTestContext) -> f32 {
+    cx.read_entity(view, |workbench, _| {
+        f32::from(workbench.chat_below().expect("chat"))
+    })
+}
+
+fn wheel(by: f32, cx: &mut VisualTestContext) {
+    let position = cx.debug_bounds("chat").expect("chat").center();
+    cx.simulate_event(gpui_kit::ScrollEvent {
+        position,
+        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(by))),
+        ..Default::default()
+    });
+    drawn(cx);
+}
+
+/// Append to the session and wait until the chat holds `count` messages.
+fn goes_on(root: &std::path::Path, view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    let file = root.join("claude/projects/p/s-9.jsonl");
+    let held = |cx: &VisualTestContext| {
+        cx.read_entity(view, |workbench, _| {
+            workbench.chat.as_ref().expect("chat").messages.len()
+        })
+    };
+    let before = held(cx);
+    let mut said = std::fs::read_to_string(&file).expect("read");
+    said.push_str(
+        "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"one more\"}]}}\n",
+    );
+    std::fs::write(&file, said).expect("write");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while held(cx) == before {
+        assert!(Instant::now() < deadline, "not read again");
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.read_chat(window, cx));
+        });
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drawn(cx);
+}
+
+#[gpui_kit::test]
+fn a_reader_of_older_messages_keeps_their_place(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-place", &long_talk(60), "exec cat", cx);
+    drawn(cx);
+    assert!(below(&view, cx) < 1.);
+    assert!(cx.debug_bounds("jump-latest").is_none());
+
+    wheel(600., cx);
+    let left = below(&view, cx);
+    assert!(left > 500., "{left}");
+    assert!(cx.debug_bounds("jump-latest").is_some());
+    goes_on(&place.root, &view, cx);
+    assert!(below(&view, cx) > left, "the view was moved to the end");
+
+    click_selector("jump-latest", cx);
+    drawn(cx);
+    assert!(below(&view, cx) < 1.);
+    assert!(cx.debug_bounds("jump-latest").is_none());
+    // The end is followed again.
+    goes_on(&place.root, &view, cx);
+    assert!(below(&view, cx) < 1.);
+
+    // So is it when the reader scrolls back down by themself.
+    wheel(600., cx);
+    wheel(-2000., cx);
+    goes_on(&place.root, &view, cx);
+    assert!(below(&view, cx) < 1.);
+}

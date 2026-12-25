@@ -183,8 +183,8 @@ pub(super) fn said_row(
 }
 
 impl Chat {
-    /// Take what was read. It is shown at its end, except that what was at the top stays there when earlier messages
-    /// come above it.
+    /// Take what was read. It is shown at its end while that is followed; what was at the top stays there when
+    /// earlier messages come above it.
     pub(super) fn show(&mut self, shown: Shown, pictures: Vec<Vec<Drawn>>) {
         let earlier = self.earlier.take();
         let added = earlier.map(|before| shown.messages.len().saturating_sub(before));
@@ -199,10 +199,13 @@ impl Chat {
         match added {
             // At rest or not, the rows above a message are the same.
             Some(added) => {
+                self.following = false;
                 let row = super::runs::row_of(&self.messages, false, added);
                 self.scroll.scroll_to_top_of_item(row);
             }
-            None => self.scroll.scroll_to_bottom(),
+            // Who reads further up keeps their place.
+            None if self.following => self.scroll.scroll_to_bottom(),
+            None => {}
         }
     }
 }

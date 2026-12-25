@@ -81,7 +81,7 @@ impl Workbench {
         Some((found[place], place, found.len()))
     }
 
-    fn show_found(&self, cx: &mut Context<Self>) {
+    fn show_found(&mut self, cx: &mut Context<Self>) {
         if let Some((message, ..)) = self.found_in_chat(cx)
             && let Some(chat) = &self.chat
         {
@@ -90,7 +90,10 @@ impl Workbench {
             // The notes of automation results that stand above it are rows too.
             let notes = self.chat_notes(&chat.messages, working, &chat.status_file, cx);
             let above = notes.iter().filter(|(place, _)| *place <= row).count();
-            chat.scroll.scroll_to_item(row + above);
+            if let Some(chat) = &mut self.chat {
+                chat.following = false;
+                chat.scroll.scroll_to_item(row + above);
+            }
         }
         cx.notify();
     }

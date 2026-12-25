@@ -3424,5 +3424,6 @@
   "Search {}": "{} で検索",
   "Search open tabs, history, files, URLs, agents…": "開いているタブ、履歴、ファイル、URL、Agent を検索…",
   "Move Up": "上へ移動",
-  "Move Down": "下へ移動"
+  "Move Down": "下へ移動",
+  "Jump to latest": "最新にジャンプ"
 }

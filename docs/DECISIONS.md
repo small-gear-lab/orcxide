@@ -3125,3 +3125,9 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 - **Not as Orca:** an offer is not edited before it is accepted, takes over no workspaces, and proposes no effort or
   server; a question with several picks is answered on the item; there are no cards for a memory update, an
   automation, a webhook, a connector or an import plan, which the bot says in words.
+
+## Keeping the place in the chat (ported from Orca)
+
+- The end is followed until the wheel goes up, and again once the reader is back within 4 px of it, presses
+  "Jump to latest" or sends a message. The button shows when more than 48 px are below.
+- Orca's "New" line, which marks what arrived while the window was not the active one, is not built.

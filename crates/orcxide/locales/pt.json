@@ -3425,5 +3425,6 @@
   "Search {}": "Buscar {}",
   "Search open tabs, history, files, URLs, agents…": "Buscar abas abertas, histórico, arquivos, URLs, agentes…",
   "Move Up": "Mover para cima",
-  "Move Down": "Mover para baixo"
+  "Move Down": "Mover para baixo",
+  "Jump to latest": "Ir para o mais recente"
 }

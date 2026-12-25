@@ -12,6 +12,7 @@ mod find;
 mod host;
 pub(super) mod meters;
 mod options;
+mod place;
 pub(super) mod queue;
 mod rows;
 mod runs;
@@ -62,6 +63,8 @@ pub(super) struct Chat {
     /// What the agent asks permission for, as its hook told it.
     approval: Option<approval::Approval>,
     scroll: ScrollHandle,
+    /// Whether the end is kept in sight; a reader who goes up keeps their place.
+    following: bool,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -156,6 +159,7 @@ impl Workbench {
             asked: None,
             approval: None,
             scroll: ScrollHandle::new(),
+            following: true,
             opened: HashSet::new(),
             find: None,
             plan: None,
@@ -400,7 +404,7 @@ impl Workbench {
                         chat.more
                             .then(|| Self::older_row(chat.earlier.is_some(), cx)),
                     )
-                    .child(self.messages_view(chat, cx))
+                    .child(self.messages_area(chat, cx))
                     .children(asks.then_some(tr(
                         "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)",
                     )))
@@ -457,8 +461,12 @@ impl Workbench {
         for (added, (place, note)) in notes.into_iter().enumerate() {
             rows.insert(place + added, note);
         }
+        if chat.following {
+            chat.scroll.scroll_to_bottom();
+        }
         div()
             .id("messages")
+            .on_scroll(cx.listener(Self::chat_wheeled))
             .flex_1()
             .min_h_0()
             .flex()

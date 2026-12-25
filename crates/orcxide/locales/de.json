@@ -3425,5 +3425,6 @@
   "Search {}": "{} durchsuchen",
   "Search open tabs, history, files, URLs, agents…": "Offene Tabs, Verlauf, Dateien, URLs und Agenten suchen…",
   "Move Up": "Nach oben",
-  "Move Down": "Nach unten"
+  "Move Down": "Nach unten",
+  "Jump to latest": "Zur neuesten Nachricht springen"
 }

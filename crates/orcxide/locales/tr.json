@@ -3425,5 +3425,6 @@
   "Search {}": "{} içinde ara",
   "Search open tabs, history, files, URLs, agents…": "Açık sekmelerde, geçmişte, dosyalarda, URL'lerde, ajanlarda ara…",
   "Move Up": "Yukarı Taşı",
-  "Move Down": "Aşağı Taşı"
+  "Move Down": "Aşağı Taşı",
+  "Jump to latest": "En son öğeye git"
 }

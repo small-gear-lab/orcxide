@@ -3425,5 +3425,6 @@
   "Search {}": "Rechercher dans {}",
   "Search open tabs, history, files, URLs, agents…": "Recherchez les onglets ouverts, l’historique, les fichiers, les URL, les agents…",
   "Move Up": "Monter",
-  "Move Down": "Descendre"
+  "Move Down": "Descendre",
+  "Jump to latest": "Aller au dernier message"
 }

@@ -551,6 +551,8 @@ impl Workbench {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
         self.write_to(pane, writes, cx);
+        // Who sends is brought to the end, where it shows.
+        self.follow_chat();
         // What the command shows is in the terminal.
         if shows_terminal && self.overlay == Some(Overlay::Chat) {
             self.toggle_chat(window, cx);
