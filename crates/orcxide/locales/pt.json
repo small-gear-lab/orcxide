@@ -3431,5 +3431,8 @@
   "Filter your messages": "Filtrar suas mensagens",
   "No messages match": "Nenhuma mensagem corresponde",
   "Resume running agents on restart": "Retomar agentes em execução ao reiniciar",
-  "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "Retome os chats interrompidos ao reiniciar o orcxide. Ao reiniciar este computador, reabra também os agentes de terminal compatíveis e peça aos que estavam trabalhando que continuem."
+  "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "Retome os chats interrompidos ao reiniciar o orcxide. Ao reiniciar este computador, reabra também os agentes de terminal compatíveis e peça aos que estavam trabalhando que continuem.",
+  "Replying to your message": "Respondendo à sua mensagem",
+  "Cancel reply": "Cancelar resposta",
+  "Add to Chat": "Adicionar ao chat"
 }

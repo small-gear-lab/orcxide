@@ -3150,3 +3150,11 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   also remembers it with its layout; a turn that ended after the window was closed, followed by a reboot, is asked
   about needlessly, which the words allow for.
 - Claude Code and Codex only, which take the prompt on the command line that resumes. A tab's first pane only.
+
+## Replies and selections in the chat (ported from Orca)
+
+- Reply on a message puts it over the message box; what is sent starts with Orca's quote of it (at most 500
+  characters), so the agent reads it too. A command is sent without it. The quote of a sent reply is shown as such, and
+  a press on it goes back to the message when it is loaded.
+- Text selected in the conversation gets "Add to Chat", which quotes it into the message box.
+

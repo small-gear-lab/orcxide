@@ -15,6 +15,8 @@ mod options;
 mod place;
 pub(super) mod queue;
 mod rail;
+mod reply;
+pub(super) use reply::Reply;
 mod rows;
 mod runs;
 mod subagents;
@@ -25,6 +27,7 @@ use crate::config::ChatWidth;
 use crate::groups::Item;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
+use orcxide_core::quoted_reply;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -67,6 +70,8 @@ pub(super) struct Chat {
     /// Whether the end is kept in sight; a reader who goes up keeps their place.
     following: bool,
     rail: rail::Rail,
+    /// What is selected in the conversation, and where the selection ended.
+    selected: Option<(String, Point<Pixels>)>,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -163,6 +168,7 @@ impl Workbench {
             scroll: ScrollHandle::new(),
             following: true,
             rail: rail::Rail::default(),
+            selected: None,
             opened: HashSet::new(),
             find: None,
             plan: None,
@@ -321,7 +327,14 @@ impl Workbench {
                 None if message.tool => Self::tool_row(chat, index, message, cx),
                 None => {
                     let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
-                    rows::said_row(index, message, pictures, cx)
+                    let quoted = message.from_user.then(|| quoted_reply(&message.text));
+                    let quoted = quoted.flatten();
+                    let parts = rows::Said {
+                        words: quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest),
+                        quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
+                        reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
+                    };
+                    rows::said_row(index, message, parts, pictures, cx)
                 }
             };
             div()

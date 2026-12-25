@@ -24,6 +24,7 @@ use orcxide_core::Message;
 use super::{Chat, place, runs};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
+use orcxide_core::quoted_reply;
 
 /// The rail never draws more marks than this; a longer conversation is sampled.
 const MOST_TICKS: usize = 20;
@@ -46,8 +47,8 @@ pub(super) struct Rail {
     /// The message that was gone to, lit until the reader moves.
     pub(super) picked: Option<usize>,
     search: Option<Search>,
-    /// How large the conversation was drawn: the rail needs room.
-    room: Rc<Cell<Size<Pixels>>>,
+    /// Where the conversation was drawn: the rail needs room, and what floats over it needs to know where it is.
+    room: Rc<Cell<Bounds<Pixels>>>,
 }
 
 struct Search {
@@ -74,7 +75,8 @@ fn line(text: &str) -> String {
 }
 
 fn label(message: &Message) -> String {
-    let text = line(&message.text);
+    let said = quoted_reply(&message.text).map_or(&*message.text, |quoted| quoted.rest);
+    let text = line(said);
     if !text.is_empty() {
         text
     } else if message.pictures.is_empty() {
@@ -170,6 +172,12 @@ fn ago(at: i64) -> String {
         _ => (seconds / 86400, "{}d ago"),
     };
     trf(template, &[&count.to_string()])
+}
+
+impl Rail {
+    pub(super) fn room(&self) -> Bounds<Pixels> {
+        self.room.get()
+    }
 }
 
 impl Workbench {
@@ -393,19 +401,21 @@ impl Workbench {
         let room = chat.rail.room.clone();
         canvas(
             move |bounds, window, _| {
-                if room.replace(bounds.size) != bounds.size {
+                if room.replace(bounds) != bounds {
                     window.request_animation_frame();
                 }
             },
             |_, (), _, _| {},
         )
         .absolute()
+        .top_0()
+        .left_0()
         .size_full()
     }
 
     /// The marks at the right of the conversation, with the preview or the filter beside them.
     pub(super) fn prompt_rail(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
-        let room = chat.rail.room.get();
+        let room = chat.rail.room.get().size;
         if room.width < NARROWEST {
             return None;
         }

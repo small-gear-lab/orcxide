@@ -61,6 +61,8 @@ impl Workbench {
         };
         // The mark of what was gone to stays until the reader moves.
         chat.rail.picked = None;
+        // The button over a selection would stay where the text was.
+        chat.selected = None;
         if delta > px(0.) {
             if chat.scroll.max_offset().y > px(0.) {
                 chat.following = false;
@@ -109,9 +111,11 @@ impl Workbench {
             .min_h_0()
             .flex()
             .flex_col()
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::selected_in_chat))
             .child(self.messages_view(chat, cx))
             .child(Self::rail_room(chat))
             .children(self.prompt_rail(chat, cx))
             .children(jump)
+            .children(Self::selection_button(chat, cx))
     }
 }

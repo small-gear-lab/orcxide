@@ -3431,5 +3431,8 @@
   "Filter your messages": "Mesajlarınızı filtreleyin",
   "No messages match": "Eşleşen mesaj yok",
   "Resume running agents on restart": "Yeniden başlatmada çalışan ajanları sürdür",
-  "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "orcxide yeniden başladığında kesintiye uğrayan sohbetleri sürdür. Bu bilgisayar yeniden başladığında desteklenen terminal ajanlarını da yeniden aç ve çalışmakta olanlardan devam etmelerini iste."
+  "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "orcxide yeniden başladığında kesintiye uğrayan sohbetleri sürdür. Bu bilgisayar yeniden başladığında desteklenen terminal ajanlarını da yeniden aç ve çalışmakta olanlardan devam etmelerini iste.",
+  "Replying to your message": "Kendi mesajınıza yanıt veriliyor",
+  "Cancel reply": "Yanıtı iptal et",
+  "Add to Chat": "Sohbete ekle"
 }

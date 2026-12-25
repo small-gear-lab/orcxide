@@ -13,13 +13,14 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     Reader, bare_command, files, follow_links, is_image, is_typed_command, pasted_path, rank,
-    skills, slash_commands, trigger,
+    skills, slash_commands, trigger, with_reply,
 };
 
 use super::{Overlay, Workbench};
 use crate::config::SendShortcut;
 use crate::i18n::{tr, trf};
 use crate::pictures;
+use crate::workbench::chat::Reply;
 
 /// What Enter does in the field, where that is not what the field does by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +99,7 @@ pub(super) struct Composer {
     pub(super) attached: Vec<PathBuf>,
     /// How many sets of files are being copied to the host of the agent.
     pub(super) copying: usize,
+    pub(super) reply: Option<Reply>,
     _events: Subscription,
 }
 
@@ -147,6 +149,7 @@ impl Composer {
             listing: false,
             attached: Vec::new(),
             copying: 0,
+            reply: None,
             _events: events,
         }
     }
@@ -499,6 +502,13 @@ impl Workbench {
             return;
         }
         let (pane, agent) = (chat.pane, chat.kind().to_owned());
+        // A command goes as it is: the agent would not take it for one after a quote.
+        if let Some(reply) = &chat.composer.reply
+            && !text.trim().is_empty()
+            && !text.starts_with(['/', '!'])
+        {
+            text = with_reply(&text, reply.agent.as_deref(), &reply.excerpt);
+        }
         // A command and a file go at once; what is only words waits for the turn to end.
         let queued = attached.is_empty()
             && !is_typed_command(&agent, &text)
@@ -547,6 +557,7 @@ impl Workbench {
             composer.attached.clear();
             composer.offered.clear();
             composer.dismissed = None;
+            composer.reply = None;
             let input = composer.input.clone();
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
@@ -724,11 +735,12 @@ impl Workbench {
             }))
             // As in Orca, Escape closes the list of names, and else stops an agent that works.
             .capture_action(cx.listener(|this, _: &Escape, _, cx| {
-                if this.dismiss_offers(cx) || this.stop_agent(cx) {
+                if this.dismiss_offers(cx) || this.cancel_reply(cx) || this.stop_agent(cx) {
                     cx.stop_propagation();
                 }
             }))
             .children(Self::offered_view(composer, cx))
+            .children(Self::reply_strip(composer, cx))
             .child(
                 div()
                     .flex()

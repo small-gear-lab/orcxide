@@ -132,10 +132,19 @@ fn picture(source: &Drawn, cx: &App) -> AnyElement {
     }
 }
 
-/// What was said, under who said it: its pictures, its words, and on hover a copy button and its time.
+/// What stands in the row of a message beside what the message itself has.
+pub(super) struct Said<'a> {
+    /// The words without the quote of a reply.
+    pub(super) words: &'a str,
+    pub(super) quoted: Option<AnyElement>,
+    pub(super) reply: Option<Div>,
+}
+
+/// What was said, under who said it: its pictures, its words, and on hover the buttons and its time.
 pub(super) fn said_row(
     index: usize,
     message: &Message,
+    said: Said<'_>,
     pictures: &[Drawn],
     cx: &App,
 ) -> AnyElement {
@@ -163,8 +172,9 @@ pub(super) fn said_row(
             let pictures = pictures.iter().map(|source| picture(source, cx));
             row.child(div().flex().flex_wrap().gap_2().children(pictures))
         })
-        .when(!message.text.is_empty(), |row| {
-            row.child(words(index, &message.text))
+        .children(said.quoted)
+        .when(!said.words.is_empty(), |row| {
+            row.child(words(index, said.words))
         })
         .child(
             div()
@@ -177,6 +187,7 @@ pub(super) fn said_row(
                 .invisible()
                 .group_hover(group, Styled::visible)
                 .children(copy)
+                .children(said.reply)
                 .children(message.at.and_then(|at| time(index, at))),
         )
         .into_any_element()

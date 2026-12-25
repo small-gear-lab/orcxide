@@ -767,3 +767,58 @@ fn the_rail_goes_back_to_what_was_asked(cx: &mut TestAppContext) {
     cx.update(|_, _| {});
     assert!(cx.debug_bounds("prompt-rail").is_none());
 }
+
+#[gpui_kit::test]
+fn a_reply_quotes_what_it_answers(cx: &mut TestAppContext) {
+    // Keeps what it is sent.
+    let keeps = "stty -icanon -echo\necho taking\nexec cat > \"$0.got\"";
+    let (place, view, cx) = chat("chat-reply", &long_talk(1), keeps, cx);
+    wait_for(&view, "taking", cx);
+    drawn(cx);
+    // The buttons of a message show under the pointer.
+    let answer = |cx: &mut VisualTestContext| {
+        let row = cx.debug_bounds("said-1").expect("shown").center();
+        cx.simulate_mouse_move(row, None, gpui_kit::Modifiers::default());
+        drawn(cx);
+        cx.update(|_, _| {});
+        click_selector("reply-1", cx);
+    };
+    // Given up with its button, and with Escape.
+    answer(cx);
+    drawn(cx);
+    assert!(cx.debug_bounds("reply-strip").is_some());
+    click_selector("cancel-reply", cx);
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("reply-strip").is_none());
+    answer(cx);
+    drawn(cx);
+    cx.simulate_keystrokes("escape");
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("reply-strip").is_none());
+    answer(cx);
+    drawn(cx);
+    cx.simulate_input("and then?");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let got = place.root.join("bin/claude.got");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let sent = std::fs::read_to_string(&got).unwrap_or_default();
+        if sent.contains("> Replying to the earlier message from Claude")
+            && sent.contains("> answer 0")
+            && sent.contains("and then?")
+        {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "sent: {sent}");
+        cx.run_until_parked();
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(100));
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("reply-strip").is_none());
+}
