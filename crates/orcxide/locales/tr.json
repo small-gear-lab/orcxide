@@ -2424,5 +2424,20 @@
   "Use paths relative to the repository root.": "Depo köküne göre yollar kullanın.",
   "Add at least one directory.": "En az bir dizin ekleyin.",
   "Search emoji…": "Emoji ara…",
-  "No emoji found.": "Emoji bulunamadı."
+  "No emoji found.": "Emoji bulunamadı.",
+  "Enable floating terminal": "Yüzen terminali etkinleştir",
+  "Shows the floating terminal button and panel.": "Yüzen terminal düğmesini ve panelini gösterir.",
+  "Terminal directory": "Terminal dizini",
+  "New floating terminals start here.": "Yeni yüzen terminaller burada başlar.",
+  "Toggle button location": "Düğme konumu",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "Klavye kısayolu, düğme nerede olursa olsun çalışır.",
+  "Floating button": "Yüzen düğme",
+  "Status bar": "Durum çubuğu",
+  "Floating terminal": "Yüzen terminal",
+  "Toggle Floating Terminal": "Yüzen terminali aç/kapat",
+  "Show floating terminal": "Yüzen terminali göster",
+  "Minimize floating terminal": "Yüzen terminali küçült",
+  "Minimize": "Küçült",
+  "Maximize": "Büyüt",
+  "Restore": "Geri yükle"
 }

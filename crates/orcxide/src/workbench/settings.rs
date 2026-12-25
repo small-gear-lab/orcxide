@@ -21,8 +21,8 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    Config, CursorStyle, DictationMode, Percentage, PrefixChoice, ShortcutPriority, Surface,
-    ThemeChoice, UnreadBadge,
+    Config, CursorStyle, DictationMode, FloatingTrigger, Percentage, PrefixChoice,
+    ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 
@@ -215,6 +215,36 @@ const SETTINGS: &[Setting] = &[
         title: "Confirm before closing pinned tabs",
         said: "Ask before a pinned tab is closed.",
         control: Control::Switch(|c| c.tabs.confirm_close_pinned),
+    },
+    Setting {
+        key: "floating.enabled",
+        section: Section::General,
+        title: "Enable floating terminal",
+        said: "Shows the floating terminal button and panel.",
+        control: Control::Switch(|c| c.floating.enabled),
+    },
+    Setting {
+        key: "floating.directory",
+        section: Section::General,
+        title: "Terminal directory",
+        said: "New floating terminals start here.",
+        control: Control::Text(|c| c.floating.directory.clone()),
+    },
+    Setting {
+        key: "floating.trigger",
+        section: Section::General,
+        title: "Toggle button location",
+        said: "The keyboard shortcut works regardless of where the toggle is shown.",
+        control: Control::Named(
+            &[
+                ("floating-button", "Floating button"),
+                ("status-bar", "Status bar"),
+            ],
+            |c| match c.floating.trigger {
+                FloatingTrigger::FloatingButton => "floating-button",
+                FloatingTrigger::StatusBar => "status-bar",
+            },
+        ),
     },
     Setting {
         key: "autosave",
@@ -1144,6 +1174,7 @@ impl Workbench {
                 self.set_external_editor(config.external_editor.clone());
                 self.set_open_in(config.open_in_applications.0.clone());
                 self.set_workspaces(config.workspaces.clone());
+                self.set_floating(config.floating.clone());
                 crate::look::set_interface(cx, &config.appearance);
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);

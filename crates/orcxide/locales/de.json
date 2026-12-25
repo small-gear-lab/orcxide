@@ -2424,5 +2424,20 @@
   "Use paths relative to the repository root.": "Verwende Pfade relativ zum Stammverzeichnis des Repositorys.",
   "Add at least one directory.": "Füge mindestens ein Verzeichnis hinzu.",
   "Search emoji…": "Emoji suchen…",
-  "No emoji found.": "Kein Emoji gefunden."
+  "No emoji found.": "Kein Emoji gefunden.",
+  "Enable floating terminal": "Schwebendes Terminal aktivieren",
+  "Shows the floating terminal button and panel.": "Zeigt die Schaltfläche und das Fenster des schwebenden Terminals.",
+  "Terminal directory": "Terminal-Verzeichnis",
+  "New floating terminals start here.": "Neue schwebende Terminals starten hier.",
+  "Toggle button location": "Position der Umschalttaste",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "Das Tastenkürzel funktioniert unabhängig von der Position.",
+  "Floating button": "Schwebende Schaltfläche",
+  "Status bar": "Statusleiste",
+  "Floating terminal": "Schwebendes Terminal",
+  "Toggle Floating Terminal": "Schwebendes Terminal ein/aus",
+  "Show floating terminal": "Schwebendes Terminal anzeigen",
+  "Minimize floating terminal": "Schwebendes Terminal minimieren",
+  "Minimize": "Minimieren",
+  "Maximize": "Maximieren",
+  "Restore": "Wiederherstellen"
 }

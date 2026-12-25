@@ -130,6 +130,7 @@ const YIELDING: &[&str] = &[
     "OpenFile",
     "JumpTo",
     "ToggleSidebar",
+    "ToggleFloatingTerminal",
     "ShowBrowser",
     "NewTab",
     "ReopenClosedTab",
@@ -210,7 +211,8 @@ mod shortcut_names {
         ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
         PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
         ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown,
-        SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleSidebar, ZoomPane,
+        SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleFloatingTerminal,
+        ToggleSidebar, ZoomPane,
     };
     pub(super) use super::file_view::Save;
     pub(super) use super::operations::{
@@ -248,6 +250,7 @@ shortcuts! {
         StartAgent, "Start an agent", CONTEXT, ["ctrl-shift-a"];
         ResumeSession, "Resume a session", CONTEXT, ["ctrl-alt-h"];
         ShowActivity, "Show activity", CONTEXT, ["ctrl-shift-j"];
+        ToggleFloatingTerminal, "Toggle Floating Terminal", CONTEXT, ["ctrl-alt-a"];
         ShowAutomations, "Open Automations", CONTEXT, ["ctrl-shift-n"];
         ShowBrowser, "Open Browser", CONTEXT, ["ctrl-shift-b"];
         ShowSkills, "Open Skills", CONTEXT, ["ctrl-shift-l"];

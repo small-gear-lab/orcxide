@@ -2123,3 +2123,13 @@ terminals.
 - The emoji and shortcodes are those of the `emojis` crate (GitHub's gemoji), where Orca uses those of Emojibase; a few
   shortcodes differ.
 - Not built: arrow keys in the suggestions.
+
+## Floating terminal (#519)
+
+- As in Orca it is off until it is turned on. A button over the window (or in the status bar) and Ctrl+Alt+A show and
+  hide a panel with terminal tabs of its own, over any workspace; hiding it stops nothing. It is moved by its title
+  bar, resized from two corners and maximized. Its tabs, place and size are remembered with the window.
+- New tabs start in the home directory or in the one of the settings. While it has the focus, the keys for a new tab
+  and for closing are about its tabs.
+- Closing the last tab of all workspaces closes the window as before; the tabs of the panel come back with the next.
+- Not built: Orca's notes and browser tabs in the panel, resizing by the edges, and reaching it from the CLI.

@@ -26,6 +26,7 @@ pub struct Config {
     pub artifacts: ArtifactsConfig,
     pub updates: UpdatesConfig,
     pub tabs: TabsConfig,
+    pub floating: FloatingConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
     /// The apps of the "Open in" menu of a workspace.
@@ -268,6 +269,25 @@ impl Default for UsageConfig {
             percentage: Percentage::Used,
         }
     }
+}
+
+/// The floating terminal, which is off until it is turned on, as in Orca.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FloatingConfig {
+    pub enabled: bool,
+    /// Where its new terminals start; the home directory when empty.
+    pub directory: String,
+    pub trigger: FloatingTrigger,
+}
+
+/// Where the button that shows the floating terminal is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FloatingTrigger {
+    #[default]
+    FloatingButton,
+    StatusBar,
 }
 
 /// What is done with the tabs.

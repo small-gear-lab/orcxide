@@ -81,6 +81,7 @@ mod explorer;
 mod file_tabs;
 mod file_view;
 mod first_work;
+mod floating;
 mod forwards;
 mod frame;
 mod guide;
@@ -163,6 +164,7 @@ mod keys {
             PreviousPane,
             ZoomPane,
             ToggleSidebar,
+            ToggleFloatingTerminal,
             ToggleBoard,
             JumpTo,
             OpenFile,
@@ -202,7 +204,8 @@ use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
     PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
     ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight,
-    StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleSidebar, ZoomPane,
+    StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleFloatingTerminal, ToggleSidebar,
+    ZoomPane,
 };
 
 use keys::{ClearPaneTitle, CopySessionId, EqualizePanes, SetPaneTitle};
@@ -878,6 +881,7 @@ impl Workbench {
             workspaces,
             active: self.active,
             browser: self.saved_browser(),
+            floating: self.prefs.floating.saved(session),
         });
     }
 
@@ -1114,6 +1118,9 @@ impl Workbench {
     /// Take a pane away, with its tab when it was the last one there, and the window when that was the last tab of
     /// all workspaces.
     fn close_pane(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if self.drop_floating(id, window, cx) {
+            return;
+        }
         let found = self.workspaces.iter().enumerate().find_map(|(at, w)| {
             let index = w
                 .tabs
@@ -1515,6 +1522,7 @@ impl Render for Workbench {
                 this.open_externally(None, cx);
             }))
             .map(|root| Self::on_commands(root, cx))
+            .map(|root| Self::floating_actions(root, cx))
             .flex_col()
             .children(frame::title_bar(window.window_decorations()).map(|bar| {
                 bar.on_close_window(cx.listener(|this, _, window, cx| {
@@ -1525,6 +1533,7 @@ impl Render for Workbench {
             }))
             .child(self.body(shown, cx))
             .children(self.foot(cx))
+            .children(self.floating_layer(window, cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
             .children(self.switcher(cx))

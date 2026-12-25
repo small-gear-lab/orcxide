@@ -8815,3 +8815,59 @@ fn the_default_agent_the_zoom_and_the_apps_follow_the_settings(cx: &mut TestAppC
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_floating_terminal_has_tabs_of_its_own_over_the_workspace(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let floating =
+        |cx: &VisualTestContext| cx.read_entity(&view, |this, _| this.prefs.floating.saved(Some));
+    // Off until it is turned on.
+    cx.simulate_keystrokes("ctrl-alt-a");
+    cx.run_until_parked();
+    assert_eq!(floating(cx), None);
+
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.set_floating(crate::config::FloatingConfig {
+                enabled: true,
+                ..Default::default()
+            });
+            cx.notify();
+        });
+    });
+    press("floating-button", cx);
+    let opened = floating(cx).expect("a tab");
+    assert!(opened.open);
+    assert_eq!(opened.sessions.len(), 1);
+
+    // The keys for tabs are about the panel while it has the focus.
+    cx.simulate_keystrokes("ctrl-t");
+    cx.run_until_parked();
+    assert_eq!(
+        floating(cx).map(|f| (f.sessions.len(), f.current)),
+        Some((2, 1))
+    );
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(
+        floating(cx).map(|f| (f.sessions.len(), f.current)),
+        Some((1, 0))
+    );
+
+    // Hidden, its program stays; the keys are those of the workspace again.
+    cx.simulate_keystrokes("ctrl-alt-a ctrl-t");
+    cx.run_until_parked();
+    assert_eq!(
+        floating(cx).map(|f| (f.open, f.sessions.len())),
+        Some((false, 1))
+    );
+    assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+
+    press("floating-button", cx);
+    press("floating-size", cx);
+    assert!(floating(cx).is_some_and(|f| f.open && f.maximized));
+    press("floating-close-0", cx);
+    assert_eq!(floating(cx), None);
+    assert!(cx.debug_bounds("floating-panel").is_none());
+}

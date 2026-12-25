@@ -410,6 +410,7 @@ fn apply(
     workbench.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
     workbench.set_external_editor(config.external_editor);
     workbench.set_open_in(config.open_in_applications.0);
+    workbench.set_floating(config.floating);
     workbench.set_workspaces(config.workspaces);
     look::set_interface(cx, &config.appearance);
     workbench.set_formatters(config.formatters);

@@ -2424,5 +2424,20 @@
   "Use paths relative to the repository root.": "Usa rutas relativas a la raíz del repositorio.",
   "Add at least one directory.": "Añade al menos un directorio.",
   "Search emoji…": "Buscar emoji…",
-  "No emoji found.": "No se encontraron emojis."
+  "No emoji found.": "No se encontraron emojis.",
+  "Enable floating terminal": "Activar terminal flotante",
+  "Shows the floating terminal button and panel.": "Muestra el botón y el panel del terminal flotante.",
+  "Terminal directory": "Directorio del terminal",
+  "New floating terminals start here.": "Los nuevos terminales flotantes empiezan aquí.",
+  "Toggle button location": "Ubicación del botón",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "El atajo de teclado funciona dondequiera que esté el botón.",
+  "Floating button": "Botón flotante",
+  "Status bar": "Barra de estado",
+  "Floating terminal": "Terminal flotante",
+  "Toggle Floating Terminal": "Mostrar u ocultar terminal flotante",
+  "Show floating terminal": "Mostrar terminal flotante",
+  "Minimize floating terminal": "Minimizar terminal flotante",
+  "Minimize": "Minimizar",
+  "Maximize": "Maximizar",
+  "Restore": "Restaurar"
 }

@@ -8,8 +8,9 @@ use gpui_kit::*;
 use orcxide_core::BranchPrefix;
 
 use super::Workbench;
+use super::floating::Floating;
 use crate::backend::Change;
-use crate::config::{OpenInApplication, WorkspacesConfig};
+use crate::config::{FloatingConfig, OpenInApplication, WorkspacesConfig};
 use crate::i18n::tr;
 
 #[derive(Default)]
@@ -20,6 +21,8 @@ pub(super) struct Prefs {
     pub(super) open_in: Vec<OpenInApplication>,
     /// Nothing until the settings are given: a new workspace is then as it is asked for.
     workspaces: Option<WorkspacesConfig>,
+    /// The floating terminal, with what the settings say of it.
+    pub(super) floating: Floating,
 }
 
 impl Prefs {
@@ -34,6 +37,10 @@ impl Prefs {
 impl Workbench {
     pub fn set_external_editor(&mut self, command: Vec<String>) {
         self.prefs.editor = command;
+    }
+
+    pub fn set_floating(&mut self, config: FloatingConfig) {
+        self.prefs.floating.set(config);
     }
 
     pub fn set_open_in(&mut self, apps: Vec<OpenInApplication>) {

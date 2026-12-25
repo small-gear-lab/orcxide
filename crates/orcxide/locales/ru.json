@@ -2424,5 +2424,20 @@
   "Use paths relative to the repository root.": "Используйте пути от корня репозитория.",
   "Add at least one directory.": "Добавьте хотя бы один каталог.",
   "Search emoji…": "Поиск эмодзи…",
-  "No emoji found.": "Эмодзи не найдены."
+  "No emoji found.": "Эмодзи не найдены.",
+  "Enable floating terminal": "Включить плавающий терминал",
+  "Shows the floating terminal button and panel.": "Показывает кнопку и панель плавающего терминала.",
+  "Terminal directory": "Каталог терминала",
+  "New floating terminals start here.": "Новые плавающие терминалы открываются здесь.",
+  "Toggle button location": "Расположение кнопки",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "Сочетание клавиш работает при любом расположении.",
+  "Floating button": "Плавающая кнопка",
+  "Status bar": "Строка состояния",
+  "Floating terminal": "Плавающий терминал",
+  "Toggle Floating Terminal": "Переключить плавающий терминал",
+  "Show floating terminal": "Показать плавающий терминал",
+  "Minimize floating terminal": "Свернуть плавающий терминал",
+  "Minimize": "Свернуть",
+  "Maximize": "Развернуть",
+  "Restore": "Восстановить"
 }

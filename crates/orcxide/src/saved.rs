@@ -135,6 +135,19 @@ pub struct Saved {
     /// Kept while a workspace has a tab of the browser.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser: Option<SavedBrowser>,
+    /// The tabs of the floating terminal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floating: Option<SavedFloating>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedFloating {
+    pub sessions: Vec<Id>,
+    pub current: usize,
+    pub open: bool,
+    pub maximized: bool,
+    /// From the right and from the bottom of the window, the width and the height, in pixels.
+    pub place: [i32; 4],
 }
 
 #[cfg(test)]

@@ -124,6 +124,9 @@ impl Workbench {
                 self.active = at;
             }
         }
+        if let Some(floating) = &saved.floating {
+            self.restore_floating(floating, window, cx);
+        }
         // The one that was shown may be gone: show another that lives.
         self.browser.kept.clone_from(&saved.browser);
         if self.workspace().tabs.is_empty()

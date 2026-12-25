@@ -287,6 +287,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .children(self.floating_status(cx))
                     // Only while the machine is kept awake for a working agent.
                     .children(
                         self.awake

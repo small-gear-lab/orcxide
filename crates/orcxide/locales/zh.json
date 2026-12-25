@@ -2424,5 +2424,20 @@
   "Use paths relative to the repository root.": "请使用相对于仓库根目录的路径。",
   "Add at least one directory.": "请至少添加一个目录。",
   "Search emoji…": "搜索表情符号…",
-  "No emoji found.": "未找到表情符号。"
+  "No emoji found.": "未找到表情符号。",
+  "Enable floating terminal": "启用浮动终端",
+  "Shows the floating terminal button and panel.": "显示浮动终端按钮和面板。",
+  "Terminal directory": "终端目录",
+  "New floating terminals start here.": "新的浮动终端从这里启动。",
+  "Toggle button location": "切换按钮位置",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "无论按钮显示在哪里，快捷键都有效。",
+  "Floating button": "浮动按钮",
+  "Status bar": "状态栏",
+  "Floating terminal": "浮动终端",
+  "Toggle Floating Terminal": "切换浮动终端",
+  "Show floating terminal": "显示浮动终端",
+  "Minimize floating terminal": "最小化浮动终端",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore": "还原"
 }

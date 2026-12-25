@@ -2424,5 +2424,20 @@
   "Use paths relative to the repository root.": "請使用相對於儲存庫根目錄的路徑。",
   "Add at least one directory.": "請至少新增一個目錄。",
   "Search emoji…": "搜尋表情符號…",
-  "No emoji found.": "找不到表情符號。"
+  "No emoji found.": "找不到表情符號。",
+  "Enable floating terminal": "啟用浮動終端機",
+  "Shows the floating terminal button and panel.": "顯示浮動終端機按鈕與面板。",
+  "Terminal directory": "終端機目錄",
+  "New floating terminals start here.": "新的浮動終端機從這裡開始。",
+  "Toggle button location": "切換按鈕位置",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "無論按鈕顯示在哪裡，快捷鍵都有效。",
+  "Floating button": "浮動按鈕",
+  "Status bar": "狀態列",
+  "Floating terminal": "浮動終端機",
+  "Toggle Floating Terminal": "切換浮動終端機",
+  "Show floating terminal": "顯示浮動終端機",
+  "Minimize floating terminal": "最小化浮動終端機",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore": "還原"
 }

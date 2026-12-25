@@ -2423,5 +2423,20 @@
   "Use paths relative to the repository root.": "リポジトリのルートからの相対パスを使ってください。",
   "Add at least one directory.": "ディレクトリを 1 つ以上追加してください。",
   "Search emoji…": "絵文字を検索…",
-  "No emoji found.": "絵文字が見つかりません。"
+  "No emoji found.": "絵文字が見つかりません。",
+  "Enable floating terminal": "フローティングターミナルを有効にする",
+  "Shows the floating terminal button and panel.": "フローティングターミナルのボタンとパネルを表示する。",
+  "Terminal directory": "ターミナルのディレクトリ",
+  "New floating terminals start here.": "新しいフローティングターミナルはここで開始する。",
+  "Toggle button location": "切り替えボタンの場所",
+  "The keyboard shortcut works regardless of where the toggle is shown.": "ボタンの場所にかかわらず、キーボードショートカットは使える。",
+  "Floating button": "フローティングボタン",
+  "Status bar": "ステータスバー",
+  "Floating terminal": "フローティングターミナル",
+  "Toggle Floating Terminal": "フローティングターミナルの切り替え",
+  "Show floating terminal": "フローティングターミナルを表示",
+  "Minimize floating terminal": "フローティングターミナルを最小化",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore": "元に戻す"
 }
