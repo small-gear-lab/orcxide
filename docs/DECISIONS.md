@@ -2659,7 +2659,7 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   is still asked about.
 - A worktree is "external" when it is neither under the workspace directory of orcxide, the one of the settings, nor
   the place the project sets. The primary checkout and a workspace with terminals are always listed. External ones are
-  listed by default, since orcxide has listed them so far.
+  hidden by default, as in Orca (#644).
 - Each mode has its own theme of a plugin (`plugin_theme_light`, `plugin_theme_dark`); `plugin_theme` still counts for
   its mode where a mode has none. Icon themes of plugins use the file format of Orca, with SVG files of the plugin.
 - "Reduce visual effects" turns off animations; orcxide draws no blur.
@@ -2931,3 +2931,7 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
   `systemd-inhibit`. The screen is held by `orcxide hold-screen`, which asks `org.freedesktop.ScreenSaver` or else the
   inhibit portal; a compositor that offers neither (as a bare sway) still turns the screen off, since GPUI has no
   `idle-inhibit` of Wayland. Orca's check whether the computer sleeps when its screen goes off is not made.
+- Worktrees made outside orcxide are hidden (`workspaces.hide_external = true`). They are only left out of the lists:
+  nothing is removed, and the cleanup rules see only what is listed.
+- The right sidebar is open on the first start and then as it was left (`side_closed` in `view.json`). Where there is
+  nothing to show (no directory) it is hidden until there is. Further windows start with it closed, as in Orca.

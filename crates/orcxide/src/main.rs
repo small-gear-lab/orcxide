@@ -239,6 +239,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.set_artifact_records(places.registry.with_file_name("artifact-shares.json"));
         workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
+        workbench.open_side_as_kept(window, cx);
         workbench.watch_for_notices(places.registry.with_file_name("notices.json"), cx);
     }
     Workbench::show_in_tray(window, cx);
@@ -324,6 +325,19 @@ fn hook(words: Vec<String>) -> ExitCode {
     }
 }
 
+/// Before anything of this run is written: whether orcxide was used before decides a changed default.
+fn settle_defaults() {
+    let Some(user) = Config::user_file() else {
+        return;
+    };
+    let ran_before = Places::of_user().is_some_and(|places| {
+        places.registry.exists() || places.registry.with_file_name("welcomed").exists()
+    });
+    if let Err(error) = Config::settle_defaults(&user, ran_before) {
+        eprintln!("orcxide: {}: {error}", user.display());
+    }
+}
+
 /// What terminals are given so that agents which take plugins from the environment load those of orcxide.
 fn plugins_of_terminals(config: &Config) {
     if config.agents.status_hooks
@@ -351,6 +365,7 @@ fn main() -> ExitCode {
         arguments.next();
         return daemon::command(arguments.next().as_deref());
     }
+    settle_defaults();
     if arguments.peek().is_some_and(|first| {
         cli::COMMANDS.contains(&first.as_str()) || first == "--help" || first == "-h"
     }) {
@@ -377,7 +392,7 @@ fn main() -> ExitCode {
 
     let config = Config::load().unwrap_or_else(|error| {
         eprintln!("orcxide: {error}; using the default settings");
-        Config::default()
+        Config::unreadable()
     });
 
     if let Some(failed) = through_the_proxy(&config) {
@@ -433,7 +448,7 @@ fn window_setup(log: Option<PathBuf>) -> workbench::WindowSetup {
     std::rc::Rc::new(move |workbench, window, cx| {
         let config = Config::load().unwrap_or_else(|error| {
             eprintln!("orcxide: {error}; using the default settings");
-            Config::default()
+            Config::unreadable()
         });
         apply(workbench, config, log.clone(), window, cx);
         keep_drafts(workbench);

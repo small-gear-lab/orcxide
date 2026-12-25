@@ -56,7 +56,8 @@ fn what_the_rules_match_is_removed_only_with_force_and_the_rest_is_kept() {
     fs::write(changed.join("new"), "work").expect("write");
     let rules = CleanupConfig {
         idle_days: 0,
-        ..CleanupConfig::default()
+        // Every rule off, the one of the workspaces of bots too.
+        ..CleanupConfig::off()
     };
     let mut world = World {
         repositories,

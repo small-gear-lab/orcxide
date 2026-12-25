@@ -310,6 +310,54 @@ mod tests {
         assert_eq!(evaluate(rules, &just), Err(Kept::RecentlyActive));
     }
 
+    fn bot(state: State, loss: &Loss) -> Facts<'_> {
+        Facts {
+            made: Some(Made::Bot),
+            ..facts(state, loss)
+        }
+    }
+
+    /// The rule that is on before it is chosen.
+    #[test]
+    fn by_default_only_a_finished_bot_workspace_that_loses_nothing_goes() {
+        let rules =
+            crate::config::CleanupConfig::default().rules(std::path::Path::new("/repository"));
+        let clean = Loss::default();
+        assert_eq!(
+            evaluate(rules, &bot(state(0, 2 * DAY), &clean)),
+            Ok(Reason::BotWorkspace)
+        );
+        for dirty in [
+            Loss {
+                changed: vec!["edited".to_owned()],
+                ..Loss::default()
+            },
+            Loss {
+                untracked: vec!["notes".to_owned()],
+                ..Loss::default()
+            },
+        ] {
+            assert_eq!(
+                evaluate(rules, &bot(state(0, 2 * DAY), &dirty)),
+                Err(Kept::Changes)
+            );
+        }
+        assert_eq!(
+            evaluate(rules, &bot(state(1, 2 * DAY), &clean)),
+            Err(Kept::Unmerged)
+        );
+        let detached = Loss {
+            commits: 1,
+            ..Loss::default()
+        };
+        assert_eq!(
+            evaluate(rules, &bot(state(0, 2 * DAY), &detached)),
+            Err(Kept::Unmerged)
+        );
+        // Nor anyone else's.
+        assert!(evaluate(rules, &facts(state(0, 2 * DAY), &clean)).is_err());
+    }
+
     #[test]
     fn what_can_remove_more_is_told_apart() {
         let rules = Rules {

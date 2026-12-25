@@ -575,7 +575,7 @@ impl Workbench {
             overlay: None,
             side: None,
             cleanup: None,
-            rules: CleanupConfig::default(),
+            rules: CleanupConfig::off(),
             rounds: cleanup::Rounds::default(),
             agents: AgentsConfig::default(),
             agent_path: None,

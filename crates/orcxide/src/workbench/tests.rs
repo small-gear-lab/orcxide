@@ -6764,6 +6764,34 @@ fn drag_across(selector: &'static str, across: f32, cx: &mut VisualTestContext) 
 }
 
 #[gpui_kit::test]
+fn the_right_sidebar_is_open_at_first_and_stays_as_it_was_left(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-side-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let file = root.join("view.json");
+    let (view, cx) = workbench(cx);
+    let started = |cx: &mut VisualTestContext| {
+        view.update_in(cx, |this, window, cx| {
+            this.side = None;
+            this.set_view_file(file.clone(), cx);
+            this.open_side_as_kept(window, cx);
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |this, _| this.side)
+    };
+    assert_eq!(started(cx), Some(super::side::Side::Files));
+    view.update_in(cx, |this, window, cx| {
+        this.toggle_side(super::side::Side::Files, window, cx);
+    });
+    assert_eq!(started(cx), None);
+    view.update_in(cx, |this, window, cx| {
+        this.toggle_side(super::side::Side::Changes, window, cx);
+    });
+    let written = std::fs::read_to_string(&file).expect("kept");
+    assert!(written.contains("\"side_closed\": false"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_sidebars_are_dragged_to_a_width_that_is_kept(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-view-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

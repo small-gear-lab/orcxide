@@ -223,7 +223,7 @@ impl Workbench {
     }
 
     /// Leave out the worktrees that were made outside orcxide, when they are not wanted. The primary checkout and
-    /// a workspace with terminals stay.
+    /// a workspace with terminals or files stay.
     fn hide_external_worktrees(&mut self) {
         let Some(places) = self.external_places() else {
             return;
@@ -233,6 +233,8 @@ impl Workbench {
             .iter()
             .filter(|w| !w.tabs.is_empty() || !w.asleep.is_empty())
             .filter_map(|w| w.path.as_ref())
+            // A file in a tab may hold what was typed and not saved.
+            .chain(self.files.iter().filter_map(|f| f.workspace.as_ref()))
             .collect();
         for project in &mut self.sidebar.projects {
             let repository = project.repository.path.clone();

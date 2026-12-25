@@ -342,7 +342,7 @@ impl Workbench {
                             setup(new, window, cx);
                         }
                         // Tidying up is done once, by the main window.
-                        new.rules = crate::config::CleanupConfig::default();
+                        new.rules = crate::config::CleanupConfig::off();
                     },
                 )
             });

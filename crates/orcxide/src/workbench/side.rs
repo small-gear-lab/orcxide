@@ -37,8 +37,10 @@ impl Workbench {
         let beside = |o| matches!(o, Overlay::Diff | Overlay::Chat);
         if self.shown_side() == Some(side) && self.overlay.is_none_or(beside) {
             self.side = None;
+            self.keep_side_closed(true, cx);
         } else {
             self.side = Some(side);
+            self.keep_side_closed(false, cx);
             self.refresh_side(window, cx);
         }
         // What was in the middle makes room for the terminals; the chat stays, to have files dropped onto it.
@@ -52,6 +54,10 @@ impl Workbench {
 
     /// Read what the sidebar shows for the workspace that is shown now.
     pub(super) fn refresh_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // It comes back where there was nothing for it to show.
+        if self.side.is_none() && self.wants_side() {
+            self.side = Some(self.sidebar.side_was.unwrap_or(Side::Files));
+        }
         let found = match self.shown_side() {
             Some(Side::Files) => self.open_files(window, cx),
             Some(Side::Changes) => self.open_changes(window, cx),

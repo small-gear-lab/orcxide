@@ -184,7 +184,12 @@ impl Workbench {
                 }
                 cx.background_executor().timer(wait).await;
                 wait = EVERY;
-                let run = this.update_in(cx, |this, window, cx| this.run_rules(window, cx));
+                // Tidying up is done once, by the main window.
+                let run = this.update_in(cx, |this, window, cx| {
+                    if !this.is_secondary() {
+                        this.run_rules(window, cx);
+                    }
+                });
                 if run.is_err() {
                     break;
                 }

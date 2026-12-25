@@ -118,7 +118,7 @@ impl Default for OpenInApplications {
 }
 
 /// Where new workspaces are made and what their branches are called.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorkspacesConfig {
     /// A directory shared by all projects, or a relative one inside each project; the one of orcxide when empty.
@@ -127,8 +127,21 @@ pub struct WorkspacesConfig {
     pub branch_prefix_custom: String,
     /// Fast-forward the local base branch when a workspace is made, unless it has work of its own.
     pub update_local_base: bool,
-    /// Leave the worktrees of a project that were made outside orcxide out of the lists.
+    /// Leave the worktrees of a project that were made outside orcxide out of the lists. Nothing is done to them.
     pub hide_external: bool,
+}
+
+impl Default for WorkspacesConfig {
+    fn default() -> Self {
+        Self {
+            directory: String::new(),
+            branch_prefix: PrefixChoice::default(),
+            branch_prefix_custom: String::new(),
+            update_local_base: false,
+            // As Orca.
+            hide_external: true,
+        }
+    }
 }
 
 /// How changes are listed and compared, and what a new pull request starts with.
@@ -964,7 +977,8 @@ pub struct CustomAgent {
     pub command: Vec<String>,
 }
 
-/// When worktrees are removed without being asked. Off unless turned on.
+/// When worktrees are removed without being asked. As in Orca, only that of the finished workspaces of bots is on
+/// before it is chosen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 #[allow(clippy::struct_excessive_bools)]
@@ -1009,7 +1023,7 @@ impl Default for CleanupConfig {
             merged: false,
             unchanged: false,
             unchanged_days: 1,
-            bot_workspaces: false,
+            bot_workspaces: true,
             orchestration_workers: false,
             repositories: BTreeMap::new(),
         }
@@ -1017,6 +1031,15 @@ impl Default for CleanupConfig {
 }
 
 impl CleanupConfig {
+    /// No rule at all: for where the settings could not be read, and for a window that has none of its own.
+    #[must_use]
+    pub fn off() -> Self {
+        Self {
+            bot_workspaces: false,
+            ..Self::default()
+        }
+    }
+
     /// Every rule that applies to the workspaces of a repository.
     #[must_use]
     pub fn rules(&self, repository: &Path) -> Rules {
@@ -1288,6 +1311,10 @@ pub fn terminal_limit() -> u16 {
     Config::load().map_or(0, |config| config.terminal.max_terminals)
 }
 
+/// The note of [`Config::settle_defaults`], and what it says of a profile from before.
+const PROFILE_MARK: &str = "profile";
+const FROM_BEFORE: &str = "from-before\n";
+
 impl Config {
     /// Read the settings; the defaults when there is no file. What an administrator sets in [`MANAGED`] stands
     /// over what the user sets.
@@ -1326,6 +1353,62 @@ impl Config {
         text: Option<&str>,
         managed: &Path,
     ) -> Result<Self, String> {
+        let mut config = Self::load_files(user, text, managed)?;
+        // A profile from before the cleanup of the finished workspaces of bots was on keeps it off, as in Orca,
+        // until it is chosen.
+        let chooses = |text: io::Result<String>| {
+            text.ok()
+                .and_then(|text| text.parse::<toml::Table>().ok())
+                .is_some_and(|table| {
+                    let cleanup = table.get("cleanup");
+                    cleanup.and_then(|c| c.get("bot_workspaces")).is_some()
+                })
+        };
+        if let Some(user) = user
+            && std::fs::read_to_string(user.with_file_name(PROFILE_MARK))
+                .is_ok_and(|mark| mark == FROM_BEFORE)
+            && !chooses(
+                text.map_or_else(|| std::fs::read_to_string(user), |text| Ok(text.to_owned())),
+            )
+            && !chooses(std::fs::read_to_string(managed))
+        {
+            config.cleanup.bot_workspaces = false;
+        }
+        Ok(config)
+    }
+
+    /// The settings to go on with when those of the files cannot be read: nothing is removed by itself.
+    #[must_use]
+    pub fn unreadable() -> Self {
+        Self {
+            cleanup: CleanupConfig::off(),
+            ..Self::default()
+        }
+    }
+
+    /// Note once, beside the settings of the user, whether the profile was there before the defaults changed.
+    /// `ran_before` says that orcxide was run in it before.
+    ///
+    /// # Errors
+    ///
+    /// When the note cannot be written.
+    pub fn settle_defaults(user: &Path, ran_before: bool) -> io::Result<()> {
+        let mark = user.with_file_name(PROFILE_MARK);
+        if mark.exists() {
+            return Ok(());
+        }
+        let said = if ran_before || user.exists() {
+            FROM_BEFORE
+        } else {
+            "new\n"
+        };
+        if let Some(directory) = mark.parent() {
+            std::fs::create_dir_all(directory)?;
+        }
+        std::fs::write(mark, said)
+    }
+
+    fn load_files(user: Option<&Path>, text: Option<&str>, managed: &Path) -> Result<Self, String> {
         let read = |path: &Path| match std::fs::read_to_string(path) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -1369,7 +1452,15 @@ impl Config {
         // A mistake of the user must not take away what the administrator set.
         of_user.and_then(both).or_else(|error| {
             eprintln!("orcxide: {error}; using only {}", managed.display());
-            both(toml::Table::new()).map_err(|error| named(managed, error))
+            // What the user chose of the cleanup is not known then.
+            both(toml::Table::new())
+                .map(|mut config| {
+                    if !set.contains("bot_workspaces") {
+                        config.cleanup.bot_workspaces = false;
+                    }
+                    config
+                })
+                .map_err(|error| named(managed, error))
         })
     }
 
@@ -1497,6 +1588,7 @@ mod tests {
         assert!((config.font.size - 18.0).abs() < f32::EPSILON);
         assert_eq!(config.font.fallbacks, FontConfig::default().fallbacks);
         assert_eq!(config.theme, ThemeChoice::System);
+        assert!(config.workspaces.hide_external);
     }
 
     #[test]
@@ -1516,6 +1608,42 @@ mod tests {
             Ok(KeepAwake::On)
         );
         assert!(read("[notifications]\nkeep_awake = \"later\"").is_err());
+    }
+
+    #[test]
+    fn only_a_new_profile_cleans_up_bot_workspaces_unasked() {
+        let root = std::env::temp_dir().join(format!("orcxide-cohort-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let managed = root.join("managed.toml");
+        let on = |user: &Path| {
+            let config = Config::load_from(Some(user), &managed).expect("valid");
+            config.cleanup.bot_workspaces
+        };
+        let new = root.join("new/config.toml");
+        Config::settle_defaults(&new, false).expect("noted");
+        assert!(on(&new));
+        // Also once it was used and has settings.
+        std::fs::write(&new, "vim = true").expect("write");
+        Config::settle_defaults(&new, true).expect("noted");
+        assert!(on(&new));
+
+        // One that was used before, with or without settings, keeps it off until it is chosen.
+        let used = root.join("used/config.toml");
+        Config::settle_defaults(&used, true).expect("noted");
+        assert!(!on(&used));
+        let set = root.join("set/config.toml");
+        std::fs::create_dir_all(root.join("set")).expect("directory");
+        std::fs::write(&set, "vim = true").expect("write");
+        Config::settle_defaults(&set, false).expect("noted");
+        assert!(!on(&set));
+        std::fs::write(&set, "[cleanup]\nbot_workspaces = true").expect("write");
+        assert!(on(&set));
+        // Settings that cannot be read remove nothing.
+        assert!(!Config::unreadable().cleanup.rules(Path::new("/r")).any());
+        std::fs::write(&managed, "").expect("write");
+        std::fs::write(&new, "nonsense").expect("write");
+        assert!(!on(&new));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

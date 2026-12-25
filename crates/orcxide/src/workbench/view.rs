@@ -40,6 +40,8 @@ pub(super) struct View {
     pub(super) no_wrap: bool,
     /// The long lines of the changes are wrapped.
     pub(super) diff_wrap: bool,
+    /// The sidebar at the right was closed. It is open on the first start, as in Orca.
+    pub(super) side_closed: bool,
 }
 
 impl Default for View {
@@ -51,6 +53,7 @@ impl Default for View {
             cards: Cards::default(),
             no_wrap: false,
             diff_wrap: false,
+            side_closed: false,
         }
     }
 }
@@ -102,6 +105,23 @@ fn handle<T: Copy + 'static>(id: &'static str, edge: T, cx: &App) -> Stateful<Di
 }
 
 impl Workbench {
+    /// Open the sidebar at the right unless it was left closed; for when the view file was just read.
+    pub fn open_side_as_kept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.wants_side() {
+            self.refresh_side(window, cx);
+        }
+    }
+
+    /// Whether the sidebar at the right is to be open: only a window that keeps its arrangement says so.
+    pub(super) const fn wants_side(&self) -> bool {
+        self.kept.file.is_some() && !self.kept.view.side_closed
+    }
+
+    /// Keep that the user opened or closed the sidebar at the right.
+    pub(super) fn keep_side_closed(&mut self, closed: bool, cx: &mut Context<Self>) {
+        self.arrange_window(|view| view.side_closed = closed, cx);
+    }
+
     /// Keep how the window is arranged in this file, and arrange it as it says.
     pub fn set_view_file(&mut self, file: PathBuf, cx: &mut Context<Self>) {
         // A file that cannot be read, or is not what was written, gives the usual arrangement.

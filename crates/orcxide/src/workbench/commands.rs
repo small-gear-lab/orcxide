@@ -71,8 +71,10 @@ impl Workbench {
     fn toggle_right_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(side) = self.side.take() {
             self.sidebar.side_was = Some(side);
+            self.keep_side_closed(true, cx);
         } else {
             self.side = Some(self.sidebar.side_was.unwrap_or(Side::Files));
+            self.keep_side_closed(false, cx);
             self.refresh_side(window, cx);
         }
         self.focus_active(window, cx);
