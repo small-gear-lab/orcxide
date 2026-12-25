@@ -5,9 +5,12 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
+mod tools;
+
 use crate::groups::Item;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -38,6 +41,8 @@ pub(super) struct Chat {
     pub(super) codex_asks: Vec<Question>,
     pub(super) asked: Option<Asked>,
     scroll: ScrollHandle,
+    /// The rows of tools that are open, by their calls.
+    opened: HashSet<String>,
 }
 
 impl Chat {
@@ -87,6 +92,7 @@ impl Workbench {
             codex_asks: Vec::new(),
             asked: None,
             scroll: ScrollHandle::new(),
+            opened: HashSet::new(),
         });
         self.overlay = Some(Overlay::Chat);
         self.cleanup = None;
@@ -249,10 +255,7 @@ impl Workbench {
             && Status::read(&chat.status_file) == Some(Status::Waiting);
         let messages = chat.messages.iter().enumerate().map(|(index, message)| {
             if message.tool {
-                return div()
-                    .opacity(0.6)
-                    .child(format!("▸ {}", message.text))
-                    .into_any_element();
+                return Self::tool_row(chat, index, message, cx);
             }
             let text = message.text.clone();
             div()

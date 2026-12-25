@@ -8567,3 +8567,6 @@ mod notebook;
 
 #[path = "handoff/tests.rs"]
 mod hand_off;
+
+#[path = "chat/tests.rs"]
+mod chat_view;

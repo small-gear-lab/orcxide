@@ -2055,3 +2055,11 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
   its text; only without a transcript is the end of the screen handed over, at most 36 000 characters.
 - As in Orca, Claude Code gets them unsent, so they can be read and changed first; the other agents start on them.
 - Orca's "Fork from this response" belongs to its own chat view and is left to the work on the chat.
+
+## Tools in the chat (ported from Orca)
+
+- A call of a tool is one line, with Orca's words; it opens to its output, and a call that edits files to the changes,
+  removed and added lines marked. The changes are read from what the call was asked (`Edit`, `MultiEdit`, `Write`,
+  `apply_patch`), not from the files, so they stay as they were said even when the files change later.
+- At most 8 000 characters of an output and 400 lines of the changes of a file are kept.
+- Orca also folds a run of calls into one, sums the changes of a turn and highlights the code; not here yet.

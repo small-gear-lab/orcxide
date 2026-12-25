@@ -1,6 +1,8 @@
 //! The past conversations that agents keep on this machine.
 
 mod cache;
+mod calls;
+pub use calls::{Call, Change, FileEdit, Line};
 mod chats;
 mod databases;
 mod devin;
@@ -210,6 +212,8 @@ pub struct Message {
     pub text: String,
     /// A call of a tool and not something said.
     pub tool: bool,
+    /// The call, for the agents whose conversation is shown as a chat.
+    pub call: Option<Box<Call>>,
 }
 
 /// How many messages of a conversation are shown.
@@ -343,6 +347,7 @@ impl Reading {
             from_user: role == "user",
             text: message.to_owned(),
             tool: false,
+            call: None,
         });
         self.trim();
         if role == "user" && self.first.is_none() {
@@ -382,8 +387,29 @@ impl Reading {
             from_user: false,
             text: format!("{name} {told}").trim_end().to_owned(),
             tool: true,
+            call: None,
         });
         self.trim();
+    }
+
+    /// A tool that was called, with all that the chat shows of it.
+    fn detailed(&mut self, id: Option<&str>, name: &str, input: &Value) {
+        self.call(name, input);
+        if let Some(message) = self.messages.last_mut() {
+            message.call = Some(Box::new(Call::new(id.unwrap_or_default(), name, input)));
+        }
+    }
+
+    /// What came of the call with this id.
+    fn answered(&mut self, id: &str, output: &str, failed: bool) {
+        let mut calls = self
+            .messages
+            .iter_mut()
+            .rev()
+            .filter_map(|m| m.call.as_mut());
+        if let Some(call) = calls.find(|call| !id.is_empty() && call.id == id) {
+            call.answered(output, failed);
+        }
     }
 
     fn claude(&mut self, line: &Value) {
@@ -399,10 +425,18 @@ impl Reading {
                 if let Some(content) = line.pointer("/message/content") {
                     self.hear(role, &said(content));
                     for part in content.as_array().into_iter().flatten() {
+                        if part.get("type").and_then(Value::as_str) == Some("tool_result")
+                            && let Some(id) = part.get("tool_use_id").and_then(Value::as_str)
+                        {
+                            let output = part.get("content").map_or_default(said);
+                            let failed = part.get("is_error").and_then(Value::as_bool);
+                            self.answered(id, &output, failed == Some(true));
+                        }
                         if part.get("type").and_then(Value::as_str) == Some("tool_use")
                             && let Some(name) = part.get("name").and_then(Value::as_str)
                         {
-                            self.call(name, part.get("input").unwrap_or(&Value::Null));
+                            let id = part.get("id").and_then(Value::as_str);
+                            self.detailed(id, name, part.get("input").unwrap_or(&Value::Null));
                         }
                     }
                 }
@@ -427,7 +461,28 @@ impl Reading {
                     .and_then(|a| serde_json::from_str(a).ok())
                     .unwrap_or(Value::Null);
                 if let Some(name) = field("name") {
-                    self.call(name, &input);
+                    self.detailed(field("call_id"), name, &input);
+                }
+            }
+            Some("response_item") if field("type") == Some("custom_tool_call") => {
+                if let Some(name) = field("name") {
+                    let input = payload.get("input").unwrap_or(&Value::Null);
+                    self.detailed(field("call_id"), name, input);
+                }
+            }
+            Some("response_item")
+                if matches!(
+                    field("type"),
+                    Some("function_call_output" | "custom_tool_call_output")
+                ) =>
+            {
+                let output = payload.get("output").map_or_default(|output| {
+                    let text = output.get("content").unwrap_or(output);
+                    said(text)
+                });
+                let failed = payload.pointer("/output/success").and_then(Value::as_bool);
+                if let Some(id) = field("call_id") {
+                    self.answered(id, &output, failed == Some(false));
                 }
             }
             Some("response_item") if field("type") == Some("message") => {

@@ -141,8 +141,9 @@ pub use repository::{clone_repository, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
 pub use search::{HITS, Hit, Query, search};
 pub use sessions::{
-    Message, Roots, Session, add_resume_arguments, conversation, resume_arguments, session_cache,
-    session_file_of, sessions, sessions_where,
+    Call as ToolCall, Change as EditKind, FileEdit, Line as EditLine, Message, Roots, Session,
+    add_resume_arguments, conversation, resume_arguments, session_cache, session_file_of, sessions,
+    sessions_where,
 };
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,
