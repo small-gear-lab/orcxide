@@ -3228,5 +3228,21 @@
   "Delete {} bot?": "{} bot silinsin mi?",
   "Delete {} bots?": "{} bot silinsin mi?",
   "Delete bots": "Botları sil",
-  "Their folders stay on disk, with their soul and memory: {}.": "Klasörleri, ruhları ve hafızalarıyla birlikte diskte kalır: {}."
+  "Their folders stay on disk, with their soul and memory: {}.": "Klasörleri, ruhları ve hafızalarıyla birlikte diskte kalır: {}.",
+  "Hand to bot…": "Bota devret…",
+  "Hand to bot": "Bota devret",
+  "Hand over": "Devret",
+  "e.g. get it merged by Friday": "örn. cumaya kadar birleştir",
+  "It has no agents running.": "Çalışan aracısı yok.",
+  "Its agent keeps running and works for the bot.": "Aracısı çalışmaya devam eder ve bot için çalışır.",
+  "Its {} agents keep running and work for the bot.": "{} aracısı çalışmaya devam eder ve bot için çalışır.",
+  "Has it now": "Şu an onda",
+  "New bot…": "Yeni bot…",
+  "Set one up for this workspace": "Bu çalışma alanı için bir tane kur",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "Bu çalışma alanı şu an {} botunda. Devredince aracılarıyla birlikte {} botuna geçer.",
+  "Hand {} to a bot": "{} alanını bir bota devret",
+  "What should it do with this? (optional)": "Bununla ne yapsın? (isteğe bağlı)",
+  "A goal of at most {} characters": "En fazla {} karakterlik bir hedef",
+  "Pick a bot": "Bir bot seçin",
+  "It no longer holds these workspaces, which stay: {}": "Bu çalışma alanlarını artık tutmaz, alanlar kalır: {}"
 }

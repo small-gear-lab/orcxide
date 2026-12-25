@@ -10151,3 +10151,65 @@ fn several_bots_are_picked_paused_hidden_and_deleted_together(cx: &mut TestAppCo
     assert_eq!(picked(cx), Vec::<String>::new());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx, root) = with_bots("bot-hand", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+    };
+    let scout = store.create("Scout", settings).expect("made");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    let work = root.join("fix-relay");
+    std::fs::create_dir_all(&work).expect("directory");
+
+    // Nothing is handed over without a bot.
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.ask_hand_over(work.clone(), window, cx));
+        });
+        cx.run_until_parked();
+    };
+    let confirm = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.confirm_field(window, cx)));
+        cx.run_until_parked();
+    };
+    ask(cx);
+    cx.simulate_input("merge it by Friday");
+    confirm(cx);
+    assert!(store.handed().read().expect("read").is_empty());
+
+    let row: &'static str = Box::leak(format!("hand-{}", scout.folder).into_boxed_str());
+    press(row, cx);
+    confirm(cx);
+    let told_so = told(&root, "merge it by Friday", cx);
+    assert!(
+        told_so.contains("your owner just handed you the workspace fix-relay"),
+        "{told_so}"
+    );
+    assert_eq!(store.handed().read().expect("read")[&work], scout.folder);
+
+    // A new bot for it is named after the work, takes it over and is told of it instead of greeting.
+    ask(cx);
+    press("hand-new-bot", cx);
+    confirm(cx);
+    let told_so = told(&root, "I've taken over fix-relay", cx);
+    assert!(told_so.contains("It has no agents open."), "{told_so}");
+    let held = store.handed().read().expect("read")[&work].clone();
+    assert_ne!(held, scout.folder);
+    assert_eq!(store.get(&held).expect("made").name, "Relay");
+}

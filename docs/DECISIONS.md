@@ -2883,3 +2883,17 @@ has unsaved changes.
 - The filters are Orca's Hide sleeping, paused and popped-out bots, kept with the folders. A search shows what
   matches whatever the filters are. "Hide sleeping workers", "Worker display" and collapsing all belong to the
   chats and workers under a bot (#651).
+
+## Bots: handing a workspace to a bot (#653)
+
+"Hand to bot…" is in the menu of a git checkout in the list, as in Orca, not in that of a folder or of a bot's home.
+The dialog picks the bot, takes an optional goal and offers a new bot named after the work.
+
+- **Who holds it** is kept beside the homes in `bots.handed.json`, one bot to a workspace. Deleting a bot lets go of
+  what it held, and the question of the deletion names those workspaces.
+- **How the bot is told:** a new chat of the bot starts with Orca's words for the take-over. Orca says them into the
+  bot's Home Chat, which orcxide does not have yet (#651).
+- **Without a goal** the bot is told to run nothing and ask what to do. With one it asks the agents of the workspace
+  where things stand and then starts on the goal.
+- **Not as Orca:** the agents of the workspace are named by their tabs, and the bot gets their handles with
+  `terminal list`; the runs of their Tasks are not rebound to the bot.

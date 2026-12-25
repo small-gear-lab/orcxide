@@ -48,6 +48,8 @@ pub(super) enum Question {
     Folder(super::bot_folders::FolderAsk),
     /// The members of a new group chat, or of the one of this id.
     Group(Option<u64>),
+    /// Which bot takes over the workspace at this path, and what it should do with it.
+    HandOver(PathBuf),
 }
 
 pub(super) struct Field {
@@ -612,6 +614,7 @@ impl Workbench {
                 | Question::RenameChat(_)
                 | Question::Folder(_)
                 | Question::Group(_)
+                | Question::HandOver(_)
                 | Question::Import
         ) {
             // After what the field still tells of the key: a change of its text would take the error away.
@@ -623,6 +626,7 @@ impl Workbench {
                 }
                 Question::Folder(ask) => this.answer_folder(&ask, &name, window, cx),
                 Question::Group(id) => this.answer_group(id, &name, window, cx),
+                Question::HandOver(path) => this.answer_hand_over(&path, &name, window, cx),
                 Question::Import => this.create_import(&name, window, cx),
                 _ => this.create_bot(&name, window, cx),
             });
@@ -634,6 +638,7 @@ impl Workbench {
             | Question::RenameChat(_)
             | Question::Folder(_)
             | Question::Group(_)
+            | Question::HandOver(_)
             | Question::Import => {
                 return;
             }

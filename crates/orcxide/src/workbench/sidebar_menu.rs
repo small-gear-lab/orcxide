@@ -101,6 +101,13 @@ impl Workbench {
         let menu = Self::state_entries(workbench, path, &shown, menu);
         let menu = Self::delete_entries(workbench, path, &shown, menu);
         let menu = Self::details_entries(workbench, path, &shown, menu, window, cx);
+        // Only a git checkout can be handed over, as in Orca.
+        let menu = match workbench.upgrade() {
+            Some(this) if shown.removes != Removes::Folder => {
+                this.read(cx).hand_entry(workbench, path, menu)
+            }
+            _ => menu,
+        };
         let menu = Self::window_entries(workbench, path, menu.separator(), window, cx);
         Self::elsewhere_entries(workbench, path, shown, menu, window, cx)
     }

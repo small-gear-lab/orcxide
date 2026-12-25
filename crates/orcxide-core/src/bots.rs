@@ -32,6 +32,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::Permissions;
 use crate::bot_github::GitHubRecords;
+use crate::bot_handed::Handed;
 use crate::bot_memory::MEMORY_LINES;
 use crate::bot_tidy::Tidies;
 
@@ -588,6 +589,12 @@ impl Bots {
     #[must_use]
     pub fn groups(&self) -> Groups {
         Groups::new(self.root.with_extension("groups.json"))
+    }
+
+    /// The workspaces that were handed to bots, beside the homes.
+    #[must_use]
+    pub fn handed(&self) -> Handed {
+        Handed::new(self.root.with_extension("handed.json"))
     }
 
     /// The folders and the order of the bots, beside the homes.

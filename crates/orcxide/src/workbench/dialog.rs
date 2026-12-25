@@ -185,6 +185,7 @@ impl Workbench {
             }
             Question::Group(None) => (tr("New group"), tr("Create"), None),
             Question::Group(Some(_)) => (tr("Manage members"), tr("Save"), None),
+            Question::HandOver(_) => (tr("Hand to bot"), tr("Hand over"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
@@ -234,7 +235,7 @@ impl Workbench {
                     .child(project.display().to_string())
                     .child(self.tour_anchor(TourTarget::CreationProject))
             }))
-            .children(field.project.as_ref().map(|p| Self::project_kinds(p, cx)))
+            .children(self.above_field(field, cx))
             // The icon is changed without a field, which still has the keys.
             .child(match field.question {
                 Question::Folder(FolderAsk::Icon(_)) => div()
@@ -272,6 +273,14 @@ impl Workbench {
             )
             .child(Self::answers(field, confirm, cx));
         Some((title, content.into_any_element()))
+    }
+
+    /// What is chosen above the field: the kind of a new project, or the bot that takes a workspace.
+    fn above_field(&self, field: &Field, cx: &Context<Self>) -> Option<Div> {
+        match &field.question {
+            Question::HandOver(path) => Some(self.hand_over_choice(path, cx)),
+            _ => field.project.as_ref().map(|p| Self::project_kinds(p, cx)),
+        }
     }
 
     fn folder_words(ask: &FolderAsk) -> (&'static str, &'static str) {

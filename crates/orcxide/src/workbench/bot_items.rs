@@ -151,7 +151,9 @@ impl Workbench {
         let said: String = owed.join(" ").chars().filter(|c| !c.is_control()).collect();
         match (to, here) {
             (To::Pane(view), _) => view.read(cx).say(&said),
-            (_, Some(bot)) => self.start_bot_chat(&bot, Some(&said), window, cx),
+            (_, Some(bot)) => {
+                self.start_bot_chat(&bot, Some(&said), window, cx);
+            }
             _ => {}
         }
     }

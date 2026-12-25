@@ -138,7 +138,7 @@ impl Workbench {
     }
 
     /// The project and the name of the workspace at `path`, as the list shows them.
-    fn labels_of(&self, path: &Path) -> (Option<String>, String) {
+    pub(super) fn labels_of(&self, path: &Path) -> (Option<String>, String) {
         let file_name = |path: &Path| {
             path.file_name()
                 .map_or_default(|name| name.to_string_lossy().into_owned())

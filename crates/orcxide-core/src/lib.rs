@@ -6,6 +6,7 @@ mod bot_chats;
 mod bot_folders;
 mod bot_github;
 mod bot_groups;
+mod bot_handed;
 mod bot_history;
 mod bot_import;
 mod bot_items;
@@ -13,6 +14,7 @@ mod bot_memory;
 mod bot_mentions;
 mod bot_quiet;
 mod bot_skills;
+mod bot_take_over;
 mod bot_templates;
 mod bot_text_scan;
 mod bot_tidy;
@@ -86,6 +88,7 @@ pub use bot_groups::{
     GROUP_HANDOFFS, GROUP_MEMBERS, Group, GroupError, GroupMessage, Groups, Member, ReplyMode,
     group_turn,
 };
+pub use bot_handed::Handed;
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
 pub use bot_import::{
     EXPORT_PROMPT, FROM_FILE, GUIDE_FILE, ImportApp, ImportCandidate, ImportedFrom, REPLY_MAX,
@@ -102,6 +105,7 @@ pub use bot_memory::{
 };
 pub use bot_quiet::{BOT_QUIET_MARKER, is_quiet_bot_reply};
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
+pub use bot_take_over::TakeOver;
 pub use bot_templates::{
     TEMPLATE_CATEGORIES, TEMPLATES, Template, TemplateMatch, TemplateSchedule, connector_name,
     skill_line,

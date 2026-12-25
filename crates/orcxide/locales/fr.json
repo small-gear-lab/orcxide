@@ -3228,5 +3228,21 @@
   "Delete {} bot?": "Supprimer {} bot ?",
   "Delete {} bots?": "Supprimer {} bots ?",
   "Delete bots": "Supprimer les bots",
-  "Their folders stay on disk, with their soul and memory: {}.": "Leurs dossiers restent sur le disque, avec leur âme et leur mémoire : {}."
+  "Their folders stay on disk, with their soul and memory: {}.": "Leurs dossiers restent sur le disque, avec leur âme et leur mémoire : {}.",
+  "Hand to bot…": "Confier à un bot…",
+  "Hand to bot": "Confier à un bot",
+  "Hand over": "Confier",
+  "e.g. get it merged by Friday": "p. ex. le fusionner d’ici vendredi",
+  "It has no agents running.": "Aucun agent n’y tourne.",
+  "Its agent keeps running and works for the bot.": "Son agent continue et travaille pour le bot.",
+  "Its {} agents keep running and work for the bot.": "Ses {} agents continuent et travaillent pour le bot.",
+  "Has it now": "L’a actuellement",
+  "New bot…": "Nouveau bot…",
+  "Set one up for this workspace": "En créer un pour cet espace de travail",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "{} a actuellement cet espace de travail. Le confier le déplace, avec ses agents, vers {}.",
+  "Hand {} to a bot": "Confier {} à un bot",
+  "What should it do with this? (optional)": "Que doit-il en faire ? (facultatif)",
+  "A goal of at most {} characters": "Un objectif d’au plus {} caractères",
+  "Pick a bot": "Choisissez un bot",
+  "It no longer holds these workspaces, which stay: {}": "Il ne détient plus ces espaces de travail, qui restent : {}"
 }

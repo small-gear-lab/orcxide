@@ -3228,5 +3228,21 @@
   "Delete {} bot?": "删除 {} 个机器人？",
   "Delete {} bots?": "删除 {} 个机器人？",
   "Delete bots": "删除机器人",
-  "Their folders stay on disk, with their soul and memory: {}.": "它们的文件夹连同灵魂和记忆保留在磁盘上：{}。"
+  "Their folders stay on disk, with their soul and memory: {}.": "它们的文件夹连同灵魂和记忆保留在磁盘上：{}。",
+  "Hand to bot…": "交给机器人…",
+  "Hand to bot": "交给机器人",
+  "Hand over": "移交",
+  "e.g. get it merged by Friday": "例如：周五前合并",
+  "It has no agents running.": "其中没有正在运行的智能体。",
+  "Its agent keeps running and works for the bot.": "其智能体继续运行，为机器人工作。",
+  "Its {} agents keep running and work for the bot.": "其 {} 个智能体继续运行，为机器人工作。",
+  "Has it now": "当前持有",
+  "New bot…": "新建机器人…",
+  "Set one up for this workspace": "为此工作区设置一个",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "此工作区目前由 {} 持有。移交后，它及其智能体将归 {}。",
+  "Hand {} to a bot": "将 {} 交给机器人",
+  "What should it do with this? (optional)": "让它做什么？（可选）",
+  "A goal of at most {} characters": "目标最多 {} 个字符",
+  "Pick a bot": "请选择机器人",
+  "It no longer holds these workspaces, which stay: {}": "它不再持有这些工作区（工作区保留）：{}"
 }

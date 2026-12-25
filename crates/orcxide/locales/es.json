@@ -3228,5 +3228,21 @@
   "Delete {} bot?": "¿Eliminar {} bot?",
   "Delete {} bots?": "¿Eliminar {} bots?",
   "Delete bots": "Eliminar bots",
-  "Their folders stay on disk, with their soul and memory: {}.": "Sus carpetas permanecen en el disco, con su alma y memoria: {}."
+  "Their folders stay on disk, with their soul and memory: {}.": "Sus carpetas permanecen en el disco, con su alma y memoria: {}.",
+  "Hand to bot…": "Entregar a un bot…",
+  "Hand to bot": "Entregar a un bot",
+  "Hand over": "Entregar",
+  "e.g. get it merged by Friday": "p. ej. fusionarlo antes del viernes",
+  "It has no agents running.": "No tiene agentes en ejecución.",
+  "Its agent keeps running and works for the bot.": "Su agente sigue en ejecución y trabaja para el bot.",
+  "Its {} agents keep running and work for the bot.": "Sus {} agentes siguen en ejecución y trabajan para el bot.",
+  "Has it now": "Lo tiene ahora",
+  "New bot…": "Nuevo bot…",
+  "Set one up for this workspace": "Configura uno para este espacio de trabajo",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "{} tiene ahora este espacio de trabajo. Al entregarlo, pasa con sus agentes a {}.",
+  "Hand {} to a bot": "Entregar {} a un bot",
+  "What should it do with this? (optional)": "¿Qué debe hacer con esto? (opcional)",
+  "A goal of at most {} characters": "Un objetivo de como máximo {} caracteres",
+  "Pick a bot": "Elige un bot",
+  "It no longer holds these workspaces, which stay: {}": "Deja de tener estos espacios de trabajo, que permanecen: {}"
 }

@@ -3228,5 +3228,21 @@
   "Delete {} bot?": "봇 {}개를 삭제할까요?",
   "Delete {} bots?": "봇 {}개를 삭제할까요?",
   "Delete bots": "봇 삭제",
-  "Their folders stay on disk, with their soul and memory: {}.": "폴더는 soul과 memory와 함께 디스크에 남습니다: {}."
+  "Their folders stay on disk, with their soul and memory: {}.": "폴더는 soul과 memory와 함께 디스크에 남습니다: {}.",
+  "Hand to bot…": "봇에게 넘기기…",
+  "Hand to bot": "봇에게 넘기기",
+  "Hand over": "넘기기",
+  "e.g. get it merged by Friday": "예: 금요일까지 병합",
+  "It has no agents running.": "실행 중인 에이전트가 없습니다.",
+  "Its agent keeps running and works for the bot.": "에이전트는 계속 실행되며 봇을 위해 일합니다.",
+  "Its {} agents keep running and work for the bot.": "에이전트 {}개는 계속 실행되며 봇을 위해 일합니다.",
+  "Has it now": "현재 담당",
+  "New bot…": "새 봇…",
+  "Set one up for this workspace": "이 작업 공간용으로 설정",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "지금은 {}에게 이 작업 공간이 있습니다. 넘기면 에이전트와 함께 {}(으)로 옮겨집니다.",
+  "Hand {} to a bot": "{}을(를) 봇에게 넘기기",
+  "What should it do with this? (optional)": "이것으로 무엇을 해야 하나요? (선택)",
+  "A goal of at most {} characters": "목표는 최대 {}자",
+  "Pick a bot": "봇을 선택하세요",
+  "It no longer holds these workspaces, which stay: {}": "다음 작업 공간은 더 이상 담당하지 않으며 그대로 남습니다: {}"
 }

@@ -3228,5 +3228,21 @@
   "Delete {} bot?": "刪除 {} 個機器人？",
   "Delete {} bots?": "刪除 {} 個機器人？",
   "Delete bots": "刪除機器人",
-  "Their folders stay on disk, with their soul and memory: {}.": "它們的資料夾連同靈魂與記憶保留在磁碟上：{}。"
+  "Their folders stay on disk, with their soul and memory: {}.": "它們的資料夾連同靈魂與記憶保留在磁碟上：{}。",
+  "Hand to bot…": "交給機器人…",
+  "Hand to bot": "交給機器人",
+  "Hand over": "移交",
+  "e.g. get it merged by Friday": "例如：週五前合併",
+  "It has no agents running.": "其中沒有正在執行的代理。",
+  "Its agent keeps running and works for the bot.": "其代理繼續執行，為機器人工作。",
+  "Its {} agents keep running and work for the bot.": "其 {} 個代理繼續執行，為機器人工作。",
+  "Has it now": "目前持有",
+  "New bot…": "新增機器人…",
+  "Set one up for this workspace": "為此工作區設定一個",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "此工作區目前由 {} 持有。移交後，它及其代理將歸 {}。",
+  "Hand {} to a bot": "將 {} 交給機器人",
+  "What should it do with this? (optional)": "讓它做什麼？（選填）",
+  "A goal of at most {} characters": "目標最多 {} 個字元",
+  "Pick a bot": "請選擇機器人",
+  "It no longer holds these workspaces, which stay: {}": "它不再持有這些工作區（工作區保留）：{}"
 }

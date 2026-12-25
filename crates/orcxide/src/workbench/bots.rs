@@ -69,6 +69,8 @@ pub(super) struct Roster {
     pub(super) import: Option<super::bot_import::ImportAsk>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
+    /// The workspace that the bot being made takes over, and what it should do with it.
+    pub(super) hand_over: Option<(std::path::PathBuf, String)>,
     /// The bots picked to act on together, and the one a range starts at.
     pub(super) selected: std::collections::BTreeSet<String>,
     pub(super) anchor: Option<String>,
@@ -117,6 +119,7 @@ impl Default for Roster {
             facts: HashMap::new(),
             selected: std::collections::BTreeSet::new(),
             anchor: None,
+            hand_over: None,
             items: Vec::new(),
             layout: orcxide_core::FolderLayout::default(),
             groups: Vec::new(),
@@ -206,7 +209,7 @@ impl Workbench {
         first: Option<&str>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         let agent = &bot.settings.agent;
         let found = self
             .bot_launches()
@@ -220,7 +223,7 @@ impl Workbench {
                 self.open_shell_tab(window, cx);
             }
             cx.notify();
-            return;
+            return false;
         };
         launch.directory = Some(
             bot.settings
@@ -230,6 +233,7 @@ impl Workbench {
         );
         launch.prompt = first.map(str::to_owned);
         self.start_agent(launch, window, cx);
+        true
     }
 
     /// The bot whose home a new agent is started in: of the workspace that is shown, or of its directory.
@@ -302,12 +306,21 @@ impl Workbench {
             Some(Ok(bot)) => {
                 let mut kickoff = bot_kickoff();
                 kickoff.extend(self.bots.template.map(Template::kickoff));
+                // A bot made for a workspace is told of it instead, which is its setup.
+                let hand_over = self.bots.hand_over.take();
+                if let Some((path, goal)) = &hand_over {
+                    kickoff = self.hand_over_words(path, goal);
+                }
                 self.bots.browser = None;
                 self.close_field(window, cx);
                 self.fold_bots(false);
                 self.read_bots();
                 self.enter_workspace(Some(bot.home.clone()));
-                self.start_bot_chat(&bot, Some(&kickoff), window, cx);
+                if self.start_bot_chat(&bot, Some(&kickoff), window, cx)
+                    && let Some((path, _)) = &hand_over
+                {
+                    self.keep_handed(path, &bot.folder);
+                }
                 self.refresh_side(window, cx);
             }
             Some(Err(error)) => {
@@ -326,6 +339,7 @@ impl Workbench {
 
     pub(super) fn ask_new_bot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ask(Question::Bot, tr("Name"), window, cx);
+        self.bots.hand_over = None;
         self.sidebar.agent = self
             .bot_launches()
             .first()
@@ -610,6 +624,20 @@ impl Workbench {
             .map(|group| group.name.clone())
             .collect();
         lines.extend(listed("It leaves its group chats: {}", &groups));
+        let handed = self
+            .bots
+            .shown()
+            .and_then(|store| store.handed().read().ok());
+        let handed: Vec<String> = handed
+            .into_iter()
+            .flatten()
+            .filter(|(_, folder)| *folder == bot.folder)
+            .map(|(path, _)| path.display().to_string())
+            .collect();
+        lines.extend(listed(
+            "It no longer holds these workspaces, which stay: {}",
+            &handed,
+        ));
         Some((bot, lines, automations))
     }
 
@@ -663,6 +691,11 @@ impl Workbench {
                 && let Err(error) = store.groups().remove_bot(&bot.folder)
             {
                 eprintln!("orcxide: the group chats of {}: {error}", bot.name);
+            }
+            if removed.is_ok()
+                && let Err(error) = store.handed().remove_bot(&bot.folder)
+            {
+                eprintln!("orcxide: the workspaces of {}: {error}", bot.name);
             }
             if removed.is_ok()
                 && let Err(error) = store.github().remove(&bot.folder)

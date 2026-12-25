@@ -3227,5 +3227,21 @@
   "Delete {} bot?": "{} 件のボットを削除しますか？",
   "Delete {} bots?": "{} 件のボットを削除しますか？",
   "Delete bots": "ボットを削除",
-  "Their folders stay on disk, with their soul and memory: {}.": "フォルダは soul と memory ごとディスクに残ります: {}。"
+  "Their folders stay on disk, with their soul and memory: {}.": "フォルダは soul と memory ごとディスクに残ります: {}。",
+  "Hand to bot…": "ボットに引き渡す…",
+  "Hand to bot": "ボットに引き渡す",
+  "Hand over": "引き渡す",
+  "e.g. get it merged by Friday": "例: 金曜までにマージする",
+  "It has no agents running.": "実行中のエージェントはありません。",
+  "Its agent keeps running and works for the bot.": "エージェントは動き続け、ボットのために働きます。",
+  "Its {} agents keep running and work for the bot.": "{} 個のエージェントは動き続け、ボットのために働きます。",
+  "Has it now": "現在の担当",
+  "New bot…": "新しいボット…",
+  "Set one up for this workspace": "このワークスペース用に設定する",
+  "{} has this workspace now. Handing it over moves it, and its agents, to {}.": "このワークスペースは現在 {} が担当しています。引き渡すと、エージェントごと {} に移ります。",
+  "Hand {} to a bot": "{} をボットに引き渡す",
+  "What should it do with this? (optional)": "何をしてもらいますか？（任意）",
+  "A goal of at most {} characters": "目標は {} 文字以内にしてください",
+  "Pick a bot": "ボットを選んでください",
+  "It no longer holds these workspaces, which stay: {}": "これらのワークスペースは担当から外れます（残ります）: {}"
 }
