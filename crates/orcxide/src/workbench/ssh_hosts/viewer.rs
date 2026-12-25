@@ -651,8 +651,8 @@ impl Workbench {
                 .child(Self::host_tab_button(
                     "host-branch",
                     tr("Branch"),
-                    scope == Scope::Branch,
-                    (Tab::Changes, Scope::Branch),
+                    matches!(scope, Scope::Branch | Scope::Upstream),
+                    (Tab::Changes, self.branch_scope()),
                     cx,
                 ))
         });

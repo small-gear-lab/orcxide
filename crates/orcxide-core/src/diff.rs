@@ -21,6 +21,8 @@ pub enum Scope {
     Uncommitted,
     /// Where the branch left the one it was made from.
     Branch,
+    /// Where the branch left its upstream; as [`Scope::Branch`] when it has none.
+    Upstream,
     /// What one commit changed, without what is in the files now.
     Commit(CommitId),
 }
@@ -134,8 +136,21 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
     }
     match scope {
         Scope::Uncommitted | Scope::Commit(_) => Ok(vec!["HEAD".to_owned()]),
-        Scope::Branch => {
-            let base = base_branch(git, top)?;
+        Scope::Branch | Scope::Upstream => {
+            let followed_ref = [
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                "--abbrev-ref",
+                "@{upstream}",
+            ];
+            let followed = (scope == Scope::Upstream)
+                .then(|| git.run(top, &followed_ref).ok())
+                .flatten();
+            let base = match followed {
+                Some(followed) => followed.trim().to_owned(),
+                None => base_branch(git, top)?,
+            };
             let left = git.run(top, &["merge-base", &base, "HEAD"])?;
             Ok(vec![left.trim().to_owned()])
         }
@@ -788,6 +803,14 @@ mod tests {
         );
         let branch = changed_files(&other, Scope::Branch).expect("files");
         assert_eq!((branch.len(), branch[0].path.as_str()), (1, "f"));
+        // Without an upstream the base branch is what counts; with one, the upstream.
+        assert_eq!(
+            changed_files(&other, Scope::Upstream).expect("files"),
+            branch
+        );
+        inside(&["branch", "-q", "followed"]);
+        inside(&["branch", "-q", "--set-upstream-to=followed"]);
+        assert_eq!(changed_files(&other, Scope::Upstream).expect("files"), []);
         let _ = fs::remove_dir_all(&root);
     }
 }

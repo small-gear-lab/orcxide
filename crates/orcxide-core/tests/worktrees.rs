@@ -693,3 +693,71 @@ fn a_color_that_is_none_is_not_kept() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn the_local_base_is_brought_up_only_without_work_of_its_own() {
+    let scratch = Scratch::new("local-base");
+    let (repository, remote) = (scratch.repository(), scratch.0.join("remote"));
+    git(&scratch.0, &["clone", "-q", "--bare", "repo", "remote"]);
+    let url = remote.to_str().expect("path");
+    git(&repository, &["remote", "add", "origin", url]);
+    git(&repository, &["fetch", "-q", "origin"]);
+    let at = |revision: &str| {
+        let said = Command::new("git")
+            .args(["rev-parse", revision])
+            .current_dir(&repository)
+            .output()
+            .expect("git");
+        String::from_utf8_lossy(&said.stdout).trim().to_owned()
+    };
+    // The remote gets ahead of the local branch by one commit.
+    let ahead = |file: &str| {
+        let other = scratch.0.join("other");
+        let _ = fs::remove_dir_all(&other);
+        git(&scratch.0, &["clone", "-q", "remote", "other"]);
+        git(&other, &["config", "user.name", "Test"]);
+        git(&other, &["config", "user.email", "test@example.invalid"]);
+        git(&other, &["config", "commit.gpgsign", "false"]);
+        commit(&other, file);
+        git(&other, &["push", "-q", "origin", "main"]);
+    };
+    let make = |name: &str, update_base: bool| {
+        let wanted = NewWorktree {
+            name: name.to_owned(),
+            start: Some("origin/main".to_owned()),
+            update_base,
+            ..NewWorktree::default()
+        };
+        create(&repository, &wanted, &scratch.root()).expect("worktree");
+    };
+
+    ahead("one");
+    let old = at("main");
+    make("unasked", false);
+    assert_eq!(at("main"), old);
+
+    // Checked out and clean.
+    make("clean", true);
+    assert_eq!(at("main"), at("origin/main"));
+
+    // Checked out with a change that is not committed.
+    ahead("two");
+    fs::write(repository.join("untracked"), "mine").expect("write");
+    let old = at("main");
+    make("dirty", true);
+    assert_eq!(at("main"), old);
+
+    // Not checked out anywhere.
+    git(&repository, &["switch", "-q", "-c", "aside"]);
+    make("elsewhere", true);
+    assert_eq!(at("main"), at("origin/main"));
+
+    // With a commit of its own.
+    git(&repository, &["switch", "-q", "main"]);
+    commit(&repository, "mine");
+    git(&repository, &["switch", "-q", "aside"]);
+    ahead("three");
+    let old = at("main");
+    make("apart", true);
+    assert_eq!(at("main"), old);
+}

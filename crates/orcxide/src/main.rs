@@ -465,6 +465,7 @@ fn apply(
     workbench.set_vim(config.vim, window, cx);
     workbench.set_side_by_side(config.side_by_side_diff, cx);
     workbench.set_drafts(config.drafts);
+    workbench.set_source_control(config.source_control);
     workbench.set_quick_commands(config.quick_commands);
     let places = Places::of_user();
     if let Some(places) = &places {

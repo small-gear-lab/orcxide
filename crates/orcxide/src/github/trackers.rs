@@ -8,6 +8,8 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
+use crate::config::KeyCasing;
+
 use super::forges::{Env, basic, host_of, quoted};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,9 +47,13 @@ pub struct Ticket {
 
 impl Ticket {
     /// What a workspace for it is called.
-    pub fn workspace_name(&self) -> String {
+    pub fn workspace_name(&self, casing: KeyCasing) -> String {
         let words: Vec<&str> = self.title.split_whitespace().take(6).collect();
-        format!("{} {}", self.key, words.join(" "))
+        let key = match (self.tracker, casing) {
+            (Tracker::Jira, KeyCasing::Lowercase) => self.key.to_lowercase(),
+            _ => self.key.clone(),
+        };
+        format!("{key} {}", words.join(" "))
     }
 }
 
@@ -425,7 +431,14 @@ pub mod tests {
         assert_eq!(errors, Vec::<String>::new());
         assert_eq!(tickets.len(), 1);
         assert_eq!(tickets[0].url, format!("{url}/browse/AB-1"));
-        assert_eq!(tickets[0].workspace_name(), "AB-1 Fix it");
+        assert_eq!(
+            tickets[0].workspace_name(KeyCasing::Lowercase),
+            "ab-1 Fix it"
+        );
+        assert_eq!(
+            tickets[0].workspace_name(KeyCasing::Preserve),
+            "AB-1 Fix it"
+        );
         change(Tracker::Jira, "AB-1", Change::State("done"), &env).expect("moved");
         change(
             Tracker::Jira,

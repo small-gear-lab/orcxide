@@ -218,7 +218,7 @@ impl Workbench {
         let log = &self.diff.log;
         let name: SharedString = match (self.diff.scope, &log.picked) {
             (Scope::Uncommitted, _) => tr("Uncommitted").into(),
-            (Scope::Branch, _) => tr("Branch").into(),
+            (Scope::Branch | Scope::Upstream, _) => tr("Branch").into(),
             (Scope::Commit(_), picked) => {
                 picked.as_ref().map_or_default(|c| c.subject.clone().into())
             }
@@ -254,7 +254,7 @@ impl Workbench {
         let menu = log.open.then(|| {
             let fixed = [
                 ("Uncommitted", Scope::Uncommitted),
-                ("Branch", Scope::Branch),
+                ("Branch", self.branch_scope()),
             ];
             let fixed = fixed.into_iter().map(|(name, scope)| {
                 self.scope_row(name, tr(name).into(), None, (scope, None), cx)

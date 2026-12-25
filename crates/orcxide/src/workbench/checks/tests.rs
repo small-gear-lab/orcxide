@@ -7,7 +7,7 @@ use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
-use crate::config::FontConfig;
+use crate::config::{FontConfig, SourceControlConfig};
 use crate::workbench::side::Side;
 use crate::workbench::{Workbench, bind_keys};
 
@@ -208,6 +208,10 @@ fn a_merge_request_is_made_from_the_panel_and_its_pipeline_read(cx: &mut TestApp
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.glab_program = vec!["sh".to_owned(), script];
+            workbench.set_source_control(SourceControlConfig {
+                open_after_create: true,
+                ..SourceControlConfig::default()
+            });
             workbench.toggle_side(Side::Checks, window, cx);
         });
     });
@@ -218,7 +222,64 @@ fn a_merge_request_is_made_from_the_panel_and_its_pipeline_read(cx: &mut TestApp
     wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
     let said = asked(&root);
     assert!(said.contains("mr create --repo=https://gitlab.test/g/n --target-branch=main"));
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://gitlab.test/g/n/-/merge_requests/6")
+    );
     click("check-1", cx);
     wait(cx, "the log", |cx| cx.debug_bounds("check-log").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_settings_say_what_a_new_pull_request_starts_with(cx: &mut TestAppContext) {
+    let root = scratch("defaults");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
+    let script = root.join("gh").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+            workbench.set_source_control(SourceControlConfig {
+                draft: true,
+                generate_on_open: true,
+                open_after_create: true,
+                ..SourceControlConfig::default()
+            });
+            // In the place of an agent: it reads the request and writes a title and a description.
+            workbench.drafts.command = [
+                "sh",
+                "-c",
+                "cat >/dev/null; printf 'Say hi\\n\\nAll of it.'",
+            ]
+            .map(str::to_owned)
+            .into();
+        });
+    });
+    // The draft is of what is new since the branch left the main one.
+    let repository = root.join("repository");
+    git(&repository, &["branch", "-q", "main"]);
+    std::fs::write(repository.join("greeting"), "hi\n").expect("write");
+    git(&repository, &["add", "greeting"]);
+    git(&repository, &["commit", "-q", "-m", "Greet the world"]);
+    click("checks-new", cx);
+    wait(cx, "the draft", |cx| {
+        view.read_with(cx, |workbench, cx| {
+            workbench
+                .checks
+                .form
+                .as_ref()
+                .is_some_and(|form| workbench.written(&form.body_field(), cx) == "All of it.")
+        })
+    });
+    click("checks-create", cx);
+    confirm(&view, cx);
+    wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
+    let said = asked(&root);
+    assert!(said.contains("--base=main --head=topic --draft"), "{said}");
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://github.com/o/n/pull/7")
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

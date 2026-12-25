@@ -20,6 +20,7 @@ use gpui_kit::*;
 use orcxide_core::{ChangedFile, Scope};
 
 use super::Act;
+use crate::config::GroupOrder;
 use crate::i18n::{tr, trf};
 use crate::workbench::{Overlay, Workbench, explorer};
 
@@ -45,6 +46,8 @@ struct Row {
     /// The place of the file among the changes; none for a directory.
     file: Option<usize>,
     path: String,
+    /// The title of a group of the list, which is neither a file nor a directory.
+    heading: Option<&'static str>,
 }
 
 /// The files whose path holds what is typed, whatever the case.
@@ -60,6 +63,7 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
             depth: 0,
             file: Some(at),
             path: files[at].path.clone(),
+            heading: None,
         };
         return shown.iter().map(row).collect();
     }
@@ -77,6 +81,39 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
                 .then(|| files.iter().position(|file| file.path == row.path))
                 .flatten(),
             path: row.path,
+            heading: None,
+        })
+        .collect()
+}
+
+/// The rows with what is staged apart from the rest, when anything is staged.
+fn grouped(
+    files: &[ChangedFile],
+    shown: &[usize],
+    (tree, folded): (bool, &BTreeSet<String>),
+    staged: &[String],
+    order: GroupOrder,
+) -> Vec<Row> {
+    let (there, not): (Vec<usize>, Vec<usize>) = shown
+        .iter()
+        .partition(|&&at| staged.contains(&files[at].path));
+    if there.is_empty() {
+        return rows(files, shown, tree, folded);
+    }
+    let mut groups = [("Changes", not), ("Staged Changes", there)];
+    if order == GroupOrder::StagedFirst {
+        groups.reverse();
+    }
+    let listed = groups.into_iter().filter(|(_, group)| !group.is_empty());
+    listed
+        .flat_map(|(title, group)| {
+            let heading = Row {
+                depth: 0,
+                file: None,
+                path: String::new(),
+                heading: Some(title),
+            };
+            std::iter::once(heading).chain(rows(files, &group, tree, folded))
         })
         .collect()
 }
@@ -101,12 +138,15 @@ impl Workbench {
 
     fn change_list(&self, cx: &App) -> Vec<Row> {
         let shown = narrowed(&self.diff.files, &self.files_filter(cx));
-        rows(
-            &self.diff.files,
-            &shown,
-            self.diff.listing.tree,
-            &self.diff.listing.folded,
-        )
+        let view = (self.diff.listing.tree, &self.diff.listing.folded);
+        // Only what is not committed has something staged.
+        let staged: &[String] = if self.diff.scope == Scope::Uncommitted {
+            &self.diff.source.staged
+        } else {
+            &[]
+        };
+        let order = self.prefs.source_control.group_order;
+        grouped(&self.diff.files, &shown, view, staged, order)
     }
 
     /// The paths of the files that are listed, in order.
@@ -239,6 +279,17 @@ impl Workbench {
                     this.ask_discard(Some(discard.clone()), window, cx);
                 }),
             ))
+    }
+
+    fn change_group_row(title: &'static str, at: usize, cx: &Context<Self>) -> AnyElement {
+        div()
+            .debug_selector(move || format!("change-group-{at}-{title}"))
+            .flex_none()
+            .pt_1()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(tr(title))
+            .into_any_element()
     }
 
     fn directory_row(&self, row: &Row, at: usize, cx: &Context<Self>) -> AnyElement {
@@ -464,6 +515,9 @@ impl Workbench {
         all.extend(self.bulk_bar(self.chosen_files(cx), cx));
         let rows = self.change_list(cx);
         all.extend(rows.iter().enumerate().map(|(at, row)| {
+            if let Some(title) = row.heading {
+                return Self::change_group_row(title, at, cx);
+            }
             row.file.map_or_else(
                 || self.directory_row(row, at, cx),
                 |index| self.file_row(row, index, cx),
@@ -475,7 +529,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{BTreeSet, ChangedFile, narrowed, range, rows};
+    use super::{BTreeSet, ChangedFile, GroupOrder, grouped, narrowed, range, rows};
 
     fn file(path: &str) -> ChangedFile {
         ChangedFile {
@@ -483,6 +537,29 @@ mod tests {
             status: 'M',
             lines: None,
         }
+    }
+
+    #[test]
+    fn what_is_staged_is_listed_apart_in_the_chosen_order() {
+        let files = ["a", "b", "c"].map(file);
+        let folded = BTreeSet::new();
+        let listed = |staged: &[String], order| {
+            grouped(&files, &[0, 1, 2], (false, &folded), staged, order)
+                .into_iter()
+                .map(|row| row.heading.map_or(row.path, str::to_owned))
+                .collect::<Vec<_>>()
+        };
+        let staged = ["b".to_owned()];
+        assert_eq!(
+            listed(&staged, GroupOrder::ChangesFirst),
+            ["Changes", "a", "c", "Staged Changes", "b"]
+        );
+        assert_eq!(
+            listed(&staged, GroupOrder::StagedFirst),
+            ["Staged Changes", "b", "Changes", "a", "c"]
+        );
+        // Without anything staged there is nothing to set apart.
+        assert_eq!(listed(&[], GroupOrder::StagedFirst), ["a", "b", "c"]);
     }
 
     #[test]

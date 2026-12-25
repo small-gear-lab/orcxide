@@ -60,6 +60,7 @@ pub struct Config {
     /// Repositories on SSH hosts.
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
+    pub source_control: SourceControlConfig,
     pub bots: BotsConfig,
     pub usage: UsageConfig,
     pub usage_history: UsageHistoryConfig,
@@ -115,6 +116,50 @@ pub struct WorkspacesConfig {
     pub directory: String,
     pub branch_prefix: PrefixChoice,
     pub branch_prefix_custom: String,
+    /// Fast-forward the local base branch when a workspace is made, unless it has work of its own.
+    pub update_local_base: bool,
+}
+
+/// How changes are listed and compared, and what a new pull request starts with.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SourceControlConfig {
+    pub group_order: GroupOrder,
+    pub compare_base: CompareBase,
+    pub jira_key_casing: KeyCasing,
+    /// Create pull requests as drafts unless changed in the form.
+    pub draft: bool,
+    /// Start the description with the template of the repository.
+    pub use_template: bool,
+    /// Have a title and a description drafted when the form opens without a description.
+    pub generate_on_open: bool,
+    /// Open the made pull request in the browser.
+    pub open_after_create: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GroupOrder {
+    #[default]
+    ChangesFirst,
+    StagedFirst,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CompareBase {
+    #[default]
+    RepositoryDefault,
+    BranchUpstream,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum KeyCasing {
+    #[default]
+    Lowercase,
+    Preserve,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +183,7 @@ impl WorkspacesConfig {
     /// Say to a workspace that is asked for where it goes and what is put before its branch.
     pub fn place(&self, wanted: &mut NewWorktree) {
         wanted.prefix = self.prefix();
+        wanted.update_base = self.update_local_base;
         let directory = self.directory.trim();
         wanted.directory = (!directory.is_empty()).then(|| crate::workbench::expanded(directory));
     }
@@ -498,6 +544,8 @@ impl Default for DraftsConfig {
 pub struct Recipes {
     pub commit: Option<String>,
     pub pull_request: Option<String>,
+    /// The request for a name of a branch; `{basePrompt}`, `{firstPrompt}` and `{assistantMessage}` are filled in.
+    pub branch_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

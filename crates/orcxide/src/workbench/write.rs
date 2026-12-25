@@ -5,6 +5,7 @@
 //! src/renderer/src/components/github-item-dialog/ and src/renderer/src/components/task-page/github/issue-creation/.
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
+use crate::config::SourceControlConfig;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
@@ -142,7 +143,11 @@ pub(super) struct Prepared {
     body: String,
 }
 
-pub(super) fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
+pub(super) fn prepare(
+    gh: &Gh,
+    pull: bool,
+    wanted: &SourceControlConfig,
+) -> Result<Prepared, String> {
     let view = gh.json(&["repo", "view", "--json", "url,defaultBranchRef"])?;
     let url = view["url"].as_str().unwrap_or_default();
     // Read and checked as the address of an item of it is.
@@ -165,13 +170,17 @@ pub(super) fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
                 .as_str()
                 .unwrap_or_default(),
         );
-        branch_of(&mut prepared, Provider::GitHub)?;
+        branch_of(&mut prepared, Provider::GitHub, wanted)?;
     }
     Ok(prepared)
 }
 
 /// Fill in what the branch that is checked out says of a new review into the base that is set.
-fn branch_of(prepared: &mut Prepared, provider: Provider) -> Result<(), String> {
+fn branch_of(
+    prepared: &mut Prepared,
+    provider: Provider,
+    wanted: &SourceControlConfig,
+) -> Result<(), String> {
     let directory = &prepared.form.directory;
     let head = git(directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
         .ok_or_else(|| tr("Check out a branch first").to_owned())?;
@@ -180,7 +189,9 @@ fn branch_of(prepared: &mut Prepared, provider: Provider) -> Result<(), String> 
         prepared.title = clean(&subject.unwrap_or_default());
     }
     let top = git(directory, &["rev-parse", "--show-toplevel"]);
-    let body = top.and_then(|top| template(Path::new(&top), provider));
+    let body = top
+        .filter(|_| wanted.use_template)
+        .and_then(|top| template(Path::new(&top), provider));
     prepared.body = clean(&body.unwrap_or_default());
     let unpushed = git(directory, &["rev-list", "--count", "@{upstream}..HEAD"])
         .and_then(|count| count.parse().ok());
@@ -188,13 +199,16 @@ fn branch_of(prepared: &mut Prepared, provider: Provider) -> Result<(), String> 
         provider,
         head,
         unpushed,
-        draft: false,
+        draft: wanted.draft,
     });
     Ok(())
 }
 
 /// What the form of a new merge or pull request on another forge starts with.
-pub(super) fn prepare_at(place: &hosted::Place) -> Result<Prepared, String> {
+pub(super) fn prepare_at(
+    place: &hosted::Place,
+    wanted: &SourceControlConfig,
+) -> Result<Prepared, String> {
     let mut prepared = Prepared {
         form: Form {
             repository: place.repository(),
@@ -205,7 +219,7 @@ pub(super) fn prepare_at(place: &hosted::Place) -> Result<Prepared, String> {
         title: String::new(),
         body: String::new(),
     };
-    branch_of(&mut prepared, place.provider)?;
+    branch_of(&mut prepared, place.provider, wanted)?;
     Ok(prepared)
 }
 
@@ -490,6 +504,7 @@ impl Workbench {
         if matches!(write, Write::NewPull { .. }) {
             self.pulls_changed(cx);
         }
+        self.open_made_pull(write, answer, cx);
         if self.checks_sent(write, window, cx) {
             return;
         }
@@ -514,6 +529,23 @@ impl Workbench {
         }
         if shown {
             self.list_tasks(window, cx);
+        }
+    }
+
+    /// Show the pull request that was just made in the browser, when the settings ask for it.
+    fn open_made_pull(&self, write: &Write, answer: &str, cx: &Context<Self>) {
+        let Write::NewPull { provider, .. } = write else {
+            return;
+        };
+        // The address of what was made is on the last line that is one; other forges are not on github.com.
+        let is_address = |line: &&str| match provider {
+            Provider::GitHub => Target::of(line).is_some(),
+            _ => line.starts_with("https://"),
+        };
+        let wanted = self.prefs.source_control.open_after_create;
+        let mut lines = answer.lines().rev().map(str::trim);
+        if let Some(address) = lines.find(is_address).filter(|_| wanted) {
+            cx.open_url(address);
         }
     }
 
@@ -758,14 +790,15 @@ impl Workbench {
         let glab = self.glab_at(directory.clone());
         let vars = self.forge_vars.clone();
         let gitlab = self.tasks.gitlab;
+        let wanted = self.prefs.source_control.clone();
         let asking = cx.background_spawn(async move {
             if !gitlab {
-                return prepare(&gh, pull);
+                return prepare(&gh, pull, &wanted);
             }
             let place = hosted::place(&glab, &vars)
                 .ok_or_else(|| tr("the address of origin names no repository").to_owned())?;
             if pull {
-                prepare_at(&place)
+                prepare_at(&place, &wanted)
             } else {
                 Ok(Prepared {
                     form: Form {
@@ -830,6 +863,9 @@ impl Workbench {
             if input.read(cx).value().is_empty() {
                 input.update(cx, |input, cx| input.set_value(base, window, cx));
             }
+        }
+        if form.pull.is_some() && self.prefs.source_control.generate_on_open {
+            self.draft_details(&form, window, cx);
         }
         form
     }

@@ -23,8 +23,8 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    Config, CursorStyle, DictationMode, FloatingTrigger, Percentage, PrefixChoice,
-    ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+    CompareBase, Config, CursorStyle, DictationMode, FloatingTrigger, GroupOrder, KeyCasing,
+    Percentage, PrefixChoice, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -84,6 +84,7 @@ pub(super) enum Section {
     Appearance,
     Editor,
     Terminal,
+    SourceControl,
     Notifications,
     Voice,
     Orchestration,
@@ -105,11 +106,12 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 20] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
         Self::Terminal,
+        Self::SourceControl,
         Self::Notifications,
         Self::Voice,
         Self::Orchestration,
@@ -133,6 +135,7 @@ impl Section {
             Self::Appearance => "Appearance",
             Self::Editor => "Editor",
             Self::Terminal => "Terminal",
+            Self::SourceControl => "Source Control",
             Self::Notifications => "Notifications",
             Self::Voice => "Voice",
             Self::Orchestration => "Orchestration",
@@ -172,6 +175,7 @@ impl Section {
             Self::Appearance => IconName::Palette,
             Self::Editor => IconName::File,
             Self::Terminal => IconName::SquareTerminal,
+            Self::SourceControl => IconName::GitBranch,
             Self::Notifications => IconName::Bell,
             Self::Voice => IconName::Mic,
             Self::Orchestration => IconName::Network,
@@ -951,6 +955,93 @@ const SETTINGS: &[Setting] = &[
         }),
     },
     Setting {
+        key: "workspaces.update_local_base",
+        section: Section::SourceControl,
+        title: "Update the local base branch",
+        said: "When creating a workspace, refresh the remote base and fast-forward its local branch. Skip branches with uncommitted changes or local-only commits.",
+        control: Control::Switch(|c| c.workspaces.update_local_base),
+    },
+    Setting {
+        key: "source_control.group_order",
+        section: Section::SourceControl,
+        title: "Source control group order",
+        said: "Choose whether Staged Changes or Changes appear first in Source Control.",
+        control: Control::Named(
+            &[
+                ("changes-first", "Changes first"),
+                ("staged-first", "Staged first"),
+            ],
+            |c| match c.source_control.group_order {
+                GroupOrder::ChangesFirst => "changes-first",
+                GroupOrder::StagedFirst => "staged-first",
+            },
+        ),
+    },
+    Setting {
+        key: "source_control.compare_base",
+        section: Section::SourceControl,
+        title: "Default comparison base",
+        said: "Compare commits against the repository default or the branch’s upstream. If there’s no upstream, use the repository default. PR and rebase targets stay unchanged.",
+        control: Control::Named(
+            &[
+                ("repository-default", "Repository default"),
+                ("branch-upstream", "Branch upstream"),
+            ],
+            |c| match c.source_control.compare_base {
+                CompareBase::RepositoryDefault => "repository-default",
+                CompareBase::BranchUpstream => "branch-upstream",
+            },
+        ),
+    },
+    Setting {
+        key: "source_control.jira_key_casing",
+        section: Section::SourceControl,
+        title: "Jira issue key case",
+        said: "Choose PROJ-123 or proj-123 in suggested workspace and branch names. Existing and manually entered names stay unchanged.",
+        control: Control::Named(
+            &[("lowercase", "Lowercase"), ("preserve", "Uppercase key")],
+            |c| match c.source_control.jira_key_casing {
+                KeyCasing::Lowercase => "lowercase",
+                KeyCasing::Preserve => "preserve",
+            },
+        ),
+    },
+    Setting {
+        key: "source_control.draft",
+        section: Section::SourceControl,
+        title: "Draft by default",
+        said: "Create hosted reviews as drafts unless changed in the composer.",
+        control: Control::Switch(|c| c.source_control.draft),
+    },
+    Setting {
+        key: "source_control.use_template",
+        section: Section::SourceControl,
+        title: "Use review template when available",
+        said: "Prefer repository pull request templates when no description is set.",
+        control: Control::Switch(|c| c.source_control.use_template),
+    },
+    Setting {
+        key: "source_control.generate_on_open",
+        section: Section::SourceControl,
+        title: "Generate details when opening Create PR",
+        said: "Run hosted-review detail generation once when the composer opens.",
+        control: Control::Switch(|c| c.source_control.generate_on_open),
+    },
+    Setting {
+        key: "source_control.open_after_create",
+        section: Section::SourceControl,
+        title: "Open hosted review after creation",
+        said: "Open the created hosted review in your browser after submit.",
+        control: Control::Switch(|c| c.source_control.open_after_create),
+    },
+    Setting {
+        key: "drafts.recipes.branch_name",
+        section: Section::SourceControl,
+        title: "Branch name command template",
+        said: "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.",
+        control: Control::Text(|c| c.drafts.recipes.branch_name.clone().unwrap_or_default()),
+    },
+    Setting {
         key: "cleanup.status",
         section: Section::Cleanup,
         title: "Automatic cleanup",
@@ -1516,6 +1607,7 @@ impl Workbench {
                 self.set_external_editor(config.external_editor.clone());
                 self.set_open_in(config.open_in_applications.0.clone());
                 self.set_workspaces(config.workspaces.clone());
+                self.set_source_control(config.source_control.clone());
                 self.set_floating(config.floating.clone());
                 crate::look::set_interface(cx, &config.appearance);
                 self.set_usage(config.usage);

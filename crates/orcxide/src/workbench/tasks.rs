@@ -407,7 +407,7 @@ impl Workbench {
         let change = Change::Create {
             repository: repository.clone(),
             wanted: NewWorktree {
-                name: ticket.workspace_name(),
+                name: ticket.workspace_name(self.prefs.source_control.jira_key_casing),
                 ..NewWorktree::default()
             },
         };

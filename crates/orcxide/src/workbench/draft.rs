@@ -9,6 +9,7 @@ use gpui_kit::*;
 use orcxide_core::{Error, branch_change, comparison_base, find_command, staged_change};
 
 use super::Workbench;
+use super::write::Form;
 use crate::config::Recipes;
 
 const COMMIT: &str = "Write a git commit message for the change below. A subject line of at most 72 characters, \
@@ -87,24 +88,9 @@ impl Workbench {
 
     pub(super) fn draft(&mut self, draft: Draft, window: &Window, cx: &mut Context<Self>) {
         let directory = self.diff.directory.clone();
-        let command = self.draft_command();
-        let config = self.drafts.clone();
-        let repository: Option<PathBuf> = self.sidebar.repository_holding(&directory);
         self.diff.problem = Some(tr("Drafting…").into());
         cx.notify();
-        let drafting = cx.background_spawn({
-            let directory = directory.clone();
-            async move {
-                let own = repository.and_then(|r| config.repositories.get(&r));
-                let request = request(&directory, draft, &[own, Some(&config.recipes)])
-                    .map_err(|error| error.to_string())?;
-                let mut answer = ask(&command, &directory, &request)?;
-                if !config.attribution.is_empty() {
-                    answer = format!("{answer}\n\n{}", config.attribution);
-                }
-                Ok::<_, String>(answer)
-            }
-        });
+        let drafting = self.ask_draft(directory.clone(), draft, cx);
         cx.spawn_in(window, async move |this, cx| {
             let drafted = drafting.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -125,6 +111,63 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Have the title and the description of a new pull request written, when it has no description. What is typed
+    /// in the meantime stays.
+    pub(super) fn draft_details(
+        &mut self,
+        form: &Form,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = self.line_field(form.title_field(), window, cx);
+        let body = self.text_field(form.body_field(), window, cx);
+        if !body.read(cx).value().is_empty() {
+            return;
+        }
+        let was = title.read(cx).value().to_string();
+        let asked = self.ask_draft(form.directory.clone(), Draft::PullRequest, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let drafted = asked.await;
+            let _ = this.update_in(cx, |this, window, cx| match drafted {
+                Ok(text) => {
+                    let (heading, rest) = text.split_once('\n').unwrap_or((&text, ""));
+                    let heading = heading.trim_start_matches('#').trim().to_owned();
+                    if title.read(cx).value() == was {
+                        title.update(cx, |input, cx| input.set_value(heading, window, cx));
+                    }
+                    if body.read(cx).value().is_empty() {
+                        let rest = rest.trim().to_owned();
+                        body.update(cx, |input, cx| input.set_value(rest, window, cx));
+                    }
+                }
+                Err(problem) => this.tell(problem, cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Ask the program of the settings for a draft of what is in `directory`.
+    fn ask_draft(
+        &self,
+        directory: PathBuf,
+        draft: Draft,
+        cx: &Context<Self>,
+    ) -> Task<Result<String, String>> {
+        let command = self.draft_command();
+        let config = self.drafts.clone();
+        let repository: Option<PathBuf> = self.sidebar.repository_holding(&directory);
+        cx.background_spawn(async move {
+            let own = repository.and_then(|r| config.repositories.get(&r));
+            let request = request(&directory, draft, &[own, Some(&config.recipes)])
+                .map_err(|error| error.to_string())?;
+            let mut answer = ask(&command, &directory, &request)?;
+            if !config.attribution.is_empty() {
+                answer = format!("{answer}\n\n{}", config.attribution);
+            }
+            Ok(answer)
+        })
     }
 
     /// A pull request is longer than a field: it is edited as a file.

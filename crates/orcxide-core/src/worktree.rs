@@ -201,6 +201,9 @@ pub struct NewWorktree {
     /// Put before a branch that is made from the name.
     #[serde(default)]
     pub prefix: BranchPrefix,
+    /// Fast-forward the local branch of the one of `origin` that the work starts from.
+    #[serde(default)]
+    pub update_base: bool,
     /// The workspace directory of the user; the one of orcxide when absent.
     #[serde(default)]
     pub directory: Option<PathBuf>,
@@ -358,6 +361,9 @@ fn add(
         // The newest of a remote branch, when it can be had.
         if let Some(("origin", name)) = start.split_once('/') {
             let _ = git.run(repository, &["fetch", "--quiet", "origin", "--", name]);
+            if wanted.update_base {
+                update_local_base(git, repository, name);
+            }
         }
         let tracked = format!("refs/remotes/{start}");
         let follows = start.ends_with(&format!("/{branch}"))
@@ -383,6 +389,51 @@ fn add(
         return Err(error);
     }
     Ok(branch)
+}
+
+/// Bring the local branch `name` up to that of `origin`, as `refreshLocalBaseRefForWorktreeCreate` of Orca does
+/// (`src/main/git/worktrees/creation/worktree-base-refresh.ts`, commit 482c3f7633df, Copyright (c) 2026 Lovecast
+/// Inc., MIT License: see `licenses/orca-MIT.txt`).
+///
+/// A branch with local work stays as it is: one with commits of its own, or checked out where something is not
+/// committed. Nothing is said of it, as the new work starts from `origin` either way.
+fn update_local_base(git: &dyn Git, repository: &Path, name: &str) {
+    let local = format!("refs/heads/{name}");
+    let there = format!("refs/remotes/origin/{name}");
+    let behind = ["merge-base", "--is-ancestor", &local, &there];
+    if git.run(repository, &behind).is_err() {
+        return;
+    }
+    let Ok(worktrees) = list_with(git, repository) else {
+        return;
+    };
+    let held = worktrees.iter().find(|w| w.branch.as_deref() == Some(name));
+    let Some(held) = held else {
+        // Refused by git when the branch is checked out or being rebased after all, or has moved apart.
+        let ahead = format!("{there}:{local}");
+        let _ = git.run(repository, &["fetch", "--quiet", ".", &ahead]);
+        return;
+    };
+    let status = [
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal",
+    ];
+    if git
+        .run(&held.path, &status)
+        .is_ok_and(|s| s.trim().is_empty())
+    {
+        // An ignored file is not to be written over either.
+        let merge = [
+            "merge",
+            "--quiet",
+            "--ff-only",
+            "--no-overwrite-ignore",
+            &there,
+        ];
+        let _ = git.run(&held.path, &merge);
+    }
 }
 
 /// Fill a worktree with the files at the root and the given directories.

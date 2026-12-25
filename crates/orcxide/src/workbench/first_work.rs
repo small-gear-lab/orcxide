@@ -18,6 +18,19 @@ use crate::backend::Change;
 use crate::i18n::trf;
 use crate::said::first_request;
 
+/// The request for a name: the built-in one, or the template of the settings with its places filled in.
+fn filled(template: Option<&str>, first: &str) -> String {
+    let base = branch_name_request(first);
+    let Some(template) = template else {
+        return base;
+    };
+    // Nothing of what the agent answered is read at this point, which Orca allows for too.
+    template
+        .replace("{assistantMessage}", "")
+        .replace("{basePrompt}", &base)
+        .replace("{firstPrompt}", first.trim())
+}
+
 impl Workbench {
     /// Note that the workspace just made at `path` waits to be named.
     pub(super) fn await_first_request(
@@ -61,13 +74,23 @@ impl Workbench {
         };
         self.sidebar.naming.insert(path.clone());
         let command = self.draft_command();
+        let own = self
+            .sidebar
+            .repository_holding(&path)
+            .and_then(|r| self.drafts.repositories.get(&r));
+        let template = own
+            .into_iter()
+            .chain([&self.drafts.recipes])
+            .find_map(|recipes| recipes.branch_name.clone())
+            .filter(|template| !template.trim().is_empty());
         let at = path.clone();
         let naming = cx.background_spawn(async move {
             // What was published or renamed since is left alone, and no model is asked for it.
             if renameable_branch(&at).map_err(|e| e.to_string())?.is_none() {
                 return Ok(None);
             }
-            let answer = ask(&command, &at, &branch_name_request(&request))?;
+            let wanted = filled(template.as_deref(), &request);
+            let answer = ask(&command, &at, &wanted)?;
             let slug = branch_slug(&answer);
             if slug.is_empty() {
                 return Ok(None);
@@ -108,5 +131,23 @@ impl Workbench {
         }
         let change = Change::Details { path, details };
         self.change(change, window, cx, |_, _, _, _| {});
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{branch_name_request, filled};
+
+    #[test]
+    fn a_template_of_the_name_of_a_branch_is_filled_in() {
+        let base = branch_name_request("Fix the login");
+        assert_eq!(filled(None, "Fix the login"), base);
+        assert_eq!(
+            filled(
+                Some("{basePrompt}\nShort: {firstPrompt}{assistantMessage}"),
+                " Fix the login "
+            ),
+            format!("{base}\nShort: Fix the login")
+        );
     }
 }

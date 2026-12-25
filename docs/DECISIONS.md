@@ -2554,3 +2554,20 @@ fork, the command for a GitHub issue, the default Jira project, the trust of age
 - A project follows the rules of all, has none, or has its own (`cleanup.repositories`).
 - Not built: the rule of finished automation workspaces (an automation here runs in a directory and makes no workspace of
   its own), archiving, Orca's "pin and keep" in the question, its setup dialog and its preview under each rule.
+
+## Source control settings (#570)
+
+The settings of the source control page of Orca (commit 482c3f7633df) are a section "Source Control", kept in
+`[source_control]`, `workspaces.update_local_base` and `drafts.recipes.branch_name`.
+
+- The local base branch is brought up only when a workspace starts from a branch of `origin`: by `git fetch .`, which
+  git refuses for a branch that is checked out or being rebased, or, where it is checked out and nothing is
+  uncommitted or untracked, by a fast-forward that does not write over an ignored file.
+- What is staged is listed in a group of its own, before or after the rest. A file that is partly staged is listed
+  once, among the staged ones; Orca lists it in both.
+- "Branch upstream" changes what "Branch" of the changes compares with. Pull requests and rebases keep their base.
+- As in Orca, a new pull request does not start with the template of the repository unless that is switched on.
+  orcxide used it always before.
+- The template of a branch name takes `{basePrompt}` and `{firstPrompt}`. `{assistantMessage}` is left empty: the
+  name is asked for before the agent has answered.
+- Not built: the choice of the comparison base for one workspace, and the author of Git AI.

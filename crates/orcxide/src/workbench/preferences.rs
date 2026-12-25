@@ -5,13 +5,15 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 use gpui_kit::*;
-use orcxide_core::BranchPrefix;
+use orcxide_core::{BranchPrefix, Scope};
 
 use super::Workbench;
 use super::floating::Floating;
 use super::project_secrets::Keyring;
 use crate::backend::Change;
-use crate::config::{FloatingConfig, OpenInApplication, WorkspacesConfig};
+use crate::config::{
+    CompareBase, FloatingConfig, OpenInApplication, SourceControlConfig, WorkspacesConfig,
+};
 use crate::i18n::tr;
 
 #[derive(Default)]
@@ -26,6 +28,7 @@ pub(super) struct Prefs {
     pub(super) floating: Floating,
     /// Where the secrets of projects are kept.
     pub(super) keyring: Keyring,
+    pub(super) source_control: SourceControlConfig,
 }
 
 impl Prefs {
@@ -52,6 +55,23 @@ impl Workbench {
 
     pub fn set_workspaces(&mut self, workspaces: WorkspacesConfig) {
         self.prefs.workspaces = Some(workspaces);
+    }
+
+    pub const fn set_source_control(&mut self, config: SourceControlConfig) {
+        self.diff.scope = match (self.diff.scope, config.compare_base) {
+            (Scope::Branch, CompareBase::BranchUpstream) => Scope::Upstream,
+            (Scope::Upstream, CompareBase::RepositoryDefault) => Scope::Branch,
+            (scope, _) => scope,
+        };
+        self.prefs.source_control = config;
+    }
+
+    /// What "Branch" of the changes compares with.
+    pub(super) const fn branch_scope(&self) -> Scope {
+        match self.prefs.source_control.compare_base {
+            CompareBase::RepositoryDefault => Scope::Branch,
+            CompareBase::BranchUpstream => Scope::Upstream,
+        }
     }
 
     /// Give a workspace that is to be made the directory and the branch prefix of the settings.

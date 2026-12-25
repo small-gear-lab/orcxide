@@ -293,10 +293,11 @@ impl Workbench {
         let gh = self.gh_at(directory.clone());
         let glab = self.glab_at(directory.clone());
         let vars = self.forge_vars.clone();
+        let wanted = self.prefs.source_control.clone();
         let asking = cx.background_spawn(async move {
             hosted::place(&glab, &vars).map_or_else(
-                || super::write::prepare(&gh, true),
-                |place| super::write::prepare_at(&place),
+                || super::write::prepare(&gh, true, &wanted),
+                |place| super::write::prepare_at(&place, &wanted),
             )
         });
         cx.spawn_in(window, async move |this, cx| {
