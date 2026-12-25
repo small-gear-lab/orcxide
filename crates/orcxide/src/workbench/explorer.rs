@@ -1,7 +1,12 @@
 //! The files of a workspace as a tree, with what git says of them.
 
+mod delete;
 mod follow;
+mod history;
 pub(super) mod operations;
+mod selection;
+mod transfer;
+mod undo;
 mod view;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -28,8 +33,10 @@ pub(super) struct Explorer {
     status: HashMap<String, char>,
     /// The directories that are unfolded.
     open: BTreeSet<String>,
-    /// The path the keys act on.
-    selected: Option<String>,
+    /// The rows that are chosen.
+    chosen: selection::Selection,
+    history: history::History<undo::Op>,
+    drag: transfer::Drag,
     scroll: ScrollHandle,
     naming: Option<operations::Naming>,
     menu: Option<operations::Menu>,
@@ -52,6 +59,15 @@ pub(super) struct Row {
     pub(super) name: String,
     pub(super) path: String,
     pub(super) directory: bool,
+}
+
+/// The folder that takes what is dropped on the row of `path`.
+fn row_directory(path: &str, directory: bool) -> String {
+    if directory {
+        path.to_owned()
+    } else {
+        operations::parent(path).to_owned()
+    }
 }
 
 #[derive(Default)]
@@ -147,7 +163,7 @@ impl Workbench {
     #[cfg(test)]
     pub(super) fn explorer_state(&self) -> (Option<String>, Option<String>) {
         let problem = self.explorer.problem.as_ref().map(ToString::to_string);
-        (self.explorer.selected.clone(), problem)
+        (self.explorer.chosen.active.clone(), problem)
     }
 
     /// Read the files of the workspace; nothing when it is of no directory.
@@ -276,92 +292,102 @@ impl Workbench {
             }))
     }
 
+    fn explorer_row(&self, index: usize, row: Row, cx: &Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let open = self.explorer.open.contains(&row.path);
+        let chosen = self.explorer.chosen.paths.contains(&row.path);
+        let target = self.drop_target(&row.path, cx);
+        let path = row.path.clone();
+        let fold = row.directory.then(|| {
+            Icon::new(if open {
+                IconName::ChevronDown
+            } else {
+                IconName::ChevronRight
+            })
+            .size_3()
+        });
+        let kind = if row.directory {
+            IconName::Folder
+        } else {
+            IconName::FileText
+        };
+        let mark = self.explorer.mark(&row);
+        let color = mark.map(|mark| crate::look::git_color(mark, cx));
+        let outside = (!self.prefs.editor.is_empty())
+            .then(|| Self::outside_button(index, self.explorer.root.join(&row.path), cx));
+        let dragged = DraggedFile(self.explorer.root.join(&row.path));
+        let directory = row.directory;
+        let path_of_row = row.path.clone();
+        let closed = (directory && !open).then(|| row.path.clone());
+        let faded = self.explorer.faded.contains(&row.path);
+        div()
+            .id(("entry", index))
+            .debug_selector(move || format!("entry-{index}"))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1p5()
+            .h(px(26.))
+            .pl(px(8.) + px(16.) * row.depth)
+            .pr_3()
+            .cursor_pointer()
+            .when(faded, |row| row.opacity(0.5))
+            .when(chosen, |row| row.bg(cx.theme().sidebar_accent))
+            .when(target, |row| row.bg(cx.theme().drop_target))
+            .hover(|row| row.bg(cx.theme().sidebar_accent))
+            .child(div().w_3().flex_none().text_color(muted).children(fold))
+            .child(Icon::new(kind).size_3p5().flex_none().text_color(muted))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .when_some(color, Styled::text_color)
+                    .child(row.name),
+            )
+            .children(outside)
+            .children(mark.map(|mark| {
+                div()
+                    .flex_none()
+                    .text_xs()
+                    .when_some(color, Styled::text_color)
+                    .child(mark.to_string())
+            }))
+            // Onto a terminal, the chat, or a folder of the tree.
+            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .on_click(cx.listener({
+                let path = path.clone();
+                move |this, event: &ClickEvent, window, cx| {
+                    let modifiers = event.modifiers();
+                    let mode = selection::Mode::of(modifiers.control, modifiers.shift);
+                    if mode == selection::Mode::Replace {
+                        this.select(path.clone(), cx);
+                        this.press_row(index, event.click_count(), window, cx);
+                    } else {
+                        this.choose_more(path.clone(), mode, cx);
+                    }
+                    // The keys act on what was pressed.
+                    this.focus_explorer(window, cx);
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.open_menu(Some(path.clone()), event.position, window, cx);
+                }),
+            )
+            .map(|element| {
+                let directory = row_directory(&path_of_row, directory);
+                Self::takes_drops(element, directory, closed, cx)
+            })
+            .into_any_element()
+    }
+
     /// The rows of the tree, with the field for a name where it is being typed.
     fn explorer_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let muted = cx.theme().muted_foreground;
-        let rows = self
-            .explorer
-            .rows()
-            .into_iter()
-            .enumerate()
-            .map(|(index, row)| {
-                let open = self.explorer.open.contains(&row.path);
-                let chosen = self.explorer.selected.as_deref() == Some(row.path.as_str());
-                let path = row.path.clone();
-                let fold = row.directory.then(|| {
-                    Icon::new(if open {
-                        IconName::ChevronDown
-                    } else {
-                        IconName::ChevronRight
-                    })
-                    .size_3()
-                });
-                let kind = if row.directory {
-                    IconName::Folder
-                } else {
-                    IconName::FileText
-                };
-                let mark = self.explorer.mark(&row);
-                let color = mark.map(|mark| crate::look::git_color(mark, cx));
-                let outside = (!self.prefs.editor.is_empty())
-                    .then(|| Self::outside_button(index, self.explorer.root.join(&row.path), cx));
-                let dragged = DraggedFile(self.explorer.root.join(&row.path));
-                let directory = row.directory;
-                let faded = self.explorer.faded.contains(&row.path);
-                div()
-                    .id(("entry", index))
-                    .debug_selector(move || format!("entry-{index}"))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap_1p5()
-                    .h(px(26.))
-                    .pl(px(8.) + px(16.) * row.depth)
-                    .pr_3()
-                    .cursor_pointer()
-                    .when(faded, |row| row.opacity(0.5))
-                    .when(chosen, |row| row.bg(cx.theme().sidebar_accent))
-                    .hover(|row| row.bg(cx.theme().sidebar_accent))
-                    .child(div().w_3().flex_none().text_color(muted).children(fold))
-                    .child(Icon::new(kind).size_3p5().flex_none().text_color(muted))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .when_some(color, Styled::text_color)
-                            .child(row.name),
-                    )
-                    .children(outside)
-                    .children(mark.map(|mark| {
-                        div()
-                            .flex_none()
-                            .text_xs()
-                            .when_some(color, Styled::text_color)
-                            .child(mark.to_string())
-                    }))
-                    // A file can be dragged onto a terminal.
-                    .when(!directory, |row| {
-                        row.on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
-                    })
-                    .on_click(cx.listener({
-                        let path = path.clone();
-                        move |this, event: &ClickEvent, window, cx| {
-                            this.select(path.clone(), cx);
-                            this.press_row(index, event.click_count(), window, cx);
-                            // The keys act on what was pressed.
-                            this.focus_explorer(window, cx);
-                        }
-                    }))
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                            cx.stop_propagation();
-                            this.open_menu(Some(path.clone()), event.position, window, cx);
-                        }),
-                    )
-                    .into_any_element()
-            });
+        let rows = self.explorer.rows().into_iter().enumerate();
+        let rows = rows.map(|(index, row)| self.explorer_row(index, row, cx));
         let mut rows: Vec<AnyElement> = rows.collect();
         let naming = self.explorer.naming.as_ref();
         if let Some(naming) = naming {
@@ -400,8 +426,15 @@ impl Workbench {
                     this.open_menu(None, event.position, window, cx);
                 }),
             )
-            .children(self.explorer_rows(cx));
-        Self::explorer_actions(list, cx)
+            .children(self.explorer_rows(cx))
+            // Under the rows is the top folder.
+            .child(Self::takes_drops(
+                div().id("explorer-space").flex_1().min_h(px(26.)),
+                String::new(),
+                None,
+                cx,
+            ));
+        Self::explorer_actions(self.list_takes_drops(list, cx), cx)
     }
 
     pub(super) fn explorer_view(&self, cx: &Context<Self>) -> impl IntoElement + use<> {

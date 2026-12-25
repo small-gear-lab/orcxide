@@ -125,7 +125,7 @@ pub fn rename(root: &Path, from: &str, to: &str) -> io::Result<PathBuf> {
 
 /// The name of the `copy`th copy: `name copy.ext`, then `name copy 2.ext`. A name that starts with its only dot has
 /// no extension.
-fn copy_name(name: &str, copy: u32) -> String {
+pub(crate) fn copy_name(name: &str, copy: u32) -> String {
     let at = name.rfind('.').filter(|&at| at > 0).unwrap_or(name.len());
     let (stem, extension) = name.split_at(at);
     let suffix = if copy <= 1 {

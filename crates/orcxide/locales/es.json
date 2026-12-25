@@ -2696,5 +2696,20 @@
   "Show leading and trailing whitespace differences in diffs.": "Muestra las diferencias de espacios al principio y al final.",
   "Default Markdown view": "Vista predeterminada de Markdown",
   "How a Markdown file is shown when it is opened.": "Cómo se muestra un archivo Markdown al abrirlo.",
-  "Uncommitted changes": "Cambios sin confirmar"
+  "Uncommitted changes": "Cambios sin confirmar",
+  "Already there: {}": "Ya existentes: {}",
+  "Copy Paths": "Copiar rutas",
+  "Copy Relative Paths": "Copiar rutas relativas",
+  "Delete {} items?": "¿Eliminar {} elementos?",
+  "Files in them that are deleted too: {}": "Archivos que contienen y que también se eliminan: {}",
+  "Items that are deleted: {}": "Elementos que se eliminan: {}",
+  "Keep both": "Conservar ambos",
+  "Redo file operation": "Rehacer operación de archivo",
+  "Replacing moves what is there to the trash. It cannot be undone.": "Al reemplazar, lo que hay se mueve a la papelera. No se puede deshacer.",
+  "They are moved to the trash.": "Se mueven a la papelera.",
+  "Undo file operation": "Deshacer operación de archivo",
+  "{} changed since, so it is kept": "{} cambió desde entonces, así que se conserva",
+  "{} items already exist here": "{} elementos ya existen aquí",
+  "{} items could not be moved to the trash": "No se pudieron mover {} elementos a la papelera",
+  "“{}” already exists here": "«{}» ya existe aquí"
 }

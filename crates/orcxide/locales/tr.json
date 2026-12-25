@@ -2696,5 +2696,20 @@
   "Show leading and trailing whitespace differences in diffs.": "Farklarda baştaki ve sondaki boşluk farklarını gösterin.",
   "Default Markdown view": "Varsayılan Markdown görünümü",
   "How a Markdown file is shown when it is opened.": "Markdown dosyasının açılışta nasıl gösterileceği.",
-  "Uncommitted changes": "İşlenmemiş değişiklikler"
+  "Uncommitted changes": "İşlenmemiş değişiklikler",
+  "Already there: {}": "Zaten var: {}",
+  "Copy Paths": "Yolları Kopyala",
+  "Copy Relative Paths": "Göreli Yolları Kopyala",
+  "Delete {} items?": "{} öğe silinsin mi?",
+  "Files in them that are deleted too: {}": "İçlerindeki, birlikte silinecek dosyalar: {}",
+  "Items that are deleted: {}": "Silinecek öğeler: {}",
+  "Keep both": "İkisini de tut",
+  "Redo file operation": "Dosya işlemini yinele",
+  "Replacing moves what is there to the trash. It cannot be undone.": "Değiştirmek, mevcut olanı çöp kutusuna taşır. Geri alınamaz.",
+  "They are moved to the trash.": "Çöp kutusuna taşınırlar.",
+  "Undo file operation": "Dosya işlemini geri al",
+  "{} changed since, so it is kept": "{} o zamandan beri değişti, bu yüzden korunuyor",
+  "{} items already exist here": "{} öğe burada zaten var",
+  "{} items could not be moved to the trash": "{} öğe çöp kutusuna taşınamadı",
+  "“{}” already exists here": "“{}” burada zaten var"
 }

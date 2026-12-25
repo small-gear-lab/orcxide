@@ -2696,5 +2696,20 @@
   "Show leading and trailing whitespace differences in diffs.": "diff에 앞뒤 공백 차이를 표시합니다.",
   "Default Markdown view": "Markdown 기본 보기",
   "How a Markdown file is shown when it is opened.": "Markdown 파일을 열 때의 보기입니다.",
-  "Uncommitted changes": "커밋되지 않은 변경 사항"
+  "Uncommitted changes": "커밋되지 않은 변경 사항",
+  "Already there: {}": "이미 있는 항목: {}",
+  "Copy Paths": "경로 복사",
+  "Copy Relative Paths": "상대 경로 복사",
+  "Delete {} items?": "{}개 항목을 삭제할까요?",
+  "Files in them that are deleted too: {}": "그 안에서 함께 삭제되는 파일: {}",
+  "Items that are deleted: {}": "삭제되는 항목: {}",
+  "Keep both": "둘 다 유지",
+  "Redo file operation": "파일 작업 다시 실행",
+  "Replacing moves what is there to the trash. It cannot be undone.": "바꾸면 기존 항목이 휴지통으로 이동합니다. 실행 취소할 수 없습니다.",
+  "They are moved to the trash.": "휴지통으로 이동합니다.",
+  "Undo file operation": "파일 작업 실행 취소",
+  "{} changed since, so it is kept": "{} 이(가) 그 뒤에 변경되어 그대로 둡니다",
+  "{} items already exist here": "{}개 항목이 여기에 이미 있습니다",
+  "{} items could not be moved to the trash": "{}개 항목을 휴지통으로 이동할 수 없습니다",
+  "“{}” already exists here": "여기에 “{}”이(가) 이미 있습니다"
 }

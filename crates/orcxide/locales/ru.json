@@ -2696,5 +2696,20 @@
   "Show leading and trailing whitespace differences in diffs.": "Показывать различия пробелов в начале и конце строк.",
   "Default Markdown view": "Вид Markdown по умолчанию",
   "How a Markdown file is shown when it is opened.": "Как показывается файл Markdown при открытии.",
-  "Uncommitted changes": "Незакоммиченные изменения"
+  "Uncommitted changes": "Незакоммиченные изменения",
+  "Already there: {}": "Уже есть: {}",
+  "Copy Paths": "Копировать пути",
+  "Copy Relative Paths": "Копировать относительные пути",
+  "Delete {} items?": "Удалить объектов: {}?",
+  "Files in them that are deleted too: {}": "Файлов внутри них тоже будет удалено: {}",
+  "Items that are deleted: {}": "Будет удалено объектов: {}",
+  "Keep both": "Оставить оба",
+  "Redo file operation": "Повторить операцию с файлами",
+  "Replacing moves what is there to the trash. It cannot be undone.": "При замене то, что есть, перемещается в корзину. Отменить это нельзя.",
+  "They are moved to the trash.": "Они будут перемещены в корзину.",
+  "Undo file operation": "Отменить операцию с файлами",
+  "{} changed since, so it is kept": "{} с тех пор изменён, поэтому оставлен",
+  "{} items already exist here": "Уже есть здесь объектов: {}",
+  "{} items could not be moved to the trash": "Не удалось переместить в корзину объектов: {}",
+  "“{}” already exists here": "«{}» здесь уже есть"
 }

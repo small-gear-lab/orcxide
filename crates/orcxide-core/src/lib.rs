@@ -57,6 +57,7 @@ mod ssh;
 mod state;
 mod symbols;
 mod sync;
+pub mod transfer;
 mod usage;
 pub mod usage_history;
 mod worktree;

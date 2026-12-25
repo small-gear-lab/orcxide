@@ -2695,5 +2695,20 @@
   "Show leading and trailing whitespace differences in diffs.": "行頭と行末の空白の違いを差分に表示します。",
   "Default Markdown view": "Markdown の既定の表示",
   "How a Markdown file is shown when it is opened.": "Markdown ファイルを開いたときの表示です。",
-  "Uncommitted changes": "未コミットの変更"
+  "Uncommitted changes": "未コミットの変更",
+  "Already there: {}": "すでにあるもの: {}",
+  "Copy Paths": "パスをコピー",
+  "Copy Relative Paths": "相対パスをコピー",
+  "Delete {} items?": "{} 件を削除しますか？",
+  "Files in them that are deleted too: {}": "その中の一緒に削除されるファイル: {}",
+  "Items that are deleted: {}": "削除される項目: {}",
+  "Keep both": "両方残す",
+  "Redo file operation": "ファイル操作をやり直す",
+  "Replacing moves what is there to the trash. It cannot be undone.": "置き換えると、今あるものはごみ箱に移動します。元に戻せません。",
+  "They are moved to the trash.": "ごみ箱に移動します。",
+  "Undo file operation": "ファイル操作を元に戻す",
+  "{} changed since, so it is kept": "{} はその後変更されたため残します",
+  "{} items already exist here": "ここには {} 件がすでにあります",
+  "{} items could not be moved to the trash": "{} 件をごみ箱に移動できませんでした",
+  "“{}” already exists here": "ここには「{}」がすでにあります"
 }

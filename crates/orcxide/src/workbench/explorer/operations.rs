@@ -2,11 +2,9 @@
 //   src/renderer/src/components/right-sidebar/file-explorer/panel/file-explorer-row-context-menu.tsx
 //   src/renderer/src/components/right-sidebar/file-explorer/selection/useFileExplorerKeys.ts
 //   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerInlineInput.ts
-//   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileDeletion.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! What is done with the files of the explorer: its menu, its keys, the field for a name, and the question before
-//! something is deleted.
+//! What is done with the files of the explorer: its menu, its keys and the field for a name.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -18,19 +16,17 @@ use gpui_kit::*;
 use orcxide_core::operations;
 use orcxide_terminal::SpawnOptions;
 
+use super::history::Way;
+use super::selection::{Mode, Selection};
+use super::undo::Op;
 use super::view::folder_glob;
 use super::{Row, Workbench};
-use crate::i18n::{tr, trf};
-use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
+use crate::i18n::tr;
 use crate::workbench::removal::file_name;
 use crate::workbench::shortcuts;
-use crate::workbench::side::Side;
 
 pub(in crate::workbench) const CONTEXT: &str = "Explorer";
 const MENU: &str = "ExplorerMenu";
-
-/// How many files of a directory that is deleted are counted.
-const COUNTED: usize = 10_000;
 
 /// Move to the trash of the desktop; injected so that tests leave that of whoever runs them alone.
 pub(in crate::workbench) type Trash = fn(&Path) -> Result<(), String>;
@@ -59,16 +55,22 @@ mod keys {
             CopyPath,
             CopyRelativePath,
             ToggleDotfiles,
+            ExtendUp,
+            ExtendDown,
+            UndoFiles,
+            RedoFiles,
             ShowMenu,
             Leave
         ]
     );
     gpui_kit::actions!(explorer_menu, [MenuUp, MenuDown, MenuChoose, MenuDismiss]);
 }
-pub(in crate::workbench) use keys::{CopyPath, CopyRelativePath, DeleteChosen, ToggleDotfiles};
+pub(in crate::workbench) use keys::{
+    CopyPath, CopyRelativePath, DeleteChosen, RedoFiles, ToggleDotfiles, UndoFiles,
+};
 use keys::{
-    Down, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, Open, RenameChosen, ShowMenu,
-    Unfold, Up,
+    Down, ExtendDown, ExtendUp, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, Open,
+    RenameChosen, ShowMenu, Unfold, Up,
 };
 
 /// The keys of a list and a menu. Those that can be changed are with the other shortcuts.
@@ -78,6 +80,8 @@ pub(in crate::workbench) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("up", Up, list),
         KeyBinding::new("down", Down, list),
+        KeyBinding::new("shift-up", ExtendUp, list),
+        KeyBinding::new("shift-down", ExtendDown, list),
         KeyBinding::new("left", Fold, list),
         KeyBinding::new("right", Unfold, list),
         KeyBinding::new("space", Open, list),
@@ -109,8 +113,10 @@ enum Item {
 }
 
 impl Item {
-    fn label(self) -> &'static str {
+    fn label(self, several: bool) -> &'static str {
         match self {
+            Self::CopyPath if several => tr("Copy Paths"),
+            Self::CopyRelativePath if several => tr("Copy Relative Paths"),
             Self::NewFile => tr("New File"),
             Self::NewFolder => tr("New Folder"),
             Self::CopyPath => tr("Copy Path"),
@@ -143,6 +149,8 @@ pub(super) struct Menu {
     items: Vec<Item>,
     chosen: usize,
     focus: FocusHandle,
+    /// Whether it acts on several chosen rows.
+    several: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,11 +169,11 @@ pub(super) struct Naming {
     _events: Subscription,
 }
 
-fn parent(path: &str) -> &str {
+pub(super) fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(above, _)| above)
 }
 
-fn joined(directory: &str, name: &str) -> String {
+pub(super) fn joined(directory: &str, name: &str) -> String {
     if directory.is_empty() {
         name.to_owned()
     } else {
@@ -180,7 +188,7 @@ fn moved(path: &str, from: &str, to: &str) -> Option<String> {
 }
 
 impl Workbench {
-    fn row_of(&self, path: &str) -> Option<(usize, Row)> {
+    pub(super) fn row_of(&self, path: &str) -> Option<(usize, Row)> {
         let rows = self.explorer.rows().into_iter().enumerate();
         rows.into_iter().find(|(_, row)| row.path == path)
     }
@@ -195,12 +203,28 @@ impl Workbench {
         if let Some((index, _)) = self.row_of(&path) {
             self.explorer.scroll.scroll_to_item(index);
         }
-        self.explorer.selected = Some(path);
+        self.explorer.chosen = Selection::one(path);
         cx.notify();
     }
 
+    /// A press with Ctrl or Shift, which only chooses.
+    pub(super) fn choose_more(&mut self, path: String, mode: Mode, cx: &mut Context<Self>) {
+        let ordered: Vec<String> = self.explorer.rows().into_iter().map(|r| r.path).collect();
+        self.explorer.chosen.press(&ordered, path, mode);
+        cx.notify();
+    }
+
+    /// The rows that are acted on.
+    pub(super) fn chosen_paths(&self) -> Vec<String> {
+        let chosen = &self.explorer.chosen;
+        if chosen.paths.is_empty() {
+            return chosen.active.iter().cloned().collect();
+        }
+        chosen.paths.iter().cloned().collect()
+    }
+
     /// Unfold the directories above `path`, so that it is seen.
-    fn reveal(&mut self, path: &str) {
+    pub(super) fn reveal(&mut self, path: &str) {
         let mut above = parent(path);
         while !above.is_empty() {
             self.explorer.open.insert(above.to_owned());
@@ -208,9 +232,9 @@ impl Workbench {
         }
     }
 
-    fn step_row(&mut self, down: bool, cx: &mut Context<Self>) {
+    fn step_row(&mut self, down: bool, extend: bool, cx: &mut Context<Self>) {
         let rows = self.explorer.rows();
-        let chosen = self.explorer.selected.as_deref();
+        let chosen = self.explorer.chosen.active.as_deref();
         let at = rows
             .iter()
             .position(|row| Some(row.path.as_str()) == chosen);
@@ -220,13 +244,18 @@ impl Workbench {
             None => 0,
         };
         if let Some(row) = rows.get(next) {
-            self.select(row.path.clone(), cx);
+            if extend {
+                self.explorer.scroll.scroll_to_item(next);
+                self.choose_more(row.path.clone(), Mode::Range, cx);
+            } else {
+                self.select(row.path.clone(), cx);
+            }
         }
     }
 
     /// Left folds a directory or goes to the one above; right unfolds it or goes into it.
     fn fold(&mut self, unfold: bool, cx: &mut Context<Self>) {
-        let Some(path) = self.explorer.selected.clone() else {
+        let Some(path) = self.explorer.chosen.active.clone() else {
             return;
         };
         let Some((_, row)) = self.row_of(&path) else {
@@ -238,7 +267,7 @@ impl Workbench {
                 self.explorer.open.insert(path);
                 cx.notify();
             } else if row.directory {
-                self.step_row(true, cx);
+                self.step_row(true, false, cx);
             }
         } else if row.directory && open {
             self.explorer.open.remove(&path);
@@ -249,7 +278,7 @@ impl Workbench {
     }
 
     fn open_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let chosen = self.explorer.selected.as_deref();
+        let chosen = self.explorer.chosen.active.as_deref();
         if let Some((index, _)) = chosen.and_then(|path| self.row_of(path)) {
             self.choose_row(index, window, cx);
             self.focus_explorer(window, cx);
@@ -257,7 +286,7 @@ impl Workbench {
     }
 
     /// Whether the file of a row is on disk; one that git lists as removed is not.
-    fn on_disk(&self, path: &str) -> bool {
+    pub(super) fn on_disk(&self, path: &str) -> bool {
         operations::existing(&self.explorer.root, path).is_ok()
     }
 
@@ -287,9 +316,13 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(path) = &path {
-            self.explorer.selected = Some(path.clone());
+        // A press on one of the chosen rows keeps them all.
+        if let Some(path) = &path
+            && !self.explorer.chosen.paths.contains(path)
+        {
+            self.explorer.chosen = Selection::one(path.clone());
         }
+        let several = path.is_some() && self.explorer.chosen.paths.len() > 1;
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         self.explorer.naming = None;
@@ -299,13 +332,14 @@ impl Workbench {
             at,
             chosen: 0,
             focus,
+            several,
         });
         cx.notify();
     }
 
     /// The menu of the chosen row, under it.
     fn menu_of_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let path = self.explorer.selected.clone();
+        let path = self.explorer.chosen.active.clone();
         let index = path.as_deref().and_then(|p| Some(self.row_of(p)?.0));
         let scroll = &self.explorer.scroll;
         let at = index
@@ -338,15 +372,22 @@ impl Workbench {
         let (Some(&item), path) = (menu.items.get(index), menu.path.clone()) else {
             return;
         };
+        let several = menu.several;
         self.close_menu(window, cx);
         match (item, path) {
             (Item::NewFile, path) => self.name_new(Kind::File, path.as_deref(), window, cx),
             (Item::NewFolder, path) => self.name_new(Kind::Folder, path.as_deref(), window, cx),
-            (Item::CopyPath, Some(path)) => self.copy_path(&path, false, cx),
-            (Item::CopyRelativePath, Some(path)) => self.copy_path(&path, true, cx),
-            (Item::Duplicate, Some(path)) => self.duplicate(path, window, cx),
+            (Item::CopyPath, Some(path)) => self.copy_paths(&self.acted(path, several), false, cx),
+            (Item::CopyRelativePath, Some(path)) => {
+                self.copy_paths(&self.acted(path, several), true, cx);
+            }
+            (Item::Duplicate, Some(path)) => {
+                self.duplicate(self.acted(path, several), window, cx);
+            }
             (Item::Rename, Some(path)) => self.name_again(&path, window, cx),
-            (Item::Delete, Some(path)) => self.ask_delete(path, window, cx),
+            (Item::Delete, Some(path)) => {
+                self.ask_delete(&self.acted(path, several), window, cx);
+            }
             (Item::OpenInTerminal, Some(path)) => self.terminal_in(&path, window, cx),
             (Item::FindInFolder, Some(path)) => {
                 self.find_in_folder(folder_glob(&path), window, cx);
@@ -358,6 +399,15 @@ impl Workbench {
                 cx.open_with_system(&self.explorer.root.join(parent(&path)));
             }
             (_, None) => {}
+        }
+    }
+
+    /// What an entry of the menu of `path` acts on.
+    fn acted(&self, path: String, several: bool) -> Vec<String> {
+        if several {
+            self.chosen_paths()
+        } else {
+            vec![path]
         }
     }
 
@@ -377,13 +427,21 @@ impl Workbench {
         self.open_tab(options, None, window, cx);
     }
 
-    fn copy_path(&self, path: &str, relative: bool, cx: &Context<Self>) {
-        let text = if relative {
-            path.to_owned()
-        } else {
-            self.explorer.root.join(path).display().to_string()
-        };
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+    /// Put the paths on the clipboard, one to a line.
+    fn copy_paths(&self, paths: &[String], relative: bool, cx: &Context<Self>) {
+        let text: Vec<String> = paths
+            .iter()
+            .map(|path| {
+                if relative {
+                    path.clone()
+                } else {
+                    self.explorer.root.join(path).display().to_string()
+                }
+            })
+            .collect();
+        if !text.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.join("\n")));
+        }
     }
 
     /// Show the field for a new file or directory, in the directory of `path`.
@@ -483,8 +541,12 @@ impl Workbench {
         self.change_files(
             move |root| operations::create(root, &made, directory).map(drop),
             move |this, window, cx| {
+                this.explorer.history.commit(Op::Create {
+                    path: path.clone(),
+                    folder: directory,
+                });
                 this.reveal(&path);
-                this.explorer.selected = Some(path.clone());
+                this.explorer.chosen = Selection::one(path.clone());
                 if !directory {
                     let file = this.explorer.root.join(&path);
                     this.view_file(&file, window, cx);
@@ -500,45 +562,84 @@ impl Workbench {
         self.change_files(
             move |root| operations::rename(root, &old, &new).map(drop),
             move |this, _, _| {
-                let open = std::mem::take(&mut this.explorer.open);
-                this.explorer.open = open
-                    .into_iter()
-                    .map(|path| moved(&path, &from, &to).unwrap_or(path))
-                    .collect();
-                // The editors go with their files, and keep what was typed.
-                let (old, new) = (this.explorer.root.join(&from), this.explorer.root.join(&to));
-                for file in &mut this.files {
-                    if let Ok(rest) = file.path.strip_prefix(&old) {
-                        file.path = if rest.as_os_str().is_empty() {
-                            new.clone()
-                        } else {
-                            new.join(rest)
-                        };
-                    }
-                }
+                this.follow_move(&from, &to);
                 this.reveal(&to);
-                this.explorer.selected = Some(to);
+                this.explorer.history.commit(Op::Rename {
+                    from,
+                    to: to.clone(),
+                });
+                this.explorer.chosen = Selection::one(to);
             },
             window,
             cx,
         );
     }
 
-    fn duplicate(&self, path: String, window: &Window, cx: &Context<Self>) {
-        let above = parent(&path).to_owned();
+    /// What was at `from` is at `to` now: the unfolded folders, the choice and the editors go with it.
+    pub(super) fn follow_move(&mut self, from: &str, to: &str) {
+        let open = std::mem::take(&mut self.explorer.open);
+        self.explorer.open = open
+            .into_iter()
+            .map(|path| moved(&path, from, to).unwrap_or(path))
+            .collect();
+        self.explorer
+            .chosen
+            .follow(|path| Some(moved(path, from, to).unwrap_or_else(|| path.to_owned())));
+        self.follow_files(&self.explorer.root.clone(), from, to);
+    }
+
+    /// The editors go with their files, and keep what was typed.
+    pub(super) fn follow_files(&mut self, root: &Path, from: &str, to: &str) {
+        let (old, new) = (root.join(from), root.join(to));
+        for file in &mut self.files {
+            if let Ok(rest) = file.path.strip_prefix(&old) {
+                file.path = if rest.as_os_str().is_empty() {
+                    new.clone()
+                } else {
+                    new.join(rest)
+                };
+            }
+        }
+    }
+
+    /// Copy each file beside itself. A copy cannot be undone, as in Orca.
+    fn duplicate(&self, paths: Vec<String>, window: &Window, cx: &Context<Self>) {
         let root = self.explorer.root.clone();
-        let copying = cx.background_spawn(async move { operations::duplicate(&root, &path) });
-        cx.spawn_in(window, async move |this, cx| {
-            let done = copying.await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                match done {
-                    Ok(copy) => {
-                        let name = file_name(&copy);
-                        this.explorer.selected = Some(joined(&above, &name));
-                        this.explorer.problem = None;
+        let mark = self.explorer.history.mark();
+        let copying = cx.background_spawn({
+            let root = root.clone();
+            async move {
+                let (mut copies, mut problem) = (Vec::new(), None);
+                for path in paths {
+                    // Folders that are chosen with the files are left.
+                    if root
+                        .join(&path)
+                        .symlink_metadata()
+                        .is_ok_and(|m| m.is_dir())
+                    {
+                        continue;
                     }
-                    Err(error) => this.explorer.problem = Some(error.to_string().into()),
+                    match operations::duplicate(&root, &path) {
+                        Ok(copy) => copies.push(joined(parent(&path), &file_name(&copy))),
+                        Err(error) => problem = Some(error.to_string()),
+                    }
                 }
+                (copies, problem)
+            }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (copies, problem) = copying.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.explorer.root != root {
+                    return;
+                }
+                if !copies.is_empty() {
+                    this.explorer.history.drop_through(mark);
+                    this.explorer.chosen = Selection::default();
+                    this.explorer.chosen.paths.extend(copies.iter().cloned());
+                    this.explorer.chosen.active = copies.last().cloned();
+                }
+                this.explorer.problem = problem.map(Into::into);
                 this.read_tree(window, cx).detach();
                 cx.notify();
             });
@@ -577,172 +678,34 @@ impl Workbench {
         .detach();
     }
 
-    /// Ask before a file or a directory goes to the trash, naming what goes with it.
-    fn ask_delete(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.on_disk(&path) {
-            return;
-        }
-        let root = self.explorer.root.clone();
-        let full = root.join(&path);
-        let ticket = self.next_id();
-        let delete = Choice::new("delete", "Delete", true, {
-            let (root, path) = (root.clone(), path.clone());
-            move |this, window, cx| this.trash_file(root.clone(), path.clone(), window, cx)
-        });
-        let mut confirmation = Confirmation::new(
-            trf("Delete “{}”?", &[&file_name(&full)]),
-            vec![Line::Text(full.display().to_string())],
-            vec![delete],
-            ticket,
-            cx,
-        )
-        .back_to(self.explorer_focus.clone());
-        confirmation.waiting = true;
-        self.ask_confirmation(confirmation, window, cx);
-        let looking = cx.background_spawn(async move {
-            // A link to a directory is only a link.
-            let directory = full.symlink_metadata().is_ok_and(|m| m.is_dir());
-            (directory, operations::contents(&root, &path, COUNTED), full)
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let (directory, inside, full) = looking.await;
-            let _ = this.update(cx, |this, cx| {
-                let mut lines = vec![Line::Text(full.display().to_string())];
-                if directory && inside.is_empty() {
-                    lines.push(Line::Text(tr("The folder holds no files.").to_owned()));
-                }
-                lines.extend(listed("Files in it that are deleted too: {}", &inside));
-                for file in this.unsaved_files(cx) {
-                    if file.starts_with(&full) {
-                        lines.push(Line::Warning(trf(
-                            "Unsaved changes of {} will be lost",
-                            &[&file_name(&file)],
-                        )));
-                    }
-                }
-                lines.push(Line::Text(tr("It is moved to the trash.").to_owned()));
-                if let Some(confirmation) =
-                    this.confirmation.as_mut().filter(|c| c.ticket == ticket)
-                {
-                    confirmation.lines = lines;
-                    confirmation.waiting = false;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
-    fn trash_file(&self, root: PathBuf, path: String, window: &Window, cx: &Context<Self>) {
-        let full = root.join(&path);
-        let trash = self.trash;
-        let trashing = cx.background_spawn({
-            let (root, path) = (root.clone(), path.clone());
-            async move {
-                let found = operations::existing(&root, &path).map_err(|e| e.to_string())?;
-                trash(&found)
-            }
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let done = trashing.await;
-            let _ = this.update_in(cx, |this, window, cx| match done {
-                Ok(()) => this.gone(&full, window, cx),
-                Err(why) => this.ask_delete_for_good(root, path, why, window, cx),
-            });
-        })
-        .detach();
-    }
-
-    /// The trash refused: ask before it is removed for good.
-    fn ask_delete_for_good(
-        &mut self,
-        root: PathBuf,
-        path: String,
-        why: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let full = root.join(&path);
-        let name = file_name(&full);
-        let ticket = self.next_id();
-        let delete = Choice::new(
-            "delete",
-            "Delete permanently",
-            true,
-            move |_, window, cx| {
-                let (root, path, full) = (root.clone(), path.clone(), full.clone());
-                let deleting = cx.background_spawn(async move { operations::delete(&root, &path) });
-                cx.spawn_in(window, async move |this, cx| {
-                    let done = deleting.await;
-                    let _ = this.update_in(cx, |this, window, cx| {
-                        if let Err(error) = &done {
-                            this.explorer.problem = Some(error.to_string().into());
-                        }
-                        // Part of a directory may be gone even then.
-                        if done.is_ok() {
-                            this.gone(&full, window, cx);
-                        } else {
-                            this.read_tree(window, cx).detach();
-                            cx.notify();
-                        }
-                    });
-                })
-                .detach();
-            },
-        );
-        let lines = vec![
-            Line::Text(why),
-            Line::Warning(tr("Deleting it for good cannot be undone.").to_owned()),
-        ];
-        let confirmation = Confirmation::new(
-            trf("“{}” could not be moved to the trash", &[&name]),
-            lines,
-            vec![delete],
-            ticket,
-            cx,
-        )
-        .back_to(self.explorer_focus.clone());
-        self.ask_confirmation(confirmation, window, cx);
-    }
-
-    /// Forget what was at `full`: the editors that had it, and the choice of it.
-    fn gone(&mut self, full: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        self.drop_files(|file| file.path.starts_with(full), cx);
-        self.explorer.selected = None;
-        self.explorer.problem = None;
-        self.read_tree(window, cx).detach();
-        if self.side == Some(Side::Files) && self.confirmation.is_none() {
-            self.focus_explorer(window, cx);
-        }
-        cx.notify();
-    }
-
     /// The actions of the keys, on the list of the files.
     pub(super) fn explorer_actions(list: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
-        list.on_action(cx.listener(|this, _: &Up, _, cx| this.step_row(false, cx)))
-            .on_action(cx.listener(|this, _: &Down, _, cx| this.step_row(true, cx)))
+        list.on_action(cx.listener(|this, _: &Up, _, cx| this.step_row(false, false, cx)))
+            .on_action(cx.listener(|this, _: &Down, _, cx| this.step_row(true, false, cx)))
+            .on_action(cx.listener(|this, _: &ExtendUp, _, cx| this.step_row(false, true, cx)))
+            .on_action(cx.listener(|this, _: &ExtendDown, _, cx| this.step_row(true, true, cx)))
+            .on_action(cx.listener(|this, _: &UndoFiles, window, cx| {
+                this.replay(Way::Undo, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &RedoFiles, window, cx| {
+                this.replay(Way::Redo, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &Fold, _, cx| this.fold(false, cx)))
             .on_action(cx.listener(|this, _: &Unfold, _, cx| this.fold(true, cx)))
             .on_action(cx.listener(|this, _: &Open, window, cx| this.open_chosen(window, cx)))
             .on_action(cx.listener(|this, _: &RenameChosen, window, cx| {
-                if let Some(path) = this.explorer.selected.clone() {
+                if let Some(path) = this.explorer.chosen.active.clone() {
                     this.name_again(&path, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &DeleteChosen, window, cx| {
-                if let Some(path) = this.explorer.selected.clone() {
-                    this.ask_delete(path, window, cx);
-                }
+                this.ask_delete(&this.chosen_paths(), window, cx);
             }))
             .on_action(cx.listener(|this, _: &CopyPath, _, cx| {
-                if let Some(path) = this.explorer.selected.clone() {
-                    this.copy_path(&path, false, cx);
-                }
+                this.copy_paths(&this.chosen_paths(), false, cx);
             }))
             .on_action(cx.listener(|this, _: &CopyRelativePath, _, cx| {
-                if let Some(path) = this.explorer.selected.clone() {
-                    this.copy_path(&path, true, cx);
-                }
+                this.copy_paths(&this.chosen_paths(), true, cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleDotfiles, _, cx| this.toggle_dotfiles(cx)))
             .on_action(cx.listener(|this, _: &ShowMenu, window, cx| {
@@ -793,7 +756,7 @@ impl Workbench {
                 .child(
                     div()
                         .when(item == Item::Delete, |label| label.text_color(theme.danger))
-                        .child(item.label()),
+                        .child(item.label(menu.several)),
                 )
                 .child(div().text_color(theme.muted_foreground).child(item.key(cx)))
                 .on_click(cx.listener(move |this, _, window, cx| {

@@ -252,7 +252,8 @@ mod shortcut_names {
     pub(super) use super::file_view::Save;
     pub(super) use super::operations::{
         CopyPath as ExplorerCopyPath, CopyRelativePath as ExplorerCopyRelativePath,
-        DeleteChosen as ExplorerDelete, ToggleDotfiles,
+        DeleteChosen as ExplorerDelete, RedoFiles as ExplorerRedo, ToggleDotfiles,
+        UndoFiles as ExplorerUndo,
     };
     pub(super) use super::terminal_view::{
         ClearScreen as ClearTerminal, CopySelection as CopyTerminalSelection,
@@ -340,6 +341,8 @@ shortcuts! {
         ExplorerCopyRelativePath, "Copy relative file path", operations::CONTEXT, ["ctrl-alt-shift-c"];
         ExplorerDelete, "Delete file", operations::CONTEXT, ["delete"];
         ToggleDotfiles, "Toggle dotfiles", operations::CONTEXT, ["ctrl-shift-.", "ctrl->"];
+        ExplorerUndo, "Undo file operation", operations::CONTEXT, ["ctrl-z"];
+        ExplorerRedo, "Redo file operation", operations::CONTEXT, ["ctrl-shift-z", "ctrl-y"];
     }
     "Terminal Panes" {
         CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEY];

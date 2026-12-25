@@ -393,12 +393,13 @@ explorer, so that they act on it; before, the editor took them.
   Windows and macOS later). When that fails, a second question offers to remove it for good.
 - Every name is taken relative to the workspace. `..`, absolute names, `.git`, and a link on the way that leads out are
   refused; a link itself is renamed, copied or deleted as a link.
-- Nothing is overwritten and nothing offers to: a taken name is an error. Renaming uses `renameat2` with
+- Nothing is overwritten: a taken name is an error, except where a drop offers to replace (see below). Renaming uses `renameat2` with
   `RENAME_NOREPLACE` (`rustix`), so that this holds against another program too; a file system without it is looked at
   first.
 - Folders without a file are listed, so that a new folder is seen. They are found by walking the workspace, without
   `.git`, `node_modules`, `target` and `.venv`.
-- Not built: choosing several rows, undo, drag and drop, and revealing in a file manager.
+- Choosing several rows, undo and drag and drop came later: see "Dropping, moving and undoing in the explorer". Not
+  built: revealing in a file manager.
 
 ## Discarding changes (#279)
 
@@ -2374,3 +2375,22 @@ than that of the repository (that of a to-do) can be read too.
 - An editor theme apart from that of the window is not built: the editor component takes its colors from the theme of
   the whole window.
 
+## Dropping, moving and undoing in the explorer (#557)
+
+- As in Orca: Ctrl and Shift choose several rows, dragging moves them into the folder they are dropped on (a file row
+  stands for its folder; a closed folder unfolds after half a second), files dropped from another program are copied
+  in (symbolic links are refused), and Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y undo and redo up to 50 steps. Renaming,
+  moving, making and deleting a file can be undone, each entry of a selection as a step of its own. A copy, Duplicate
+  and deleting a folder, a link or a file over 5 MiB end the history, so that undo does not step past them. The
+  history is of the folder that is shown and is not kept.
+- Unlike Orca, which gives a dropped file the name of a copy and refuses a move onto a taken name, both ask: "Keep
+  both" (Orca's copy name) or "Replace". Replace moves what is there to the trash, only once the copy is whole, and is
+  not offered where it would take what is coming with it. Where the trash refuses, nothing is replaced.
+- Not from Orca: with Ctrl held, a drag within the tree copies, and Duplicate takes all chosen files.
+- Undo and redo never write over anything and never remove what changed since: they say why instead. Where the step
+  would remove a file with unsaved changes, it asks.
+- `gpui-pre` does not count a file dragged in from another program as the pointer, so after a key press the drop finds
+  nothing under it. The explorer sends the window a move of the pointer then. The drops onto a terminal and the chat
+  have the same fault of the library and are not changed here.
+- Not built from Orca: scrolling while dragging at an edge, the picture of several dragged rows (and a terminal or
+  the chat takes only the row that was dragged), and dragging out of the window to another program.

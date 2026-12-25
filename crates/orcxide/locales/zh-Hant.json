@@ -2696,5 +2696,20 @@
   "Show leading and trailing whitespace differences in diffs.": "在差異中顯示行首與行尾的空白差異。",
   "Default Markdown view": "Markdown 預設檢視",
   "How a Markdown file is shown when it is opened.": "開啟 Markdown 檔案時的顯示方式。",
-  "Uncommitted changes": "未提交的變更"
+  "Uncommitted changes": "未提交的變更",
+  "Already there: {}": "已存在：{}",
+  "Copy Paths": "複製路徑",
+  "Copy Relative Paths": "複製相對路徑",
+  "Delete {} items?": "要刪除 {} 個項目嗎？",
+  "Files in them that are deleted too: {}": "其中一併刪除的檔案：{}",
+  "Items that are deleted: {}": "將刪除的項目：{}",
+  "Keep both": "保留兩者",
+  "Redo file operation": "重做檔案操作",
+  "Replacing moves what is there to the trash. It cannot be undone.": "取代會將現有項目移到垃圾桶，且無法復原。",
+  "They are moved to the trash.": "它們會移到垃圾桶。",
+  "Undo file operation": "復原檔案操作",
+  "{} changed since, so it is kept": "{} 之後已變更，因此保留",
+  "{} items already exist here": "這裡已經有 {} 個項目",
+  "{} items could not be moved to the trash": "無法將 {} 個項目移到垃圾桶",
+  "“{}” already exists here": "這裡已經有「{}」"
 }
