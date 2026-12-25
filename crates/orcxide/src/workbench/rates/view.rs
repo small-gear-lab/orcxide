@@ -7,6 +7,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -148,6 +149,9 @@ fn known(error: &str) -> String {
         tr("Claude usage is unavailable."),
         tr("Sign in again to use this account."),
         tr("Claude usage updates the next time Claude runs."),
+        tr("Kimi session expired — run kimi on the computer running orcxide, then retry usage."),
+        tr("Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed."),
+        tr("Grok usage is not available yet for Grok Build 2.0 sign-ins"),
     ]
     .iter()
     .zip([
@@ -157,6 +161,9 @@ fn known(error: &str) -> String {
         "Claude usage is unavailable.",
         "Sign in again to use this account.",
         "Claude usage updates the next time Claude runs.",
+        "Kimi session expired — run kimi on the computer running orcxide, then retry usage.",
+        "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.",
+        "Grok usage is not available yet for Grok Build 2.0 sign-ins",
     ])
     .find(|(_, english)| *english == error)
     .map_or_else(|| error.to_owned(), |(said, _)| (*said).to_owned())
@@ -260,6 +267,38 @@ impl Workbench {
             .children(stale.then(|| Icon::new(IconName::TriangleAlert).size_3()))
     }
 
+    /// The menu of the status bar: which of the installed agents' usage is shown in it.
+    pub(in crate::workbench) fn usage_menu(
+        &self,
+        cx: &Context<Self>,
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+        let workbench = cx.entity().downgrade();
+        let items: Vec<(Provider, bool)> = Provider::ALL
+            .into_iter()
+            .filter(|&p| self.rates.installed(p))
+            .map(|p| (p, p.chosen(self.rates.shown)))
+            .collect();
+        move |mut menu, _, _| {
+            for &(provider, shown) in &items {
+                let workbench = workbench.clone();
+                let label = match provider {
+                    Provider::Claude => tr("Claude Usage"),
+                    Provider::Codex => tr("Codex Usage"),
+                    Provider::Kimi => tr("Kimi Usage"),
+                    Provider::Grok => tr("Grok Usage"),
+                };
+                let item = PopupMenuItem::new(label).checked(shown);
+                menu = menu.item(item.on_click(move |_, window, cx| {
+                    // The window may be gone by then.
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.put_setting(provider.setting(), Some((!shown).into()), window, cx);
+                    });
+                }));
+            }
+            menu
+        }
+    }
+
     /// The figures at the left of the status bar; nothing when no provider has a place.
     pub(in crate::workbench) fn usage_chips(&self, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         Provider::ALL
@@ -291,7 +330,7 @@ impl Workbench {
         let muted = cx.theme().muted_foreground;
         let title = match provider {
             Provider::Claude => tr("Usage credits"),
-            Provider::Codex => tr("Credits"),
+            _ => tr("Credits"),
         };
         let section = |title: &'static str| {
             div()

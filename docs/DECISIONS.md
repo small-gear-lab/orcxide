@@ -2426,3 +2426,15 @@ than that of the repository (that of a to-do) can be read too.
   with a profile of its own that is removed afterwards; Orca prints with Electron. The page runs no script: HTML that
   is written in the document stays text. A PDF that is there is replaced only when agreed, and only by a whole one.
 - Not built from Orca: Mermaid diagrams and the colours of code in the PDF, and the rich editor (#400).
+
+## Usage of Kimi and Grok (#372)
+
+The status bar also shows the limits of Kimi Code and Grok, read as Orca reads them: the token that `kimi` or `grok`
+keeps, sent to the address that program asks (`config.toml` and the variables of Kimi, the variable of the proxy of
+Grok), handed to `curl` on its input and never renewed. They are asked for when the program is installed, and shown
+when someone is signed in. A right click on the status bar chooses which providers it has (`usage.claude`,
+`usage.codex`, `usage.others.kimi`, `usage.others.grok`).
+
+Not as in Orca yet: the other providers (Gemini, Antigravity, OpenCode Go, MiniMax, Cursor, Copilot, ZCode, Muse,
+DeepSeek, Mistral Vibe), their history and cost, the compact status bar and the format of its items, spending a reset
+of Codex, and renewing a lapsed Grok sign-in through its command.

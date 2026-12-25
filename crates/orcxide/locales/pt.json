@@ -2728,5 +2728,16 @@
   "Not exported: {}": "Não exportado: {}",
   "Several documents are named “{}”: {}": "Vários documentos se chamam “{}”: {}",
   "the browser did not print in time": "o navegador não imprimiu a tempo",
-  "the browser made no PDF": "o navegador não gerou um PDF"
+  "the browser made no PDF": "o navegador não gerou um PDF",
+  "Kimi usage": "Uso do Kimi",
+  "Grok usage": "Uso do Grok",
+  "Show Kimi's usage limits in the status bar.": "Mostrar os limites de uso do Kimi na barra de status.",
+  "Show Grok's usage limits in the status bar.": "Mostrar os limites de uso do Grok na barra de status.",
+  "Claude Usage": "Uso do Claude",
+  "Codex Usage": "Uso do Codex",
+  "Kimi Usage": "Uso do Kimi",
+  "Grok Usage": "Uso do Grok",
+  "Kimi session expired — run kimi on the computer running orcxide, then retry usage.": "A sessão do Kimi expirou — execute kimi no computador que roda o orcxide e consulte o uso novamente.",
+  "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.": "O login do Grok expirou — execute grok no computador que roda o orcxide e entre se for solicitado. Nenhuma mensagem de chat é necessária.",
+  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "O uso do Grok ainda não está disponível para logins do Grok Build 2.0"
 }

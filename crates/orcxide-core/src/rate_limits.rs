@@ -1,5 +1,5 @@
-//! How much of the usage limits of an account is used, asked for as Orca asks: Claude with the token of its own login
-//! at the endpoint of Anthropic, Codex through its app server.
+//! How much of the usage limits of an account is used, asked for as Orca asks: Claude, Kimi and Grok with the token
+//! of their own login at the endpoint of their service, Codex through its app server.
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>), commit f1b336028,
 //! `src/shared/agent-usage/rate-limits/rate-limit-types.ts`, `src/main/rate-limits/service/service-result-policy.ts`,
@@ -8,6 +8,14 @@
 
 pub mod claude;
 pub mod codex;
+pub mod grok;
+pub mod kimi;
+
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::process::{Command, Stdio};
+
+use serde_json::Value;
 
 use crate::limits::Limit;
 
@@ -212,9 +220,143 @@ pub(crate) const fn percent(value: f64) -> f64 {
     value.clamp(0.0, 100.0)
 }
 
+/// `value` inside quotes of a configuration of `curl`.
+pub(crate) fn quoted(value: &str) -> Option<String> {
+    (!value.chars().any(char::is_control)).then(|| value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// Run `curl` with `config` on its input, where a token is in no list of processes. The answer: its status, what it
+/// says in `Retry-After`, and its body.
+pub(crate) fn curl(curl: &[&str], config: &str) -> Option<(u16, String, String)> {
+    let (program, before) = curl.split_first()?;
+    let mut child = Command::new(program)
+        .args(before)
+        // No redirect is followed, so the token stays with the host it is for.
+        .args(["-q", "--silent", "--globoff", "--max-time", "10"])
+        .args(["--proto", "=https", "--write-out"])
+        .arg("\n%{http_code} %header{retry-after}")
+        .args(["--config", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    child.stdin.take()?.write_all(config.as_bytes()).ok()?;
+    let output = child.wait_with_output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let (body, last) = text.rsplit_once('\n')?;
+    let (code, wait) = last.split_once(' ').unwrap_or((last, ""));
+    Some((code.parse().ok()?, wait.to_owned(), body.to_owned()))
+}
+
+/// Ask `url` with the headers, and read the JSON of a good answer. A failure is told in the words of Orca, about the
+/// service `name`.
+fn get_json(
+    with: &[&str],
+    url: &str,
+    headers: &[(&str, &str)],
+    name: &str,
+    refusals: u32,
+    now: u64,
+) -> Result<Value, Box<Reading>> {
+    let failed =
+        |failure, error: String| Box::new(Reading::failed(Status::Error, failure, error, now));
+    let unsent = || failed(Failure::Network, format!("{name} usage request failed"));
+    let mut config = format!("url = \"{}\"\n", quoted(url).ok_or_else(unsent)?);
+    for (header, value) in headers {
+        let line = quoted(&format!("{header}: {value}")).ok_or_else(unsent)?;
+        let _ = writeln!(config, "header = \"{line}\"");
+    }
+    let (code, wait, body) = curl(with, &config).ok_or_else(unsent)?;
+    let refused = |said: &str| format!("{name} usage request {said} (HTTP {code})");
+    match code {
+        200..300 => serde_json::from_str(&body)
+            .map_err(|_| failed(Failure::Parse, format!("{name} usage request failed"))),
+        401 | 403 => Err(failed(Failure::UsageUnavailable, refused("unauthorized"))),
+        429 => {
+            let mut reading = failed(Failure::RateLimited, refused("failed"));
+            reading.retry_at = Some(now + rate_limit_wait(&wait, refusals));
+            Err(reading)
+        }
+        500.. => Err(failed(Failure::Server, refused("failed"))),
+        _ => Err(failed(Failure::UsageUnavailable, refused("failed"))),
+    }
+}
+
+/// A moment as seconds since 1970, from seconds, milliseconds or a date.
+fn moment(value: &Value) -> Option<u64> {
+    let number = value
+        .as_u64()
+        .or_else(|| value.as_str()?.trim().parse().ok());
+    if let Some(number) = number {
+        return Some(if number > 10_000_000_000 {
+            number / 1000
+        } else {
+            number
+        });
+    }
+    let stamp: jiff::Timestamp = value.as_str()?.parse().ok()?;
+    u64::try_from(stamp.as_second()).ok()
+}
+
+/// A number that a service writes as a number or as text.
+fn number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str()?.trim().parse().ok())
+        .filter(|n: &f64| n.is_finite())
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::path::PathBuf;
+
     use super::*;
+
+    /// A `curl` that is a script: it keeps what it was given, and answers the next of `answers`.
+    pub struct StandIn {
+        pub root: PathBuf,
+        script: String,
+    }
+
+    impl StandIn {
+        pub fn curl(&self) -> [&str; 2] {
+            ["sh", &self.script]
+        }
+
+        pub fn asked(&self) -> String {
+            std::fs::read_to_string(self.root.join("asked")).unwrap_or_default()
+        }
+    }
+
+    impl Drop for StandIn {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    pub fn stand_in(name: &str, answers: &[(&str, &str)]) -> StandIn {
+        let root =
+            std::env::temp_dir().join(format!("orcxide-limits-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        for (at, (code, body)) in answers.iter().enumerate() {
+            let answer = format!("{body}\n{code} ");
+            std::fs::write(root.join(format!("answer-{at}")), answer).expect("write");
+        }
+        let script = root.join("curl.sh");
+        let text = format!(
+            "cd '{}'\ncat >>asked\nn=$(cat count 2>/dev/null || echo 0)\necho $((n + 1)) >count\ncat answer-$n\n",
+            root.display()
+        );
+        std::fs::write(&script, text).expect("write");
+        StandIn {
+            script: script.display().to_string(),
+            root,
+        }
+    }
 
     fn limit(used: f64, resets: u64) -> Limit {
         Limit {

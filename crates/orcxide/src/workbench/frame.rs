@@ -249,8 +249,9 @@ impl Workbench {
     }
 
     /// The line at the foot of the window.
-    pub(super) fn status_bar(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn status_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
+            .debug_selector(|| "status-bar".to_owned())
             .h_6()
             .flex_none()
             .flex()
@@ -328,6 +329,7 @@ impl Workbench {
                             })),
                     ),
             )
+            .context_menu(self.usage_menu(cx))
     }
 
     /// How many terminals run, which opens the Resource Manager.

@@ -493,6 +493,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.usage.codex),
     },
     Setting {
+        key: "usage.others.kimi",
+        section: Section::Appearance,
+        title: "Kimi usage",
+        said: "Show Kimi's usage limits in the status bar.",
+        control: Control::Switch(|c| c.usage.others.kimi),
+    },
+    Setting {
+        key: "usage.others.grok",
+        section: Section::Appearance,
+        title: "Grok usage",
+        said: "Show Grok's usage limits in the status bar.",
+        control: Control::Switch(|c| c.usage.others.grok),
+    },
+    Setting {
         key: "usage_history.claude",
         section: Section::Usage,
         title: "Enable Claude usage analytics",

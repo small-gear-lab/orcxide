@@ -264,6 +264,24 @@ pub struct UsageConfig {
     /// Ask Anthropic, with the login of Claude Code, how much of its limits is used.
     pub claude_checks: bool,
     pub percentage: Percentage,
+    pub others: OtherUsage,
+}
+
+/// The other agents whose usage limits the status bar shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OtherUsage {
+    pub kimi: bool,
+    pub grok: bool,
+}
+
+impl Default for OtherUsage {
+    fn default() -> Self {
+        Self {
+            kimi: true,
+            grok: true,
+        }
+    }
 }
 
 impl Default for UsageConfig {
@@ -273,6 +291,7 @@ impl Default for UsageConfig {
             codex: true,
             claude_checks: true,
             percentage: Percentage::Used,
+            others: OtherUsage::default(),
         }
     }
 }

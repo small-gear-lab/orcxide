@@ -12,13 +12,11 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-use super::{Extra, Failure, Reading, Status, percent, rate_limit_wait};
+use super::{Extra, Failure, Reading, Status, moment, percent, quoted, rate_limit_wait};
 use crate::limits::Limit;
 
 /// The only address the token is sent to.
@@ -104,11 +102,6 @@ fn proxy(directory: &Path, env: &dyn Fn(&str) -> Option<String>) -> Option<(Stri
     Some((address, none))
 }
 
-/// `value` inside quotes of a configuration of `curl`.
-fn quoted(value: &str) -> Option<String> {
-    (!value.chars().any(char::is_control)).then(|| value.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
 /// The answer of the endpoint: its status, what it says in `Retry-After`, and its body.
 fn request(ask: &Ask, token: &str) -> Option<(u16, String, String)> {
     let mut config = format!(
@@ -122,44 +115,7 @@ fn request(ask: &Ask, token: &str) -> Option<(u16, String, String)> {
             let _ = writeln!(config, "{} = \"{}\"", line.0, quoted(&line.1)?);
         }
     }
-    let (program, before) = ask.curl.split_first()?;
-    let mut child = Command::new(program)
-        .args(before)
-        // No redirect is followed, so the token stays with the host it is for.
-        .args(["-q", "--silent", "--globoff", "--max-time", "10"])
-        .args(["--proto", "=https", "--write-out"])
-        .arg("\n%{http_code} %header{retry-after}")
-        .args(["--config", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    child.stdin.take()?.write_all(config.as_bytes()).ok()?;
-    let output = child.wait_with_output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let (body, last) = text.rsplit_once('\n')?;
-    let (code, wait) = last.split_once(' ').unwrap_or((last, ""));
-    Some((code.parse().ok()?, wait.to_owned(), body.to_owned()))
-}
-
-/// A moment as seconds since 1970, from seconds, milliseconds or a date.
-fn moment(value: &Value) -> Option<u64> {
-    let number = value
-        .as_u64()
-        .or_else(|| value.as_str()?.trim().parse().ok());
-    if let Some(number) = number {
-        return Some(if number > 10_000_000_000 {
-            number / 1000
-        } else {
-            number
-        });
-    }
-    let stamp: jiff::Timestamp = value.as_str()?.parse().ok()?;
-    u64::try_from(stamp.as_second()).ok()
+    super::curl(ask.curl, &config)
 }
 
 fn window(value: &Value, minutes: u64) -> Option<Limit> {

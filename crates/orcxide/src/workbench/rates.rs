@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
 use orcxide_core::rate_limits::{
-    FRESH_FOR, Failure, POLL_EVERY, Reading, Status, claude, codex, wait_after,
+    FRESH_FOR, Failure, POLL_EVERY, Reading, Status, claude, codex, grok, kimi, wait_after,
 };
 use orcxide_core::{Limit, find_command};
 
@@ -26,15 +26,19 @@ use crate::config::UsageConfig;
 pub(super) enum Provider {
     Claude,
     Codex,
+    Kimi,
+    Grok,
 }
 
 impl Provider {
-    pub(super) const ALL: [Self; 2] = [Self::Claude, Self::Codex];
+    pub(super) const ALL: [Self; 4] = [Self::Claude, Self::Codex, Self::Kimi, Self::Grok];
 
     pub(super) const fn id(self) -> &'static str {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",
+            Self::Kimi => "kimi",
+            Self::Grok => "grok",
         }
     }
 
@@ -42,6 +46,28 @@ impl Provider {
         match self {
             Self::Claude => "Claude",
             Self::Codex => "Codex",
+            Self::Kimi => "Kimi",
+            Self::Grok => "Grok",
+        }
+    }
+
+    /// Where the settings say whether the status bar has it.
+    pub(super) const fn setting(self) -> &'static str {
+        match self {
+            Self::Claude => "usage.claude",
+            Self::Codex => "usage.codex",
+            Self::Kimi => "usage.others.kimi",
+            Self::Grok => "usage.others.grok",
+        }
+    }
+
+    /// Whether the settings have it in the status bar.
+    const fn chosen(self, usage: UsageConfig) -> bool {
+        match self {
+            Self::Claude => usage.claude,
+            Self::Codex => usage.codex,
+            Self::Kimi => usage.others.kimi,
+            Self::Grok => usage.others.grok,
         }
     }
 }
@@ -54,16 +80,39 @@ pub struct Source {
     /// The agents that are installed: only theirs are shown.
     pub claude_installed: bool,
     pub codex_installed: bool,
+    /// The folder of Kimi Code, when it is installed.
+    pub kimi: Option<PathBuf>,
+    /// The folder of Grok, when it is installed.
+    pub grok: Option<PathBuf>,
 }
 
 impl Source {
     /// The programs of the system.
     pub fn system(path: &OsString) -> Self {
+        let home = |program: &str, variable: &str, folder: &str| {
+            find_command(program, path)?;
+            let set = std::env::var_os(variable).filter(|v| !v.is_empty());
+            set.map(PathBuf::from)
+                .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(folder)))
+        };
         Self {
+            kimi: home("kimi", "KIMI_CODE_HOME", ".kimi-code"),
+            grok: home("grok", "GROK_HOME", ".grok"),
             curl: vec!["curl".to_owned()],
             codex: vec!["codex".to_owned()],
             claude_installed: find_command("claude", path).is_some(),
             codex_installed: find_command("codex", path).is_some(),
+        }
+    }
+}
+
+impl Source {
+    const fn installed(&self, provider: Provider) -> bool {
+        match provider {
+            Provider::Claude => self.claude_installed,
+            Provider::Codex => self.codex_installed,
+            Provider::Kimi => self.kimi.is_some(),
+            Provider::Grok => self.grok.is_some(),
         }
     }
 }
@@ -132,15 +181,17 @@ impl Rates {
         self.accounts.get(&(provider, name.map(str::to_owned)))
     }
 
+    pub(super) fn installed(&self, provider: Provider) -> bool {
+        self.source.as_ref().is_some_and(|s| s.installed(provider))
+    }
+
     /// Whether the provider has a place in the status bar. `added` says that there are accounts beside the usual one.
     pub(super) fn visible(&self, provider: Provider, added: bool) -> bool {
         let Some(source) = &self.source else {
             return false;
         };
-        let (on, installed) = match provider {
-            Provider::Claude => (self.shown.claude, source.claude_installed),
-            Provider::Codex => (self.shown.codex, source.codex_installed),
-        };
+        let on = provider.chosen(self.shown);
+        let installed = source.installed(provider);
         let reading = self
             .account(provider, None)
             .and_then(|a| a.reading.as_ref());
@@ -236,13 +287,15 @@ impl Workbench {
 
     /// The folder of each account of `provider`, the usual one first.
     pub(super) fn account_folders(&self, provider: Provider) -> Vec<(Option<String>, PathBuf)> {
-        let usual = self.session_roots.iter().map(|roots| {
-            let folder = match provider {
-                Provider::Claude => &roots.claude,
-                Provider::Codex => &roots.codex,
-            };
-            (None, folder.clone())
-        });
+        let roots = self.session_roots.as_ref();
+        let source = self.rates.source.as_ref();
+        let usual = match provider {
+            Provider::Claude => roots.map(|r| r.claude.clone()),
+            Provider::Codex => roots.map(|r| r.codex.clone()),
+            Provider::Kimi => source.and_then(|s| s.kimi.clone()),
+            Provider::Grok => source.and_then(|s| s.grok.clone()),
+        };
+        let usual = usual.into_iter().map(|folder| (None, folder));
         let added = self
             .agents
             .accounts
@@ -266,11 +319,7 @@ impl Workbench {
         }
         let now = now();
         for provider in Provider::ALL {
-            let on = match provider {
-                Provider::Claude => self.rates.shown.claude,
-                Provider::Codex => self.rates.shown.codex,
-            };
-            if !on {
+            if !provider.chosen(self.rates.shown) {
                 continue;
             }
             for (name, folder) in self.account_folders(provider) {
@@ -334,24 +383,40 @@ impl Workbench {
         let refusals = account.refusals;
         let provider = key.0;
         let reading = cx.background_spawn(async move {
+            let curl: Vec<&str> = source.curl.iter().map(String::as_str).collect();
+            let env = |name: &str| std::env::var(name).ok();
             match provider {
-                Provider::Claude => {
-                    let curl: Vec<&str> = source.curl.iter().map(String::as_str).collect();
-                    let env = |name: &str| std::env::var(name).ok();
-                    claude::read(
-                        &claude::Ask {
-                            directory: &folder,
-                            curl: &curl,
-                            env: &env,
-                            refusals,
-                        },
-                        now(),
-                    )
-                }
+                Provider::Claude => claude::read(
+                    &claude::Ask {
+                        directory: &folder,
+                        curl: &curl,
+                        env: &env,
+                        refusals,
+                    },
+                    now(),
+                ),
                 Provider::Codex => {
                     let codex: Vec<&str> = source.codex.iter().map(String::as_str).collect();
                     codex::read(&codex, &folder, now())
                 }
+                Provider::Kimi => kimi::read(
+                    &kimi::Ask {
+                        directory: &folder,
+                        curl: &curl,
+                        env: &env,
+                        refusals,
+                    },
+                    now(),
+                ),
+                Provider::Grok => grok::read(
+                    &grok::Ask {
+                        directory: &folder,
+                        curl: &curl,
+                        env: &env,
+                        refusals,
+                    },
+                    now(),
+                ),
             }
         });
         cx.spawn_in(window, async move |this, cx| {

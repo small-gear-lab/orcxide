@@ -2728,5 +2728,16 @@
   "Not exported: {}": "Dışa aktarılamadı: {}",
   "Several documents are named “{}”: {}": "“{}” adlı birden çok belge var: {}",
   "the browser did not print in time": "tarayıcı zamanında yazdırmadı",
-  "the browser made no PDF": "tarayıcı PDF oluşturmadı"
+  "the browser made no PDF": "tarayıcı PDF oluşturmadı",
+  "Kimi usage": "Kimi kullanımı",
+  "Grok usage": "Grok kullanımı",
+  "Show Kimi's usage limits in the status bar.": "Kimi kullanım sınırlarını durum çubuğunda göster.",
+  "Show Grok's usage limits in the status bar.": "Grok kullanım sınırlarını durum çubuğunda göster.",
+  "Claude Usage": "Claude Kullanımı",
+  "Codex Usage": "Codex Kullanımı",
+  "Kimi Usage": "Kimi Kullanımı",
+  "Grok Usage": "Grok Kullanımı",
+  "Kimi session expired — run kimi on the computer running orcxide, then retry usage.": "Kimi oturumunun süresi doldu — orcxide'ın çalıştığı bilgisayarda kimi komutunu çalıştırın, ardından kullanımı yeniden alın.",
+  "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.": "Grok oturum açmanın süresi doldu — orcxide'ın çalıştığı bilgisayarda grok komutunu çalıştırın; istenirse oturum açın. Sohbet iletisi gerekmez.",
+  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Grok Build 2.0 oturumlarında Grok kullanımı henüz kullanılamıyor"
 }

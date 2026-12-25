@@ -6084,6 +6084,8 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
                 codex: Vec::new(),
                 claude_installed: true,
                 codex_installed: false,
+                kimi: Some(root.join("kimi")),
+                grok: None,
             });
             workbench.poll_usage_limits(window, cx);
         });
@@ -6104,6 +6106,8 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
     cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
     cx.run_until_parked();
     assert!(cx.debug_bounds("usage-codex").is_none());
+    // Kimi is installed, but nobody signed in to it.
+    assert!(cx.debug_bounds("usage-kimi").is_none());
     click_selector("usage-claude", cx);
     cx.run_until_parked();
     assert!(cx.debug_bounds("usage-card").is_some());
@@ -6115,6 +6119,34 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.debug_bounds("usage-card").is_none());
+    // The menu of the status bar takes a provider out of it.
+    let config = root.join("config.toml");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.set_settings_files(Some(super::SettingsFiles {
+                user: config.clone(),
+                managed: root.join("managed.toml"),
+            }));
+        });
+    });
+    let bar = cx.debug_bounds("status-bar").expect("status bar");
+    let at = bar.center();
+    cx.simulate_mouse_down(
+        at,
+        gpui_kit::MouseButton::Right,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.simulate_mouse_up(
+        at,
+        gpui_kit::MouseButton::Right,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&config).expect("config");
+    assert!(written.contains("claude = false"), "{written}");
+    assert!(cx.debug_bounds("usage-claude").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
 

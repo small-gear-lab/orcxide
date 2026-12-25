@@ -2728,5 +2728,16 @@
   "Not exported: {}": "未匯出：{}",
   "Several documents are named “{}”: {}": "有多個名為「{}」的文件：{}",
   "the browser did not print in time": "瀏覽器未在時間內完成列印",
-  "the browser made no PDF": "瀏覽器未產生 PDF"
+  "the browser made no PDF": "瀏覽器未產生 PDF",
+  "Kimi usage": "Kimi 用量",
+  "Grok usage": "Grok 用量",
+  "Show Kimi's usage limits in the status bar.": "在狀態列中顯示 Kimi 的用量上限。",
+  "Show Grok's usage limits in the status bar.": "在狀態列中顯示 Grok 的用量上限。",
+  "Claude Usage": "Claude 用量",
+  "Codex Usage": "Codex 用量",
+  "Kimi Usage": "Kimi 用量",
+  "Grok Usage": "Grok 用量",
+  "Kimi session expired — run kimi on the computer running orcxide, then retry usage.": "Kimi 工作階段已過期——請在執行 orcxide 的電腦上執行 kimi，然後重新取得用量。",
+  "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.": "Grok 登入已過期——請在執行 orcxide 的電腦上執行 grok；如有提示請登入。不需要傳送聊天訊息。",
+  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Grok Build 2.0 登入尚無法查看 Grok 用量"
 }

@@ -2727,5 +2727,16 @@
   "Not exported: {}": "書き出せませんでした: {}",
   "Several documents are named “{}”: {}": "「{}」という名前の文書が複数あります: {}",
   "the browser did not print in time": "ブラウザーが時間内に印刷しませんでした",
-  "the browser made no PDF": "ブラウザーが PDF を作成しませんでした"
+  "the browser made no PDF": "ブラウザーが PDF を作成しませんでした",
+  "Kimi usage": "Kimi 使用量",
+  "Grok usage": "Grok 使用量",
+  "Show Kimi's usage limits in the status bar.": "Kimi の使用量の上限をステータスバーに表示します。",
+  "Show Grok's usage limits in the status bar.": "Grok の使用量の上限をステータスバーに表示します。",
+  "Claude Usage": "Claude 使用量",
+  "Codex Usage": "Codex 使用量",
+  "Kimi Usage": "Kimi 使用量",
+  "Grok Usage": "Grok 使用量",
+  "Kimi session expired — run kimi on the computer running orcxide, then retry usage.": "Kimi のセッションが期限切れです。orcxide を動かしているコンピューターで kimi を実行してから、使用量を再取得してください。",
+  "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.": "Grok のサインインが期限切れです。orcxide を動かしているコンピューターで grok を実行し、求められたらサインインしてください。チャットを送る必要はありません。",
+  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Grok Build 2.0 のサインインでは、まだ Grok の使用量を取得できません"
 }
