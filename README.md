@@ -278,7 +278,11 @@ they are and a search of GitHub, and paged.
 `orcxide github list|feedback|approve|merge` does the same from the command line.
 
 For a repository whose `origin` is on a host with `gitlab` in its name, the list shows its merge requests and issues,
-asked with your `glab`; they can be opened and given a workspace.
+asked with your `glab` and filtered and paged as those of GitHub, and "My Todos" lists your pending to-dos. "Show"
+reads a merge request or issue in the window: its description, the conversation, the changed files and the pipeline,
+with the log of a job and "Retry". There you can comment, reply, resolve a conversation, edit the title, description
+and labels, close and reopen, mark ready, approve or take the approval back, and merge; "New issue" and "New merge
+request" make one. Each of these is shown with its `glab` command and sent only when you agree.
 
 On GitLab, Bitbucket, Gitea and Azure DevOps too, a card shows the merge or pull request of its branch with a mark of
 its checks, and the Checks panel shows it with its checks, or makes one after you agree to what is shown. GitLab is

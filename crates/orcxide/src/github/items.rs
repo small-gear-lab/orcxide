@@ -87,8 +87,10 @@ pub struct Listing {
     pub items: Vec<Item>,
     /// Whether another page follows.
     pub more: bool,
-    /// Whether the filter was heeded; only GitHub is asked with one.
+    /// Whether the filter was heeded; GitHub and GitLab are asked with one.
     pub filtered: bool,
+    /// Whether it is of GitLab.
+    pub gitlab: bool,
 }
 
 impl Item {

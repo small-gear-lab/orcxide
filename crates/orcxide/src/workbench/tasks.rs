@@ -16,7 +16,10 @@ use orcxide_core::{Details, Link, LinkSource, NewWorktree};
 
 use super::{Overlay, Workbench};
 use crate::backend::Change;
-use crate::github::items::{Act, Item, Kind, feedback, fetch_pull, list};
+use crate::github::hosted::item::{self, Reference, Todo};
+use crate::github::hosted::{self, Provider};
+use crate::github::item::clean;
+use crate::github::items::{Act, Item, Kind, Listing, feedback, fetch_pull, list};
 use crate::github::trackers::{self, Ticket, Tracker};
 
 /// The list that is shown.
@@ -27,6 +30,10 @@ pub(super) struct Tasks {
     /// Whether another page follows, and whether the list is one that is filtered.
     pub(super) more: bool,
     pub(super) filtered: bool,
+    /// Whether the list is of GitLab.
+    pub(super) gitlab: bool,
+    /// The to-dos of GitLab, when they are shown in place of the list.
+    todos: Option<Result<Vec<Todo>, SharedString>>,
     /// Tells the last question about the list from those before.
     ticket: u64,
     pub(super) said: Option<SharedString>,
@@ -59,6 +66,7 @@ impl Workbench {
     pub(super) fn toggle_tasks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Tasks);
         self.review.open = None;
+        self.review.gitlab = None;
         self.review.form = None;
         self.review.ticket = None;
         self.review.new_ticket = None;
@@ -98,10 +106,29 @@ impl Workbench {
         };
         let ticket = self.next_id();
         self.tasks.ticket = ticket;
-        let gh = self.gh_at(directory);
+        let gh = self.gh_at(directory.clone());
+        let glab = self.glab_at(directory);
+        let vars = self.forge_vars.clone();
         let filter = self.review.filter.clone();
         let plain = filter.is_plain() && filter.page == 0;
-        let asking = cx.background_spawn(async move { list(&gh, &filter) });
+        let asking = cx.background_spawn(async move {
+            let place = hosted::place(&glab, &vars);
+            place
+                .filter(|place| place.provider == Provider::GitLab)
+                .map_or_else(
+                    || list(&gh, &filter),
+                    |place| {
+                        item::listing(&place, &filter)
+                            .map(|(items, more)| Listing {
+                                items,
+                                more,
+                                filtered: true,
+                                gitlab: true,
+                            })
+                            .map_err(|error| clean(&error))
+                    },
+                )
+        });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update(cx, |this, cx| {
@@ -121,6 +148,7 @@ impl Workbench {
                         this.tasks.items = listing.items;
                         this.tasks.more = listing.more;
                         this.tasks.filtered = listing.filtered;
+                        this.tasks.gitlab = listing.gitlab;
                     }
                     Err(error) => {
                         this.tasks.said = Some(error.into());
@@ -139,8 +167,7 @@ impl Workbench {
         if self.review.search.is_some() {
             return;
         }
-        let input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search GitHub (Enter)")));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search (Enter)")));
         let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 let text = input.read(cx).value().to_string();
@@ -175,7 +202,15 @@ impl Workbench {
         let filter = &self.review.filter;
         let kinds = [
             ("kind-all", tr("All"), Kinds::All),
-            ("kind-pulls", tr("Pull requests"), Kinds::Pulls),
+            (
+                "kind-pulls",
+                if self.tasks.gitlab {
+                    tr("Merge requests")
+                } else {
+                    tr("Pull requests")
+                },
+                Kinds::Pulls,
+            ),
             ("kind-issues", tr("Issues"), Kinds::Issues),
         ];
         let states = [
@@ -567,7 +602,126 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
+    /// Show the to-dos of GitLab, or the list again.
+    fn toggle_todos(&mut self, window: &Window, cx: &mut Context<Self>) {
+        cx.notify();
+        if self.tasks.todos.take().is_some() {
+            return;
+        }
+        let Some(directory) = self.tasks.repository.clone() else {
+            return;
+        };
+        self.tasks.todos = Some(Ok(Vec::new()));
+        self.tasks.said = Some(tr("Asking…").into());
+        let glab = self.glab_at(directory.clone());
+        let vars = self.forge_vars.clone();
+        let asking = cx.background_spawn(async move {
+            let place = hosted::place(&glab, &vars)
+                .ok_or_else(|| tr("the address of origin names no repository").to_owned())?;
+            item::todos(&place).map_err(|error| clean(&error))
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = asking.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.tasks.repository.as_ref() != Some(&directory) || this.tasks.todos.is_none()
+                {
+                    return;
+                }
+                this.tasks.said = match &found {
+                    Ok(todos) if todos.is_empty() => Some(tr("No pending to-dos").into()),
+                    _ => None,
+                };
+                this.tasks.todos = Some(found.map_err(SharedString::from));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn todo_row(&self, index: usize, todo: &Todo, cx: &Context<Self>) -> Div {
+        let url = todo.url.clone();
+        let at = todo.number.and_then(|number| {
+            let merge_request = match todo.kind.as_str() {
+                "MergeRequest" => true,
+                "Issue" => false,
+                _ => return None,
+            };
+            let at = Reference {
+                merge_request,
+                number,
+            };
+            Some((at, todo.project.clone(), self.tasks.repository.clone()?))
+        });
+        let number = at
+            .as_ref()
+            .map(|(at, ..)| format!("{}{}", at.mark(), at.number));
+        div()
+            .flex()
+            .gap_3()
+            .whitespace_nowrap()
+            .child(div().opacity(0.6).child(todo.action.clone()))
+            .child(todo.project.clone())
+            .children(number)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(todo.title.clone()),
+            )
+            .child(div().opacity(0.6).child(todo.author.clone()))
+            .children(at.map(|(at, project, directory)| {
+                div()
+                    .id(("todo-show", index))
+                    .debug_selector(move || format!("todo-show-{index}"))
+                    .px_2()
+                    .cursor_pointer()
+                    .child(tr("Show"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let project = Some(project.clone());
+                        this.open_gitlab(at, project, directory.clone(), window, cx);
+                    }))
+            }))
+            .children((!url.is_empty()).then(|| {
+                div()
+                    .id(("todo-open", index))
+                    .px_2()
+                    .cursor_pointer()
+                    .child(tr("Open"))
+                    .on_click(move |_, _, cx| cx.open_url(&url))
+            }))
+    }
+
+    /// What is in the list: the items and the issues of the trackers, or the to-dos.
+    fn task_list(&self, cx: &Context<Self>) -> Vec<Div> {
+        if let Some(todos) = &self.tasks.todos {
+            return match todos {
+                Ok(todos) => todos
+                    .iter()
+                    .enumerate()
+                    .map(|(index, todo)| self.todo_row(index, todo, cx))
+                    .collect(),
+                Err(problem) => vec![div().child(problem.clone())],
+            };
+        }
+        let items = self.tasks.items.iter().enumerate();
+        let tickets = self.tasks.tickets.iter().enumerate();
+        items
+            .map(|(index, item)| self.task_row(index, item, cx))
+            .chain(
+                self.tasks
+                    .tickets_said
+                    .clone()
+                    .map(|said| div().child(said)),
+            )
+            .chain(tickets.map(|(index, ticket)| self.ticket_row(index, ticket, cx)))
+            .collect()
+    }
+
     pub(super) fn tasks_view(&self, cx: &Context<Self>) -> AnyElement {
+        if let Some(page) = &self.review.gitlab {
+            return self.gitlab_view(page, cx);
+        }
         if let Some(open) = &self.review.open {
             return self.item_view(open, cx);
         }
@@ -583,18 +737,6 @@ impl Workbench {
         if self.projects.shown {
             return self.projects_view(cx);
         }
-        let rows = self
-            .tasks
-            .items
-            .iter()
-            .enumerate()
-            .map(|(index, item)| self.task_row(index, item, cx));
-        let tickets = self
-            .tasks
-            .tickets
-            .iter()
-            .enumerate()
-            .map(|(index, ticket)| self.ticket_row(index, ticket, cx));
         div()
             .id("tasks")
             .track_focus(&self.overlay_focus)
@@ -610,7 +752,7 @@ impl Workbench {
                 cx,
             ))
             .child(self.task_modes(cx))
-            .children(self.filter_bar(cx))
+            .children(self.filter_bar(cx).filter(|_| self.tasks.todos.is_none()))
             .child(self.new_buttons(cx))
             .children(self.review.said.clone())
             .children(self.tasks.said.clone().map(|said| {
@@ -627,23 +769,34 @@ impl Workbench {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .children(rows)
-                    .children(self.tasks.tickets_said.clone())
-                    .children(tickets),
+                    .children(self.task_list(cx)),
             )
-            .children(self.pages(cx))
+            .children(self.pages(cx).filter(|_| self.tasks.todos.is_none()))
             .into_any_element()
     }
 
     /// A new issue or pull request where the list is of GitHub, and a new issue of each tracker that is set up.
     fn new_buttons(&self, cx: &Context<Self>) -> Div {
         let elsewhere = |item: &Item| matches!(item.kind, Kind::MergeRequest | Kind::Review);
-        let offered = self.tasks.repository.is_some() && !self.tasks.items.iter().any(elsewhere);
+        let gitlab = self.tasks.gitlab;
+        let offered =
+            self.tasks.repository.is_some() && (gitlab || !self.tasks.items.iter().any(elsewhere));
+        let todos = gitlab.then(|| {
+            let chosen = self.tasks.todos.is_some();
+            button("tasks-todos", tr("My Todos"), chosen, cx)
+                .debug_selector(|| "tasks-todos".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_todos(window, cx)))
+        });
+        let proposed = if gitlab {
+            tr("New merge request")
+        } else {
+            tr("New pull request")
+        };
         let github = offered.then(|| {
             [
                 button("new-issue", tr("New issue"), false, cx)
                     .on_click(cx.listener(|this, _, window, cx| this.new_item(false, window, cx))),
-                button("new-pull", tr("New pull request"), false, cx)
+                button("new-pull", proposed, false, cx)
                     .on_click(cx.listener(|this, _, window, cx| this.new_item(true, window, cx))),
             ]
         });
@@ -665,8 +818,34 @@ impl Workbench {
             .flex_wrap()
             .justify_end()
             .gap_2()
+            .children(todos)
             .children(trackers)
             .children(github.into_iter().flatten())
+    }
+
+    /// What shows a merge request or issue of GitLab in the window.
+    fn gitlab_show(&self, index: usize, item: &Item, cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let merge_request = match item.kind {
+            Kind::MergeRequest => true,
+            Kind::Issue if self.tasks.gitlab => false,
+            _ => return None,
+        };
+        let at = Reference {
+            merge_request,
+            number: item.number,
+        };
+        let directory = self.tasks.repository.clone()?;
+        Some(
+            div()
+                .id(("task-show", index))
+                .debug_selector(move || format!("task-show-{index}"))
+                .px_2()
+                .cursor_pointer()
+                .child(tr("Show"))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_gitlab(at, None, directory.clone(), window, cx);
+                })),
+        )
     }
 
     fn task_row(&self, index: usize, item: &Item, cx: &Context<Self>) -> Div {
@@ -708,7 +887,7 @@ impl Workbench {
             }))
             .child(item.checks.name())
             .children(
-                matches!(item.kind, Kind::Pull | Kind::Issue)
+                (item.kind == Kind::Pull || (item.kind == Kind::Issue && !self.tasks.gitlab))
                     .then(|| self.shown_target(index))
                     .flatten()
                     .map(|(target, directory)| {
@@ -719,6 +898,7 @@ impl Workbench {
                         ))
                     }),
             )
+            .children(self.gitlab_show(index, item, cx))
             .child(
                 button(("task-open", index), tr("Open"))
                     .on_click(move |_, _, cx| cx.open_url(&url)),

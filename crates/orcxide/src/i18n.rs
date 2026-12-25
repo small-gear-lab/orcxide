@@ -332,6 +332,10 @@ mod tests {
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
         // Sent to an agent or a program.
+        // The lines of a patch, which is read again.
+        "new file mode ",
+        "deleted file mode ",
+        "rename from ",
         "Explain the changes introduced by commit ",
         // Said by `gh` and in a log, and the line that stands in a cut log, as in Orca.
         "no pull requests found",

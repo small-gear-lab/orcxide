@@ -2205,3 +2205,19 @@ terminals.
 - The review of a branch is looked for in the repository of `origin` only; one from a fork is not taken for it.
 - Not taken from Orca: conversations of these reviews in the panel, a second branch name (the one followed) for the
   lookup, linking a review by hand, and hiding a merged review by the commits it holds.
+
+## The page of a merge request or issue of GitLab (#550)
+
+The page has the tabs, actions and words of Orca's GitLab dialog. It is read with `glab api`, so that a project other
+than that of the repository (that of a to-do) can be read too.
+
+- Everything that writes is shown with its command and asked first, as for GitHub. Orca sends a retry, a comment or
+  an approval without asking.
+- Texts go to `glab api --input -` as JSON on its standard input: none is read as an option or a file, and none is
+  seen in the list of processes. Closing, approving and merging use `glab mr` and `glab issue`.
+- Merging is `glab mr merge --sha=<the commit that was read>`, so what was pushed in the meantime is not merged.
+  `glab` sets it to merge when the pipeline succeeds while one runs.
+- The list of GitLab heeds the filter of the Tasks view (kind, state, whose, text, page) instead of Orca's own chips.
+- To-dos are listed and opened; they are not marked done from the window.
+- Not built: changing reviewers and assignees, comments on a line of the changes, and the squash and branch-removal
+  choices of a merge.

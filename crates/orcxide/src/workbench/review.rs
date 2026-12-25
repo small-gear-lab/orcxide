@@ -52,6 +52,8 @@ pub(super) struct Open {
 #[derive(Default)]
 pub(super) struct Review {
     pub(super) open: Option<Open>,
+    /// The merge request or issue of GitLab that is shown.
+    pub(super) gitlab: Option<super::gitlab_page::Page>,
     pub(super) form: Option<Form>,
     /// The issue of Linear or Jira that is shown.
     pub(super) ticket: Option<Shown>,

@@ -84,6 +84,7 @@ mod first_work;
 mod floating;
 mod forwards;
 mod frame;
+mod gitlab_page;
 mod guide;
 mod handoff;
 mod hosts;

@@ -16,6 +16,7 @@ use super::dialog::button;
 use super::review::Open;
 use super::{Overlay, Workbench};
 use crate::github::Gh;
+use crate::github::hosted::item::{Change, Reference};
 use crate::github::hosted::{self, NewReview, Provider};
 use crate::github::item::{Detail, Target, clean};
 use crate::github::items::Act;
@@ -42,6 +43,8 @@ pub(super) enum Field {
     NewTicketTitle(&'static str),
     NewTicketBody(&'static str),
     NewTicketExtra(String),
+    /// Of the page of a merge request or issue of GitLab, by what it is for.
+    Gitlab(String),
 }
 
 /// A new issue or pull request that is being written.
@@ -470,7 +473,8 @@ impl Workbench {
                 | Field::TicketComment(_)
                 | Field::NewTicketTitle(_)
                 | Field::NewTicketBody(_)
-                | Field::NewTicketExtra(_) => true,
+                | Field::NewTicketExtra(_)
+                | Field::Gitlab(_) => true,
             };
             if !goes {
                 continue;
@@ -751,7 +755,30 @@ impl Workbench {
         };
         self.tell(tr("Asking…"), cx);
         let gh = self.gh_at(directory.clone());
-        let asking = cx.background_spawn(async move { prepare(&gh, pull) });
+        let glab = self.glab_at(directory.clone());
+        let vars = self.forge_vars.clone();
+        let gitlab = self.tasks.gitlab;
+        let asking = cx.background_spawn(async move {
+            if !gitlab {
+                return prepare(&gh, pull);
+            }
+            let place = hosted::place(&glab, &vars)
+                .ok_or_else(|| tr("the address of origin names no repository").to_owned())?;
+            if pull {
+                prepare_at(&place)
+            } else {
+                Ok(Prepared {
+                    form: Form {
+                        repository: place.repository(),
+                        directory: place.directory,
+                        pull: None,
+                    },
+                    base: String::new(),
+                    title: String::new(),
+                    body: String::new(),
+                })
+            }
+        });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -824,6 +851,15 @@ impl Workbench {
         let body = self.written(&form.body_field(), cx);
         if title.is_empty() {
             self.tell(tr("Write a title first"), cx);
+            return;
+        }
+        if form.pull.is_none() && self.tasks.gitlab {
+            let issue = Reference {
+                merge_request: false,
+                number: 0,
+            };
+            let change = Change::NewIssue { title, body };
+            self.ask_gitlab_at(issue, change, &form.directory, None, window, cx);
             return;
         }
         let write = match &form.pull {
