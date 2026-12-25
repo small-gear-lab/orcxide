@@ -6484,14 +6484,18 @@ fn what_needs_the_owner_shows_on_the_bot_and_the_answer_reaches_it(cx: &mut Test
     assert_eq!(shape(&view, cx), (vec![1], 0));
     assert!(cx.debug_bounds("needs-scout").is_none());
 
-    // The chat that asked is gone: a new one is told.
+    // The chat that asked is gone: the Home Chat is told, which is the open one.
     ask("Tag it", Some(root.join("status/gone")));
     cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
     press("item-2", cx);
     press("option-0-1", cx);
-    let said = told(&root, "Item #2", cx);
-    assert!(said.contains("Merge? → Wait"), "{said}");
-    assert_eq!(shape(&view, cx).0.len(), 2);
+    wait_for(
+        &view,
+        "Item #2 \"Tag it\": Merge? → Wait [orcxide: Your owner answered your question, and the item is In \
+         progress again: carry on with that answer.]",
+        cx,
+    );
+    assert_eq!(shape(&view, cx), (vec![1], 0));
 
     // Canceling asks first and names the item.
     press("item-1", cx);
@@ -10212,4 +10216,63 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
     let held = store.handed().read().expect("read")[&work].clone();
     assert_ne!(held, scout.folder);
     assert_eq!(store.get(&held).expect("made").name, "Relay");
+}
+
+#[gpui_kit::test]
+fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx, root) = with_bots("bot-home-chat", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+    };
+    let scout = store.create("Scout", settings).expect("made");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+
+    press("bot-0", cx);
+    // How many terminals the home has, shown or not.
+    let tabs = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let homes = workbench.workspaces.iter();
+            let homes = homes.filter(|w| w.path.as_ref() == Some(&scout.home));
+            homes.map(|w| w.tabs.len()).sum::<usize>()
+        })
+    };
+    assert_eq!(tabs(cx), 1);
+    let home = orcxide_core::HomeChat::read(&scout.home).expect("kept");
+    let file = home.tab.expect("its terminal");
+    // The agent tells of its conversation.
+    std::fs::write(file.with_extension("session"), "0a1b2c").expect("told");
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.follow_home_chats()));
+    let kept = orcxide_core::HomeChat::read(&scout.home).expect("kept");
+    assert_eq!(kept.session.as_deref(), Some("0a1b2c"));
+
+    // Another click shows the same chat.
+    press("bot-0", cx);
+    assert_eq!(tabs(cx), 1);
+
+    // Once its terminal is closed, the conversation is continued.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let panes = workbench.workspace().tabs[0].layout.panes();
+            workbench.close_panes(&panes, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(tabs(cx), 0);
+    press("bot-0", cx);
+    assert_eq!(tabs(cx), 1);
+    told(&root, "--resume 0a1b2c", cx);
 }

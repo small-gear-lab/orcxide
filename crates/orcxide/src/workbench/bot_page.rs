@@ -23,8 +23,8 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Bot, ChatNotes, MemoryChange, Session, is_bot_opening, memory_facts, models, session_cache,
-    sessions_where, soul_description,
+    Bot, ChatNotes, HomeChat, MemoryChange, Session, is_bot_opening, memory_facts, models,
+    session_cache, sessions_where, soul_description,
 };
 
 use super::Workbench;
@@ -651,7 +651,13 @@ impl Workbench {
     ) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let session = chat.found.map(|(_, session)| session);
-        let title = chat_title(session, notes, &bot.home);
+        let home = HomeChat::read(&bot.home).and_then(|home| home.session);
+        let title = match session {
+            Some(s) if Some(&s.id) == home.as_ref() && notes.name(&s.id).is_none() => {
+                tr("Home Chat").to_owned()
+            }
+            _ => chat_title(session, notes, &bot.home),
+        };
         let said = session.map(|s| s.preview.clone()).filter(|p| !p.is_empty());
         let line = match chat.status {
             Some(Status::Working) => tr("Replying…").to_owned(),

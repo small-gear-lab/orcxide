@@ -52,6 +52,7 @@ mod bot_folders;
 mod bot_github;
 mod bot_groups;
 mod bot_hand;
+mod bot_home;
 mod bot_import;
 mod bot_items;
 mod bot_memory;

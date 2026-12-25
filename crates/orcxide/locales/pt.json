@@ -3244,5 +3244,6 @@
   "What should it do with this? (optional)": "O que ele deve fazer com isto? (opcional)",
   "A goal of at most {} characters": "Um objetivo com no máximo {} caracteres",
   "Pick a bot": "Escolha um bot",
-  "It no longer holds these workspaces, which stay: {}": "Deixa de ter estes espaços de trabalho, que permanecem: {}"
+  "It no longer holds these workspaces, which stay: {}": "Deixa de ter estes espaços de trabalho, que permanecem: {}",
+  "Home Chat": "Chat principal"
 }

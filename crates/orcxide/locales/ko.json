@@ -3244,5 +3244,6 @@
   "What should it do with this? (optional)": "이것으로 무엇을 해야 하나요? (선택)",
   "A goal of at most {} characters": "목표는 최대 {}자",
   "Pick a bot": "봇을 선택하세요",
-  "It no longer holds these workspaces, which stay: {}": "다음 작업 공간은 더 이상 담당하지 않으며 그대로 남습니다: {}"
+  "It no longer holds these workspaces, which stay: {}": "다음 작업 공간은 더 이상 담당하지 않으며 그대로 남습니다: {}",
+  "Home Chat": "홈 채팅"
 }

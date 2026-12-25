@@ -3244,5 +3244,6 @@
   "What should it do with this? (optional)": "Bununla ne yapsın? (isteğe bağlı)",
   "A goal of at most {} characters": "En fazla {} karakterlik bir hedef",
   "Pick a bot": "Bir bot seçin",
-  "It no longer holds these workspaces, which stay: {}": "Bu çalışma alanlarını artık tutmaz, alanlar kalır: {}"
+  "It no longer holds these workspaces, which stay: {}": "Bu çalışma alanlarını artık tutmaz, alanlar kalır: {}",
+  "Home Chat": "Ana sohbet"
 }

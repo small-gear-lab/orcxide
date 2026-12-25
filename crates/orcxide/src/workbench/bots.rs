@@ -194,12 +194,20 @@ impl Workbench {
             return;
         };
         self.enter_workspace(Some(bot.home.clone()));
-        if self.workspace().tabs.is_empty() {
-            self.start_bot_chat(&bot, None, window, cx);
-        } else {
-            self.focus_active(window, cx);
-        }
+        self.open_home_chat(&bot, window, cx);
+        self.focus_active(window, cx);
         self.refresh_side(window, cx);
+    }
+
+    /// What starts the agent of `bot`, in the directory it works in, when it is installed.
+    pub(super) fn bot_launch(&self, bot: &Bot) -> Option<Launch> {
+        let agent = &bot.settings.agent;
+        let mut launch = self.bot_launches().into_iter().find(|launch| {
+            launch.key.as_deref() == Some(agent.as_str()) || &launch.name == agent
+        })?;
+        let directory = bot.settings.directory.clone();
+        launch.directory = Some(directory.unwrap_or_else(|| bot.home.clone()));
+        Some(launch)
     }
 
     /// A new chat of a bot in the workspace that is shown, which is its home.
@@ -210,12 +218,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let agent = &bot.settings.agent;
-        let found = self
-            .bot_launches()
-            .into_iter()
-            .find(|launch| launch.key.as_deref() == Some(agent.as_str()) || &launch.name == agent);
-        let Some(mut launch) = found else {
+        let Some(mut launch) = self.bot_launch(bot) else {
             self.sidebar
                 .report(trf("{} is not installed", &[&bot.settings.agent]));
             // Its home is not left without a terminal.
@@ -225,12 +228,6 @@ impl Workbench {
             cx.notify();
             return false;
         };
-        launch.directory = Some(
-            bot.settings
-                .directory
-                .clone()
-                .unwrap_or_else(|| bot.home.clone()),
-        );
         launch.prompt = first.map(str::to_owned);
         self.start_agent(launch, window, cx);
         true
@@ -316,7 +313,7 @@ impl Workbench {
                 self.fold_bots(false);
                 self.read_bots();
                 self.enter_workspace(Some(bot.home.clone()));
-                if self.start_bot_chat(&bot, Some(&kickoff), window, cx)
+                if self.start_home_chat(&bot, Some(&kickoff), window, cx)
                     && let Some((path, _)) = &hand_over
                 {
                     self.keep_handed(path, &bot.folder);

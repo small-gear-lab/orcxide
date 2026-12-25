@@ -2891,9 +2891,19 @@ The dialog picks the bot, takes an optional goal and offers a new bot named afte
 
 - **Who holds it** is kept beside the homes in `bots.handed.json`, one bot to a workspace. Deleting a bot lets go of
   what it held, and the question of the deletion names those workspaces.
-- **How the bot is told:** a new chat of the bot starts with Orca's words for the take-over. Orca says them into the
-  bot's Home Chat, which orcxide does not have yet (#651).
+- **How the bot is told:** Orca's words for the take-over are said in the bot's Home Chat.
 - **Without a goal** the bot is told to run nothing and ask what to do. With one it asks the agents of the workspace
   where things stand and then starts on the goal.
 - **Not as Orca:** the agents of the workspace are named by their tabs, and the bot gets their handles with
   `terminal list`; the runs of their Tasks are not rebound to the bot.
+
+## Bots: one Home Chat (#651)
+
+Each bot has one lasting chat, after Orca. Clicking the bot shows it: its tab, else the conversation is continued in a
+new terminal, else a new one is started. Which conversation it is, is kept in the bot's home in `.home-chat.toml`.
+
+- A bot whose agent was changed starts a new Home Chat; the old conversation stays an ordinary chat.
+- A Home Chat that was deleted from the list of chats is replaced by a new one.
+- Answers to items whose chat is gone, and hand-overs, are said in the Home Chat.
+- **Not as Orca:** an automation of a bot still runs in a chat of its own, and leaves no note in the Home Chat.
+  Writing into a terminal would start a turn of the agent, which a note must not.

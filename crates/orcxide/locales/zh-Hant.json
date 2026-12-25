@@ -3244,5 +3244,6 @@
   "What should it do with this? (optional)": "讓它做什麼？（選填）",
   "A goal of at most {} characters": "目標最多 {} 個字元",
   "Pick a bot": "請選擇機器人",
-  "It no longer holds these workspaces, which stay: {}": "它不再持有這些工作區（工作區保留）：{}"
+  "It no longer holds these workspaces, which stay: {}": "它不再持有這些工作區（工作區保留）：{}",
+  "Home Chat": "主聊天"
 }

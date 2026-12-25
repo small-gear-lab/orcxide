@@ -3243,5 +3243,6 @@
   "What should it do with this? (optional)": "何をしてもらいますか？（任意）",
   "A goal of at most {} characters": "目標は {} 文字以内にしてください",
   "Pick a bot": "ボットを選んでください",
-  "It no longer holds these workspaces, which stay: {}": "これらのワークスペースは担当から外れます（残ります）: {}"
+  "It no longer holds these workspaces, which stay: {}": "これらのワークスペースは担当から外れます（残ります）: {}",
+  "Home Chat": "ホームチャット"
 }

@@ -281,7 +281,7 @@ impl Workbench {
         let words = self.take_over_of(path).words(goal);
         self.close_field(window, cx);
         self.enter_workspace(Some(bot.home.clone()));
-        if self.start_bot_chat(&bot, Some(&words), window, cx) {
+        if self.say_to_home(&bot, &words, window, cx) {
             self.keep_handed(path, &bot.folder);
         }
         self.refresh_side(window, cx);

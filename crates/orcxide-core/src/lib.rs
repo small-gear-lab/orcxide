@@ -8,6 +8,7 @@ mod bot_github;
 mod bot_groups;
 mod bot_handed;
 mod bot_history;
+mod bot_home_chat;
 mod bot_import;
 mod bot_items;
 mod bot_memory;
@@ -90,6 +91,7 @@ pub use bot_groups::{
 };
 pub use bot_handed::Handed;
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
+pub use bot_home_chat::HomeChat;
 pub use bot_import::{
     EXPORT_PROMPT, FROM_FILE, GUIDE_FILE, ImportApp, ImportCandidate, ImportedFrom, REPLY_MAX,
     filtered_for_import, import_read_refusal, import_sources, name_from_export, name_from_id,

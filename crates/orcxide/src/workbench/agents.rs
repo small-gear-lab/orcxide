@@ -399,7 +399,7 @@ impl Workbench {
         self.start_launch(launch, false, window, cx);
     }
 
-    fn start_launch(
+    pub(super) fn start_launch(
         &mut self,
         mut launch: Launch,
         resumed: bool,
@@ -533,6 +533,7 @@ impl Workbench {
                     this.follow_limits(window, cx);
                     this.follow_cache(cx);
                     this.follow_souls(window, cx);
+                    this.follow_home_chats();
                     // What the bots are owed is given once, by the main window.
                     if !this.is_secondary() {
                         this.follow_items(window, cx);

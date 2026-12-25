@@ -301,7 +301,7 @@ impl Workbench {
                 self.fold_bots(false);
                 self.read_bots();
                 self.enter_workspace(Some(bot.home.clone()));
-                self.start_bot_chat(&bot, Some(&from.kickoff()), window, cx);
+                self.start_home_chat(&bot, Some(&from.kickoff()), window, cx);
                 self.refresh_side(window, cx);
             }
             Err(error) => self.import_problem(error, cx),

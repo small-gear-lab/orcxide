@@ -134,8 +134,13 @@ impl Workbench {
     ) {
         let to = self.chat_of(chat);
         let here = self.bot_here().filter(|bot| bot.folder == folder).cloned();
-        // A new chat is started in the home that is shown.
-        if matches!(to, To::Later) || (matches!(to, To::Gone) && here.is_none()) {
+        // What is of a chat that is gone goes to the Home Chat, in the home that is shown.
+        let waits = match (&to, &here) {
+            (To::Later, _) | (To::Gone, None) => true,
+            (To::Gone, Some(bot)) => matches!(self.home_chat_of(bot), To::Later),
+            (To::Pane(_), _) => false,
+        };
+        if waits {
             return;
         }
         let Some(store) = self.bots.shown() else {
@@ -152,7 +157,7 @@ impl Workbench {
         match (to, here) {
             (To::Pane(view), _) => view.read(cx).say(&said),
             (_, Some(bot)) => {
-                self.start_bot_chat(&bot, Some(&said), window, cx);
+                self.say_to_home(&bot, &said, window, cx);
             }
             _ => {}
         }

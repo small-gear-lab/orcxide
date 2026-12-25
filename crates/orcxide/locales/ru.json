@@ -3244,5 +3244,6 @@
   "What should it do with this? (optional)": "Что с этим сделать? (необязательно)",
   "A goal of at most {} characters": "Цель не длиннее {} символов",
   "Pick a bot": "Выберите бота",
-  "It no longer holds these workspaces, which stay: {}": "Он больше не держит эти пространства, они остаются: {}"
+  "It no longer holds these workspaces, which stay: {}": "Он больше не держит эти пространства, они остаются: {}",
+  "Home Chat": "Домашний чат"
 }
