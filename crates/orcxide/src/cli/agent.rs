@@ -86,6 +86,13 @@ fn state(record: &Value) -> String {
     }
 }
 
+/// The name and state of the agent that was started in a terminal, when one was.
+pub(super) fn reported(context: &Context, id: u64) -> Option<(String, String)> {
+    let record = context.record(id)?;
+    let name = record["name"].as_str()?.to_owned();
+    Some((name, state(&record)))
+}
+
 pub fn run(
     context: &Context,
     here: &Path,

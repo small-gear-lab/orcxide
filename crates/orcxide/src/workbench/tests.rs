@@ -195,6 +195,20 @@ fn a_new_window_brings_back_the_tabs_panes_and_screens(
     let said = asked(&view, cx).expect("asked");
     assert!(said.ends_with("sleep"), "{said:?}");
     cx.simulate_keystrokes("escape");
+    // As `terminal switch` and `terminal rename` ask of the window.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let pane = workbench.workspace().tabs[0].active;
+            let session = workbench.panes[&pane].session.expect("of the daemon");
+            workbench.show_session(session, window, cx);
+            assert_eq!(workbench.workspace().current, 0);
+            workbench.name_session(session, "RUNNER");
+            let title = workbench.workspace().tabs[0].custom_title.clone();
+            assert_eq!(title.as_deref(), Some("RUNNER"));
+            workbench.name_session(session, "");
+            assert_eq!(workbench.workspace().tabs[0].custom_title, None);
+        });
+    });
 
     let mut stream = orcxide_protocol::connect(&directory).expect("connect");
     orcxide_protocol::write_frame(

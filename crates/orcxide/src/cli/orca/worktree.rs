@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, repo};
 use crate::backend::{Change, Repositories};
-use crate::cli::repositories;
+use crate::cli::{agent, repositories};
+use crate::requests::Asked;
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -32,6 +33,26 @@ pub const SPECS: &[Spec] = &[
         usage: "worktree show --worktree <selector> [--json]",
         flags: "worktree",
         run: show,
+        ..SPEC
+    },
+    Spec {
+        path: "worktree ps",
+        summary: "Show a compact orchestration summary across worktrees",
+        usage: "worktree ps [--limit <n>] [--json]",
+        flags: "limit",
+        notes: &[
+            "Each workspace shows its project, its links and the terminals open in it, with the agent of each that orcxide started and what it is doing.",
+        ],
+        run: ps,
+        ..SPEC
+    },
+    Spec {
+        path: "worktree activate",
+        summary: "Ask the window to open a worktree",
+        usage: "worktree activate --worktree <selector> [--json]",
+        flags: "worktree",
+        examples: &["orcxide worktree activate --worktree branch:fix-login"],
+        run: activate,
         ..SPEC
     },
     Spec {
@@ -307,6 +328,110 @@ fn show(call: &Call) -> Result<Reply, Failure> {
 fn current(call: &Call) -> Result<Reply, Failure> {
     let repositories = repositories().map_err(Failure::runtime)?;
     Ok(shown(&select(&repositories, call.here, "current")?))
+}
+
+fn activate(call: &Call) -> Result<Reply, Failure> {
+    let selector = call.required("worktree")?;
+    let repositories = repositories().map_err(Failure::runtime)?;
+    let found = select(&repositories, call.here, selector)?;
+    activate_in(crate::requests::socket().as_deref(), found.worktree.path)
+}
+
+fn activate_in(socket: Option<&Path>, path: PathBuf) -> Result<Reply, Failure> {
+    let text = format!("Asked the window to open {}.", path.display());
+    let result = json!({"activate": {"worktreePath": path}});
+    socket
+        .ok_or_else(|| "there is no runtime directory".to_owned())
+        .and_then(|socket| crate::requests::tell(socket, &Asked::Activate(path)))
+        .map_err(Failure::runtime)?;
+    Ok(Reply { result, text })
+}
+
+/// A terminal that is open, and the agent orcxide started in it.
+struct Open {
+    handle: String,
+    directory: PathBuf,
+    agent: Option<(String, String)>,
+}
+
+fn ps(call: &Call) -> Result<Reply, Failure> {
+    let repositories = repositories().map_err(Failure::runtime)?;
+    // With no daemon there is no terminal to tell of.
+    let open: Vec<Open> = agent::Context::of_user().ok().map_or_default(|context| {
+        let all = context.client.terminals().unwrap_or_default();
+        all.into_iter()
+            .filter_map(|terminal| {
+                Some(Open {
+                    handle: format!("term_{}", terminal.session),
+                    directory: terminal.working_directory?,
+                    agent: agent::reported(&context, terminal.session),
+                })
+            })
+            .collect()
+    });
+    summary(&repositories, call, &open)
+}
+
+fn summary(repositories: &Repositories, call: &Call, open: &[Open]) -> Result<Reply, Failure> {
+    let mut found: Vec<Found> = repositories.list().into_iter().flat_map(of).collect();
+    let total = found.len();
+    if let Some(limit) = call.positive("limit")? {
+        found.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+    }
+    let paths: Vec<PathBuf> = found.iter().map(|f| f.worktree.path.clone()).collect();
+    // A terminal is of the innermost worktree it is in.
+    let of_worktree = |path: &Path| -> Vec<&Open> {
+        open.iter()
+            .filter(|terminal| {
+                let around = paths.iter().filter(|p| terminal.directory.starts_with(p));
+                around
+                    .max_by_key(|p| p.as_os_str().len())
+                    .map(PathBuf::as_path)
+                    == Some(path)
+            })
+            .collect()
+    };
+    let mut records = Vec::new();
+    let mut lines = Vec::new();
+    for one in &found {
+        let project = one
+            .repository
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy();
+        let branch = one.worktree.branch.as_deref().unwrap_or("(detached)");
+        let urls: Vec<&str> = one.details.links.iter().map(|l| l.url.as_str()).collect();
+        let mut line = format!("{project}  {}  {branch}", one.name());
+        for link in &urls {
+            let _ = write!(line, "\n  link: {link}");
+        }
+        let terminals: Vec<Value> = of_worktree(&one.worktree.path)
+            .into_iter()
+            .map(|terminal| {
+                let (name, state) = terminal.agent.clone().unzip();
+                let _ = write!(line, "\n  {}", terminal.handle);
+                if let Some((name, state)) = &terminal.agent {
+                    let _ = write!(line, "  {name}  {state}");
+                }
+                json!({"handle": terminal.handle, "agent": name, "state": state})
+            })
+            .collect();
+        records.push(json!({"path": one.worktree.path, "project": project,
+            "branch": one.worktree.branch, "displayName": one.name(), "links": urls,
+            "terminals": terminals}));
+        lines.push(line);
+    }
+    let truncated = found.len() < total;
+    let mut text = lines.join("\n");
+    if found.is_empty() {
+        "No worktrees found.".clone_into(&mut text);
+    } else if truncated {
+        let _ = write!(text, "\n\ntruncated: showing {} of {total}", found.len());
+    }
+    Ok(Reply {
+        result: json!({"worktrees": records, "totalCount": total, "truncated": truncated}),
+        text,
+    })
 }
 
 fn create(call: &Call) -> Result<Reply, Failure> {
@@ -588,6 +713,54 @@ mod tests {
         let refused = base(&["--ref", "HEAD"]).expect_err("refused");
         assert!(refused.contains("the base ref next"), "{refused}");
         base(&["--ref", "HEAD", "--force"]).expect("forced");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_worktrees_are_summed_up_and_one_is_asked_to_open() {
+        let root = std::env::temp_dir().join(format!("orcxide-ps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repository = root.join("repo");
+        std::fs::create_dir_all(&repository).expect("directory");
+        let made = Command::new("git")
+            .args(["init", "-q", "-b", "main"])
+            .current_dir(&repository)
+            .env_remove("GIT_DIR")
+            .status();
+        assert!(made.is_ok_and(|status| status.success()));
+        let places = orcxide_core::Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("worktrees"),
+        };
+        let projects = std::sync::Arc::new(orcxide_core::Projects::open(places).expect("open"));
+        projects.add(&repository).expect("add");
+        let repositories = Repositories::Local(Some(projects));
+        let repository = repository.canonicalize().expect("path");
+        let open = [Open {
+            handle: "term_3".to_owned(),
+            directory: repository.join("src"),
+            agent: Some(("Claude".to_owned(), "working".to_owned())),
+        }];
+        let call = test_call("worktree ps", &root, &[]);
+        let said = summary(&repositories, &call, &open).expect("summary");
+        assert_eq!(
+            said.result["worktrees"][0]["terminals"][0]["agent"],
+            "Claude"
+        );
+        assert!(
+            said.text.contains("term_3  Claude  working"),
+            "{}",
+            said.text
+        );
+
+        let socket = root.join("window.sock");
+        assert!(activate_in(Some(&socket), repository.clone()).is_err());
+        let listener = crate::requests::listen(&socket).expect("listen");
+        activate_in(Some(&socket), repository.clone()).expect("asked");
+        assert_eq!(
+            crate::requests::take(&listener),
+            [Asked::Activate(repository)]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

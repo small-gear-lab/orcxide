@@ -24,6 +24,12 @@ pub enum Asked {
     },
     /// Go to the pane of a session.
     Focus(u64),
+    /// Show the tab of a session, in whichever workspace it is.
+    Show(u64),
+    /// Give the tab of a session a title, or with none the one it has of itself.
+    Rename { session: u64, title: String },
+    /// Show the workspace of a directory.
+    Activate(PathBuf),
     /// Show the chat of a bot, `session` of its agent, in a tab of the home of the bot.
     Chat { home: PathBuf, session: String },
 }

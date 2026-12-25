@@ -463,6 +463,8 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
         bot_flag_help(flag)
     } else if command.starts_with("reference") {
         reference_flag_help(flag)
+    } else if command == "terminal split" && flag == "direction" {
+        Some("--direction <horizontal|vertical> Stack the panes, or put them side by side")
     } else {
         None
     }

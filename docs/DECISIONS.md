@@ -2524,3 +2524,14 @@ fork, the command for a GitHub issue, the default Jira project, the trust of age
 - Not built: `worker-start --on`, `worker-list --include-remote` and `request-show --on` need paired servers;
   `worker-start --for` needs the asks of bots; `run-use --takeover-legacy` and `--dispatch-capability` belong to
   Orca's own older runs and worker tokens, which orcxide never had.
+
+## More of Orca's `worktree` and `terminal` commands (#366)
+
+- `terminal switch`, `rename`, `split` and `worktree activate` ask the open window. It does not answer, so `switch`
+  says `navigated: false`. A window that has no tab of the terminal does nothing.
+- `terminal rename` names the tab of the window, not the terminal of the daemon, so `terminal list` keeps the title of
+  the program. It needs `--force`, as a title given by hand is lost and the command line cannot see whether there is
+  one.
+- `worktree ps` has no `--since` and `--agent-wait`: no time of last activity is kept.
+- Still not built: `project`, `repo set` and `hide`, the advanced browser commands, the rest of the Linear and Jira
+  flags and the accessibility commands of computer use.

@@ -70,4 +70,33 @@ impl Workbench {
         }
         cx.notify();
     }
+
+    /// Bring the tab and pane of a session to the front, in whichever workspace they are.
+    pub(super) fn show_session(
+        &mut self,
+        session: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((at, index, pane)) = self.pane_of_session(session) else {
+            return;
+        };
+        let path = self.workspaces[at].path.clone();
+        self.show_workspace(path, window, cx);
+        self.show_tab(index, window, cx);
+        if let Some(tab) = self.tab_mut() {
+            tab.active = pane;
+        }
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    /// Give the tab of a session a title; an empty one gives back the title it has of itself.
+    pub(super) fn name_session(&mut self, session: u64, title: &str) {
+        if let Some((at, index, _)) = self.pane_of_session(session) {
+            let title = title.trim();
+            self.workspaces[at].tabs[index].custom_title =
+                (!title.is_empty()).then(|| title.to_owned());
+        }
+    }
 }

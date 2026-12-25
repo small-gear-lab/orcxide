@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
 use crate::backend::{Backend, Client};
 use crate::cli::{agent, repositories, terminal::SIZE};
+use crate::requests::Asked;
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -93,6 +94,50 @@ pub const SPECS: &[Spec] = &[
             "orcxide terminal create --worktree active --command \"pnpm dev\" --json",
         ],
         run: create,
+        ..SPEC
+    },
+    Spec {
+        path: "terminal switch",
+        aliases: &["terminal focus"],
+        summary: "Ask orcxide to show a terminal tab",
+        usage: "terminal switch [--terminal <handle>] [--json]",
+        flags: "terminal",
+        notes: &[
+            "It asks the open window to show the terminal; agents should run it only when the user asked to switch.",
+            "This is a request. With --json, result.focus.navigated: false means no window confirmed it, so do not tell the user their screen changed.",
+        ],
+        examples: &["orcxide terminal switch --terminal term_1"],
+        run: |call| switch(&client()?, crate::requests::socket().as_deref(), call),
+        ..SPEC
+    },
+    Spec {
+        path: "terminal rename",
+        summary: "Set or clear the title of a terminal tab",
+        usage: "terminal rename [--terminal <handle>] [--title <text>] --force [--json]",
+        flags: "terminal title force",
+        switches: "force",
+        notes: &[
+            "Omit --title or pass an empty string to reset to the auto-generated title.",
+            "A title that was given by hand is lost, so it is refused without --force.",
+        ],
+        examples: &["orcxide terminal rename --terminal term_1 --title \"RUNNER\" --force"],
+        run: |call| rename(&client()?, crate::requests::socket().as_deref(), call),
+        ..SPEC
+    },
+    Spec {
+        path: "terminal split",
+        summary: "Split an existing terminal pane",
+        usage: "terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--json]",
+        flags: "terminal direction command",
+        notes: &[
+            "--direction vertical puts the panes side by side; --direction horizontal stacks them.",
+            "The open window shows the new pane, when it has the terminal that is split.",
+        ],
+        examples: &[
+            "orcxide terminal split --terminal term_1 --direction horizontal --json",
+            "orcxide terminal split --terminal term_1 --command \"codex\"",
+        ],
+        run: |call| split(&client()?, crate::requests::socket().as_deref(), call),
         ..SPEC
     },
     Spec {
@@ -387,23 +432,97 @@ fn wait(call: &Call) -> Result<Reply, Failure> {
 fn create(call: &Call) -> Result<Reply, Failure> {
     let directory = worktree_path(call)?.unwrap_or_else(|| call.here.to_owned());
     let client = client()?;
-    let options = SpawnOptions {
-        environment: Vec::new(),
-        command: None,
-        working_directory: Some(directory.clone()),
-    };
-    let ((session, _events), id) = client
-        .spawn(options, None, SIZE)
-        .map_err(Failure::runtime)?;
-    if let Some(command) = call.optional("command") {
-        session.paste(command);
-        session.input(&b"\r"[..]);
-    }
-    client.sessions().map_err(Failure::runtime)?;
+    let id = spawn(&client, directory.clone(), call.optional("command"))?;
     Ok(Reply {
         result: json!({"terminal": {"handle": handle(id), "worktreePath": directory}}),
         text: format!("Created terminal {}.", handle(id)),
     })
+}
+
+/// Ask the open window for something.
+fn ask_window(socket: Option<&Path>, asked: &Asked) -> Result<(), Failure> {
+    socket
+        .ok_or_else(|| "there is no runtime directory".to_owned())
+        .and_then(|socket| crate::requests::tell(socket, asked))
+        .map_err(Failure::runtime)
+}
+
+fn switch(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
+    let id = target(client, call)?.session;
+    ask_window(socket, &Asked::Show(id))?;
+    Ok(Reply {
+        result: json!({"focus": {"handle": handle(id), "navigated": false}}),
+        text: format!("Asked the window to show terminal {}.", handle(id)),
+    })
+}
+
+fn rename(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
+    let id = target(client, call)?.session;
+    let title = call.optional("title").unwrap_or_default().to_owned();
+    confirmed(
+        call,
+        &format!("a title given by hand to the tab of {}", handle(id)),
+    )?;
+    let text = if title.is_empty() {
+        format!("Asked the window to reset the title of {}.", handle(id))
+    } else {
+        format!("Asked the window to name {} \"{title}\".", handle(id))
+    };
+    let result = json!({"rename": {"handle": handle(id), "title": title}});
+    ask_window(socket, &Asked::Rename { session: id, title })?;
+    Ok(Reply { result, text })
+}
+
+fn split(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
+    let below = match call.optional("direction") {
+        None | Some("horizontal") => true,
+        Some("vertical") => false,
+        Some(_) => {
+            return Err(Failure::argument(
+                "--direction must be horizontal or vertical",
+            ));
+        }
+    };
+    let beside = target(client, call)?;
+    // Without a window the new shell would be shown nowhere.
+    if socket.is_none_or(|socket| std::os::unix::net::UnixStream::connect(socket).is_err()) {
+        return Err(Failure::runtime("no window is open"));
+    }
+    let directory = beside
+        .working_directory
+        .clone()
+        .unwrap_or_else(|| call.here.to_owned());
+    let id = spawn(client, directory, call.optional("command"))?;
+    ask_window(
+        socket,
+        &Asked::Split {
+            beside: beside.session,
+            below,
+            session: id,
+        },
+    )?;
+    Ok(Reply {
+        result: json!({"split": {"handle": handle(id), "from": handle(beside.session)}}),
+        text: format!("Split {}: {}.", handle(beside.session), handle(id)),
+    })
+}
+
+/// A new shell of the daemon, with a command typed into it.
+fn spawn(client: &Client, directory: PathBuf, command: Option<&str>) -> Result<u64, Failure> {
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: None,
+        working_directory: Some(directory),
+    };
+    let ((session, _events), id) = client
+        .spawn(options, None, SIZE)
+        .map_err(Failure::runtime)?;
+    if let Some(command) = command {
+        session.paste(command);
+        session.input(&b"\r"[..]);
+    }
+    client.sessions().map_err(Failure::runtime)?;
+    Ok(id)
 }
 
 fn close(call: &Call) -> Result<Reply, Failure> {
@@ -535,6 +654,7 @@ mod tests {
         assert_ne!(lines(&client, id, true).expect("lines")[0], "1");
         assert_eq!(number(&handle(id)), Some(id));
 
+        the_window_is_asked(&client, &path, id);
         let closing = [found];
         let call = super::super::test_call("terminal close", &path, &[]);
         let refused = stop(&client, &call, &closing)
@@ -554,5 +674,50 @@ mod tests {
         orcxide_protocol::write_frame(&mut stream, &stop).expect("stop");
         daemon.join().expect("thread").expect("serve");
         let _ = std::fs::remove_dir_all(&path);
+    }
+
+    fn the_window_is_asked(client: &Client, path: &Path, id: u64) {
+        let socket = path.join("window.sock");
+        let name = handle(id);
+        let call = |command: &str, words: &[&str]| {
+            let words = [&["--terminal", &name][..], words].concat();
+            super::super::test_call(command, path, &words)
+        };
+        let split_call = call("terminal split", &["--direction", "vertical"]);
+        let before = terminals(client).expect("list").len();
+        assert!(split(client, Some(&socket), &split_call).is_err());
+        assert_eq!(terminals(client).expect("list").len(), before);
+
+        let listener = crate::requests::listen(&socket).expect("listen");
+        let shown = switch(client, Some(&socket), &call("terminal switch", &[])).expect("switch");
+        assert_eq!(shown.result["focus"]["navigated"], false);
+        let words = ["--title", "RUNNER"];
+        let unforced = rename(client, Some(&socket), &call("terminal rename", &words));
+        assert!(unforced.is_err());
+        let words = ["--title", "RUNNER", "--force"];
+        rename(client, Some(&socket), &call("terminal rename", &words)).expect("renamed");
+        let made = split(client, Some(&socket), &split_call).expect("split");
+        let new = number(made.result["split"]["handle"].as_str().expect("handle"));
+        assert_eq!(
+            crate::requests::take(&listener),
+            [
+                Asked::Show(id),
+                Asked::Rename {
+                    session: id,
+                    title: "RUNNER".to_owned()
+                },
+                Asked::Split {
+                    beside: id,
+                    below: false,
+                    session: new.expect("number")
+                },
+            ]
+        );
+        close_session(
+            client,
+            &super::super::test_call("terminal close", path, &["--force"]),
+            new.expect("number"),
+        )
+        .expect("closed");
     }
 }

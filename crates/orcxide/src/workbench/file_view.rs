@@ -290,6 +290,15 @@ impl Workbench {
                     session,
                 } => self.show_beside(beside, below, session, window, cx),
                 Asked::Focus(session) => self.go_to_session(session, window, cx),
+                Asked::Show(session) => {
+                    self.show_session(session, window, cx);
+                    window.activate_window();
+                }
+                Asked::Rename { session, title } => self.name_session(session, &title),
+                Asked::Activate(path) => {
+                    self.show_workspace(Some(path), window, cx);
+                    window.activate_window();
+                }
                 Asked::Chat { home, session } => {
                     self.show_bot_chat(home, &session, window, cx);
                     window.activate_window();
