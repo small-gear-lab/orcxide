@@ -336,6 +336,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // Why the screen is held on, as the reason of `systemd-inhibit` beside it.
+        "Agents are working",
         // Names of fonts.
         "fira code",
         "fira mono",

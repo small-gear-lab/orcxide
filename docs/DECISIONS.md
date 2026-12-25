@@ -2925,3 +2925,9 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
 
 - The theme follows the desktop (`theme = "system"`). A change of the desktop between dark and light is followed only
   while that is the choice, also when it was chosen after the start.
+- Keep computer awake is off, with Orca's modes Off, Agent and On (`notifications.keep_awake = "off"`, `"auto"`,
+  `"on"`; the switch of before is still read, `true` as Agent), "Keep the screen on" apart
+  (`notifications.keep_screen_on`, off), and a switch in the status bar. Sleep and the lid switch are held by
+  `systemd-inhibit`. The screen is held by `orcxide hold-screen`, which asks `org.freedesktop.ScreenSaver` or else the
+  inhibit portal; a compositor that offers neither (as a bare sway) still turns the screen off, since GPUI has no
+  `idle-inhibit` of Wayland. Orca's check whether the computer sleeps when its screen goes off is not made.

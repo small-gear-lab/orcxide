@@ -361,12 +361,7 @@ impl Workbench {
                     .gap_3()
                     .children(self.floating_status(cx))
                     .children(self.blame_segment())
-                    // Only while the machine is kept awake for a working agent.
-                    .children(
-                        self.awake
-                            .is_some()
-                            .then(|| Icon::new(IconName::Coffee).size_3()),
-                    )
+                    .child(self.keep_awake_segment(cx))
                     .children(self.hosts_segment(cx))
                     .child(self.terminals_segment(cx))
                     .child(

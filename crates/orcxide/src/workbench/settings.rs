@@ -25,8 +25,8 @@ mod terminal;
 use super::{Overlay, Workbench};
 use crate::config::{
     CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DashboardMode,
-    DictationMode, FloatingTrigger, GroupOrder, KeyCasing, Ligatures, Percentage, PrefixChoice,
-    SendShortcut, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+    DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures, Percentage,
+    PrefixChoice, SendShortcut, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -1149,9 +1149,23 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "notifications.keep_awake",
         section: Section::Notifications,
-        title: "Keep awake",
-        said: "Do not sleep while an agent works",
-        control: Control::Switch(|c| c.notifications.keep_awake),
+        title: "Keep computer awake",
+        said: "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.",
+        control: Control::Named(
+            &[("on", "On"), ("auto", "Agent"), ("off", "Off")],
+            |c| match c.notifications.keep_awake {
+                KeepAwake::On => "on",
+                KeepAwake::Auto => "auto",
+                KeepAwake::Off => "off",
+            },
+        ),
+    },
+    Setting {
+        key: "notifications.keep_screen_on",
+        section: Section::Notifications,
+        title: "Keep the screen on",
+        said: "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.",
+        control: Control::Switch(|c| c.notifications.keep_screen_on),
     },
     Setting {
         key: "browser.open_links_in_app",

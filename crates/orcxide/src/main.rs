@@ -43,6 +43,7 @@ mod remotes;
 mod requests;
 mod said;
 mod saved;
+mod screen_awake;
 mod shell_history;
 mod sounds;
 mod speech;
@@ -355,6 +356,12 @@ fn main() -> ExitCode {
     }) {
         let words: Vec<String> = arguments.collect();
         return cli::passed_through(&words).unwrap_or_else(|| command(&words));
+    }
+    if arguments
+        .next_if(|first| first == screen_awake::COMMAND)
+        .is_some()
+    {
+        return screen_awake::hold();
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {

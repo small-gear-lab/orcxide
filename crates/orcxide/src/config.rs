@@ -788,6 +788,42 @@ impl Default for Warnings {
     }
 }
 
+/// When the computer is kept from sleeping, as the three modes of Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeepAwake {
+    #[default]
+    Off,
+    /// While an agent works; Orca calls this "Agent".
+    Auto,
+    On,
+}
+
+impl<'de> Deserialize<'de> for KeepAwake {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        /// It was a switch before there were modes.
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Written {
+            Switch(bool),
+            Mode(String),
+        }
+        match Written::deserialize(from)? {
+            Written::Switch(true) => Ok(Self::Auto),
+            Written::Switch(false) => Ok(Self::Off),
+            Written::Mode(mode) => match mode.as_str() {
+                "off" => Ok(Self::Off),
+                "auto" => Ok(Self::Auto),
+                "on" => Ok(Self::On),
+                other => Err(serde::de::Error::unknown_variant(
+                    other,
+                    &["off", "auto", "on"],
+                )),
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NotificationsConfig {
@@ -805,8 +841,10 @@ pub struct NotificationsConfig {
     pub sound_volume: u8,
     /// Whether the launcher shows how many workspaces have unread activity.
     pub unread_badge: UnreadBadge,
-    /// Do not sleep while an agent works.
-    pub keep_awake: bool,
+    /// When the computer is kept from sleeping.
+    pub keep_awake: KeepAwake,
+    /// The screen stays on too while the computer is kept awake.
+    pub keep_screen_on: bool,
     /// Which workspaces and machines can notify.
     pub sources: Sources,
     /// Which warnings of the machine are shown in the window.
@@ -823,7 +861,8 @@ impl Default for NotificationsConfig {
             sound: None,
             sound_volume: 100,
             unread_badge: UnreadBadge::Off,
-            keep_awake: true,
+            keep_awake: KeepAwake::Off,
+            keep_screen_on: false,
             sources: Sources::default(),
             warnings: Warnings::default(),
         }
@@ -1458,6 +1497,25 @@ mod tests {
         assert!((config.font.size - 18.0).abs() < f32::EPSILON);
         assert_eq!(config.font.fallbacks, FontConfig::default().fallbacks);
         assert_eq!(config.theme, ThemeChoice::System);
+    }
+
+    #[test]
+    fn keep_awake_is_off_and_the_old_switch_is_still_read() {
+        let read = |text| Config::parse(text).map(|config| config.notifications.keep_awake);
+        assert_eq!(read(""), Ok(KeepAwake::Off));
+        assert_eq!(
+            read("[notifications]\nkeep_awake = true"),
+            Ok(KeepAwake::Auto)
+        );
+        assert_eq!(
+            read("[notifications]\nkeep_awake = false"),
+            Ok(KeepAwake::Off)
+        );
+        assert_eq!(
+            read("[notifications]\nkeep_awake = \"on\""),
+            Ok(KeepAwake::On)
+        );
+        assert!(read("[notifications]\nkeep_awake = \"later\"").is_err());
     }
 
     #[test]

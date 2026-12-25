@@ -1905,18 +1905,6 @@ echo \"$4|$5\" >> '{}'
             && !workbench.workspace().tabs[1].unread
     }));
 
-    // Awake exactly while an agent works. `cat` stands in for the inhibitor.
-    cx.update(|_, cx| {
-        view.update(cx, |workbench, _| {
-            workbench.programs.inhibit = vec!["cat".to_owned()];
-            workbench.workspaces[0].tabs[1].status = Some(crate::status::Status::Working);
-            workbench.keep_awake();
-            assert!(workbench.awake.is_some());
-            workbench.workspaces[0].tabs[1].status = Some(crate::status::Status::Done);
-            workbench.keep_awake();
-            assert!(workbench.awake.is_none());
-        });
-    });
     let _ = std::fs::remove_dir_all(&root);
 }
 

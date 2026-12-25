@@ -468,7 +468,7 @@ pub struct Workbench {
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
     programs: attention::Programs,
-    awake: Option<attention::Awake>,
+    awake: attention::Holds,
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     overlay_focus: FocusHandle,
@@ -630,7 +630,7 @@ impl Workbench {
             notes: diff::Notes::default(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
-            awake: None,
+            awake: attention::Holds::default(),
             cleanup_log: None,
             overlay_focus: cx.focus_handle(),
             list_focus: cx.focus_handle(),

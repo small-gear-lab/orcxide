@@ -215,7 +215,14 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
 /// A program is one that can be run, found in `search` or, when it is named by a path, from `here`.
 pub fn refusal(words: &[String], here: &Path, search: &OsStr) -> Option<String> {
     let first = words.first()?;
-    let known = ["daemon", "hook", "--", "--help", "-h"];
+    let known = [
+        "daemon",
+        "hook",
+        crate::screen_awake::COMMAND,
+        "--",
+        "--help",
+        "-h",
+    ];
     if known.contains(&first.as_str()) || COMMANDS.contains(&first.as_str()) {
         return None;
     }

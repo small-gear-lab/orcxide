@@ -14,12 +14,20 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{Context, Window};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, WeakEntity,
+    Window, div,
+};
 use orcxide_core::BotSettings;
 
 use super::listing::{hidden, name_of};
 use super::{Id, Workbench};
-use crate::config::{NotificationsConfig, UnreadBadge};
+use crate::config::{KeepAwake, NotificationsConfig, UnreadBadge};
 use crate::said::{Said, cut};
 use crate::sounds;
 use crate::status::Status;
@@ -34,6 +42,8 @@ pub(super) struct Programs {
     pub(super) notify: PathBuf,
     /// Holds off sleep for as long as its standard input is open.
     pub(super) inhibit: Vec<String>,
+    /// As `inhibit`, for the screen.
+    pub(super) screen: Vec<String>,
     pub(super) play: PathBuf,
     /// The number on the icon of a dock.
     pub(super) badge: LauncherBadge,
@@ -48,16 +58,71 @@ impl Default for Programs {
             notify: real("notify-send").into(),
             inhibit: [
                 "systemd-inhibit",
-                "--what=idle:sleep",
+                // As Orca, the lid does not put it to sleep either.
+                "--what=idle:sleep:handle-lid-switch",
                 "--who=orcxide",
                 "--why=Agents are working",
                 "cat",
             ]
             .map(real)
             .to_vec(),
+            screen: if cfg!(test) {
+                vec!["true".to_owned()]
+            } else {
+                // This program itself.
+                std::env::current_exe().map_or_else(
+                    |_| Vec::new(),
+                    |program| {
+                        let program = program.to_string_lossy().into_owned();
+                        vec![program, crate::screen_awake::COMMAND.to_owned()]
+                    },
+                )
+            },
             play: real("pw-play").into(),
         }
     }
+}
+
+/// How Orca calls a mode.
+const fn mode_name(mode: KeepAwake) -> &'static str {
+    match mode {
+        KeepAwake::On => "On",
+        KeepAwake::Auto => "Agent",
+        KeepAwake::Off => "Off",
+    }
+}
+
+fn two_lines(name: &'static str, said: &'static str) -> PopupMenuItem {
+    PopupMenuItem::element(move |_, cx| {
+        div().flex().flex_col().child(tr(name)).child(
+            div()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr(said)),
+        )
+    })
+}
+
+/// A menu item that changes the setting of `key`.
+fn changing(
+    item: PopupMenuItem,
+    workbench: &WeakEntity<Workbench>,
+    key: &'static str,
+    wanted: Option<&'static str>,
+) -> PopupMenuItem {
+    let workbench = workbench.clone();
+    item.on_click(move |_, window, cx| {
+        let _ = workbench.update(cx, |this, cx| {
+            this.change_setting(key, wanted, window, cx);
+        });
+    })
+}
+
+/// What is held while the computer is kept awake.
+#[derive(Default)]
+pub(super) struct Holds {
+    pub(super) sleep: Option<Awake>,
+    screen: Option<Awake>,
 }
 
 /// The program that holds the machine awake; closing its input ends it, also when orcxide dies.
@@ -135,6 +200,70 @@ const fn wants_the_user(status: Status, of: &NotificationsConfig) -> Option<&'st
 impl Workbench {
     pub fn set_notifications(&mut self, notifications: NotificationsConfig) {
         self.notifications = notifications;
+        self.keep_awake();
+    }
+
+    /// The switch of the status bar: the mode, and whether the screen stays on with it.
+    // As `CaffeinateStatusSegment.tsx` of Orca (https://github.com/stablyai/orca), commit 482c3f7633df.
+    // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+    pub(super) fn keep_awake_segment(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let mode = self.notifications.keep_awake;
+        let screen = self.notifications.keep_screen_on;
+        let active = self.awake.sleep.is_some();
+        let tooltip = match mode {
+            KeepAwake::On => "Keep computer awake: On",
+            KeepAwake::Auto if active => "Keep computer awake: Active",
+            KeepAwake::Auto => "Keep computer awake: Idle",
+            KeepAwake::Off => "Keep computer awake: Off",
+        };
+        let status = format!(
+            "{} · {}",
+            tr(mode_name(mode)),
+            tr(if active { "Active" } else { "Inactive" })
+        );
+        let workbench = cx.weak_entity();
+        Button::new("status-awake")
+            .debug_selector(|| "status-awake".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(
+                Icon::new(IconName::Coffee)
+                    .when(active, |icon| icon.text_color(cx.theme().foreground)),
+            )
+            .tooltip(tr(tooltip))
+            .dropdown_menu(move |menu, _, _| {
+                let title = format!("{} — {status}", tr("Keep computer awake"));
+                let menu = menu.label(title).separator();
+                let menu = [
+                    (KeepAwake::On, "on", "Keep this computer awake continuously"),
+                    (
+                        KeepAwake::Auto,
+                        "auto",
+                        "Stay awake while an agent is working",
+                    ),
+                    (KeepAwake::Off, "off", "Allow normal system sleep behavior"),
+                ]
+                .into_iter()
+                .fold(menu, |menu, (of, value, said)| {
+                    let item = two_lines(mode_name(of), said).checked(mode == of);
+                    menu.item(changing(
+                        item,
+                        &workbench,
+                        "notifications.keep_awake",
+                        Some(value),
+                    ))
+                });
+                let off = mode == KeepAwake::Off;
+                let item = two_lines("Keep the screen on", "Don’t let the screen turn off")
+                    .checked(!off && screen)
+                    .disabled(off);
+                menu.separator().item(changing(
+                    item,
+                    &workbench,
+                    "notifications.keep_screen_on",
+                    None,
+                ))
+            })
     }
 
     /// The project and the name of the workspace at `path`, as the list shows them.
@@ -362,39 +491,91 @@ impl Workbench {
         self.programs.badge.show(count, None);
     }
 
-    /// Hold the machine awake exactly while an agent works.
+    /// Hold the machine awake as the mode says, and the screen on with it when that is wanted.
     pub(super) fn keep_awake(&mut self) {
-        let working = self.notifications.keep_awake
-            && self
+        let wanted = match self.notifications.keep_awake {
+            KeepAwake::Off => false,
+            KeepAwake::On => true,
+            KeepAwake::Auto => self
                 .workspaces
                 .iter()
                 .flat_map(|w| &w.tabs)
-                .any(|tab| tab.status == Some(Status::Working));
-        if !working {
-            self.awake = None;
-        } else if self.awake.is_none()
-            && let Some((program, arguments)) = self.programs.inhibit.split_first()
-        {
-            self.awake = Command::new(program)
-                .args(arguments)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map(Awake)
-                .map_err(|error| eprintln!("orcxide: {program}: {error}"))
-                .ok();
-        }
+                .any(|tab| tab.status == Some(Status::Working)),
+        };
+        hold(&mut self.awake.sleep, wanted, &self.programs.inhibit);
+        let screen = wanted && self.notifications.keep_screen_on;
+        hold(&mut self.awake.screen, screen, &self.programs.screen);
+    }
+}
+
+/// Run `command` while something is wanted, and end it when it is not.
+fn hold(held: &mut Option<Awake>, wanted: bool, command: &[String]) {
+    if !wanted {
+        *held = None;
+    } else if held.is_none()
+        && let Some((program, arguments)) = command.split_first()
+    {
+        *held = Command::new(program)
+            .args(arguments)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .map(Awake)
+            .map_err(|error| eprintln!("orcxide: {program}: {error}"))
+            .ok();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BotSettings, NotificationsConfig, Status, notify, says, wants_the_user};
+    use super::{
+        BotSettings, KeepAwake, NotificationsConfig, Status, notify, says, wants_the_user,
+    };
     use crate::workbench::listing::Filter;
     use crate::workbench::tests::workbench;
     use gpui_kit::TestAppContext;
     use orcxide_core::BotNotifications;
+
+    #[gpui_kit::test]
+    fn the_mode_and_the_screen_say_what_is_held(cx: &mut TestAppContext) {
+        let (view, cx) = workbench(cx);
+        cx.update(|_, cx| {
+            view.update(cx, |workbench, _| {
+                // `cat` stands in for the inhibitors.
+                workbench.programs.inhibit = vec!["cat".to_owned()];
+                workbench.programs.screen = vec!["cat".to_owned()];
+                // Off unless chosen.
+                workbench.keep_awake();
+                assert!(workbench.awake.sleep.is_none());
+                // On holds with nothing working; the screen only when asked for.
+                let mut wanted = NotificationsConfig {
+                    keep_awake: KeepAwake::On,
+                    ..NotificationsConfig::default()
+                };
+                workbench.set_notifications(wanted.clone());
+                assert!(workbench.awake.sleep.is_some() && workbench.awake.screen.is_none());
+                wanted.keep_screen_on = true;
+                workbench.set_notifications(wanted.clone());
+                assert!(workbench.awake.screen.is_some());
+                // With no agent at work, the mode of agents holds neither.
+                wanted.keep_awake = KeepAwake::Auto;
+                workbench.set_notifications(wanted.clone());
+                assert!(workbench.awake.sleep.is_none() && workbench.awake.screen.is_none());
+                // It holds exactly while one works.
+                workbench.workspaces[0].tabs[0].status = Some(Status::Working);
+                workbench.keep_awake();
+                assert!(workbench.awake.sleep.is_some() && workbench.awake.screen.is_some());
+                workbench.workspaces[0].tabs[0].status = Some(Status::Done);
+                workbench.keep_awake();
+                assert!(workbench.awake.sleep.is_none() && workbench.awake.screen.is_none());
+                // With keep awake off, the switch of the screen has no effect.
+                wanted.keep_awake = KeepAwake::Off;
+                workbench.set_notifications(wanted);
+                assert!(workbench.awake.screen.is_none());
+            });
+        });
+    }
 
     #[gpui_kit::test]
     fn hidden_workspaces_and_muted_machines_say_nothing(cx: &mut TestAppContext) {
