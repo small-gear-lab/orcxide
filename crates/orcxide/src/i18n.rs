@@ -352,6 +352,8 @@ mod tests {
         "add quick command new",
         "{} {} new file",
         "{}: must look like",
+        // What an agent is asked when its turn was cut off.
+        "orcxide restarted, so your previous reply",
         // Names of fonts.
         "fira code",
         "fira mono",

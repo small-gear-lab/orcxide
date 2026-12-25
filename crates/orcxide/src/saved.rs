@@ -57,6 +57,9 @@ pub struct SavedTab {
     pub zoomed: bool,
     #[serde(default)]
     pub pinned: bool,
+    /// Its agent was in the middle of a turn.
+    #[serde(default)]
+    pub working: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

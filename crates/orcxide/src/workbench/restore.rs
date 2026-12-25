@@ -1,5 +1,6 @@
 // The words of the banner over a restored terminal are ported from Orca (https://github.com/stablyai/orca), commit
-// f1b336028: src/renderer/src/components/terminal-pane/session-restore/SessionRestoredBanner.tsx.
+// f1b336028: src/renderer/src/components/terminal-pane/session-restore/SessionRestoredBanner.tsx; what an interrupted
+// agent is asked, from commit 2f15851a3: src/shared/agent-session/lifecycle/stopping/agent-session-restart-continuation.ts.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Bringing back the window the daemon remembers.
@@ -21,6 +22,11 @@ use crate::launch::Launch;
 use crate::layout::Id;
 use crate::saved::{OnHost, Saved, SavedTab};
 use crate::status::{Status, keep_session};
+
+/// What an agent is asked when its turn was cut off, as Orca asks it
+/// (`src/shared/agent-session/lifecycle/stopping/agent-session-restart-continuation.ts`, commit 2f15851a3).
+const CARRY_ON: &str = "orcxide restarted, so your previous reply was cut off partway through. Before continuing, \
+    check whether your most recent action completed — don't repeat it if it did. Then carry on.";
 
 /// What came back of a remembered tab.
 #[derive(Default)]
@@ -65,6 +71,8 @@ struct Was<'a> {
     conversation: Option<Conversation>,
     /// Where the program was.
     directory: Option<PathBuf>,
+    /// The agent was in the middle of a turn when its program was lost.
+    interrupted: bool,
 }
 
 struct Resumption {
@@ -159,12 +167,18 @@ impl Workbench {
                 }
                 Err(Missing::Lost(lost)) => {
                     let tab = (first == Some(session)).then_some(saved);
+                    // The file says what was last heard of, where a restart of the machine left it.
+                    let interrupted = tab.is_some_and(|tab| {
+                        let told = tab.status_file.as_deref().and_then(Status::read);
+                        told.map_or(tab.working, |status| status == Status::Working)
+                    });
                     let was = Was {
                         session,
                         tab,
                         workspace,
                         conversation: lost.conversation,
                         directory: lost.directory,
+                        interrupted,
                     };
                     self.start_anew(&was, &mut panes, window, cx);
                 }
@@ -314,6 +328,14 @@ impl Workbench {
         let bot = directory.as_ref().and_then(|d| bots?.of_home(d));
         self.told_by_bot(&mut launch, bot.as_ref(), there);
         launch.directory = directory;
+        // Both take a prompt after the conversation they go on with.
+        if there
+            && was.interrupted
+            && self.prefs.chat.resume_interrupted
+            && matches!(launch.id, Some("claude" | "codex"))
+        {
+            launch.prompt = Some(CARRY_ON.to_owned());
+        }
         Some(Resumption {
             goes_on: there.then(|| (agent.to_owned(), conversation.id.clone())),
             launch: Some(launch),

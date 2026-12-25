@@ -515,6 +515,8 @@ pub struct ChatConfig {
     pub queue_follow_ups: bool,
     /// Have the agent go on when the usage limit that ended its turn resets.
     pub resume_after_limit: bool,
+    /// Ask an agent that was working when its program was lost to carry on, once it is brought back.
+    pub resume_interrupted: bool,
     /// Empty for the font of the interface.
     pub font_family: String,
     pub text_size: f32,
@@ -532,6 +534,7 @@ impl Default for ChatConfig {
             send_shortcut: SendShortcut::default(),
             queue_follow_ups: true,
             resume_after_limit: true,
+            resume_interrupted: false,
             font_family: String::new(),
             text_size: 13.0,
             width: ChatWidth::default(),

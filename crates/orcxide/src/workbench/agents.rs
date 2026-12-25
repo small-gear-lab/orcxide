@@ -657,6 +657,8 @@ impl Workbench {
         self.count_unread();
         changed |= self.read_bot_rows();
         if changed {
+            // What was working is what a restart asks to carry on.
+            self.remember();
             self.read_dashboard(cx);
             cx.notify();
         }

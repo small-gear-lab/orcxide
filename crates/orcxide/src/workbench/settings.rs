@@ -262,6 +262,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.resume_after_limit),
     },
     Setting {
+        key: "chat.resume_interrupted",
+        section: Section::Chat,
+        title: "Resume running agents on restart",
+        said: "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.",
+        control: Control::Switch(|c| c.chat.resume_interrupted),
+    },
+    Setting {
         key: "chat.font_family",
         section: Section::Chat,
         title: "Font family",

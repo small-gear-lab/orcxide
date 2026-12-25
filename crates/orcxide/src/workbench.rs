@@ -1035,6 +1035,7 @@ impl Workbench {
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
                             pinned: tab.pinned,
+                            working: tab.status == Some(Status::Working),
                         })
                     })
                     .collect(),

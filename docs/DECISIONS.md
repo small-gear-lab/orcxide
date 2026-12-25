@@ -3140,3 +3140,13 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   and the one pointed at. A chat narrower than 512 px has no rail.
 - Not built: Orca's list of prompts in history that is not loaded yet (the rail covers the loaded messages), and
   stepping through messages with the wheel over the rail.
+
+## Carrying on after a restart (ported from Orca)
+
+- "Resume running agents on restart" is off by default, as in a new install of Orca. Agents are brought back in their
+  conversations either way (see "Bringing tabs back after a restart"); the setting asks the ones that were in the middle
+  of a turn to carry on, with Orca's words.
+- What was working is what the status file of the agent says. A restart of the machine loses that file, so the window
+  also remembers it with its layout; a turn that ended after the window was closed, followed by a reboot, is asked
+  about needlessly, which the words allow for.
+- Claude Code and Codex only, which take the prompt on the command line that resumes. A tab's first pane only.

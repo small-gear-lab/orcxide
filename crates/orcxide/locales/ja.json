@@ -3428,5 +3428,7 @@
   "Jump to latest": "最新にジャンプ",
   "Image attachment": "画像添付",
   "Filter your messages": "メッセージを絞り込む",
-  "No messages match": "一致するメッセージはありません"
+  "No messages match": "一致するメッセージはありません",
+  "Resume running agents on restart": "再起動時に実行中だった Agent を再開",
+  "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "orcxide の再起動時に中断したチャットを再開します。このコンピュータの再起動後は、対応するターミナル Agent も開き直し、作業中だったものに続行を指示します。"
 }

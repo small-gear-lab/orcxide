@@ -3429,5 +3429,7 @@
   "Jump to latest": "Zur neuesten Nachricht springen",
   "Image attachment": "Bildanhang",
   "Filter your messages": "Nachrichten filtern",
-  "No messages match": "Keine passenden Nachrichten"
+  "No messages match": "Keine passenden Nachrichten",
+  "Resume running agents on restart": "Laufende Agenten nach Neustart fortsetzen",
+  "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.": "Unterbrochene Chats beim Neustart von orcxide fortsetzen. Nach einem Neustart dieses Computers auch unterstützte Terminal-Agenten wieder öffnen und zuvor arbeitende Agenten zum Fortfahren auffordern."
 }
