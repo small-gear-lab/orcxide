@@ -1,5 +1,6 @@
 //! The list that opens over the window: to jump to a workspace or a tab, or to open a file.
 
+use crate::browser::address::website;
 use crate::i18n::{tr, trf};
 use crate::plugins::{self, Action};
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::jump::{Entry, Found, Part, find};
+use super::palette_actions::Do;
 use super::past::time_ago;
 use super::recent_files::recent_first;
 use super::settings::Section;
@@ -103,6 +105,9 @@ pub(super) enum Target {
     Settings(Section),
     NewTab,
     NewPage,
+    /// A page that was typed.
+    GoTo(String),
+    Do(Do),
     AskWorktree(PathBuf),
     Remove {
         repository: PathBuf,
@@ -306,6 +311,9 @@ impl Workbench {
             palette.at = (line, column);
             name.to_owned().clone_into(&mut query);
         }
+        let typed_page = (palette.kind == Kind::Jump)
+            .then(|| website(&query).map(|url| (url, query.clone())))
+            .flatten();
         palette.shown = if palette.kind == Kind::Jump {
             find(&palette.entries, &query)
         } else {
@@ -347,6 +355,17 @@ impl Workbench {
                     name: query,
                 },
             });
+        }
+        if let Some((url, query)) = typed_page {
+            palette.shown.insert(
+                0,
+                Found {
+                    part: None,
+                    title: trf("Go to {}", &[&query]),
+                    why: Some(tr("Open in a new browser tab").to_owned()),
+                    target: Target::GoTo(url),
+                },
+            );
         }
         palette.selected = 0;
         cx.notify();

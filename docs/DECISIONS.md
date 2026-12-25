@@ -336,7 +336,9 @@ the title bar of `gpui-component`, which moves it and has its buttons.
 A plugin of orcxide is a directory in `~/.config/orcxide/plugins` with a `plugin.toml`: commands that run in a
 terminal, panels that show what a command prints as Markdown, and colors for the light or the dark theme
 (`plugin_theme = "plugin/theme"`, read at start). Commands and panels are in the jump palette. `orcxide plugin enable`
-shows the file and records it; a changed file counts as not enabled. There is no code that runs inside orcxide, and
+shows the file and records it; a changed file counts as not enabled. As in Orca, a plugin can also name kinds of new
+files (`[[new_files]]` with `title`, `extension` and an optional `template` of at most 256 KiB inside the plugin),
+which the list to jump with and the button for a new tab make as `untitled<extension>`. There is no code that runs inside orcxide, and
 plugins of Orca are not run: they are web pages, which need a web view.
 
 ## Asking before a workspace is removed (#263)
@@ -1144,6 +1146,12 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
   sections; a row found by something else than its title says by what. Before anything is typed it lists up to six
   recent tabs, five recent workspaces (ten together) and three bots.
 - Orca's filter chips, its issues-and-tasks results, browser history and simulator results are not there.
+- The actions are offered only where they can be done, as in Orca. "Split Right" and "Split Down" are there while a
+  chat is in front: a new terminal opens in a group beside it, so that both are seen, where Orca splits the pane of
+  the terminal under the chat. "Reload File from Disk" never drops what was typed: with unsaved text, a change on disk
+  is said above the text, as Orca shows its conflict.
+- "Go to …" is offered for what Orca takes for a website. Which endings names can be registered at comes from the
+  Public Suffix List (the `psl` crate; Orca uses `tldts`).
 
 ## Quick commands (#384)
 

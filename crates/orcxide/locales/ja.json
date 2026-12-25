@@ -3280,5 +3280,17 @@
   "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "UTF-8 でないファイルや Git の差分を開くときに、文字コードの判別を試みます。",
   "not a text in {}": "{} のテキストではありません",
   "Not saved: {} cannot hold “{}”, in line {}": "保存していません: {} では「{}」を表せません（{} 行目）",
-  "Save or reload the file before changing its encoding": "文字コードを変える前に、ファイルを保存するか読み直してください"
+  "Save or reload the file before changing its encoding": "文字コードを変える前に、ファイルを保存するか読み直してください",
+  "Open pull request": "プルリクエストを開く",
+  "New Browser Tab in Right Split": "右の分割に新しいブラウザタブ",
+  "New Markdown File": "新規 Markdown ファイル",
+  "Split Right": "右に分割",
+  "Split Down": "下に分割",
+  "Reload File from Disk": "ディスクからファイルを再読み込み",
+  "No changes on disk": "ディスク上に変更はありません",
+  "Go to {}": "{} に移動",
+  "Open in a new browser tab": "新しいブラウザタブで開く",
+  "{} is no longer available. Turn its plugin back on.": "{} は利用できなくなりました。プラグインを有効にし直してください。",
+  "Couldn't create the file.": "ファイルを作成できませんでした。",
+  "Adds new file types": "新しい種類のファイルを追加します"
 }

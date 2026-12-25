@@ -3281,5 +3281,17 @@
   "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "UTF-8 olmayan dosyaları ve Git farklarını açarken kodlamayı algılamayı dene.",
   "not a text in {}": "{} metni değil",
   "Not saved: {} cannot hold “{}”, in line {}": "Kaydedilmedi: {}, “{}” karakterini içeremez (satır {})",
-  "Save or reload the file before changing its encoding": "Kodlamasını değiştirmeden önce dosyayı kaydedin veya yeniden yükleyin"
+  "Save or reload the file before changing its encoding": "Kodlamasını değiştirmeden önce dosyayı kaydedin veya yeniden yükleyin",
+  "Open pull request": "Pull request'i aç",
+  "New Browser Tab in Right Split": "Sağ bölmede yeni tarayıcı sekmesi",
+  "New Markdown File": "Yeni Markdown dosyası",
+  "Split Right": "Sağa böl",
+  "Split Down": "Aşağı böl",
+  "Reload File from Disk": "Dosyayı diskten yeniden yükle",
+  "No changes on disk": "Diskte değişiklik yok",
+  "Go to {}": "{} adresine git",
+  "Open in a new browser tab": "Yeni tarayıcı sekmesinde aç",
+  "{} is no longer available. Turn its plugin back on.": "{} artık kullanılamıyor. Eklentisini yeniden etkinleştirin.",
+  "Couldn't create the file.": "Dosya oluşturulamadı.",
+  "Adds new file types": "Yeni dosya türleri ekler"
 }

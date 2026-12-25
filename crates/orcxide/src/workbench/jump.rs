@@ -68,7 +68,7 @@ pub(super) struct Entry {
     pub(super) known: Vec<(&'static str, String)>,
     pub(super) target: Target,
     /// Listed before anything is typed.
-    recent: bool,
+    pub(super) recent: bool,
 }
 
 /// A row of what was found.
@@ -174,6 +174,7 @@ impl Workbench {
         entries.extend(self.bot_entries());
         entries.extend(self.project_entries_to_jump());
         entries.extend(self.action_entries());
+        entries.extend(self.palette_actions(cx));
         entries
     }
 
@@ -402,6 +403,8 @@ impl Workbench {
         match target {
             Target::NewTab => self.open_shell_tab(window, cx),
             Target::NewPage => self.open_browser_tab(window, cx),
+            Target::GoTo(url) => self.open_in_browser(url, window, cx),
+            Target::Do(action) => self.do_from_palette(action, window, cx),
             Target::AskWorktree(repository) => self.ask_worktree(repository, window, cx),
             Target::Remove { repository, path } => {
                 self.ask_removal(repository, path, Removal::default(), window, cx);

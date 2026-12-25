@@ -3281,5 +3281,17 @@
   "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "Intentar detectar la codificación de los archivos que no son UTF-8 al abrirlos y al abrir diffs de Git.",
   "not a text in {}": "no es un texto en {}",
   "Not saved: {} cannot hold “{}”, in line {}": "No se guardó: {} no puede contener «{}», en la línea {}",
-  "Save or reload the file before changing its encoding": "Guarda o recarga el archivo antes de cambiar su codificación"
+  "Save or reload the file before changing its encoding": "Guarda o recarga el archivo antes de cambiar su codificación",
+  "Open pull request": "Abrir pull request",
+  "New Browser Tab in Right Split": "Nueva pestaña del navegador en división derecha",
+  "New Markdown File": "Nuevo archivo Markdown",
+  "Split Right": "Dividir a la derecha",
+  "Split Down": "Dividir hacia abajo",
+  "Reload File from Disk": "Recargar archivo desde el disco",
+  "No changes on disk": "No hay cambios en el disco",
+  "Go to {}": "Ir a {}",
+  "Open in a new browser tab": "Abrir en una pestaña nueva del navegador",
+  "{} is no longer available. Turn its plugin back on.": "{} ya no está disponible. Vuelve a activar su plugin.",
+  "Couldn't create the file.": "No se pudo crear el archivo.",
+  "Adds new file types": "Añade nuevos tipos de archivo"
 }

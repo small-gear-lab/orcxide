@@ -285,8 +285,10 @@ impl Workbench {
                 "Full access, like any app you install",
                 "Its commands can read your files, use your saved logins, SSH keys and the network, and run other programs. Updates can change its code.",
             )
-        } else {
+        } else if staged.manifest.new_files.is_empty() {
             ("Adds colors only", "It runs nothing.")
+        } else {
+            ("Adds new file types", "It runs nothing.")
         };
         let commit = staged.commit.get(..12).unwrap_or(&staged.commit);
         div()

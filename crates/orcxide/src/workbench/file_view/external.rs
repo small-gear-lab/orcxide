@@ -357,3 +357,13 @@ pub(super) fn compared(file: &FileView) -> Option<Div> {
             .child(div().flex_1().min_h_0().child(Diff::new(view).size_full())),
     )
 }
+
+impl FileView {
+    /// Whether the text of the tab is that of its file, so that reading it again would change nothing.
+    pub(in crate::workbench) fn same_as_disk(&self) -> bool {
+        let Content::Text { disk, form, .. } = &self.content else {
+            return false;
+        };
+        encoding::still_holds(&self.path, disk, &mut form.clone())
+    }
+}

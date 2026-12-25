@@ -343,6 +343,15 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // Why the screen is held on, as the reason of `systemd-inhibit` beside it.
         "Agents are working",
+        // Words that find an action of the list to jump with, and why a manifest is not read.
+        "open pull request pr checks",
+        "browser right split",
+        "new markdown file new mark",
+        "split chat ",
+        "reload file reload",
+        "add quick command new",
+        "{} {} new file",
+        "{}: must look like",
         // Names of fonts.
         "fira code",
         "fira mono",

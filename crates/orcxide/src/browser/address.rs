@@ -2,7 +2,9 @@
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
 //! `src/shared/browser/navigation/browser-url.ts`, `scheme-less-host-port.ts`, `http-default-local-host.ts` and
-//! `browser-file-path-url.ts`.
+//! `browser-file-path-url.ts`. What the list to jump with takes for a website follows
+//! `src/renderer/src/components/cmd-j/browser-navigation-action.ts` and
+//! `src/renderer/src/components/tab-bar/create-entry/tab-create-entry-url-classification.ts` at commit 2f15851a3.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 //!
 //! What is typed into the address bar and is no address is searched for, as `browser-url.ts` and
@@ -263,9 +265,106 @@ pub fn address(typed: &str) -> String {
     format!("{scheme}://{typed}")
 }
 
+/// Endings of a name that are those of source files rather than of a website.
+const FILE_ENDINGS: [&str; 11] = [
+    "css", "html", "js", "jsx", "json", "md", "py", "toml", "ts", "tsx", "yaml",
+];
+
+/// Whether `host` is under an ending that names can be registered at.
+fn listed(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    psl::suffix(host.as_bytes()).is_some_and(|suffix| match suffix.typ() {
+        // Such as `github.io`, which is a name under a listed ending itself.
+        Some(psl::Type::Private) => true,
+        Some(psl::Type::Icann) => suffix.as_bytes().len() < host.len(),
+        None => false,
+    })
+}
+
+/// The address of the website that is typed, when it is one: what the list to jump with offers to go to. A name with
+/// an ending that nothing is registered at, as `App.vue`, is not one, and neither is a question.
+pub fn website(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    // As Orca, what is too long to be typed is not looked at.
+    if typed.is_empty() || typed.len() > 2048 || typed.contains(char::is_whitespace) {
+        return None;
+    }
+    if let Some((scheme, rest)) = typed.split_once("://") {
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        return match scheme.to_ascii_lowercase().as_str() {
+            "http" | "https" if !host_and_port(authority).0.is_empty() => Some(typed.to_owned()),
+            "file" if rest.starts_with('/') || authority == "localhost" => Some(typed.to_owned()),
+            _ => None,
+        };
+    }
+    if typed.contains('\\') {
+        return None;
+    }
+    let authority = typed.split(['/', '?', '#']).next().unwrap_or_default();
+    let (host, port) = host_and_port(authority);
+    if port.is_some_and(|port| port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit())) {
+        return None;
+    }
+    let loopback_or_ip = host.eq_ignore_ascii_case("localhost")
+        || host.parse::<Ipv4Addr>().is_ok()
+        || host.starts_with('[') && host.trim_matches(['[', ']']).parse::<Ipv6Addr>().is_ok();
+    let name = || {
+        let ending = host
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let plain = host.split('.').all(|label| {
+            !label.is_empty()
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        });
+        plain
+            && host.contains('.')
+            && !FILE_ENDINGS.contains(&ending.as_str())
+            && ending != "yml"
+            && listed(host)
+    };
+    (loopback_or_ip || name()).then(|| address(typed))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{SearchEngine, address, typed_address};
+    use super::{SearchEngine, address, typed_address, website};
+
+    #[test]
+    fn only_a_website_is_offered_to_go_to() {
+        for (typed, meant) in [
+            ("example.com", "https://example.com"),
+            ("docs.rs/serde?x=1", "https://docs.rs/serde?x=1"),
+            ("name.github.io", "https://name.github.io"),
+            ("http://a.test/x", "http://a.test/x"),
+            ("file:///tmp/a.html", "file:///tmp/a.html"),
+            ("localhost:3000", "http://localhost:3000"),
+            ("192.168.0.2/a", "http://192.168.0.2/a"),
+        ] {
+            assert_eq!(website(typed).as_deref(), Some(meant), "{typed}");
+        }
+        for typed in [
+            "",
+            "rust",
+            "App.vue",
+            "App.tsx",
+            "notes.md",
+            "co.uk",
+            "two words.com",
+            "ftp://a.com",
+            "go/design",
+            "a.com:x",
+            "src\\main.rs",
+            "main.rs:12x",
+        ] {
+            assert_eq!(website(typed), None, "{typed}");
+        }
+    }
 
     #[test]
     fn what_is_no_address_is_searched_for_from_the_address_bar() {

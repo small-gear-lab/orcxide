@@ -3281,5 +3281,17 @@
   "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "開啟非 UTF-8 檔案和 Git 差異時嘗試偵測其編碼。",
   "not a text in {}": "不是 {} 文字",
   "Not saved: {} cannot hold “{}”, in line {}": "未儲存：{} 無法表示「{}」（第 {} 行）",
-  "Save or reload the file before changing its encoding": "變更編碼前請先儲存或重新載入檔案"
+  "Save or reload the file before changing its encoding": "變更編碼前請先儲存或重新載入檔案",
+  "Open pull request": "開啟提取要求",
+  "New Browser Tab in Right Split": "在右側分割中開啟新的瀏覽器分頁",
+  "New Markdown File": "新增 Markdown 檔案",
+  "Split Right": "向右分割",
+  "Split Down": "向下分割",
+  "Reload File from Disk": "從磁碟重新載入檔案",
+  "No changes on disk": "磁碟上沒有變更",
+  "Go to {}": "前往 {}",
+  "Open in a new browser tab": "在新的瀏覽器分頁中開啟",
+  "{} is no longer available. Turn its plugin back on.": "{} 已無法使用。請重新啟用其外掛程式。",
+  "Couldn't create the file.": "無法建立檔案。",
+  "Adds new file types": "新增檔案類型"
 }

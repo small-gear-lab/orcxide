@@ -3281,5 +3281,17 @@
   "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "UTF-8이 아닌 파일과 Git diff를 열 때 인코딩을 감지해 봅니다.",
   "not a text in {}": "{} 텍스트가 아닙니다",
   "Not saved: {} cannot hold “{}”, in line {}": "저장하지 않음: {}(으)로는 “{}”을(를) 담을 수 없습니다({}번째 줄)",
-  "Save or reload the file before changing its encoding": "인코딩을 바꾸기 전에 파일을 저장하거나 다시 불러오세요"
+  "Save or reload the file before changing its encoding": "인코딩을 바꾸기 전에 파일을 저장하거나 다시 불러오세요",
+  "Open pull request": "풀 리퀘스트 열기",
+  "New Browser Tab in Right Split": "오른쪽 분할에 새 브라우저 탭",
+  "New Markdown File": "새 Markdown 파일",
+  "Split Right": "오른쪽으로 분할",
+  "Split Down": "아래로 분할",
+  "Reload File from Disk": "디스크에서 파일 다시 불러오기",
+  "No changes on disk": "디스크에 변경 사항이 없습니다",
+  "Go to {}": "{}(으)로 이동",
+  "Open in a new browser tab": "새 브라우저 탭에서 열기",
+  "{} is no longer available. Turn its plugin back on.": "{}을(를) 더 이상 사용할 수 없습니다. 플러그인을 다시 켜세요.",
+  "Couldn't create the file.": "파일을 만들지 못했습니다.",
+  "Adds new file types": "새 파일 형식을 추가합니다"
 }

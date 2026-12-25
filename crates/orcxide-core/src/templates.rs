@@ -155,6 +155,32 @@ pub fn new_markdown(
     Err(io::Error::from(io::ErrorKind::AlreadyExists))
 }
 
+/// Make `untitled<extension>` in `directory`, holding `content`, under the first name that is free. Nothing that
+/// is there is written over.
+///
+/// # Errors
+///
+/// When the file cannot be written.
+pub fn new_untitled(directory: &Path, extension: &str, content: &str) -> io::Result<PathBuf> {
+    for attempt in 1..=NAMES {
+        let name = if attempt == 1 {
+            format!("untitled{extension}")
+        } else {
+            format!("untitled-{attempt}{extension}")
+        };
+        let path = directory.join(name);
+        match fs::File::create_new(&path) {
+            Ok(mut file) => {
+                file.write_all(content.as_bytes())?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::from(io::ErrorKind::AlreadyExists))
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -163,7 +189,8 @@ mod tests {
 
     #[test]
     fn templates_are_listed_filled_in_and_nothing_is_written_over() {
-        let root = std::env::temp_dir().join(format!("orcxide-templates-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("orcxide-md-templates-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let at = root.join(".orca/templates/team");
         fs::create_dir_all(&at).expect("directory");

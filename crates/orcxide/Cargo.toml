@@ -61,6 +61,7 @@ ratex-parser = "0.1.16"
 ratex-layout = "0.1.16"
 ratex-types = "0.1.16"
 anyhow = "1"
+psl = "2"
 
 [dev-dependencies]
 # A window without a display, to test the views.

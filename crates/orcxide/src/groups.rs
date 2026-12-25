@@ -307,6 +307,14 @@ impl Groups {
         }
     }
 
+    /// Show the tab again in a group that has it, without giving that group the focus.
+    pub fn keep(&mut self, id: Id, item: Item, chat: bool) {
+        if let Some(group) = self.get_mut(id).filter(|group| group.items.contains(&item)) {
+            group.shown = Some(item);
+            group.chat = chat;
+        }
+    }
+
     /// Drop the tabs that `keep` does not name, and the groups that are left without any.
     ///
     /// When the tab that the focused group showed went, gives what is to be shown in its place.

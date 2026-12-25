@@ -20,6 +20,55 @@ pub struct Manifest {
     pub panels: Vec<Action>,
     pub themes: Vec<PluginTheme>,
     pub icon_themes: Vec<PluginIconTheme>,
+    /// Kinds of untitled files that can be made in a workspace.
+    pub new_files: Vec<NewFile>,
+}
+
+/// The largest template of a new file.
+const TEMPLATE_MAX: u64 = 256 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewFile {
+    /// What the menus call it.
+    pub title: String,
+    /// With its dot, as `.excalidraw` or `.excalidraw.json`.
+    pub extension: String,
+    /// A file of the plugin that a new one starts with; empty without one.
+    pub template: Option<String>,
+}
+
+/// Whether `text` can end the name of a file: `.ext`, or a compound one.
+fn extension(text: &str) -> bool {
+    let part = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_+-".contains(&b))
+    };
+    text.len() <= 64
+        && text
+            .strip_prefix('.')
+            .is_some_and(|rest| rest.split('.').all(part))
+}
+
+/// The extension and the first content of the new file `title` of the enabled plugin `name` of `directory`.
+pub fn new_file(directory: &Path, name: &str, title: &str) -> Option<(String, String)> {
+    let found = list(directory).0.into_iter();
+    let plugin = { found }.find(|plugin| plugin.name == name && plugin.enabled)?;
+    let new = plugin.manifest.new_files.into_iter();
+    let new = { new }.find(|new| new.title == title)?;
+    let Some(template) = new.template else {
+        return Some((new.extension, String::new()));
+    };
+    // Nothing outside the plugin is read for it.
+    let home = directory.join(name).canonicalize().ok()?;
+    let template = home.join(template).canonicalize().ok()?;
+    let meta = template.metadata().ok()?;
+    if !template.starts_with(&home) || !meta.is_file() || meta.len() > TEMPLATE_MAX {
+        return None;
+    }
+    Some((new.extension, fs::read_to_string(template).ok()?))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -87,7 +136,17 @@ pub fn list(directory: &Path) -> (Vec<Plugin>, Vec<String>) {
         let Ok(text) = fs::read_to_string(entry.path().join("plugin.toml")) else {
             continue;
         };
-        match toml::from_str(&text) {
+        let read = toml::from_str::<Manifest>(&text)
+            .map_err(|error| error.to_string())
+            .and_then(|manifest| {
+                let bad = manifest
+                    .new_files
+                    .iter()
+                    .find(|new| !extension(&new.extension))
+                    .map(|new| format!("{}: must look like .ext", new.extension));
+                bad.map_or(Ok(manifest), Err)
+            });
+        match read {
             Ok(manifest) => plugins.push(Plugin {
                 enabled: agreed.get(&name) == Some(&text),
                 name,
@@ -161,6 +220,29 @@ pub fn icons(wanted: &str) -> Option<IconTheme> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_file_takes_its_template_from_within_an_enabled_plugin() {
+        let root = std::env::temp_dir().join(format!("orcxide-newfile-{}", std::process::id()));
+        let home = root.join("draw");
+        fs::create_dir_all(&home).expect("directory");
+        fs::write(home.join("empty"), "{}").expect("write");
+        fs::write(root.join("outside"), "secret").expect("write");
+        let text = "[[new_files]]\ntitle = \"Drawing\"\nextension = \".draw.json\"\ntemplate = \"empty\"\n\
+                    [[new_files]]\ntitle = \"Out\"\nextension = \".txt\"\ntemplate = \"../outside\"\n";
+        fs::write(home.join("plugin.toml"), text).expect("write");
+        assert_eq!(new_file(&root, "draw", "Drawing"), None);
+        agree(&root, "draw", Some(text)).expect("agree");
+        let drawing = (".draw.json".to_owned(), "{}".to_owned());
+        assert_eq!(new_file(&root, "draw", "Drawing"), Some(drawing));
+        assert_eq!(new_file(&root, "draw", "Out"), None);
+        for bad in ["x", ".", "./a", ".a/b", ".a."] {
+            assert!(!extension(bad), "{bad}");
+        }
+        fs::write(home.join("plugin.toml"), text.replace(".txt", "/../x")).expect("write");
+        assert!(list(&root).1[0].contains("must look like .ext"));
+        fs::remove_dir_all(&root).expect("remove");
+    }
 
     #[test]
     fn a_plugin_counts_only_as_it_was_agreed_to() {

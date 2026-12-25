@@ -112,6 +112,7 @@ mod new_ticket;
 mod new_workspace;
 mod page;
 mod palette;
+mod palette_actions;
 mod pane_look;
 mod pane_menu;
 mod panel;
