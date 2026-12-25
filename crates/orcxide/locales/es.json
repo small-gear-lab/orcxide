@@ -2312,5 +2312,17 @@
   "Cell type": "Tipo de celda",
   "Move cell up": "Mover celda hacia arriba",
   "Move cell down": "Mover celda hacia abajo",
-  "Delete cell": "Eliminar celda"
+  "Delete cell": "Eliminar celda",
+  "Hand off to agent": "Delegar a agente",
+  "Hand off to another agent": "Pasar a otro agente",
+  "From {} · {} · original stays unchanged": "De {} · {} · el original no cambia",
+  "{} · original stays unchanged": "{} · el original no cambia",
+  "Current session": "Sesión actual",
+  "Context": "Contexto",
+  "Latest status (recommended)": "Último estado (recomendado)",
+  "Full transcript": "Transcripción completa",
+  "Slower, and uses more of your plan or API credits.": "Más lento y consume más de tu plan o créditos de API.",
+  "Start session": "Iniciar sesión",
+  "No session context is available to continue in a new session.": "No hay contexto de sesión disponible para continuar en una sesión nueva.",
+  "No enabled agents were detected on this workspace host.": "No se han detectado agentes habilitados en el host de este espacio de trabajo."
 }

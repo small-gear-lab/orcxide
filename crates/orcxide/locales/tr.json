@@ -2312,5 +2312,17 @@
   "Cell type": "Hücre türü",
   "Move cell up": "Hücreyi yukarı taşı",
   "Move cell down": "Hücreyi aşağı taşı",
-  "Delete cell": "Hücreyi sil"
+  "Delete cell": "Hücreyi sil",
+  "Hand off to agent": "Ajana devret",
+  "Hand off to another agent": "Başka bir ajana devret",
+  "From {} · {} · original stays unchanged": "{} kaynağından · {} · orijinal değişmez",
+  "{} · original stays unchanged": "{} · orijinal değişmez",
+  "Current session": "Mevcut oturum",
+  "Context": "Bağlam",
+  "Latest status (recommended)": "Son durum (önerilen)",
+  "Full transcript": "Tam döküm",
+  "Slower, and uses more of your plan or API credits.": "Daha yavaştır ve planınızdan ya da API kredilerinizden daha fazla kullanır.",
+  "Start session": "Oturumu başlat",
+  "No session context is available to continue in a new session.": "Yeni bir oturumda devam etmek için kullanılabilir oturum bağlamı yok.",
+  "No enabled agents were detected on this workspace host.": "Bu çalışma alanının sunucusunda etkin bir ajan algılanamadı."
 }

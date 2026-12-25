@@ -17,7 +17,7 @@ use crate::i18n::tr;
 use crate::layout::{Id, Node};
 use crate::saved::SavedTab;
 use crate::status::session_file;
-use crate::terminal_view::{Asked, Facts, Known};
+use crate::terminal_view::{Asked, Conversation, Facts, Known};
 
 impl Workbench {
     /// What the menu of the pane `id` is told about it.
@@ -30,10 +30,16 @@ impl Workbench {
             let tabs = this.workspaces.iter().flat_map(|w| &w.tabs);
             Facts {
                 beside_others: tabs
+                    .clone()
                     .map(|tab| tab.layout.panes())
                     .any(|panes| panes.len() > 1 && panes.contains(&id)),
                 titled: this.panes.get(&id).is_some_and(|p| p.title.is_some()),
-                session: this.conversation_of(id).is_some(),
+                conversation: Conversation {
+                    session: this.conversation_of(id).is_some(),
+                    agent: tabs
+                        .clone()
+                        .any(|tab| tab.agent.is_some() && tab.layout.panes().first() == Some(&id)),
+                },
             }
         })
     }
@@ -53,6 +59,7 @@ impl Workbench {
             }
             Asked::ClearTitle => self.title_pane(id, None, cx),
             Asked::CopySessionId => self.copy_conversation_id(id, cx),
+            Asked::HandOff => self.hand_off_pane(id, window, cx),
         }
     }
 

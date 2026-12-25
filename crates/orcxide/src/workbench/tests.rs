@@ -8564,3 +8564,6 @@ fn the_space_of_workspaces_is_shown_and_one_deleted_only_once_agreed(cx: &mut Te
 
 #[path = "file_view/notebook/tests.rs"]
 mod notebook;
+
+#[path = "handoff/tests.rs"]
+mod hand_off;

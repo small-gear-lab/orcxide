@@ -5,7 +5,7 @@ use crate::remotes::{Reach, Remote};
 use crate::saved::OnHost;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
@@ -224,17 +224,7 @@ impl Workbench {
         };
         add_resume_arguments(&mut launch.arguments, agent, session);
         if let Some(directory) = directory.filter(|d| d.is_dir()) {
-            // In the workspace that holds that directory, when one is listed.
-            let holder = self
-                .sidebar
-                .worktree_paths()
-                .into_iter()
-                .chain(self.bots.list.iter().map(|bot| bot.home.clone()))
-                .filter(|path| directory.starts_with(path))
-                .max_by_key(|path| path.as_os_str().len());
-            if let Some(path) = holder {
-                self.show_workspace(Some(path), window, cx);
-            }
+            self.show_holder(&directory, window, cx);
             launch.directory = Some(directory);
         }
         self.start_launch(launch, true, window, cx);
@@ -244,6 +234,25 @@ impl Workbench {
             let _ = keep_session(file, base, session);
         }
         true
+    }
+
+    /// Show the workspace that holds `directory`, when one is listed.
+    pub(super) fn show_holder(
+        &mut self,
+        directory: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let holder = self
+            .sidebar
+            .worktree_paths()
+            .into_iter()
+            .chain(self.bots.list.iter().map(|bot| bot.home.clone()))
+            .filter(|path| directory.starts_with(path))
+            .max_by_key(|path| path.as_os_str().len());
+        if let Some(path) = holder {
+            self.show_workspace(Some(path), window, cx);
+        }
     }
 
     /// Continue a conversation that was put to sleep.

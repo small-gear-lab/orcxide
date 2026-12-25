@@ -149,7 +149,7 @@ impl Workbench {
     /// Give the keys to the question, when there is one.
     pub(super) fn focus_confirmation(&self, window: &mut Window, cx: &mut App) -> bool {
         let Some(confirmation) = &self.confirmation else {
-            return false;
+            return self.focus_hand_off(window, cx);
         };
         confirmation.focus.focus(window, cx);
         true

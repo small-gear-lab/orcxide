@@ -806,6 +806,16 @@ impl Session {
         });
     }
 
+    /// The text of all that is retained: the history and the screen. The selection is left alone.
+    #[must_use]
+    pub fn retained_text(&self) -> String {
+        self.with_term(|term| {
+            let start = Point::new(term.topmost_line(), Column(0));
+            let end = Point::new(term.bottommost_line(), term.last_column());
+            term.bounds_to_string(start, end)
+        })
+    }
+
     /// Clear or reset this terminal, and tell whoever runs the process elsewhere.
     pub fn wipe(&self, wipe: Wipe) {
         self.wipe_here(wipe, |_| {});

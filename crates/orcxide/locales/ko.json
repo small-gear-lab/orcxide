@@ -2312,5 +2312,17 @@
   "Cell type": "셀 종류",
   "Move cell up": "셀을 위로 이동",
   "Move cell down": "셀을 아래로 이동",
-  "Delete cell": "셀 삭제"
+  "Delete cell": "셀 삭제",
+  "Hand off to agent": "에이전트에게 넘기기",
+  "Hand off to another agent": "다른 에이전트에게 넘기기",
+  "From {} · {} · original stays unchanged": "{}에서 · {} · 원본은 그대로 유지됩니다",
+  "{} · original stays unchanged": "{} · 원본은 그대로 유지됩니다",
+  "Current session": "현재 세션",
+  "Context": "컨텍스트",
+  "Latest status (recommended)": "최신 상태(권장)",
+  "Full transcript": "전체 기록",
+  "Slower, and uses more of your plan or API credits.": "더 느리고 요금제나 API 크레딧을 더 많이 사용합니다.",
+  "Start session": "세션 시작",
+  "No session context is available to continue in a new session.": "새 세션에서 계속할 세션 컨텍스트가 없습니다.",
+  "No enabled agents were detected on this workspace host.": "이 워크스페이스 호스트에서 활성화된 에이전트가 감지되지 않았습니다."
 }

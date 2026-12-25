@@ -2312,5 +2312,17 @@
   "Cell type": "Zelltyp",
   "Move cell up": "Zelle nach oben verschieben",
   "Move cell down": "Zelle nach unten verschieben",
-  "Delete cell": "Zelle löschen"
+  "Delete cell": "Zelle löschen",
+  "Hand off to agent": "An Agenten übergeben",
+  "Hand off to another agent": "An einen anderen Agenten übergeben",
+  "From {} · {} · original stays unchanged": "Von {} · {} · Original bleibt unverändert",
+  "{} · original stays unchanged": "{} · Original bleibt unverändert",
+  "Current session": "Aktuelle Sitzung",
+  "Context": "Kontext",
+  "Latest status (recommended)": "Letzter Stand (empfohlen)",
+  "Full transcript": "Vollständiges Protokoll",
+  "Slower, and uses more of your plan or API credits.": "Langsamer und verbraucht mehr von deinem Plan oder API-Guthaben.",
+  "Start session": "Sitzung starten",
+  "No session context is available to continue in a new session.": "Es ist kein Sitzungskontext verfügbar, um in einer neuen Sitzung fortzufahren.",
+  "No enabled agents were detected on this workspace host.": "Auf dem Host dieses Arbeitsbereichs wurden keine aktivierten Agenten erkannt."
 }

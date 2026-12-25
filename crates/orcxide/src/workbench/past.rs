@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -13,6 +14,7 @@ use orcxide_core::{Session, session_cache, sessions};
 
 use super::Workbench;
 use super::palette::SESSIONS;
+use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
 
 /// How many rows are listed.
@@ -258,7 +260,7 @@ impl Workbench {
         account: Option<String>,
         session: &Session,
         cx: &Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> impl IntoElement + use<> {
         let place = session
             .directory
             .as_ref()
@@ -268,6 +270,7 @@ impl Workbench {
         let muted = cx.theme().muted_foreground;
         let when = date(session.modified);
         let resumed = session.clone();
+        let handed = (account.clone(), session.clone(), cx.weak_entity());
         div()
             .id(("past", at))
             .debug_selector(move || format!("past-{at}"))
@@ -316,6 +319,16 @@ impl Workbench {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.resume_session(account.as_deref(), &resumed, window, cx);
             }))
+            .context_menu(move |menu, _, _| {
+                let (account, session, workbench) = handed.clone();
+                menu.item(entry(
+                    &workbench,
+                    "Hand off to agent",
+                    move |this, window, cx| {
+                        this.hand_off_session(account.as_deref(), &session, window, cx);
+                    },
+                ))
+            })
     }
 }
 

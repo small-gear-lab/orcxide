@@ -2046,3 +2046,12 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
 - The chosen Python is remembered as long as the tab is open (Orca keeps it for good).
 - Not built from Orca: moving the cursor from cell to cell by the arrows, the picture of a run in the file explorer,
   and stopping the kernels of a worktree that is removed.
+
+## Handing a conversation to another agent (ported from Orca)
+
+- "Hand off to agent" is in the menu of the pane that an agent runs in and in that of a past session. The new session
+  is a conversation of its own; the old one and its transcript are only read.
+- The words the new agent gets are Orca's, with the name of this program. It is told where the transcript is, not given
+  its text; only without a transcript is the end of the screen handed over, at most 36 000 characters.
+- As in Orca, Claude Code gets them unsent, so they can be read and changed first; the other agents start on them.
+- Orca's "Fork from this response" belongs to its own chat view and is left to the work on the chat.

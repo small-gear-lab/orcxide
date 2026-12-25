@@ -1,6 +1,7 @@
 // The entries of the menu and their order follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/terminal-pane/context-menu/TerminalContextMenu.tsx
 //   src/renderer/src/components/terminal-pane/titles/ClearPaneTitleMenuItem.tsx
+// "Hand off to agent" is as at commit f1b336028.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The menu of a right click on a terminal.
@@ -24,8 +25,16 @@ pub struct Facts {
     pub beside_others: bool,
     /// The pane has a title of its own.
     pub titled: bool,
-    /// The agent in it told which conversation it holds.
+    pub conversation: Conversation,
+}
+
+/// What is known of the conversation in a pane.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Conversation {
+    /// The agent in it told which one it holds.
     pub session: bool,
+    /// An agent was started in its tab, whose conversation can be handed off.
+    pub agent: bool,
 }
 
 pub type Known = Rc<dyn Fn(&App) -> Facts>;
@@ -37,6 +46,7 @@ pub enum Asked {
     SetTitle,
     ClearTitle,
     CopySessionId,
+    HandOff,
 }
 
 impl TerminalView {
@@ -99,9 +109,14 @@ impl TerminalView {
                 cx.emit(PaneEvent::Ask(Asked::ClearTitle));
             }));
         }
-        if facts.session {
+        if facts.conversation.session {
             menu = menu.item(item("Copy Session ID", |_, cx| {
                 cx.emit(PaneEvent::Ask(Asked::CopySessionId));
+            }));
+        }
+        if facts.conversation.agent {
+            menu = menu.item(item("Hand off to agent", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::HandOff));
             }));
         }
         menu.separator()

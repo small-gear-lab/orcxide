@@ -2312,5 +2312,17 @@
   "Cell type": "儲存格型別",
   "Move cell up": "上移儲存格",
   "Move cell down": "下移儲存格",
-  "Delete cell": "刪除儲存格"
+  "Delete cell": "刪除儲存格",
+  "Hand off to agent": "交接給代理程式",
+  "Hand off to another agent": "交給其他代理程式",
+  "From {} · {} · original stays unchanged": "來自 {} · {} · 原始工作階段保持不變",
+  "{} · original stays unchanged": "{} · 原始工作階段保持不變",
+  "Current session": "目前工作階段",
+  "Context": "上下文",
+  "Latest status (recommended)": "最新狀態（建議）",
+  "Full transcript": "完整記錄",
+  "Slower, and uses more of your plan or API credits.": "速度較慢，且會使用較多的方案額度或 API 額度。",
+  "Start session": "開始工作階段",
+  "No session context is available to continue in a new session.": "沒有可用於在新工作階段中繼續的上下文。",
+  "No enabled agents were detected on this workspace host.": "未在此工作區主機上偵測到已啟用的代理程式。"
 }

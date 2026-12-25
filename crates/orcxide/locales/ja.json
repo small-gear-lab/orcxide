@@ -2311,5 +2311,17 @@
   "Cell type": "セルの種類",
   "Move cell up": "セルを上に移動",
   "Move cell down": "セルを下に移動",
-  "Delete cell": "セルの削除"
+  "Delete cell": "セルの削除",
+  "Hand off to agent": "Agent に引き継ぐ",
+  "Hand off to another agent": "別の Agent に引き継ぐ",
+  "From {} · {} · original stays unchanged": "{} から · {} · 元のセッションは変更されません",
+  "{} · original stays unchanged": "{} · 元のセッションは変更されません",
+  "Current session": "現在のセッション",
+  "Context": "コンテキスト",
+  "Latest status (recommended)": "最新の状況（推奨）",
+  "Full transcript": "完全なトランスクリプト",
+  "Slower, and uses more of your plan or API credits.": "時間がかかり、プランや API クレジットを多く消費します。",
+  "Start session": "セッションを開始",
+  "No session context is available to continue in a new session.": "新規セッションで続けるためのコンテキストがありません。",
+  "No enabled agents were detected on this workspace host.": "このワークスペースのホストで有効な Agent が検出されませんでした。"
 }

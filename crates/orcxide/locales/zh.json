@@ -2312,5 +2312,17 @@
   "Cell type": "单元格类型",
   "Move cell up": "上移单元格",
   "Move cell down": "下移单元格",
-  "Delete cell": "删除单元格"
+  "Delete cell": "删除单元格",
+  "Hand off to agent": "交接给智能体",
+  "Hand off to another agent": "交接给其他智能体",
+  "From {} · {} · original stays unchanged": "来自 {} · {} · 原会话保持不变",
+  "{} · original stays unchanged": "{} · 原会话保持不变",
+  "Current session": "当前会话",
+  "Context": "上下文",
+  "Latest status (recommended)": "最新状态（推荐）",
+  "Full transcript": "完整记录",
+  "Slower, and uses more of your plan or API credits.": "速度较慢，并会消耗更多套餐额度或 API 额度",
+  "Start session": "开始会话",
+  "No session context is available to continue in a new session.": "没有可用于在新会话中继续的上下文",
+  "No enabled agents were detected on this workspace host.": "此工作区主机上未检测到已启用的智能体"
 }

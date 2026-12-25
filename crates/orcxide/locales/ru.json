@@ -2312,5 +2312,17 @@
   "Cell type": "Тип ячейки",
   "Move cell up": "Переместить ячейку вверх",
   "Move cell down": "Переместить ячейку вниз",
-  "Delete cell": "Удалить ячейку"
+  "Delete cell": "Удалить ячейку",
+  "Hand off to agent": "Передать агенту",
+  "Hand off to another agent": "Передать другому агенту",
+  "From {} · {} · original stays unchanged": "От {} · {} · оригинал не меняется",
+  "{} · original stays unchanged": "{} · оригинал не меняется",
+  "Current session": "Текущая сессия",
+  "Context": "Контекст",
+  "Latest status (recommended)": "Последнее состояние (рекомендуется)",
+  "Full transcript": "Полная расшифровка",
+  "Slower, and uses more of your plan or API credits.": "Медленнее и расходует больше лимита тарифа или кредитов API.",
+  "Start session": "Начать сеанс",
+  "No session context is available to continue in a new session.": "Нет контекста для продолжения в новой сессии.",
+  "No enabled agents were detected on this workspace host.": "На сервере этого рабочего пространства не обнаружено включённых агентов."
 }

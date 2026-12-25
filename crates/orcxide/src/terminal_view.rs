@@ -5,7 +5,7 @@ mod drop;
 mod find;
 mod links;
 mod menu;
-pub use menu::{Asked, Extra, Facts, Known};
+pub use menu::{Asked, Conversation, Extra, Facts, Known};
 mod pictures;
 mod pointer;
 mod scrollbar;
@@ -322,6 +322,11 @@ impl TerminalView {
                 .map(|row| snapshot.row_text(row) + "\n")
                 .collect(),
         )
+    }
+
+    /// What the terminal still holds: its history and its screen.
+    pub fn retained_text(&self) -> String {
+        self.session.as_ref().map_or_default(Session::retained_text)
     }
 
     /// Paste a text, without entering it.

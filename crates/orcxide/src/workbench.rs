@@ -84,6 +84,7 @@ mod first_work;
 mod forwards;
 mod frame;
 mod guide;
+mod handoff;
 mod hosts;
 mod jump;
 mod listing;
@@ -366,6 +367,7 @@ pub struct Workbench {
     artifacts: artifacts::Artifacts,
     /// The past sessions, as the sidebar lists them.
     past: Option<past::Past>,
+    handing: Option<Box<handoff::Handing>>,
     /// What is being written into the terminal of an agent.
     writing: Option<Task<()>>,
     diff: diff::Review,
@@ -512,6 +514,7 @@ impl Workbench {
             dictation: dictation::Dictation::default(),
             artifacts: artifacts::Artifacts::default(),
             past: None,
+            handing: None,
             writing: None,
             diff: diff::Review::default(),
             search: None,
@@ -533,9 +536,7 @@ impl Workbench {
             vim: None,
             remotes: Vec::new(),
             hosts: hosts::Hosts::default(),
-            ssh_home: std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|_| !cfg!(test)),
+            ssh_home: std::env::home_dir().filter(|_| !cfg!(test)),
             skill_roots: SkillRoots::of_user().filter(|_| !cfg!(test)),
             explorer: explorer::Explorer::default(),
             explorer_focus: cx.focus_handle(),
