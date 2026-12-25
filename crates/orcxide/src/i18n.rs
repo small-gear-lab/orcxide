@@ -379,6 +379,7 @@ mod tests {
         // The lines of a shell that put the relay on a host and run a terminal in it.
         "exec sh -c ",
         "entries=$(command ls",
+        r#"d=; if [ -n "$1" ]"#,
         r#"[ ! -L "$1" ]"#,
         "{to} {}; ",
         "not planned",

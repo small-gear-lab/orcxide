@@ -421,6 +421,7 @@ impl Workbench {
         if let Some(tab) = self.tab_mut() {
             tab.host = launch.host;
         }
+        self.mark_host_panes(cx);
         // What is not on its command line is entered once it takes input.
         if let Some(prompt) = &launch.prompt
             && !prompt_is_argument(launch.id, prompt)

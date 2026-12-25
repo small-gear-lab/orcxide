@@ -1017,6 +1017,7 @@ impl Workbench {
 
     fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_groups();
+        self.mark_host_panes(cx);
         self.ready_unread(window, cx);
         // What is asked keeps the keys until it is answered.
         if self.focus_question(window, cx)

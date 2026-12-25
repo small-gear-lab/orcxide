@@ -81,12 +81,12 @@ impl Reach {
 }
 
 impl Reach {
-    /// Run `command` there with `input` on its standard input, without asking anything.
+    /// Run `command` there with `input` on its standard input, without asking anything, and give what it printed.
     ///
     /// # Errors
     ///
     /// As [`Self::run`].
-    pub fn send(&self, ssh: &Path, command: &str, input: Vec<u8>) -> Result<(), String> {
+    pub fn send(&self, ssh: &Path, command: &str, input: Vec<u8>) -> Result<Vec<u8>, String> {
         let asked = self.arguments(
             ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
                 .map(str::to_owned)
@@ -97,7 +97,7 @@ impl Reach {
         let mut child = Command::new(ssh)
             .args(asked)
             .stdin(Stdio::piped())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .map_err(failed)?;
@@ -110,7 +110,7 @@ impl Reach {
             return Err(format!("{}: {}", self.destination, clean(said.trim())));
         }
         match writing.map(thread::JoinHandle::join) {
-            Some(Ok(written)) => written.map_err(failed),
+            Some(Ok(written)) => written.map(|()| done.stdout).map_err(failed),
             _ => Err(tr("ssh: the text was not sent").to_owned()),
         }
     }

@@ -1114,3 +1114,43 @@ fn wait_for_view(
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[gpui_kit::test]
+fn a_file_dropped_on_a_terminal_of_a_host_is_copied_there_and_typed(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-drop");
+    let given = fixture.root.join("given to it.txt");
+    fs::write(&given, "content\n").expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    let repository = fixture.repository.clone();
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        this.open_on_host(&remote, &repository, window, cx);
+    });
+    let pane = view.read_with(cx, |this, _| this.active_view().expect("a pane").clone());
+    cx.update(|window, cx| {
+        let paths = [given.clone(), fixture.root.clone()];
+        pane.update(cx, |pane, cx| pane.drop_files(&paths, window, cx));
+    });
+    let drops = fixture.repository.join(".orcxide/drops");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let shown = loop {
+        cx.executor().run_until_parked();
+        let shown = pane.read_with(cx, |pane, _| pane.screen_text().replace('\n', ""));
+        if shown.contains("given to it.txt'") {
+            break shown;
+        }
+        assert!(Instant::now() < deadline, "not typed: {shown:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    // What was typed is where it is on the host.
+    let there = fs::read_dir(&drops)
+        .expect("drops")
+        .flatten()
+        .map(|entry| entry.path().join("given to it.txt"))
+        .find(|path| path.is_file())
+        .expect("copied");
+    assert_eq!(fs::read_to_string(&there).expect("read"), "content\n");
+    assert!(shown.contains("/.orcxide/drops/"), "{shown}");
+    // git does not see the copies.
+    assert_eq!(said_of_git(&repository, &["status", "--porcelain"]), "");
+}

@@ -27,7 +27,7 @@ use orcxide_terminal::{
     Size as CellSize, Snapshot, Stroke, Wipe, encode_stroke,
 };
 
-pub use drop::DraggedFile;
+pub use drop::{DraggedFile, HostFiles};
 pub use zoom::{ResetSize, ZoomIn, ZoomOut};
 
 pub const CONTEXT: &str = "Terminal";
@@ -165,6 +165,8 @@ pub struct TerminalView {
     pub menu_known: Option<menu::Known>,
     /// The link under the mouse, which is underlined.
     images: pictures::Images,
+    /// Set when the program runs on a host.
+    pub host: Option<HostFiles>,
     /// The keys that were sent and are still down.
     held: Vec<String>,
     link: Option<links::Found>,
@@ -257,6 +259,7 @@ impl TerminalView {
             menu_extra: None,
             menu_known: None,
             images: pictures::Images::default(),
+            host: None,
             held: Vec::new(),
             link: None,
             opening: false,

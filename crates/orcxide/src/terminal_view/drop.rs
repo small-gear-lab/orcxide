@@ -5,6 +5,8 @@
 //   src/renderer/src/components/terminal-pane/input/file-drop/terminal-drop-path-writer.ts
 //   src/renderer/src/components/terminal-pane/clipboard/terminal-clipboard-paste.ts
 //   src/main/window/clipboard/clipboard-image-temp-file.ts
+// and, at commit 482c3f76, where files dropped for a host go:
+//   src/shared/file-import/drop-staging-ignore.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What a terminal is given that is not text: files that are dropped onto it, and pictures of the clipboard.
@@ -17,8 +19,60 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
 use super::TerminalView;
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 use crate::pictures;
+use crate::remotes::{Reach, clean, quoted as shell_word};
+
+/// The largest file that is copied to a host, in bytes.
+const LARGEST_SENT: u64 = 256 * 1024 * 1024;
+
+/// Writes its input to a file of its own under the drops of the workspace `$1`, or of the home, that git does not
+/// see, and prints where. `$2` is its name and `$3` its size: a connection that drops ends the input early.
+const RECEIVE: &str = r#"d=; if [ -n "$1" ]; then b=$1/.orcxide/drops; else b=$HOME/.orcxide-remote/drops; fi; mkdir -p "$b" && { [ -e "$b/.gitignore" ] || printf '*\n' > "$b/.gitignore"; } && d=$(mktemp -d "$b/XXXXXX") && cat > "$d/$2" && [ "$(wc -c < "$d/$2")" -eq "$3" ] && printf %s "$d/$2" || { [ -z "$d" ] || rm -rf -- "$d"; exit 1; }"#;
+
+/// Where the program of a terminal runs when that is a host: what is given to it is copied there first.
+#[derive(Debug, Clone)]
+pub struct HostFiles {
+    pub reach: Reach,
+    pub ssh: PathBuf,
+    /// The workspace; nothing for a shell of the host that is in none.
+    pub directory: Option<PathBuf>,
+}
+
+impl HostFiles {
+    /// Copy the file to the host and say where it is there.
+    fn send(&self, path: &Path) -> Result<PathBuf, String> {
+        let name = path.file_name().and_then(|name| name.to_str());
+        let name = name.ok_or_else(|| tr("The path is not UTF-8").to_owned())?;
+        let directory = match &self.directory {
+            Some(directory) => directory
+                .to_str()
+                .ok_or_else(|| tr("The path is not UTF-8").to_owned())?,
+            None => "",
+        };
+        let found = std::fs::metadata(path).map_err(|error| error.to_string())?;
+        if !found.is_file() {
+            return Err(trf("{} is not a file: it is not copied to a host", &[name]));
+        }
+        if found.len() > LARGEST_SENT {
+            return Err(trf("{} is too large to be copied to a host", &[name]));
+        }
+        let content = std::fs::read(path).map_err(|error| error.to_string())?;
+        let command = format!(
+            "sh -c {} sh {} {} {}",
+            shell_word(RECEIVE),
+            shell_word(directory),
+            shell_word(name),
+            content.len()
+        );
+        let said = self.reach.send(&self.ssh, &command, content)?;
+        let there = String::from_utf8(said).ok();
+        let there = there.filter(|there| there.starts_with('/'));
+        there
+            .map(PathBuf::from)
+            .ok_or_else(|| tr("Empty response from remote").to_owned())
+    }
+}
 
 /// A file of the explorer while it is dragged.
 #[derive(Clone)]
@@ -106,13 +160,59 @@ fn pasted_picture(path: &Path) -> Option<String> {
 
 impl TerminalView {
     /// Type the paths of files that were dropped, each followed by a space. A picture is pasted instead, as a program
-    /// that reads a prompt attaches it then.
-    pub(super) fn drop_files(
-        &self,
+    /// that reads a prompt attaches it then. For a program of a host, the files are copied there first.
+    pub(crate) fn drop_files(
+        &mut self,
         paths: &[PathBuf],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.host.is_some() {
+            self.send_files(paths.to_vec(), false, cx);
+            self.focus(window, cx);
+            return;
+        }
+        self.type_paths(paths);
+        self.focus(window, cx);
+        cx.notify();
+    }
+
+    /// Copy the files to the host of the terminal, then give it their paths there; `alone` pastes the one path as it
+    /// is, as for a picture of the clipboard.
+    fn send_files(&mut self, paths: Vec<PathBuf>, alone: bool, cx: &mut Context<Self>) {
+        let Some(host) = self.host.clone() else {
+            return;
+        };
+        self.error = None;
+        let sending = cx.background_spawn(async move {
+            let mut sent = Vec::new();
+            let mut refused = None;
+            for path in paths {
+                match host.send(&path) {
+                    Ok(there) => sent.push(there),
+                    Err(why) => refused = Some(clean(&why)),
+                }
+            }
+            (sent, refused)
+        });
+        cx.spawn(async move |this, cx| {
+            let (sent, refused) = sending.await;
+            let _ = this.update(cx, |this, cx| {
+                match (&this.session, sent.first()) {
+                    (Some(session), Some(path)) if alone => {
+                        session.paste(&path.to_string_lossy());
+                    }
+                    _ => this.type_paths(&sent),
+                }
+                this.error = refused.map(|why| trf("Not copied to the host: {}", &[&why]).into());
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn type_paths(&self, paths: &[PathBuf]) {
         let Some(session) = &self.session else { return };
         let marked = session.takes_paste();
         for (at, path) in paths.iter().enumerate() {
@@ -128,14 +228,13 @@ impl TerminalView {
                 None => session.input(format!("{} ", quoted(path)).into_bytes()),
             }
         }
-        self.focus(window, cx);
-        cx.notify();
     }
 
     /// Save the picture and paste where it is.
     pub(super) fn paste_picture(&mut self, picture: &Image, cx: &mut Context<Self>) {
         let Some(session) = &self.session else { return };
         match pictures::save(&std::env::temp_dir(), picture, true) {
+            Ok(path) if self.host.is_some() => self.send_files(vec![path], true, cx),
             Ok(path) => session.paste(&path.to_string_lossy()),
             Err(error) => {
                 self.error = Some(trf("Not saved: {}", &[&error.to_string()]).into());

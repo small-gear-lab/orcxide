@@ -2280,3 +2280,11 @@ than that of the repository (that of a to-do) can be read too.
   without upstream is pushed to `origin`. Signing and pushing use what the host has; nothing is forwarded.
 - Quick Open and the search use `git ls-files` and `git grep` of the host, when the workspace in front is on a host.
   The explorer and the Source Control panel beside terminals do not show a host: its view does.
+
+## Files given to a terminal of an SSH host are copied there (#556)
+
+- A file that is dropped, or a picture that is pasted, is copied over `ssh` to `.orcxide/drops/` in the workspace (to
+  `~/.orcxide-remote/drops/` for a shell in no workspace), as Orca does with `.orca/drops`, and the path on the host
+  is typed. git does not see that directory. Each copy gets a directory of its own, so nothing is overwritten; the
+  copies stay until they are removed there. Folders, and files over 256 MiB, are refused.
+- An agent of a host shown as a chat, and the history and usage of its sessions, are not built yet.

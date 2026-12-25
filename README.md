@@ -312,6 +312,7 @@ when the window starts. A project is added by typing its path or by browsing the
 
 The view of a workspace on a host edits and saves its files, stages, commits, discards and pushes; Ctrl+P and the search
 work there as well. Nothing on the host is overwritten or discarded without asking.
+A file or picture dropped or pasted into a terminal of a host is copied there, and its path on the host is typed.
 
 `orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
 an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.

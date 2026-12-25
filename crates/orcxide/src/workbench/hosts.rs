@@ -21,6 +21,7 @@ use crate::remotes::{Over, Reach, Remote, clean};
 use crate::saved::OnHost;
 use crate::ssh_target::SshTarget;
 use crate::status::{claude_hooks, codex_hooks};
+use crate::terminal_view::HostFiles;
 
 /// Runs `ssh`, and offers to run it again when the connection is lost, which `ssh` tells with 255.
 /// Before each connection, `$before` is run: it puts the relay on the host.
@@ -182,6 +183,27 @@ impl Workbench {
         })?;
         self.keep_on_host(&mut launch, place.session.clone());
         Some(launch)
+    }
+
+    /// Tell the terminals of hosts where they are, so that files given to them are copied there.
+    pub(super) fn mark_host_panes(&self, cx: &mut Context<Self>) {
+        let Some(ssh) = self.ssh() else {
+            return;
+        };
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        for (place, tab) in tabs.filter_map(|tab| Some((tab.host.as_ref()?, tab))) {
+            let files = HostFiles {
+                reach: self.reach(&place.host),
+                ssh: ssh.clone(),
+                directory: place.directory.clone(),
+            };
+            for pane in tab.layout.panes() {
+                if let Some(pane) = self.panes.get(&pane) {
+                    pane.view
+                        .update(cx, |view, _| view.host = Some(files.clone()));
+                }
+            }
+        }
     }
 
     /// The sessions of hosts whose tabs go when `panes` are closed.
