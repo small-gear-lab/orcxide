@@ -12,6 +12,7 @@ mod find;
 mod host;
 pub(super) mod meters;
 mod options;
+mod paths;
 mod place;
 pub(super) mod queue;
 mod rail;
@@ -73,6 +74,8 @@ pub(super) struct Chat {
     rail: rail::Rail,
     /// What is selected in the conversation, and where the selection ended.
     selected: Option<(String, Point<Pixels>)>,
+    /// The words of each message that names files, with links to them.
+    linked: Vec<Option<String>>,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -170,6 +173,7 @@ impl Workbench {
             following: true,
             rail: rail::Rail::default(),
             selected: None,
+            linked: Vec::new(),
             opened: HashSet::new(),
             find: None,
             plan: None,
@@ -273,6 +277,12 @@ impl Workbench {
         let agent = chat.agent.split(':').next().unwrap_or_default().to_owned();
         let (status_file, last, pane) = (chat.status_file.clone(), chat.read.clone(), chat.pane);
         let limit = chat.limit;
+        // The files that a host names are not those of this machine.
+        let directory = chat
+            .composer
+            .directory()
+            .filter(|_| remote.is_none())
+            .map(std::path::Path::to_path_buf);
         let reading = cx.background_spawn(async move {
             let file = if let Some((reach, ssh, mirror)) = &remote {
                 fetch(reach, ssh, mirror, &status_file)?
@@ -294,10 +304,13 @@ impl Workbench {
             } else {
                 rows::drawn(&shown.messages)
             };
-            Some(((shown, pictures), (file, modified), asks))
+            let linked = directory.map_or_else(Vec::new, |directory| {
+                paths::linked_messages(&shown.messages, &paths::Base::here(&directory))
+            });
+            Some(((shown, pictures, linked), (file, modified), asks))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some(((shown, pictures), read, asks)) = reading.await else {
+            let Some(((shown, pictures, linked), read, asks)) = reading.await else {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
@@ -305,6 +318,7 @@ impl Workbench {
                     // What was read before earlier messages were asked for does not answer that.
                     if chat.limit == limit {
                         chat.show(shown, pictures);
+                        chat.linked = linked;
                         chat.read = Some(read);
                     }
                     chat.codex_asks = asks.unwrap_or_default();
@@ -348,7 +362,14 @@ impl Workbench {
                     let quoted = message.from_user.then(|| quoted_reply(&message.text));
                     let quoted = quoted.flatten();
                     let parts = rows::Said {
-                        words: quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest),
+                        words: chat
+                            .linked
+                            .get(index)
+                            .and_then(Option::as_deref)
+                            .unwrap_or_else(|| {
+                                quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest)
+                            }),
+                        opens: Self::link_opener(cx),
                         quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
                     };

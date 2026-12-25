@@ -3165,3 +3165,11 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   (`plugin:name`), within Orca's bounds. They are read from the files when offered.
 - Not for an agent on an SSH host, whose files are not here, and not for Codex.
 
+## Links in the chat (ported from Orca)
+
+- A path in a message that names a file that is there, from the directory of the agent, is a link that opens the file in
+  the editor at the line and column written after it. Plain words and whole spans of inline code; not blocks of code,
+  and not for an agent on an SSH host.
+- An address of the web opens as one in a terminal does, and a link shows where it leads.
+- Not built: the card of a GitHub pull request or issue and the preview of a web page under the pointer.
+

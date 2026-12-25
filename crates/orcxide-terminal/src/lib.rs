@@ -23,7 +23,7 @@ mod wipe;
 pub use graphics::{Picture, Placed};
 pub use keys::{Modifiers, encode_key};
 pub use kitty_keys::{Keyboard, Stroke, encode_stroke};
-pub use links::{ScreenLink, Target};
+pub use links::{ScreenLink, Target, mentions};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
 pub use palette::{COLORS, Palette, Rgb, Scheme};
 pub use restore::Restoring;

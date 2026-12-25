@@ -834,3 +834,25 @@ fn the_commands_of_the_project_are_offered(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("tab");
     assert_eq!(super::chat_typed(&view, cx).trim_end(), "/git:ship");
 }
+
+#[gpui_kit::test]
+fn a_file_that_is_named_is_a_link_to_it(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","message":{"content":[{"type":"text","text":"see notes.txt:1"}]}}"#,
+        "\n",
+    );
+    let (place, view, cx) = chat("chat-links", said, "exec cat", cx);
+    std::fs::write(place.root.join("notes.txt"), "x").expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.chat_from(place.root.clone(), window, cx);
+        });
+    });
+    drawn(cx);
+    let linked = cx.read_entity(&view, |workbench, _| workbench.chat_linked(0));
+    let file = place.root.join("notes.txt");
+    assert_eq!(
+        linked,
+        Some(format!("see [notes.txt:1](file://{}#L1)", file.display()))
+    );
+}

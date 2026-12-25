@@ -29,6 +29,7 @@ use orcxide_core::{Message, Picture, Shown};
 use super::Chat;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
+use gpui_kit::component::tooltip::Tooltip;
 
 /// How many messages are shown at first, and how many more each load adds.
 pub(super) const FIRST: usize = 300;
@@ -132,10 +133,14 @@ fn picture(source: &Drawn, cx: &App) -> AnyElement {
     }
 }
 
+/// What a press on a link does.
+pub(super) type LinkOpener = Box<dyn Fn(&str, &ClickEvent, &mut Window, &mut App) + Send + Sync>;
+
 /// What stands in the row of a message beside what the message itself has.
 pub(super) struct Said<'a> {
     /// The words without the quote of a reply.
     pub(super) words: &'a str,
+    pub(super) opens: LinkOpener,
     pub(super) quoted: Option<AnyElement>,
     pub(super) reply: Option<Div>,
 }
@@ -174,7 +179,16 @@ pub(super) fn said_row(
         })
         .children(said.quoted)
         .when(!said.words.is_empty(), |row| {
-            row.child(words(index, said.words))
+            let opens = said.opens;
+            row.child(
+                words(index, said.words)
+                    .on_link_click(move |address, click, window, cx| {
+                        opens(address, click, window, cx);
+                    })
+                    .link_tooltip(|address, window, cx| {
+                        Tooltip::new(address.clone()).build(window, cx)
+                    }),
+            )
         })
         .child(
             div()

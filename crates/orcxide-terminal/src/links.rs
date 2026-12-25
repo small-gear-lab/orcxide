@@ -290,6 +290,31 @@ fn percent_decoded(text: &str) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// Every word of `line` that may name a file, with the bytes it covers and its readings, the best first.
+#[must_use]
+pub fn mentions(line: &str) -> Vec<(Range<usize>, Vec<Target>)> {
+    let characters: Vec<char> = line.chars().collect();
+    let mut bytes: Vec<usize> = line.char_indices().map(|(at, _)| at).collect();
+    bytes.push(line.len());
+    let mut found: Vec<(Range<usize>, Vec<Target>)> = Vec::new();
+    let mut at = 0;
+    while at < characters.len() {
+        let mut read = readings(&characters, at).into_iter();
+        let Some((range, target)) = read.next() else {
+            at += 1;
+            continue;
+        };
+        at = range.end.max(at + 1);
+        if matches!(target, Target::Address(_)) {
+            continue;
+        }
+        let mut targets = vec![target];
+        targets.extend(read.filter(|(other, _)| *other == range).map(|(_, t)| t));
+        found.push((bytes[range.start]..bytes[range.end], targets));
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

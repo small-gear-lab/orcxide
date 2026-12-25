@@ -31,6 +31,26 @@ impl Workbench {
         Some(below(&self.chat.as_ref()?.scroll))
     }
 
+    /// Read the chat again as that of an agent in `directory`.
+    #[cfg(test)]
+    pub(in crate::workbench) fn chat_from(
+        &mut self,
+        directory: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(chat) = &mut self.chat {
+            chat.composer = crate::workbench::composer::Composer::new(Some(directory), window, cx);
+            chat.read = None;
+        }
+        self.read_chat(window, cx);
+    }
+
+    #[cfg(test)]
+    pub(in crate::workbench) fn chat_linked(&self, index: usize) -> Option<String> {
+        self.chat.as_ref()?.linked.get(index)?.clone()
+    }
+
     /// The words of the message in the row at the top of the view.
     #[cfg(test)]
     pub(in crate::workbench) fn chat_top_message(&self) -> Option<String> {
@@ -79,6 +99,30 @@ impl Workbench {
                 cx.notify();
             });
         }
+    }
+
+    /// A file that a message links to is opened in the editor, and an address as one of a terminal is.
+    pub(super) fn link_opener(cx: &Context<Self>) -> super::rows::LinkOpener {
+        let workbench = cx.weak_entity();
+        Box::new(move |address, click, window, cx| {
+            let shift = click.modifiers().shift;
+            let address = address.to_owned();
+            let _ = workbench.update(cx, |this, cx| {
+                let directory = this
+                    .chat
+                    .as_ref()
+                    .and_then(|chat| chat.composer.directory());
+                match super::paths::followed(&address, directory) {
+                    Some(file) => {
+                        this.view_file_at(&file.path, file.line, file.column, window, cx);
+                    }
+                    None if address.contains("://") => {
+                        this.open_terminal_link(address, shift, window, cx);
+                    }
+                    None => {}
+                }
+            });
+        })
     }
 
     /// The conversation, with the way back to its end over it.
