@@ -1278,6 +1278,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.editor.insert_final_newline),
     },
     Setting {
+        key: "editor.highlight_ambiguous_characters",
+        section: Section::Editor,
+        title: "Highlight ambiguous characters",
+        said: "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.",
+        control: Control::Switch(|c| c.editor.highlight_ambiguous_characters),
+    },
+    Setting {
         key: "editor.ligatures",
         section: Section::Editor,
         title: "Ligatures",

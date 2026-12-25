@@ -2,6 +2,7 @@
 //! are open is in `file_tabs`.
 
 mod aids;
+mod ambiguous;
 mod commands;
 mod conflicts;
 mod drafts;
@@ -494,6 +495,7 @@ impl Workbench {
                 .default_value(text.to_owned())
         });
         conflicts::follow(&editor, cx);
+        ambiguous::follow(path, &editor, cx);
         if Preview::of(path) == Some(Preview::Markdown) {
             let here = self.workspace().path.clone();
             let beside = path.parent().map(Path::to_path_buf);
@@ -866,6 +868,15 @@ impl Workbench {
         file.said = Some(tr("Saved").into());
         cx.notify();
         true
+    }
+
+    /// Tell the editors of the tabs that a setting of theirs changed.
+    pub(super) fn redraw_editors(&self, cx: &mut Context<Self>) {
+        for file in &self.files {
+            if let Content::Text { editor, .. } = &file.content {
+                editor.update(cx, |_, cx| cx.notify());
+            }
+        }
     }
 
     /// The name the header of a file has.

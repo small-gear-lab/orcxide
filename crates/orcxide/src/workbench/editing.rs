@@ -124,6 +124,8 @@ impl Workbench {
         let whitespace = self.editing.config.diff_whitespace != config.diff_whitespace
             || self.editing.config.reading() != config.reading();
         self.editing.config = config;
+        // What is boxed in the editors follows the setting.
+        self.redraw_editors(cx);
         self.set_diff_context(cx);
         if whitespace && self.diff.is_read() {
             self.read_changes(window, cx);

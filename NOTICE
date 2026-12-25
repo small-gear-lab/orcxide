@@ -15,6 +15,11 @@ start, of plugin marketplaces, of voice dictation and of artifacts that Orca has
 The sounds in crates/orcxide/assets/sounds are those of Orca's resources/notification-sounds, at commit
 f1b33602821c: a sound file has no comment to say so.
 
+Which characters the editor boxes as ambiguous, and the lists of them
+(crates/orcxide/src/workbench/file_view/ambiguous.rs and ambiguous/confusables.rs), are ported from monaco-editor 0.55.1
+(https://github.com/microsoft/monaco-editor), Copyright (c) 2016 - present Microsoft Corporation, under the MIT
+License: see licenses/monaco-editor-MIT.txt.
+
 The typeface in crates/orcxide/assets/fonts is Geist, Copyright 2026 The Geist Project Authors, under the SIL Open
 Font License 1.1: see licenses/geist-OFL.txt.
 

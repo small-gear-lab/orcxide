@@ -106,6 +106,8 @@ pub struct EditorConfig {
     pub end_of_line: EndOfLine,
     /// A save ends a text that has no line end at its end with one.
     pub insert_final_newline: bool,
+    /// Box the letters that look like common ASCII ones.
+    pub highlight_ambiguous_characters: bool,
 }
 
 impl Default for EditorConfig {
@@ -128,6 +130,7 @@ impl Default for EditorConfig {
             guess_file_encoding: true,
             end_of_line: EndOfLine::default(),
             insert_final_newline: false,
+            highlight_ambiguous_characters: true,
         }
     }
 }

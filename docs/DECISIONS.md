@@ -2954,3 +2954,7 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
 - Not taken over from Orca: the code pages of DOS (CP437, CP850, CP852, CP857, CP865, CP1125), KOI8-RU and KOI8-T,
   which `encoding_rs` lacks. A file over SSH is shown and edited
   only as UTF-8, so that a save there cannot change its encoding; its diffs are decoded.
+- Letters that look like ASCII ones are framed in the editor (`editor.highlight_ambiguous_characters`, on), by the
+  rules and the lists of monaco-editor, with the language of the window and the locale of the system as the languages
+  the person reads. Markdown is not. Unlike Monaco: comments are framed too, there is no hover that names the letter,
+  no invisible characters, and the two-column diff is not framed (the file that is edited beside a diff is).

@@ -132,6 +132,11 @@ pub fn set_language(language: Language) {
     CHOSEN.with(|chosen| chosen.store(at, Ordering::Relaxed));
 }
 
+/// The code of the chosen language, as `ja`.
+pub fn language_code() -> &'static str {
+    chosen().code()
+}
+
 /// `text` in the chosen language.
 pub fn tr(text: &'static str) -> &'static str {
     let found = chosen().table().and_then(|table| table.get(text));
