@@ -8759,6 +8759,18 @@ fn a_port_of_an_ssh_host_is_forwarded_and_the_forward_removed_once_agreed(cx: &m
     let forwarded = format!("-L 127.0.0.1:{port}:localhost:{port} -- box");
     assert!(started.contains(&forwarded), "{started}");
 
+    // Changed, the tunnel is opened anew with what the form says now: here another port of the host.
+    let other = port.wrapping_add(1).max(1);
+    press("forward-edit-0", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input(&other.to_string());
+    press("forward-submit", cx);
+    let changed = format!("-L 127.0.0.1:{port}:localhost:{other} -- box");
+    until(cx, "changed", |_| {
+        std::fs::read_to_string(&tunnel).is_ok_and(|said| said.contains(&changed))
+    });
+    assert_eq!(cx.debug_bounds("forward-remove-1"), None);
+
     press("forward-remove-0", cx);
     let said = asked(&view, cx).expect("asked");
     assert!(
