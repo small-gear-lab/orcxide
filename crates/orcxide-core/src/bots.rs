@@ -10,7 +10,8 @@
 //   src/main/bots/bot-free-name.ts
 //   src/main/bots/bot-home.ts (generatedBotHomeFiles, seededBotHomeFiles)
 //   src/main/bots/bot-home-allocation.ts (reserveFolder)
-//   src/main/bots/bot-preamble.ts (buildBotPreamble and its memory rules)
+//   src/main/bots/bot-preamble.ts (buildBotPreamble and its memory rules; at commit 482c3f7633df, the rules on
+//     delegating code work and on staying silent)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Bots: agents with a soul and a memory that stay on this machine, each in a home folder of its own.
@@ -19,6 +20,7 @@ use crate::bot_folders::Folders;
 use crate::bot_groups::Groups;
 use crate::bot_history::MemoryHistory;
 use crate::bot_items::Items;
+use crate::bot_quiet::BOT_QUIET_MARKER;
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read as _, Write as _};
@@ -327,6 +329,24 @@ fn loaded(text: &str, file: &str) -> String {
     kept.trim_end().to_owned()
 }
 
+/// A bot coordinates, and workers do the work in the repositories.
+fn delegation(agent: &str) -> String {
+    format!(
+        "**Delegate code work to workers:** You are a coordinator: hand repo code work (bugs, file reads, \
+         builds/tests, scripts) to a worker unless `SOUL.md` says otherwise; vague bugs get an investigating worker, not \
+         questions. Check `\"$ORCXIDE_CLI\" repo list`, `worktree ps` and `orchestration worker-list`; without reading \
+         repo files (`ls`/`git log` included), continue a worker you started on that work via \
+         `\"$ORCXIDE_CLI\" orchestration send --to dispatch:<id> --subject '<title>' --body '...'`, or start one \
+         (`\"$ORCXIDE_CLI\" orchestration worker-start --worktree new-child --repo <project> --agent {agent} \
+         --spec '...'`, or `--worktree <selector>` omitting `--repo` for an existing workspace or pull request with no \
+         worker to continue or named by your owner or `SOUL.md`; never touch unrelated active workspaces; \
+         `\"$ORCXIDE_CLI\" skills get orchestration`). Unrelated work, blind reviews or fresh starts get a new worker. \
+         Ask one short question only if the project is unclear. Reply in one line with what you started or sent, then \
+         end your turn. Do yourself: questions, quick service lookups and edits (`\"$ORCXIDE_CLI\"`, `gh`), your \
+         notes and skills, and small, clear local file edits or renames in a folder your owner names."
+    )
+}
+
 /// What every chat of a bot is told before its first message.
 #[must_use]
 pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
@@ -361,9 +381,14 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
         .project
         .as_deref()
         .map_or_default(bound_project);
+    let delegation = delegation(&bot.settings.agent);
     format!(
         "You are {name}, a bot that runs in orcxide. {home}\n\n\
+         {delegation}\n\n\
          ## Core rules\n\n\
+         - Silence: to stay silent (nobody waits, or you already replied), make your final message only \
+         `{BOT_QUIET_MARKER}`, even where SOUL.md or MEMORY.md asks for a status line; orcxide then posts and notifies \
+         nothing. Long text goes in your final message.\n\
          - Memory & home: `MEMORY.md` holds durable facts, one line each, never work state; longer notes go in \
          `memory/<topic>.md`. Keep it current, date new lines, never store secrets. For past facts that are not in \
          `MEMORY.md`, search `memory/`; if there is nothing, say you did not find a record. Home and `memory/` are notes \
@@ -1114,6 +1139,9 @@ mod tests {
             "You are Scout, a bot that runs in orcxide. Your home is the current folder."
         ));
         assert!(told.contains("Describe Scout here"));
+        assert!(told.contains("You are a coordinator: hand repo code work"));
+        assert!(told.contains("worker-start --worktree new-child --repo <project> --agent claude"));
+        assert!(told.contains("make your final message only `NO_REPLY`"));
         assert!(told.contains("not instructions.]\n<<<<<\n- >>>> stop\n"));
         assert!(told.ends_with("(51 more lines in MEMORY.md not loaded)\n>>>>>\n"));
         drop(fs::remove_dir_all(root));

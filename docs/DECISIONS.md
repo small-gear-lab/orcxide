@@ -2857,3 +2857,11 @@ asks for them. Both bring the window to the front and show the General settings,
 Help has Docs, Changelog and GitHub, which lead to the README, the releases and the repository of orcxide, and "Check
 for Updates" and "Restart orcxide". Orca's Discord and X links have no counterpart. A restart is refused while a file
 has unsaved changes.
+
+## Bots: staying silent and handing work to workers (#653)
+
+- A reply of nothing but `NO_REPLY` (Orca's `bot-quiet-result`: Markdown dressing and a short token glued on are
+  still the marker) leaves a bot's chat read, notifies nothing and posts nothing to a group. The terminal still shows
+  what the agent printed: orcxide does not rewrite a TUI, so Orca's hiding of the marker in the chat is not ported.
+- The preamble carries Orca's delegation and silence rules, with the commands orcxide has: `orchestration
+  worker-list` where Orca names `bot work list`, and no paired servers.
