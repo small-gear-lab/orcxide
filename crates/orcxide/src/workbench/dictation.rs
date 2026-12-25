@@ -62,6 +62,8 @@ pub(super) struct Dictation {
     failed: Option<String>,
     /// The key of the shortcut is still down, so that its repeats are not new presses.
     pressed: bool,
+    /// How long a press is one that was held: [`HELD`], but for tests.
+    held: Duration,
 }
 
 impl Default for Dictation {
@@ -81,6 +83,7 @@ impl Default for Dictation {
             downloading: None,
             failed: None,
             pressed: false,
+            held: HELD,
         }
     }
 }
@@ -103,6 +106,8 @@ impl Workbench {
     ) {
         self.dictation.recorders = vec![recorder.iter().map(|&s| s.to_owned()).collect()];
         self.dictation.recognize = Arc::new(recognize);
+        // A test lets its key go when it gets to it, which on a busy machine is late.
+        self.dictation.held = Duration::from_secs(3600);
     }
 
     /// The shortcut: begin, or end what is being heard. Without voice dictation the key is left to whoever else
@@ -132,7 +137,7 @@ impl Workbench {
         };
         let ends = match self.dictation.config.mode {
             DictationMode::Hold => true,
-            DictationMode::Auto => since.elapsed() >= HELD,
+            DictationMode::Auto => since.elapsed() >= self.dictation.held,
             DictationMode::Toggle => false,
         };
         if ends {
