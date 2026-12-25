@@ -2231,5 +2231,17 @@
   "End the terminals with no tab?": "Terminals ohne Tab beenden?",
   "Terminals with no tab that will be ended: {}": "Terminals ohne Tab, die beendet werden: {}",
   "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "Beendet die genannten Terminals zwangsweise. Nicht gespeicherte Arbeit darin geht verloren. Das lässt sich nicht rückgängig machen.",
-  "CPU": "CPU"
+  "CPU": "CPU",
+  "All statuses": "Alle Status",
+  "Unreads": "Ungelesene",
+  "Mark all read": "Alle als gelesen markieren",
+  "Filter activity…": "Aktivitäten filtern…",
+  "Mark as read": "Als gelesen markieren",
+  "Mark as unread": "Als ungelesen markieren",
+  "No activity yet.": "Noch keine Aktivität.",
+  "Select an agent to view its activity": "Agenten auswählen, um dessen Aktivität anzuzeigen",
+  "No activity matches these filters": "Keine Aktivität passt zu diesen Filtern",
+  "Last reply": "Letzte Antwort",
+  "Asks to use {}": "Möchte {} verwenden",
+  "First request": "Erste Anfrage"
 }

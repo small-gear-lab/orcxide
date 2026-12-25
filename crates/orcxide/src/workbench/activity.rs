@@ -1,25 +1,114 @@
-//! What every agent is doing, in one list.
+// The inbox, its filters and their wording follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/activity/inbox/ActivityInboxToolbar.tsx
+//   src/renderer/src/components/activity/inbox/ActivityInboxMarkAllRead.tsx
+//   src/renderer/src/components/activity/inbox/activity-inbox-filters.ts
+//   src/renderer/src/components/activity/inbox/activity-inbox-entry-state.ts
+//   src/renderer/src/components/activity/terminal-portal/activity-thread-detail-pane.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
+//! What every agent is doing, in one list, and what the chosen one said.
+
+use super::dialog::button;
 use super::page::nothing;
 use crate::i18n::{tr, trf};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Limit, codex_limits};
 
 use super::{Overlay, Workbench};
+use crate::layout::Id;
+use crate::said::{Said, first_request};
 use crate::status::Status;
+
+/// Which statuses are listed.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Filter {
+    #[default]
+    All,
+    NeedsYou,
+    Done,
+    Failed,
+}
+
+impl Filter {
+    const fn said(self) -> &'static str {
+        match self {
+            Self::All => "All statuses",
+            Self::NeedsYou => "Needs you",
+            Self::Done => "Done",
+            Self::Failed => "Failed",
+        }
+    }
+
+    fn takes(self, status: Status) -> bool {
+        match self {
+            Self::All => true,
+            Self::NeedsYou => status == Status::Waiting,
+            Self::Done => status == Status::Done,
+            Self::Failed => status == Status::Failed,
+        }
+    }
+}
+
+/// What is chosen in the inbox, and what the agents told of their limits.
+#[derive(Default)]
+pub(super) struct Inbox {
+    /// By agent and account.
+    pub(super) limits: BTreeMap<String, Vec<Limit>>,
+    /// The tab of the agent whose detail is shown.
+    chosen: Option<Id>,
+    unreads_only: bool,
+    /// Those read while only the unread were listed, which stay until the filter is chosen anew.
+    kept: HashSet<Id>,
+    filter: Filter,
+    pub(super) search: Option<(Entity<InputState>, Subscription)>,
+}
 
 /// An agent in a tab.
 struct Entry {
+    id: Id,
+    status_file: Option<PathBuf>,
     workspace: usize,
     tab: usize,
     name: String,
     place: Option<PathBuf>,
     status: Status,
     unread: bool,
+}
+
+impl Entry {
+    fn place(&self) -> String {
+        self.place
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map_or_default(|name| name.to_string_lossy().into_owned())
+    }
+
+    /// What the agent was asked first and said last.
+    fn words(&self) -> (Option<String>, Option<Said>) {
+        let file = self.status_file.as_deref();
+        (file.and_then(first_request), file.and_then(Said::read))
+    }
+
+    /// Whether the name, the place or what was said has `query`, which is in small letters.
+    fn matches(&self, query: &str) -> bool {
+        let has = |text: &str| text.to_lowercase().contains(query);
+        if query.is_empty() || has(&self.name) || has(&self.place()) {
+            return true;
+        }
+        let (request, said) = self.words();
+        request.is_some_and(|text| has(&text))
+            || said.is_some_and(|said| match said {
+                Said::Reply(text) | Said::Question(text) => has(&text),
+                Said::Tool { name, input } => has(&name) || has(&input),
+            })
+    }
 }
 
 const fn said(status: Status) -> &'static str {
@@ -87,6 +176,8 @@ impl Workbench {
                     .enumerate()
                     .filter_map(move |(index, tab)| {
                         Some(Entry {
+                            id: tab.id,
+                            status_file: tab.status_file.clone(),
                             workspace: at,
                             tab: index,
                             name: self.tab_title(tab, index, cx),
@@ -137,44 +228,288 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
             let _ = this.update(cx, |this, cx| {
-                this.limits.extend(found);
+                this.inbox.limits.extend(found);
                 cx.notify();
             });
         })
         .detach();
     }
 
+    /// Open or close the inbox; its search field is made when it is first opened.
+    pub(super) fn toggle_activity(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_overlay(Overlay::Activity);
+        self.inbox.kept.clear();
+        if self.inbox.search.is_none() {
+            let input =
+                cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter activity…")));
+            let changes = cx.subscribe_in(&input, window, |_, _, event, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            });
+            self.inbox.search = Some((input, changes));
+        }
+        self.read_codex_limits(window, cx);
+        self.cleanup = None;
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    /// The entries that the filters leave.
+    fn listed_entries(&self, cx: &App) -> Vec<Entry> {
+        let query = self
+            .inbox
+            .search
+            .as_ref()
+            .map_or_default(|(input, _)| input.read(cx).value().trim().to_lowercase());
+        self.entries(cx)
+            .into_iter()
+            .filter(|entry| {
+                let wanted = entry.unread || self.inbox.kept.contains(&entry.id);
+                (!self.inbox.unreads_only || wanted)
+                    && self.inbox.filter.takes(entry.status)
+                    && entry.matches(&query)
+            })
+            .collect()
+    }
+
+    /// Mark a tab read or not.
+    fn mark(&mut self, id: Id, unread: bool, cx: &mut Context<Self>) {
+        for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
+            if tab.id == id {
+                tab.unread = unread;
+            }
+        }
+        cx.notify();
+    }
+
+    fn mark_all_read(&mut self, cx: &mut Context<Self>) {
+        for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
+            if tab.unread {
+                tab.unread = false;
+                self.inbox.kept.insert(tab.id);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Show the detail of an agent, which reads it.
+    fn choose_entry(&mut self, id: Id, cx: &mut Context<Self>) {
+        self.inbox.chosen = Some(id);
+        self.inbox.kept.insert(id);
+        self.mark(id, false, cx);
+    }
+
+    fn activity_toolbar(&self, cx: &Context<Self>) -> Div {
+        let unread = self
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .any(|tab| tab.unread);
+        let chip = |id: &'static str, label: &'static str, on: bool| {
+            button(id, tr(label), on, cx).debug_selector(move || id.to_owned())
+        };
+        let filters = [
+            ("filter-all", Filter::All),
+            ("filter-needs-you", Filter::NeedsYou),
+            ("filter-done", Filter::Done),
+            ("filter-failed", Filter::Failed),
+        ]
+        .map(|(id, filter)| {
+            chip(id, filter.said(), self.inbox.filter == filter).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.inbox.filter = filter;
+                    cx.notify();
+                },
+            ))
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(div().font_weight(FontWeight::BOLD).child(tr("Agents")))
+            .child(
+                chip("unreads", "Unreads", self.inbox.unreads_only).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.inbox.unreads_only = !this.inbox.unreads_only;
+                        this.inbox.kept.clear();
+                        cx.notify();
+                    },
+                )),
+            )
+            .children(filters)
+            .children(
+                self.inbox
+                    .search
+                    .as_ref()
+                    .map(|(input, _)| div().w_48().child(Input::new(input))),
+            )
+            .child(
+                chip("mark-all-read", "Mark all read", false)
+                    .when(!unread, |chip| chip.opacity(0.4))
+                    .on_click(cx.listener(|this, _, _, cx| this.mark_all_read(cx))),
+            )
+    }
+
+    fn activity_row(&self, number: usize, entry: Entry, cx: &Context<Self>) -> AnyElement {
+        let place = entry.place();
+        let id = entry.id;
+        div()
+            .id(("agent", number))
+            .debug_selector(move || format!("activity-row-{number}"))
+            .flex()
+            .gap_3()
+            .items_center()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .cursor_pointer()
+            .when(self.inbox.chosen == Some(id), |row| {
+                row.bg(cx.theme().sidebar_accent)
+            })
+            .when(entry.unread, |row| row.font_weight(FontWeight::BOLD))
+            .child(crate::look::status_icon(entry.status, cx))
+            .child(tr(said(entry.status)))
+            .child(div().truncate().child(entry.name))
+            .child(div().opacity(0.7).child(place))
+            .children(
+                entry
+                    .unread
+                    .then(|| div().size_2().rounded_full().bg(cx.theme().primary)),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.choose_entry(id, cx)))
+            .into_any_element()
+    }
+
+    /// What the chosen agent was asked and said, and what can be done with it.
+    fn activity_detail(&self, cx: &Context<Self>) -> Div {
+        let entries = self.entries(cx);
+        let found = entries
+            .iter()
+            .enumerate()
+            .find(|(_, entry)| Some(entry.id) == self.inbox.chosen);
+        let Some((number, entry)) = found else {
+            let none = if entries.is_empty() {
+                "No activity yet."
+            } else {
+                "Select an agent to view its activity"
+            };
+            return nothing(tr(none), cx);
+        };
+        let (request, last) = entry.words();
+        let part = |heading: String, text: String| {
+            div()
+                .flex()
+                .flex_col()
+                .child(div().text_color(cx.theme().muted_foreground).child(heading))
+                .child(text)
+        };
+        let last = last.map(|said| match said {
+            Said::Reply(text) => part(tr("Last reply").to_owned(), text),
+            Said::Question(text) => part(tr("Question").to_owned(), text),
+            Said::Tool { name, input } => part(trf("Asks to use {}", &[&name]), input),
+        });
+        let (id, unread) = (entry.id, entry.unread);
+        let toggle = if unread {
+            "Mark as read"
+        } else {
+            "Mark as unread"
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(crate::look::status_icon(entry.status, cx))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .child(entry.name.clone()),
+                    ),
+            )
+            .child(
+                div().opacity(0.7).child(
+                    [entry.place(), tr(said(entry.status)).to_owned()]
+                        .into_iter()
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" \u{b7} "),
+                ),
+            )
+            .children(request.map(|text| part(tr("First request").to_owned(), text)))
+            .children(last)
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        button("activity-open", tr("Open"), true, cx)
+                            .debug_selector(|| "activity-open".to_owned())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open_activity(number, window, cx);
+                            })),
+                    )
+                    .child(
+                        button("activity-mark", tr(toggle), false, cx)
+                            .debug_selector(|| "activity-mark".to_owned())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.mark(id, !unread, cx);
+                            })),
+                    ),
+            )
+    }
+
     pub(super) fn activity(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         debug_assert_eq!(self.overlay, Some(Overlay::Activity));
         let rows: Vec<AnyElement> = self
-            .entries(cx)
+            .listed_entries(cx)
             .into_iter()
             .enumerate()
-            .map(|(number, entry)| {
-                let place = entry
-                    .place
-                    .as_ref()
-                    .and_then(|p| p.file_name())
-                    .map_or_default(|name| name.to_string_lossy().into_owned());
-                div()
-                    .id(("agent", number))
-                    .flex()
-                    .gap_3()
-                    .items_center()
-                    .child(crate::look::status_icon(entry.status, cx))
-                    .child(tr(said(entry.status)))
-                    .child(entry.name)
-                    .child(div().opacity(0.7).child(place))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_activity(number, window, cx);
-                    }))
-                    .into_any_element()
-            })
+            .map(|(number, entry)| self.activity_row(number, entry, cx))
             .collect();
         let sleeping = self.workspaces.iter().flat_map(|w| &w.asleep);
-        let idle = rows
-            .is_empty()
-            .then(|| nothing(tr("Running and finished agents appear here"), cx));
+        let idle = rows.is_empty().then(|| {
+            let none = if self.entries(cx).is_empty() {
+                "Running and finished agents appear here"
+            } else {
+                "No activity matches these filters"
+            };
+            nothing(tr(none), cx)
+        });
+        let list = div()
+            .id("activity-list")
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .overflow_y_scroll()
+            .children(rows)
+            .children(idle)
+            .children(
+                sleeping.map(|asleep| div().opacity(0.5).child(format!("zz {}", asleep.name))),
+            )
+            .children((!self.inbox.limits.is_empty()).then(|| {
+                div()
+                    .mt_3()
+                    .font_weight(FontWeight::BOLD)
+                    .child(tr("Limits"))
+            }))
+            .children(limit_lines(&self.inbox.limits, now()).map(|line| div().child(line)));
+        let detail = div()
+            .id("activity-detail")
+            .flex_1()
+            .min_w_0()
+            .p_2()
+            .border_l_1()
+            .border_color(cx.theme().border)
+            .overflow_y_scroll()
+            .child(self.activity_detail(cx));
         div()
             .id("activity")
             .track_focus(&self.overlay_focus)
@@ -182,22 +517,18 @@ impl Workbench {
             .p_2()
             .flex()
             .flex_col()
-            .gap_1()
+            .gap_2()
             .text_sm()
-            .overflow_y_scroll()
-            .child(div().font_weight(FontWeight::BOLD).child(tr("Agents")))
-            .children(rows)
-            .children(idle)
-            .children(
-                sleeping.map(|asleep| div().opacity(0.5).child(format!("zz {}", asleep.name))),
-            )
-            .children((!self.limits.is_empty()).then(|| {
+            .child(self.activity_toolbar(cx))
+            .child(
                 div()
-                    .mt_3()
-                    .font_weight(FontWeight::BOLD)
-                    .child(tr("Limits"))
-            }))
-            .children(limit_lines(&self.limits, now()).map(|line| div().child(line)))
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .gap_2()
+                    .child(list)
+                    .child(detail),
+            )
     }
 }
 

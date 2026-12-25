@@ -476,7 +476,7 @@ impl Workbench {
                     let found = claude_limits(&told);
                     if !found.is_empty() {
                         self.rates.told(agent, &found, super::rates::now());
-                        self.limits.insert(agent.clone(), found);
+                        self.inbox.limits.insert(agent.clone(), found);
                     }
                 }
                 let seen = looking && at == active && index == workspace.current;

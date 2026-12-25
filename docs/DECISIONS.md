@@ -2002,3 +2002,11 @@ The status bar card and the Ports panel follow Orca, except:
   with one new shell.
 - Not taken from Orca: the processor time of each terminal, history graphs, the groups of its own processes,
   remote machines, and choosing several terminals.
+
+## Activity inbox (#524)
+
+- The Activity page lists on the left and shows the chosen agent on the right. Choosing reads it. What is read while
+  only the unread are listed stays listed until the filter is chosen anew, so rows do not vanish under the pointer.
+- The detail is what the hooks of the agent kept: its first request and its last reply, question or requested tool.
+  Orca shows the live terminal there; here "Open" goes to the terminal.
+- Not taken from Orca: the bots' items, choosing several rows and clearing them, and the grouping of threads.

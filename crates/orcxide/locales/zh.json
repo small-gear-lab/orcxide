@@ -2231,5 +2231,17 @@
   "End the terminals with no tab?": "结束没有标签页的终端？",
   "Terminals with no tab that will be ended: {}": "将结束的无标签页终端：{}",
   "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "强制退出所列终端。其中未保存的工作将丢失。此操作无法撤销。",
-  "CPU": "CPU"
+  "CPU": "CPU",
+  "All statuses": "全部状态",
+  "Unreads": "未读",
+  "Mark all read": "标记全部已读",
+  "Filter activity…": "筛选活动…",
+  "Mark as read": "标为已读",
+  "Mark as unread": "标为未读",
+  "No activity yet.": "暂无活动",
+  "Select an agent to view its activity": "选择一个智能体以查看其活动",
+  "No activity matches these filters": "没有符合筛选条件的活动",
+  "Last reply": "最后一次回复",
+  "Asks to use {}": "请求使用 {}",
+  "First request": "第一个请求"
 }

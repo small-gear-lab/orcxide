@@ -2231,5 +2231,17 @@
   "End the terminals with no tab?": "탭이 없는 터미널을 종료할까요?",
   "Terminals with no tab that will be ended: {}": "종료될 탭 없는 터미널: {}",
   "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "지정한 터미널을 강제 종료합니다. 저장하지 않은 작업은 사라집니다. 되돌릴 수 없습니다.",
-  "CPU": "CPU"
+  "CPU": "CPU",
+  "All statuses": "모든 상태",
+  "Unreads": "읽지 않음",
+  "Mark all read": "모두 읽음으로 표시",
+  "Filter activity…": "활동 필터링…",
+  "Mark as read": "읽음으로 표시",
+  "Mark as unread": "읽지 않음으로 표시",
+  "No activity yet.": "아직 활동이 없습니다.",
+  "Select an agent to view its activity": "활동을 보려면 에이전트를 선택하세요.",
+  "No activity matches these filters": "필터에 맞는 활동이 없습니다",
+  "Last reply": "마지막 응답",
+  "Asks to use {}": "{} 사용을 요청합니다",
+  "First request": "첫 요청"
 }

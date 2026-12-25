@@ -30,7 +30,7 @@ use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView, WebLinks};
-use orcxide_core::{Limit, Roots, SkillRoots};
+use orcxide_core::{Roots, SkillRoots};
 use orcxide_protocol::runtime_directory;
 
 mod accounts;
@@ -352,8 +352,7 @@ pub struct Workbench {
     hook_program: String,
     /// Where past sessions are read; absent without a home directory.
     session_roots: Option<Roots>,
-    /// What the agents told of their limits, by agent and account.
-    limits: BTreeMap<String, Vec<Limit>>,
+    inbox: activity::Inbox,
     external_editor: Vec<String>,
     formatters: BTreeMap<String, Vec<String>>,
     drafts: DraftsConfig,
@@ -501,7 +500,7 @@ impl Workbench {
             hook_program,
             session_roots,
             hibernate_after: None,
-            limits: BTreeMap::new(),
+            inbox: activity::Inbox::default(),
             external_editor: Vec::new(),
             formatters: BTreeMap::new(),
             drafts: DraftsConfig::default(),
@@ -1525,11 +1524,7 @@ impl Render for Workbench {
                 this.open_palette(palette::Kind::Sessions, window, cx);
             }))
             .on_action(cx.listener(|this, _: &ShowActivity, window, cx| {
-                this.toggle_overlay(Overlay::Activity);
-                this.read_codex_limits(window, cx);
-                this.cleanup = None;
-                this.focus_active(window, cx);
-                cx.notify();
+                this.toggle_activity(window, cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleChat, window, cx| this.toggle_chat(window, cx)))
             .on_action(cx.listener(|this, _: &ShowDiff, window, cx| {

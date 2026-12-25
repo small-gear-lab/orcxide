@@ -8293,3 +8293,91 @@ fn the_resource_manager_goes_to_a_terminal_and_to_the_clean_up(cx: &mut TestAppC
     press("resources-clean-up", cx);
     cx.read_entity(&view, |this, _| assert!(this.cleanup.is_some()));
 }
+
+#[gpui_kit::test]
+fn the_inbox_is_filtered_read_and_shows_what_an_agent_said(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let tabs = &mut this.workspaces[this.active].tabs;
+            tabs[0].status = Some(crate::status::Status::Done);
+            tabs[0].unread = true;
+            tabs[1].status = Some(crate::status::Status::Failed);
+            tabs[1].unread = true;
+        });
+    });
+    let unread = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let tabs = &this.workspaces[this.active].tabs;
+            tabs.iter().map(|tab| tab.unread).collect::<Vec<_>>()
+        })
+    };
+    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("activity-row-1").is_some());
+    press("filter-done", cx);
+    assert!(cx.debug_bounds("activity-row-0").is_some());
+    assert!(cx.debug_bounds("activity-row-1").is_none());
+    press("filter-all", cx);
+    press("filter-needs-you", cx);
+    assert!(cx.debug_bounds("activity-row-0").is_none());
+    press("filter-all", cx);
+
+    // Choosing one shows its detail and reads it; it stays among the unread ones.
+    press("unreads", cx);
+    press("activity-row-0", cx);
+    assert_eq!(unread(cx).iter().filter(|unread| **unread).count(), 1);
+    assert!(cx.debug_bounds("activity-row-1").is_some());
+    press("activity-mark", cx);
+    assert_eq!(unread(cx), [true, true]);
+    press("mark-all-read", cx);
+    assert_eq!(unread(cx), [false, false]);
+    press("unreads", cx);
+    press("unreads", cx);
+    assert!(cx.debug_bounds("activity-row-0").is_none());
+
+    press("unreads", cx);
+    press("activity-row-0", cx);
+    press("activity-open", cx);
+    cx.read_entity(&view, |this, _| assert!(this.overlay.is_none()));
+}
+
+#[gpui_kit::test]
+fn the_inbox_is_searched_by_what_an_agent_was_asked_and_said(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let directory = std::env::temp_dir().join(format!("orcxide-inbox-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("directory");
+    let file = directory.join("agent");
+    crate::said::keep(&file, "working", r#"{"prompt":"mend the Roof"}"#).expect("kept");
+    crate::said::keep(
+        &file,
+        "done",
+        r#"{"last_assistant_message":"Tiles replaced"}"#,
+    )
+    .expect("kept");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let tab = &mut this.workspaces[this.active].tabs[0];
+            tab.status = Some(crate::status::Status::Done);
+            tab.status_file = Some(file.clone());
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-j");
+    for (query, found) in [("roof", true), ("tiles", true), ("chimney", false)] {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let (input, _) = this.inbox.search.as_ref().expect("a search field");
+                input.update(cx, |input, cx| input.set_value(query, window, cx));
+                cx.notify();
+            });
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            cx.debug_bounds("activity-row-0").is_some(),
+            found,
+            "{query}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(directory);
+}

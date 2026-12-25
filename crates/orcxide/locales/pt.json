@@ -2231,5 +2231,17 @@
   "End the terminals with no tab?": "Encerrar os terminais sem aba?",
   "Terminals with no tab that will be ended: {}": "Terminais sem aba que serão encerrados: {}",
   "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "Força o encerramento dos terminais indicados. O trabalho não salvo neles é perdido. Não é possível desfazer.",
-  "CPU": "CPU"
+  "CPU": "CPU",
+  "All statuses": "Todos os status",
+  "Unreads": "Não lidos",
+  "Mark all read": "Marcar tudo como lido",
+  "Filter activity…": "Filtrar atividade…",
+  "Mark as read": "Marcar como lido",
+  "Mark as unread": "Marcar como não lido",
+  "No activity yet.": "Ainda sem atividade.",
+  "Select an agent to view its activity": "Selecione um agente para ver sua atividade",
+  "No activity matches these filters": "Nenhuma atividade corresponde a esses filtros",
+  "Last reply": "Última resposta",
+  "Asks to use {}": "Pede para usar {}",
+  "First request": "Primeiro pedido"
 }

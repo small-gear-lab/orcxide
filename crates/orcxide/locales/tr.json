@@ -2231,5 +2231,17 @@
   "End the terminals with no tab?": "Sekmesi olmayan terminaller sonlandırılsın mı?",
   "Terminals with no tab that will be ended: {}": "Sonlandırılacak sekmesiz terminaller: {}",
   "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "Belirtilen terminalleri zorla kapatır. Kaydedilmemiş çalışmalar kaybolur. Bu işlem geri alınamaz.",
-  "CPU": "CPU"
+  "CPU": "CPU",
+  "All statuses": "Tüm durumlar",
+  "Unreads": "Okunmamışlar",
+  "Mark all read": "Tümünü okundu işaretle",
+  "Filter activity…": "Etkinlikleri filtrele…",
+  "Mark as read": "Okundu olarak işaretle",
+  "Mark as unread": "Okunmadı olarak işaretle",
+  "No activity yet.": "Henüz etkinlik yok.",
+  "Select an agent to view its activity": "Etkinliğini görüntülemek için bir ajan seçin",
+  "No activity matches these filters": "Bu filtrelerle eşleşen etkinlik yok",
+  "Last reply": "Son yanıt",
+  "Asks to use {}": "{} kullanmak istiyor",
+  "First request": "İlk istek"
 }

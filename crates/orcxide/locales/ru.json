@@ -2231,5 +2231,17 @@
   "Kill all sessions?": "Завершить все сеансы?",
   "End the terminals with no tab?": "Завершить терминалы без вкладки?",
   "Terminals with no tab that will be ended: {}": "Будут завершены терминалы без вкладки: {}",
-  "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "Принудительно завершает указанные терминалы. Несохранённая работа в них будет потеряна. Это нельзя отменить."
+  "Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.": "Принудительно завершает указанные терминалы. Несохранённая работа в них будет потеряна. Это нельзя отменить.",
+  "All statuses": "Все статусы",
+  "Unreads": "Непрочитанные",
+  "Mark all read": "Отметить всё прочитанным",
+  "Filter activity…": "Поиск по событиям…",
+  "Mark as read": "Отметить как прочитанное",
+  "Mark as unread": "Отметить как непрочитанное",
+  "No activity yet.": "Пока нет событий.",
+  "Select an agent to view its activity": "Выберите агента для просмотра его событий",
+  "No activity matches these filters": "Нет действий по этим фильтрам",
+  "Last reply": "Последний ответ",
+  "Asks to use {}": "Просит использовать {}",
+  "First request": "Первый запрос"
 }
