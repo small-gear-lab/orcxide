@@ -2245,5 +2245,17 @@
   "First request": "最初の依頼",
   "Subagent": "サブエージェント",
   "Subagent: {}": "サブエージェント: {}",
-  "the terminal of this worker is closed": "このワーカーのターミナルは閉じられています"
+  "the terminal of this worker is closed": "このワーカーのターミナルは閉じられています",
+  "Keep: main": "保持: メイン",
+  "Keep: git not checked": "保持: Git 未確認",
+  "Keep: changed files": "保持: 変更されたファイル",
+  "Can delete": "削除できます",
+  "Can delete (in use)": "削除できます（使用中）",
+  "Scanning workspace sizes": "ワークスペースのサイズをスキャン中",
+  "Scanned {} · {} reclaimable": "スキャン済み {} · 解放可能 {}",
+  "Rescan": "再スキャン",
+  "Delete selected ({})": "選択項目を削除 ({})",
+  "Other top-level items ({})": "その他のトップレベル項目 ({})",
+  "Go to workspace": "ワークスペースに移動",
+  "Space": "スペース"
 }

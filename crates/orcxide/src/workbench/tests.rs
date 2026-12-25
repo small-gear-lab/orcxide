@@ -8292,6 +8292,9 @@ fn the_resource_manager_goes_to_a_terminal_and_to_the_clean_up(cx: &mut TestAppC
     press("status-resources", cx);
     press("resources-clean-up", cx);
     cx.read_entity(&view, |this, _| assert!(this.cleanup.is_some()));
+    press("status-resources", cx);
+    press("resources-space", cx);
+    assert!(cx.debug_bounds("space-rescan").is_some());
 }
 
 #[gpui_kit::test]
@@ -8495,4 +8498,66 @@ fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
 
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_space_of_workspaces_is_shown_and_one_deleted_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("space", cx);
+    let worktree = root.join("workspaces/heavy");
+    let added = ["worktree", "add", "-q", "-b", "heavy"];
+    std::fs::create_dir_all(root.join("workspaces")).expect("directory");
+    git(
+        &repository,
+        &[added.as_slice(), &[worktree.to_str().expect("a name")]].concat(),
+    );
+    std::fs::write(repository.join(".git/info/exclude"), "cache/\n").expect("exclude");
+    std::fs::create_dir_all(worktree.join("cache")).expect("directory");
+    std::fs::write(worktree.join("cache/blob"), vec![1; 2_000_000]).expect("write");
+    cx.update(|window, cx| view.update(cx, |this, cx| this.refresh(window, cx)));
+    until(cx, "listed", |cx| {
+        cx.read_entity(&view, |this, _| {
+            this.sidebar
+                .projects
+                .first()
+                .is_some_and(|p| p.worktrees.len() == 2)
+        })
+    });
+
+    cx.update(|window, cx| view.update(cx, |this, cx| this.show_space(window, cx)));
+    until(cx, "scanned", |cx| {
+        cx.debug_bounds("space-mark-1").is_some()
+    });
+    until(cx, "checked", |cx| {
+        cx.read_entity(&view, |this, _| {
+            let cleanup = this.cleanup.as_ref().expect("shown");
+            cleanup.changed(&worktree).is_some()
+        })
+    });
+    press("space-rescan", cx);
+    until(cx, "scanned again", |cx| {
+        cx.debug_bounds("space-mark-1").is_some()
+    });
+    // The largest comes first; the main worktree cannot be chosen.
+    press("space-mark-1", cx);
+    press("space-delete", cx);
+    assert_eq!(asked(&view, cx), None);
+    press("space-row-0", cx);
+    assert!(cx.debug_bounds("space-go").is_some());
+    press("space-mark-0", cx);
+    press("space-delete", cx);
+    until(cx, "said", |cx| {
+        asked(&view, cx).is_some_and(|said| said.contains("cache"))
+    });
+    cx.simulate_keystrokes("escape");
+    assert!(worktree.is_dir());
+    press("space-delete", cx);
+    until(cx, "said", |cx| {
+        asked(&view, cx).is_some_and(|said| said.contains("cache"))
+    });
+    press("remove", cx);
+    until(cx, "removed", |cx| {
+        !worktree.exists() && cx.debug_bounds("space-row-1").is_none()
+    });
+    assert!(repository.is_dir());
+    let _ = std::fs::remove_dir_all(root);
 }

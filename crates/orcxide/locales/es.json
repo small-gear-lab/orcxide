@@ -2246,5 +2246,17 @@
   "First request": "Primera petición",
   "Subagent": "Subagente",
   "Subagent: {}": "Subagente: {}",
-  "the terminal of this worker is closed": "la terminal de este trabajador está cerrada"
+  "the terminal of this worker is closed": "la terminal de este trabajador está cerrada",
+  "Keep: main": "Mantener: principal",
+  "Keep: git not checked": "Mantener: git no verificado",
+  "Keep: changed files": "Mantener: archivos modificados",
+  "Can delete": "Se puede eliminar",
+  "Can delete (in use)": "Se puede eliminar (en uso)",
+  "Scanning workspace sizes": "Escaneando tamaños de los espacios de trabajo",
+  "Scanned {} · {} reclaimable": "{} analizados · {} recuperables",
+  "Rescan": "Volver a analizar",
+  "Delete selected ({})": "Eliminar seleccionados ({})",
+  "Other top-level items ({})": "Otros elementos de nivel superior ({})",
+  "Go to workspace": "Ir al espacio de trabajo",
+  "Space": "Espacio"
 }

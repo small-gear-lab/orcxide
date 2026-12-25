@@ -128,7 +128,7 @@ impl Usage {
     }
 }
 
-fn bytes(count: u64) -> String {
+pub(super) fn bytes(count: u64) -> String {
     const UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
     let mut unit = 0;
     let mut tenths = count / 100;

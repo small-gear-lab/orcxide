@@ -2020,3 +2020,13 @@ The status bar card and the Ports panel follow Orca, except:
 - The Resource Manager does not count the terminal of a worker that still works among those with no tab.
 - Not taken from Orca: the description of a subagent and the roster read from transcripts, subagents of other
   agents, and teammates that idle between turns.
+
+## Space (#532)
+
+- The Space view is the second view of the cleanup of worktrees, and deleting from it goes through the same question
+  and the same removal: nothing is forced, so git refuses what changed since. Only the workspace as a whole is
+  deleted, as in Orca; a single folder in it is not.
+- Sizes are the blocks on disk. A file with several names counts once in each workspace, and a workspace inside
+  another counts by itself.
+- Not taken from Orca: the treemap, zooming into folders, filtering and sorting by column, remote hosts, and keeping
+  the last scan.

@@ -2246,5 +2246,17 @@
   "First request": "Первый запрос",
   "Subagent": "Субагент",
   "Subagent: {}": "Субагент: {}",
-  "the terminal of this worker is closed": "терминал этого исполнителя закрыт"
+  "the terminal of this worker is closed": "терминал этого исполнителя закрыт",
+  "Keep: main": "Сохранить: основное",
+  "Keep: git not checked": "Сохранить: Git не проверен",
+  "Keep: changed files": "Сохранить: изменённые файлы",
+  "Can delete": "Можно удалить",
+  "Can delete (in use)": "Можно удалить (используется)",
+  "Scanning workspace sizes": "Сканирование размеров рабочих пространств",
+  "Scanned {} · {} reclaimable": "Просканировано {} · можно освободить {}",
+  "Rescan": "Проверить снова",
+  "Delete selected ({})": "Удалить выбранные ({})",
+  "Other top-level items ({})": "Другие элементы верхнего уровня ({})",
+  "Go to workspace": "Перейти к рабочему пространству",
+  "Space": "Место на диске"
 }

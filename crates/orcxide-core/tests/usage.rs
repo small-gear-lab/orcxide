@@ -123,3 +123,28 @@ fn the_memory_of_a_terminal_is_that_of_its_session() {
     assert!(orcxide_core::machine_memory() > of_session[&shell.id()]);
     assert!(orcxide_core::own_memory() > 0);
 }
+
+#[test]
+fn the_top_of_a_directory_is_listed_by_size() {
+    let root = std::env::temp_dir().join(format!("orcxide-breakdown-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let worktree = root.join("worktree");
+    let inner = worktree.join("inner");
+    let outside = root.join("outside");
+    for directory in [&worktree.join("big"), &inner, &outside] {
+        std::fs::create_dir_all(directory).expect("directory");
+    }
+    std::fs::write(worktree.join("big/a"), vec![1; 200_000]).expect("write");
+    std::fs::write(worktree.join("small"), vec![1; 10_000]).expect("write");
+    std::fs::write(inner.join("b"), vec![1; 500_000]).expect("write");
+    std::fs::write(outside.join("c"), vec![1; 900_000]).expect("write");
+    std::os::unix::fs::symlink(&outside, worktree.join("link")).expect("link");
+    let without = [inner];
+    let (total, entries) = orcxide_core::disk_breakdown(&worktree, &without);
+    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["big", "small", "link"]);
+    assert!(entries[0].folder && !entries[2].folder);
+    assert!((200_000..400_000).contains(&total), "{total}");
+    assert_eq!(total, orcxide_core::disk_use(&worktree, &without));
+    let _ = std::fs::remove_dir_all(root);
+}

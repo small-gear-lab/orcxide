@@ -2246,5 +2246,17 @@
   "First request": "İlk istek",
   "Subagent": "Alt aracı",
   "Subagent: {}": "Alt aracı: {}",
-  "the terminal of this worker is closed": "bu çalışanın terminali kapalı"
+  "the terminal of this worker is closed": "bu çalışanın terminali kapalı",
+  "Keep: main": "Koru: main",
+  "Keep: git not checked": "Koru: git kontrol edilmedi",
+  "Keep: changed files": "Koru: değiştirilmiş dosyalar",
+  "Can delete": "Silinebilir",
+  "Can delete (in use)": "Silinebilir (kullanımda)",
+  "Scanning workspace sizes": "Çalışma alanı boyutları taranıyor",
+  "Scanned {} · {} reclaimable": "{} tarandı · {} geri kazanılabilir",
+  "Rescan": "Yeniden tara",
+  "Delete selected ({})": "Seçilenleri sil ({})",
+  "Other top-level items ({})": "Diğer üst düzey öğeler ({})",
+  "Go to workspace": "Çalışma alanına git",
+  "Space": "Alan"
 }

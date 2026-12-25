@@ -155,8 +155,8 @@ pub use sync::{
     pull_plan, rebase, rebase_plan, sync,
 };
 pub use usage::{
-    Listener, Refused, Running, Seen, TICKS_PER_SECOND, disk_use, listening, machine_memory,
-    own_memory, running, scan, stop_listener, terminal_memory,
+    Entry as DiskEntry, Listener, Refused, Running, Seen, TICKS_PER_SECOND, disk_breakdown,
+    disk_use, listening, machine_memory, own_memory, running, scan, stop_listener, terminal_memory,
 };
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches,

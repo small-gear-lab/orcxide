@@ -2246,5 +2246,17 @@
   "First request": "첫 요청",
   "Subagent": "서브에이전트",
   "Subagent: {}": "서브에이전트: {}",
-  "the terminal of this worker is closed": "이 워커의 터미널은 닫혔습니다"
+  "the terminal of this worker is closed": "이 워커의 터미널은 닫혔습니다",
+  "Keep: main": "유지: 메인",
+  "Keep: git not checked": "유지: git이 확인되지 않음",
+  "Keep: changed files": "유지: 변경된 파일",
+  "Can delete": "삭제할 수 있음",
+  "Can delete (in use)": "삭제 가능(사용 중)",
+  "Scanning workspace sizes": "워크스페이스 크기 스캔 중",
+  "Scanned {} · {} reclaimable": "스캔 {} · 회수 가능 {}",
+  "Rescan": "다시 스캔",
+  "Delete selected ({})": "선택 항목 삭제 ({})",
+  "Other top-level items ({})": "기타 최상위 항목({})",
+  "Go to workspace": "워크스페이스로 이동",
+  "Space": "저장 공간"
 }

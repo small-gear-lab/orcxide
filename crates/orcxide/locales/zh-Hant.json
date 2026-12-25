@@ -2246,5 +2246,17 @@
   "First request": "第一個要求",
   "Subagent": "子代理",
   "Subagent: {}": "子代理：{}",
-  "the terminal of this worker is closed": "此工作代理的終端機已關閉"
+  "the terminal of this worker is closed": "此工作代理的終端機已關閉",
+  "Keep: main": "保留：主工作樹",
+  "Keep: git not checked": "保留：git 未檢查",
+  "Keep: changed files": "保留：變更的檔案",
+  "Can delete": "可以刪除",
+  "Can delete (in use)": "可以刪除（使用中）",
+  "Scanning workspace sizes": "正在掃描工作區大小",
+  "Scanned {} · {} reclaimable": "已掃描 {} · 可回收 {}",
+  "Rescan": "重新掃描",
+  "Delete selected ({})": "刪除所選項目 ({})",
+  "Other top-level items ({})": "其他最上層項目（{}）",
+  "Go to workspace": "轉到工作區",
+  "Space": "空間"
 }

@@ -14,7 +14,9 @@ use orcxide_core::{Changes, Loss, Removal, State, base_ref, loss, state};
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::details::name_of;
+use super::dialog::button;
 use super::removal::found_lines;
+use super::space::Space;
 use crate::backend::Change;
 use crate::config::CleanupConfig;
 
@@ -42,12 +44,22 @@ type Chosen = (PathBuf, PathBuf, String);
 #[derive(Default)]
 pub(super) struct Cleanup {
     candidates: Vec<Candidate>,
-    chosen: BTreeSet<PathBuf>,
+    pub(super) chosen: BTreeSet<PathBuf>,
     reading: bool,
     /// What the rules removed before, the latest last.
     log: Vec<String>,
     /// What the question that is open would remove, by repository and path.
     asked: Vec<(PathBuf, PathBuf)>,
+    /// What each workspace takes on disk, when that is shown.
+    pub(super) space: Option<Space>,
+}
+
+impl Cleanup {
+    /// Whether a worktree that could go holds changes; none when git did not say.
+    pub(super) fn changed(&self, path: &PathBuf) -> Option<bool> {
+        let found = self.candidates.iter().find(|c| c.path == *path)?;
+        Some(found.state?.changed)
+    }
 }
 
 fn age(seconds: u64) -> String {
@@ -200,7 +212,7 @@ impl Workbench {
     }
 
     /// Whether a terminal, an agent, a program or an unsaved file of the editor is in it.
-    fn in_use(&self, path: &PathBuf, cx: &App) -> bool {
+    pub(super) fn in_use(&self, path: &PathBuf, cx: &App) -> bool {
         self.workspaces
             .iter()
             .any(|w| w.path.as_ref() == Some(path) && !(w.tabs.is_empty() && w.asleep.is_empty()))
@@ -431,6 +443,9 @@ impl Workbench {
                     }
                     if let Some(cleanup) = &mut this.cleanup {
                         cleanup.candidates.retain(|c| c.path != path);
+                        if let Some(space) = &mut cleanup.space {
+                            space.forget(&path);
+                        }
                     }
                     this.drop_workspace(&path, window, cx);
                 }
@@ -440,8 +455,7 @@ impl Workbench {
         });
     }
 
-    pub(super) fn cleanup(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
-        let cleanup = self.cleanup.as_ref()?;
+    fn cleanup_rows(&self, cleanup: &Cleanup, cx: &Context<Self>) -> Vec<AnyElement> {
         let rows = cleanup.candidates.iter().enumerate().map(|(number, c)| {
             let path = c.path.clone();
             let mark = if cleanup.chosen.contains(&c.path) {
@@ -461,7 +475,52 @@ impl Workbench {
                 .child(div().opacity(0.7).child(summary(c.state, c.loss.as_ref())))
                 .child(div().opacity(0.7).child(size))
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_candidate(&path, cx)))
+                .into_any_element()
         });
+        let matching = div()
+            .id("choose-matching")
+            .child(tr("Choose what the rules match"))
+            .on_click(cx.listener(|this, _, _, cx| this.choose_matching(cx)));
+        let remove = div()
+            .id("remove-chosen")
+            .child(trf(
+                "Remove {} chosen",
+                &[&cleanup.chosen.len().to_string()],
+            ))
+            .on_click(cx.listener(|this, _, window, cx| this.ask_chosen(window, cx)));
+        rows.chain([matching.into_any_element(), remove.into_any_element()])
+            .chain(
+                cleanup
+                    .log
+                    .iter()
+                    .map(|line| div().opacity(0.6).child(line.clone()).into_any_element()),
+            )
+            .collect()
+    }
+
+    /// The two views of the workspaces: what each would leave behind, and what each takes on disk.
+    fn cleanup_tabs(cleanup: &Cleanup, cx: &Context<Self>) -> Div {
+        let space = cleanup.space.is_some();
+        let list = button("cleanup-list", tr("Clean up worktrees"), !space, cx)
+            .debug_selector(|| "cleanup-list".to_owned())
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(cleanup) = &mut this.cleanup {
+                    cleanup.space = None;
+                    cx.notify();
+                }
+            }));
+        let sizes = button("cleanup-space", tr("Space"), space, cx)
+            .debug_selector(|| "cleanup-space".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.show_space(window, cx)));
+        div().flex().gap_2().child(list).child(sizes)
+    }
+
+    pub(super) fn cleanup(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let cleanup = self.cleanup.as_ref()?;
+        let shown = cleanup.space.as_ref().map_or_else(
+            || self.cleanup_rows(cleanup, cx),
+            |space| self.space_view(space, cx),
+        );
         Some(
             div()
                 .id("cleanup")
@@ -473,34 +532,9 @@ impl Workbench {
                 .gap_1()
                 .text_sm()
                 .overflow_y_scroll()
-                .child(
-                    div()
-                        .font_weight(FontWeight::BOLD)
-                        .child(tr("Clean up worktrees")),
-                )
+                .child(Self::cleanup_tabs(cleanup, cx))
                 .when(cleanup.reading, |list| list.child(tr("Reading…")))
-                .children(rows)
-                .child(
-                    div()
-                        .id("choose-matching")
-                        .child(tr("Choose what the rules match"))
-                        .on_click(cx.listener(|this, _, _, cx| this.choose_matching(cx))),
-                )
-                .child(
-                    div()
-                        .id("remove-chosen")
-                        .child(trf(
-                            "Remove {} chosen",
-                            &[&cleanup.chosen.len().to_string()],
-                        ))
-                        .on_click(cx.listener(|this, _, window, cx| this.ask_chosen(window, cx))),
-                )
-                .children(
-                    cleanup
-                        .log
-                        .iter()
-                        .map(|line| div().opacity(0.6).child(line.clone())),
-                ),
+                .children(shown),
         )
     }
 }

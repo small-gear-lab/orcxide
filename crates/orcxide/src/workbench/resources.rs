@@ -604,6 +604,14 @@ impl Workbench {
                             })),
                     )
                     .child(
+                        button("resources-space", tr("Space"), false, cx)
+                            .debug_selector(|| "resources-space".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.usage.resources.card = false;
+                                this.show_space(window, cx);
+                            })),
+                    )
+                    .child(
                         button("resources-end-all", tr("Kill all sessions…"), false, cx)
                             .debug_selector(|| "resources-end-all".to_owned())
                             .on_click(cx.listener(|this, _, window, cx| {

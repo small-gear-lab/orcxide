@@ -326,13 +326,10 @@ pub fn stop_listener(
     pidfd_send_signal(&handle, Signal::TERM).map_err(|error| Refused::Failed(error.to_string()))
 }
 
-/// The bytes a directory takes on disk. Links are not followed, a file with several names counts once, and the
-/// directories in `without` (workspaces of their own) are left out.
-#[must_use]
-pub fn disk_use(directory: &Path, without: &[PathBuf]) -> u64 {
-    let mut seen = HashSet::new();
+/// What is at `path` and under it, counting each file with several names once over all calls with the same `seen`.
+fn taken(path: PathBuf, without: &[PathBuf], seen: &mut HashSet<(u64, u64)>) -> u64 {
     let mut total = 0;
-    let mut left = vec![directory.to_owned()];
+    let mut left = vec![path];
     while let Some(path) = left.pop() {
         let Ok(metadata) = path.symlink_metadata() else {
             continue;
@@ -356,6 +353,42 @@ pub fn disk_use(directory: &Path, without: &[PathBuf]) -> u64 {
         }
     }
     total
+}
+
+/// The bytes a directory takes on disk. Links are not followed, a file with several names counts once, and the
+/// directories in `without` (workspaces of their own) are left out.
+#[must_use]
+pub fn disk_use(directory: &Path, without: &[PathBuf]) -> u64 {
+    taken(directory.to_owned(), without, &mut HashSet::new())
+}
+
+/// A file or folder at the top of a directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    pub bytes: u64,
+    pub folder: bool,
+}
+
+/// The bytes of a directory, counted as [`disk_use`] does, and of each thing at its top, the largest first.
+#[must_use]
+pub fn disk_breakdown(directory: &Path, without: &[PathBuf]) -> (u64, Vec<Entry>) {
+    let mut seen = HashSet::new();
+    let own = directory.symlink_metadata().map_or(0, |m| m.blocks() * 512);
+    let mut entries: Vec<Entry> = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| !without.contains(&entry.path()))
+        .map(|entry| Entry {
+            name: entry.file_name().to_string_lossy().into_owned(),
+            folder: entry.file_type().is_ok_and(|kind| kind.is_dir()),
+            bytes: taken(entry.path(), without, &mut seen),
+        })
+        .collect();
+    entries.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
+    let total = own + entries.iter().map(|entry| entry.bytes).sum::<u64>();
+    (total, entries)
 }
 
 #[cfg(test)]
