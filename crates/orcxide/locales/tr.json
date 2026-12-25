@@ -3293,5 +3293,17 @@
   "Open in a new browser tab": "Yeni tarayıcı sekmesinde aç",
   "{} is no longer available. Turn its plugin back on.": "{} artık kullanılamıyor. Eklentisini yeniden etkinleştirin.",
   "Couldn't create the file.": "Dosya oluşturulamadı.",
-  "Adds new file types": "Yeni dosya türleri ekler"
+  "Adds new file types": "Yeni dosya türleri ekler",
+  "Hosts": "Ana bilgisayarlar",
+  "Filter results": "Sonuçları filtrele",
+  "Filter hosts...": "Ana bilgisayarları filtrele...",
+  "Filter projects...": "Projeleri filtrele...",
+  "No matching hosts": "Eşleşen ana bilgisayar yok",
+  "No matching projects": "Eşleşen proje yok",
+  "Clear hosts": "Ana bilgisayarları temizle",
+  "Clear projects": "Projeleri temizle",
+  "This computer": "Bu bilgisayar",
+  "{} active": "{} etkin",
+  "Select all matching ({})": "Tüm eşleşenleri seç ({})",
+  "Clear all": "Tümünü temizle"
 }

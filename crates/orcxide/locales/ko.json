@@ -3293,5 +3293,17 @@
   "Open in a new browser tab": "새 브라우저 탭에서 열기",
   "{} is no longer available. Turn its plugin back on.": "{}을(를) 더 이상 사용할 수 없습니다. 플러그인을 다시 켜세요.",
   "Couldn't create the file.": "파일을 만들지 못했습니다.",
-  "Adds new file types": "새 파일 형식을 추가합니다"
+  "Adds new file types": "새 파일 형식을 추가합니다",
+  "Hosts": "호스트",
+  "Filter results": "결과 필터",
+  "Filter hosts...": "호스트 필터...",
+  "Filter projects...": "프로젝트 필터...",
+  "No matching hosts": "일치하는 호스트 없음",
+  "No matching projects": "일치하는 프로젝트 없음",
+  "Clear hosts": "호스트 지우기",
+  "Clear projects": "프로젝트 지우기",
+  "This computer": "이 컴퓨터",
+  "{} active": "{}개 활성",
+  "Select all matching ({})": "일치하는 항목 모두 선택 ({})",
+  "Clear all": "모두 지우기"
 }

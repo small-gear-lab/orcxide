@@ -3293,5 +3293,17 @@
   "Open in a new browser tab": "在新的浏览器标签页中打开",
   "{} is no longer available. Turn its plugin back on.": "{} 已不可用。请重新启用其插件。",
   "Couldn't create the file.": "无法创建文件。",
-  "Adds new file types": "添加新的文件类型"
+  "Adds new file types": "添加新的文件类型",
+  "Hosts": "主机",
+  "Filter results": "筛选结果",
+  "Filter hosts...": "筛选主机...",
+  "Filter projects...": "筛选项目...",
+  "No matching hosts": "没有匹配的主机",
+  "No matching projects": "没有匹配的项目",
+  "Clear hosts": "清除主机",
+  "Clear projects": "清除项目",
+  "This computer": "此计算机",
+  "{} active": "{} 项生效",
+  "Select all matching ({})": "选择全部匹配项 ({})",
+  "Clear all": "全部清除"
 }

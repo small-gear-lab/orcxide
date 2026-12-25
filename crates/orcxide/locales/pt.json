@@ -3293,5 +3293,17 @@
   "Open in a new browser tab": "Abrir em uma nova aba do navegador",
   "{} is no longer available. Turn its plugin back on.": "{} não está mais disponível. Ative o plugin novamente.",
   "Couldn't create the file.": "Não foi possível criar o arquivo.",
-  "Adds new file types": "Adiciona novos tipos de arquivo"
+  "Adds new file types": "Adiciona novos tipos de arquivo",
+  "Hosts": "Hosts",
+  "Filter results": "Filtrar resultados",
+  "Filter hosts...": "Filtrar hosts...",
+  "Filter projects...": "Filtrar projetos...",
+  "No matching hosts": "Nenhum host correspondente",
+  "No matching projects": "Nenhum projeto correspondente",
+  "Clear hosts": "Limpar hosts",
+  "Clear projects": "Limpar projetos",
+  "This computer": "Este computador",
+  "{} active": "{} ativos",
+  "Select all matching ({})": "Selecionar todos os correspondentes ({})",
+  "Clear all": "Limpar tudo"
 }

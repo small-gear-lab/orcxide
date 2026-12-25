@@ -3293,5 +3293,17 @@
   "Open in a new browser tab": "Открыть в новой вкладке браузера",
   "{} is no longer available. Turn its plugin back on.": "{} больше недоступно. Снова включите его плагин.",
   "Couldn't create the file.": "Не удалось создать файл.",
-  "Adds new file types": "Добавляет новые типы файлов"
+  "Adds new file types": "Добавляет новые типы файлов",
+  "Hosts": "Хосты",
+  "Filter results": "Фильтровать результаты",
+  "Filter hosts...": "Фильтр хостов...",
+  "Filter projects...": "Фильтр проектов...",
+  "No matching hosts": "Нет подходящих хостов",
+  "No matching projects": "Нет подходящих проектов",
+  "Clear hosts": "Сбросить хосты",
+  "Clear projects": "Сбросить проекты",
+  "This computer": "Этот компьютер",
+  "{} active": "Активно: {}",
+  "Select all matching ({})": "Выбрать все подходящие ({})",
+  "Clear all": "Сбросить все"
 }

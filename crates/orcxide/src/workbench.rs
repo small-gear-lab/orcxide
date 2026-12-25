@@ -113,6 +113,7 @@ mod new_workspace;
 mod page;
 mod palette;
 mod palette_actions;
+mod palette_filter;
 mod pane_look;
 mod pane_menu;
 mod panel;

@@ -3292,5 +3292,17 @@
   "Open in a new browser tab": "新しいブラウザタブで開く",
   "{} is no longer available. Turn its plugin back on.": "{} は利用できなくなりました。プラグインを有効にし直してください。",
   "Couldn't create the file.": "ファイルを作成できませんでした。",
-  "Adds new file types": "新しい種類のファイルを追加します"
+  "Adds new file types": "新しい種類のファイルを追加します",
+  "Hosts": "ホスト",
+  "Filter results": "結果を絞り込む",
+  "Filter hosts...": "ホストを絞り込み...",
+  "Filter projects...": "プロジェクトを絞り込み...",
+  "No matching hosts": "一致するホストはありません",
+  "No matching projects": "一致するプロジェクトはありません",
+  "Clear hosts": "ホストをクリア",
+  "Clear projects": "プロジェクトをクリア",
+  "This computer": "このコンピューター",
+  "{} active": "{} 件有効",
+  "Select all matching ({})": "一致するものをすべて選択 ({})",
+  "Clear all": "すべてクリア"
 }

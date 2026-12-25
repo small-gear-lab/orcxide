@@ -1145,7 +1145,11 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
   on SSH hosts, open tabs, bots (name and purpose), projects (from two letters) and actions and settings, in
   sections; a row found by something else than its title says by what. Before anything is typed it lists up to six
   recent tabs, five recent workspaces (ten together) and three bots.
-- Orca's filter chips, its issues-and-tasks results, browser history and simulator results are not there.
+- As in Orca, the button "Filter", or Tab, narrows the list to hosts and projects, which are shown as chips until
+  the list is closed. It is there only with more than one host or project. What is of no project, as the settings and
+  the bots, stays listed. The projects are not grouped across hosts, where Orca can join the same repository of two
+  hosts into one project.
+- Orca's issues-and-tasks results, browser history and simulator results are not there.
 - The actions are offered only where they can be done, as in Orca. "Split Right" and "Split Down" are there while a
   chat is in front: a new terminal opens in a group beside it, so that both are seen, where Orca splits the pane of
   the terminal under the chat. "Reload File from Disk" never drops what was typed: with unsaved text, a change on disk

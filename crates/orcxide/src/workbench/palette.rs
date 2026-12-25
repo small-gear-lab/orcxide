@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::remotes::Remote;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Session, files, follow_links, rank, symbols};
@@ -16,6 +16,7 @@ use orcxide_terminal::SpawnOptions;
 use super::Workbench;
 use super::jump::{Entry, Found, Part, find};
 use super::palette_actions::Do;
+use super::palette_filter::{Choices, Filter, Menu};
 use super::past::time_ago;
 use super::recent_files::recent_first;
 use super::settings::Section;
@@ -124,8 +125,8 @@ pub(super) enum Kind {
 }
 
 pub(super) struct Palette {
-    kind: Kind,
-    input: Entity<InputState>,
+    pub(super) kind: Kind,
+    pub(super) input: Entity<InputState>,
     /// What can be chosen, with the words that are searched.
     targets: Vec<Target>,
     labels: Vec<String>,
@@ -139,6 +140,10 @@ pub(super) struct Palette {
     /// The search for symbols, and what is said instead of them.
     symbols: Option<Task<()>>,
     note: Option<&'static str>,
+    /// What the list to jump with can be narrowed to, and what it is narrowed to.
+    pub(super) choices: Choices,
+    pub(super) filter: Filter,
+    pub(super) menu: Option<Menu>,
     _events: Subscription,
 }
 
@@ -199,6 +204,13 @@ impl Workbench {
             at: (None, None),
             symbols: None,
             note: None,
+            choices: if kind == Kind::Jump {
+                self.filter_choices()
+            } else {
+                Choices::default()
+            },
+            filter: Filter::default(),
+            menu: None,
             _events: events,
         });
         self.filter(cx);
@@ -287,8 +299,9 @@ impl Workbench {
         .detach();
     }
 
-    fn filter(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn filter(&mut self, cx: &mut Context<Self>) {
         let recent = self.recent_in_palette(cx);
+        let narrowed = self.narrowed();
         // A new worktree can be made in the repository that is shown.
         let repository = self.sidebar.repository_of(self.workspace().path.as_ref());
         let Some(palette) = &mut self.palette else {
@@ -315,7 +328,7 @@ impl Workbench {
             .then(|| website(&query).map(|url| (url, query.clone())))
             .flatten();
         palette.shown = if palette.kind == Kind::Jump {
-            find(&palette.entries, &query)
+            find(narrowed.as_deref().unwrap_or(&palette.entries), &query)
         } else {
             let mut order = rank(&query, &palette.labels);
             if palette.kind == Kind::Files {
@@ -369,6 +382,19 @@ impl Workbench {
         }
         palette.selected = 0;
         cx.notify();
+    }
+
+    /// The entries of the list to jump with that the filter lets through, when there is one.
+    fn narrowed(&self) -> Option<Vec<Entry>> {
+        let palette = self.palette.as_ref()?;
+        if palette.filter.count() == 0 {
+            return None;
+        }
+        let kept = palette
+            .entries
+            .iter()
+            .filter(|entry| palette.filter.keeps(self.scope_of(&entry.target).as_ref()));
+        Some(kept.cloned().collect())
     }
 
     /// The files of the listed workspace that were shown, the last first.
@@ -592,11 +618,14 @@ impl Workbench {
 
     pub(super) fn palette(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let palette = self.palette.as_ref()?;
+        let menu = self.filter_menu(cx);
         let first = palette.selected.saturating_sub(ROWS - 1);
         let typed = !palette.input.read(cx).value().trim().is_empty();
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut under = None;
-        for (index, found) in palette.shown.iter().enumerate().skip(first).take(ROWS) {
+        // The menu of the filter is shown in place of what was found.
+        let found = if menu.is_some() { 0 } else { ROWS };
+        for (index, found) in palette.shown.iter().enumerate().skip(first).take(found) {
             if found.part != under {
                 under = found.part;
                 rows.extend(under.map(|part| Self::part_heading(part, typed, cx)));
@@ -621,7 +650,16 @@ impl Workbench {
                         .bg(cx.theme().popover)
                         .shadow_lg()
                         .text_sm()
+                        // Tab would else take the keys to the next control of the window.
+                        .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+                            cx.stop_propagation();
+                            this.open_filter_menu(window, cx);
+                        }))
                         .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                            if this.filter_key(event, window, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             match event.keystroke.key.as_str() {
                                 "escape" => this.close_palette(window, cx),
                                 "up" => this.move_selection(-1, cx),
@@ -630,7 +668,16 @@ impl Workbench {
                             }
                             cx.stop_propagation();
                         }))
-                        .child(Input::new(&palette.input))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(div().flex_1().min_w_0().child(Input::new(&palette.input)))
+                                .children(self.palette_filter_button(cx)),
+                        )
+                        .children(self.filter_chips(cx))
+                        .children(menu)
                         .children(rows)
                         .children(palette.note.map(|note| {
                             div()

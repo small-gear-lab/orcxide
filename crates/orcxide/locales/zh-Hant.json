@@ -3293,5 +3293,17 @@
   "Open in a new browser tab": "在新的瀏覽器分頁中開啟",
   "{} is no longer available. Turn its plugin back on.": "{} 已無法使用。請重新啟用其外掛程式。",
   "Couldn't create the file.": "無法建立檔案。",
-  "Adds new file types": "新增檔案類型"
+  "Adds new file types": "新增檔案類型",
+  "Hosts": "主機",
+  "Filter results": "篩選結果",
+  "Filter hosts...": "篩選主機...",
+  "Filter projects...": "篩選專案...",
+  "No matching hosts": "沒有相符的主機",
+  "No matching projects": "沒有相符的專案",
+  "Clear hosts": "清除主機",
+  "Clear projects": "清除專案",
+  "This computer": "這台電腦",
+  "{} active": "{} 項啟用",
+  "Select all matching ({})": "選取所有相符項目 ({})",
+  "Clear all": "全部清除"
 }
