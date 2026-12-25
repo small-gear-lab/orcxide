@@ -1933,53 +1933,8 @@ impl Workbench {
     ) {
         match changed {
             Ok(config) => {
-                self.set_terminal(config.font.clone(), config.terminal.clone(), cx);
-                set_language(config.language);
-                crate::workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
-                set_theme(config.theme, Some(window), cx);
-                self.set_autosave(config.autosave);
-                self.set_editing(config.editor.clone(), window, cx);
-                self.set_tabs(config.tabs);
-                self.set_task_sources(config.tasks);
-                self.set_confirmations(config.confirmations);
-                self.set_general(&config);
-                self.refresh(window, cx);
-                let themes = crate::plugins::themes_of(&config);
-                if let Err(error) = crate::look::set_colors(cx, &themes) {
-                    self.sidebar.report(error);
-                }
-                set_theme(config.theme, Some(window), cx);
-                self.set_vim(config.vim, window, cx);
-                self.set_side_by_side(config.side_by_side_diff, cx);
-                self.set_notifications(config.notifications.clone());
-                self.set_drafts(config.drafts.clone());
-                self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
-                self.set_bots_enabled(config.bots.enabled);
-                self.set_external_editor(config.external_editor.clone());
-                self.set_open_in(config.open_in_applications.0.clone());
-                self.set_workspaces(config.workspaces.clone());
-                self.set_source_control(config.source_control.clone());
-                self.set_floating(config.floating.clone());
-                self.set_dashboard(config.dashboard, cx);
-                crate::look::set_interface(cx, &config.appearance);
-                self.set_usage(config.usage);
-                self.set_usage_history(config.usage_history);
-                self.set_updates(config.updates, cx);
-                self.agents.follow(&config.agents);
-                self.set_voice(config.voice.clone());
-                self.follow_cleanup(config.cleanup.clone());
-                self.set_artifact_service(config.artifacts.url.clone());
-                self.read_bots();
-                if self.agents.status_hooks != config.agents.status_hooks {
-                    self.agents.status_hooks = config.agents.status_hooks;
-                    self.install_hooks();
-                }
-                for (key, input, _) in &self.settings.values {
-                    let value = shown(&config, key);
-                    input.update(cx, |input, cx| input.set_value(value, window, cx));
-                }
-                self.refresh_numbers(&config, window, cx);
-                self.refresh_colors(&config, window, cx);
+                self.configure_others(&config, cx);
+                self.take_config(&config, window, cx);
                 self.settings.said = None;
             }
             Err(error) => self.settings.said = Some(error.into()),
@@ -1987,6 +1942,72 @@ impl Workbench {
         // The press took the focus from the search.
         self.focus_settings(window, cx);
         cx.notify();
+    }
+
+    /// Do as the settings file says now.
+    fn take_config(&mut self, config: &Config, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_terminal(config.font.clone(), config.terminal.clone(), cx);
+        set_language(config.language);
+        crate::workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
+        set_theme(config.theme, Some(window), cx);
+        self.set_autosave(config.autosave);
+        self.set_editing(config.editor.clone(), window, cx);
+        self.set_tabs(config.tabs);
+        self.set_task_sources(config.tasks);
+        self.set_confirmations(config.confirmations);
+        self.set_general(config);
+        self.refresh(window, cx);
+        let themes = crate::plugins::themes_of(config);
+        if let Err(error) = crate::look::set_colors(cx, &themes) {
+            self.sidebar.report(error);
+        }
+        set_theme(config.theme, Some(window), cx);
+        self.set_vim(config.vim, window, cx);
+        self.set_side_by_side(config.side_by_side_diff, cx);
+        self.set_notifications(config.notifications.clone());
+        self.set_drafts(config.drafts.clone());
+        self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
+        self.set_bots_enabled(config.bots.enabled);
+        self.set_external_editor(config.external_editor.clone());
+        self.set_open_in(config.open_in_applications.0.clone());
+        self.set_workspaces(config.workspaces.clone());
+        self.set_source_control(config.source_control.clone());
+        self.set_floating(config.floating.clone());
+        self.set_dashboard(config.dashboard, cx);
+        crate::look::set_interface(cx, &config.appearance);
+        self.set_usage(config.usage);
+        self.set_usage_history(config.usage_history);
+        self.set_updates(config.updates, cx);
+        self.agents.follow(&config.agents);
+        self.set_voice(config.voice.clone());
+        self.follow_cleanup(config.cleanup.clone());
+        self.set_artifact_service(config.artifacts.url.clone());
+        self.read_bots();
+        if self.agents.status_hooks != config.agents.status_hooks {
+            self.agents.status_hooks = config.agents.status_hooks;
+            self.install_hooks();
+        }
+        for (key, input, _) in &self.settings.values {
+            let value = shown(config, key);
+            input.update(cx, |input, cx| input.set_value(value, window, cx));
+        }
+        self.refresh_numbers(config, window, cx);
+        self.refresh_colors(config, window, cx);
+    }
+
+    /// The other windows do as the file says, as this one.
+    fn configure_others(&self, config: &Config, cx: &mut Context<Self>) {
+        for other in self.other_windows(cx) {
+            let config = config.clone();
+            cx.defer(move |cx| {
+                let _ = other.window.update(cx, |_, window, cx| {
+                    other.workbench.update(cx, |this, cx| {
+                        this.take_config(&config, window, cx);
+                        cx.notify();
+                    });
+                });
+            });
+        }
     }
 
     /// The fields of the values that match what is sought.

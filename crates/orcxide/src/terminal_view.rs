@@ -173,7 +173,10 @@ pub struct TerminalView {
     link: Option<links::Found>,
     /// A press opened a link, so its release is not for the program.
     opening: bool,
-    _focus_events: [Subscription; 2],
+    /// What hears the focus in the window the view is in.
+    heard_focus: Vec<Subscription>,
+    /// What the program says, and what hears it in the window the view is in.
+    listening: Option<(async_channel::Receiver<Event>, Task<()>)>,
     layout: Option<Layout>,
     /// What is left of a scroll that was less than a line.
     scrolled: f32,
@@ -205,6 +208,78 @@ pub fn shown_palette(settings: &TerminalConfig, cx: &App) -> Palette {
 }
 
 impl TerminalView {
+    fn focus_events(
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 2] {
+        [
+            cx.on_focus(focus, window, |this, _, cx| {
+                this.report_focus(true);
+                cx.emit(PaneEvent::Focused);
+            }),
+            cx.on_blur(focus, window, |this, _, cx| {
+                cx.set_cursor_hide_mode(CursorHideMode::default());
+                this.report_focus(false);
+            }),
+        ]
+    }
+
+    fn listen(
+        events: async_channel::Receiver<Event>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Task<()> {
+        cx.spawn_in(window, async move |this, cx| {
+            while let Ok(event) = events.recv().await {
+                let alive = this.update_in(cx, |this, _, cx| this.heard(event, cx));
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+    }
+
+    fn heard(&mut self, event: Event, cx: &mut Context<Self>) {
+        match event {
+            Event::Changed => {
+                self.recount(cx);
+                cx.notify();
+            }
+            Event::Title(title) => {
+                if let Some(state) = title.strip_prefix("orcxide-status:") {
+                    cx.emit(PaneEvent::Told(state.to_owned()));
+                } else {
+                    self.title = title;
+                    cx.emit(PaneEvent::TitleChanged);
+                }
+            }
+            Event::Copy(text) => {
+                if self.settings.allow_osc52 {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+            }
+            Event::Bell => cx.emit(PaneEvent::Bell),
+            Event::Exited => cx.emit(PaneEvent::Exited),
+            Event::Lost => {
+                self.error = Some(tr("The connection to the daemon is lost").into());
+                cx.notify();
+            }
+        }
+    }
+
+    /// Move the view to another window: what is bound to its window is bound to that one.
+    pub fn rehome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.find = None;
+        self.heard_focus.clear();
+        self.heard_focus
+            .extend(Self::focus_events(&self.focus, window, cx));
+        if let Some((events, _)) = &self.listening {
+            let events = events.clone();
+            self.listening = Some((events.clone(), Self::listen(events, window, cx)));
+        }
+    }
+
     pub fn new(
         opened: io::Result<Opened>,
         font: FontConfig,
@@ -214,52 +289,11 @@ impl TerminalView {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         pictures::drop_with(cx);
-        let focus_events = [
-            cx.on_focus(&focus, window, |this, _, cx| {
-                this.report_focus(true);
-                cx.emit(PaneEvent::Focused);
-            }),
-            cx.on_blur(&focus, window, |this, _, cx| {
-                cx.set_cursor_hide_mode(CursorHideMode::default());
-                this.report_focus(false);
-            }),
-        ];
+        let focus_events = Self::focus_events(&focus, window, cx);
+        let mut listening = None;
         let (session, error) = match opened {
             Ok((session, events)) => {
-                cx.spawn_in(window, async move |this, cx| {
-                    while let Ok(event) = events.recv().await {
-                        let alive = this.update_in(cx, |this, _, cx| match event {
-                            Event::Changed => {
-                                this.recount(cx);
-                                cx.notify();
-                            }
-                            Event::Title(title) => {
-                                if let Some(state) = title.strip_prefix("orcxide-status:") {
-                                    cx.emit(PaneEvent::Told(state.to_owned()));
-                                } else {
-                                    this.title = title;
-                                    cx.emit(PaneEvent::TitleChanged);
-                                }
-                            }
-                            Event::Copy(text) => {
-                                if this.settings.allow_osc52 {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                                }
-                            }
-                            Event::Bell => cx.emit(PaneEvent::Bell),
-                            Event::Exited => cx.emit(PaneEvent::Exited),
-                            Event::Lost => {
-                                this.error =
-                                    Some(tr("The connection to the daemon is lost").into());
-                                cx.notify();
-                            }
-                        });
-                        if alive.is_err() {
-                            break;
-                        }
-                    }
-                })
-                .detach();
+                listening = Some((events.clone(), Self::listen(events, window, cx)));
                 (Some(session), None)
             }
             Err(error) => (
@@ -288,7 +322,8 @@ impl TerminalView {
             held: Vec::new(),
             link: None,
             opening: false,
-            _focus_events: focus_events,
+            heard_focus: focus_events.into(),
+            listening,
             layout: None,
             scrolled: 0.0,
             over: false,

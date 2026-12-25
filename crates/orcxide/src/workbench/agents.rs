@@ -533,11 +533,14 @@ impl Workbench {
                     this.send_queued(cx);
                     this.follow_limits(window, cx);
                     this.follow_cache(cx);
-                    this.follow_items(window, cx);
-                    this.follow_groups(window, cx);
                     this.follow_souls(window, cx);
-                    if tick % TIDY_EVERY_TICKS == 1 {
-                        this.follow_tidies(window, cx);
+                    // What the bots are owed is given once, by the main window.
+                    if !this.is_secondary() {
+                        this.follow_items(window, cx);
+                        this.follow_groups(window, cx);
+                        if tick % TIDY_EVERY_TICKS == 1 {
+                            this.follow_tidies(window, cx);
+                        }
                     }
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
@@ -547,10 +550,10 @@ impl Workbench {
                         }
                     }
                     // Hosts are asked much less often: each question is a connection.
-                    if tick % ASK_HOSTS == 1 {
+                    if tick % ASK_HOSTS == 1 && !this.is_secondary() {
                         this.read_hosts(window, cx);
                     }
-                    if tick.is_multiple_of(REREAD) {
+                    if tick.is_multiple_of(REREAD) && !this.is_secondary() {
                         this.check_connections(window, cx);
                     }
                 });

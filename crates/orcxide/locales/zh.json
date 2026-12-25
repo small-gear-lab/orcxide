@@ -2954,5 +2954,15 @@
   "This terminal is closed.": "此终端已关闭。",
   "Terminals": "终端",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "在左侧边栏添加代理仪表板条目。监视需要你处理、工作中或已完成的代理，也可选择显示空闲代理。",
-  "Experimental": "实验功能"
+  "Experimental": "实验功能",
+  "Terminals of SSH hosts stay in the main window": "SSH 主机的终端保留在主窗口",
+  "Save the files of the workspace before moving it": "移动前请保存工作区的文件",
+  "Main Window": "主窗口",
+  "Show Window": "显示窗口",
+  "Move to Main Window": "移到主窗口",
+  "Open in New Window": "在新窗口中打开",
+  "Move to New Window": "移到新窗口",
+  "Move to Window": "移到窗口",
+  "In another window": "在另一个窗口中",
+  "{} and {} more": "{} 及另外 {} 个"
 }

@@ -27,6 +27,7 @@ use crate::terminal_view::{FIRST_SIZE, Opened};
 /// How long a daemon that was just started may take to answer.
 const START: Duration = Duration::from_secs(5);
 
+#[derive(Clone)]
 pub enum Backend {
     /// The programs end with the window.
     Local(Option<Arc<Projects>>),

@@ -374,7 +374,7 @@ impl Workbench {
             .filter(|item| item.taken == Taken::There)
             .map(|item| into.join(&item.name))
             .collect();
-        let mut lost = self.unsaved_files(cx);
+        let mut lost = self.unsaved_anywhere(cx);
         lost.retain(|file| replaced.iter().any(|path| file.starts_with(path)));
         lost
     }

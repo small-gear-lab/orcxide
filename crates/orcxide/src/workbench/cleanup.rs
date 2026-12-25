@@ -338,9 +338,13 @@ impl Workbench {
             // Notes that were not sent are the user's, and go with a worktree: the rules leave it.
             || self.notes_under(path) > 0
             || self
-                .unsaved_files(cx)
+                .unsaved_anywhere(cx)
                 .iter()
                 .any(|file| file.starts_with(path))
+            || self
+                .other_windows(cx)
+                .iter()
+                .any(|other| other.workbench.read(cx).holds(Some(path)))
     }
 
     /// The rule of `rules` that would remove it now, or why it stays.

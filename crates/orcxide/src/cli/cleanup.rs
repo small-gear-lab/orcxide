@@ -131,9 +131,11 @@ impl World {
             used.extend(terminals.into_iter().filter_map(|t| t.working_directory));
             if let Some(layout) = client.layout().map_err(Failure::runtime)? {
                 let saved: Saved = serde_json::from_str(&layout).map_err(Failure::runtime)?;
+                let beside = saved.windows.into_iter().flat_map(|w| w.workspaces);
                 let open = saved
                     .workspaces
                     .into_iter()
+                    .chain(beside)
                     .filter(|w| !w.tabs.is_empty() || !w.asleep.is_empty());
                 used.extend(open.filter_map(|w| w.path));
             }

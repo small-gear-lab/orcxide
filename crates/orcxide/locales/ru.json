@@ -2954,5 +2954,15 @@
   "This terminal is closed.": "Этот терминал закрыт.",
   "Terminals": "Терминалы",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "Добавляет пункт «Панель агентов» в левую боковую панель. Следите за агентами, которые ждут вас, работают или закончили, и при желании за простаивающими.",
-  "Experimental": "Экспериментальные"
+  "Experimental": "Экспериментальные",
+  "Terminals of SSH hosts stay in the main window": "Терминалы SSH-хостов остаются в главном окне",
+  "Save the files of the workspace before moving it": "Сохраните файлы рабочей области перед перемещением",
+  "Main Window": "Главное окно",
+  "Show Window": "Показать окно",
+  "Move to Main Window": "Переместить в главное окно",
+  "Open in New Window": "Открыть в новом окне",
+  "Move to New Window": "Переместить в новое окно",
+  "Move to Window": "Переместить в окно",
+  "In another window": "В другом окне",
+  "{} and {} more": "{} и ещё {}"
 }

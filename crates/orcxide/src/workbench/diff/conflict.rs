@@ -131,7 +131,7 @@ impl Workbench {
 
     /// The warnings about editors whose unsaved changes go with these files.
     pub(super) fn unsaved_among(&self, paths: &[PathBuf], cx: &App) -> Vec<Line> {
-        let unsaved = self.unsaved_files(cx).into_iter();
+        let unsaved = self.unsaved_anywhere(cx).into_iter();
         unsaved
             .filter(|file| paths.contains(file))
             .map(|file| {

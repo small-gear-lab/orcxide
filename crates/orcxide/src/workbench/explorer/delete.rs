@@ -136,7 +136,7 @@ impl Workbench {
 
     /// A warning for every unsaved file that is at or under one of `paths`.
     pub(super) fn unsaved_under(&self, paths: &[PathBuf], cx: &App) -> Vec<Line> {
-        let unsaved = self.unsaved_files(cx);
+        let unsaved = self.unsaved_anywhere(cx);
         let lost = unsaved
             .iter()
             .filter(|file| paths.iter().any(|path| file.starts_with(path)));

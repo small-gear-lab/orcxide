@@ -124,6 +124,7 @@ impl Workbench {
                 })
                 .disabled(none_closed),
             );
+        let menu = Self::tab_window_entries(workbench, id, menu.separator(), window, cx);
         Self::split_entries(workbench, Item::Terminal(id), menu.separator(), window, cx)
     }
 

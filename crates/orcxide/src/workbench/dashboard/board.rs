@@ -815,7 +815,7 @@ impl AgentBoard {
         let view = self
             .workbench
             .upgrade()
-            .and_then(|w| w.read(cx).dashboard_view(shown.key));
+            .and_then(|w| w.read(cx).dashboard_view(shown.key, cx));
         let key = card.key;
         let body = view.map_or_else(
             || {

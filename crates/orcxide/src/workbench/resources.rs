@@ -45,7 +45,7 @@ pub(super) struct Resources {
     /// The memory of each terminal, by its first process.
     memory: HashMap<u32, u64>,
     /// The terminals of the daemon that no tab and nobody else shows.
-    orphans: Vec<SessionInfo>,
+    pub(super) orphans: Vec<SessionInfo>,
 }
 
 /// A terminal of this window.
@@ -109,11 +109,19 @@ impl Workbench {
         }
     }
 
-    fn own_sessions(&self) -> HashSet<SessionId> {
+    /// The sessions that the tabs of this window show.
+    pub(super) fn own_sessions_here(&self) -> HashSet<SessionId> {
         self.panes
             .values()
             .filter_map(|pane| pane.session)
             .collect()
+    }
+
+    /// The sessions that are spoken for, here or in another window: none of them is left over.
+    fn own_sessions(&self, cx: &App) -> HashSet<SessionId> {
+        let mut own = self.own_sessions_here();
+        own.extend(self.sessions_elsewhere(cx));
+        own
     }
 
     /// How many terminals run, and how many of them no tab shows.
@@ -147,7 +155,7 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let (sessions, memory) = reading.await;
             let _ = this.update(cx, |this, cx| {
-                let mut mine = this.own_sessions();
+                let mut mine = this.own_sessions(cx);
                 mine.extend(this.working_sessions());
                 this.usage.resources.orphans = left_over(sessions, &mine);
                 this.usage.resources.memory = memory;
@@ -264,7 +272,7 @@ impl Workbench {
         let Some(daemon) = self.daemon().filter(|_| !orphans.is_empty()) else {
             return;
         };
-        let mut mine = self.own_sessions();
+        let mut mine = self.own_sessions(cx);
         mine.extend(self.working_sessions());
         // Asked again: someone may have opened one since the question was put.
         let ending = cx.background_spawn(async move {

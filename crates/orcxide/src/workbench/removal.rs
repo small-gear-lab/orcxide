@@ -200,6 +200,33 @@ impl Workbench {
 
     /// What the window itself holds of a workspace: its terminals, its agents and a file that is not saved.
     pub(super) fn going_with(&self, path: &Path, cx: &App) -> Vec<Line> {
+        let mut terminals = self.terminals_of(path, cx);
+        // What other windows hold of it goes too.
+        for other in self.other_windows(cx) {
+            terminals.extend(other.workbench.read(cx).terminals_of(path, cx));
+        }
+        let unsaved = self.unsaved_anywhere(cx);
+        let mut lines = listed("Terminals and agents that will be closed: {}", &terminals);
+        let notes = self.notes_under(path);
+        if notes > 0 {
+            lines.push(Line::Warning(trf(
+                "Review notes that will be deleted: {}",
+                &[&notes.to_string()],
+            )));
+        }
+        for file in unsaved {
+            if file.starts_with(path) {
+                lines.push(Line::Warning(trf(
+                    "Unsaved changes of {} will be lost",
+                    &[&file_name(&file)],
+                )));
+            }
+        }
+        lines
+    }
+
+    /// The names of the terminals and agents of a workspace that are in this window.
+    fn terminals_of(&self, path: &Path, cx: &App) -> Vec<String> {
         let mut terminals = Vec::new();
         for workspace in &self.workspaces {
             if workspace.path.as_deref() != Some(path) {
@@ -222,23 +249,7 @@ impl Workbench {
                     .map(|asleep| trf("{} (agent)", &[&asleep.name])),
             );
         }
-        let mut lines = listed("Terminals and agents that will be closed: {}", &terminals);
-        let notes = self.notes_under(path);
-        if notes > 0 {
-            lines.push(Line::Warning(trf(
-                "Review notes that will be deleted: {}",
-                &[&notes.to_string()],
-            )));
-        }
-        for file in self.unsaved_files(cx) {
-            if file.starts_with(path) {
-                lines.push(Line::Warning(trf(
-                    "Unsaved changes of {} will be lost",
-                    &[&file_name(&file)],
-                )));
-            }
-        }
-        lines
+        terminals
     }
 }
 

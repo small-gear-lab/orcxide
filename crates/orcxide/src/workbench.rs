@@ -15,6 +15,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::time::{SystemTime, UNIX_EPOCH};
+pub use windows::Setup as WindowSetup;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
@@ -154,6 +155,7 @@ mod usage;
 mod usage_resume;
 mod view;
 mod view_menu;
+mod windows;
 mod write;
 
 const CONTEXT: &str = "Workbench";
@@ -363,6 +365,7 @@ pub struct Workbench {
     projects: projects::Projects,
     tray: tray_icon::TrayIcon,
     dashboard: dashboard::Dashboard,
+    windows: windows::Windows,
     /// The limits of the accounts, and the card that shows them.
     rates: rates::Rates,
     stats: stats::Stats,
@@ -545,6 +548,7 @@ impl Workbench {
             projects: projects::Projects::default(),
             tray: tray_icon::TrayIcon::default(),
             dashboard: dashboard::Dashboard::default(),
+            windows: windows::Windows::default(),
             rates: rates::Rates::default(),
             stats: stats::Stats::default(),
             usage_focus: cx.focus_handle(),
@@ -623,29 +627,33 @@ impl Workbench {
             switching: switching::Switching::default(),
             renaming: None,
             drop_hint: None,
-            // Tests must not run the shell of whoever runs them, with its settings and its history.
-            shell: cfg!(test).then(|| ("sh".to_owned(), Vec::new())),
+            shell: Self::shell_of_tests(),
             last_id: 0,
             font,
             terminal: TerminalConfig::default(),
             backend,
         };
         set_up(&mut this, window, cx);
-        this.begin(saved, options, window, cx);
-        this
+        this.begin(saved, options, window, cx)
     }
 
     /// Open the tabs, read what is shown and keep watch.
     fn begin(
-        &mut self,
+        mut self,
         saved: Option<&Saved>,
         options: SpawnOptions,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Self {
         self.first_tabs(saved, options, window, cx);
         self.refresh(window, cx);
-        Self::watch(window, cx);
+        self.watch(window, cx);
+        self
+    }
+
+    /// Tests must not run the shell of whoever runs them, with its settings and its history.
+    fn shell_of_tests() -> Option<(String, Vec<String>)> {
+        cfg!(test).then(|| ("sh".to_owned(), Vec::new()))
     }
 
     /// The variables the forges are asked with. Tests must not see those of whoever runs them.
@@ -665,8 +673,16 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.register_window(window, cx);
         if let Some(saved) = saved {
             self.restore(saved, window, cx);
+        }
+        // What is beside the main window has only what was in it.
+        if self.is_secondary() {
+            return;
+        }
+        if let Some(saved) = saved {
+            self.reopen_windows(saved, cx);
         }
         self.recover_drafts(window, cx);
         // A workspace that came back with tabs of files only stays as it was.
@@ -679,7 +695,8 @@ impl Workbench {
     }
 
     /// What goes on beside the window as long as it is there.
-    fn watch(window: &Window, cx: &Context<Self>) {
+    fn watch(&self, window: &Window, cx: &Context<Self>) {
+        self.refresh(window, cx);
         Self::ask_before_closing(window, cx);
         Self::watch_usage(window, cx);
         Self::watch_agents(window, cx);
@@ -691,6 +708,13 @@ impl Workbench {
         window.on_window_should_close(cx, move |window, cx| {
             asked
                 .update(cx, |this, cx| {
+                    if this.is_secondary() {
+                        // Its tabs go back to the main window, which closes it.
+                        if this.may_close_window(window, cx) {
+                            this.give_back(cx);
+                        }
+                        return false;
+                    }
                     !this.close_to_tray(window, cx) && this.may_close_window(window, cx)
                 })
                 .unwrap_or(true)
@@ -839,6 +863,11 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(there) = &path
+            && self.show_elsewhere(there.clone(), cx)
+        {
+            return;
+        }
         self.enter_workspace(path);
         if self.workspace().tabs.is_empty() {
             let shell = self.new_shell();
@@ -971,12 +1000,16 @@ impl Workbench {
                     .collect(),
             })
             .collect();
-        self.backend.save_layout(&Saved {
+        let mine = Saved {
             workspaces,
             active: self.active,
             browser: self.saved_browser(),
             floating: self.prefs.floating.saved(session),
-        });
+            windows: Vec::new(),
+        };
+        if let Some(whole) = self.with_the_others(mine) {
+            self.backend.save_layout(&whole);
+        }
     }
 
     fn open_tab(
@@ -1281,6 +1314,19 @@ impl Workbench {
         }
         self.remember();
         let terminals = self.workspaces.iter().any(|w| !w.tabs.is_empty());
+        if !terminals && self.files.is_empty() {
+            if self.is_secondary() {
+                self.leave(window, cx);
+                return;
+            }
+            // The main window stays while there are others.
+            if !self.other_windows(cx).is_empty() {
+                self.enter_workspace(None);
+                let shell = self.new_shell();
+                self.open_tab(shell, None, window, cx);
+                return;
+            }
+        }
         if !terminals && !self.unsaved_files(cx).is_empty() {
             // The program of the last terminal ended by itself: the window stays for the files.
             self.ask_unsaved(Vec::new(), window, cx);

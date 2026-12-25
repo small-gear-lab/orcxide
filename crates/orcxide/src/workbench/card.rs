@@ -369,7 +369,9 @@ impl Workbench {
             name = format!("{name} [{}]", details.status.label());
         }
         let pinned = details.is_some_and(|d| d.pinned);
-        let status = self.agent_status(&worktree.path);
+        let status = self
+            .agent_status(&worktree.path)
+            .max(self.status_elsewhere(&worktree.path, cx));
         let edited = worktree.path.clone();
         let path = worktree.path.clone();
         let repository = project.repository.path.clone();
@@ -415,6 +417,7 @@ impl Workbench {
                     .children(self.card_lines(entry, project, head, cx)),
             )
             .children(self.cache_mark(&worktree.path, cx))
+            .children(self.window_marker(&worktree.path, cx))
             .children(
                 self.age_of(&worktree.path)
                     .map(|age| div().text_xs().text_color(muted).child(age)),

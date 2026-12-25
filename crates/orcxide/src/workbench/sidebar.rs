@@ -123,7 +123,7 @@ pub(super) struct Sidebar {
     /// The model it starts with, when not its own choice.
     pub(super) model: Option<&'static str>,
     /// What went wrong last.
-    problem: Option<SharedString>,
+    pub(super) problem: Option<SharedString>,
     /// A change is being made.
     busy: bool,
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
@@ -1000,6 +1000,15 @@ impl Workbench {
         })
     }
 
+    /// Whether a terminal of the repository is open in any window.
+    pub(super) fn has_terminals_anywhere(&self, repository: &Path, cx: &App) -> bool {
+        self.has_terminals(repository)
+            || self
+                .other_windows(cx)
+                .iter()
+                .any(|other| other.workbench.read(cx).has_terminals(repository))
+    }
+
     /// Take a repository off the list. Its terminals would be lost from sight, so they have to be closed first.
     pub(super) fn forget_repository(
         &mut self,
@@ -1007,7 +1016,7 @@ impl Workbench {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_terminals(&repository) {
+        if self.has_terminals_anywhere(&repository, cx) {
             self.sidebar.problem = Some(tr("Close the terminals of the repository first").into());
             cx.notify();
             return;
@@ -1022,6 +1031,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drop_elsewhere(path, cx);
         let Some(at) = self
             .workspaces
             .iter()
@@ -1039,6 +1049,9 @@ impl Workbench {
                 .position(|(i, w)| i != at && !w.tabs.is_empty());
             match elsewhere {
                 Some(other) => self.active = other,
+                // A window beside the main one goes with its last terminal instead: the first workspace, of no
+                // repository, is always there.
+                None if self.is_secondary() => self.active = 0,
                 None => self.show_workspace(None, window, cx),
             }
         }
@@ -1092,7 +1105,16 @@ impl Workbench {
         let folded = &self.kept.view.list.folded;
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut shown_at = None;
-        for group in self.groups() {
+        for mut group in self.groups() {
+            // A window beside the main one lists what is in it.
+            if self.is_secondary() {
+                group
+                    .entries
+                    .retain(|e| self.holds(Some(&projects[e.project].worktrees[e.place].path)));
+                if group.entries.is_empty() {
+                    continue;
+                }
+            }
             let key = group.head.key(projects);
             let closed = folded.contains(&key);
             match group.head {

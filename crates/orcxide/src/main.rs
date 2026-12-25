@@ -412,6 +412,7 @@ fn main() -> ExitCode {
                     let font = config.font.clone();
                     let mut workbench =
                         Workbench::with(options, backend, font, window, cx, |new, window, cx| {
+                            new.set_window_setup(window_setup(log.clone()));
                             apply(new, config, log, window, cx);
                             connect_hosts(new, window, cx);
                             keep_drafts(new);
@@ -423,6 +424,18 @@ fn main() -> ExitCode {
             .detach_and_log_err(cx);
         });
     ExitCode::SUCCESS
+}
+
+/// What a window beside the first one is given: the settings as they are by then.
+fn window_setup(log: Option<PathBuf>) -> workbench::WindowSetup {
+    std::rc::Rc::new(move |workbench, window, cx| {
+        let config = Config::load().unwrap_or_else(|error| {
+            eprintln!("orcxide: {error}; using the default settings");
+            Config::default()
+        });
+        apply(workbench, config, log.clone(), window, cx);
+        keep_drafts(workbench);
+    })
 }
 
 /// Let the window connect to SSH hosts, and ask there what `ssh` asks.

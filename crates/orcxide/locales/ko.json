@@ -2954,5 +2954,15 @@
   "This terminal is closed.": "이 터미널은 닫혔습니다.",
   "Terminals": "터미널",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "왼쪽 사이드바에 에이전트 대시보드 항목을 추가합니다. 확인이 필요하거나 작업 중이거나 완료된 에이전트를 살펴보고, 원하면 대기 중인 에이전트도 볼 수 있습니다.",
-  "Experimental": "실험적 기능"
+  "Experimental": "실험적 기능",
+  "Terminals of SSH hosts stay in the main window": "SSH 호스트의 터미널은 기본 창에 남습니다",
+  "Save the files of the workspace before moving it": "옮기기 전에 작업 공간의 파일을 저장하세요",
+  "Main Window": "기본 창",
+  "Show Window": "창 보기",
+  "Move to Main Window": "기본 창으로 이동",
+  "Open in New Window": "새 창에서 열기",
+  "Move to New Window": "새 창으로 이동",
+  "Move to Window": "창으로 이동",
+  "In another window": "다른 창에 있음",
+  "{} and {} more": "{} 외 {}개"
 }

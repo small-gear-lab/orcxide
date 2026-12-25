@@ -85,6 +85,9 @@ repository off the list once its terminals are closed. A folder without git can 
 without worktrees, and that is asked about first. A folder with repositories under it offers to add the chosen ones at once. The list is kept in
 `~/.local/share/orcxide/registry.json`.
 
+A workspace or a tab opens in a window of its own from its menu (**Open in New Window**, **Move to New Window**), with
+its programs running; closing that window gives the tabs back.
+
 With `[dashboard] enabled`, or the switch in the settings, the sidebar has an Agent Dashboard: the agents of every
 workspace in columns by their state, over the panes or in a window of its own. A card shows the screen of the agent's
 terminal and goes to it.

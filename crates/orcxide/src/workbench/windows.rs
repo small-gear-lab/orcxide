@@ -1,0 +1,813 @@
+// What the menus offer, their words and what becomes of a window that is closed follow Orca
+// (https://github.com/stablyai/orca), commit f1b33602821c:
+//   src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeWindowMenuItems.tsx
+//   src/renderer/src/components/tab-bar/pane-actions/TabWindowMenuItems.tsx
+//   src/renderer/src/components/window-ownership/WindowMarkerBadge.tsx
+//   src/main/runtime/window-ownership/window-ownership-close-release.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Several windows. Each has a workbench of its own with the tabs that are in it; a tab is in one of them. They share
+//! the daemon, so that a tab goes from one to another with its programs running. The first window is the main one:
+//! what goes on once for the program goes on there, and closing another gives it its tabs back.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::*;
+use orcxide_protocol::SessionId;
+use orcxide_terminal::SpawnOptions;
+
+use super::{Pane, Tab, Workbench, sidebar_menu::entry};
+use crate::i18n::{tr, trf};
+use crate::layout::Id;
+use crate::saved::{Asleep, Saved, SavedFile, SavedWindow};
+use crate::status::Status;
+
+/// What gives a window the settings, as the first one was given them.
+pub type Setup = Rc<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
+
+/// The number of the main window.
+const MAIN: u32 = 0;
+
+/// What the windows remember together: the daemon keeps one layout.
+#[derive(Default)]
+struct Kept {
+    main: Option<Saved>,
+    others: BTreeMap<u32, SavedWindow>,
+    last: u32,
+}
+
+/// What a workbench knows of its window among the others.
+#[derive(Default)]
+pub(super) struct Windows {
+    number: u32,
+    kept: Rc<RefCell<Kept>>,
+    setup: Option<Setup>,
+}
+
+#[derive(Clone)]
+struct Member {
+    number: u32,
+    workbench: WeakEntity<Workbench>,
+    window: AnyWindowHandle,
+}
+
+/// The windows that are open.
+#[derive(Default)]
+struct Registry(Vec<Member>);
+
+impl Global for Registry {}
+
+/// Another window.
+pub(super) struct Other {
+    pub(super) number: u32,
+    pub(super) workbench: Entity<Workbench>,
+    pub(super) window: AnyWindowHandle,
+}
+
+/// What is moved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Moved {
+    Tab(Id),
+    Workspace(Option<PathBuf>),
+    All,
+}
+
+/// Where to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Destination {
+    New,
+    Window(u32),
+}
+
+/// What of one workspace goes to another window.
+struct Packed {
+    path: Option<PathBuf>,
+    tabs: Vec<(Tab, Vec<(Id, Pane)>)>,
+    files: Vec<SavedFile>,
+    asleep: Vec<Asleep>,
+}
+
+impl Workbench {
+    /// How the other windows are given the settings.
+    pub fn set_window_setup(&mut self, setup: Setup) {
+        self.windows.setup = Some(setup);
+    }
+
+    pub(super) const fn is_secondary(&self) -> bool {
+        self.windows.number != MAIN
+    }
+
+    /// Make this window known to the others.
+    pub(super) fn register_window(&self, window: &Window, cx: &mut Context<Self>) {
+        let member = Member {
+            number: self.windows.number,
+            workbench: cx.weak_entity(),
+            window: window.window_handle(),
+        };
+        let registry = cx.default_global::<Registry>();
+        registry.0.retain(|m| m.number != member.number);
+        registry.0.push(member);
+    }
+
+    /// The other windows, the main one first.
+    pub(super) fn other_windows(&self, cx: &App) -> Vec<Other> {
+        let Some(registry) = cx.try_global::<Registry>() else {
+            return Vec::new();
+        };
+        let mut others: Vec<Other> = registry
+            .0
+            .iter()
+            .filter(|m| m.number != self.windows.number)
+            .filter_map(|m| {
+                Some(Other {
+                    number: m.number,
+                    workbench: m.workbench.upgrade()?,
+                    window: m.window,
+                })
+            })
+            .collect();
+        others.sort_by_key(|other| other.number);
+        others
+    }
+
+    /// The window of the number, when it is another than this.
+    pub(super) fn window_of(&self, number: u32, cx: &App) -> Option<Other> {
+        let others = self.other_windows(cx);
+        others.into_iter().find(|other| other.number == number)
+    }
+
+    /// The files with changes that are not on disk, in every window.
+    pub(super) fn unsaved_anywhere(&self, cx: &App) -> Vec<PathBuf> {
+        let mut unsaved = self.unsaved_files(cx);
+        for other in self.other_windows(cx) {
+            unsaved.extend(other.workbench.read(cx).unsaved_files(cx));
+        }
+        unsaved
+    }
+
+    /// Whether this window has something of the workspace.
+    pub(super) fn holds(&self, path: Option<&Path>) -> bool {
+        self.workspaces
+            .iter()
+            .any(|w| w.path.as_deref() == path && (!w.tabs.is_empty() || !w.asleep.is_empty()))
+            || self.files.iter().any(|f| f.workspace.as_deref() == path)
+    }
+
+    /// The other window the workspace is in, when this one has nothing of it.
+    pub(super) fn elsewhere(&self, path: &Path, cx: &App) -> Option<Other> {
+        if self.holds(Some(path)) {
+            return None;
+        }
+        self.other_windows(cx)
+            .into_iter()
+            .find(|other| other.workbench.read(cx).holds(Some(path)))
+    }
+
+    /// The sessions that are shown in other windows.
+    pub(super) fn sessions_elsewhere(&self, cx: &App) -> HashSet<SessionId> {
+        self.other_windows(cx)
+            .iter()
+            .flat_map(|other| {
+                let other = other.workbench.read(cx);
+                let mut sessions = other.own_sessions_here();
+                sessions.extend(other.working_sessions());
+                sessions
+            })
+            .collect()
+    }
+
+    /// What the agents of a workspace in other windows are doing.
+    pub(super) fn status_elsewhere(&self, path: &PathBuf, cx: &App) -> Option<Status> {
+        self.other_windows(cx)
+            .iter()
+            .filter_map(|other| other.workbench.read(cx).agent_status(path))
+            .max()
+    }
+
+    /// The mark of a workspace that is in another window.
+    pub(super) fn window_marker(&self, path: &Path, cx: &App) -> Option<AnyElement> {
+        self.elsewhere(path, cx)?;
+        let marker = div()
+            .id("in-another-window")
+            .debug_selector(|| "in-another-window".to_owned())
+            .flex_none()
+            .text_color(cx.theme().muted_foreground)
+            .child(Icon::new(IconName::AppWindow).size_3())
+            .tooltip(|window, cx| Tooltip::new(tr("In another window")).build(window, cx));
+        Some(marker.into_any_element())
+    }
+
+    /// Show a workspace of another window there.
+    pub(super) fn show_elsewhere(&self, path: PathBuf, cx: &mut Context<Self>) -> bool {
+        let Some(other) = self.elsewhere(&path, cx) else {
+            return false;
+        };
+        cx.defer(move |cx| {
+            let _ = other.window.update(cx, |_, window, cx| {
+                window.activate_window();
+                other.workbench.update(cx, |this, cx| {
+                    this.show_workspace(Some(path), window, cx);
+                });
+            });
+        });
+        true
+    }
+
+    /// End what other windows have of a workspace that is gone.
+    pub(super) fn drop_elsewhere(&self, path: &Path, cx: &mut Context<Self>) {
+        for other in self.other_windows(cx) {
+            if !other.workbench.read(cx).holds(Some(path)) {
+                continue;
+            }
+            let path = path.to_owned();
+            cx.defer(move |cx| {
+                let _ = other.window.update(cx, |_, window, cx| {
+                    other.workbench.update(cx, |this, cx| {
+                        this.drop_workspace(&path, window, cx);
+                    });
+                });
+            });
+        }
+    }
+
+    /// Keep what this window looks like beside what the others look like, and give all of it.
+    pub(super) fn with_the_others(&self, mine: Saved) -> Option<Saved> {
+        let mut kept = self.windows.kept.borrow_mut();
+        if self.windows.number == MAIN {
+            kept.main = Some(mine);
+        } else {
+            let part = SavedWindow {
+                workspaces: mine.workspaces,
+                active: mine.active,
+            };
+            kept.others.insert(self.windows.number, part);
+        }
+        let mut whole = kept.main.clone()?;
+        whole.windows = kept.others.values().cloned().collect();
+        Some(whole)
+    }
+
+    /// Open again the windows that were beside the main one.
+    pub(super) fn reopen_windows(&self, saved: &Saved, cx: &mut Context<Self>) {
+        let parts: Vec<SavedWindow> = saved.windows.clone();
+        if parts.is_empty() {
+            return;
+        }
+        // Known before the first of them is there, so that nothing of them is forgotten in the meantime.
+        let numbered: Vec<(u32, SavedWindow)> = {
+            let mut kept = self.windows.kept.borrow_mut();
+            parts
+                .into_iter()
+                .map(|part| {
+                    kept.last += 1;
+                    let number = kept.last;
+                    kept.others.insert(number, part.clone());
+                    (number, part)
+                })
+                .collect()
+        };
+        let main = cx.entity();
+        cx.defer(move |cx| {
+            for (number, part) in numbered {
+                Self::open_beside(&main, number, Some(part), cx).detach_and_log_err(cx);
+            }
+        });
+    }
+
+    /// Open the window `number` beside the main one, with what `part` remembers.
+    fn open_beside(
+        source: &Entity<Self>,
+        number: u32,
+        part: Option<SavedWindow>,
+        cx: &mut App,
+    ) -> Task<anyhow::Result<(AnyWindowHandle, Entity<Self>)>> {
+        let this = source.read(cx);
+        let main = if this.is_secondary() {
+            this.window_of(MAIN, cx).map(|other| other.workbench)
+        } else {
+            Some(source.clone())
+        };
+        let backend = this.backend.clone();
+        let font = this.font.clone();
+        let windows = Windows {
+            number,
+            kept: this.windows.kept.clone(),
+            setup: this.windows.setup.clone(),
+        };
+        let shell = this.shell.clone();
+        let status_directory = this.status_directory.clone();
+        let terminal = this.terminal.clone();
+        let part = part.map(|part| Saved {
+            workspaces: part.workspaces,
+            active: part.active,
+            browser: None,
+            floating: None,
+            windows: Vec::new(),
+        });
+        let size = size(px(900.), px(640.));
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::centered(None, size, cx)),
+            app_id: Some("orcxide".to_owned()),
+            titlebar: Some(TitlebarOptions {
+                title: Some("orcxide".into()),
+                ..TitlebarOptions::default()
+            }),
+            ..WindowOptions::default()
+        };
+        gpui_kit::open_window(options, cx, move |window, cx| {
+            let setup = windows.setup.clone();
+            let secondary = cx.new(|cx| {
+                Self::build(
+                    part.as_ref(),
+                    SpawnOptions::default(),
+                    backend,
+                    font.clone(),
+                    window,
+                    cx,
+                    |new, window, cx| {
+                        new.windows = windows;
+                        new.shell = shell;
+                        new.status_directory = status_directory;
+                        new.set_terminal(font, terminal, cx);
+                        if let Some(setup) = setup {
+                            setup(new, window, cx);
+                        }
+                        // Tidying up is done once, by the main window.
+                        new.rules = crate::config::CleanupConfig::default();
+                    },
+                )
+            });
+            if let Some(main) = main {
+                secondary.update(cx, |_, cx| {
+                    // It goes with the main window, and is remembered to come back with it.
+                    cx.observe_release_in(&main, window, |_, _, window, _| {
+                        window.remove_window();
+                    })
+                    .detach();
+                });
+                main.update(cx, |_, cx| {
+                    cx.observe(&secondary, |_, _, cx| cx.notify()).detach();
+                });
+            }
+            secondary
+        })
+    }
+
+    /// Why what is asked to move stays.
+    fn refuses_to_move(&self, moved: &Moved, to: Destination, cx: &App) -> Option<String> {
+        if to == Destination::Window(MAIN) {
+            return None;
+        }
+        let mut tabs = self.workspaces.iter().flat_map(|w| {
+            let tabs = w.tabs.iter();
+            tabs.map(|tab| (w.path.as_deref(), tab))
+        });
+        let remote = tabs.any(|(path, tab)| {
+            let goes = match moved {
+                Moved::Tab(id) => tab.id == *id,
+                Moved::Workspace(of) => path == of.as_deref(),
+                Moved::All => true,
+            };
+            goes && tab.host.is_some()
+        });
+        if remote {
+            return Some(tr("Terminals of SSH hosts stay in the main window").to_owned());
+        }
+        let unsaved = match moved {
+            Moved::Workspace(of) => self
+                .files
+                .iter()
+                .any(|file| file.workspace == *of && file.unsaved(cx)),
+            Moved::All => !self.unsaved_files(cx).is_empty(),
+            Moved::Tab(_) => false,
+        };
+        unsaved.then(|| tr("Save the files of the workspace before moving it").to_owned())
+    }
+
+    /// Move a tab, a workspace or all there is to another window.
+    pub(super) fn move_to_window(&mut self, moved: Moved, to: Destination, cx: &mut Context<Self>) {
+        if let Some(why) = self.refuses_to_move(&moved, to, cx) {
+            self.sidebar.problem = Some(why.into());
+            cx.notify();
+            return;
+        }
+        let source = cx.entity();
+        cx.defer(move |cx| Self::carry(source, moved, to, cx));
+    }
+
+    fn carry(source: Entity<Self>, moved: Moved, to: Destination, cx: &mut App) {
+        let windows = |cx: &App| cx.try_global::<Registry>().map(|r| r.0.clone());
+        let number = source.read(cx).windows.number;
+        let Some(from) = windows(cx).and_then(|all| all.into_iter().find(|m| m.number == number))
+        else {
+            return;
+        };
+        match to {
+            Destination::Window(number) => {
+                let to = windows(cx).and_then(|all| all.into_iter().find(|m| m.number == number));
+                if let Some(to) = to
+                    && let Some(target) = to.workbench.upgrade()
+                {
+                    Self::transfer(&source, from.window, &target, to.window, &moved, cx);
+                }
+            }
+            Destination::New => {
+                let number = {
+                    let kept = source.read(cx).windows.kept.clone();
+                    let mut kept = kept.borrow_mut();
+                    kept.last += 1;
+                    kept.last
+                };
+                // It starts with nothing: what moves comes to it.
+                let nothing = SavedWindow {
+                    workspaces: Vec::new(),
+                    active: 0,
+                };
+                let opening = Self::open_beside(&source, number, Some(nothing), cx);
+                cx.spawn(async move |cx| {
+                    let (window, target) = opening.await?;
+                    cx.update(|cx| {
+                        Self::transfer(&source, from.window, &target, window, &moved, cx);
+                    });
+                    anyhow::Ok(())
+                })
+                .detach_and_log_err(cx);
+            }
+        }
+    }
+
+    fn transfer(
+        source: &Entity<Self>,
+        from: AnyWindowHandle,
+        target: &Entity<Self>,
+        to: AnyWindowHandle,
+        moved: &Moved,
+        cx: &mut App,
+    ) {
+        let Ok(parcel) = from.update(cx, |_, _, cx| {
+            source.update(cx, |this, cx| this.pack(moved, cx))
+        }) else {
+            return;
+        };
+        let _ = to.update(cx, |_, window, cx| {
+            window.activate_window();
+            target.update(cx, |this, cx| this.unpack(parcel, window, cx));
+        });
+        let _ = from.update(cx, |_, window, cx| {
+            source.update(cx, |this, cx| this.settle_after_moving(window, cx));
+        });
+    }
+
+    /// Take out of this window what moves, with its programs running.
+    fn pack(&mut self, moved: &Moved, cx: &mut Context<Self>) -> Vec<Packed> {
+        let mut parcel = Vec::new();
+        for at in 0..self.workspaces.len() {
+            let path = self.workspaces[at].path.clone();
+            let whole = match moved {
+                Moved::Tab(_) => false,
+                Moved::Workspace(of) => path == *of,
+                Moved::All => true,
+            };
+            let goes: Vec<usize> = (0..self.workspaces[at].tabs.len())
+                .filter(|&index| whole || *moved == Moved::Tab(self.workspaces[at].tabs[index].id))
+                .collect();
+            if !whole && goes.is_empty() {
+                continue;
+            }
+            let mut tabs = Vec::new();
+            for &index in goes.iter().rev() {
+                let workspace = &mut self.workspaces[at];
+                let tab = workspace.tabs.remove(index);
+                if index < workspace.current {
+                    workspace.current -= 1;
+                }
+                workspace.current = workspace
+                    .current
+                    .min(workspace.tabs.len().saturating_sub(1));
+                let panes = tab
+                    .layout
+                    .panes()
+                    .into_iter()
+                    .filter_map(|id| {
+                        if self.chat.as_ref().is_some_and(|chat| chat.pane == id) {
+                            self.close_chat(cx);
+                        }
+                        Some((id, self.panes.remove(&id)?))
+                    })
+                    .collect();
+                tabs.push((tab, panes));
+            }
+            tabs.reverse();
+            let (mut files, mut asleep) = (Vec::new(), Vec::new());
+            if whole {
+                files = self.saved_files(path.as_deref());
+                self.drop_files(|file| file.workspace == path, cx);
+                asleep = std::mem::take(&mut self.workspaces[at].asleep);
+                self.workspaces[at].groups = crate::groups::Groups::default();
+            }
+            parcel.push(Packed {
+                path,
+                tabs,
+                files,
+                asleep,
+            });
+        }
+        // A workspace that was never opened goes too: it is opened there.
+        if parcel.is_empty()
+            && let Moved::Workspace(path) = moved
+        {
+            parcel.push(Packed {
+                path: path.clone(),
+                tabs: Vec::new(),
+                files: Vec::new(),
+                asleep: Vec::new(),
+            });
+        }
+        parcel
+    }
+
+    /// Put into this window what came from another.
+    fn unpack(&mut self, parcel: Vec<Packed>, window: &mut Window, cx: &mut Context<Self>) {
+        let mut shown = None;
+        for packed in parcel {
+            let at = self.workspace_of(packed.path.clone());
+            let came = !packed.tabs.is_empty();
+            for (mut tab, panes) in packed.tabs {
+                let mut numbers = HashMap::new();
+                for (was, pane) in panes {
+                    let id = self.next_id();
+                    self.adopt(id, pane, window, cx);
+                    numbers.insert(was, id);
+                }
+                let mut splits = Vec::new();
+                for _ in 0..numbers.len() {
+                    splits.push(self.next_id());
+                }
+                let Some(layout) = tab
+                    .layout
+                    .renumbered(&mut |pane| numbers.get(&pane).copied(), &mut || {
+                        splits.pop().unwrap_or_default()
+                    })
+                else {
+                    continue;
+                };
+                tab.id = self.next_id();
+                tab.active = numbers
+                    .get(&tab.active)
+                    .copied()
+                    .unwrap_or_else(|| layout.panes()[0]);
+                tab.layout = layout;
+                self.workspaces[at].current = self.workspaces[at].tabs.len();
+                self.workspaces[at].tabs.push(tab);
+            }
+            for file in &packed.files {
+                let id = self.reopen_file(at, &file.path, file.preview, window, cx);
+                self.restore_pin(id, file.pinned);
+            }
+            self.workspaces[at].asleep.extend(packed.asleep);
+            if came || shown.is_none() {
+                shown = Some(packed.path);
+            }
+        }
+        if let Some(path) = shown {
+            self.show_workspace(path, window, cx);
+            self.sync_groups();
+            if let Some(index) = self.tab().map(|_| self.workspace().current) {
+                self.show_tab(index, window, cx);
+            }
+        }
+        self.remember();
+        cx.notify();
+    }
+
+    /// Make a pane of another window one of this.
+    fn adopt(&mut self, id: Id, pane: Pane, window: &mut Window, cx: &mut Context<Self>) {
+        let workbench = cx.weak_entity();
+        let (font, terminal) = (self.font.clone(), self.terminal.clone());
+        pane.view.update(cx, |view, cx| {
+            view.rehome(window, cx);
+            view.configure(font, terminal, cx);
+            view.menu_known = Some(Self::pane_facts(workbench.clone(), id));
+            view.menu_extra = Some(Self::quick_pane_menu(workbench));
+        });
+        let events = cx.subscribe_in(&pane.view, window, move |this, _, event, window, cx| {
+            this.pane_event(id, event.clone(), window, cx);
+        });
+        let pane = Pane {
+            _events: events,
+            ..pane
+        };
+        self.panes.insert(id, pane);
+    }
+
+    /// Show something else when what was shown went, and close a window that is not the main one and is empty.
+    fn settle_after_moving(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let here = self.workspace().path.clone();
+        if self.tab().is_none() && !self.holds(here.as_deref()) {
+            let other = self
+                .workspaces
+                .iter()
+                .position(|w| !w.tabs.is_empty())
+                .map(|at| self.workspaces[at].path.clone());
+            if let Some(path) = other {
+                self.show_workspace(path, window, cx);
+            } else if self.is_secondary() && self.files.is_empty() {
+                self.leave(window, cx);
+                return;
+            } else if !self.is_secondary() {
+                self.enter_workspace(None);
+                if self.workspace().tabs.is_empty() {
+                    let shell = self.new_shell();
+                    self.open_tab(shell, None, window, cx);
+                }
+            }
+        }
+        self.sync_groups();
+        self.focus_active(window, cx);
+        self.remember();
+        cx.notify();
+    }
+
+    /// Close this window, which is not the main one and has nothing left.
+    pub(super) fn leave(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let number = self.windows.number;
+        self.windows.kept.borrow_mut().others.remove(&number);
+        cx.default_global::<Registry>()
+            .0
+            .retain(|m| m.number != number);
+        // The main window writes what is left of the layout, without this one.
+        if let Some(main) = self.window_of(MAIN, cx) {
+            cx.defer(move |cx| {
+                main.workbench.update(cx, |this, cx| {
+                    this.remember();
+                    cx.notify();
+                });
+            });
+        }
+        window.remove_window();
+    }
+
+    /// What closing a window that is not the main one does: its tabs go back there, running as they were.
+    pub(super) fn give_back(&mut self, cx: &mut Context<Self>) {
+        self.move_to_window(Moved::All, Destination::Window(MAIN), cx);
+    }
+
+    /// Whether another window has a file that is not saved; it is then asked about it.
+    pub(super) fn others_keep_the_window(&self, cx: &mut Context<Self>) -> bool {
+        let Some(other) = self
+            .other_windows(cx)
+            .into_iter()
+            .find(|other| !other.workbench.read(cx).unsaved_files(cx).is_empty())
+        else {
+            return false;
+        };
+        cx.defer(move |cx| {
+            let _ = other.window.update(cx, |_, window, cx| {
+                window.activate_window();
+                other.workbench.update(cx, |this, cx| {
+                    this.may_close_window(window, cx);
+                });
+            });
+        });
+        true
+    }
+
+    /// The names of the workspaces of another window, by which it is told apart.
+    fn window_name(&self, other: &Other, cx: &App) -> String {
+        if other.number == MAIN {
+            return tr("Main Window").to_owned();
+        }
+        let held = other.workbench.read(cx);
+        let mut names = held
+            .workspaces
+            .iter()
+            .filter(|w| !w.tabs.is_empty())
+            .map(|w| {
+                w.path
+                    .as_deref()
+                    .map_or_else(|| tr("Terminals").to_owned(), |p| self.workspace_name(p))
+            });
+        let first = names.next().unwrap_or_else(|| tr("Terminals").to_owned());
+        let more = names.count();
+        if more == 0 {
+            first
+        } else {
+            trf("{} and {} more", &[&first, &more.to_string()])
+        }
+    }
+
+    /// The windows something can be moved to, with their names.
+    fn destinations(&self, cx: &App) -> Vec<(u32, String)> {
+        self.other_windows(cx)
+            .iter()
+            .map(|other| (other.number, self.window_name(other, cx)))
+            .collect()
+    }
+
+    /// The entries of the menu of a workspace that move it to another window.
+    pub(super) fn window_entries(
+        workbench: &WeakEntity<Self>,
+        path: &Path,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        if let Some(other) = this.elsewhere(path, cx) {
+            let (shown, back) = (path.to_owned(), path.to_owned());
+            let number = other.number;
+            let menu = menu.item(entry(workbench, "Show Window", move |this, window, cx| {
+                this.show_workspace(Some(shown.clone()), window, cx);
+            }));
+            if number == MAIN || this.is_secondary() {
+                return menu;
+            }
+            return menu.item(entry(
+                workbench,
+                "Move to Main Window",
+                move |this, _, cx| {
+                    this.bring_back(number, back.clone(), cx);
+                },
+            ));
+        }
+        let destinations = this.destinations(cx);
+        let moved = Moved::Workspace(Some(path.to_owned()));
+        let new = moved.clone();
+        let menu = menu.item(entry(
+            workbench,
+            "Open in New Window",
+            move |this, _, cx| {
+                this.move_to_window(new.clone(), Destination::New, cx);
+            },
+        ));
+        Self::destination_entries(workbench, moved, destinations, menu, window, cx)
+    }
+
+    /// The entries of the menu of a tab that move it to another window.
+    pub(super) fn tab_window_entries(
+        workbench: &WeakEntity<Self>,
+        tab: Id,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let destinations = this.read(cx).destinations(cx);
+        let menu = menu.item(entry(
+            workbench,
+            "Move to New Window",
+            move |this, _, cx| this.move_to_window(Moved::Tab(tab), Destination::New, cx),
+        ));
+        Self::destination_entries(workbench, Moved::Tab(tab), destinations, menu, window, cx)
+    }
+
+    fn destination_entries(
+        workbench: &WeakEntity<Self>,
+        moved: Moved,
+        destinations: Vec<(u32, String)>,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        if destinations.is_empty() {
+            return menu;
+        }
+        let workbench = workbench.clone();
+        menu.submenu(tr("Move to Window"), window, cx, move |mut menu, _, _| {
+            for (number, name) in &destinations {
+                let (number, moved, workbench) = (*number, moved.clone(), workbench.clone());
+                menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {
+                    let moved = moved.clone();
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.move_to_window(moved, Destination::Window(number), cx);
+                    });
+                }));
+            }
+            menu
+        })
+    }
+
+    /// Have the window `number` give a workspace back to this one, the main one.
+    pub(super) fn bring_back(&self, number: u32, path: PathBuf, cx: &mut Context<Self>) {
+        let Some(other) = self.window_of(number, cx) else {
+            return;
+        };
+        cx.defer(move |cx| {
+            other.workbench.update(cx, |this, cx| {
+                this.move_to_window(Moved::Workspace(Some(path)), Destination::Window(MAIN), cx);
+            });
+        });
+    }
+}

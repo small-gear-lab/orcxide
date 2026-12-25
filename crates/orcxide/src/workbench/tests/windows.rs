@@ -1,0 +1,259 @@
+//! Tabs and workspaces in several windows, with real shells.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use orcxide_protocol::RuntimeDirectory;
+
+use super::super::Workbench;
+use super::super::confirm::Line;
+use super::super::windows::{Destination, Moved};
+use super::{connected, serve, stop, workbench};
+
+/// The workbench of the window beside the main one, which there is one of.
+fn beside(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<Entity<Workbench>> {
+    cx.executor().run_until_parked();
+    cx.read_entity(view, |this, cx| {
+        let others = this.other_windows(cx);
+        assert!(others.len() < 2);
+        others.into_iter().next().map(|other| other.workbench)
+    })
+}
+
+fn move_to(view: &Entity<Workbench>, moved: Moved, to: Destination, cx: &mut VisualTestContext) {
+    cx.update(|_, cx| view.update(cx, |this, cx| this.move_to_window(moved, to, cx)));
+    cx.run_until_parked();
+}
+
+fn tabs(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
+    cx.read_entity(view, |this, _| {
+        this.workspaces.iter().map(|w| w.tabs.len()).sum()
+    })
+}
+
+/// Type `line` into the shell that `view` shows, and wait for `expected` on its screen.
+fn run(view: &Entity<Workbench>, line: &str, expected: &str, cx: &mut VisualTestContext) {
+    let pane = cx.read_entity(view, |this, _| this.active_view().expect("a pane").clone());
+    cx.update(|_, cx| pane.read(cx).paste(&format!("{line}\n")));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.run_until_parked();
+        let shown = cx.read_entity(&pane, |pane, _| pane.screen_text());
+        if shown.lines().any(|row| row.ends_with(expected)) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "no {expected:?} in {shown:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn second_tab(view: &Entity<Workbench>, cx: &mut VisualTestContext) -> super::super::Id {
+    cx.update(|window, cx| view.update(cx, |this, cx| this.open_shell_tab(window, cx)));
+    cx.run_until_parked();
+    cx.read_entity(view, |this, _| this.tab().expect("a tab").id)
+}
+
+#[gpui_kit::test]
+fn a_tab_goes_to_a_new_window_and_comes_back_with_its_program(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let tab = second_tab(&view, cx);
+    run(&view, "kept=$((40+2))", "", cx);
+    move_to(&view, Moved::Tab(tab), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 2);
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+    // The same shell, heard in its new window.
+    run(&other, "echo still$kept", "still42", cx);
+
+    // Closing that window gives the tab back.
+    cx.update(|_, cx| other.update(cx, Workbench::give_back));
+    assert!(beside(&view, cx).is_none());
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 1);
+    assert_eq!(tabs(&view, cx), 2);
+    run(&view, "echo back$kept", "back42", cx);
+}
+
+#[gpui_kit::test]
+fn a_workspace_that_is_elsewhere_is_shown_there_and_named_when_it_is_removed(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-windows-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = workbench(cx);
+    let path: PathBuf = root.clone();
+    let shown = path.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.show_workspace(Some(shown), window, cx));
+    });
+    cx.run_until_parked();
+    move_to(
+        &view,
+        Moved::Workspace(Some(path.clone())),
+        Destination::New,
+        cx,
+    );
+    let other = beside(&view, cx).expect("a second window");
+    cx.read_entity(&view, |this, cx| {
+        assert!(!this.holds(Some(&path)));
+        assert!(this.elsewhere(&path, cx).is_some());
+    });
+    // Showing it here shows it there, without a second set of terminals.
+    let shown = path.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.show_workspace(Some(shown), window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+
+    // Removing the workspace names what runs in the other window, and ends it there.
+    cx.read_entity(&view, |this, cx| {
+        let lines = this.going_with(&path, cx);
+        assert!(
+            lines
+                .iter()
+                .any(|line| matches!(line, Line::Warning(said) if said.contains('1'))),
+            "{lines:?}"
+        );
+        assert!(lines.iter().any(|line| matches!(line, Line::Item(_))));
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.drop_workspace(&path, window, cx));
+    });
+    assert!(beside(&view, cx).is_none());
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 1);
+    assert_eq!(tabs(&view, cx), 1);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+fn the_main_window_keeps_a_shell_when_its_last_tab_goes(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let tab = cx.read_entity(&view, |this, _| this.tab().expect("a tab").id);
+    move_to(&view, Moved::Tab(tab), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+}
+
+#[gpui_kit::test]
+fn the_windows_and_their_tabs_come_back(first: &mut TestAppContext, second: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-windows-again-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let directory = RuntimeDirectory::new(root.join("runtime"));
+    let daemon = serve(&directory, &root);
+    {
+        let (view, cx) = connected(&directory, first);
+        let tab = second_tab(&view, cx);
+        move_to(&view, Moved::Tab(tab), Destination::New, cx);
+        let other = beside(&view, cx).expect("a second window");
+        run(&other, "echo apart$((1+1))", "apart2", cx);
+        // What is in the other window is not left over.
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.read_terminals(window, cx));
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        cx.run_until_parked();
+        cx.read_entity(&view, |this, _| {
+            assert_eq!(this.usage.resources.orphans, []);
+        });
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+
+    let (view, cx) = connected(&directory, second);
+    let other = beside(&view, cx).expect("the second window again");
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+    run(&other, "echo again$((2+2))", "again4", cx);
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+fn an_unsaved_file_keeps_its_workspace_and_counts_from_every_window(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-windows-file-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("note.txt");
+    std::fs::write(&file, "one\n").expect("file");
+    let (view, cx) = workbench(cx);
+    let (shown, opened) = (root.clone(), file.clone());
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.show_workspace(Some(shown), window, cx);
+            this.view_file(&opened, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("typed ");
+    cx.run_until_parked();
+    let moved = Moved::Workspace(Some(root.clone()));
+    move_to(&view, moved.clone(), Destination::New, cx);
+    assert!(beside(&view, cx).is_none(), "moved with unsaved changes");
+    cx.read_entity(&view, |this, cx| {
+        assert_eq!(this.unsaved_files(cx), std::slice::from_ref(&file));
+    });
+
+    // Saved, it moves; typed into over there, removing it here still says so.
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    move_to(&view, moved, Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    let window = cx.read_entity(&view, |this, cx| this.other_windows(cx)[0].window);
+    cx.update(|_, cx| {
+        window
+            .update(cx, |_, window, cx| {
+                other.update(cx, |this, cx| {
+                    this.view_file(&file, window, cx);
+                });
+            })
+            .expect("the window");
+    });
+    {
+        let mut there = VisualTestContext::from_window(window, cx);
+        there.run_until_parked();
+        there.simulate_input("more ");
+        there.run_until_parked();
+    }
+    cx.read_entity(&view, |this, cx| {
+        assert_eq!(this.unsaved_files(cx), [] as [PathBuf; 0]);
+        assert_eq!(this.unsaved_anywhere(cx), std::slice::from_ref(&file));
+        assert!(this.in_use(&root, cx));
+        let lines = this.going_with(&root, cx);
+        assert!(
+            lines
+                .iter()
+                .any(|l| matches!(l, Line::Warning(said) if said.contains("note.txt"))),
+            "{lines:?}"
+        );
+    });
+    // And the main window does not close over it.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| assert!(!this.may_close_window(window, cx)));
+    });
+    cx.run_until_parked();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+fn a_window_beside_the_main_one_lists_what_is_in_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let tab = second_tab(&view, cx);
+    move_to(&view, Moved::Tab(tab), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    cx.read_entity(&other, |this, cx| {
+        assert!(this.is_secondary());
+        assert_eq!(this.other_windows(cx).len(), 1);
+    });
+    // There is one dashboard, of the main window.
+    cx.update(|_, cx| {
+        other.update(cx, |this, cx| {
+            this.set_dashboard(
+                crate::config::DashboardConfig {
+                    enabled: true,
+                    ..Default::default()
+                },
+                cx,
+            );
+            assert!(!this.dashboard.config.enabled);
+        });
+    });
+}

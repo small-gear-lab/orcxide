@@ -155,7 +155,7 @@ impl Workbench {
     }
 
     /// Forget the chat, but not what was not sent from its field.
-    fn close_chat(&mut self, cx: &App) {
+    pub(super) fn close_chat(&mut self, cx: &App) {
         let Some(chat) = self.chat.take() else {
             return;
         };

@@ -141,6 +141,16 @@ pub struct Saved {
     /// The tabs of the floating terminal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floating: Option<SavedFloating>,
+    /// What is in the windows beside the main one, which is what stands above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<SavedWindow>,
+}
+
+/// A window beside the main one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedWindow {
+    pub workspaces: Vec<SavedWorkspace>,
+    pub active: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

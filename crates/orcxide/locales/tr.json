@@ -2954,5 +2954,15 @@
   "This terminal is closed.": "Bu terminal kapalı.",
   "Terminals": "Terminaller",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "Sol kenar çubuğuna bir Ajan Panosu girdisi ekler. Sizi bekleyen, çalışan veya bitiren ajanları, isterseniz boştakileri de izleyin.",
-  "Experimental": "Deneysel"
+  "Experimental": "Deneysel",
+  "Terminals of SSH hosts stay in the main window": "SSH ana bilgisayarlarının terminalleri ana pencerede kalır",
+  "Save the files of the workspace before moving it": "Taşımadan önce çalışma alanının dosyalarını kaydedin",
+  "Main Window": "Ana pencere",
+  "Show Window": "Pencereyi göster",
+  "Move to Main Window": "Ana pencereye taşı",
+  "Open in New Window": "Yeni pencerede aç",
+  "Move to New Window": "Yeni pencereye taşı",
+  "Move to Window": "Pencereye taşı",
+  "In another window": "Başka bir pencerede",
+  "{} and {} more": "{} ve {} tane daha"
 }

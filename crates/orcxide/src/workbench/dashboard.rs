@@ -48,6 +48,8 @@ pub(super) enum Key {
     Pane(Id),
     /// A worker whose terminal no tab shows.
     Worker(SessionId),
+    /// A pane of the window of this number.
+    Away(u32, Id),
 }
 
 #[derive(Default)]
@@ -136,6 +138,10 @@ struct Place {
 
 impl Workbench {
     pub fn set_dashboard(&mut self, config: DashboardConfig, cx: &mut Context<Self>) {
+        // There is one dashboard, of the main window, with the agents of all.
+        if self.is_secondary() {
+            return;
+        }
         self.dashboard.config = config;
         if !config.enabled {
             self.dashboard.drawer = None;
@@ -271,12 +277,29 @@ impl Workbench {
         cards
     }
 
+    /// The cards of this window and of those beside it.
+    fn all_cards(&self, cx: &App) -> Vec<Card<Key>> {
+        let mut cards = self.dashboard_cards(cx);
+        for other in self.other_windows(cx) {
+            let theirs = other.workbench.read(cx).dashboard_cards(cx);
+            // Their workers are those of this window too.
+            cards.extend(theirs.into_iter().filter_map(|mut card| {
+                let Key::Pane(id) = card.key else {
+                    return None;
+                };
+                card.key = Key::Away(other.number, id);
+                Some(card)
+            }));
+        }
+        cards
+    }
+
     /// Read the cards again, while there is a dashboard.
     pub(super) fn read_dashboard(&mut self, cx: &mut Context<Self>) {
         if !self.dashboard.config.enabled {
             return;
         }
-        let cards = self.dashboard_cards(cx);
+        let cards = self.all_cards(cx);
         if cards != self.dashboard.cards {
             self.dashboard.cards = cards;
             cx.notify();
@@ -372,8 +395,13 @@ impl Workbench {
     pub(super) fn dashboard_view(
         &self,
         key: Key,
+        cx: &App,
     ) -> Option<Entity<crate::terminal_view::TerminalView>> {
         match key {
+            Key::Away(number, id) => self.window_of(number, cx).and_then(|other| {
+                let other = other.workbench.read(cx);
+                other.dashboard_view(Key::Pane(id), cx)
+            }),
             Key::Pane(id) => self.panes.get(&id).map(|pane| pane.view.clone()),
             Key::Worker(_) => None,
         }
@@ -381,6 +409,16 @@ impl Workbench {
 
     /// The user looked at the agent of a card.
     pub(super) fn ack_agent(&mut self, key: Key, cx: &mut Context<Self>) {
+        if let Key::Away(number, id) = key {
+            if let Some(other) = self.window_of(number, cx) {
+                cx.defer(move |cx| {
+                    other.workbench.update(cx, |this, cx| {
+                        this.ack_agent(Key::Pane(id), cx);
+                    });
+                });
+            }
+            return;
+        }
         let Key::Pane(pane) = key else {
             return;
         };
@@ -415,6 +453,18 @@ impl Workbench {
                 }
             }
             Key::Worker(session) => self.show_worker(session, window, cx),
+            Key::Away(number, id) => {
+                if let Some(other) = self.window_of(number, cx) {
+                    cx.defer(move |cx| {
+                        let _ = other.window.update(cx, |_, window, cx| {
+                            window.activate_window();
+                            other.workbench.update(cx, |this, cx| {
+                                this.reveal_agent(Key::Pane(id), window, cx);
+                            });
+                        });
+                    });
+                }
+            }
         }
         cx.notify();
     }

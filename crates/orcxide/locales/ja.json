@@ -2953,5 +2953,15 @@
   "This terminal is closed.": "このターミナルは閉じられています。",
   "Terminals": "ターミナル",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "左のサイドバーにエージェントダッシュボードの項目を追加します。対応が必要、作業中、完了のエージェントを監視でき、待機中も任意で表示できます。",
-  "Experimental": "試験的機能"
+  "Experimental": "試験的機能",
+  "Terminals of SSH hosts stay in the main window": "SSH ホストのターミナルはメインウィンドウに残ります",
+  "Save the files of the workspace before moving it": "移動する前にワークスペースのファイルを保存してください",
+  "Main Window": "メインウィンドウ",
+  "Show Window": "ウィンドウを表示",
+  "Move to Main Window": "メインウィンドウに移動",
+  "Open in New Window": "新しいウィンドウで開く",
+  "Move to New Window": "新しいウィンドウに移動",
+  "Move to Window": "ウィンドウに移動",
+  "In another window": "別のウィンドウで表示中",
+  "{} and {} more": "{} ほか {} 件"
 }

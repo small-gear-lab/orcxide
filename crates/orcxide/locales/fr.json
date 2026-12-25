@@ -2954,5 +2954,15 @@
   "This terminal is closed.": "Ce terminal est fermé.",
   "Terminals": "Terminaux",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "Ajoute une entrée Tableau de bord des agents à la barre latérale gauche. Suivez les agents qui vous attendent, travaillent ou ont terminé, et en option les inactifs.",
-  "Experimental": "Expérimental"
+  "Experimental": "Expérimental",
+  "Terminals of SSH hosts stay in the main window": "Les terminaux des hôtes SSH restent dans la fenêtre principale",
+  "Save the files of the workspace before moving it": "Enregistrez les fichiers de l’espace de travail avant de le déplacer",
+  "Main Window": "Fenêtre principale",
+  "Show Window": "Afficher la fenêtre",
+  "Move to Main Window": "Déplacer vers la fenêtre principale",
+  "Open in New Window": "Ouvrir dans une nouvelle fenêtre",
+  "Move to New Window": "Déplacer vers une nouvelle fenêtre",
+  "Move to Window": "Déplacer vers la fenêtre",
+  "In another window": "Dans une autre fenêtre",
+  "{} and {} more": "{} et {} de plus"
 }

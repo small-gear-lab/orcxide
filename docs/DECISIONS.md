@@ -2627,3 +2627,26 @@ Not as in Orca yet:
 - A worker without a tab has no preview: pressing it opens its terminal.
 - The board has no settings page of its own: "Board settings" is a menu on the board, and the same switches are in the
   settings.
+
+## Several windows (#575)
+
+A tab, or a workspace with all of its tabs, goes to a new window or to another one from the menu of its row or of the
+tab, with its programs running: the windows share the daemon, and the terminal views are moved, not started again. Each
+window has its own state, and a tab is in one window only. The first window is the main one:
+
+- What is done once for the program is done there: restoring, the command line, what bots are owed, the hosts, the
+  dashboard and the tidying of workspaces.
+- A workspace whose tabs are elsewhere has a mark in its sidebar; choosing it shows that window. Another window lists
+  only what is in it.
+- Closing another window gives its tabs back. Closing the main one closes all; the daemon remembers the windows and they
+  come back with it. No window closes over a file that is not saved.
+- What would end terminals or lose a file (removing a workspace or a project, the rules that tidy up, deleting or
+  replacing files, leftover sessions) counts what every window holds.
+
+Not as in Orca yet:
+
+- Terminals of SSH hosts stay in the main window.
+- A group of tabs is not moved as one, nor are the tabs of the diff and of the browser. A moved workspace opens in one
+  group.
+- The other windows do not keep their place and size.
+- The activity list and the count of the tray are of the main window only.

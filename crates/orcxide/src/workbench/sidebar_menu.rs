@@ -101,6 +101,7 @@ impl Workbench {
         let menu = Self::state_entries(workbench, path, &shown, menu);
         let menu = Self::delete_entries(workbench, path, &shown, menu);
         let menu = Self::details_entries(workbench, path, &shown, menu, window, cx);
+        let menu = Self::window_entries(workbench, path, menu.separator(), window, cx);
         Self::elsewhere_entries(workbench, path, shown, menu, window, cx)
     }
 
@@ -412,7 +413,7 @@ impl Workbench {
     /// Ask before a project is taken off the list.
     fn ask_forget(&mut self, repository: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         // What would refuse it is said at once.
-        if self.has_terminals(&repository) {
+        if self.has_terminals_anywhere(&repository, cx) {
             self.forget_repository(repository, window, cx);
             return;
         }
