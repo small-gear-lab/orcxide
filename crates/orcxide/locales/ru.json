@@ -2347,5 +2347,6 @@
   "Tried to search the web": "Попытка поиска в интернете",
   "Lines not shown": "Пропущенные строки",
   "Deleted": "Удалено",
-  "Diff truncated": "Изменения показаны не полностью"
+  "Diff truncated": "Изменения показаны не полностью",
+  "Find in chat": "Найти в чате"
 }

@@ -2063,3 +2063,9 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
   `apply_patch`), not from the files, so they stay as they were said even when the files change later.
 - At most 8 000 characters of an output and 400 lines of the changes of a file are kept.
 - Orca also folds a run of calls into one, sums the changes of a turn and highlights the code; not here yet.
+
+## Search in the chat (ported from Orca)
+
+- Ctrl+F in the chat finds messages from the latest on; Enter goes to the earlier one, Shift+Enter to the later.
+- The message that is found is marked as a whole; Orca marks the words. The output inside a closed row of a tool is
+  not searched.

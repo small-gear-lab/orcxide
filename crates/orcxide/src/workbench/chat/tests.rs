@@ -85,3 +85,28 @@ fn a_tool_opens_to_its_changes_or_output(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds("tool-detail").is_none(), "{row}");
     }
 }
+
+#[gpui_kit::test]
+fn the_chat_is_searched_from_the_latest_message(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-find", TOOLS, "exec cat", cx);
+    cx.simulate_keystrokes("ctrl-f");
+    cx.run_until_parked();
+    cx.simulate_input("M");
+    cx.run_until_parked();
+    let found = |cx: &mut VisualTestContext| cx.read_entity(&view, Workbench::found_in_chat);
+    // "mend it" and "Bash make".
+    assert_eq!(found(cx), Some((2, 1, 2)));
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("found-2").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(found(cx), Some((0, 0, 2)));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(found(cx), Some((2, 1, 2)));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(found(cx), None);
+    cx.simulate_input("back in the field");
+    assert_eq!(super::chat_typed(&view, cx), "back in the field");
+}

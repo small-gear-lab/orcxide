@@ -5,6 +5,7 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
+mod find;
 mod tools;
 
 use crate::groups::Item;
@@ -18,6 +19,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Message, Question, Roots, codex_questions_in, conversation, session_file_of};
 
@@ -43,6 +45,8 @@ pub(super) struct Chat {
     scroll: ScrollHandle,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
+    /// The search, while it is open.
+    find: Option<find::Find>,
 }
 
 impl Chat {
@@ -93,6 +97,7 @@ impl Workbench {
             asked: None,
             scroll: ScrollHandle::new(),
             opened: HashSet::new(),
+            find: None,
         });
         self.overlay = Some(Overlay::Chat);
         self.cleanup = None;
@@ -253,25 +258,20 @@ impl Workbench {
         let asks = chat.asked.is_none()
             && !permission
             && Status::read(&chat.status_file) == Some(Status::Waiting);
+        let found = self.found_in_chat(cx).map(|(message, ..)| message);
         let messages = chat.messages.iter().enumerate().map(|(index, message)| {
-            if message.tool {
-                return Self::tool_row(chat, index, message, cx);
-            }
-            let text = message.text.clone();
+            let row = if message.tool {
+                Self::tool_row(chat, index, message, cx)
+            } else {
+                Self::said_row(index, message)
+            };
             div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .font_weight(FontWeight::BOLD)
-                        .child(if message.from_user {
-                            tr("You")
-                        } else {
-                            tr("Agent")
-                        }),
-                )
-                .child(TextView::markdown(("said", index), text))
-                .into_any_element()
+                .rounded_md()
+                .when(found == Some(index), |row| {
+                    row.debug_selector(move || format!("found-{index}"))
+                        .bg(cx.theme().accent)
+                })
+                .child(row)
         });
         div()
             .id("chat")
@@ -284,6 +284,13 @@ impl Workbench {
             .gap_2()
             .text_sm()
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let keys = &event.keystroke;
+                if keys.key == "f" && keys.modifiers.control && !keys.modifiers.shift {
+                    cx.stop_propagation();
+                    this.find_in_chat(window, cx);
+                }
+            }))
             .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
                 this.attach(dropped.paths(), cx);
             }))
@@ -303,6 +310,7 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
                 ),
             )
+            .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
             .child(
                 div()
                     .id("messages")
@@ -326,6 +334,21 @@ impl Workbench {
             .children(permission.then(|| Self::permission_bar(cx)))
             .children(question)
             .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
+            .into_any_element()
+    }
+
+    /// What was said, under who said it.
+    fn said_row(index: usize, message: &Message) -> AnyElement {
+        let who = if message.from_user {
+            tr("You")
+        } else {
+            tr("Agent")
+        };
+        div()
+            .flex()
+            .flex_col()
+            .child(div().font_weight(FontWeight::BOLD).child(who))
+            .child(TextView::markdown(("said", index), message.text.clone()))
             .into_any_element()
     }
 }
