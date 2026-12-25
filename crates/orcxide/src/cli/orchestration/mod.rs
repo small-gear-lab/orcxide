@@ -98,6 +98,23 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
         .collect()
 }
 
+/// The titles of the workers among `links` that have not ended.
+pub fn running_workers(store: &Store, links: &[String]) -> Vec<String> {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let running = state
+        .dispatches
+        .iter()
+        .filter(|d| links.contains(&d.id) && matches!(d.status.as_str(), "pending" | "dispatched"));
+    running
+        .map(|d| {
+            let title = state.task(&d.task_id).map_or_default(state::Task::title);
+            format!("dispatch:{} ({title})", d.id)
+        })
+        .collect()
+}
+
 /// The workspaces that the workers of the bots of the daemon `daemon` are in, with the folder of each bot.
 pub fn bot_workers(store: &Store, daemon: &str) -> Vec<(String, crate::workbench::Work)> {
     let workers = started(store, daemon);

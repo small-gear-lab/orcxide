@@ -3334,5 +3334,19 @@
   "No deadline": "Sem prazo",
   "Until {}": "Até {}",
   "Cancel waiting": "Cancelar espera",
-  "Cancel waiting for {}?": "Cancelar a espera de {}?"
+  "Cancel waiting for {}?": "Cancelar a espera de {}?",
+  "Item #{} still has workers running": "O item #{} ainda tem workers em execução",
+  "Cancel {} stale items?": "Cancelar {} itens parados?",
+  "Cancel all": "Cancelar todos",
+  "Nothing is deleted.": "Nada é excluído.",
+  "Snoozed": "Adiados",
+  "Stale": "Desatualizado",
+  "Unsnooze": "Remover adiamento",
+  "Snoozed until {}": "Adiado até {}",
+  "Snooze": "Adiar",
+  "Later today": "Mais tarde hoje",
+  "In {} hours": "Em {} hora",
+  "Tomorrow": "Amanhã",
+  "Monday": "Segunda-feira",
+  "In a week": "Em uma semana"
 }

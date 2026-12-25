@@ -3334,5 +3334,19 @@
   "No deadline": "无截止时间",
   "Until {}": "截至 {}",
   "Cancel waiting": "取消等待",
-  "Cancel waiting for {}?": "取消等待 {}？"
+  "Cancel waiting for {}?": "取消等待 {}？",
+  "Item #{} still has workers running": "事项 #{} 仍有正在运行的工作进程",
+  "Cancel {} stale items?": "要取消 {} 个长期无活动的事项吗？",
+  "Cancel all": "全部取消",
+  "Nothing is deleted.": "不会删除任何内容。",
+  "Snoozed": "已暂缓",
+  "Stale": "已过时",
+  "Unsnooze": "取消暂缓",
+  "Snoozed until {}": "暂缓至 {}",
+  "Snooze": "暂缓",
+  "Later today": "今天晚些时候",
+  "In {} hours": "{} 小时后",
+  "Tomorrow": "明天",
+  "Monday": "周一",
+  "In a week": "一周后"
 }

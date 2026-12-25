@@ -21,6 +21,12 @@ const DONE_MEANS: usize = 2_000;
 const TEXT: usize = 8_000;
 const WAIT: usize = 200;
 
+/// An open item that nobody touched for this long, with nothing running for it, is stale.
+pub const STALE_DAYS: i64 = 5;
+const DAY: i64 = 24 * 3600;
+/// The furthest a snooze reaches, so that a slip cannot hide an item for years.
+const SNOOZE_MAX: i64 = 366 * DAY;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ItemStatus {
@@ -116,9 +122,29 @@ pub struct Item {
     /// What the owner said that has not reached the bot yet.
     pub owed: Vec<String>,
     pub updated: i64,
+    /// The owner hid it until then; its status stays.
+    pub snoozed_until: Option<i64>,
 }
 
 impl Item {
+    /// Whether the owner hid it until a time that has not come.
+    #[must_use]
+    pub fn snoozed(&self, now: i64) -> bool {
+        self.status.open() && self.snoozed_until.is_some_and(|until| until > now)
+    }
+
+    /// Whether it was left alone for [`STALE_DAYS`]. What needs the owner and what is snoozed never is; whether
+    /// something still runs for it is for the caller to see.
+    #[must_use]
+    pub fn stale(&self, now: i64) -> bool {
+        let woke = self.snoozed_until.filter(|&until| until <= now);
+        let touched = self.updated.max(woke.unwrap_or(self.updated));
+        self.status.open()
+            && self.status != ItemStatus::NeedsYou
+            && !self.snoozed(now)
+            && now - touched >= STALE_DAYS * DAY
+    }
+
     /// The questions that still wait for an answer.
     pub fn asked(&self) -> impl Iterator<Item = (usize, &ItemQuestion)> {
         let waiting = self.status == ItemStatus::NeedsYou;
@@ -226,6 +252,10 @@ impl ItemChange {
                 item.questions = self.questions;
             }
             item.status = status;
+            // What asks the owner is not to stay hidden.
+            if status == ItemStatus::NeedsYou || !status.open() {
+                item.snoozed_until = None;
+            }
         }
         if let Some(wait) = self.wait {
             item.wait = wait;
@@ -460,6 +490,102 @@ impl Items {
         })
     }
 
+    /// Hide an open item for the owner until `until`, or show it again without one.
+    ///
+    /// # Errors
+    ///
+    /// When it is closed, the time is not to come within a year, or the file cannot be written.
+    pub fn snooze(&self, number: u64, until: Option<i64>, at: i64) -> Result<(), String> {
+        self.one(number, |item| {
+            if !item.status.open() {
+                return Err(format!("item {number} is closed"));
+            }
+            if until.is_some_and(|until| until <= at || until > at + SNOOZE_MAX) {
+                return Err("snooze until a time to come, within a year".to_owned());
+            }
+            item.snoozed_until = until;
+            let did = if until.is_some() {
+                "snoozed this"
+            } else {
+                "unsnoozed this"
+            };
+            item.note(at, true, did);
+            Ok(())
+        })
+    }
+
+    /// Cancel for the owner those of `numbers` that are still stale, and owe their bots the reason. Nothing is
+    /// deleted.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn cancel_stale(&self, numbers: &[u64], at: i64) -> Result<(), String> {
+        self.change(|list| {
+            let stale = list
+                .items
+                .iter_mut()
+                .filter(|item| numbers.contains(&item.number) && item.stale(at));
+            for item in stale {
+                let reason = format!("No activity for {STALE_DAYS} days.");
+                item.status = ItemStatus::Canceled;
+                item.note(at, true, format!("→ canceled: {reason}"));
+                item.owed.push(format!(
+                    "Item #{} \"{}\": your owner canceled it. {reason} [orcxide: If work on it is still running, stop \
+                     it.]",
+                    item.number, item.title
+                ));
+            }
+            Ok(())
+        })
+    }
+
+    /// Give an open item of `from`, or of any bot for the owner, to the bot `to`, and owe that one the news.
+    ///
+    /// # Errors
+    ///
+    /// When it is closed, of another bot, or of `to` already, or the file cannot be written.
+    pub fn reassign(
+        &self,
+        from: Option<&str>,
+        number: u64,
+        to: &str,
+        note: Option<&str>,
+        at: i64,
+    ) -> Result<(), String> {
+        let note = note.map_or_default(str::trim);
+        within("a note", note, TEXT)?;
+        self.one(number, |item| {
+            if from.is_some_and(|from| from != item.bot) {
+                return Err(format!("item {number} is of another bot"));
+            }
+            if !item.status.open() {
+                return Err(format!("item {number} is closed"));
+            }
+            if item.bot == to {
+                return Err(format!("item {number} is of that bot already"));
+            }
+            to.clone_into(&mut item.bot);
+            // Neither the chat nor what it asked goes along.
+            item.chat = None;
+            if item.status == ItemStatus::NeedsYou {
+                item.status = ItemStatus::Planned;
+            }
+            item.questions.clear();
+            item.snoozed_until = None;
+            item.note(at, from.is_none(), format!("reassigned this to {to}"));
+            if !note.is_empty() {
+                item.note(at, from.is_none(), note);
+            }
+            item.owed = vec![format!(
+                "Item #{number} \"{}\" was given to you. {note} [orcxide: It is yours now: see it with \
+                 \"$ORCXIDE_CLI\" bot item show {number}.]",
+                item.title
+            )];
+            Ok(())
+        })
+    }
+
     /// Take what is owed to the bot of an item, to give it; whoever asks first gets it.
     ///
     /// # Errors
@@ -574,5 +700,46 @@ mod tests {
         let item = &items.list().expect("read")[0];
         assert_eq!(item.status, ItemStatus::Canceled);
         assert_eq!(item.owed, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_snoozed_item_is_not_stale_and_only_stale_ones_are_canceled() {
+        let file = std::env::temp_dir().join(format!("orcxide-stale-{}.json", std::process::id()));
+        let _ = fs::remove_file(&file);
+        let items = Items::new(file.clone());
+        let add = |title: &str| {
+            let change = ItemChange {
+                title: Some(title.to_owned()),
+                ..ItemChange::default()
+            };
+            items.add("scout", change, None, 0).expect("added")
+        };
+        let (old, hidden) = (add("old"), add("hidden"));
+        let now = STALE_DAYS * DAY;
+        assert!(items.snooze(hidden, Some(now - 1), now).is_err());
+        items.snooze(hidden, Some(now + DAY), 1).expect("snoozed");
+        items.cancel_stale(&[old, hidden], now).expect("canceled");
+        let all = items.list().expect("read");
+        let of = |number| all.iter().find(|i| i.number == number).expect("item");
+        assert_eq!(of(old).status, ItemStatus::Canceled);
+        assert!(of(old).owed[0].contains("No activity for 5 days."));
+        assert_eq!(of(hidden).status, ItemStatus::Planned);
+        // Its age counts from when it came back.
+        assert!(!of(hidden).stale(now + 2 * DAY));
+        assert!(of(hidden).stale(now + DAY + STALE_DAYS * DAY));
+
+        assert!(
+            items
+                .reassign(Some("rex"), hidden, "rex", None, now)
+                .is_err()
+        );
+        items
+            .reassign(Some("scout"), hidden, "rex", Some("Yours."), now)
+            .expect("reassigned");
+        let given = items.list().expect("read").remove(0);
+        assert_eq!((given.bot.as_str(), given.snoozed_until), ("rex", None));
+        assert!(given.owed[0].contains("was given to you. Yours."));
+        let _ = fs::remove_file(&file);
+        let _ = fs::remove_file(file.with_extension("lock"));
     }
 }

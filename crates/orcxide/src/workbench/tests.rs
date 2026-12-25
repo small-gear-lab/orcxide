@@ -10612,3 +10612,50 @@ fn a_wait_of_a_bot_is_cancelled_only_when_confirmed(cx: &mut TestAppContext) {
     assert_eq!(store().automations().expect("read"), []);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_item_is_snoozed_and_stale_ones_are_canceled_only_when_confirmed(cx: &mut TestAppContext) {
+    use orcxide_core::{ItemChange, ItemStatus};
+    let (view, cx, root) = in_the_home_of_scout("bot-stale", cx);
+    let store = orcxide_core::Bots::new(root.join("bots")).items();
+    let change = ItemChange {
+        title: Some("Old news".to_owned()),
+        ..ItemChange::default()
+    };
+    store.add("scout", change, None, 1).expect("added");
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    let status = || store.list().expect("read")[0].status;
+    press("bot-banner", cx);
+    press("cancel-stale-items", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Cancel 1 stale items?"), "{said}");
+    assert!(said.contains("#1 Old news"), "{said}");
+    assert!(said.contains("Nothing is deleted."), "{said}");
+    // The key that is chosen at the start cancels.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(status(), ItemStatus::Planned);
+    press("cancel-stale-items", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(status(), ItemStatus::Canceled);
+
+    let change = ItemChange {
+        title: Some("Later".to_owned()),
+        ..ItemChange::default()
+    };
+    store.add("scout", change, None, 1).expect("added");
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    press("item-2", cx);
+    press("snooze-tomorrow", cx);
+    assert!(
+        store
+            .list()
+            .expect("read")
+            .iter()
+            .any(|i| i.number == 2 && i.snoozed_until.is_some())
+    );
+    assert!(cx.debug_bounds("cancel-stale-items").is_none());
+    assert!(cx.debug_bounds("item-unsnooze").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

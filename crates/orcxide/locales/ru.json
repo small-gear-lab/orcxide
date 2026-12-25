@@ -3334,5 +3334,19 @@
   "No deadline": "Без срока",
   "Until {}": "До {}",
   "Cancel waiting": "Отменить ожидание",
-  "Cancel waiting for {}?": "Отменить ожидание {}?"
+  "Cancel waiting for {}?": "Отменить ожидание {}?",
+  "Item #{} still has workers running": "У задачи #{} ещё работают исполнители",
+  "Cancel {} stale items?": "Отменить {} устаревшего элемента?",
+  "Cancel all": "Отменить все",
+  "Nothing is deleted.": "Ничего не удаляется.",
+  "Snoozed": "Отложенные",
+  "Stale": "Устаревшие",
+  "Unsnooze": "Снять отсрочку",
+  "Snoozed until {}": "Отложено до {}",
+  "Snooze": "Отложить",
+  "Later today": "Позже сегодня",
+  "In {} hours": "Через {} час",
+  "Tomorrow": "Завтра",
+  "Monday": "В понедельник",
+  "In a week": "Через неделю"
 }

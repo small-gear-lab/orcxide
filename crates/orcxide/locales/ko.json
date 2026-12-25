@@ -3334,5 +3334,19 @@
   "No deadline": "기한 없음",
   "Until {}": "{}까지",
   "Cancel waiting": "대기 취소",
-  "Cancel waiting for {}?": "{} 대기를 취소할까요?"
+  "Cancel waiting for {}?": "{} 대기를 취소할까요?",
+  "Item #{} still has workers running": "항목 #{}의 워커가 아직 실행 중입니다",
+  "Cancel {} stale items?": "오래된 항목 {}개를 취소할까요?",
+  "Cancel all": "모두 취소",
+  "Nothing is deleted.": "아무것도 삭제되지 않습니다.",
+  "Snoozed": "다시 알림 예정",
+  "Stale": "오래됨",
+  "Unsnooze": "다시 알림 해제",
+  "Snoozed until {}": "{}에 다시 알림",
+  "Snooze": "다시 알림",
+  "Later today": "오늘 중",
+  "In {} hours": "{}시간 후",
+  "Tomorrow": "내일",
+  "Monday": "월요일",
+  "In a week": "일주일 후"
 }

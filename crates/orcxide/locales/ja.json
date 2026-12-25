@@ -3333,5 +3333,19 @@
   "No deadline": "期限なし",
   "Until {}": "{} まで",
   "Cancel waiting": "待機をキャンセル",
-  "Cancel waiting for {}?": "{} の待機をキャンセルしますか？"
+  "Cancel waiting for {}?": "{} の待機をキャンセルしますか？",
+  "Item #{} still has workers running": "項目 #{} のワーカーはまだ実行中です",
+  "Cancel {} stale items?": "停滞中の項目 {} 件をキャンセルしますか？",
+  "Cancel all": "すべてキャンセル",
+  "Nothing is deleted.": "何も削除されません。",
+  "Snoozed": "スヌーズ中",
+  "Stale": "古い情報",
+  "Unsnooze": "スヌーズを解除",
+  "Snoozed until {}": "{} までスヌーズ中",
+  "Snooze": "スヌーズ",
+  "Later today": "今日の夕方",
+  "In {} hours": "{} 時間後",
+  "Tomorrow": "明日",
+  "Monday": "月曜日",
+  "In a week": "1 週間後"
 }

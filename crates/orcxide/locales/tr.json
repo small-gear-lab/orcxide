@@ -3334,5 +3334,19 @@
   "No deadline": "Son tarih yok",
   "Until {}": "{} zamanına kadar",
   "Cancel waiting": "Beklemeyi iptal et",
-  "Cancel waiting for {}?": "{} için bekleme iptal edilsin mi?"
+  "Cancel waiting for {}?": "{} için bekleme iptal edilsin mi?",
+  "Item #{} still has workers running": "#{} öğesinin çalışanları hâlâ çalışıyor",
+  "Cancel {} stale items?": "Güncelliğini yitirmiş {} öğe iptal edilsin mi?",
+  "Cancel all": "Tümünü iptal et",
+  "Nothing is deleted.": "Hiçbir şey silinmez.",
+  "Snoozed": "Ertelendi",
+  "Stale": "Güncel değil",
+  "Unsnooze": "Ertelemeyi kaldır",
+  "Snoozed until {}": "Şu zamana kadar ertelendi: {}",
+  "Snooze": "Ertele",
+  "Later today": "Bugün ilerleyen saatlerde",
+  "In {} hours": "{} saat sonra",
+  "Tomorrow": "Yarın",
+  "Monday": "Pazartesi",
+  "In a week": "Bir hafta sonra"
 }

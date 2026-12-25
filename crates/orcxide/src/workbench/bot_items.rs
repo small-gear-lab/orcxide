@@ -15,7 +15,9 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use jiff::Timestamp;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan as _};
 use orcxide_core::{Bot, Item, ItemAnswer, ItemQuestion, ItemStatus};
 
 use super::Workbench;
@@ -81,7 +83,11 @@ impl Workbench {
         self.bots
             .items
             .iter()
-            .filter(|item| item.bot == folder && item.status == ItemStatus::NeedsYou)
+            .filter(|item| {
+                item.bot == folder
+                    && item.status == ItemStatus::NeedsYou
+                    && !item.snoozed(Timestamp::now().as_second())
+            })
             .count()
     }
 
@@ -249,9 +255,80 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The workers that still run for an item.
+    fn running_for(&self, item: &Item) -> Vec<String> {
+        let store = self.bots.automations.as_ref();
+        store.map_or_default(|store| crate::cli::running_workers(store, &item.links))
+    }
+
+    /// Done closes at once, unless workers still run for the item: then they are named first.
+    fn ask_done_item(&mut self, item: &Item, window: &mut Window, cx: &mut Context<Self>) {
+        let number = item.number;
+        let running = self.running_for(item);
+        if running.is_empty() {
+            self.finish_item(number, ItemStatus::Done, cx);
+            self.follow_items(window, cx);
+            return;
+        }
+        let mut lines = vec![Line::Item(item.title.clone())];
+        lines.extend(running.into_iter().map(Line::Item));
+        let done = Choice::new("done-item", "Done", false, move |this, window, cx| {
+            this.finish_item(number, ItemStatus::Done, cx);
+            this.follow_items(window, cx);
+        });
+        let title = trf("Item #{} still has workers running", &[&number.to_string()]);
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![done], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn ask_cancel_stale(&mut self, stale: &[Item], window: &mut Window, cx: &mut Context<Self>) {
+        let numbers: Vec<u64> = stale.iter().map(|item| item.number).collect();
+        let mut lines: Vec<Line> = stale
+            .iter()
+            .map(|item| Line::Item(format!("#{} {}", item.number, item.title)))
+            .collect();
+        lines.push(Line::Item(tr("Nothing is deleted.").to_owned()));
+        let title = trf("Cancel {} stale items?", &[&numbers.len().to_string()]);
+        let cancel = Choice::new(
+            "cancel-stale",
+            "Cancel all",
+            true,
+            move |this, window, cx| {
+                if let Some(store) = this.bots.shown() {
+                    let done = store
+                        .items()
+                        .cancel_stale(&numbers, Timestamp::now().as_second());
+                    if let Some(page) = this.page_mut() {
+                        page.problem = done.err();
+                    }
+                }
+                this.follow_items(window, cx);
+            },
+        );
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![cancel], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn snooze_item(&mut self, number: u64, until: Option<i64>, cx: &mut Context<Self>) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let done = store
+            .items()
+            .snooze(number, until, Timestamp::now().as_second());
+        if let Some(page) = self.page_mut() {
+            page.problem = done.err();
+        }
+        self.read_items();
+        cx.notify();
+    }
+
     fn ask_cancel_item(&mut self, item: &Item, window: &mut Window, cx: &mut Context<Self>) {
         let number = item.number;
-        let lines = vec![Line::Item(item.title.clone())];
+        let mut lines = vec![Line::Item(item.title.clone())];
+        lines.extend(self.running_for(item).into_iter().map(Line::Item));
         let cancel = Choice::new(
             "cancel-item",
             "Cancel item",
@@ -297,15 +374,41 @@ impl Workbench {
             .filter(|item| item.bot == bot.folder && item.status.open())
             .collect();
         items.sort_by_key(|item| item.status != ItemStatus::NeedsYou);
-        let none = items.is_empty().then(|| {
+        let now = Timestamp::now().as_second();
+        let (snoozed, items): (Vec<&Item>, Vec<&Item>) =
+            items.into_iter().partition(|item| item.snoozed(now));
+        let (stale, items): (Vec<&Item>, Vec<&Item>) = items
+            .into_iter()
+            .partition(|item| item.stale(now) && self.running_for(item).is_empty());
+        let none = (items.is_empty() && snoozed.is_empty() && stale.is_empty()).then(|| {
             div().text_xs().text_color(muted).child(trf(
                 "No items yet. When {} takes something on, it shows up here.",
                 &[&bot.name],
             ))
         });
-        let rows = items
-            .into_iter()
-            .map(|item| Self::item_row(bot, item, page, cx));
+        let row = |item| Self::item_row(bot, item, page, cx);
+        let rows = items.into_iter().map(row);
+        let snoozed = (!snoozed.is_empty()).then(|| {
+            let rows = snoozed.into_iter().map(row);
+            div().pt_2().child(heading("Snoozed")).children(rows)
+        });
+        let stale = (!stale.is_empty()).then(|| {
+            let all: Vec<Item> = stale.iter().map(|&item| item.clone()).collect();
+            let cancel = button("cancel-stale-items", tr("Cancel all"), false, cx)
+                .debug_selector(|| "cancel-stale-items".to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.ask_cancel_stale(&all, window, cx);
+                }));
+            let head = div()
+                .flex()
+                .justify_between()
+                .child(heading("Stale"))
+                .child(cancel);
+            div()
+                .pt_2()
+                .child(head)
+                .children(stale.into_iter().map(row))
+        });
         let workers = (!page.workers.is_empty()).then(|| {
             let rows = page.workers.iter().map(|(title, status, _)| {
                 div()
@@ -335,8 +438,43 @@ impl Workbench {
                     .max_h(px(420.))
                     .overflow_y_scroll()
                     .children(rows)
+                    .children(snoozed)
+                    .children(stale)
                     .children(workers),
             )
+    }
+
+    /// The times an item can be hidden until, or the way back from that.
+    fn snooze_row(item: &Item, cx: &Context<Self>) -> Div {
+        let number = item.number;
+        let zone = TimeZone::system();
+        let now = Timestamp::now();
+        let row = div().flex().flex_wrap().items_center().gap_1();
+        if item.snoozed(now.as_second()) {
+            let back = button("item-unsnooze", tr("Unsnooze"), false, cx)
+                .debug_selector(|| "item-unsnooze".to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| this.snooze_item(number, None, cx)));
+            let until = item
+                .snoozed_until
+                .and_then(|at| Timestamp::from_second(at).ok());
+            let until =
+                until.map_or_default(|at| zone.to_datetime(at).strftime("%F %R").to_string());
+            return row.child(trf("Snoozed until {}", &[&until])).child(back);
+        }
+        let label = div()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(tr("Snooze"));
+        let presets = snooze_presets(zone.to_datetime(now), &zone)
+            .into_iter()
+            .map(|(id, words, until)| {
+                button(id, words, false, cx)
+                    .debug_selector(move || id.to_owned())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.snooze_item(number, Some(until), cx);
+                    }))
+            });
+        row.child(label).children(presets)
     }
 
     fn item_row(bot: &Bot, item: &Item, page: &BotPage, cx: &Context<Self>) -> Div {
@@ -394,6 +532,7 @@ impl Workbench {
             .asked()
             .map(|asked| Self::question_rows(number, asked, page, cx));
         let shown = item.clone();
+        let snooze = Self::snooze_row(item, cx);
         let actions = div()
             .flex()
             .justify_end()
@@ -408,9 +547,9 @@ impl Workbench {
             .child(
                 button("item-done", tr("Done"), false, cx)
                     .debug_selector(|| "item-done".to_owned())
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.finish_item(number, ItemStatus::Done, cx);
-                        this.follow_items(window, cx);
+                    .on_click(cx.listener({
+                        let shown = item.clone();
+                        move |this, _, window, cx| this.ask_done_item(&shown, window, cx)
                     })),
             )
             .child(
@@ -438,6 +577,7 @@ impl Workbench {
             .children(item.links.iter().cloned().map(detail))
             .children(activity)
             .children(questions)
+            .child(snooze)
             .child(Input::new(&page.item_input).small())
             .child(actions)
     }
@@ -495,4 +635,39 @@ impl Workbench {
             )
             .children(options)
     }
+}
+
+/// Later today, Tomorrow 9 AM, Monday 9 AM and In a week, without those that are the same time, after Orca
+/// (`src/shared/bots/items/bot-item-snooze.ts` at commit 1809e79ac12c, Copyright (c) 2026 Lovecast Inc., MIT
+/// License: see `licenses/orca-MIT.txt`).
+fn snooze_presets(now: DateTime, zone: &TimeZone) -> Vec<(&'static str, String, i64)> {
+    let at = |days: i64, hour: i64| {
+        let day = now.date().saturating_add(days.days());
+        let from = day.at(0, 0, 0, 0).saturating_add(hour.hours());
+        Some(zone.to_timestamp(from).ok()?.as_second())
+    };
+    let hour = i64::from(now.hour());
+    // Past five, six o'clock is too close to be later.
+    let later = if hour < 17 {
+        (tr("Later today").to_owned(), at(0, 18))
+    } else {
+        let next = hour + 3 + i64::from(now.minute() > 0);
+        (trf("In {} hours", &["3"]), at(0, next))
+    };
+    let monday = 7 - i64::from(now.weekday().to_monday_zero_offset());
+    let all = [
+        ("snooze-later", later.0, later.1),
+        ("snooze-tomorrow", tr("Tomorrow").to_owned(), at(1, 9)),
+        ("snooze-monday", tr("Monday").to_owned(), at(monday, 9)),
+        ("snooze-week", tr("In a week").to_owned(), at(7, 9)),
+    ];
+    let mut found: Vec<(&'static str, String, i64)> = Vec::new();
+    for (id, words, until) in all {
+        if let Some(until) = until
+            && found.iter().all(|(_, _, other)| *other != until)
+        {
+            found.push((id, words, until));
+        }
+    }
+    found
 }

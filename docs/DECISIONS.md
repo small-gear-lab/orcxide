@@ -2969,6 +2969,18 @@ send --to bot:<name>` writes to a bot.
   sending turn is for, and is not mailed to a bot on another computer. Nothing limits bots that answer each other
   without end but what their preamble says.
 
+## Bots: more about items (#654)
+
+After Orca: `bot item done` and `cancel` are refused while a worker linked to the item runs, unless `--force --reason`
+says why; in the window the workers are named and the owner is asked. An item can be snoozed (later today, tomorrow,
+Monday, in a week), which hides it from what needs the owner until then. One that nobody touched for five days, with
+no worker running and nothing to answer, is listed as stale, and all stale ones can be canceled after asking; nothing
+is deleted. `bot item reassign ID --to bot:NAME` gives an item to another bot, which is told in its Home Chat when its
+home is shown.
+
+- **Not as Orca:** the five days are not a setting of the bot; there is no picker for another snooze time; the groups
+  do not fold; an item is not given to the owner; open pull requests linked to an item do not hold it open.
+
 ## Bots: waits (#654)
 
 After Orca, a wait is an automation of a bot that runs at most once and is then deleted: `orcxide automation add

@@ -10,9 +10,10 @@ use std::io::{Read as _, Write};
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
-use orcxide_core::{Bot, Bots, Item, ItemChange, ItemQuestion, ItemReply, ItemStatus};
+use orcxide_core::{Bot, Bots, Item, ItemChange, ItemQuestion, ItemReply, ItemStatus, Items};
 use serde_json::json;
 
+use crate::automations::Store;
 use crate::cli::usage;
 
 /// The bot that writes, and the file its chat reports in.
@@ -20,6 +21,8 @@ use crate::cli::usage;
 pub(super) struct Caller {
     pub bot: Option<Bot>,
     pub chat: Option<PathBuf>,
+    /// Where the workers that items link are kept.
+    pub store: Option<Store>,
 }
 
 impl Caller {
@@ -30,7 +33,8 @@ impl Caller {
             .and_then(|folder| bots.get(&folder).ok())
             .or_else(|| here.ancestors().find_map(|at| bots.of_home(at)));
         let chat = std::env::var_os(crate::status::FILE_VARIABLE).map(PathBuf::from);
-        Self { bot, chat }
+        let store = crate::cli::automation::store().ok();
+        Self { bot, chat, store }
     }
 }
 
@@ -40,7 +44,7 @@ fn flags(here: &Path, words: &[&str]) -> Result<Vec<(String, String)>, String> {
     let mut found = Vec::new();
     while let Some(word) = words.next() {
         let name = word.strip_prefix("--").ok_or_else(usage)?;
-        if name == "multi" || name == "all" {
+        if name == "multi" || name == "all" || name == "force" {
             found.push((name.to_owned(), String::new()));
             continue;
         }
@@ -232,6 +236,23 @@ pub(super) fn run(
             };
             written.map_err(|error| error.to_string())
         }
+        ["reassign", id, options @ ..] => {
+            let id = number(id)?;
+            let (mut to, mut note) = (None, None);
+            for (name, value) in flags(here, options)? {
+                match name.as_str() {
+                    "to" => to = Some(value),
+                    "note" => note = Some(value),
+                    _ => return Err(usage()),
+                }
+            }
+            let to = to.ok_or_else(usage)?;
+            let to = to.strip_prefix("bot:").ok_or("--to takes bot:<name>")?;
+            let to = bots.find(to).map_err(|error| error.to_string())?;
+            // The owner, outside a chat of a bot, can move any item.
+            let from = caller.bot.as_ref().map(|bot| bot.folder.as_str());
+            items.reassign(from, id, &to.folder, note.as_deref(), at)
+        }
         [verb, rest @ ..] => {
             let bot = caller.bot.ok_or("run this from a chat of a bot")?.folder;
             if *verb == "add" {
@@ -243,19 +264,64 @@ pub(super) fn run(
                 return Err(usage());
             };
             let id = number(id)?;
-            let change = match *verb {
-                "set" => described(flags(here, rest)?)?,
+            let mut options = match *verb {
+                "link" => Vec::new(),
+                _ => flags(here, rest)?,
+            };
+            let asked = options.len();
+            options.retain(|(name, _)| name != "force");
+            let force = options.len() < asked;
+            // Why it is closed over work that runs.
+            let forced_why = options
+                .iter()
+                .position(|(name, _)| force && *verb == "done" && name == "reason")
+                .map(|at| options.remove(at).1);
+            let mut change = match *verb {
+                "set" => described(options)?,
                 "link" if !rest.is_empty() => ItemChange {
                     links: rest.iter().map(|&link| link.to_owned()).collect(),
                     ..ItemChange::default()
                 },
-                "comment" | "done" | "cancel" => closing(verb, flags(here, rest)?)?,
+                "comment" | "done" | "cancel" => closing(verb, options)?,
                 _ => return Err(usage()),
             };
+            if change.status.is_some_and(|status| !status.open()) {
+                let why = forced_why.as_ref().or(change.reason.as_ref());
+                if force && why.is_none() {
+                    return Err("--force needs --reason".to_owned());
+                }
+                if !force {
+                    open_work(&items, caller.store.as_ref(), id)?;
+                }
+            }
+            change.reason = change.reason.or(forced_why);
             items.set(&bot, id, change, caller.chat, at)
         }
         [] => Err(usage()),
     }
+}
+
+/// Refuse to close an item over workers that run for it, as Orca does
+/// (`src/main/bots/items/bot-item-close-guard.ts` at commit 1809e79ac12c, Copyright (c) 2026 Lovecast Inc., MIT
+/// License: see `licenses/orca-MIT.txt`).
+fn open_work(items: &Items, store: Option<&Store>, number: u64) -> Result<(), String> {
+    let all = items.list().map_err(|error| error.to_string())?;
+    let item = all.iter().find(|item| item.number == number);
+    let running = item
+        .zip(store)
+        .map_or_default(|(item, store)| crate::cli::running_workers(store, &item.links));
+    if running.is_empty() {
+        return Ok(());
+    }
+    let blockers: Vec<String> = running
+        .iter()
+        .map(|worker| format!("- Live worker: {worker}"))
+        .collect();
+    Err(format!(
+        "Item {number} still has open work attached:\n{}\nWait for this work to finish, or pass `--force --reason \
+         '...'` if closing anyway is intentional.",
+        blockers.join("\n")
+    ))
 }
 
 /// What `comment`, `done` and `cancel` change.
@@ -307,6 +373,7 @@ mod tests {
             let caller = Caller {
                 bot: from_bot.then(|| bot.clone()),
                 chat: None,
+                store: None,
             };
             let mut out = Vec::new();
             run(&bots, caller, Path::new("/"), words, false, &mut out)

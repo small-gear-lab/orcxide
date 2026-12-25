@@ -257,6 +257,7 @@ pub struct History {
 }
 
 /// The two files.
+#[derive(Debug)]
 pub struct Store {
     directory: PathBuf,
 }

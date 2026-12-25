@@ -100,7 +100,7 @@ pub use bot_import::{
     read_for_import, redact_import_text,
 };
 pub use bot_items::{
-    Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items,
+    Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items, STALE_DAYS,
 };
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,

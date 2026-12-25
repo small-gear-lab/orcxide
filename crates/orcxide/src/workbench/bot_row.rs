@@ -304,7 +304,9 @@ impl Workbench {
             .items
             .iter()
             .filter(|item| {
-                item.bot == bot.folder && item.status == orcxide_core::ItemStatus::NeedsYou
+                item.bot == bot.folder
+                    && item.status == orcxide_core::ItemStatus::NeedsYou
+                    && !item.snoozed(now)
             })
             .map(|item| item.title.clone())
             .collect();
