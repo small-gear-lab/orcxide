@@ -72,6 +72,31 @@ impl ChatNotes {
         })
     }
 
+    /// Take the chat `id` off the list and keep what it is called, so that [`Self::reopen`] brings it back as it was.
+    ///
+    /// # Errors
+    ///
+    /// When the notes cannot be read or written.
+    pub fn close(home: &Path, id: &str) -> io::Result<()> {
+        Self::change(home, |notes| {
+            notes.removed.insert(id.to_owned());
+        })
+    }
+
+    /// List the chat `id` again.
+    ///
+    /// # Errors
+    ///
+    /// When the notes cannot be read or written.
+    pub fn reopen(home: &Path, id: &str) -> io::Result<()> {
+        if !Self::read(home)?.removed(id) {
+            return Ok(());
+        }
+        Self::change(home, |notes| {
+            notes.removed.remove(id);
+        })
+    }
+
     #[must_use]
     pub fn name(&self, id: &str) -> Option<&str> {
         self.names.get(id).map(String::as_str)
@@ -98,6 +123,14 @@ mod tests {
         let notes = ChatNotes::read(&home).expect("read");
         assert_eq!((notes.name("a"), notes.name("b")), (Some("Triage"), None));
         assert!(notes.removed("b") && !notes.removed("a"));
+        ChatNotes::close(&home, "a").expect("closed");
+        assert!(ChatNotes::read(&home).expect("read").removed("a"));
+        ChatNotes::reopen(&home, "a").expect("reopened");
+        let notes = ChatNotes::read(&home).expect("read");
+        assert_eq!(
+            (notes.removed("a"), notes.name("a")),
+            (false, Some("Triage"))
+        );
         ChatNotes::rename(&home, "a", " ").expect("unnamed");
         assert_eq!(ChatNotes::read(&home).expect("read").name("a"), None);
         // What cannot be read is not written over.

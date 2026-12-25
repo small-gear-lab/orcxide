@@ -2487,3 +2487,16 @@ fork, the command for a GitHub issue, the default Jira project, the trust of age
 - `find` lists as agents the terminals of the workspace in which an agent that orcxide started runs, all as
   `linked: false`: orcxide records no link between an agent and a reference. No workspace is archived, so
   `--include-archived` changes nothing.
+
+## Orca's `bot set`, `bot chats` and `bot memory forget` (#577)
+
+- A chat of a bot is a record of its agent whose directory is the home of the bot, as the window lists them. There is
+  no Home Chat, so `bot new-chat` is not there.
+- `chats close` takes a chat off the list, as *Delete chat* does, and keeps its name so that `chats open` brings it
+  back. A program in its terminal goes on: the command line cannot tell which tab of the window holds which chat, so
+  only the chat it is given in is refused.
+- `chats open` asks the open window, which shows the tab of the chat or continues the conversation in one.
+- `bot set` replaces or clears a saved model only with `--force`. orcxide keeps no reasoning effort.
+- `memory forget` needs `--force` and names the lines that go.
+- Not built: `asks`, `post`, `reply`, `suggest`, `connectors`, `work` and `look-around`, which stand on waits between
+  agents, the paired DM services, connectors and Look around, none of which orcxide has.

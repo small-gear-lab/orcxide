@@ -63,6 +63,7 @@ pub const SPEC: Spec = Spec {
 
 const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
+    crate::cli::bot::orca::SPECS,
     crate::cli::cleanup::SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
@@ -271,7 +272,9 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
             .map(|value| (*value).to_owned());
         // A flag that is given more than once, as --label, keeps all of its values.
         let value = match (flags.remove(flag), value) {
-            (Some(Some(before)), Some(value)) if ["label", "url", "key"].contains(&flag) => {
+            (Some(Some(before)), Some(value))
+                if ["label", "url", "key", "chat"].contains(&flag) =>
+            {
                 Some(format!("{before}{REPEATED}{value}"))
             }
             (_, value) => value,
@@ -449,6 +452,34 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
     })
 }
 
+/// The flags of the groups of commands that say some in their own words.
+fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
+    if command.starts_with("bot ") {
+        bot_flag_help(flag)
+    } else if command.starts_with("reference") {
+        reference_flag_help(flag)
+    } else {
+        None
+    }
+}
+
+/// The flags that the bot commands say in their own words.
+fn bot_flag_help(flag: &str) -> Option<&'static str> {
+    Some(match flag {
+        "bot" => {
+            "--bot <name>           The bot; the one of the chat the command is given in without it"
+        }
+        "agent" => "--agent <agent>        Agent the bot runs on",
+        "model" => "--model <id|default>   Model of the agent",
+        "effort" => "--effort <level>       Refused: orcxide keeps none",
+        "all" => "--all                  Closed chats too",
+        "chat" => "--chat <id>            Chat, as `orcxide bot chats` prints it (repeatable)",
+        "focus" => "--focus                The tab is shown in any case",
+        "fact" => "--fact <text>          The words of the fact, or its whole line",
+        _ => return None,
+    })
+}
+
 /// The flags that the reference commands say in their own words.
 fn reference_flag_help(flag: &str) -> Option<&'static str> {
     Some(match flag {
@@ -465,7 +496,7 @@ fn reference_flag_help(flag: &str) -> Option<&'static str> {
 }
 
 fn flag_help(command: &str, flag: &str) -> String {
-    if let Some(text) = reference_flag_help(flag).filter(|_| command.starts_with("reference")) {
+    if let Some(text) = own_flag_help(command, flag) {
         return text.to_owned();
     }
     if command.starts_with("orchestration")

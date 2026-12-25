@@ -10,7 +10,9 @@ use std::fs;
 
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
-use orcxide_core::{ChatNotes, Session};
+use std::path::PathBuf;
+
+use orcxide_core::{ChatNotes, Session, session_cache, sessions_where};
 
 use super::Workbench;
 use super::bot_page::chat_title;
@@ -80,6 +82,41 @@ impl Workbench {
         } else if let Some((account, session)) = self.chat_found(id) {
             self.resume_session(account.as_deref(), &session, window, cx);
         }
+    }
+
+    /// Show the chat `session` of the bot whose home is `home`: its tab when it has one, else it is continued.
+    pub(super) fn show_bot_chat(
+        &mut self,
+        home: PathBuf,
+        session: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_holder(&home, window, cx);
+        if let Some(tab) = self.chat_tab(session) {
+            self.show_tab(tab, window, cx);
+            return;
+        }
+        let places = self.session_places();
+        let wanted = session.to_owned();
+        let reading = cx.background_spawn(async move {
+            places.into_iter().find_map(|(account, roots)| {
+                let found = sessions_where(&roots, 1, session_cache().as_deref(), |s| {
+                    s.id == wanted && s.directory.as_deref() == Some(home.as_path())
+                });
+                found.into_iter().next().map(|session| (account, session))
+            })
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if let Some((account, session)) = found {
+                    this.resume_session(account.as_deref(), &session, window, cx);
+                }
+                this.read_bot_page(cx);
+            });
+        })
+        .detach();
     }
 
     fn ask_chat_name(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {

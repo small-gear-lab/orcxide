@@ -5949,6 +5949,12 @@ fn a_chat_of_a_bot_is_named_and_taken_off_the_list_once_agreed(cx: &mut TestAppC
     // The record of the agent stays.
     assert!(record.is_file());
     assert_eq!(shape(&view, cx).0, [1]);
+    // The command line asks for it again: it is continued in a tab.
+    view.update_in(cx, |this, window, cx| {
+        this.show_bot_chat(home.clone(), "of-scout", window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx).0, [1, 1]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

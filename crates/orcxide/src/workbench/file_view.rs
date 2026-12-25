@@ -289,6 +289,10 @@ impl Workbench {
                     session,
                 } => self.show_beside(beside, below, session, window, cx),
                 Asked::Focus(session) => self.go_to_session(session, window, cx),
+                Asked::Chat { home, session } => {
+                    self.show_bot_chat(home, &session, window, cx);
+                    window.activate_window();
+                }
             }
             cx.notify();
         }

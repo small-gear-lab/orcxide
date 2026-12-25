@@ -22,6 +22,8 @@ pub enum Asked {
     },
     /// Go to the pane of a session.
     Focus(u64),
+    /// Show the chat of a bot, `session` of its agent, in a tab of the home of the bot.
+    Chat { home: PathBuf, session: String },
 }
 
 /// Where the window listens.
