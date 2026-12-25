@@ -2438,3 +2438,13 @@ when someone is signed in. A right click on the status bar chooses which provide
 Not as in Orca yet: the other providers (Gemini, Antigravity, OpenCode Go, MiniMax, Cursor, Copilot, ZCode, Muse,
 DeepSeek, Mistral Vibe), their history and cost, the compact status bar and the format of its items, spending a reset
 of Codex, and renewing a lapsed Grok sign-in through its command.
+
+## The e-mail address of an account (#384)
+
+The list of accounts says whose each sign-in is, as Orca does: `oauthAccount` of `.claude.json` for Claude Code, and
+the claims of the identity token in `auth.json` for Codex. This replaces "orcxide never reads what the agent keeps
+there" of "Accounts": that much is read, when the list is shown, and it goes nowhere else. An account keeps the name
+the user gave it.
+
+Not as in Orca yet: sharing settings and history between accounts, switching when a limit is reached, switching a
+running terminal, accounts of other agents and per host, and the usage of the chosen account in the status bar.

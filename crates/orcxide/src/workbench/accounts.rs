@@ -6,14 +6,24 @@
 //   src/renderer/src/components/settings/accounts/add-account.tsx
 //   src/main/claude-accounts/sign-in/claude-login-session.ts
 //   src/main/codex-accounts/login/codex-login-session.ts
+// and the e-mail address of a sign-in, at commit 482c3f763:
+//   src/main/claude-accounts/sign-in/claude-account-folder.ts
+//   src/main/codex-accounts/credentials/codex-auth-identity.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The accounts of Claude Code and Codex. Each has a directory of its own, in which the agent keeps its sign-in;
-//! orcxide makes the directory and runs the sign-in of the agent, and never reads what it keeps.
+//! orcxide makes the directory and runs the sign-in of the agent. Of what the agent keeps it reads whose the sign-in
+//! is, and nothing of it is written or sent anywhere.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputState};
@@ -21,6 +31,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::find_command;
 use orcxide_terminal::SpawnOptions;
+use serde_json::Value;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
 use super::Workbench;
@@ -45,8 +56,49 @@ fn credential_file(agent: &str) -> &'static str {
     }
 }
 
+/// The e-mail address of the sign-in that `text` is of, with the organization when it has one.
+fn identity(agent: &str, text: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    let said = |value: &Value| {
+        let text = value.as_str()?.trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    };
+    if agent == "codex" {
+        // Only the claims of the token are looked at, which name the user.
+        let claims = value["tokens"]["id_token"].as_str()?.split('.').nth(1)?;
+        let claims = URL_SAFE_NO_PAD.decode(claims.trim_end_matches('=')).ok()?;
+        let claims: Value = serde_json::from_slice(&claims).ok()?;
+        return said(&claims["email"])
+            .or_else(|| said(&claims["https://api.openai.com/profile"]["email"]));
+    }
+    let account = &value["oauthAccount"];
+    let email = said(&account["emailAddress"])?;
+    Some(match said(&account["organizationName"]) {
+        Some(organization) => format!("{email} ({organization})"),
+        None => email,
+    })
+}
+
+/// The file that says whose the sign-in in `directory` is. Claude Code keeps it beside its usual directory, and in a
+/// directory that it was given.
+fn identity_file(agent: &str, directory: &Path) -> PathBuf {
+    if agent == "codex" {
+        return directory.join("auth.json");
+    }
+    let inside = directory.join(".claude.json");
+    if !inside.exists() && directory.file_name().is_some_and(|name| name == ".claude") {
+        return directory.with_file_name(".claude.json");
+    }
+    inside
+}
+
+/// What was read of the files of the sign-ins, each with the time it was written.
+type Read = BTreeMap<PathBuf, (SystemTime, Option<String>)>;
+
 #[derive(Default)]
 pub(super) struct Accounts {
+    /// So that a file is read again only when it has changed.
+    read: RefCell<Read>,
     /// Where the directories of added accounts are made.
     pub(super) home: Option<PathBuf>,
     pub(super) form: Option<Form>,
@@ -479,6 +531,19 @@ impl Workbench {
         Some((title, body.into_any_element()))
     }
 
+    /// Whose the sign-in of `agent` in `directory` is.
+    fn signed_in_as(&self, agent: &str, directory: &Path) -> Option<String> {
+        let file = identity_file(agent, directory);
+        let written = fs::metadata(&file).and_then(|m| m.modified()).ok()?;
+        let mut read = self.settings.accounts.read.borrow_mut();
+        if let Some((_, said)) = read.get(&file).filter(|(at, _)| *at == written) {
+            return said.clone();
+        }
+        let said = identity(agent, &fs::read_to_string(&file).ok()?);
+        read.insert(file, (written, said.clone()));
+        said
+    }
+
     /// The section of the settings.
     pub(super) fn account_cards(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
         let cards: Vec<Div> = PROVIDERS
@@ -514,11 +579,26 @@ impl Workbench {
     ) -> Div {
         let selected = self.agents.selected.get(agent);
         let used = selected.filter(|name| self.account(agent, name).is_some());
-        let mut rows = vec![Self::account_row(at * 100, agent, None, used.is_none(), cx)];
+        let usual = self.session_roots.as_ref().map(|roots| {
+            if agent == "codex" {
+                roots.codex.clone()
+            } else {
+                roots.claude.clone()
+            }
+        });
+        let whose = usual.and_then(|folder| self.signed_in_as(agent, &folder));
+        let mut rows = vec![Self::account_row(
+            at * 100,
+            agent,
+            (None, whose),
+            used.is_none(),
+            cx,
+        )];
         let accounts = self.agents.accounts.iter().filter(|a| a.agent == agent);
         rows.extend(accounts.enumerate().map(|(n, account)| {
             let on = used == Some(&account.name);
-            Self::account_row(at * 100 + n + 1, agent, Some(account), on, cx)
+            let whose = self.signed_in_as(agent, &account.directory);
+            Self::account_row(at * 100 + n + 1, agent, (Some(account), whose), on, cx)
         }));
         let add = button("account-add", tr("Add account"), false, cx)
             .id(("account-add", at))
@@ -557,7 +637,7 @@ impl Workbench {
     fn account_row(
         at: usize,
         agent: &'static str,
-        account: Option<&Account>,
+        (account, whose): (Option<&Account>, Option<String>),
         used: bool,
         cx: &Context<Self>,
     ) -> Div {
@@ -577,6 +657,13 @@ impl Workbench {
             },
         );
         let chosen = account.map(|a| a.name.clone());
+        let whose = whose.map(|whose| {
+            div()
+                .debug_selector(move || format!("account-email-{at}"))
+                .truncate()
+                .text_color(muted)
+                .child(whose)
+        });
         let row = div()
             .flex()
             .items_center()
@@ -588,6 +675,7 @@ impl Workbench {
                     .flex_1()
                     .min_w_0()
                     .child(name)
+                    .children(whose)
                     .child(div().truncate().text_color(muted).child(said)),
             )
             .child(if used {
@@ -623,8 +711,34 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Account, Config, Edit, directory_of, ours, store};
+    use super::URL_SAFE_NO_PAD;
+    use super::{Account, Config, Edit, directory_of, identity, identity_file, ours, store};
+    use base64::Engine as _;
     use std::path::Path;
+
+    #[test]
+    fn a_sign_in_says_whose_it_is() {
+        let claude =
+            r#"{"oauthAccount":{"emailAddress":"a@example.test","organizationName":"Acme"}}"#;
+        assert_eq!(
+            identity("claude", claude).as_deref(),
+            Some("a@example.test (Acme)")
+        );
+        let claims = URL_SAFE_NO_PAD.encode(r#"{"email":"b@example.test"}"#);
+        let codex = format!(r#"{{"tokens":{{"id_token":"h.{claims}.s"}}}}"#);
+        assert_eq!(identity("codex", &codex).as_deref(), Some("b@example.test"));
+        for nothing in ["", "{}", r#"{"tokens":{"id_token":"x"}}"#] {
+            assert_eq!(identity("codex", nothing), None);
+            assert_eq!(identity("claude", nothing), None);
+        }
+        let usual = Path::new("/nowhere/.claude");
+        assert_eq!(
+            identity_file("claude", usual),
+            Path::new("/nowhere/.claude.json")
+        );
+        let given = Path::new("/accounts/claude/work");
+        assert_eq!(identity_file("claude", given), given.join(".claude.json"));
+    }
 
     #[test]
     fn a_name_cannot_lead_elsewhere_and_only_our_directories_are_deleted() {
