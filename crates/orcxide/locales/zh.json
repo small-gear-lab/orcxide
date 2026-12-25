@@ -2743,5 +2743,8 @@
   "Check connection": "检查连接",
   "Command not found on this computer": "在此计算机上找不到命令",
   "Couldn’t start on this computer": "无法在此计算机上启动",
-  "Can’t reach {}": "无法连接到 {}"
+  "Can’t reach {}": "无法连接到 {}",
+  "Delete {} skills?": "删除 {} 个技能？",
+  "Delete {} skills": "删除 {} 个技能",
+  "Clear selection": "清除选择"
 }

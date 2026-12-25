@@ -2743,5 +2743,8 @@
   "Check connection": "Bağlantıyı denetle",
   "Command not found on this computer": "Komut bu bilgisayarda bulunamadı",
   "Couldn’t start on this computer": "Bu bilgisayarda başlatılamadı",
-  "Can’t reach {}": "{} adresine ulaşılamıyor"
+  "Can’t reach {}": "{} adresine ulaşılamıyor",
+  "Delete {} skills?": "{} beceri silinsin mi?",
+  "Delete {} skills": "{} beceriyi sil",
+  "Clear selection": "Seçimi temizle"
 }

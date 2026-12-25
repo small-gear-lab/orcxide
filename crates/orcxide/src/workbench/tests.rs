@@ -2638,6 +2638,39 @@ fn a_skill_is_listed_and_deleted_once_the_question_is_answered(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn picked_skills_are_deleted_together_after_one_question(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-picked-{}", std::process::id()));
+    let skills = ["a", "b", "c"].map(|name| root.join("claude").join(name));
+    for skill in &skills {
+        std::fs::create_dir_all(skill).expect("directory");
+        std::fs::write(skill.join("SKILL.md"), "# skill\n").expect("write");
+    }
+    let (view, cx) = workbench(cx);
+    view.update(cx, |this, _| {
+        this.skill_roots = Some(orcxide_core::SkillRoots {
+            claude: root.join("claude"),
+            codex: root.join("codex"),
+            shared: root.join("shared"),
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-l");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("skills-delete-picked").is_none());
+    click_selector("skill-pick-0", cx);
+    cx.run_until_parked();
+    click_selector("skill-pick-2", cx);
+    cx.run_until_parked();
+    click_selector("skills-delete-picked", cx);
+    cx.run_until_parked();
+    assert!(skills.iter().all(|skill| skill.is_dir()));
+    click_selector("confirm-delete-skills", cx);
+    cx.run_until_parked();
+    assert_eq!(skills.map(|skill| skill.exists()), [false, true, false]);
+    assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_skills_of_orcxide_are_installed_and_a_changed_one_is_asked_about(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-ui-bundled-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

@@ -2743,5 +2743,8 @@
   "Check connection": "연결 확인",
   "Command not found on this computer": "이 컴퓨터에서 명령을 찾을 수 없습니다",
   "Couldn’t start on this computer": "이 컴퓨터에서 시작할 수 없습니다",
-  "Can’t reach {}": "{}에 연결할 수 없습니다"
+  "Can’t reach {}": "{}에 연결할 수 없습니다",
+  "Delete {} skills?": "스킬 {}개를 삭제할까요?",
+  "Delete {} skills": "스킬 {}개 삭제",
+  "Clear selection": "선택 해제"
 }

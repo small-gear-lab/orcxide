@@ -6,10 +6,14 @@
 //   src/renderer/src/components/skills/catalog/SkillsFilterToolbar.tsx
 //   src/renderer/src/components/skills/catalog/skills-page-states.tsx
 //   src/renderer/src/components/skills/deletion/skill-delete-copy.ts
+// and the deletion of several that are picked, at commit 482c3f763:
+//   src/renderer/src/components/skills/catalog/SkillsSelectionHeader.tsx
+//   src/renderer/src/components/skills/catalog/skill-selection.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The skills of the agents.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::confirm::{Choice, Confirmation, Line};
@@ -34,6 +38,8 @@ pub(super) struct Skills {
     reader: Option<Reader>,
     /// The one whose details are shown, by its directory.
     opened: Option<PathBuf>,
+    /// Those that are picked to be deleted together, by their directory.
+    picked: BTreeSet<PathBuf>,
     said: Option<SharedString>,
 }
 
@@ -54,6 +60,20 @@ fn whose(skill: &Skill) -> String {
         tr("yours")
     };
     format!("{} · {whose}", skill.reader.name())
+}
+
+/// What deleting takes away, as a line of the question.
+fn loss(lost: &Deletion) -> Line {
+    match lost {
+        Deletion::Link(target) => Line::Text(trf(
+            "Removes the link. The skill itself stays at {}.",
+            &[&target.display().to_string()],
+        )),
+        Deletion::Folder(files) => Line::Warning(trf(
+            "Removes the folder and its {} files for good.",
+            &[&files.to_string()],
+        )),
+    }
 }
 
 fn text_button(id: &'static str, at: usize, label: &'static str) -> Stateful<Div> {
@@ -115,41 +135,72 @@ impl Workbench {
             }
         };
         let skill = skill.clone();
-        let mut lines = vec![Line::Text(skill.path.display().to_string())];
-        match lost {
-            Deletion::Link(target) => lines.push(Line::Text(trf(
-                "Removes the link. The skill itself stays at {}.",
-                &[&target.display().to_string()],
-            ))),
-            Deletion::Folder(files) => lines.push(Line::Warning(trf(
-                "Removes the folder and its {} files for good.",
-                &[&files.to_string()],
-            ))),
-        }
+        let lines = vec![Line::Text(skill.path.display().to_string()), loss(&lost)];
         let title = trf("Delete {}?", &[&skill.name]);
         let delete = Choice::new(
             "confirm-delete-skill",
             "Delete",
             true,
-            move |this, _, cx| this.delete_skill(&skill, cx),
+            move |this, _, cx| this.delete_skills(std::slice::from_ref(&skill), cx),
         );
         let asked = Confirmation::new(title, lines, vec![delete], 0, cx);
         self.ask_confirmation(asked, window, cx);
     }
 
-    fn delete_skill(&mut self, skill: &Skill, cx: &mut Context<Self>) {
-        // What was looked at, and nothing that took its place since.
-        self.read_skills();
-        if self.skill_at(&skill.path) == Some(skill) {
-            self.skills.said = remove_skill(skill)
-                .err()
-                .map(|error| error.to_string().into());
-            self.read_skills();
-        } else {
-            self.skills.said = Some(
-                tr("This skill changed since the list was loaded — refresh and try again").into(),
-            );
+    /// Ask once before the picked skills are deleted, naming each and what goes with it.
+    fn ask_to_delete_picked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let picked = self.skills.found.iter();
+        let picked: Vec<Skill> = picked
+            .filter(|skill| self.skills.picked.contains(&skill.path))
+            .cloned()
+            .collect();
+        let mut lines = Vec::new();
+        let mut deleted = Vec::new();
+        for skill in picked {
+            match skill_deletion(&skill) {
+                Ok(lost) => {
+                    lines.push(Line::Item(skill.path.display().to_string()));
+                    lines.push(loss(&lost));
+                    deleted.push(skill);
+                }
+                Err(error) => lines.push(Line::Text(error.to_string())),
+            }
         }
+        if deleted.is_empty() {
+            return;
+        }
+        let title = trf("Delete {} skills?", &[&deleted.len().to_string()]);
+        let delete = Choice::new(
+            "confirm-delete-skills",
+            "Delete",
+            true,
+            move |this, _, cx| {
+                this.delete_skills(&deleted, cx);
+            },
+        );
+        let asked = Confirmation::new(title, lines, vec![delete], 0, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn delete_skills(&mut self, asked: &[Skill], cx: &mut Context<Self>) {
+        let mut said = None;
+        for skill in asked {
+            // What was looked at, and nothing that took its place since.
+            self.read_skills();
+            if self.skill_at(&skill.path) == Some(skill) {
+                if let Err(error) = remove_skill(skill) {
+                    said = Some(error.to_string().into());
+                }
+            } else {
+                said = Some(
+                    tr("This skill changed since the list was loaded — refresh and try again")
+                        .into(),
+                );
+            }
+            self.skills.picked.remove(&skill.path);
+        }
+        self.skills.said = said;
+        self.read_skills();
         cx.notify();
     }
 
@@ -233,6 +284,7 @@ impl Workbench {
                     .map(|(input, _)| div().w_64().child(Input::new(input))),
             )
             .children(filters)
+            .children(self.picked_actions(cx))
             .child(
                 div().flex_1().flex().justify_end().child(
                     text_button("skills-bundled", 0, "Install orcxide skills").on_click(
@@ -240,6 +292,28 @@ impl Workbench {
                     ),
                 ),
             )
+    }
+
+    /// What can be done with the picked skills.
+    fn picked_actions(&self, cx: &Context<Self>) -> Option<Div> {
+        let count = self.skills.picked.len();
+        (count > 0).then(|| {
+            let delete = div()
+                .id("skills-delete-picked")
+                .debug_selector(|| "skills-delete-picked".to_owned())
+                .px_2()
+                .cursor_pointer()
+                .text_color(cx.theme().danger)
+                .child(trf("Delete {} skills", &[&count.to_string()]))
+                .on_click(cx.listener(|this, _, window, cx| this.ask_to_delete_picked(window, cx)));
+            let clear = text_button("skills-clear", 0, "Clear selection").on_click(cx.listener(
+                |this, _, _, cx| {
+                    this.skills.picked.clear();
+                    cx.notify();
+                },
+            ));
+            div().flex().gap_2().child(delete).child(clear)
+        })
     }
 
     /// Install the skills that orcxide brings; those changed by hand only when that is confirmed.
@@ -292,10 +366,28 @@ impl Workbench {
     fn skill_row(&self, at: usize, skill: &Skill, cx: &Context<Self>) -> Div {
         let opened = self.skills.opened.as_ref() == Some(&skill.path);
         let path = skill.path.clone();
+        let picked = self.skills.picked.contains(&skill.path);
+        let chosen = skill.path.clone();
+        // What a repository holds is changed with git, so it cannot be picked.
+        let pick = div()
+            .id(("skill-pick", at))
+            .debug_selector(move || format!("skill-pick-{at}"))
+            .w_4()
+            .when(!skill.of_project, |pick| {
+                pick.cursor_pointer()
+                    .child(if picked { "☑" } else { "☐" })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.skills.picked.remove(&chosen) {
+                            this.skills.picked.insert(chosen.clone());
+                        }
+                        cx.notify();
+                    }))
+            });
         let line = div()
             .flex()
             .gap_3()
             .whitespace_nowrap()
+            .child(pick)
             .child(skill.name.clone())
             .child(div().opacity(0.6).child(whose(skill)))
             .child(

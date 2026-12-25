@@ -2743,5 +2743,8 @@
   "Check connection": "Vérifier la connexion",
   "Command not found on this computer": "Commande introuvable sur cet ordinateur",
   "Couldn’t start on this computer": "Impossible de démarrer sur cet ordinateur",
-  "Can’t reach {}": "Impossible de joindre {}"
+  "Can’t reach {}": "Impossible de joindre {}",
+  "Delete {} skills?": "Supprimer {} skills ?",
+  "Delete {} skills": "Supprimer {} skills",
+  "Clear selection": "Effacer la sélection"
 }

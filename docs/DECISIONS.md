@@ -2458,3 +2458,12 @@ address is handed to `curl` on its input. The program and what it started are ki
 Not as in Orca yet: the check by itself when the page is opened, listing the tools, the servers that the agents
 configured, the catalog, the wizard, signing in, headers and saved keys, choosing per workspace beyond the list, other
 agents than Claude and Codex, and the MCP configuration of a repository.
+
+## Deleting several skills (#384)
+
+Skills of the user's own directories can be picked in the list and deleted together, after one question that names
+each and what goes with it: the folder with its files, or only a link. One that changed since it was looked at is
+left. Skills of a repository cannot be picked.
+
+Not as in Orca yet: installing from links and packages, updating the bundled skills, examples of use, the skills of
+plugins, and sharing (which needs Orca's service).

@@ -2743,5 +2743,8 @@
   "Check connection": "Проверить подключение",
   "Command not found on this computer": "Команда не найдена на этом компьютере",
   "Couldn’t start on this computer": "Не удалось запустить на этом компьютере",
-  "Can’t reach {}": "Не удаётся связаться с {}"
+  "Can’t reach {}": "Не удаётся связаться с {}",
+  "Delete {} skills?": "Удалить навыки ({})?",
+  "Delete {} skills": "Удалить навыки ({})",
+  "Clear selection": "Снять выделение"
 }

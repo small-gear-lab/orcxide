@@ -2742,5 +2742,8 @@
   "Check connection": "接続を確認",
   "Command not found on this computer": "このコンピューターにコマンドがありません",
   "Couldn’t start on this computer": "このコンピューターで起動できませんでした",
-  "Can’t reach {}": "{} に接続できません"
+  "Can’t reach {}": "{} に接続できません",
+  "Delete {} skills?": "{} 個のスキルを削除しますか？",
+  "Delete {} skills": "{} 個のスキルを削除",
+  "Clear selection": "選択を解除"
 }

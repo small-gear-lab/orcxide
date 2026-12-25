@@ -2743,5 +2743,8 @@
   "Check connection": "檢查連線",
   "Command not found on this computer": "在此電腦上找不到指令",
   "Couldn’t start on this computer": "無法在此電腦上啟動",
-  "Can’t reach {}": "無法連線到 {}"
+  "Can’t reach {}": "無法連線到 {}",
+  "Delete {} skills?": "要刪除 {} 個技能嗎？",
+  "Delete {} skills": "刪除 {} 個技能",
+  "Clear selection": "清除選取"
 }
