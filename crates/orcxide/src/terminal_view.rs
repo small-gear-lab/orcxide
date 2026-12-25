@@ -965,10 +965,17 @@ fn text_color(frame: &Frame, c: &Cell, covered: Option<(u16, u16)>, floor: f32) 
     let shape = c
         .text
         .starts_with(|first| ('\u{2500}'..='\u{259f}').contains(&first));
-    if shape {
+    // As xterm, faint text is held to half the contrast and then drawn half over its background.
+    let floor = if c.dim { (floor / 2.0).max(1.0) } else { floor };
+    let shown = if shape {
         foreground
     } else {
         look::readable(foreground, background, floor)
+    };
+    if c.dim {
+        look::faint(shown, background)
+    } else {
+        shown
     }
 }
 

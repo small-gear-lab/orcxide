@@ -153,6 +153,15 @@ pub(super) fn without_gutter(selection: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
+/// Halfway from `color` to `background`, which is how text of SGR 2 looks.
+pub(super) const fn faint(color: Rgb, background: Rgb) -> Rgb {
+    Rgb {
+        r: color.r.midpoint(background.r),
+        g: color.g.midpoint(background.g),
+        b: color.b.midpoint(background.b),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use orcxide_terminal::Rgb;

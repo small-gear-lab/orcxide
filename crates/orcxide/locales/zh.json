@@ -3266,5 +3266,7 @@
   "Keep the screen on": "保持屏幕常亮",
   "Don’t let the screen turn off": "不让屏幕关闭",
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "智能体模式会在智能体工作时防止休眠；若电源设置允许，合盖后也会保持唤醒。",
-  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide 防止此电脑休眠期间，屏幕保持常亮。关闭此设置后，屏幕可以关闭并锁定。"
+  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide 防止此电脑休眠期间，屏幕保持常亮。关闭此设置后，屏幕可以关闭并锁定。",
+  "Bold text in bright colors": "以亮色绘制粗体文本",
+  "Use brighter versions of the eight base ANSI colors for bold text.": "为粗体文本使用八种基础 ANSI 颜色的明亮版本。"
 }

@@ -755,7 +755,7 @@ colors that were changed for that mode. The pane takes the background, the text,
 cursor, the selection and the 16 ANSI colors from them; what a program sets for itself wins.
 
 Left out of Orca's terminal appearance: themes imported from files or plugins, the preview of a theme, the color of the
-line between panes, "Bold text" (which Orca does not draw either) and the minimum contrast.
+line between panes and the minimum contrast.
 
 ## Switching tabs and workspaces (#346)
 
@@ -2935,3 +2935,5 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
   nothing is removed, and the cleanup rules see only what is listed.
 - The right sidebar is open on the first start and then as it was left (`side_closed` in `view.json`). Where there is
   nothing to show (no directory) it is hidden until there is. Further windows start with it closed, as in Orca.
+- Bold text in the eight base ANSI colors is drawn in the bright ones (`terminal.bold_bright_colors = true`), as
+  xterm.js does in Orca. Text of SGR 2 is drawn halfway to its background, and is held to half the minimum contrast.

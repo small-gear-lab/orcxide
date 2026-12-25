@@ -3266,5 +3266,7 @@
   "Keep the screen on": "Manter a tela ligada",
   "Don’t let the screen turn off": "Não deixar a tela desligar",
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "O modo Agente impede a suspensão enquanto agentes trabalham, mesmo com a tampa fechada se as configurações de energia permitirem.",
-  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "A tela fica ligada enquanto o Orcxide mantém este computador ativo. Com esta opção desativada, a tela pode desligar e bloquear."
+  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "A tela fica ligada enquanto o Orcxide mantém este computador ativo. Com esta opção desativada, a tela pode desligar e bloquear.",
+  "Bold text in bright colors": "Texto em negrito com cores brilhantes",
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Use versões mais brilhantes das oito cores ANSI básicas para texto em negrito."
 }

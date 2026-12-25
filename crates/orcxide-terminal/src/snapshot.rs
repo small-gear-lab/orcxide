@@ -44,6 +44,8 @@ pub struct Cell {
     pub foreground: Rgb,
     pub background: Rgb,
     pub bold: bool,
+    /// SGR 2: drawn faint.
+    pub dim: bool,
     pub italic: bool,
     pub underline: bool,
     pub strikeout: bool,
@@ -146,11 +148,15 @@ impl Snapshot {
             })
             .filter_map(|c| {
                 let (row, column) = position(c.point.line.0, c.point.column.0)?;
-                let mut foreground = palette::resolve(c.fg, content.colors, palette);
-                let mut background = palette::resolve(c.bg, content.colors, palette);
+                let (mut ink, mut paper) = (c.fg, c.bg);
                 if c.flags.contains(Flags::INVERSE) {
-                    std::mem::swap(&mut foreground, &mut background);
+                    std::mem::swap(&mut ink, &mut paper);
                 }
+                if palette.bold_is_bright && c.flags.contains(Flags::BOLD) {
+                    ink = palette::brightened(ink);
+                }
+                let foreground = palette::resolve(ink, content.colors, palette);
+                let background = palette::resolve(paper, content.colors, palette);
                 let underline = c.flags.intersects(Flags::ALL_UNDERLINES);
                 let strikeout = c.flags.contains(Flags::STRIKEOUT);
                 let selected = content.selection.is_some_and(|s| s.contains(c.point));
@@ -186,6 +192,7 @@ impl Snapshot {
                     foreground,
                     background,
                     bold: c.flags.contains(Flags::BOLD),
+                    dim: c.flags.contains(Flags::DIM),
                     italic: c.flags.contains(Flags::ITALIC),
                     underline,
                     strikeout,

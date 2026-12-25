@@ -3266,5 +3266,7 @@
   "Keep the screen on": "Не выключать экран",
   "Don’t let the screen turn off": "Не давать экрану выключаться",
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Режим «Агент» предотвращает сон во время работы агентов, даже с закрытой крышкой, если это позволяют настройки питания.",
-  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Экран остаётся включённым, пока Orcxide не даёт этому компьютеру уснуть. Если настройка выключена, экран может выключаться и блокироваться."
+  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Экран остаётся включённым, пока Orcxide не даёт этому компьютеру уснуть. Если настройка выключена, экран может выключаться и блокироваться.",
+  "Bold text in bright colors": "Жирный текст яркими цветами",
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Использовать яркие варианты восьми базовых цветов ANSI для жирного текста."
 }

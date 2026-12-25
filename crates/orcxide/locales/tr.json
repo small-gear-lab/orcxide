@@ -3266,5 +3266,7 @@
   "Keep the screen on": "Ekranı açık tut",
   "Don’t let the screen turn off": "Ekranın kapanmasına izin verme",
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Ajan modu, ajanlar çalışırken uykuyu önler; güç ayarları izin veriyorsa kapak kapalıyken de geçerlidir.",
-  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide bu bilgisayarı uyanık tutarken ekran açık kalır. Bu ayar kapalıyken ekran kapanabilir ve kilitlenebilir."
+  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide bu bilgisayarı uyanık tutarken ekran açık kalır. Bu ayar kapalıyken ekran kapanabilir ve kilitlenebilir.",
+  "Bold text in bright colors": "Kalın metni parlak renklerle çiz",
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Kalın metin için sekiz temel ANSI renginin daha parlak sürümlerini kullanın."
 }

@@ -1141,6 +1141,8 @@ pub struct TerminalConfig {
     pub inline_images: bool,
     /// From 100, thin, to 900, black: the weight of bold text.
     pub bold_weight: u16,
+    /// Bold text in the eight base ANSI colors is drawn in the bright ones.
+    pub bold_bright_colors: bool,
     pub ligatures: Ligatures,
     pub contrast: Contrast,
     /// The contrast that is kept when `contrast` is custom, from 1 to 21.
@@ -1211,6 +1213,7 @@ impl Default for TerminalConfig {
             shell: String::new(),
             inline_images: true,
             bold_weight: 700,
+            bold_bright_colors: true,
             ligatures: Ligatures::Auto,
             contrast: Contrast::Auto,
             contrast_ratio: 4.5,
@@ -1255,6 +1258,7 @@ impl TerminalConfig {
         let slot = self.slot(mode);
         let (name, colors) = self.chosen(slot);
         let mut palette = Palette::theme(name).unwrap_or_else(|| Palette::of(slot));
+        palette.bold_is_bright = self.bold_bright_colors;
         for (name, color) in colors {
             if let Some(color) = Rgb::parse(color) {
                 palette.set(name, color);

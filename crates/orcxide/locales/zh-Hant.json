@@ -3266,5 +3266,7 @@
   "Keep the screen on": "保持螢幕開啟",
   "Don’t let the screen turn off": "不讓螢幕關閉",
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "代理程式模式會在代理程式工作時防止睡眠；若電源設定允許，合蓋時也會保持喚醒。",
-  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide 讓此電腦保持喚醒時，螢幕會保持開啟。關閉此設定後，螢幕可以關閉並鎖定。"
+  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide 讓此電腦保持喚醒時，螢幕會保持開啟。關閉此設定後，螢幕可以關閉並鎖定。",
+  "Bold text in bright colors": "以亮色繪製粗體文字",
+  "Use brighter versions of the eight base ANSI colors for bold text.": "粗體文字使用八種基本 ANSI 顏色的明亮版本。"
 }

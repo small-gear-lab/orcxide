@@ -89,6 +89,8 @@ const ANSI: usize = 6;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {
     colors: [Rgb; COLORS.len()],
+    /// Bold text in one of the eight base ANSI colors is drawn in its bright one, as xterm and Orca do.
+    pub bold_is_bright: bool,
 }
 
 impl Default for Palette {
@@ -106,6 +108,7 @@ impl Palette {
             .find(|(known, _)| *known == name)
             .map(|(_, colors)| Self {
                 colors: colors.map(Rgb::hex),
+                bold_is_bright: true,
             })
     }
 
@@ -120,6 +123,7 @@ impl Palette {
         // The test of the themes holds that both are there.
         Self::theme(scheme.theme()).unwrap_or(Self {
             colors: [Rgb::hex(0); COLORS.len()],
+            bold_is_bright: true,
         })
     }
 
@@ -193,6 +197,16 @@ fn indexed(index: u8, palette: &Palette) -> Rgb {
     }
 }
 
+/// The color of bold text: the bright one of the eight base colors, and any other as it is.
+#[must_use]
+pub fn brightened(color: Color) -> Color {
+    match color {
+        Color::Named(name) if (name as usize) < 8 => Color::Named(name.to_bright()),
+        Color::Indexed(index) if index < 8 => Color::Indexed(index + 8),
+        other => other,
+    }
+}
+
 /// The color of a cell. What the program redefined (OSC 4, 10, 11) wins over the theme.
 pub fn resolve(color: Color, overrides: &Colors, palette: &Palette) -> Rgb {
     let custom = |index: usize| {
@@ -251,6 +265,23 @@ mod tests {
             Palette::of(Scheme::Dark).background(),
             Palette::of(Scheme::Light).background()
         );
+    }
+
+    #[test]
+    fn bold_text_takes_the_bright_of_the_base_colors_only() {
+        assert_eq!(
+            brightened(Color::Named(NamedColor::Red)),
+            Color::Named(NamedColor::BrightRed)
+        );
+        assert_eq!(brightened(Color::Indexed(7)), Color::Indexed(15));
+        for other in [
+            Color::Indexed(8),
+            Color::Indexed(200),
+            Color::Named(NamedColor::Foreground),
+            Color::Named(NamedColor::BrightRed),
+        ] {
+            assert_eq!(brightened(other), other);
+        }
     }
 
     #[test]

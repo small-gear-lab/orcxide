@@ -3266,5 +3266,7 @@
   "Keep the screen on": "화면 켜 두기",
   "Don’t let the screen turn off": "화면이 꺼지지 않게 합니다",
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "에이전트 모드는 에이전트가 작업하는 동안 절전을 방지하며, 전원 설정에서 허용하면 덮개를 닫아도 유지됩니다.",
-  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide가 이 컴퓨터의 절전을 방지하는 동안 화면을 켜 둡니다. 이 설정을 끄면 화면이 꺼지고 잠길 수 있습니다."
+  "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide가 이 컴퓨터의 절전을 방지하는 동안 화면을 켜 둡니다. 이 설정을 끄면 화면이 꺼지고 잠길 수 있습니다.",
+  "Bold text in bright colors": "굵은 텍스트를 밝은 색으로 표시",
+  "Use brighter versions of the eight base ANSI colors for bold text.": "굵은 텍스트에 기본 ANSI 색상 8가지의 밝은 색상을 사용합니다."
 }

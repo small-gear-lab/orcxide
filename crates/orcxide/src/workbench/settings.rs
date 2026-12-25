@@ -822,6 +822,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::BOLD_WEIGHT),
     },
     Setting {
+        key: "terminal.bold_bright_colors",
+        section: Section::Terminal,
+        title: "Bold text in bright colors",
+        said: "Use brighter versions of the eight base ANSI colors for bold text.",
+        control: Control::Switch(|c| c.terminal.bold_bright_colors),
+    },
+    Setting {
         key: "terminal.ligatures",
         section: Section::Terminal,
         title: "Font ligatures",
