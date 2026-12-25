@@ -3146,5 +3146,10 @@
   "Dictate into any pane": "どのペインにも音声入力",
   "Start voice dictation in any focused pane, then use the shortcut again to stop.": "フォーカスしたペインで音声入力を始め、もう一度ショートカットを押すと止まります。",
   "Set up dictation": "音声入力を設定",
-  "Maybe Later": "あとで"
+  "Maybe Later": "あとで",
+  "Community": "コミュニティ",
+  "Ghostty config detected.": "Ghostty の設定が見つかりました。",
+  "Imported from Ghostty.": "Ghostty から取り込みました。",
+  "More task sources": "そのほかのタスクソース",
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea、Jira は「設定 > 連携」にあります。"
 }

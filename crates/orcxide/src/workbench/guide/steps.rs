@@ -282,7 +282,13 @@ impl Workbench {
                 this.choose_look(theme, window, cx);
             }))
         });
-        div().flex().gap_3().children(cards)
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(div().flex().gap_3().children(cards))
+            .children(self.ghostty_row(cx))
+            .child(self.gallery(cx))
     }
 
     fn integrations_step(&self, cx: &Context<Self>) -> Div {
@@ -367,6 +373,10 @@ impl Workbench {
                     .iter()
                     .map(|&line| div().text_color(muted).child(format!("✓ {}", tr(line)))),
             )
+            .child(div().pt_2().font_weight(FontWeight::MEDIUM).child(tr("More task sources")))
+            .child(div().text_color(muted).child(tr(
+                "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.",
+            )))
     }
 
     fn notifications_step(&self, cx: &Context<Self>) -> Div {

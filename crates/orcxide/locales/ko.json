@@ -3147,5 +3147,10 @@
   "Dictate into any pane": "어느 창에서나 받아쓰기",
   "Start voice dictation in any focused pane, then use the shortcut again to stop.": "포커스된 창에서 받아쓰기를 시작하고, 단축키를 다시 눌러 멈춥니다.",
   "Set up dictation": "받아쓰기 설정",
-  "Maybe Later": "나중에"
+  "Maybe Later": "나중에",
+  "Community": "커뮤니티",
+  "Ghostty config detected.": "Ghostty 설정을 찾았습니다.",
+  "Imported from Ghostty.": "Ghostty에서 가져왔습니다.",
+  "More task sources": "그 밖의 작업 소스",
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, Jira는 설정 > 연동에 있습니다."
 }

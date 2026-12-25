@@ -3147,5 +3147,10 @@
   "Dictate into any pane": "Herhangi bir bölmeye yazdırın",
   "Start voice dictation in any focused pane, then use the shortcut again to stop.": "Odaktaki bölmede sesle yazmayı başlatın, durdurmak için kısayolu yeniden kullanın.",
   "Set up dictation": "Sesle yazmayı ayarla",
-  "Maybe Later": "Belki sonra"
+  "Maybe Later": "Belki sonra",
+  "Community": "Topluluk",
+  "Ghostty config detected.": "Ghostty yapılandırması bulundu.",
+  "Imported from Ghostty.": "Ghostty'den aktarıldı.",
+  "More task sources": "Diğer görev kaynakları",
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea ve Jira, Ayarlar > Entegrasyonlar bölümündedir."
 }

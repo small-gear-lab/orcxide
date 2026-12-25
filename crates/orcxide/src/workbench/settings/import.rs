@@ -174,6 +174,9 @@ impl Workbench {
         let lines = preview(&imported);
         let apply = Choice::new("apply-import", "Import", false, move |this, window, cx| {
             this.take_import(&imported, window, cx);
+            if source == Source::Ghostty {
+                this.guide.looks.ghostty_imported = true;
+            }
         });
         let title = tr(wording(source).0).to_owned();
         let asked = Confirmation::new(title, lines, vec![apply], 0, cx);

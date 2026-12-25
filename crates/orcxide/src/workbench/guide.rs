@@ -8,6 +8,7 @@
 //! The first start: where agents open, the default agent, the look, GitHub and notifications, one step at a time.
 //! Each choice is written to the settings; the guide can be left and opened again from the help menu.
 
+mod looks;
 mod steps;
 
 pub(super) use steps::CHAT_AGENTS;
@@ -128,6 +129,7 @@ pub(super) struct Guide {
     theme: ThemeChoice,
     /// The look the theme step found, which "Set up later" gives back.
     theme_before: Option<ThemeChoice>,
+    pub(super) looks: looks::Extras,
     sound: Option<PathBuf>,
     /// `gh` was there when the guide opened, so that its step is left out.
     has_gh: bool,
@@ -192,6 +194,7 @@ impl Workbench {
             agent,
             yolo: (config.agents.permissions != Permissions::Manual, false),
             theme: config.theme,
+            looks: looks::Extras::found(&config),
             sound: config.notifications.sound,
             has_gh: self.gh().is_some(),
             ..Guide::default()
@@ -267,8 +270,14 @@ impl Workbench {
             .unwrap_or(Step::Notifications);
         if step == Step::Theme {
             self.guide.theme_before.get_or_insert(self.guide.theme);
+            let chosen = &self.guide.looks.chosen;
+            self.guide
+                .looks
+                .before
+                .get_or_insert_with(|| chosen.clone());
         } else {
             self.guide.theme_before = None;
+            self.guide.looks.before = None;
         }
         self.guide.step = Some(step);
         self.guide.sign_in = None;
@@ -330,11 +339,14 @@ impl Workbench {
     }
 
     /// "Set up later": the rest is left as it is. A look that was only tried is given back.
-    fn set_up_later(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn set_up_later(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(before) = self.guide.theme_before
             && before != self.guide.theme
         {
             self.choose_look(before, window, cx);
+        }
+        if let Some(before) = self.guide.looks.before.clone() {
+            self.wear_again(&before, window, cx);
         }
         self.keep_choices(window, cx);
         self.close_guide(window, cx);
@@ -567,7 +579,14 @@ impl Workbench {
             .shadow_lg()
             // A click in the card is not one beside it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(self.guide_progress(step, cx))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(div().flex_1().child(self.guide_progress(step, cx)))
+                    .child(Self::language_button(cx)),
+            )
             .child(
                 div()
                     .flex()

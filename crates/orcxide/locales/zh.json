@@ -3147,5 +3147,10 @@
   "Dictate into any pane": "在任意窗格中语音输入",
   "Start voice dictation in any focused pane, then use the shortcut again to stop.": "在任意聚焦的窗格中开始语音输入，再按一次快捷键停止。",
   "Set up dictation": "设置语音输入",
-  "Maybe Later": "以后再说"
+  "Maybe Later": "以后再说",
+  "Community": "社区",
+  "Ghostty config detected.": "检测到 Ghostty 配置。",
+  "Imported from Ghostty.": "已从 Ghostty 导入。",
+  "More task sources": "更多任务来源",
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 在“设置 > 集成”中。"
 }

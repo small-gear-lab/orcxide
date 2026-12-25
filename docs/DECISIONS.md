@@ -1643,8 +1643,13 @@ before skipping, the progress bars and Ctrl+Enter are Orca's. The guide opens ag
   `theme`, `notifications.sound`. How far the guide was taken is kept in the mark that was there before (`welcomed`).
 - The switch for agents that never ask shows the saved setting, which is off in orcxide, unlike Orca's default. It is
   written only when it is flipped.
-- Not built from Orca: the gallery of looks and the import of Ghostty's settings, the previews of the two surfaces, the
-  language menu on the first page, the rows of Linear and the other task sources, and the Windows step.
+- The look step has a gallery for the mode the window is in (#576): orcxide's own colors, the themes of enabled
+  plugins and Orca's community palettes. A palette colors the terminals only, where Orca makes a whole look of it.
+  A look is worn at once, and "Set up later" gives back what was there. Ghostty's config is offered where one is found
+  (Orca only on macOS), with the question and preview of the Settings page.
+- "Language" is in the head of every step and is not translated; "More task sources" says where the others are.
+- Not built from Orca: the previews of the two surfaces and of the looks as windows, "Browse theme plugins", and the
+  Windows step.
 
 ## Catalogs of plugins (#426)
 

@@ -3147,5 +3147,10 @@
   "Dictate into any pane": "Dictez dans n'importe quel panneau",
   "Start voice dictation in any focused pane, then use the shortcut again to stop.": "Lancez la dictée dans le panneau actif, puis refaites le raccourci pour l'arrêter.",
   "Set up dictation": "Configurer la dictée",
-  "Maybe Later": "Plus tard"
+  "Maybe Later": "Plus tard",
+  "Community": "Communauté",
+  "Ghostty config detected.": "Configuration Ghostty détectée.",
+  "Imported from Ghostty.": "Importé depuis Ghostty.",
+  "More task sources": "Autres sources de tâches",
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea et Jira se trouvent dans Réglages > Intégrations."
 }
