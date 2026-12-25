@@ -109,12 +109,33 @@ impl Workbench {
         self.shown_file = Some(id);
         self.overlay = Some(Overlay::File);
         self.cleanup = None;
+        self.note_recent(id, cx);
         self.follow_diff_tabs(window, cx);
         self.check_file(cx);
         self.follow_notebooks(window, cx);
         self.focus_active(window, cx);
         // After the cursor was put where it is asked for.
         cx.defer_in(window, Self::moved);
+    }
+
+    /// The root that quick open lists, of the workspace that is shown.
+    pub(super) fn files_root(&self, cx: &App) -> Option<PathBuf> {
+        let here = self.workspace().path.clone();
+        here.or_else(|| self.active_view()?.read(cx).working_directory())
+    }
+
+    /// Keep that the file of a tab was shown, for quick open to list it first.
+    fn note_recent(&mut self, id: Id, cx: &App) {
+        let root = self.files_root(cx);
+        let Some((file, root)) = self.files.iter().find(|file| file.id == id).zip(root) else {
+            return;
+        };
+        let within = file.path.strip_prefix(&root).ok();
+        if let Some(name) = within.and_then(Path::to_str)
+            && file.path.is_file()
+        {
+            self.editing.recent.visit(None, &root, name);
+        }
     }
 
     /// Keep the tab of a preview.

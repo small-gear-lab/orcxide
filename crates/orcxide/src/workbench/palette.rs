@@ -15,6 +15,7 @@ use orcxide_terminal::SpawnOptions;
 use super::Workbench;
 use super::jump::{Entry, Found, Part, find};
 use super::past::time_ago;
+use super::recent_files::recent_first;
 use super::settings::Section;
 use super::ssh_hosts::host_files;
 
@@ -142,6 +143,12 @@ impl Workbench {
         self.palette.as_ref().map(|palette| palette.selected)
     }
 
+    #[cfg(test)]
+    pub(super) fn palette_titles(&self) -> Vec<String> {
+        let shown = self.palette.iter().flat_map(|palette| &palette.shown);
+        shown.map(|found| found.title.clone()).collect()
+    }
+
     pub(super) fn open_palette(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         if self.palette.as_ref().is_some_and(|p| p.kind == kind) {
             self.close_palette(window, cx);
@@ -202,12 +209,7 @@ impl Workbench {
             self.read_host_files(place, window, cx);
             return;
         }
-        let Some(root) = self
-            .workspace()
-            .path
-            .clone()
-            .or_else(|| self.active_view()?.read(cx).working_directory())
-        else {
+        let Some(root) = self.files_root(cx) else {
             return;
         };
         let listed = root.clone();
@@ -281,6 +283,7 @@ impl Workbench {
     }
 
     fn filter(&mut self, cx: &mut Context<Self>) {
+        let recent = self.recent_in_palette(cx);
         // A new worktree can be made in the repository that is shown.
         let repository = self.sidebar.repository_of(self.workspace().path.as_ref());
         let Some(palette) = &mut self.palette else {
@@ -307,6 +310,9 @@ impl Workbench {
             find(&palette.entries, &query)
         } else {
             let mut order = rank(&query, &palette.labels);
+            if palette.kind == Kind::Files {
+                order = recent_first(order, &palette.labels, &recent);
+            }
             // Sessions are also found by what was said in them, after those found by their title.
             if palette.kind == Kind::Sessions && !query.is_empty() {
                 let wanted = query.to_lowercase();
@@ -344,6 +350,18 @@ impl Workbench {
         }
         palette.selected = 0;
         cx.notify();
+    }
+
+    /// The files of the listed workspace that were shown, the last first.
+    fn recent_in_palette(&self, cx: &App) -> Vec<String> {
+        let recent = self.host_workspace().map_or_else(
+            || {
+                let root = self.files_root(cx)?;
+                Some(self.editing.recent.of(None, &root))
+            },
+            |(host, path)| Some(self.editing.recent.of(Some(&host), &path)),
+        );
+        recent.map_or_default(<[String]>::to_vec)
     }
 
     /// Open the list of files to search the symbols of the workspace.

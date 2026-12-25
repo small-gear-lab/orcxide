@@ -80,6 +80,10 @@ The keys are Orca's Ctrl+K and Ctrl+P (D5). A file that is found opens in the
 editor of the window (#295; before, in `$VISUAL` or `$EDITOR`). The ranking is our own few lines; a fuzzy matching library can
 replace it if large repositories show that it is needed.
 
+As in Orca, quick open lists first the files of the workspace that were shown, the last first, of those that fit what
+is typed. 100 are kept for each of the 64 workspaces used last, per SSH host, in `quick-open-history.json` beside the
+registry. Orca also asks the host about recent files that a capped listing left out; the listing here is not capped.
+
 ## D9: agents ask before they act unless told otherwise
 
 The catalog and the flags of the permission modes are ported from Orca. orcxide starts agents in their own manual mode

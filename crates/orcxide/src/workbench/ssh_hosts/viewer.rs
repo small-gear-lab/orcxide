@@ -353,6 +353,9 @@ impl Workbench {
                 return;
             };
             let key = (view.remote.host.clone(), view.path.join(chosen));
+            if view.tab == Tab::Files {
+                self.editing.recent.visit(Some(&key.0), &view.path, chosen);
+            }
             view.content = Content::Editor(key.clone());
             let at = view.at.take();
             self.keep_draft_of_host(&key, text, window, cx);

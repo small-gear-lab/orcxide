@@ -131,6 +131,7 @@ mod projects;
 mod question;
 mod quick;
 mod rates;
+mod recent_files;
 mod removal;
 mod reopen;
 mod resources;

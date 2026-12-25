@@ -3655,6 +3655,38 @@ fn quick_open_opens_a_file_in_the_editor_at_the_line_asked_for(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn quick_open_lists_the_files_that_were_shown_first(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-recents-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    for name in ["alpha", "beta", "gamma"] {
+        std::fs::write(root.join(name), name).expect("written");
+    }
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[0].path = Some(root.clone());
+            workbench.view_file(&root.join("gamma"), window, cx);
+            workbench.view_file(&root.join("beta"), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let listed = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.palette_titles())
+    };
+    cx.simulate_keystrokes("ctrl-p");
+    assert_eq!(listed(cx), ["beta", "gamma", "alpha"]);
+    // Of what fits, the last shown leads however it ranks.
+    cx.simulate_input("a");
+    assert_eq!(listed(cx), ["beta", "gamma", "alpha"]);
+    cx.simulate_input("l");
+    assert_eq!(listed(cx), ["alpha"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn one_folder_dropped_on_the_sidebar_becomes_a_project(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

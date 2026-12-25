@@ -22,6 +22,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::past::time_ago;
+use super::recent_files::RecentFiles;
 use super::{Overlay, Workbench};
 use crate::config::{EditorConfig, Ligatures};
 use crate::i18n::tr;
@@ -57,6 +58,8 @@ pub(super) struct Editing {
     /// Who last changed that line, and when.
     pub(super) blame: Option<SharedString>,
     blaming: Option<Task<()>>,
+    /// The files that were shown, which quick open lists first.
+    pub(super) recent: RecentFiles,
     /// The save that waits for the typing to stop.
     pub(super) saving: Option<Task<()>>,
     /// The encodings the user picked, by file.
