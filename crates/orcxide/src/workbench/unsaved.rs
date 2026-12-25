@@ -71,6 +71,7 @@ impl Workbench {
         // What was saved has no draft to come back with.
         self.keep_drafts(cx);
         if self.unsaved_files(cx).is_empty() {
+            self.end_sessions(self.sessions_in(&panes));
             for pane in panes {
                 self.close_pane(pane, window, cx);
             }

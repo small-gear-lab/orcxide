@@ -543,3 +543,120 @@ fn the_files_and_changes_of_a_workspace_on_a_host_are_read(cx: &mut TestAppConte
     });
     assert!(view.read_with(cx, |this, cx| this.host_view_holds(cx).is_none()));
 }
+
+/// A relay that writes down what it is asked, keeps an `attach` open, and lists what `left.json` says.
+const RELAY: &str = r#"#!/bin/sh
+echo "$@" >> "$HOME/relay.log"
+case $1 in
+attach) exec sleep 30 ;;
+list) cat "$HOME/left.json" ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn a_terminal_of_a_host_stays_in_its_relay_until_it_is_ended(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-relay");
+    let (view, cx) = listing(&fixture, cx);
+    let far = fixture.root.join("far");
+    fs::create_dir_all(&far).expect("directories");
+    // The host has a home of its own.
+    let ssh = STAND_IN.replacen(
+        '\n',
+        &format!(
+            "\nexport HOME={}\n",
+            crate::remotes::quoted(&far.to_string_lossy())
+        ),
+        1,
+    );
+    crate::stand_in::write(fixture.root.join("bin/ssh"), &ssh);
+    let relay = fixture.root.join("orcxide-relay");
+    crate::stand_in::write(&relay, RELAY);
+    let log = || fs::read_to_string(far.join("relay.log")).unwrap_or_default();
+
+    open(&view, cx, |this, window, cx| {
+        this.set_relay(crate::relay::Relay::at(relay));
+        let remote = this.remotes[0].clone();
+        let path = remote.repository.clone();
+        this.open_on_host(&remote, &path, window, cx);
+    });
+    wait_until(&view, cx, |_| log().contains("attach --key "));
+    let key = view.read_with(cx, |this, _| {
+        this.tab().and_then(|tab| tab.host.clone()?.session)
+    });
+    let key = key.expect("a key");
+    assert!(log().contains(&format!("attach --key {key} ")), "{}", log());
+    // A tab that is brought back joins the same session, also that of a worktree of its own.
+    open(&view, cx, |this, _, _| {
+        let place = this.tab().and_then(|tab| tab.host.clone()).expect("a host");
+        let name = format!("box:{}", place.directory.as_ref().expect("in").display());
+        let launch = this.again_on_host(&place, &name).expect("offered");
+        let command = launch.arguments.last().expect("a command");
+        let joined = place.session.clone().expect("a key");
+        assert!(command.contains(&joined), "{command}");
+        let elsewhere = crate::saved::OnHost {
+            host: "gone".to_owned(),
+            ..place
+        };
+        assert!(this.again_on_host(&elsewhere, &name).is_none());
+    });
+
+    // It was copied there, for this user alone.
+    let copied = fs::read_dir(far.join(".orcxide-remote"))
+        .expect("directory")
+        .flatten()
+        .map(|entry| entry.path().join("orcxide-relay"))
+        .find(|path| path.exists())
+        .expect("copied");
+    assert_eq!(fs::read_to_string(copied).expect("read"), RELAY);
+
+    let entry = |key: &str, label: &str| {
+        serde_json::json!({
+            "key": key, "label": label, "started": 1,
+            "shown": false, "session": 1, "process": 2,
+        })
+    };
+    let left = serde_json::json!([entry("abc-1", "SSH: left behind")]);
+    fs::write(far.join("left.json"), left.to_string()).expect("write");
+    let show = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        open(view, cx, |this, window, cx| {
+            this.show_left("box", window, cx);
+        });
+        wait_until(view, cx, |this| this.left_names().is_some());
+        view.read_with(cx, |this, _| this.left_names())
+            .expect("listed")
+    };
+    assert_eq!(show(&view, cx), ["SSH: left behind"]);
+
+    // Ending asks and names what ends; Cancel is chosen at the start.
+    let ask = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        let bounds = cx.debug_bounds("end-left-0").expect("a button");
+        cx.simulate_click(bounds.center(), Modifiers::none());
+        cx.run_until_parked();
+        view.read_with(cx, |this, _| this.asked()).expect("asked")
+    };
+    let asked = ask(&view, cx);
+    for wanted in [
+        "Terminate sessions",
+        "SSH: left behind",
+        "their output is lost",
+    ] {
+        assert!(asked.contains(wanted), "{wanted:?} in {asked}");
+    }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!log().contains("end "), "{}", log());
+    show(&view, cx);
+    ask(&view, cx);
+    cx.simulate_keystrokes("tab enter");
+    wait_until(&view, cx, |_| log().contains("end abc-1"));
+    wait_until(&view, cx, |this| this.left_names().is_some());
+    cx.simulate_keystrokes("escape");
+
+    // Closing the tab ends its session on the host.
+    assert!(!log().contains(&format!("end {key}")));
+    open(&view, cx, |this, window, cx| {
+        let panes = this.tab().expect("a tab").layout.panes();
+        this.close_panes(&panes, window, cx);
+    });
+    wait_until(&view, cx, |_| log().contains(&format!("end {key}")));
+}

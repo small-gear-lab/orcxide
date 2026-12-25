@@ -37,6 +37,7 @@ fn in_repository(remote: &Remote) -> OnHost {
     OnHost {
         host: remote.host.clone(),
         directory: Some(remote.repository.clone()),
+        session: None,
     }
 }
 
@@ -222,6 +223,7 @@ impl Workbench {
             let place = OnHost {
                 host,
                 directory: None,
+                session: None,
             };
             Some(on_host(place, name, ssh.as_ref()?, arguments))
         });
@@ -411,6 +413,7 @@ impl Workbench {
         if !resumed {
             select_account(&mut launch, &self.agents);
         }
+        self.keep_on_host(&mut launch, None);
         let directory = self.workspace().path.clone();
         let (options, status) = self.launch_options(&launch, directory);
         let beside = self.active_pane();

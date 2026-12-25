@@ -5394,6 +5394,7 @@ dependencies = [
  "orcxide-core",
  "orcxide-protocol",
  "orcxide-terminal",
+ "rustix",
  "serde",
  "serde_json",
 ]

@@ -1017,6 +1017,7 @@ impl Workbench {
             .iter()
             .flat_map(|tab| tab.layout.panes())
             .collect();
+        self.end_sessions(self.sessions_in(&panes));
         for pane in panes {
             self.close_pane(pane, window, cx);
         }

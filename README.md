@@ -301,6 +301,11 @@ Ctrl+Shift+A then offers a shell in that repository on the host, with its port 3
 open. `orcxide remote worktrees box` lists its worktrees, without asking for a password, so a key or an agent of SSH is
 needed for that. The host needs a POSIX shell and git.
 
+A terminal opened on a host lives in `orcxide-relay` there, so it goes on when the connection drops or the window is
+closed, and is joined again. The relay is built beside orcxide and copied to `~/.orcxide-remote` on the host when a
+terminal is opened; this works on Linux hosts of the same processor (`ORCXIDE_RELAY` names a relay built otherwise).
+The terminal button of a host lists what runs there and ends it, after asking.
+
 `orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
 an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.
 Ctrl+Shift+A also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.

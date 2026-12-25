@@ -2236,3 +2236,21 @@ than that of the repository (that of a to-do) can be read too.
   opened or "Re-check" is pressed.
 - A hidden source is not asked. Unlike Orca, its setup steps are not repeated under Tasks: they are under
   Integrations. Linear has one workspace, and Jira is signed in to with email and API token only.
+
+## Terminals of an SSH host live in a relay there (#555)
+
+- As Orca does, a small server is put on the host: `orcxide-relay`, which is the daemon of orcxide run there, with a
+  client that joins the terminal of one `ssh` to a session. This replaces "nothing is installed on the host" of #188.
+  It is copied over `ssh` into `~/.orcxide-remote/relay-<hash of the program>/` when a terminal is opened and it is
+  not there yet. It listens on a socket under `~/.orcxide-remote` only, and writes no output of a terminal to disk.
+- The window gives each terminal of a host a key and keeps it with the layout. A lost connection that is made again,
+  and a window that brings the tab back, join the session of that key: the same process, with its recent output.
+  Queries, clipboard writes and notifications are taken out of that old output.
+- The relay that is copied is the one built beside orcxide, or `$ORCXIDE_RELAY`. It goes to Linux hosts of the
+  processor of this machine; where it does not run (another system, an older C library), the terminal ends with its
+  connection, as before. Orca carries a server for each system; that is not taken yet.
+- Closing the tab of such a terminal ends its session on the host, after the same question as for any terminal with
+  something running. What is left there (the connection was down then, or the host was closed otherwise) is listed
+  by the terminal button of the host, and is ended from there after asking.
+- Not taken from Orca: the grace period after which the server of a host gives up. A session lives until its program
+  ends or it is ended.

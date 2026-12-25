@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 /// Where an installation goes.
 pub struct Places {
     binary: PathBuf,
+    /// What is copied to SSH hosts, beside the program.
+    relay: PathBuf,
     entry: PathBuf,
 }
 
@@ -21,6 +23,7 @@ impl Places {
             .unwrap_or_else(|| home.join(".local/share"));
         Self {
             binary: home.join(".local/bin/orcxide"),
+            relay: home.join(".local/bin/orcxide-relay"),
             entry: data.join("applications/orcxide.desktop"),
         }
     }
@@ -45,23 +48,32 @@ fn entry(binary: &Path) -> String {
 
 fn install(from: &Path, places: &Places) -> Result<(), String> {
     let failed = |path: &Path, error: std::io::Error| format!("{}: {error}", path.display());
-    if places.binary.exists() && !places.ours() {
-        return Err(format!(
-            "{} is there and was not installed by this command",
-            places.binary.display()
-        ));
+    let relay = from.with_file_name("orcxide-relay");
+    let relay = relay.is_file().then_some(relay);
+    let written = std::iter::once(&places.binary).chain(relay.as_ref().map(|_| &places.relay));
+    for taken in written {
+        if taken.exists() && !places.ours() {
+            return Err(format!(
+                "{} is there and was not installed by this command",
+                taken.display()
+            ));
+        }
     }
     for path in [&places.binary, &places.entry] {
         if let Some(directory) = path.parent() {
             fs::create_dir_all(directory).map_err(|error| failed(directory, error))?;
         }
     }
-    // Beside it and then over it: the program that is running keeps its file.
-    let next = places.binary.with_extension("next");
-    fs::copy(from, &next)
-        .and_then(|_| fs::set_permissions(&next, fs::Permissions::from_mode(0o755)))
-        .and_then(|()| fs::rename(&next, &places.binary))
-        .map_err(|error| failed(&places.binary, error))?;
+    let copies = std::iter::once((from, &places.binary))
+        .chain(relay.as_deref().map(|relay| (relay, &places.relay)));
+    for (from, to) in copies {
+        // Beside it and then over it: the program that is running keeps its file.
+        let next = to.with_extension("next");
+        fs::copy(from, &next)
+            .and_then(|_| fs::set_permissions(&next, fs::Permissions::from_mode(0o755)))
+            .and_then(|()| fs::rename(&next, to))
+            .map_err(|error| failed(to, error))?;
+    }
     fs::write(&places.entry, entry(&places.binary)).map_err(|error| failed(&places.entry, error))
 }
 
@@ -70,7 +82,7 @@ fn uninstall(places: &Places) -> Result<(), String> {
         return Err("there is no installation of this command".to_owned());
     }
     // The entry last: it says that the program is ours.
-    for path in [&places.binary, &places.entry] {
+    for path in [&places.binary, &places.relay, &places.entry] {
         match fs::remove_file(path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                 return Err(format!("{}: {error}", path.display()));
@@ -126,8 +138,12 @@ mod tests {
         assert_eq!(fs::read_to_string(&places.binary).expect("binary"), "two");
         let entry = fs::read_to_string(&places.entry).expect("entry");
         assert!(entry.contains("a home/.local/bin/orcxide\"\n"), "{entry}");
+        // The relay beside the program goes with it.
+        fs::write(root.join("orcxide-relay"), "relay").expect("write");
+        install(&built, &places).expect("update");
+        assert_eq!(fs::read_to_string(&places.relay).expect("relay"), "relay");
         uninstall(&places).expect("uninstall");
-        assert!(!places.binary.exists() && !places.entry.exists());
+        assert!(!places.binary.exists() && !places.relay.exists() && !places.entry.exists());
         // What someone else put there is left alone.
         fs::write(&places.binary, "theirs").expect("write");
         assert!(install(&built, &places).is_err());

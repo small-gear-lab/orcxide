@@ -56,6 +56,8 @@ pub struct State {
     directory: RuntimeDirectory,
     projects: Arc<Projects>,
     keeper: Mutex<Keeper>,
+    /// Whether what there is to bring back is written to disk.
+    keeps: bool,
 }
 
 const fn size(size: TerminalSize) -> Size {
@@ -480,9 +482,11 @@ impl State {
 
     fn stop(&self) {
         // While the sessions still run.
-        self.keep_screens();
-        self.keep();
-        locked(&self.keeper).finish();
+        if self.keeps {
+            self.keep_screens();
+            self.keep();
+            locked(&self.keeper).finish();
+        }
         self.stopping.store(true, Ordering::SeqCst);
         // Wakes the loop that accepts.
         let _ = UnixStream::connect(self.directory.socket());
@@ -523,6 +527,11 @@ impl Drop for Lock {
 ///
 /// When the directory, the lock or the socket cannot be made.
 pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
+    run(directory, places, true)
+}
+
+/// [`serve`], writing nothing of the sessions to disk when `keeps` is not set.
+pub fn run(directory: &RuntimeDirectory, places: Places, keeps: bool) -> io::Result<bool> {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -552,10 +561,11 @@ pub fn serve(directory: &RuntimeDirectory, places: Places) -> io::Result<bool> {
         stopping: AtomicBool::new(false),
         directory: directory.clone(),
         projects: Arc::new(Projects::open(places).map_err(io::Error::other)?),
+        keeps,
     });
     let kept = state.clone();
     thread::spawn(move || {
-        for tick in 1_u32.. {
+        for tick in (1_u32..).take_while(|_| kept.keeps) {
             thread::sleep(TICK);
             if kept.stopping.load(Ordering::SeqCst) {
                 break;

@@ -400,6 +400,7 @@ impl Workbench {
                 return;
             }
         }
+        self.end_sessions(self.sessions_in(&panes));
         for pane in panes {
             self.close_pane(pane, window, cx);
         }

@@ -31,6 +31,7 @@ mod opencode;
 mod pages;
 mod pictures;
 mod plugins;
+mod relay;
 mod remotes;
 mod requests;
 mod said;
@@ -443,6 +444,7 @@ fn apply(
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());
     workbench.set_hosts(config.ssh_hosts, config.remotes);
+    workbench.set_relay(relay::Relay::of_this_program());
     workbench.set_settings_files(Config::user_file().map(|user| SettingsFiles {
         user,
         managed: config::MANAGED.into(),

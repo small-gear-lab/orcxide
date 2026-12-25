@@ -248,6 +248,7 @@ impl Workbench {
     ) {
         self.close_host_view(|remote, at| remote.host == host && at == path);
         let (panes, _) = self.terminals_on(host, Some(path), cx);
+        self.end_sessions(self.sessions_in(&panes));
         self.close_terminals(panes, window, cx);
     }
 }

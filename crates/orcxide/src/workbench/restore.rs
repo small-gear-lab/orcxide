@@ -236,9 +236,7 @@ impl Workbench {
             .then(|| self.resumption(was))
             .flatten();
         let (launch, banner) = if let Some((host, name)) = remote {
-            let mut offered = self.chores().into_iter();
-            let Some(launch) = offered.find(|l| l.host.as_ref() == Some(host) && &l.name == name)
-            else {
+            let Some(launch) = self.again_on_host(host, name) else {
                 return;
             };
             (Some(launch), None)

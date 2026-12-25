@@ -12,6 +12,9 @@ pub struct OnHost {
     pub host: String,
     /// The workspace on it; none for a plain shell of the host.
     pub directory: Option<PathBuf>,
+    /// The key of its session in the relay of the host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
 }
 
 /// A conversation whose process was stopped, to be continued.

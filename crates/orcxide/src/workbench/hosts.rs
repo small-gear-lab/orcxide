@@ -1,6 +1,7 @@
 //! What is on SSH hosts: the worktrees of the repositories there, and the agents and shells started there.
 
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -12,13 +13,16 @@ use super::sidebar::small;
 use super::ssh_hosts::{HostForm, HostView, Tab};
 use crate::i18n::tr;
 use crate::launch::Launch;
+use crate::layout::Id;
+use crate::relay::{self, Relay};
 use crate::remotes::{Over, Reach, Remote, clean};
 use crate::saved::OnHost;
 use crate::ssh_target::SshTarget;
 use crate::status::{claude_hooks, codex_hooks};
 
 /// Runs `ssh`, and offers to run it again when the connection is lost, which `ssh` tells with 255.
-const RECONNECT: &str = r#"ssh=$1; shift; while :; do "$ssh" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$@"; code=$?; [ $code -eq 255 ] || exit $code; printf '\nThe connection was lost. Press Enter to connect again, or Ctrl+D to stop. '; read -r _ || exit $code; done"#;
+/// Before each connection, `$before` is run: it puts the relay on the host.
+const RECONNECT: &str = r#"ssh=$1; before=$2; shift 2; while :; do [ -z "$before" ] || eval "$before"; "$ssh" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$@"; code=$?; [ $code -eq 255 ] || exit $code; printf '\nThe connection was lost. Press Enter to connect again, or Ctrl+D to stop. '; read -r _ || exit $code; done"#;
 
 /// The worktrees of each remote repository, or why they are not known.
 pub(super) type Listed = Vec<(Remote, Result<Vec<Worktree>, String>)>;
@@ -31,6 +35,8 @@ pub(super) struct Hosts {
     /// What they told of their worktrees.
     pub(super) listed: Listed,
     pub(super) form: Option<HostForm>,
+    /// What is copied to hosts to keep their terminals there.
+    pub(super) relay: Option<Relay>,
     /// The workspace on a host whose files or changes are read.
     pub(super) view: Option<HostView>,
 }
@@ -42,6 +48,7 @@ pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launc
         RECONNECT.to_owned(),
         "orcxide".to_owned(),
         ssh.to_string_lossy().into_owned(),
+        String::new(),
     ];
     all.extend(arguments);
     Launch {
@@ -91,6 +98,94 @@ impl Workbench {
             .or_else(|| std::env::var_os("PATH"))
             .unwrap_or_default();
         find_command("ssh", &search)
+    }
+
+    pub fn set_relay(&mut self, relay: Option<Relay>) {
+        self.hosts.relay = relay;
+    }
+
+    /// Have the terminal of `launch`, when it is one of a host, live in the relay of that host, in the session of
+    /// `key` or in a new one.
+    pub(super) fn keep_on_host(&mut self, launch: &mut Launch, key: Option<String>) {
+        let number = self.next_id();
+        let (Some(relay), Some(place)) = (&self.hosts.relay, &mut launch.host) else {
+            return;
+        };
+        let key = key.unwrap_or_else(|| {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH);
+            format!("{:x}-{number:x}", now.map_or(0, |since| since.as_nanos()))
+        });
+        let reach = Reach::of(&place.host, &self.hosts.targets);
+        // The script of `kept_up`: its name, `ssh`, what is run before, the arguments of `ssh`. The last of those is
+        // the command of the host; a plain shell of it has none, and ends in the destination.
+        let ssh = Path::new(&launch.arguments[3]);
+        launch.arguments[4] = relay.deploy(&reach, ssh);
+        let plain = place.directory.is_none();
+        let command = if plain {
+            if !launch.arguments.iter().any(|argument| argument == "-t") {
+                launch.arguments.insert(5, "-t".to_owned());
+            }
+            r#"exec "${SHELL:-/bin/sh}" -l"#.to_owned()
+        } else {
+            launch.arguments.pop().unwrap_or_default()
+        };
+        launch
+            .arguments
+            .push(relay.keeping(&key, &launch.name, &command));
+        place.session = Some(key);
+    }
+
+    /// What opens the terminal of `place` again that was called `name`, in the session it was in; nothing when the
+    /// host is no longer listed.
+    pub(super) fn again_on_host(&mut self, place: &OnHost, name: &str) -> Option<Launch> {
+        let same =
+            |other: &OnHost| (&other.host, &other.directory) == (&place.host, &place.directory);
+        let mut offered = self.chores().into_iter();
+        let found = offered.find(|l| l.host.as_ref().is_some_and(same) && l.name == name);
+        // A shell of a worktree is not among what is offered: it is made as when it was first opened.
+        let mut launch = found.or_else(|| {
+            let directory = place.directory.as_ref()?;
+            let remote = self.remotes.iter().find(|r| r.host == place.host)?;
+            let there = Remote {
+                repository: directory.clone(),
+                ..remote.clone()
+            };
+            let reach = Reach::of(&place.host, &self.hosts.targets);
+            let place = OnHost {
+                session: None,
+                ..place.clone()
+            };
+            Some(on_host(
+                place,
+                name.to_owned(),
+                &self.ssh()?,
+                there.shell(&reach),
+            ))
+        })?;
+        self.keep_on_host(&mut launch, place.session.clone());
+        Some(launch)
+    }
+
+    /// The sessions of hosts whose tabs go when `panes` are closed.
+    pub(super) fn sessions_in(&self, panes: &[Id]) -> Vec<(Reach, String)> {
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.filter(|tab| tab.layout.panes().iter().all(|pane| panes.contains(pane)))
+            .filter_map(|tab| {
+                let place = tab.host.as_ref()?;
+                let reach = Reach::of(&place.host, &self.hosts.targets);
+                Some((reach, place.session.clone()?))
+            })
+            .collect()
+    }
+
+    /// End those sessions on their hosts: their terminals were closed here.
+    pub(super) fn end_sessions(&self, sessions: Vec<(Reach, String)>) {
+        let Some(ssh) = self.ssh() else {
+            return;
+        };
+        for (reach, key) in sessions {
+            relay::end_aside(&reach, &ssh, &[key]);
+        }
     }
 
     /// Ask the hosts for their worktrees, aside.
@@ -147,6 +242,7 @@ impl Workbench {
         let place = OnHost {
             host: remote.host.clone(),
             directory: Some(there.repository.clone()),
+            session: None,
         };
         let launch = on_host(place, name, &ssh, there.shell(&reach));
         self.start_agent(launch, window, cx);

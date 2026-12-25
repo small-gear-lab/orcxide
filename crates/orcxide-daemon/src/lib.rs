@@ -4,6 +4,7 @@ mod client;
 mod conversation;
 mod keeper;
 mod log;
+pub mod relay;
 mod server;
 mod store;
 

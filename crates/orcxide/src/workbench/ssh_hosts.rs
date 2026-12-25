@@ -38,6 +38,15 @@ const PROJECTS: &str = "remotes";
 
 /// What is typed into the dialog that is open.
 pub(super) enum HostForm {
+    /// What the relay of a host keeps.
+    Left {
+        host: String,
+        /// Nothing while the host is asked.
+        found: Option<Result<Vec<orcxide_daemon::relay::Left>, String>>,
+        /// Tells the answer to this question from that to an earlier one.
+        ticket: u64,
+        focus: FocusHandle,
+    },
     Host {
         /// The label of the host that is changed; a new one without.
         editing: Option<String>,
@@ -252,6 +261,10 @@ impl Workbench {
                 .map(|(_, input, _)| input),
             Some(HostForm::Project { path, .. }) => Some(path),
             Some(HostForm::Worktree { name, .. }) => Some(name),
+            Some(HostForm::Left { focus, .. }) => {
+                focus.focus(window, cx);
+                return true;
+            }
             None => None,
         };
         let Some(input) = input.cloned() else {
@@ -532,6 +545,8 @@ impl Workbench {
 
     fn remove_host(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (panes, _) = self.terminals_on(label, None, cx);
+        // While the host is still known.
+        let sessions = self.sessions_in(&panes);
         let removed = self.change_hosts(
             |document| {
                 drop_entries(document, HOSTS, |table| text(table, "label") == Some(label))?;
@@ -546,6 +561,7 @@ impl Workbench {
             self.sidebar.report(why);
             return;
         }
+        self.end_sessions(sessions);
         self.close_terminals(panes, window, cx);
     }
 
@@ -611,6 +627,12 @@ impl Workbench {
             .rounded_lg()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(div().flex_1().truncate().child(target.label.clone()))
+            .child(Self::left_button(
+                number,
+                "host-terminals",
+                target.label.clone(),
+                cx,
+            ))
             .child(
                 small(("host-project", number), IconName::Plus)
                     .debug_selector(move || format!("host-project-{number}"))
@@ -666,6 +688,12 @@ impl Workbench {
                     .truncate()
                     .child(format!("{} · {}", name.to_string_lossy(), remote.host)),
             )
+            .child(Self::left_button(
+                number,
+                "host-project-terminals",
+                remote.host.clone(),
+                cx,
+            ))
             .child(
                 small(("host-worktree-add", number), IconName::Plus)
                     .debug_selector(move || format!("host-worktree-add-{number}"))
@@ -687,6 +715,9 @@ impl Workbench {
     /// The title of the dialog of a host, and its content.
     pub(super) fn host_form_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
         Some(match self.hosts.form.as_ref()? {
+            HostForm::Left {
+                host, found, focus, ..
+            } => Self::left_view(host, found.as_ref(), focus, cx),
             HostForm::Host {
                 editing,
                 fields,
@@ -861,6 +892,7 @@ fn dim_text(text: String, cx: &App) -> Div {
     div().text_color(cx.theme().muted_foreground).child(text)
 }
 
+mod left;
 mod viewer;
 mod worktrees;
 

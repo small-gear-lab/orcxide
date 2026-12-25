@@ -376,6 +376,9 @@ mod tests {
         "query { teams",
         "mutation($input",
         "git -C {}",
+        // The lines of a shell that put the relay on a host and run a terminal in it.
+        "exec sh -c ",
+        "{to} {}; ",
         "not planned",
         "; code=$?",
         " hook exited",

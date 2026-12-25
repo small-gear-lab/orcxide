@@ -8390,6 +8390,7 @@ fn a_port_of_an_ssh_host_is_forwarded_and_the_forward_removed_once_agreed(cx: &m
             this.tab_mut().expect("a tab").host = Some(crate::saved::OnHost {
                 host: "box".to_owned(),
                 directory: None,
+                session: None,
             });
             this.toggle_side(super::side::Side::Ports, window, cx);
         });
