@@ -184,6 +184,7 @@ impl Workbench {
             Self::render_pages(What::Diagram, file.path.clone(), window, cx);
         }
         self.check_file(cx);
+        self.sync_notebook(id, window, cx);
         cx.notify();
     }
 

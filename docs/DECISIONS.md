@@ -2030,3 +2030,19 @@ The status bar card and the Ports panel follow Orca, except:
   another counts by itself.
 - Not taken from Orca: the treemap, zooming into folders, filtering and sorting by column, remote hosts, and keeping
   the last scan.
+
+## Notebook cells (ported from Orca)
+
+The notebook view of an `.ipynb` edits and runs its cells, in place of the Markdown that was made of it.
+
+- The text of the file, held by the source editor of the tab, is the one truth. What is done to a cell is spliced into
+  it at once and leaves every other byte as it was, so that saving, autosave, the question before closing and what
+  another program writes work as for any file, and nothing that orcxide does not know is lost.
+- A notebook is opened up to 16 MB (Orca: 128 MB), and past 2 MB its source is not colored.
+- A cell runs only after "Run Notebook Code?" was answered for the notebook of that tab. The interpreters of a
+  `.venv` or `.conda` of the workspace are not run before that either.
+- The kernel is Orca's bridge script, given to the chosen Python with `-c`, in the folder of the notebook. It and the
+  kernel end with the tab, and with orcxide. Only Python, and only files of this computer.
+- The chosen Python is remembered as long as the tab is open (Orca keeps it for good).
+- Not built from Orca: moving the cursor from cell to cell by the arrows, the picture of a run in the file explorer,
+  and stopping the kernels of a worktree that is removed.

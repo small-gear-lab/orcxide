@@ -7,6 +7,8 @@ mod edit;
 mod external;
 mod find;
 mod language;
+mod notebook;
+pub(super) use notebook::bind_keys as bind_notebook_keys;
 mod preview;
 mod reading;
 mod table;
@@ -43,6 +45,9 @@ use crate::layout::Id;
 
 /// The largest file that is edited, in bytes.
 const LARGEST: u64 = 2 * 1024 * 1024;
+
+/// The largest notebook: its outputs, with pictures, make it large.
+const LARGEST_NOTEBOOK: u64 = 16 * 1024 * 1024;
 
 pub(super) const CONTEXT: &str = "FileView";
 
@@ -106,6 +111,8 @@ pub(super) struct FileView {
     /// What is on disk beside what was typed, while that is asked for.
     compare: Option<Entity<DiffState>>,
     vim: vim::Vim,
+    /// The cells and the kernel, of a notebook.
+    notebook: Option<Box<notebook::NotebookView>>,
     /// The picture of a diagram, once it was asked for.
     diagram: Option<Result<Vec<PathBuf>, String>>,
     /// What the schema of a JSON file finds wrong, and the text that was looked at.
@@ -150,7 +157,12 @@ fn picture(path: &Path) -> Content {
 
 fn read_text(path: &Path) -> Result<String, String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if size > LARGEST {
+    let largest = if Preview::of(path) == Some(Preview::Notebook) {
+        LARGEST_NOTEBOOK
+    } else {
+        LARGEST
+    };
+    if size > largest {
         return Err(trf(
             "too large to be edited here ({} bytes)",
             &[&size.to_string()],
@@ -162,51 +174,6 @@ fn read_text(path: &Path) -> Result<String, String> {
         return Err(tr("not a text").to_owned());
     }
     Ok(text)
-}
-
-/// The text of a cell or an output, which a notebook keeps as a string or as lines.
-fn joined(value: &serde_json::Value) -> String {
-    value.as_str().map_or_else(
-        || {
-            value
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
-                .collect()
-        },
-        str::to_owned,
-    )
-}
-
-/// A notebook as Markdown: its cells, and what their code printed.
-fn notebook(json: &str) -> String {
-    let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
-    let language = value
-        .pointer("/metadata/language_info/name")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("python");
-    let fence = |language: &str, text: &str| format!("~~~~{language}\n{}\n~~~~", text.trim_end());
-    let cells = value.get("cells").and_then(serde_json::Value::as_array);
-    let mut shown = Vec::new();
-    for cell in cells.into_iter().flatten() {
-        let source = cell.get("source").map_or_default(joined);
-        if cell.get("cell_type").and_then(serde_json::Value::as_str) != Some("code") {
-            shown.push(source);
-            continue;
-        }
-        shown.push(fence(language, &source));
-        let outputs = cell.get("outputs").and_then(serde_json::Value::as_array);
-        for output in outputs.into_iter().flatten() {
-            let printed = output
-                .get("text")
-                .or_else(|| output.pointer("/data/text~1plain"));
-            if let Some(printed) = printed {
-                shown.push(fence("", &joined(printed)));
-            }
-        }
-    }
-    shown.join("\n\n")
 }
 
 /// The pictures of the pages with their sizes. A page of a PDF is made finer than it is shown.
@@ -365,7 +332,13 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Entity<EditorState> {
         let name = path.file_name().map_or_default(|n| n.to_string_lossy());
-        let grammar = language::grammar(language::detect(&name, text), &name);
+        // Coloring a file of many megabytes takes too long.
+        let language = if u64::try_from(text.len()).is_ok_and(|length| length <= LARGEST) {
+            language::detect(&name, text)
+        } else {
+            "plaintext"
+        };
+        let grammar = language::grammar(language, &name);
         cx.new(|cx| {
             EditorState::new(window, cx)
                 .language(grammar)
@@ -437,6 +410,7 @@ impl Workbench {
             outside: Outside::default(),
             compare: None,
             vim: vim::Vim::default(),
+            notebook: None,
             diagram: None,
             problems: (String::new(), Vec::new()),
             seen: String::new(),
@@ -597,8 +571,11 @@ impl Workbench {
             // It stays in the view that was chosen.
             look: if shown { old.look } else { read.look },
             blame: std::mem::take(&mut old.blame),
+            // And the kernel of a notebook stays.
+            notebook: old.notebook.take(),
             ..read
         };
+        self.sync_notebook(id, window, cx);
         cx.notify();
     }
 
@@ -748,6 +725,7 @@ impl Workbench {
             }
         }
         self.check_file(cx);
+        self.follow_notebooks(window, cx);
         self.focus_active(window, cx);
     }
 
@@ -812,7 +790,7 @@ impl Workbench {
         }
     }
 
-    fn file_body(file: &FileView, cx: &Context<Self>) -> AnyElement {
+    fn file_body(&self, file: &FileView, cx: &Context<Self>) -> AnyElement {
         let scrolled = || {
             div()
                 .id(("file-body", file.id))
@@ -844,6 +822,9 @@ impl Workbench {
                 )
                 .child(Self::minimap(editor, cx))
                 .into_any_element(),
+            (Content::Text { .. }, Look::Preview) if file.notebook.is_some() => {
+                self.notebook_view(file, cx)
+            }
             (Content::Text { editor, .. }, Look::Preview) => file.reading.as_ref().map_or_else(
                 || Self::preview_body(file, editor.read(cx).value().to_string(), cx),
                 |reading| Self::markdown_body(file, reading, cx),
@@ -938,8 +919,7 @@ impl Workbench {
             }
             Some(Preview::Mermaid) => return Self::diagram(file),
             Some(Preview::Html) => TextView::html(id, text),
-            Some(Preview::Notebook) => TextView::markdown(id, notebook(&text)),
-            Some(Preview::Markdown) | None => TextView::markdown(id, text),
+            Some(Preview::Markdown | Preview::Notebook) | None => TextView::markdown(id, text),
         };
         let shown = shown.image_source(move |uri| preview::picture(&directory, uri));
         scrolled.child(shown).into_any_element()
@@ -1172,7 +1152,7 @@ impl Workbench {
             .child(
                 div().flex_1().min_h_0().child(
                     external::compared(file)
-                        .map_or_else(|| Self::file_body(file, cx), IntoElement::into_any_element),
+                        .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
                 ),
             )
             .children(
@@ -1182,21 +1162,5 @@ impl Workbench {
                     .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
             )
             .into_any_element()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::notebook;
-
-    #[test]
-    fn a_notebook_is_read_as_markdown() {
-        let json = r##"{"cells":[{"cell_type":"markdown","source":["# T\n","x"]},
-            {"cell_type":"code","source":"print(1)","outputs":[{"text":["1\n"]},
-            {"data":{"text/plain":"2"}}]}]}"##;
-        assert_eq!(
-            notebook(json),
-            "# T\nx\n\n~~~~python\nprint(1)\n~~~~\n\n~~~~\n1\n~~~~\n\n~~~~\n2\n~~~~"
-        );
     }
 }

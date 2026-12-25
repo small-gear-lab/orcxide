@@ -31,6 +31,7 @@ mod kept;
 mod limits;
 mod models;
 mod nested;
+pub mod notebook;
 pub mod operations;
 mod projects;
 mod prompt;

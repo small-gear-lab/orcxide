@@ -110,6 +110,7 @@ impl Workbench {
         self.overlay = Some(Overlay::File);
         self.cleanup = None;
         self.check_file(cx);
+        self.follow_notebooks(window, cx);
         self.focus_active(window, cx);
     }
 

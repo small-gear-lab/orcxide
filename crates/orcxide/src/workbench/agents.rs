@@ -433,6 +433,7 @@ impl Workbench {
                     this.save_when_quiet(cx);
                     this.keep_for_restart(cx);
                     this.check_file(cx);
+                    this.follow_notebooks(window, cx);
                     this.follow_items(window, cx);
                     this.follow_groups(window, cx);
                     this.follow_souls(window, cx);

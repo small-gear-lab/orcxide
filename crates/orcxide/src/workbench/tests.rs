@@ -8561,3 +8561,6 @@ fn the_space_of_workspaces_is_shown_and_one_deleted_only_once_agreed(cx: &mut Te
     assert!(repository.is_dir());
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[path = "file_view/notebook/tests.rs"]
+mod notebook;
