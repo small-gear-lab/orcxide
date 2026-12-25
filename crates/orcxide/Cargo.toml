@@ -54,6 +54,11 @@ wayland-protocols = { version = "0.32", features = ["client", "staging", "unstab
 transcribe-cpp = { version = "0.6", default-features = false }
 sha2 = "0.11"
 unicode-normalization = "0.1"
+ratex-svg = { version = "0.1.16", features = ["embed-fonts"] }
+ratex-parser = "0.1.16"
+ratex-layout = "0.1.16"
+ratex-types = "0.1.16"
+anyhow = "1"
 
 [dev-dependencies]
 # A window without a display, to test the views.

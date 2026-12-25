@@ -2717,5 +2717,16 @@
   "{} changed since, so it is kept": "{} с тех пор изменён, поэтому оставлен",
   "{} items already exist here": "Уже есть здесь объектов: {}",
   "{} items could not be moved to the trash": "Не удалось переместить в корзину объектов: {}",
-  "“{}” already exists here": "«{}» здесь уже есть"
+  "“{}” already exists here": "«{}» здесь уже есть",
+  "Export as PDF": "Экспортировать в PDF",
+  "Exported to {}": "Экспортировано в {}",
+  "Exporting…": "Экспорт…",
+  "Find in preview": "Найти в предпросмотре",
+  "New Markdown": "Новый Markdown",
+  "New Markdown: {}": "Новый Markdown: {}",
+  "No document is named “{}”": "Нет документа с именем «{}»",
+  "Not exported: {}": "Не экспортировано: {}",
+  "Several documents are named “{}”: {}": "Несколько документов с именем «{}»: {}",
+  "the browser did not print in time": "браузер не успел напечатать",
+  "the browser made no PDF": "браузер не создал PDF"
 }

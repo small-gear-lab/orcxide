@@ -18,6 +18,7 @@ use lsp_types::{
 use serde_json::{Value, json};
 
 use super::Workbench;
+use super::file_view::linked;
 use super::places::{Place, Places};
 use crate::lsp::{self, Client};
 
@@ -68,6 +69,8 @@ impl Code {
 struct Help {
     client: Option<Arc<Client>>,
     uri: String,
+    /// The links of the documents, in a Markdown file.
+    links: Option<Rc<dyn CompletionProvider>>,
 }
 
 /// A file as its server knows it; it is closed there when this goes.
@@ -286,10 +289,15 @@ impl CompletionProvider for Help {
         &self,
         text: &Rope,
         offset: usize,
-        _: CompletionContext,
-        _: &mut Window,
+        context: CompletionContext,
+        window: &mut Window,
         cx: &mut App,
     ) -> Task<Result<CompletionResponse>> {
+        if let Some(links) = &self.links
+            && linked::writing_one(text, offset)
+        {
+            return links.completions(text, offset, context, window, cx);
+        }
         let text = text.to_string();
         let before = text[..offset].chars().next_back();
         let triggered = before.is_some_and(|c| {
@@ -434,9 +442,12 @@ impl Workbench {
         if let Some((client, language)) = &server {
             client.open(&uri, language, &editor.read(cx).value());
         }
+        // What the editor of a Markdown file offers already, which this must not replace.
+        let links = editor.update(cx, |editor, _| editor.lsp_mut().completion_provider.clone());
         let help = Rc::new(Help {
             client: server.map(|(client, _)| client),
             uri,
+            links,
         });
         let workbench = cx.weak_entity();
         let own = help.uri.clone();

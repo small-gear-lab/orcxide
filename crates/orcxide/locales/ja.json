@@ -2716,5 +2716,16 @@
   "{} changed since, so it is kept": "{} はその後変更されたため残します",
   "{} items already exist here": "ここには {} 件がすでにあります",
   "{} items could not be moved to the trash": "{} 件をごみ箱に移動できませんでした",
-  "“{}” already exists here": "ここには「{}」がすでにあります"
+  "“{}” already exists here": "ここには「{}」がすでにあります",
+  "Export as PDF": "PDF として書き出す",
+  "Exported to {}": "{} に書き出しました",
+  "Exporting…": "書き出し中…",
+  "Find in preview": "プレビュー内を検索",
+  "New Markdown": "新規 Markdown",
+  "New Markdown: {}": "新規 Markdown: {}",
+  "No document is named “{}”": "「{}」という名前の文書はありません",
+  "Not exported: {}": "書き出せませんでした: {}",
+  "Several documents are named “{}”: {}": "「{}」という名前の文書が複数あります: {}",
+  "the browser did not print in time": "ブラウザーが時間内に印刷しませんでした",
+  "the browser made no PDF": "ブラウザーが PDF を作成しませんでした"
 }

@@ -18,6 +18,9 @@ f1b33602821c: a sound file has no comment to say so.
 The typeface in crates/orcxide/assets/fonts is Geist, Copyright 2026 The Geist Project Authors, under the SIL Open
 Font License 1.1: see licenses/geist-OFL.txt.
 
+Formulas are typeset with the KaTeX fonts (https://github.com/KaTeX/KaTeX), as the ratex-katex-fonts crate embeds
+them, under the SIL Open Font License 1.1: see licenses/katex-OFL.txt.
+
 crates/orcxide/protocols/ holds parts of protocol definitions of cosmic-protocols, under the permission notice kept in
 each file.
 

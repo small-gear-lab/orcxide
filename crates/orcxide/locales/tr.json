@@ -2717,5 +2717,16 @@
   "{} changed since, so it is kept": "{} o zamandan beri değişti, bu yüzden korunuyor",
   "{} items already exist here": "{} öğe burada zaten var",
   "{} items could not be moved to the trash": "{} öğe çöp kutusuna taşınamadı",
-  "“{}” already exists here": "“{}” burada zaten var"
+  "“{}” already exists here": "“{}” burada zaten var",
+  "Export as PDF": "PDF olarak dışa aktar",
+  "Exported to {}": "{} konumuna aktarıldı",
+  "Exporting…": "Dışa aktarılıyor…",
+  "Find in preview": "Önizlemede bul",
+  "New Markdown": "Yeni Markdown",
+  "New Markdown: {}": "Yeni Markdown: {}",
+  "No document is named “{}”": "“{}” adlı belge yok",
+  "Not exported: {}": "Dışa aktarılamadı: {}",
+  "Several documents are named “{}”: {}": "“{}” adlı birden çok belge var: {}",
+  "the browser did not print in time": "tarayıcı zamanında yazdırmadı",
+  "the browser made no PDF": "tarayıcı PDF oluşturmadı"
 }

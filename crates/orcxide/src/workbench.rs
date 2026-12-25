@@ -95,6 +95,7 @@ mod jump;
 mod keybound;
 mod listing;
 mod mcp_servers;
+mod new_markdown;
 mod new_project;
 mod new_ticket;
 mod new_workspace;

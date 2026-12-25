@@ -541,6 +541,7 @@ impl Workbench {
         };
         let terminal = workbench.clone();
         let more = workbench.clone();
+        let markdown = workbench.clone();
         let menu = menu.item(
             PopupMenuItem::new(crate::i18n::tr("New Terminal"))
                 .icon(IconName::SquareTerminal)
@@ -570,14 +571,17 @@ impl Workbench {
             }))
         });
         // Updating and installing agents, and the SSH hosts, are in the list of all of them.
-        menu.separator()
+        let menu = menu
+            .separator()
             .item(
                 PopupMenuItem::new(crate::i18n::tr("More…")).on_click(move |_, window, cx| {
                     let _ = more.update(cx, |this, cx| {
                         this.open_palette(palette::Kind::Agents, window, cx);
                     });
                 }),
-            )
+            );
+        // Last, so that the keys of the menu keep their places.
+        this.read(cx).new_markdown_entries(&markdown, menu, cx)
     }
 
     /// The tabs of a group as pills, with the button for a new one.

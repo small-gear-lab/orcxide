@@ -2717,5 +2717,16 @@
   "{} changed since, so it is kept": "{} 之后已更改，因此保留",
   "{} items already exist here": "这里已经有 {} 个项目",
   "{} items could not be moved to the trash": "无法将 {} 个项目移到回收站",
-  "“{}” already exists here": "这里已经有“{}”"
+  "“{}” already exists here": "这里已经有“{}”",
+  "Export as PDF": "导出为 PDF",
+  "Exported to {}": "已导出到 {}",
+  "Exporting…": "导出中…",
+  "Find in preview": "在预览中查找",
+  "New Markdown": "新建 Markdown",
+  "New Markdown: {}": "新建 Markdown：{}",
+  "No document is named “{}”": "没有名为“{}”的文档",
+  "Not exported: {}": "未导出：{}",
+  "Several documents are named “{}”: {}": "有多个名为“{}”的文档：{}",
+  "the browser did not print in time": "浏览器未在规定时间内完成打印",
+  "the browser made no PDF": "浏览器没有生成 PDF"
 }

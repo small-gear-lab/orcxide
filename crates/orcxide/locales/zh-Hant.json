@@ -2717,5 +2717,16 @@
   "{} changed since, so it is kept": "{} 之後已變更，因此保留",
   "{} items already exist here": "這裡已經有 {} 個項目",
   "{} items could not be moved to the trash": "無法將 {} 個項目移到垃圾桶",
-  "“{}” already exists here": "這裡已經有「{}」"
+  "“{}” already exists here": "這裡已經有「{}」",
+  "Export as PDF": "匯出為 PDF",
+  "Exported to {}": "已匯出至 {}",
+  "Exporting…": "匯出中…",
+  "Find in preview": "在預覽中尋找",
+  "New Markdown": "新增 Markdown",
+  "New Markdown: {}": "新增 Markdown：{}",
+  "No document is named “{}”": "沒有名為「{}」的文件",
+  "Not exported: {}": "未匯出：{}",
+  "Several documents are named “{}”: {}": "有多個名為「{}」的文件：{}",
+  "the browser did not print in time": "瀏覽器未在時間內完成列印",
+  "the browser made no PDF": "瀏覽器未產生 PDF"
 }

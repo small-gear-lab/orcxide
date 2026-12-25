@@ -2409,3 +2409,20 @@ than that of the repository (that of a to-do) can be read too.
   counts them, goes to the previous and the next one, and, unlike Orca, resolves the one at the cursor with "Accept
   Current Change", "Accept Incoming Change" or "Accept Both Changes". Undo brings the markers back. Orca's labels
   after the marker lines are not there.
+
+## Markdown: new files, PDF, search, links and formulas (#561)
+
+- "New Markdown" is in the menu of the button for a new tab, with one "New Markdown: name" for each template of
+  `.orca/templates`, where Orca has a dialog that searches them. The file is made at the top of the workspace as
+  `untitled.md`, `untitled-2.md` and so on, never over a file that is there, and opens as source.
+- Ctrl+F in a Markdown preview searches what is rendered, whatever the case of the letters. It no longer goes to the
+  source; Ctrl+H still does.
+- `[[document]]`, `[[document#heading]]` and `[[document|words]]` are links in the preview and are completed after
+  `[[` in the source. They are written as ordinary links for the preview only; the file is not changed. A name that is
+  of no document, or of several, is said and nothing is made.
+- Formulas (`$…$` and `$$…$$`) are typeset by RaTeX, in Rust and with no browser, in the preview and in the PDF. One
+  that it cannot read is shown as it is written.
+- "Export as PDF" prints with an installed Chromium (`browser.program`, or one that is found), without a window and
+  with a profile of its own that is removed afterwards; Orca prints with Electron. The page runs no script: HTML that
+  is written in the document stays text. A PDF that is there is replaced only when agreed, and only by a whole one.
+- Not built from Orca: Mermaid diagrams and the colours of code in the PDF, and the rich editor (#400).

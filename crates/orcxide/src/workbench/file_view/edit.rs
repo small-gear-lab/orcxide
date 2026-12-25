@@ -88,7 +88,7 @@ impl Workbench {
         };
         // The preview may still show what was there before.
         let offset = match reading.state.read(cx).source_offset_for_point(point) {
-            Some(hit) if reading.text == text => hit.offset(),
+            Some(hit) if reading.text == text => reading.shown.back(hit.offset()),
             None if text.is_empty() => 0,
             _ => return,
         };
@@ -206,9 +206,12 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let file = self.files.iter().find(|file| file.id == id);
-        let old = file
-            .and_then(|file| file.reading.as_ref()?.text.get(marker.clone()))
-            .map(str::to_owned);
+        // The marker is of what the preview renders.
+        let Some(reading) = file.and_then(|file| file.reading.as_ref()) else {
+            return;
+        };
+        let marker = reading.shown.back(marker.start)..reading.shown.back(marker.end);
+        let old = reading.text.get(marker.clone()).map(str::to_owned);
         if let Some(old) = old {
             let new = if checked { "[x]" } else { "[ ]" };
             self.replace_source(id, marker, &old, new, window, cx);

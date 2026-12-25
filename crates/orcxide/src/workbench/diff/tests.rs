@@ -39,7 +39,7 @@ pub(super) fn git(directory: &Path, arguments: &[&str]) -> String {
 }
 
 /// An empty directory of this test.
-pub(super) fn scratch(name: &str) -> PathBuf {
+pub(in crate::workbench) fn scratch(name: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("directory");
@@ -47,7 +47,7 @@ pub(super) fn scratch(name: &str) -> PathBuf {
 }
 
 /// A repository on `main` with one commit, of the file `a`, and its own identity, for what the window commits.
-pub(super) fn repository(root: &Path) {
+pub(in crate::workbench) fn repository(root: &Path) {
     git(root, &["init", "-q", "-b", "main"]);
     for [name, value] in [
         ["user.name", "Test"],
@@ -63,7 +63,7 @@ pub(super) fn repository(root: &Path) {
 }
 
 /// A window on the repository, with the source control view open.
-pub(super) fn window<'a>(
+pub(in crate::workbench) fn window<'a>(
     root: &Path,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Workbench>, &'a mut VisualTestContext) {

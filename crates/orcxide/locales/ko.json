@@ -2717,5 +2717,16 @@
   "{} changed since, so it is kept": "{} 이(가) 그 뒤에 변경되어 그대로 둡니다",
   "{} items already exist here": "{}개 항목이 여기에 이미 있습니다",
   "{} items could not be moved to the trash": "{}개 항목을 휴지통으로 이동할 수 없습니다",
-  "“{}” already exists here": "여기에 “{}”이(가) 이미 있습니다"
+  "“{}” already exists here": "여기에 “{}”이(가) 이미 있습니다",
+  "Export as PDF": "PDF로 내보내기",
+  "Exported to {}": "{}에 내보냈습니다",
+  "Exporting…": "내보내는 중…",
+  "Find in preview": "미리보기에서 찾기",
+  "New Markdown": "새 Markdown",
+  "New Markdown: {}": "새 Markdown: {}",
+  "No document is named “{}”": "이름이 “{}”인 문서가 없습니다",
+  "Not exported: {}": "내보내지 못했습니다: {}",
+  "Several documents are named “{}”: {}": "이름이 “{}”인 문서가 여러 개입니다: {}",
+  "the browser did not print in time": "브라우저가 제때 인쇄하지 못했습니다",
+  "the browser made no PDF": "브라우저가 PDF를 만들지 않았습니다"
 }

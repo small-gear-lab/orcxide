@@ -7,12 +7,18 @@ mod conflicts;
 mod drafts;
 mod edit;
 mod editing;
+mod export;
 pub(super) mod external;
 mod find;
 mod language;
+pub(super) mod linked;
+#[cfg(test)]
+mod markdown_tests;
+mod math;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;
 mod preview;
+mod preview_search;
 mod reading;
 mod table;
 mod viewer;
@@ -229,6 +235,14 @@ fn blame(path: &Path) -> String {
 }
 
 impl FileView {
+    /// The text of the editor of the file, when it is one.
+    pub(super) fn source(&self, cx: &App) -> Option<String> {
+        match &self.content {
+            Content::Text { editor, .. } => Some(editor.read(cx).value().to_string()),
+            _ => None,
+        }
+    }
+
     /// Whether it has changes that are not on disk.
     pub(super) fn unsaved(&self, cx: &App) -> bool {
         matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
@@ -373,6 +387,11 @@ impl Workbench {
         Some(state.list_state().logical_scroll_top().item_ix)
     }
 
+    /// Show the source of the file that is shown.
+    pub(super) fn show_source(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.look_at(Look::Source, window, cx);
+    }
+
     /// Whether the file that is open shows its source rather than another view.
     #[cfg(test)]
     pub(super) fn shows_source(&self) -> bool {
@@ -436,6 +455,13 @@ impl Workbench {
                 .default_value(text.to_owned())
         });
         conflicts::follow(&editor, cx);
+        if Preview::of(path) == Some(Preview::Markdown) {
+            let here = self.workspace().path.clone();
+            let beside = path.parent().map(Path::to_path_buf);
+            if let Some(root) = here.filter(|root| path.starts_with(root)).or(beside) {
+                linked::complete(&editor, root, cx);
+            }
+        }
         editor
     }
 
@@ -993,6 +1019,13 @@ impl Workbench {
         let shown = TextView::new(&reading.state)
             .scrollable(true)
             .image_source(move |uri| preview::picture(&directory, uri))
+            .markdown_extensions(math::extensions())
+            .on_link_click({
+                let this = this.clone();
+                move |url, _, window, cx| {
+                    let _ = this.update(cx, |this, cx| this.follow_link(id, url, window, cx));
+                }
+            })
             .on_task_toggle(move |event, window, cx| {
                 let (marker, checked) = (event.marker_range(), event.checked());
                 let _ = this.update(cx, |this, cx| {
@@ -1030,6 +1063,12 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .gap_2()
+                    .children(
+                        reading
+                            .search
+                            .as_ref()
+                            .map(|search| Self::preview_search_bar(id, search, cx)),
+                    )
                     .child(preview)
                     .children(
                         reading
@@ -1197,6 +1236,13 @@ impl Workbench {
         if file.look == Look::Source || Preview::of(&file.path) == Some(Preview::Notebook) {
             return;
         }
+        // A preview that can be searched is searched as it is.
+        if !replace && file.look == Look::Preview && file.reading.is_some() {
+            let id = file.id;
+            self.open_preview_search(id, window, cx);
+            cx.stop_propagation();
+            return;
+        }
         let editor = editor.clone();
         file.look = Look::Source;
         editor.update(cx, |editor, cx| {
@@ -1205,6 +1251,27 @@ impl Workbench {
         });
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// What a Markdown preview has in the bar of its file.
+    fn reading_buttons(file: &FileView, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        let id = file.id;
+        if file.look != Look::Preview || file.reading.is_none() {
+            return Vec::new();
+        }
+        let button = |name: &'static str, label: &'static str| {
+            div()
+                .id(name)
+                .debug_selector(move || name.to_owned())
+                .px_2()
+                .child(tr(label))
+        };
+        vec![
+            button("contents-button", "Table of Contents")
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_contents(id, cx))),
+            button("export-pdf", "Export as PDF")
+                .on_click(cx.listener(move |this, _, window, cx| this.export_pdf(id, window, cx))),
+        ]
     }
 
     pub(super) fn file_view(&self, cx: &Context<Self>) -> AnyElement {
@@ -1266,16 +1333,7 @@ impl Workbench {
                 preview.map(|view| Self::look_button(Look::Preview, view.name(), file.look, cx)),
             )
             .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
-            .children(
-                (file.look == Look::Preview && file.reading.is_some()).then(|| {
-                    div()
-                        .id("contents-button")
-                        .debug_selector(|| "contents-button".to_owned())
-                        .px_2()
-                        .child(tr("Table of Contents"))
-                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_contents(id, cx)))
-                }),
-            )
+            .children(Self::reading_buttons(file, cx))
             .child(div().id("reload").px_2().child(tr("Reload")).on_click(
                 cx.listener(move |this, _, window, cx| this.reload_from_disk(id, window, cx)),
             ))

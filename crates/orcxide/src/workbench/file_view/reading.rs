@@ -20,6 +20,8 @@ use markdown::{Constructs, ParseOptions};
 
 use super::super::Workbench;
 use super::edit::Editing;
+use super::linked::{Linked, linked};
+use super::preview_search::Search;
 use crate::i18n::tr;
 use crate::layout::Id;
 
@@ -163,12 +165,16 @@ pub(super) struct Reading {
     pub(super) contents_shown: bool,
     collapsed: BTreeSet<String>,
     pub(super) editing: Option<Editing>,
+    /// What the preview renders: the text with its links between documents written out.
+    pub(super) shown: Linked,
+    pub(super) search: Option<Search>,
 }
 
 impl Reading {
     pub(super) fn new(text: String, cx: &mut Context<Workbench>) -> Self {
         // Hit testing tells which block was pressed.
-        let state = cx.new(|cx| TextViewState::markdown(&text, cx).hit_testable(true));
+        let shown = linked(&text);
+        let state = cx.new(|cx| TextViewState::markdown(&shown.text, cx).hit_testable(true));
         Self {
             state,
             headings: headings(&text),
@@ -176,6 +182,8 @@ impl Reading {
             contents_shown: false,
             collapsed: BTreeSet::new(),
             editing: None,
+            shown,
+            search: None,
         }
     }
 
@@ -184,7 +192,12 @@ impl Reading {
         if text == self.text {
             return;
         }
-        self.state.update(cx, |state, cx| state.set_text(&text, cx));
+        self.shown = linked(&text);
+        let shown = &self.shown.text;
+        self.state.update(cx, |state, cx| state.set_text(shown, cx));
+        if let Some(search) = &mut self.search {
+            search.show(&self.state, cx);
+        }
         self.headings = headings(&text);
         // A heading that is typed again is not collapsed again.
         let parents = collapsed_to(&self.headings, 0);
@@ -199,7 +212,7 @@ impl Reading {
     }
 
     /// Scroll the preview to the heading at `at` of the list.
-    fn go(&self, at: usize, cx: &mut Context<Workbench>) {
+    pub(super) fn go(&self, at: usize, cx: &mut Context<Workbench>) {
         let Some(&Heading {
             at: (start, end),
             block,
@@ -208,6 +221,7 @@ impl Reading {
         else {
             return;
         };
+        let (start, end) = (self.shown.forward(start), self.shown.forward(end));
         self.state.update(cx, |state, cx| {
             // The preview lists one row for each block of the document.
             state.list_state().scroll_to(ListOffset {

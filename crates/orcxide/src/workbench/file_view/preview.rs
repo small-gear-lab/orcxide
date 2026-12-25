@@ -72,7 +72,7 @@ fn named_file(directory: &Path, url: &str) -> Option<PathBuf> {
 }
 
 /// `%20` and the like as the bytes they stand for.
-fn unescaped(text: &str) -> String {
+pub(super) fn unescaped(text: &str) -> String {
     let mut bytes = Vec::with_capacity(text.len());
     let mut rest = text.as_bytes();
     while let Some((&byte, after)) = rest.split_first() {

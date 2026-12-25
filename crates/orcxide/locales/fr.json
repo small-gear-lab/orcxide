@@ -2717,5 +2717,16 @@
   "{} changed since, so it is kept": "{} a changé depuis, il est donc conservé",
   "{} items already exist here": "{} éléments existent déjà ici",
   "{} items could not be moved to the trash": "Impossible de placer {} éléments dans la corbeille",
-  "“{}” already exists here": "« {} » existe déjà ici"
+  "“{}” already exists here": "« {} » existe déjà ici",
+  "Export as PDF": "Exporter en PDF",
+  "Exported to {}": "Exporté vers {}",
+  "Exporting…": "Exportation…",
+  "Find in preview": "Rechercher dans l’aperçu",
+  "New Markdown": "Nouveau Markdown",
+  "New Markdown: {}": "Nouveau Markdown : {}",
+  "No document is named “{}”": "Aucun document ne s’appelle « {} »",
+  "Not exported: {}": "Non exporté : {}",
+  "Several documents are named “{}”: {}": "Plusieurs documents s’appellent « {} » : {}",
+  "the browser did not print in time": "le navigateur n’a pas imprimé à temps",
+  "the browser made no PDF": "le navigateur n’a produit aucun PDF"
 }
