@@ -3426,5 +3426,8 @@
   "Search open tabs, history, files, URLs, agents…": "Açık sekmelerde, geçmişte, dosyalarda, URL'lerde, ajanlarda ara…",
   "Move Up": "Yukarı Taşı",
   "Move Down": "Aşağı Taşı",
-  "Jump to latest": "En son öğeye git"
+  "Jump to latest": "En son öğeye git",
+  "Image attachment": "Görsel eki",
+  "Filter your messages": "Mesajlarınızı filtreleyin",
+  "No messages match": "Eşleşen mesaj yok"
 }

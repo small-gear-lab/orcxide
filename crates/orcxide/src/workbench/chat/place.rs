@@ -20,7 +20,7 @@ const NEARBY: Pixels = px(48.);
 const ARRIVED: Pixels = px(4.);
 
 /// How much of the conversation is below what is seen.
-fn below(scroll: &ScrollHandle) -> Pixels {
+pub(super) fn below(scroll: &ScrollHandle) -> Pixels {
     (scroll.max_offset().y + scroll.offset().y).max(px(0.))
 }
 
@@ -29,6 +29,17 @@ impl Workbench {
     #[cfg(test)]
     pub(in crate::workbench) fn chat_below(&self) -> Option<Pixels> {
         Some(below(&self.chat.as_ref()?.scroll))
+    }
+
+    /// The words of the message in the row at the top of the view.
+    #[cfg(test)]
+    pub(in crate::workbench) fn chat_top_message(&self) -> Option<String> {
+        let chat = self.chat.as_ref()?;
+        let top = chat.scroll.top_item();
+        let working = Self::works(chat);
+        let message = (0..chat.messages.len())
+            .find(|&at| super::runs::row_of(&chat.messages, working, at) == top)?;
+        Some(chat.messages[message].text.clone())
     }
 
     /// Keep the end of the chat in sight from now on.
@@ -48,6 +59,8 @@ impl Workbench {
         let Some(chat) = &mut self.chat else {
             return;
         };
+        // The mark of what was gone to stays until the reader moves.
+        chat.rail.picked = None;
         if delta > px(0.) {
             if chat.scroll.max_offset().y > px(0.) {
                 chat.following = false;
@@ -97,6 +110,8 @@ impl Workbench {
             .flex()
             .flex_col()
             .child(self.messages_view(chat, cx))
+            .child(Self::rail_room(chat))
+            .children(self.prompt_rail(chat, cx))
             .children(jump)
     }
 }

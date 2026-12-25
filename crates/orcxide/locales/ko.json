@@ -3426,5 +3426,8 @@
   "Search open tabs, history, files, URLs, agents…": "열린 탭, 방문 기록, 파일, URL, 에이전트 검색…",
   "Move Up": "위로 이동",
   "Move Down": "아래로 이동",
-  "Jump to latest": "최신으로 이동"
+  "Jump to latest": "최신으로 이동",
+  "Image attachment": "이미지 첨부",
+  "Filter your messages": "메시지 필터",
+  "No messages match": "일치하는 메시지 없음"
 }

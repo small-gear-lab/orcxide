@@ -3426,5 +3426,8 @@
   "Search open tabs, history, files, URLs, agents…": "搜尋開啟的分頁、歷史記錄、檔案、URL、代理程式…",
   "Move Up": "上移",
   "Move Down": "下移",
-  "Jump to latest": "跳到最新訊息"
+  "Jump to latest": "跳到最新訊息",
+  "Image attachment": "圖片附件",
+  "Filter your messages": "篩選你的訊息",
+  "No messages match": "沒有相符的訊息"
 }

@@ -3426,5 +3426,8 @@
   "Search open tabs, history, files, URLs, agents…": "搜索打开的标签页、历史记录、文件、URL 和智能体…",
   "Move Up": "上移",
   "Move Down": "下移",
-  "Jump to latest": "跳到最新消息"
+  "Jump to latest": "跳到最新消息",
+  "Image attachment": "图片附件",
+  "Filter your messages": "筛选你的消息",
+  "No messages match": "没有匹配的消息"
 }

@@ -14,6 +14,7 @@ pub(super) mod meters;
 mod options;
 mod place;
 pub(super) mod queue;
+mod rail;
 mod rows;
 mod runs;
 mod subagents;
@@ -65,6 +66,7 @@ pub(super) struct Chat {
     scroll: ScrollHandle,
     /// Whether the end is kept in sight; a reader who goes up keeps their place.
     following: bool,
+    rail: rail::Rail,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -160,6 +162,7 @@ impl Workbench {
             approval: None,
             scroll: ScrollHandle::new(),
             following: true,
+            rail: rail::Rail::default(),
             opened: HashSet::new(),
             find: None,
             plan: None,
@@ -372,6 +375,10 @@ impl Workbench {
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let keys = &event.keystroke;
+                if keys.key == "down" && keys.modifiers.alt && !keys.modifiers.control {
+                    cx.stop_propagation();
+                    this.filter_prompts(window, cx);
+                }
                 if keys.key == "f" && keys.modifiers.control && !keys.modifiers.shift {
                     cx.stop_propagation();
                     this.find_in_chat(window, cx);

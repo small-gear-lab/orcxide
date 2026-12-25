@@ -3131,3 +3131,12 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 - The end is followed until the wheel goes up, and again once the reader is back within 4 px of it, presses
   "Jump to latest" or sends a message. The button shows when more than 48 px are below.
 - Orca's "New" line, which marks what arrived while the window was not the active one, is not built.
+
+## The rail of the chat (ported from Orca)
+
+- Marks at the right of the chat are the messages of the reader; a mark, or a result of the filter that Alt+Down or
+  its button opens, goes back to that message and stops following the end.
+- At most 20 marks, fewer in a low chat: a longer conversation is sampled with both ends, the message being answered
+  and the one pointed at. A chat narrower than 512 px has no rail.
+- Not built: Orca's list of prompts in history that is not loaded yet (the rail covers the loaded messages), and
+  stepping through messages with the wheel over the rail.

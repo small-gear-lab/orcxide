@@ -730,3 +730,40 @@ fn a_reader_of_older_messages_keeps_their_place(cx: &mut TestAppContext) {
     goes_on(&place.root, &view, cx);
     assert!(below(&view, cx) < 1.);
 }
+
+#[gpui_kit::test]
+fn the_rail_goes_back_to_what_was_asked(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-rail", &long_talk(60), "exec cat", cx);
+    cx.simulate_resize(size(px(900.), px(600.)));
+    drawn(cx);
+    // Sampled to what fits, with both ends.
+    assert!(cx.debug_bounds("rail-tick-0").is_some());
+    assert!(cx.debug_bounds("rail-tick-59").is_some());
+    click_selector("rail-tick-0", cx);
+    drawn(cx);
+    let left = below(&view, cx);
+    assert!(left > 500., "{left}");
+    assert!(cx.debug_bounds("jump-latest").is_some());
+
+    cx.simulate_keystrokes("alt-down");
+    drawn(cx);
+    assert!(cx.debug_bounds("prompt-search").is_some());
+    cx.simulate_input("prompt 3");
+    drawn(cx);
+    // "prompt 3" and "prompt 30" to "prompt 39", the latest chosen.
+    assert!(cx.debug_bounds("prompt-result-10").is_some());
+    assert!(cx.debug_bounds("prompt-result-11").is_none());
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    drawn(cx);
+    assert!(cx.debug_bounds("prompt-search").is_none());
+    let top = cx.read_entity(&view, |workbench, _| workbench.chat_top_message());
+    assert_eq!(top.as_deref(), Some("prompt 3"));
+
+    // A narrow chat has no room for it.
+    cx.simulate_resize(size(px(500.), px(600.)));
+    // The first frame measures the room, which the next one draws for. A refresh is drawn by the update after it.
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("prompt-rail").is_none());
+}

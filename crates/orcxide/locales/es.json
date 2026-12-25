@@ -3426,5 +3426,8 @@
   "Search open tabs, history, files, URLs, agents…": "Buscar pestañas abiertas, historial, archivos, URL y agentes…",
   "Move Up": "Subir",
   "Move Down": "Bajar",
-  "Jump to latest": "Saltar a lo último"
+  "Jump to latest": "Saltar a lo último",
+  "Image attachment": "Imagen adjunta",
+  "Filter your messages": "Filtrar tus mensajes",
+  "No messages match": "Ningún mensaje coincide"
 }

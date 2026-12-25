@@ -3426,5 +3426,8 @@
   "Search open tabs, history, files, URLs, agents…": "Поиск открытых вкладок, истории, файлов, URL, агентов…",
   "Move Up": "Переместить вверх",
   "Move Down": "Переместить вниз",
-  "Jump to latest": "К последним сообщениям"
+  "Jump to latest": "К последним сообщениям",
+  "Image attachment": "Вложенное изображение",
+  "Filter your messages": "Фильтр сообщений",
+  "No messages match": "Нет подходящих сообщений"
 }
