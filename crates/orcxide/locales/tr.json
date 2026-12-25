@@ -3152,5 +3152,6 @@
   "Ghostty config detected.": "Ghostty yapılandırması bulundu.",
   "Imported from Ghostty.": "Ghostty'den aktarıldı.",
   "More task sources": "Diğer görev kaynakları",
-  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea ve Jira, Ayarlar > Entegrasyonlar bölümündedir."
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea ve Jira, Ayarlar > Entegrasyonlar bölümündedir.",
+  "Copying to the host…": "Ana makineye kopyalanıyor…"
 }

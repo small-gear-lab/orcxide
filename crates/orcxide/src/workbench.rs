@@ -1277,6 +1277,7 @@ impl Workbench {
             // Its file is of no use any more.
             if let Some(file) = &pane.status_file {
                 let _ = std::fs::remove_file(file);
+                chat::forget(file);
             }
         }
         let workspace = &mut self.workspaces[at];
@@ -1379,6 +1380,7 @@ impl Workbench {
                 }
             }
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
+            PaneEvent::Conversation(path) => self.told_conversation(id, &path, window, cx),
             PaneEvent::OpenLink { url, shift } => {
                 self.open_terminal_link(url, shift, window, cx);
             }

@@ -38,6 +38,7 @@ fn in_repository(remote: &Remote) -> OnHost {
         host: remote.host.clone(),
         directory: Some(remote.repository.clone()),
         session: None,
+        agent: None,
     }
 }
 
@@ -119,10 +120,8 @@ impl Workbench {
 
     /// Show the agent that was just started as a chat, when that is where new agents open.
     fn open_as_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let kind = self.tab().and_then(|tab| {
-            let agent = tab.agent.as_deref()?;
-            (tab.host.is_none()).then(|| agent.split(':').next().unwrap_or_default())
-        });
+        let agent = self.tab().and_then(Self::chat_agent);
+        let kind = agent.as_deref().and_then(|agent| agent.split(':').next());
         if self.agents.default_surface != Surface::Chat
             || !kind.is_some_and(|kind| CHAT_AGENTS.contains(&kind))
         {
@@ -225,6 +224,7 @@ impl Workbench {
                 host,
                 directory: None,
                 session: None,
+                agent: None,
             };
             Some(on_host(place, name, ssh.as_ref()?, arguments))
         });
@@ -252,12 +252,11 @@ impl Workbench {
                     remote.repository.display()
                 );
                 let arguments = remote.agent(&reach, program, &hooks(program));
-                Some(on_host(
-                    in_repository(remote),
-                    name,
-                    ssh.as_ref()?,
-                    arguments,
-                ))
+                let place = OnHost {
+                    agent: Some(program.to_owned()),
+                    ..in_repository(remote)
+                };
+                Some(on_host(place, name, ssh.as_ref()?, arguments))
             })
         });
         let chores = updates.chain(installs).chain(terminals);

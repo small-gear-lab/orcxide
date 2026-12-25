@@ -3152,5 +3152,6 @@
   "Ghostty config detected.": "偵測到 Ghostty 設定。",
   "Imported from Ghostty.": "已從 Ghostty 匯入。",
   "More task sources": "更多任務來源",
-  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位於「設定 > 整合」。"
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位於「設定 > 整合」。",
+  "Copying to the host…": "正在複製到主機…"
 }

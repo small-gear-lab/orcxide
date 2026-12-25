@@ -603,6 +603,7 @@ fn a_terminal_of_a_host_stays_in_its_relay_until_it_is_ended(cx: &mut TestAppCon
         let joined = place.session.clone().expect("a key");
         assert!(command.contains(&joined), "{command}");
         let elsewhere = crate::saved::OnHost {
+            agent: None,
             host: "gone".to_owned(),
             ..place
         };
@@ -1153,4 +1154,77 @@ fn a_file_dropped_on_a_terminal_of_a_host_is_copied_there_and_typed(cx: &mut Tes
     assert!(shown.contains("/.orcxide/drops/"), "{shown}");
     // git does not see the copies.
     assert_eq!(said_of_git(&repository, &["status", "--porcelain"]), "");
+}
+
+/// An `ssh` to a host where the login shell of the user finds the stand-in agents.
+const WITH_AGENTS: &str = r#"#!/bin/sh
+while [ "$1" != "--" ]; do shift; done
+shift 2
+export SHELL="${0%/*}/login"
+[ $# -eq 0 ] && exec sh
+exec sh -c "$1"
+"#;
+
+/// A Claude Code that keeps its conversation in a file and says where that is, as its hooks do.
+const CLAUDE_AFAR: &str = r#"#!/bin/sh
+f=$PWD/talk.jsonl
+printf '%s\n' '{"type":"user","message":{"role":"user","content":"asked from afar"}}' > "$f"
+printf '\033]0;orcxide-transcript:%s\007' "$f"
+printf '\033]0;orcxide-status:done\007'
+read -r line
+printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"answered from afar"}]}}' >> "$f"
+printf '\033]0;orcxide-status:working\007'
+printf '\033]0;orcxide-status:done\007'
+exec sleep 30
+"#;
+
+#[gpui_kit::test]
+fn an_agent_on_a_host_is_shown_as_chat_and_given_files_there(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-chat");
+    let bin = fixture.root.join("bin");
+    crate::stand_in::write(bin.join("ssh"), WITH_AGENTS);
+    crate::stand_in::write(bin.join("claude"), CLAUDE_AFAR);
+    let path = bin.display();
+    crate::stand_in::write(
+        bin.join("login"),
+        &format!("#!/bin/sh\nPATH=\"{path}:$PATH\" exec /bin/sh -c \"$2\"\n"),
+    );
+    let given = fixture.root.join("given.txt");
+    fs::write(&given, "content\n").expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    let status = fixture.root.join("status");
+    fs::create_dir_all(&status).expect("directory");
+    open(&view, cx, |this, window, cx| {
+        this.status_directory = Some(status.clone());
+        this.agents.default_surface = crate::config::Surface::Chat;
+        let launches = this.chores().into_iter();
+        let mut claude = launches.filter(|l| l.name.starts_with("SSH: claude on box"));
+        this.start_agent(claude.next().expect("claude there"), window, cx);
+    });
+    let said = |this: &Workbench, text: &str| {
+        let chat = this.chat.as_ref();
+        chat.is_some_and(|chat| format!("{:?}", chat.messages).contains(text))
+    };
+    wait_until(&view, cx, |this| said(this, "asked from afar"));
+    // What is attached is copied to the host, and named by where it is there.
+    open(&view, cx, |this, _, cx| {
+        this.attach(std::slice::from_ref(&given), cx);
+    });
+    wait_until(&view, cx, |this| {
+        let attached = this.chat.as_ref().map(|chat| &chat.composer.attached);
+        attached.is_some_and(|attached| !attached.is_empty())
+    });
+    let there = view.read_with(cx, |this, _| {
+        this.chat.as_ref().expect("chat").composer.attached[0].clone()
+    });
+    assert!(
+        there.starts_with(fixture.repository.join(".orcxide/drops")),
+        "{there:?}"
+    );
+    assert_eq!(fs::read_to_string(&there).expect("copied"), "content\n");
+    // Saying something brings the answer from there.
+    open(&view, cx, |this, window, cx| this.say(false, window, cx));
+    // The keys of a message follow one another after a while.
+    cx.executor().advance_clock(Duration::from_secs(5));
+    wait_until(&view, cx, |this| said(this, "answered from afar"));
 }

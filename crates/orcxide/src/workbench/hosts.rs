@@ -82,9 +82,12 @@ pub(super) fn on_host(host: OnHost, name: String, ssh: &Path, arguments: Vec<Str
     }
 }
 
-/// The command a hook on a host runs: it says the state to this terminal, as a title that is not shown.
+/// The command a hook on a host runs: it says to this terminal, as titles that are not shown, where the conversation
+/// is, which its standard input names, and the state.
 fn told(state: &str) -> String {
-    format!(r#"printf '\033]0;orcxide-status:{state}\007' > "$SSH_TTY""#)
+    format!(
+        r#"p=$(sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tail -n 1); [ -z "$p" ] || printf '\033]0;orcxide-transcript:%s\007' "$p" > "$SSH_TTY"; printf '\033]0;orcxide-status:{state}\007' > "$SSH_TTY""#
+    )
 }
 
 /// What makes the agent `program` on a host say what it does.
@@ -283,6 +286,7 @@ impl Workbench {
             host: remote.host.clone(),
             directory: Some(there.repository.clone()),
             session: None,
+            agent: None,
         };
         let launch = on_host(place, name, &ssh, there.shell(&reach));
         self.start_agent(launch, window, cx);
@@ -436,5 +440,31 @@ mod tests {
         );
         assert!(hooks("codex").iter().any(|a| a.contains("SSH_TTY")));
         assert_eq!(hooks("aider"), [] as [String; 0]);
+    }
+
+    #[test]
+    fn a_hook_on_a_host_says_where_the_conversation_is_and_the_state() {
+        let terminal = std::env::temp_dir().join(format!("orcxide-told-{}", std::process::id()));
+        let say = |given: &str| {
+            // Each title is written to the file anew here; a terminal takes one after the other.
+            let command = super::told("done").replace("> \"$SSH_TTY\"", ">> \"$SSH_TTY\"");
+            let mut child = std::process::Command::new("sh")
+                .args(["-c", &command])
+                .env("SSH_TTY", &terminal)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .expect("sh");
+            std::io::Write::write_all(&mut child.stdin.take().expect("stdin"), given.as_bytes())
+                .expect("given");
+            assert!(child.wait().expect("waited").success());
+            let said = std::fs::read_to_string(&terminal).expect("said");
+            std::fs::remove_file(&terminal).expect("removed");
+            said
+        };
+        assert_eq!(
+            say(r#"{"session_id":"a","transcript_path":"/h/u/s.jsonl","cwd":"/w"}"#),
+            "\x1b]0;orcxide-transcript:/h/u/s.jsonl\x07\x1b]0;orcxide-status:done\x07"
+        );
+        assert_eq!(say("{}"), "\x1b]0;orcxide-status:done\x07");
     }
 }

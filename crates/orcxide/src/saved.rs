@@ -15,6 +15,9 @@ pub struct OnHost {
     /// The key of its session in the relay of the host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
+    /// The agent that was started in it: `claude` or `codex`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// A conversation whose process was stopped, to be continued.

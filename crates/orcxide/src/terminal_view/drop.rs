@@ -41,7 +41,7 @@ pub struct HostFiles {
 
 impl HostFiles {
     /// Copy the file to the host and say where it is there.
-    fn send(&self, path: &Path) -> Result<PathBuf, String> {
+    pub(crate) fn send(&self, path: &Path) -> Result<PathBuf, String> {
         let name = path.file_name().and_then(|name| name.to_str());
         let name = name.ok_or_else(|| tr("The path is not UTF-8").to_owned())?;
         let directory = match &self.directory {

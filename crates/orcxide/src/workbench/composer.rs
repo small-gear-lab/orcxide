@@ -96,6 +96,8 @@ pub(super) struct Composer {
     /// The files were asked for, for the word that is typed now.
     listing: bool,
     pub(super) attached: Vec<PathBuf>,
+    /// How many sets of files are being copied to the host of the agent.
+    pub(super) copying: usize,
     _events: Subscription,
 }
 
@@ -130,6 +132,7 @@ impl Composer {
             files: Vec::new(),
             listing: false,
             attached: Vec::new(),
+            copying: 0,
             _events: events,
         }
     }
@@ -216,7 +219,9 @@ impl Workbench {
 
     /// The skills `agent` reads, with what each is for.
     fn skill_names(&self, agent: &str) -> Vec<(String, SharedString)> {
-        let Some(roots) = &self.skill_roots else {
+        // The skills of this machine are not those of an agent on a host.
+        let on_host = self.chat.as_ref().is_some_and(|c| c.host.is_some());
+        let Some(roots) = self.skill_roots.as_ref().filter(|_| !on_host) else {
             return Vec::new();
         };
         let directory = self
@@ -322,6 +327,11 @@ impl Workbench {
 
     /// Attach these files to the next message.
     pub(super) fn attach(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        let host = self.chat.as_ref().and_then(|chat| chat.host.as_ref());
+        if let Some(files) = host.map(|host| host.files.clone()) {
+            self.attach_on_host(files, paths.to_vec(), cx);
+            return;
+        }
         for path in paths {
             if pasted_path(path).is_none() {
                 self.sidebar.report(trf(
@@ -435,7 +445,8 @@ impl Workbench {
 
     /// Send what is in the field, with what is attached, to the agent.
     pub(super) fn say(&mut self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(chat) = &self.chat else {
+        // What is still being copied would be left behind.
+        let Some(chat) = self.chat.as_ref().filter(|c| c.composer.copying == 0) else {
             return;
         };
         let value = chat.composer.input.read(cx).value();
@@ -678,7 +689,12 @@ impl Workbench {
                     .flex()
                     .flex_wrap()
                     .gap_1()
-                    .children(Self::attached_view(composer, cx)),
+                    .children(Self::attached_view(composer, cx))
+                    .children((composer.copying > 0).then(|| {
+                        div()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(tr("Copying to the host…"))
+                    })),
             )
             .child(
                 div()

@@ -150,7 +150,9 @@ impl Workbench {
 
     /// Whether the agent of the chat shows its permission prompt. Of Codex, only what its hook told is known.
     pub(super) fn asks_permission(chat: &Chat) -> bool {
-        Status::read(&chat.status_file) == Some(Status::Waiting)
+        // What a host asks for is not told here, and a question would take the keys of the prompt for its own.
+        chat.host.is_none()
+            && Status::read(&chat.status_file) == Some(Status::Waiting)
             && (chat.kind() == "claude" || (chat.kind() == "codex" && chat.approval.is_some()))
     }
 

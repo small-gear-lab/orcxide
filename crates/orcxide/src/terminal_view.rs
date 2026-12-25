@@ -86,6 +86,8 @@ pub enum PaneEvent {
     Bell,
     /// The program told its state through the terminal.
     Told(String),
+    /// The program told where its conversation is, through the terminal.
+    Conversation(String),
     TitleChanged,
     Focused,
     /// The mouse came over the pane.
@@ -249,6 +251,8 @@ impl TerminalView {
             Event::Title(title) => {
                 if let Some(state) = title.strip_prefix("orcxide-status:") {
                     cx.emit(PaneEvent::Told(state.to_owned()));
+                } else if let Some(path) = title.strip_prefix("orcxide-transcript:") {
+                    cx.emit(PaneEvent::Conversation(path.to_owned()));
                 } else {
                     self.title = title;
                     cx.emit(PaneEvent::TitleChanged);

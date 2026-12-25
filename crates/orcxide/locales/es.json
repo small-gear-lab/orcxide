@@ -3152,5 +3152,6 @@
   "Ghostty config detected.": "Se detectó la configuración de Ghostty.",
   "Imported from Ghostty.": "Importado de Ghostty.",
   "More task sources": "Más orígenes de tareas",
-  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea y Jira están en Ajustes > Integraciones."
+  "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea y Jira están en Ajustes > Integraciones.",
+  "Copying to the host…": "Copiando al host…"
 }

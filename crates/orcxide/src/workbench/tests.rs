@@ -8741,6 +8741,7 @@ fn a_port_of_an_ssh_host_is_forwarded_and_the_forward_removed_once_agreed(cx: &m
         view.update(cx, |this, cx| {
             this.agent_path = Some(format!("{}:/usr/bin:/bin", bin.display()).into());
             this.tab_mut().expect("a tab").host = Some(crate::saved::OnHost {
+                agent: None,
                 host: "box".to_owned(),
                 directory: None,
                 session: None,

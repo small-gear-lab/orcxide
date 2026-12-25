@@ -2341,7 +2341,21 @@ than that of the repository (that of a to-do) can be read too.
   `~/.orcxide-remote/drops/` for a shell in no workspace), as Orca does with `.orca/drops`, and the path on the host
   is typed. git does not see that directory. Each copy gets a directory of its own, so nothing is overwritten; the
   copies stay until they are removed there. Folders, and files over 256 MiB, are refused.
-- An agent of a host shown as a chat, and the history and usage of its sessions, are not built yet.
+- The history and usage of the sessions of hosts are not built yet.
+
+## The chat of an agent on an SSH host (#556)
+
+- A hook of the agent says, beside its state, where its conversation is: the `transcript_path` of what the hook is given,
+  as a title of the terminal. It is taken only for a tab that was started as an agent of a host, and only when it is an
+  absolute path of a `.jsonl` file.
+- What is new in that file is fetched over `ssh`, without asking anything, each time the agent says something about
+  itself, into a file beside its status that only the user can read. Of a conversation over 8 MiB only the end is
+  fetched when it is opened. The copy goes when the pane is closed. Orca has an agent of its own on the host; orcxide
+  needs `sh`, `wc`, `tail`, `head` and `sed` there.
+- What is attached to a message is copied to the host first, as what is dropped on a terminal is, and Send waits for it.
+- Not built for a host: the cards of a question or of a permission request (the chat says that the agent waits, and
+  shows the terminal on request), the pictures of the conversation, the skills that are offered and the files that `@`
+  completes.
 
 ## Permission requests in the chat (ported from Orca)
 

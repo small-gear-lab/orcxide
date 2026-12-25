@@ -9,6 +9,7 @@ mod approval;
 mod asides;
 mod branching;
 mod find;
+mod host;
 pub(super) mod meters;
 mod options;
 pub(super) mod queue;
@@ -35,6 +36,9 @@ use orcxide_core::{
     Message, Question, Roots, chat_modified, chat_window, codex_questions_in, session_file_of,
 };
 
+pub(super) use host::forget;
+use host::{OnHostChat, fetch};
+
 use super::composer::Composer;
 use super::question::Asked;
 use super::{Id, Overlay, Tab, Workbench};
@@ -46,6 +50,8 @@ pub(super) struct Chat {
     /// `claude` or `codex`, and the account.
     agent: String,
     pub(super) status_file: PathBuf,
+    /// Set when the agent runs on a host.
+    pub(super) host: Option<OnHostChat>,
     pub(super) messages: Vec<Message>,
     /// The session file and when it was read last.
     read: Option<(PathBuf, SystemTime)>,
@@ -105,17 +111,19 @@ impl Workbench {
         // The agent runs in the first pane of its tab; the others were split off it.
         let Some((pane, agent, status_file)) = self.tab().and_then(|tab| {
             let pane = *tab.layout.panes().first()?;
-            Some((pane, tab.agent.clone()?, tab.status_file.clone()?))
+            Some((pane, Self::chat_agent(tab)?, tab.status_file.clone()?))
         }) else {
             self.sidebar
                 .report(tr("there is no agent in this tab").to_owned());
             cx.notify();
             return;
         };
-        let directory = self
-            .panes
-            .get(&pane)
-            .and_then(|pane| pane.view.read(cx).working_directory());
+        let view = self.panes.get(&pane).map(|pane| pane.view.read(cx));
+        let host = view.and_then(|view| view.host.clone());
+        // The directory of the terminal of a host is not where its agent works.
+        let directory = view
+            .filter(|_| host.is_none())
+            .and_then(crate::terminal_view::TerminalView::working_directory);
         let composer = Composer::new(directory, window, cx);
         self.close_chat(cx);
         if let Some(draft) = self.sidebar.unsent.remove(&pane) {
@@ -127,6 +135,7 @@ impl Workbench {
             pane,
             agent,
             status_file,
+            host: host.map(OnHostChat::new),
             messages: Vec::new(),
             read: None,
             composer,
@@ -187,8 +196,15 @@ impl Workbench {
 
     /// Whether the agent of the tab keeps a conversation that can be shown as a chat.
     pub(super) fn can_chat(tab: &Tab) -> bool {
-        let agent = tab.agent.as_deref().and_then(|a| a.split(':').next());
-        matches!(agent, Some("claude" | "codex")) && tab.status_file.is_some()
+        let agent = Self::chat_agent(tab);
+        let kind = agent.as_deref().and_then(|a| a.split(':').next());
+        matches!(kind, Some("claude" | "codex")) && tab.status_file.is_some()
+    }
+
+    /// The agent of the tab, also one that was started on a host.
+    pub(super) fn chat_agent(tab: &Tab) -> Option<String> {
+        let on_host = || tab.host.as_ref()?.agent.clone();
+        tab.agent.clone().or_else(on_host)
     }
 
     /// Where the sessions of the agent of the chat are.
@@ -205,17 +221,22 @@ impl Workbench {
         let Some(chat) = self.chat.as_ref().filter(|_| self.chat_shown()) else {
             return;
         };
-        let Some(roots) = self.chat_roots(&chat.agent) else {
+        let remote = chat.host.as_ref().map(OnHostChat::mirror);
+        let roots = self.chat_roots(&chat.agent);
+        if roots.is_none() && remote.is_none() {
             return;
-        };
+        }
         let agent = chat.agent.split(':').next().unwrap_or_default().to_owned();
         let (status_file, last, pane) = (chat.status_file.clone(), chat.read.clone(), chat.pane);
         let limit = chat.limit;
         let reading = cx.background_spawn(async move {
-            let id = std::fs::read_to_string(session_file(&status_file)).ok()?;
-            let file = match &last {
-                Some((file, _)) => file.clone(),
-                None => session_file_of(&roots, &agent, id.trim())?,
+            let file = if let Some((reach, ssh, mirror)) = &remote {
+                fetch(reach, ssh, mirror, &status_file)?
+            } else if let Some((file, _)) = &last {
+                file.clone()
+            } else {
+                let id = std::fs::read_to_string(session_file(&status_file)).ok()?;
+                session_file_of(roots.as_ref()?, &agent, id.trim())?
             };
             let modified = chat_modified(&file)?;
             if last.is_some_and(|(_, read)| read == modified) {
@@ -223,7 +244,12 @@ impl Workbench {
             }
             let asks = (agent == "codex").then(|| codex_questions_in(&file));
             let shown = chat_window(&agent, &file, limit);
-            let pictures = rows::drawn(&shown.messages);
+            // The pictures that a host names are not files of this machine.
+            let pictures = if remote.is_some() {
+                Vec::new()
+            } else {
+                rows::drawn(&shown.messages)
+            };
             Some(((shown, pictures), (file, modified), asks))
         });
         cx.spawn_in(window, async move |this, cx| {
