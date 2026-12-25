@@ -401,6 +401,7 @@ impl Workbench {
                 || div().flex_1().min_w_0().truncate().child(title),
                 |rename| Self::name_field(rename, cx).flex_1(),
             ))
+            .children(self.picture_chips(pane, cx))
             .children(
                 self.workspace()
                     .tabs

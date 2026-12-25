@@ -3175,5 +3175,7 @@
   "{}-click opens your system browser once. Change this in Settings.": "{}-クリックで一度だけシステムブラウザで開きます。設定で変更できます。",
   "Keep Orcxide": "Orcxide のままにする",
   "Open in Orcxide": "Orcxide で開く",
-  "Use system browser": "システムブラウザを使用"
+  "Use system browser": "システムブラウザを使用",
+  "Pasted image": "貼り付けた画像",
+  "Open preview": "プレビューを開く"
 }

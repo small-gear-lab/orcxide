@@ -8,6 +8,7 @@ mod link_actions;
 mod links;
 pub mod look;
 mod menu;
+mod recent;
 pub use menu::{Asked, Conversation, Extra, Facts, Known};
 mod pictures;
 mod pointer;
@@ -15,6 +16,7 @@ mod scrollbar;
 mod zoom;
 
 use crate::i18n::{tr, trf};
+pub use recent::Recent;
 use std::io;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -184,6 +186,8 @@ pub struct TerminalView {
     pub host: Option<HostFiles>,
     /// The keys that were sent and are still down.
     held: Vec<String>,
+    /// The pictures that were last given to the program, the latest first.
+    recent: Vec<recent::Recent>,
     /// What has happened to the program, for when it ends.
     life: ended::Life,
     link: Option<links::Found>,
@@ -343,6 +347,7 @@ impl TerminalView {
             host: None,
             held: Vec::new(),
             life: ended::Life::default(),
+            recent: Vec::new(),
             link: None,
             opening: false,
             pressed_link: None,

@@ -173,6 +173,9 @@ impl TerminalView {
             return;
         }
         self.type_paths(paths);
+        for path in paths {
+            self.remember_picture(path, false);
+        }
         self.focus(window, cx);
         cx.notify();
     }
@@ -237,7 +240,11 @@ impl TerminalView {
         self.life.typed.set(true);
         match pictures::save(&std::env::temp_dir(), picture, true) {
             Ok(path) if self.host.is_some() => self.send_files(vec![path], true, cx),
-            Ok(path) => session.paste(&path.to_string_lossy()),
+            Ok(path) => {
+                session.paste(&path.to_string_lossy());
+                self.remember_picture(&path, true);
+                cx.notify();
+            }
             Err(error) => {
                 self.error = Some(trf("Not saved: {}", &[&error.to_string()]).into());
             }

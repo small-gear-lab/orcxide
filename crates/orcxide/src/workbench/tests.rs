@@ -9907,3 +9907,22 @@ fn a_directory_of_a_terminal_link_is_unfolded_in_the_file_list(cx: &mut TestAppC
     assert!(rows.iter().any(|row| row.ends_with("file")), "{rows:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_dropped_picture_stays_on_the_title_of_its_pane(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("recent-picture-0").is_none());
+    let picture = std::env::temp_dir().join("orcxide-kept.png");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let pane = workbench.active_view().expect("a pane").clone();
+            pane.update(cx, |pane, cx| {
+                pane.drop_files(std::slice::from_ref(&picture), window, cx);
+            });
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("recent-picture-0").is_some());
+}

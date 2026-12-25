@@ -2837,3 +2837,10 @@ another one is opened in the file manager. Shift+Ctrl+click on a file opens it w
 The first Ctrl+click (without Shift) on a web link asks which browser the links of terminals open in, unless it was
 chosen in the settings before. Orca has the same question and wording, but its terminal panes pass a fixed destination
 and seldom reach it; the issue asks for it. Left out: "Open in new tab" and the rows of files on other hosts.
+
+## Pictures on the title of a pane (#630)
+
+As in Orca, the last four pictures that were dropped or pasted into a terminal stand on the title of its pane, with a
+preview under the pointer and, on a click, the file view. Orca's buttons in the preview ("Open preview", "Copy path",
+the file manager) are in the menu of a right click here, and the preview does not say the dimensions. Pictures sent to
+a terminal on an SSH host are not listed, as their files are over there.

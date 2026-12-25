@@ -110,6 +110,7 @@ mod pane_menu;
 mod panel;
 mod past;
 mod perf_notices;
+mod pictures_kept;
 mod pins;
 mod places;
 mod plugin_market;
