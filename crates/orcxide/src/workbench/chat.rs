@@ -27,6 +27,7 @@ use crate::config::ChatWidth;
 use crate::groups::Item;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
+use orcxide_core::custom_commands;
 use orcxide_core::quoted_reply;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -240,6 +241,23 @@ impl Workbench {
             .into_iter()
             .find(|(name, _)| name.as_deref() == account)
             .map(|(_, roots)| roots)
+    }
+
+    /// The custom commands of the project and of the plugins that the chat's Claude Code finds.
+    pub(super) fn command_names(&self, agent: &str) -> Vec<(String, SharedString)> {
+        let Some(chat) = self.chat.as_ref().filter(|c| c.host.is_none()) else {
+            return Vec::new();
+        };
+        if agent != "claude" {
+            return Vec::new();
+        }
+        let Some(claude) = self.chat_roots(&chat.agent).map(|roots| roots.claude) else {
+            return Vec::new();
+        };
+        custom_commands(&claude, chat.composer.directory())
+            .into_iter()
+            .map(|command| (command.name, command.description.into()))
+            .collect()
     }
 
     /// Read the session again when it changed.

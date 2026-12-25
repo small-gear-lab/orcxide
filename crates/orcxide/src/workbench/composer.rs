@@ -209,6 +209,14 @@ impl Workbench {
                 );
             }
             names.extend(self.skill_names(&agent));
+            if sigil == '/' && start == 0 {
+                let custom = self.command_names(&agent);
+                let new: Vec<_> = custom
+                    .into_iter()
+                    .filter(|(name, _)| !names.iter().any(|(had, _)| had == name))
+                    .collect();
+                names.extend(new);
+            }
         }
         let labels: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();
         let offered = rank(&query, &labels)

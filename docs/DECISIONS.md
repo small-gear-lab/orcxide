@@ -3158,3 +3158,10 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   a press on it goes back to the message when it is loaded.
 - Text selected in the conversation gets "Add to Chat", which quotes it into the message box.
 
+## Custom slash commands in the chat (ported from Orca)
+
+- `/` at the start of a message to Claude Code also offers the commands of the project and of the user
+  (`.claude/commands`, a folder giving `folder:name`) and the commands and skills of the plugins that are on
+  (`plugin:name`), within Orca's bounds. They are read from the files when offered.
+- Not for an agent on an SSH host, whose files are not here, and not for Codex.
+

@@ -29,6 +29,7 @@ mod composer;
 mod config;
 mod conflict;
 pub mod conflict_markers;
+mod custom_commands;
 mod details;
 mod diff;
 mod discard;
@@ -149,6 +150,7 @@ pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve,
 };
+pub use custom_commands::{CustomCommand, custom_commands};
 pub use details::{Details, Link, LinkSource, Naming, Status};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,

@@ -822,3 +822,15 @@ fn a_reply_quotes_what_it_answers(cx: &mut TestAppContext) {
     cx.update(|_, _| {});
     assert!(cx.debug_bounds("reply-strip").is_none());
 }
+
+#[gpui_kit::test]
+fn the_commands_of_the_project_are_offered(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-commands", TOOLS, "exec cat", cx);
+    let claude = place.root.join("claude");
+    std::fs::create_dir_all(claude.join("commands/git")).expect("directory");
+    std::fs::write(claude.join("commands/git/ship.md"), "Ship it\n").expect("command");
+    cx.simulate_input("/git:sh");
+    drawn(cx);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(super::chat_typed(&view, cx).trim_end(), "/git:ship");
+}
