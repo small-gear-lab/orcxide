@@ -2091,7 +2091,7 @@ impl Workbench {
                     }
                     this.settings.shortcuts.stop();
                     if section == Section::Integrations {
-                        this.check_integrations(cx);
+                        this.check_integrations(window, cx);
                     }
                     if section == Section::Usage {
                         this.refresh_stats(cx);

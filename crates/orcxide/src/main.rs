@@ -503,7 +503,7 @@ fn apply(
     workbench.set_voice(config.voice);
     workbench.set_artifact_service(config.artifacts.url);
     workbench.set_task_sources(config.tasks);
-    workbench.set_integrations_file(integrations::file_of_user());
+    workbench.set_integrations_file(integrations::file_of_user(), window, cx);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());

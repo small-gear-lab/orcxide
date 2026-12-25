@@ -2223,10 +2223,17 @@ than that of the repository (that of a to-do) can be read too.
 
 ## Settings: Integrations and Tasks (#552)
 
-- A token of Linear or Jira that is typed into the window is kept in `integrations.json` in the data directory, mode
-  0600. This replaces "stores nothing" of D16 for these two; the other tokens still come from the environment. It is
-  not the keyring, so that it can be read by `orcxide linear` and `orcxide jira` on a machine without one; moving it
-  there is possible once the secrets of projects (#516) use it.
+- A token of Linear or Jira that is typed into the window is kept in the keyring with `secret-tool`, as the secrets of
+  projects are (#516). This replaces "stores nothing" of D16 for these two; the other tokens still come from the
+  environment. `integrations.json` in the data directory, mode 0600, holds the rest (the Jira site and email, and
+  which tokens are in the keyring). Without a keyring a typed token is not kept and the reason is shown.
+- The keyring entry names that file, and for Jira the site, so that two data directories have their own and a token is
+  not given to another site.
+- A token that an earlier version left in the file is moved when the window starts, and leaves the file only once the
+  keyring has given it back. Until then it is used from the file and the card says why it is still there.
+- `orcxide linear` and `orcxide jira` ask the keyring for the one token they need, unless the environment has one. On
+  a machine without a keyring (or over `ssh` with a locked one) the environment is the way.
+- Disconnecting needs the keyring to let go of the token; when it cannot, nothing is removed and the reason is shown.
 - A token of the environment comes first. A kept token goes only to the address it was kept with: none of the
   `ORCXIDE_JIRA_*` variables of the environment is used with it.
 - A token is checked with the service before it is kept, and is given to `curl` on its standard input.

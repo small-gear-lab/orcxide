@@ -10,8 +10,14 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
+use std::sync::OnceLock;
 
+use orcxide_core::SecretTools;
 use serde_json::{Value, json};
+
+use crate::github::trackers::Tracker;
+use crate::i18n::trf;
+use crate::integrations::Stored;
 
 mod browser;
 mod jira;
@@ -228,10 +234,49 @@ fn safe(text: &str) -> String {
 /// The environment, and for the trackers what the window keeps.
 fn environment(name: &str) -> Option<String> {
     let said = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
-    // A test never reads what whoever runs it keeps.
-    let kept = crate::integrations::file_of_user().filter(|_| !cfg!(test));
-    let stored = kept.map(|file| crate::integrations::load(&file));
-    crate::integrations::layered(said, stored.unwrap_or_default())(name)
+    let stored = tracker_of(name, &said).map_or_else(Stored::default, kept);
+    crate::integrations::layered(said, stored)(name)
+}
+
+/// The tracker whose kept sign-in can answer for `name`: the keyring is asked for nothing else.
+fn tracker_of(name: &str, said: &impl Fn(&str) -> Option<String>) -> Option<Tracker> {
+    if name == "ORCXIDE_LINEAR_API_KEY" {
+        said(name).is_none().then_some(Tracker::Linear)
+    } else if name.starts_with("ORCXIDE_JIRA_") {
+        said("ORCXIDE_JIRA_API_TOKEN")
+            .is_none()
+            .then_some(Tracker::Jira)
+    } else {
+        None
+    }
+}
+
+/// What the window keeps for a tracker, asked once.
+fn kept(tracker: Tracker) -> Stored {
+    static LINEAR: OnceLock<Stored> = OnceLock::new();
+    static JIRA: OnceLock<Stored> = OnceLock::new();
+    let once = match tracker {
+        Tracker::Linear => &LINEAR,
+        Tracker::Jira => &JIRA,
+    };
+    once.get_or_init(|| {
+        // A test never reads what whoever runs it keeps.
+        let Some(file) = crate::integrations::file_of_user().filter(|_| !cfg!(test)) else {
+            return Stored::default();
+        };
+        let opened = crate::integrations::open(&file, &SecretTools::default(), &[tracker]);
+        for (_, problem) in opened.unread {
+            eprintln!(
+                "{}",
+                trf(
+                    "Its token could not be read from the keyring: {}",
+                    &[&problem]
+                )
+            );
+        }
+        opened.tokens
+    })
+    .clone()
 }
 
 fn specs() -> impl Iterator<Item = &'static Spec> {

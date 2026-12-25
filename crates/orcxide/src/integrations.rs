@@ -1,17 +1,19 @@
-//! The services of Settings: whether each is connected, the sign-ins of Linear and Jira that the window keeps, and
-//! what is left of the API budgets of GitHub and GitLab.
+//! The services of Settings: whether each is connected, the sign-ins of Linear and Jira that the window keeps (their
+//! tokens in the keyring), and what is left of the API budgets of GitHub and GitLab.
 //!
 //! The states, the words and the budgets follow Orca (<https://github.com/stablyai/orca>, commit 482c3f7633df):
 //! src/renderer/src/components/integrations/, src/main/github/api/rate-limit.ts and
 //! src/main/gitlab/requests/gitlab-auth-and-rate-limit.ts.
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write as _};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use orcxide_core::Places;
+use orcxide_core::{Places, SecretTools};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -23,16 +25,127 @@ use crate::i18n::tr;
 pub struct Jira {
     pub url: String,
     pub email: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token: String,
 }
 
-/// What was typed into the window to connect the trackers. It is not `Debug`, so that it is never written to a log.
+/// The sign-ins of the trackers. In the file, a token that is in the keyring is left out and its tracker is named in
+/// `keyring`; a token that is still in the file is one that could not be moved there. It is not `Debug`, so that it is
+/// never written to a log.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub linear: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub jira: Option<Jira>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    keyring: Vec<String>,
+}
+
+const TRACKERS: [Tracker; 2] = [Tracker::Linear, Tracker::Jira];
+
+const fn key_of(tracker: Tracker) -> &'static str {
+    match tracker {
+        Tracker::Linear => "linear",
+        Tracker::Jira => "jira",
+    }
+}
+
+impl Stored {
+    /// Whether something is kept for the tracker, wherever its token is.
+    pub fn has(&self, tracker: Tracker) -> bool {
+        match tracker {
+            Tracker::Linear => self.linear.is_some() || self.in_keyring(tracker),
+            Tracker::Jira => self.jira.is_some(),
+        }
+    }
+
+    fn in_keyring(&self, tracker: Tracker) -> bool {
+        self.keyring.iter().any(|name| name == key_of(tracker))
+    }
+
+    /// The token of the tracker that the file itself holds.
+    fn plain(&self, tracker: Tracker) -> Option<&str> {
+        match tracker {
+            Tracker::Linear => self.linear.as_deref(),
+            Tracker::Jira => self
+                .jira
+                .as_ref()
+                .map(|jira| jira.token.as_str())
+                .filter(|token| !token.is_empty()),
+        }
+    }
+
+    /// Leave the token out of the file, as one that the keyring has.
+    fn put_away(&mut self, tracker: Tracker) {
+        match tracker {
+            Tracker::Linear => self.linear = None,
+            Tracker::Jira => {
+                if let Some(jira) = &mut self.jira {
+                    jira.token.clear();
+                }
+            }
+        }
+        if !self.in_keyring(tracker) {
+            self.keyring.push(key_of(tracker).to_owned());
+        }
+    }
+
+    fn forget(&mut self, tracker: Tracker) {
+        match tracker {
+            Tracker::Linear => self.linear = None,
+            Tracker::Jira => self.jira = None,
+        }
+        self.keyring.retain(|name| name != key_of(tracker));
+    }
+}
+
+/// One thing at a time changes the file and the keyring, so that what is being moved is not brought back after it was
+/// disconnected.
+static CHANGING: Mutex<()> = Mutex::new(());
+
+fn changing() -> MutexGuard<'static, ()> {
+    CHANGING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Under what the token of a tracker is in the keyring: the file that names it, so that two data directories have
+/// their own, and for Jira the site, so that a token is never given to another one.
+fn attributes<'a>(
+    file: &'a Path,
+    tracker: Tracker,
+    stored: &'a Stored,
+) -> Vec<(&'static str, &'a OsStr)> {
+    let mut found = vec![
+        ("integrations", file.as_os_str()),
+        ("tracker", OsStr::new(key_of(tracker))),
+    ];
+    if tracker == Tracker::Jira
+        && let Some(jira) = &stored.jira
+    {
+        found.push(("site", OsStr::new(&jira.url)));
+    }
+    found
+}
+
+/// Put a token into the keyring, and see that it comes back as it went in.
+fn keep(
+    file: &Path,
+    tools: &SecretTools,
+    tracker: Tracker,
+    stored: &Stored,
+    token: &str,
+) -> Result<(), String> {
+    let label = match tracker {
+        Tracker::Linear => "orcxide Linear API key",
+        Tracker::Jira => "orcxide Jira API token",
+    };
+    let attributes = attributes(file, tracker, stored);
+    tools.store_entry(label, &attributes, token)?;
+    if tools.lookup_entry(&attributes)? == token {
+        Ok(())
+    } else {
+        Err(tr("the keyring did not give back what it was given").to_owned())
+    }
 }
 
 /// The file beside the registry of projects.
@@ -44,6 +157,7 @@ pub fn file_of_user() -> Option<PathBuf> {
     )
 }
 
+/// What the file says.
 pub fn load(file: &Path) -> Stored {
     fs::read(file)
         .ok()
@@ -71,6 +185,138 @@ pub fn save(file: &Path, stored: &Stored) -> io::Result<()> {
         .open(&part)?
         .write_all(&serde_json::to_vec(stored)?)?;
     fs::rename(&part, file)
+}
+
+/// Move the tokens that the file holds into the keyring. One leaves the file only once the keyring has given it back;
+/// the others stay where they are, and why is told.
+pub fn move_to_keyring(file: &Path, tools: &SecretTools) -> Vec<(Tracker, String)> {
+    let _alone = changing();
+    let mut stored = load(file);
+    let mut left = Vec::new();
+    for tracker in TRACKERS {
+        let Some(token) = stored.plain(tracker).map(str::to_owned) else {
+            continue;
+        };
+        if let Err(problem) = keep(file, tools, tracker, &stored, &token) {
+            left.push((tracker, problem));
+            continue;
+        }
+        let mut moved = stored.clone();
+        moved.put_away(tracker);
+        match save(file, &moved) {
+            Ok(()) => stored = moved,
+            Err(error) => left.push((tracker, error.to_string())),
+        }
+    }
+    left
+}
+
+/// The sign-ins with their tokens, as far as they can be had; and why one cannot.
+#[derive(Clone, Default)]
+pub struct Kept {
+    pub tokens: Stored,
+    pub unread: Vec<(Tracker, String)>,
+}
+
+/// What is kept of the `trackers`, with their tokens from the keyring.
+pub fn open(file: &Path, tools: &SecretTools, trackers: &[Tracker]) -> Kept {
+    let _alone = changing();
+    let stored = load(file);
+    let mut kept = Kept {
+        tokens: stored.clone(),
+        unread: Vec::new(),
+    };
+    for tracker in TRACKERS {
+        if !trackers.contains(&tracker) {
+            kept.tokens.forget(tracker);
+            continue;
+        }
+        if stored.plain(tracker).is_some() || !stored.in_keyring(tracker) {
+            continue;
+        }
+        match tools.lookup_entry(&attributes(file, tracker, &stored)) {
+            Ok(token) => match tracker {
+                Tracker::Linear => kept.tokens.linear = Some(token),
+                Tracker::Jira => {
+                    if let Some(jira) = &mut kept.tokens.jira {
+                        jira.token = token;
+                    }
+                }
+            },
+            Err(problem) => {
+                kept.tokens.forget(tracker);
+                kept.unread.push((tracker, problem));
+            }
+        }
+    }
+    kept
+}
+
+/// A sign-in that was typed into the window.
+pub enum SignIn {
+    Linear(String),
+    Jira(Jira),
+}
+
+impl SignIn {
+    pub const fn tracker(&self) -> Tracker {
+        match self {
+            Self::Linear(_) => Tracker::Linear,
+            Self::Jira(_) => Tracker::Jira,
+        }
+    }
+
+    /// It alone, to ask the tracker with before it is kept.
+    pub fn alone(&self) -> Stored {
+        match self {
+            Self::Linear(key) => Stored {
+                linear: Some(key.clone()),
+                ..Stored::default()
+            },
+            Self::Jira(jira) => Stored {
+                jira: Some(jira.clone()),
+                ..Stored::default()
+            },
+        }
+    }
+}
+
+/// Keep a sign-in: its token in the keyring, the rest in the file. Without a keyring nothing is kept, and what was
+/// there stays.
+pub fn connect(file: &Path, tools: &SecretTools, sign_in: &SignIn) -> Result<(), String> {
+    let _alone = changing();
+    let tracker = sign_in.tracker();
+    let before = load(file);
+    let mut stored = before.clone();
+    let token = match sign_in {
+        SignIn::Linear(key) => key.clone(),
+        SignIn::Jira(jira) => {
+            stored.jira = Some(jira.clone());
+            jira.token.clone()
+        }
+    };
+    keep(file, tools, tracker, &stored, &token)?;
+    stored.put_away(tracker);
+    save(file, &stored).map_err(|error| error.to_string())?;
+    // The token of a site that was left is of no use any more.
+    let left = tracker == Tracker::Jira
+        && before.in_keyring(tracker)
+        && before.jira.as_ref().map(|jira| &jira.url) != stored.jira.as_ref().map(|jira| &jira.url);
+    if left {
+        tools.clear_entry(&attributes(file, tracker, &before))?;
+    }
+    Ok(())
+}
+
+/// Remove what is kept for a tracker. When the keyring cannot be asked to let go of its token, all of it stays.
+pub fn disconnect(file: &Path, tools: &SecretTools, tracker: Tracker) -> Result<(), String> {
+    let _alone = changing();
+    let mut stored = load(file);
+    if stored.in_keyring(tracker) {
+        tools.clear_entry(&attributes(file, tracker, &stored))?;
+    }
+    stored.forget(tracker);
+    save(file, &stored).map_err(|error| error.to_string())
 }
 
 /// The variables of the trackers: those of the environment, and what the window keeps for a tracker whose token the
@@ -200,6 +446,149 @@ mod tests {
     use super::*;
     use crate::github::trackers::tests::{answering, env};
 
+    /// A keyring of files beside the script. With a file `refused` it takes nothing, with `wrong` it gives back
+    /// something else.
+    const KEYRING: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+echo "$@" >> "$here/called"
+verb=$1; shift
+case $verb in store) shift ;; esac
+key=$(printf '%s' "$*" | tr -c 'a-zA-Z0-9' _ | tail -c 60)
+[ -e "$here/refused" ] && { echo "no keyring" >&2; exit 1; }
+case $verb in
+    store) cat > "$here/kept-$key" ;;
+    lookup) [ -e "$here/wrong" ] && { printf else; exit 0; }
+        cat "$here/kept-$key" 2>/dev/null || exit 1 ;;
+    clear) rm -f "$here/kept-$key" ;;
+esac
+"#;
+
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(name: &str) -> Self {
+            let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            fs::create_dir_all(&root).expect("directory");
+            crate::stand_in::write(root.join("secret-tool"), KEYRING);
+            Self(root)
+        }
+
+        fn file(&self) -> PathBuf {
+            self.0.join("integrations.json")
+        }
+
+        fn tools(&self) -> SecretTools {
+            SecretTools {
+                secret_tool: self.0.join("secret-tool"),
+                ..SecretTools::default()
+            }
+        }
+
+        fn written(&self) -> String {
+            fs::read_to_string(self.file()).unwrap_or_default()
+        }
+
+        fn entries(&self) -> usize {
+            let names = fs::read_dir(&self.0).expect("directory").flatten();
+            names
+                .filter(|e| e.file_name().to_string_lossy().starts_with("kept-"))
+                .count()
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn plain_tokens_are_moved_and_none_is_lost_without_a_keyring() {
+        let scratch = Scratch::new("move-tokens");
+        let (file, tools) = (scratch.file(), scratch.tools());
+        save(&file, &stored()).expect("save");
+
+        let none = SecretTools {
+            secret_tool: "/nonexistent/secret-tool".into(),
+            ..SecretTools::default()
+        };
+        assert_eq!(move_to_keyring(&file, &none).len(), 2);
+        assert!(load(&file) == stored());
+        for trouble in ["refused", "wrong"] {
+            fs::write(scratch.0.join(trouble), "").expect("trouble");
+            assert_eq!(move_to_keyring(&file, &tools).len(), 2, "{trouble}");
+            assert!(load(&file) == stored(), "{trouble}");
+            fs::remove_file(scratch.0.join(trouble)).expect("over");
+        }
+        // They work from the file meanwhile.
+        assert!(open(&file, &none, &TRACKERS).tokens == stored());
+
+        assert_eq!(move_to_keyring(&file, &tools), []);
+        let written = scratch.written();
+        assert!(!written.contains("lin_kept"), "{written}");
+        assert!(!written.contains(r#""token""#), "{written}");
+        assert!(written.contains("https://kept.example"), "{written}");
+        let mode = fs::metadata(&file).expect("file").permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        let opened = open(&file, &tools, &TRACKERS);
+        assert_eq!(opened.unread, []);
+        assert_eq!(opened.tokens.linear.as_deref(), Some("lin_kept"));
+        assert_eq!(opened.tokens.jira.expect("jira").token, "kept");
+        let called = fs::read_to_string(scratch.0.join("called")).expect("calls");
+        assert!(!called.contains("lin_kept"), "{called}");
+
+        // One tracker alone is asked for.
+        let one = open(&file, &tools, &[Tracker::Linear]).tokens;
+        assert!(one.jira.is_none() && one.linear.is_some());
+        // A keyring that cannot be asked gives nothing, and says why.
+        let unread = open(&file, &none, &TRACKERS);
+        assert!(unread.tokens.linear.is_none() && unread.tokens.jira.is_none());
+        assert_eq!(unread.unread.len(), 2);
+    }
+
+    #[test]
+    fn without_a_keyring_nothing_typed_is_kept_and_nothing_is_forgotten() {
+        let scratch = Scratch::new("connect-tokens");
+        let (file, tools) = (scratch.file(), scratch.tools());
+        connect(&file, &tools, &SignIn::Linear("lin_one".to_owned())).expect("kept");
+        let before = scratch.written();
+        assert!(!before.contains("lin_one"), "{before}");
+
+        fs::write(scratch.0.join("refused"), "").expect("trouble");
+        let typed = SignIn::Linear("lin_two".to_owned());
+        assert!(connect(&file, &tools, &typed).is_err());
+        assert!(disconnect(&file, &tools, Tracker::Linear).is_err());
+        assert_eq!(scratch.written(), before);
+        fs::remove_file(scratch.0.join("refused")).expect("over");
+        let kept = open(&file, &tools, &TRACKERS).tokens;
+        assert_eq!(kept.linear.as_deref(), Some("lin_one"));
+
+        disconnect(&file, &tools, Tracker::Linear).expect("gone");
+        assert!(!file.exists());
+        assert_eq!(scratch.entries(), 0);
+    }
+
+    #[test]
+    fn a_token_of_jira_is_of_its_site_alone() {
+        let scratch = Scratch::new("jira-sites");
+        let (file, tools) = (scratch.file(), scratch.tools());
+        let mut jira = stored().jira.expect("jira");
+        connect(&file, &tools, &SignIn::Jira(jira.clone())).expect("kept");
+        "https://other.example".clone_into(&mut jira.url);
+        // A file that was made to name another site gets no token.
+        let edited = scratch
+            .written()
+            .replace("kept.example\"", "other.example\"");
+        let first = scratch.written();
+        fs::write(&file, edited).expect("edited");
+        assert!(open(&file, &tools, &TRACKERS).tokens.jira.is_none());
+        fs::write(&file, first).expect("back");
+        // Another site takes the place of the first, whose token goes.
+        connect(&file, &tools, &SignIn::Jira(jira)).expect("kept");
+        assert_eq!(scratch.entries(), 1);
+    }
+
     fn stored() -> Stored {
         Stored {
             linear: Some("lin_kept".to_owned()),
@@ -208,6 +597,7 @@ mod tests {
                 email: "a@kept.example".to_owned(),
                 token: "kept".to_owned(),
             }),
+            keyring: Vec::new(),
         }
     }
 

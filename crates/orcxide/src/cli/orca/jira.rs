@@ -1,4 +1,4 @@
-//! `orcxide jira ...`. The token is read from the environment and kept nowhere, as for `orcxide tracker`.
+//! `orcxide jira ...`. The token is read from the environment, or is that of the window (in the keyring).
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/specs/jira.ts`,
 //! `src/cli/jira/jira-format.ts`, `src/cli/jira/jira-write.ts` and `src/shared/jira/jira-preset-jql.ts`.

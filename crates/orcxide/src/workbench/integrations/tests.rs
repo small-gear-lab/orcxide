@@ -4,10 +4,12 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
+use orcxide_core::SecretTools;
 use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::FontConfig;
+use crate::github::trackers::Tracker;
 use crate::github::trackers::tests::answering;
 use crate::integrations;
 use crate::workbench::settings::SettingsFiles;
@@ -40,8 +42,27 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
+/// A keyring that keeps the one value it is given in a file beside it.
+const KEYRING: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+case $1 in
+    store) cat > "$here/kept" ;;
+    lookup) cat "$here/kept" 2>/dev/null || exit 1 ;;
+    clear) rm -f "$here/kept" ;;
+esac
+"#;
+
 fn kept(file: &Path) -> Option<String> {
-    integrations::load(file).linear
+    let tools = keyring(file.parent().expect("directory"));
+    let opened = integrations::open(file, &tools, &[Tracker::Linear]);
+    opened.tokens.linear
+}
+
+fn keyring(root: &Path) -> SecretTools {
+    SecretTools {
+        secret_tool: root.join("secret-tool"),
+        ..SecretTools::default()
+    }
 }
 
 #[gpui_kit::test]
@@ -52,6 +73,9 @@ fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut Tes
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("directory");
     std::fs::write(root.join("gh"), GH).expect("script");
+    crate::stand_in::write(root.join("secret-tool"), KEYRING);
+    // What an earlier version left in the file.
+    std::fs::write(root.join("integrations.json"), r#"{"linear":"lin_old"}"#).expect("file");
     let (url, served) = answering(&[r#"{"data":{"viewer":{"name":"Ann"}}}"#]);
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -78,10 +102,11 @@ fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut Tes
         managed: root.join("managed.toml"),
     };
     let script = root.join("gh").to_string_lossy().into_owned();
-    cx.update(|_, cx| {
-        view.update(cx, |workbench, _| {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
             workbench.set_settings_files(Some(files));
-            workbench.set_integrations_file(Some(file.clone()));
+            workbench.prefs.keyring.0 = keyring(&root);
+            workbench.set_integrations_file(Some(file.clone()), window, cx);
             workbench.gh_program = vec!["sh".to_owned(), script];
             workbench.review.variables = vec![("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone())];
         });
@@ -94,18 +119,32 @@ fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut Tes
     // `glab` is not there.
     assert!(cx.debug_bounds("budget-glab").is_none());
 
+    wait(cx, "moved", |_| {
+        !std::fs::read_to_string(&file)
+            .expect("file")
+            .contains("lin_old")
+    });
+    assert_eq!(kept(&file).as_deref(), Some("lin_old"));
+    click("disconnect-Linear", cx);
+    assert!(root.join("kept").exists(), "removed unasked");
+    click("disconnect", cx);
+    wait(cx, "cleared", |_| !file.exists());
+    assert!(!root.join("kept").exists(), "left in the keyring");
+
     click("connect-Linear", cx);
     cx.simulate_input("lin_key");
     click("tracker-save", cx);
     wait(cx, "kept", |_| kept(&file).is_some());
     assert_eq!(kept(&file).as_deref(), Some("lin_key"));
+    let written = std::fs::read_to_string(&file).expect("file");
+    assert!(!written.contains("lin_key"), "{written}");
     let asked = served.join().expect("served");
     assert!(asked[0].to_lowercase().contains("authorization: lin_key"));
 
     click("disconnect-Linear", cx);
     assert!(kept(&file).is_some(), "removed unasked");
     click("disconnect", cx);
-    assert_eq!(kept(&file), None);
+    wait(cx, "forgotten", |_| !file.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
 

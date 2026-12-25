@@ -363,6 +363,9 @@ mod tests {
         "accept edits on",
         "plan mode on",
         "auto mode on",
+        // The names of the entries of the keyring.
+        "orcxide Linear API key",
+        "orcxide Jira API token",
         // The lines of a patch, which is read again.
         "new file mode ",
         "deleted file mode ",

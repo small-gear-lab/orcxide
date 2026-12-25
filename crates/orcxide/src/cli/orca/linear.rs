@@ -1,4 +1,4 @@
-//! `orcxide linear ...`. The API key is read from the environment and kept nowhere, as for `orcxide tracker`.
+//! `orcxide linear ...`. The API key is read from the environment, or is that of the window (in the keyring).
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/specs/linear.ts` and
 //! `src/cli/linear/linear-format.ts`.

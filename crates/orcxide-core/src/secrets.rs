@@ -11,6 +11,7 @@
 //! orcxide, to a log or to a command line.
 
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::fmt;
 use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
@@ -236,6 +237,61 @@ impl SecretTools {
             .arg(repository)
             .args(["name", name]);
         command
+    }
+
+    /// `secret-tool` with attributes of the caller's own, beside `application orcxide`.
+    fn entry(&self, verb: &str, label: Option<&str>, attributes: &[(&str, &OsStr)]) -> Command {
+        let mut command = Command::new(&self.secret_tool);
+        command.arg(verb);
+        if let Some(label) = label {
+            command.arg(format!("--label={label}"));
+        }
+        command.args(["application", "orcxide"]);
+        for (attribute, value) in attributes {
+            command.arg(attribute).arg(value);
+        }
+        command
+    }
+
+    /// Keep a value that is not of a project under `attributes`.
+    ///
+    /// # Errors
+    ///
+    /// When there is no keyring to keep it in; it is then kept nowhere.
+    pub fn store_entry(
+        &self,
+        label: &str,
+        attributes: &[(&str, &OsStr)],
+        value: &str,
+    ) -> Result<(), String> {
+        let command = self.entry("store", Some(label), attributes);
+        run(command, Some(value), KEYRING_TIME).map(drop)
+    }
+
+    /// The value that is kept under `attributes`.
+    ///
+    /// # Errors
+    ///
+    /// When the keyring cannot be asked or has nothing under them.
+    pub fn lookup_entry(&self, attributes: &[(&str, &OsStr)]) -> Result<String, String> {
+        let command = self.entry("lookup", None, attributes);
+        match run(command, None, KEYRING_TIME) {
+            Ok(value) => Ok(value),
+            Err(said) if said.is_empty() => Err("no value is saved in the keyring".to_owned()),
+            Err(said) => Err(said),
+        }
+    }
+
+    /// Take what is kept under `attributes` out of the keyring. Nothing there is no problem.
+    ///
+    /// # Errors
+    ///
+    /// When the keyring cannot be asked.
+    pub fn clear_entry(&self, attributes: &[(&str, &OsStr)]) -> Result<(), String> {
+        match run(self.entry("clear", None, attributes), None, KEYRING_TIME) {
+            Err(said) if !said.is_empty() => Err(said),
+            _ => Ok(()),
+        }
     }
 
     /// Keep a value in the keyring.

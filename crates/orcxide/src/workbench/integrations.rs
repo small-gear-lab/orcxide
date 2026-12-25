@@ -21,7 +21,7 @@ use super::dialog::button;
 use crate::config::TasksConfig;
 use crate::github::trackers::Tracker;
 use crate::i18n::{tr, trf};
-use crate::integrations::{self, Bucket, Client, Jira};
+use crate::integrations::{self, Bucket, Client, Jira, SignIn};
 
 type Budget = Result<Vec<Bucket>, String>;
 
@@ -57,6 +57,13 @@ pub(super) struct Integrations {
     /// The fields that connect a tracker, while they are filled in.
     pub(super) form: Option<Form>,
     said: Option<SharedString>,
+    /// The sign-ins with their tokens, as last read; the keyring is never asked while the window is drawn.
+    kept: integrations::Kept,
+    /// Why tokens that are still in the file could not be moved to the keyring.
+    unmoved: Vec<(Tracker, String)>,
+    reading: bool,
+    /// Tells the last reading from those before.
+    read: u64,
 }
 
 pub(super) struct Form {
@@ -114,18 +121,60 @@ fn card(name: &'static str, what: &'static str, state: &str, cx: &App) -> Div {
 
 impl Workbench {
     /// Where the sign-ins that the window keeps are.
-    pub fn set_integrations_file(&mut self, file: Option<PathBuf>) {
+    pub fn set_integrations_file(
+        &mut self,
+        file: Option<PathBuf>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         self.settings.integrations.file = file;
+        self.read_tokens(window, cx);
+    }
+
+    /// Move the tokens that are still in the file to the keyring, and read them, off the window.
+    pub(super) fn read_tokens(&mut self, window: &Window, cx: &Context<Self>) {
+        let Some(file) = self.settings.integrations.file.clone() else {
+            return;
+        };
+        let tools = self.prefs.keyring.0.clone();
+        let state = &mut self.settings.integrations;
+        state.reading = true;
+        state.read += 1;
+        let ticket = state.read;
+        let reading = cx.background_spawn(async move {
+            let unmoved = integrations::move_to_keyring(&file, &tools);
+            let trackers = [Tracker::Linear, Tracker::Jira];
+            (unmoved, integrations::open(&file, &tools, &trackers))
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (unmoved, kept) = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let state = &mut this.settings.integrations;
+                if state.read != ticket {
+                    return;
+                }
+                state.reading = false;
+                state.unmoved = unmoved;
+                let changed = state.kept.tokens != kept.tokens;
+                state.kept = kept;
+                // The list was asked for before the tokens were there.
+                if changed && this.overlay == Some(super::Overlay::Tasks) {
+                    this.ask_trackers(window, cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// The variables of the trackers that the window keeps, under those that are said.
     pub(super) fn kept(&self) -> integrations::Stored {
-        let file = self.settings.integrations.file.as_deref();
-        file.map_or_else(integrations::Stored::default, integrations::load)
+        self.settings.integrations.kept.tokens.clone()
     }
 
     /// Ask the clients of GitHub and GitLab how they stand, and what is left of their budgets.
-    pub(super) fn check_integrations(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn check_integrations(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.read_tokens(window, cx);
         let state = &mut self.settings.integrations;
         state.github = None;
         state.gitlab = None;
@@ -229,14 +278,34 @@ impl Workbench {
             Tracker::Linear => "ORCXIDE_LINEAR_API_KEY",
             Tracker::Jira => "ORCXIDE_JIRA_API_TOKEN",
         };
-        let kept = self.kept();
-        let here = match tracker {
-            Tracker::Linear => kept.linear.is_some(),
-            Tracker::Jira => kept.jira.is_some(),
-        };
+        let state = &self.settings.integrations;
+        let file = state.file.as_deref();
+        let here = file.is_some_and(|file| integrations::load(file).has(tracker));
         let connected = env(token).is_some();
+        let why = |found: &[(Tracker, String)], text: &'static str| {
+            found
+                .iter()
+                .find(|(of, _)| *of == tracker)
+                .map(|(_, problem)| trf(text, &[problem]))
+        };
+        let trouble = here
+            .then(|| {
+                why(
+                    &state.kept.unread,
+                    "Its token could not be read from the keyring: {}",
+                )
+                .or_else(|| {
+                    why(
+                        &state.unmoved,
+                        "Its token is still in a file, not in the keyring: {}",
+                    )
+                })
+            })
+            .flatten();
         let state = if connected {
             tr("Connected")
+        } else if here && state.reading {
+            tr("Checking…")
         } else {
             tr("Not connected")
         };
@@ -244,7 +313,7 @@ impl Workbench {
             Tracker::Linear => "Browse issues and start workspaces with linked issue details.",
             Tracker::Jira => "Connect Jira Cloud or a self-hosted Jira with an API token.",
         };
-        let card = card(name, what, state, cx);
+        let card = card(name, what, state, cx).children(trouble);
         if let Some(form) = self
             .settings
             .integrations
@@ -329,9 +398,7 @@ impl Workbench {
             .flex_col()
             .gap_2()
             .children(fields)
-            .child(div().child(tr(
-                "Kept on this computer, in a file that only you can read.",
-            )))
+            .child(div().child(tr("Kept in the keyring of the desktop.")))
             .children(
                 form.problem
                     .clone()
@@ -366,29 +433,27 @@ impl Workbench {
             return;
         }
         let tracker = form.tracker;
-        let mut stored = self.kept();
-        match (tracker, typed.as_slice()) {
-            (Tracker::Linear, [key]) => stored.linear = Some(key.clone()),
+        let sign_in = match (tracker, typed.as_slice()) {
+            (Tracker::Linear, [key]) => SignIn::Linear(key.clone()),
             (Tracker::Jira, [url, email, token])
                 if url.starts_with("https://") || url.starts_with("http://") =>
             {
-                stored.jira = Some(Jira {
+                SignIn::Jira(Jira {
                     url: url.trim_end_matches('/').to_owned(),
                     email: email.clone(),
                     token: token.clone(),
-                });
+                })
             }
             _ => {
-                if let Some(form) = &mut self.settings.integrations.form {
-                    form.problem = Some(tr("The site URL starts with https://").into());
-                }
+                form.problem = Some(tr("The site URL starts with https://").into());
                 cx.notify();
                 return;
             }
-        }
+        };
         let Some(file) = self.settings.integrations.file.clone() else {
             return;
         };
+        let tools = self.prefs.keyring.0.clone();
         if let Some(form) = &mut self.settings.integrations.form {
             form.checking = true;
             form.problem = None;
@@ -401,13 +466,14 @@ impl Workbench {
                 let token = ["ORCXIDE_LINEAR_API_KEY", "ORCXIDE_JIRA_API_TOKEN"];
                 (!token.contains(&name)).then(|| said(name)).flatten()
             };
-            let env = integrations::layered(without, stored.clone());
+            let env = integrations::layered(without, sign_in.alone());
             integrations::verify(tracker, &env)?;
-            integrations::save(&file, &stored).map_err(|error| error.to_string())
+            integrations::connect(&file, &tools, &sign_in)
         });
         cx.spawn_in(window, async move |this, cx| {
             let done = asking.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.read_tokens(window, cx);
                 let state = &mut this.settings.integrations;
                 // Given up in the meantime, or another is filled in.
                 let Some(form) = state.form.as_mut().filter(|f| f.tracker == tracker) else {
@@ -428,8 +494,8 @@ impl Workbench {
 
     fn ask_disconnect(&mut self, tracker: Tracker, window: &mut Window, cx: &mut Context<Self>) {
         let name = name_of(tracker);
-        let forget = Choice::new("disconnect", "Disconnect", true, move |this, _, cx| {
-            this.disconnect_tracker(tracker, cx);
+        let forget = Choice::new("disconnect", "Disconnect", true, move |this, window, cx| {
+            this.disconnect_tracker(tracker, window, cx);
         });
         let lines = vec![Line::Text(
             tr("Its token is removed from this computer. Nothing changes at the service.")
@@ -441,19 +507,23 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    fn disconnect_tracker(&mut self, tracker: Tracker, cx: &mut Context<Self>) {
-        let Some(file) = &self.settings.integrations.file else {
+    fn disconnect_tracker(&mut self, tracker: Tracker, window: &Window, cx: &Context<Self>) {
+        let Some(file) = self.settings.integrations.file.clone() else {
             return;
         };
-        let mut stored = integrations::load(file);
-        match tracker {
-            Tracker::Linear => stored.linear = None,
-            Tracker::Jira => stored.jira = None,
-        }
-        self.settings.integrations.said = integrations::save(file, &stored)
-            .err()
-            .map(|error| error.to_string().into());
-        cx.notify();
+        let tools = self.prefs.keyring.0.clone();
+        self.settings.integrations.said = None;
+        let removing =
+            cx.background_spawn(async move { integrations::disconnect(&file, &tools, tracker) });
+        cx.spawn_in(window, async move |this, cx| {
+            let done = removing.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.settings.integrations.said = done.err().map(SharedString::from);
+                this.read_tokens(window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     pub(super) fn integration_cards(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
@@ -499,7 +569,7 @@ impl Workbench {
         }
         let again = button("integrations-check", tr("Re-check"), false, cx)
             .debug_selector(|| "integrations-check".to_owned())
-            .on_click(cx.listener(|this, _, _, cx| this.check_integrations(cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.check_integrations(window, cx)));
         Some(
             div()
                 .flex()
