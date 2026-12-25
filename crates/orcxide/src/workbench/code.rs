@@ -429,6 +429,7 @@ impl Workbench {
         &mut self,
         path: &Path,
         editor: &Entity<EditorState>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Document {
         let root = self
@@ -481,7 +482,7 @@ impl Workbench {
         Document {
             help,
             seen: Cell::new(0),
-            _moved: cx.observe(editor, |this, _, cx| this.moved(cx)),
+            _moved: cx.observe_in(editor, window, |this, _, window, cx| this.moved(window, cx)),
         }
     }
 

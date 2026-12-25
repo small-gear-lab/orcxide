@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "智能体模式会在智能体工作时防止休眠；若电源设置允许，合盖后也会保持唤醒。",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide 防止此电脑休眠期间，屏幕保持常亮。关闭此设置后，屏幕可以关闭并锁定。",
   "Bold text in bright colors": "以亮色绘制粗体文本",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "为粗体文本使用八种基础 ANSI 颜色的明亮版本。"
+  "Use brighter versions of the eight base ANSI colors for bold text.": "为粗体文本使用八种基础 ANSI 颜色的明亮版本。",
+  "File encoding": "文件编码",
+  "Guess file encoding": "自动检测文件编码",
+  "Line endings": "换行符",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "“自动”使用工作区主机的默认值（Linux、macOS 和 WSL 使用 LF，Windows 使用 CRLF）。已有换行符保持不变。",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "插入末尾换行符",
+  "End nonempty code files with a line break on save. Off by default.": "保存时为非空代码文件添加末尾换行符。默认关闭。",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "选择文件和 Git 差异如何显示以 GBK 等旧式编码保存的文本。",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "打开非 UTF-8 文件和 Git 差异时尝试检测其编码。",
+  "not a text in {}": "不是 {} 文本",
+  "Not saved: {} cannot hold “{}”, in line {}": "未保存：{} 无法表示“{}”（第 {} 行）",
+  "Save or reload the file before changing its encoding": "更改编码前请先保存或重新加载文件"
 }

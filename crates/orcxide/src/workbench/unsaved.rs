@@ -54,7 +54,7 @@ impl Workbench {
         });
         let save = Choice::new("save", "Save", false, move |this, window, cx| {
             // Not formatted: the window does not wait for that.
-            if this.write_file(id, cx) {
+            if this.write_file(id, window, cx) {
                 this.ask_or_end(panes.clone(), window, cx);
             } else {
                 // Why it could not be saved is said beside the file.

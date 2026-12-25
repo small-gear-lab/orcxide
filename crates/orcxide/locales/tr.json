@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Ajan modu, ajanlar çalışırken uykuyu önler; güç ayarları izin veriyorsa kapak kapalıyken de geçerlidir.",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide bu bilgisayarı uyanık tutarken ekran açık kalır. Bu ayar kapalıyken ekran kapanabilir ve kilitlenebilir.",
   "Bold text in bright colors": "Kalın metni parlak renklerle çiz",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "Kalın metin için sekiz temel ANSI renginin daha parlak sürümlerini kullanın."
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Kalın metin için sekiz temel ANSI renginin daha parlak sürümlerini kullanın.",
+  "File encoding": "Dosya kodlaması",
+  "Guess file encoding": "Dosya kodlamasını algıla",
+  "Line endings": "Satır sonları",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "Otomatik, çalışma alanının ana makine varsayılanını kullanır (Linux, macOS ve WSL'de LF, Windows'ta CRLF). Mevcut satır sonları değişmez.",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "Son satır sonunu ekle",
+  "End nonempty code files with a line break on save. Off by default.": "Kaydederken boş olmayan kod dosyalarının sonuna satır sonu ekleyin. Varsayılan olarak kapalıdır.",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "GBK gibi eski bir kodlamayla kaydedilmiş metnin dosyalarda ve Git farklarında nasıl gösterileceğini seçin.",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "UTF-8 olmayan dosyaları ve Git farklarını açarken kodlamayı algılamayı dene.",
+  "not a text in {}": "{} metni değil",
+  "Not saved: {} cannot hold “{}”, in line {}": "Kaydedilmedi: {}, “{}” karakterini içeremez (satır {})",
+  "Save or reload the file before changing its encoding": "Kodlamasını değiştirmeden önce dosyayı kaydedin veya yeniden yükleyin"
 }

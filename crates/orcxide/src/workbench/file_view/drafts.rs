@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Content, Look, Preview, Reading, Workbench};
 use crate::i18n::trf;
+use orcxide_core::text_encoding::Form;
 
 #[derive(Serialize, Deserialize)]
 struct Draft {
@@ -31,6 +32,11 @@ struct Draft {
     /// What was on disk when this was typed over it: what tells that the file was written since.
     base: String,
     crlf: bool,
+    /// The encoding of the file, and whether it starts with a byte order mark.
+    #[serde(default)]
+    encoding: String,
+    #[serde(default)]
+    bom: bool,
 }
 
 struct Held {
@@ -99,7 +105,7 @@ impl Workbench {
         let mut unsaved = HashSet::new();
         for file in &mut self.files {
             let Content::Text {
-                editor, disk, crlf, ..
+                editor, disk, form, ..
             } = &file.content
             else {
                 continue;
@@ -126,7 +132,9 @@ impl Workbench {
                 path: file.path.clone(),
                 text,
                 base: disk.clone(),
-                crlf: *crlf,
+                crlf: form.ends_crlf(),
+                encoding: form.encoding.to_owned(),
+                bom: form.bom,
             };
             match write(&to, &draft) {
                 Ok(()) => {
@@ -185,16 +193,26 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let editor = self.new_editor(&draft.path, &draft.text, window, cx);
-        let document = self.attend(&draft.path, &editor, cx);
+        let document = self.attend(&draft.path, &editor, window, cx);
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;
+        };
+        // What was just read of the file, where that was in the same encoding.
+        let form = match &file.content {
+            Content::Text { form, disk, .. }
+                if *disk == draft.base
+                    && form.encoding == Form::new(&draft.encoding, false).encoding =>
+            {
+                form.clone()
+            }
+            _ => Form::of_lost(&draft.encoding, draft.bom, draft.crlf),
         };
         // The file may be gone or no text any more: the tab holds the text all the same.
         file.content = Content::Text {
             editor,
             document,
             disk: draft.base.clone(),
-            crlf: draft.crlf,
+            form,
         };
         file.preview = false;
         file.look = Look::Source;

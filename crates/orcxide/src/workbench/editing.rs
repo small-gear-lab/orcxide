@@ -7,6 +7,7 @@
 //!   src/renderer/src/components/editor/blame/git-blame-presentation.ts
 //! Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
+use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -58,6 +59,8 @@ pub(super) struct Editing {
     blaming: Option<Task<()>>,
     /// The save that waits for the typing to stop.
     pub(super) saving: Option<Task<()>>,
+    /// The encodings the user picked, by file.
+    pub(super) encodings: HashMap<PathBuf, &'static str>,
 }
 
 impl Editing {
@@ -80,8 +83,8 @@ fn said(porcelain: &str, now: u64) -> Option<String> {
     Some(format!("{}, {}", field("author ")?, time_ago(time, now)))
 }
 
-/// The blame of the line of `text`, which may not be saved yet.
-fn blame(path: &Path, line: u32, text: &str) -> Option<String> {
+/// The blame of the line of the file that would hold `bytes`, which may not be saved yet.
+fn blame(path: &Path, line: u32, bytes: &[u8]) -> Option<String> {
     let (directory, name) = (path.parent()?, path.file_name()?);
     let range = format!("{line},{line}");
     let mut git = Command::new("git")
@@ -105,7 +108,7 @@ fn blame(path: &Path, line: u32, text: &str) -> Option<String> {
         .spawn()
         .ok()?;
     // git reads all of it before it says anything.
-    git.stdin.take()?.write_all(text.as_bytes()).ok()?;
+    git.stdin.take()?.write_all(bytes).ok()?;
     let done = git.wait_with_output().ok()?;
     if !done.status.success() {
         return None;
@@ -118,7 +121,8 @@ impl Workbench {
         if self.editing.config == config {
             return;
         }
-        let whitespace = self.editing.config.diff_whitespace != config.diff_whitespace;
+        let whitespace = self.editing.config.diff_whitespace != config.diff_whitespace
+            || self.editing.config.reading() != config.reading();
         self.editing.config = config;
         self.set_diff_context(cx);
         if whitespace && self.diff.is_read() {
@@ -129,18 +133,18 @@ impl Workbench {
     }
 
     /// Something of the editor of the file that is shown changed: its text, or where the cursor is.
-    pub(super) fn moved(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.note_place(cx);
         self.follow_blame(cx);
-        self.autosave_soon(cx);
+        self.autosave_soon(window, cx);
     }
 
     fn follow_blame(&mut self, cx: &mut Context<Self>) {
         let wanted = self.editing.config.status_bar_blame || self.editing.config.inline_blame;
         let shown = wanted
-            .then(|| self.cursor_in_file(cx).zip(self.text_in_file(cx)))
+            .then(|| self.cursor_in_file(cx).zip(self.bytes_in_file(cx)))
             .flatten();
-        let Some(((path, line, _), text)) = shown else {
+        let Some(((path, line, _), bytes)) = shown else {
             self.editing.blamed = None;
             if self.editing.blame.take().is_some() {
                 cx.notify();
@@ -148,7 +152,7 @@ impl Workbench {
             return;
         };
         let mut hasher = DefaultHasher::new();
-        text.hash(&mut hasher);
+        bytes.hash(&mut hasher);
         let key = (path.clone(), line, hasher.finish());
         if self.editing.blamed.as_ref() == Some(&key) {
             return;
@@ -170,7 +174,7 @@ impl Workbench {
                 .timer(Duration::from_millis(200))
                 .await;
             let found = cx
-                .background_spawn(async move { blame(&path, line, &text) })
+                .background_spawn(async move { blame(&path, line, &bytes) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.editing.blame = found.map(SharedString::from);
@@ -333,7 +337,47 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::said;
+    use std::process::Command;
+
+    use orcxide_core::text_encoding;
+
+    use super::{blame, said};
+
+    #[test]
+    fn a_committed_line_in_another_encoding_is_blamed_on_its_author() {
+        let root = std::env::temp_dir().join(format!("orcxide-blame-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("made");
+        let file = root.join("sjis.txt");
+        // "日本語" in Shift_JIS, with the line ends of Windows.
+        let bytes = b"\x93\xfa\x96\x7b\x8c\xea\r\n";
+        std::fs::write(&file, bytes).expect("written");
+        for words in [
+            &["init", "-q"][..],
+            &["add", "-A"],
+            &["commit", "-qm", "start"],
+        ] {
+            let done = Command::new("git")
+                .args(["-c", "user.name=Ada", "-c", "user.email=a@example.com"])
+                .args(["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"])
+                .args(words)
+                .current_dir(&root)
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_WORK_TREE")
+                .status()
+                .expect("git");
+            assert!(done.success(), "{words:?}");
+        }
+        let (text, form) = text_encoding::decode_as(bytes, "shiftjis").expect("read");
+        let back = text_encoding::encode(&text, &form, "\n").expect("held");
+        let said = blame(&file, 1, &back).expect("blamed");
+        assert!(said.starts_with("Ada, "), "{said}");
+        let said = crate::workbench::file_view::blamed_lines(
+            b"1a2b (Ada 2026-01-01 1) \x93\xfa\x96\x7b\x8c\xea\n",
+            "shiftjis",
+        );
+        assert_eq!(said, "1a2b (Ada 2026-01-01 1) \u{65e5}\u{672c}\u{8a9e}\n");
+        std::fs::remove_dir_all(&root).expect("removed");
+    }
 
     #[test]
     fn who_changed_a_line_is_read_from_git() {

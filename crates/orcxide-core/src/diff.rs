@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::git::{Error, Git, Local};
 use crate::history::CommitId;
+use crate::text_encoding::{self, Reading};
 
 /// The tree without files, to compare with where there is no commit yet.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -162,7 +163,12 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
 /// # Errors
 ///
 /// When the directory is no checkout or git cannot be run.
-pub fn old_text(directory: &Path, scope: Scope, path: &str) -> Result<String, Error> {
+pub fn old_text(
+    directory: &Path,
+    scope: Scope,
+    path: &str,
+    reading: Reading,
+) -> Result<String, Error> {
     let top = top(&Local, directory)?;
     let base = against(&Local, &top, scope)?;
     let Some(base) = base.first() else {
@@ -172,8 +178,11 @@ pub fn old_text(directory: &Path, scope: Scope, path: &str) -> Result<String, Er
     if Local.run(&top, &["cat-file", "-e", &name]).is_err() {
         return Ok(String::new());
     }
-    let text = Local.run(&top, &["cat-file", "blob", &name])?;
-    Ok(text.replace("\r\n", "\n"))
+    let bytes = Local.output(&top, &["cat-file", "blob", &name])?;
+    Ok(text_encoding::decode(&bytes, reading).map_or_else(
+        || String::from_utf8_lossy(&bytes).replace("\r\n", "\n"),
+        |(text, _)| text,
+    ))
 }
 
 /// `git diff` of `paths` between `ends`.
@@ -183,13 +192,19 @@ fn between(
     options: &[&str],
     ends: &[String],
     paths: &[&str],
+    reading: Reading,
 ) -> Result<String, Error> {
     let ends: Vec<&str> = ends.iter().map(String::as_str).collect();
-    diff(git, top, &[options, &ends, &["--"], paths].concat())
+    diff(
+        git,
+        top,
+        &[options, &ends, &["--"], paths].concat(),
+        reading,
+    )
 }
 
 /// Run `git diff` without the programs a repository may set up to show differences.
-fn diff(git: &dyn Git, top: &Path, arguments: &[&str]) -> Result<String, Error> {
+fn diff(git: &dyn Git, top: &Path, arguments: &[&str], reading: Reading) -> Result<String, Error> {
     let fixed = [
         "--no-optional-locks",
         "diff",
@@ -200,7 +215,47 @@ fn diff(git: &dyn Git, top: &Path, arguments: &[&str]) -> Result<String, Error> 
         "--src-prefix=a/",
         "--dst-prefix=b/",
     ];
-    git.run_lossy(top, &[&fixed, arguments].concat())
+    let patch = git.output(top, &[&fixed, arguments].concat())?;
+    Ok(patch_text(patch, reading))
+}
+
+/// The text of a patch of one file, whose lines are in the encoding of the file. As in Orca, what a side of it is in
+/// is told from that side alone: a change can be one of the encoding.
+fn patch_text(patch: Vec<u8>, reading: Reading) -> String {
+    let patch = match String::from_utf8(patch) {
+        Ok(patch) => return patch,
+        Err(error) => error.into_bytes(),
+    };
+    let lines = || patch.split_inclusive(|&byte| byte == b'\n');
+    // The lines of the parts follow the first `@@`.
+    let body = || lines().skip_while(|line| !line.starts_with(b"@@"));
+    let side = |mark: u8| {
+        let held: Vec<u8> = body()
+            .filter(|line| matches!(line.first(), Some(&first) if first == mark || first == b' '))
+            .flat_map(|line| &line[1..])
+            .copied()
+            .collect();
+        text_encoding::decode(&held, reading).map(|(_, form)| form.encoding)
+    };
+    let (old, new) = (side(b'-'), side(b'+'));
+    let mut in_body = false;
+    let mut text = String::new();
+    for line in lines() {
+        in_body |= line.starts_with(b"@@");
+        let encoding = match line.first() {
+            Some(b'-') if in_body => old,
+            Some(b'+' | b' ') if in_body => new,
+            _ => None,
+        };
+        match encoding.and_then(|encoding| text_encoding::decode_line(&line[1..], encoding)) {
+            Some(decoded) => {
+                text.push(char::from(line[0]));
+                text.push_str(&decoded);
+            }
+            None => text.push_str(&String::from_utf8_lossy(line)),
+        }
+    }
+    text
 }
 
 /// The files that differ, by path.
@@ -224,8 +279,22 @@ pub fn changed_files_with(
 ) -> Result<Vec<ChangedFile>, Error> {
     let top = top(git, directory)?;
     let base = against(git, &top, scope)?;
-    let statuses = between(git, &top, &["--name-status", "-z"], &base, &[])?;
-    let counts = between(git, &top, &["--numstat", "-z"], &base, &[])?;
+    let statuses = between(
+        git,
+        &top,
+        &["--name-status", "-z"],
+        &base,
+        &[],
+        Reading::default(),
+    )?;
+    let counts = between(
+        git,
+        &top,
+        &["--numstat", "-z"],
+        &base,
+        &[],
+        Reading::default(),
+    )?;
     let lines_of = |path: &str| {
         counts.split('\0').find_map(|record| {
             let mut fields = record.splitn(3, '\t');
@@ -248,15 +317,17 @@ pub fn changed_files_with(
         git.run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?
     };
     for path in new.split('\0').filter(|p| !p.is_empty()) {
+        // A text in any encoding has lines; what holds a NUL is binary.
         let text = if git.counts_new_files() {
-            git.text(&top.join(path))?
+            git.content(&top.join(path))?
+                .filter(|bytes| !bytes.contains(&0))
         } else {
             None
         };
         files.push(ChangedFile {
             path: path.to_owned(),
             status: '?',
-            lines: text.map(|text| (text.lines().count(), 0)),
+            lines: text.map(|text| (text.split_inclusive(|&byte| byte == b'\n').count(), 0)),
         });
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
@@ -290,7 +361,15 @@ pub fn file_diff(
     let base = against(git, &top, scope)?;
     let path = format!(":(literal){}", file.path);
     let options = ["--unified=3"];
-    Ok(parse(&between(git, &top, &options, &base, &[&path])?))
+    let reading = Reading::default();
+    Ok(parse(&between(
+        git,
+        &top,
+        &options,
+        &base,
+        &[&path],
+        reading,
+    )?))
 }
 
 /// The patches of `files`, in their order.
@@ -306,8 +385,9 @@ pub fn file_patches(
     scope: Scope,
     files: &[ChangedFile],
     whitespace: bool,
+    reading: Reading,
 ) -> Result<Vec<String>, Error> {
-    file_patches_with(&Local, directory, scope, files, whitespace)
+    file_patches_with(&Local, directory, scope, files, whitespace, reading)
 }
 
 /// [`file_patches`], asked of `git`.
@@ -321,6 +401,7 @@ pub fn file_patches_with(
     scope: Scope,
     files: &[ChangedFile],
     whitespace: bool,
+    reading: Reading,
 ) -> Result<Vec<String>, Error> {
     let top = top(git, directory)?;
     let base = against(git, &top, scope)?;
@@ -331,11 +412,18 @@ pub fn file_patches_with(
             break;
         }
         let patch = if file.status == '?' {
-            new_patch(git, &top, &file.path)?
+            new_patch(git, &top, &file.path, reading)?
         } else {
             let path = format!(":(literal){}", file.path);
             let around = |context, space: &[&str]| {
-                between(git, &top, &[&[context], space].concat(), &base, &[&path])
+                between(
+                    git,
+                    &top,
+                    &[&[context], space].concat(),
+                    &base,
+                    &[&path],
+                    reading,
+                )
             };
             let mut space: &[&str] = if whitespace {
                 &[]
@@ -458,13 +546,14 @@ fn in_patch(path: &str) -> String {
 }
 
 /// The patch of a file that git does not know yet, as git would write it.
-fn new_patch(git: &dyn Git, top: &Path, path: &str) -> Result<String, Error> {
+fn new_patch(git: &dyn Git, top: &Path, path: &str, reading: Reading) -> Result<String, Error> {
     let (old, new) = (
         in_patch(&format!("a/{path}")),
         in_patch(&format!("b/{path}")),
     );
     let mut out = format!("diff --git {old} {new}\nnew file mode 100644\n");
-    let Some(text) = git.text(&top.join(path))? else {
+    let held = git.content(&top.join(path))?;
+    let Some((text, _)) = held.and_then(|bytes| text_encoding::decode(&bytes, reading)) else {
         let _ = writeln!(out, "Binary files /dev/null and {new} differ");
         return Ok(out);
     };
@@ -605,6 +694,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_patch_is_read_in_the_encoding_of_each_of_its_sides() {
+        // "日本語の文章です" in Shift_JIS before, in UTF-8 after.
+        let old = b"\x93\xfa\x96\x7b\x8c\xea\x82\xcc\x95\xb6\x8f\xcd\x82\xc5\x82\xb7";
+        let patch = [
+            b"diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-".as_slice(),
+            old,
+            "\n+日本語の文章です\n".as_bytes(),
+        ]
+        .concat();
+        assert_eq!(
+            patch_text(patch, Reading::default()),
+            "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-日本語の文章です\n+日本語の文章です\n"
+        );
+    }
+
+    #[test]
     fn changes_of_white_space_are_left_out_unless_there_are_no_others() {
         let root = std::env::temp_dir().join(format!("orcxide-space-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -631,7 +736,13 @@ mod tests {
         fs::write(root.join("only"), "a    b\n").expect("write");
         let files = changed_files(&root, Scope::Uncommitted).expect("files");
         let changed = |whitespace| {
-            let patches = file_patches(&root, Scope::Uncommitted, &files, whitespace);
+            let patches = file_patches(
+                &root,
+                Scope::Uncommitted,
+                &files,
+                whitespace,
+                Reading::default(),
+            );
             patches
                 .expect("patches")
                 .iter()
@@ -780,7 +891,8 @@ mod tests {
         // Patches hold the whole file, and a new one is written as git writes it.
         fs::write(root.join("a b"), "x\ny").expect("write");
         let files = changed_files(&root, Scope::Uncommitted).expect("files");
-        let patches = file_patches(&root, Scope::Uncommitted, &files, true).expect("patches");
+        let patches = file_patches(&root, Scope::Uncommitted, &files, true, Reading::default())
+            .expect("patches");
         assert_eq!(patches.len(), 4);
         assert_eq!(patch_lines(&patches[0]).len(), 5);
         assert!(patches[1].contains("+++ b/a b\t\n@@ -0,0 +1,2 @@\n+x\n+y\n\\ No newline"));

@@ -63,6 +63,8 @@ enum Control {
     Test,
     /// The agent of a new workspace, from a menu.
     Agent,
+    /// The encoding that is tried first for a file that is not UTF-8, from a menu.
+    Encoding,
     /// The buttons of the zoom of the window.
     Zoom,
     /// A switch that is on when its key is off.
@@ -1246,6 +1248,36 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::EDITOR_LINE_HEIGHT),
     },
     Setting {
+        key: "editor.file_encoding",
+        section: Section::Editor,
+        title: "File encoding",
+        said: "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.",
+        control: Control::Encoding,
+    },
+    Setting {
+        key: "editor.guess_file_encoding",
+        section: Section::Editor,
+        title: "Guess file encoding",
+        said: "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.",
+        control: Control::Switch(|c| c.editor.guess_file_encoding),
+    },
+    Setting {
+        key: "editor.end_of_line",
+        section: Section::Editor,
+        title: "Line endings",
+        said: "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.",
+        control: Control::Named(&[("auto", "Auto"), ("lf", "LF"), ("crlf", "CRLF")], |c| {
+            c.editor.end_of_line.name()
+        }),
+    },
+    Setting {
+        key: "editor.insert_final_newline",
+        section: Section::Editor,
+        title: "Insert final newline",
+        said: "End nonempty code files with a line break on save. Off by default.",
+        control: Control::Switch(|c| c.editor.insert_final_newline),
+    },
+    Setting {
         key: "editor.ligatures",
         section: Section::Editor,
         title: "Ligatures",
@@ -1488,6 +1520,7 @@ impl Setting {
             | Control::Volume
             | Control::Test
             | Control::Agent
+            | Control::Encoding
             | Control::Zoom
             | Control::Cleanup
             | Control::Sessions
@@ -1503,6 +1536,7 @@ impl Setting {
                 | Control::Volume
                 | Control::Test
                 | Control::Agent
+                | Control::Encoding
                 | Control::Zoom
                 | Control::Cleanup
                 | Control::Sessions
@@ -2215,6 +2249,7 @@ impl Workbench {
             Control::Volume => Self::volume_control(config, fixed, cx),
             Control::Test => Self::test_control(cx),
             Control::Agent => self.agent_control(config, fixed, cx),
+            Control::Encoding => Self::encoding_control(config, fixed, cx),
             Control::Zoom => Self::zoom_control(config, fixed, cx),
         };
         let muted = cx.theme().muted_foreground;

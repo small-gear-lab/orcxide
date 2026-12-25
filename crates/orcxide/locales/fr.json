@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Le mode Agent empêche la mise en veille pendant que les agents travaillent, même capot fermé si les réglages d’alimentation le permettent.",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "L’écran reste allumé pendant qu’Orcxide empêche la mise en veille de cet ordinateur. Si cette option est désactivée, l’écran peut s’éteindre et se verrouiller.",
   "Bold text in bright colors": "Texte en gras en couleurs vives",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "Utilisez les variantes vives des huit couleurs ANSI de base pour le texte en gras."
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Utilisez les variantes vives des huit couleurs ANSI de base pour le texte en gras.",
+  "File encoding": "Encodage des fichiers",
+  "Guess file encoding": "Détecter l’encodage des fichiers",
+  "Line endings": "Fins de ligne",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "Auto suit le système de l’hôte de l’espace de travail (LF sous Linux, macOS et WSL, CRLF sous Windows). Les fins de ligne existantes sont conservées.",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "Insérer un saut de ligne final",
+  "End nonempty code files with a line break on save. Off by default.": "Terminez les fichiers de code non vides par un saut de ligne à l’enregistrement. Désactivé par défaut.",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "Choisissez comment les fichiers et les diffs Git affichent un texte enregistré dans un ancien encodage tel que GBK.",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "Tenter de détecter l’encodage des fichiers non UTF-8 à leur ouverture et à celle des diffs Git.",
+  "not a text in {}": "pas un texte en {}",
+  "Not saved: {} cannot hold “{}”, in line {}": "Non enregistré : {} ne peut pas contenir « {} », à la ligne {}",
+  "Save or reload the file before changing its encoding": "Enregistrez ou rechargez le fichier avant de changer son encodage"
 }

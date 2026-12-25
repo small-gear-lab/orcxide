@@ -41,6 +41,34 @@ impl MarkdownView {
     }
 }
 
+/// The line ends of a file that has none yet, as the setting "Line endings" of Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EndOfLine {
+    /// That of the machine: `\n` on Linux.
+    #[default]
+    Auto,
+    Lf,
+    Crlf,
+}
+
+impl EndOfLine {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Lf => "lf",
+            Self::Crlf => "crlf",
+        }
+    }
+
+    pub const fn end(self) -> &'static str {
+        match self {
+            Self::Auto | Self::Lf => "\n",
+            Self::Crlf => "\r\n",
+        }
+    }
+}
+
 /// The delays of autosave in milliseconds that Orca takes.
 pub const AUTOSAVE_DELAYS: (f64, f64) = (250.0, 10_000.0);
 
@@ -71,6 +99,13 @@ pub struct EditorConfig {
     /// Changes of the amount of white space are shown.
     pub diff_whitespace: bool,
     pub markdown_default_view: MarkdownView,
+    /// The encoding that is tried first for a file that is not UTF-8, by the name Orca gives it.
+    pub file_encoding: String,
+    /// Guess it when that one does not hold the file.
+    pub guess_file_encoding: bool,
+    pub end_of_line: EndOfLine,
+    /// A save ends a text that has no line end at its end with one.
+    pub insert_final_newline: bool,
 }
 
 impl Default for EditorConfig {
@@ -89,6 +124,20 @@ impl Default for EditorConfig {
             diff_file_tree: false,
             diff_whitespace: false,
             markdown_default_view: MarkdownView::default(),
+            file_encoding: "utf8".to_owned(),
+            guess_file_encoding: true,
+            end_of_line: EndOfLine::default(),
+            insert_final_newline: false,
+        }
+    }
+}
+
+impl EditorConfig {
+    /// How a file that is not UTF-8 is read.
+    pub fn reading(&self) -> orcxide_core::text_encoding::Reading {
+        orcxide_core::text_encoding::Reading {
+            encoding: orcxide_core::text_encoding::known(&self.file_encoding),
+            guess: self.guess_file_encoding,
         }
     }
 }

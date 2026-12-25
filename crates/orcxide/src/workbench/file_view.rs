@@ -7,6 +7,7 @@ mod conflicts;
 mod drafts;
 mod edit;
 mod editing;
+mod encoding;
 mod export;
 pub(super) mod external;
 mod find;
@@ -37,6 +38,7 @@ use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests::{self, Asked};
 use crate::vim;
+use encoding::read_text;
 pub(in crate::workbench) use external::Outside;
 use preview::Preview;
 use reading::Reading;
@@ -55,6 +57,7 @@ use gpui_kit::component::input::{Editor, EditorState, Position, Undo, default_co
 use gpui_kit::component::text::TextView;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orcxide_core::text_encoding::{self, Form};
 
 use super::{Overlay, Workbench};
 use crate::layout::Id;
@@ -80,10 +83,10 @@ enum Content {
         editor: Entity<EditorState>,
         /// What helps with its code.
         document: code::Document,
-        /// As it was read or written last.
+        /// As it was read or written last, with `\n` for every line end.
         disk: String,
-        /// Its lines end with a carriage return too.
-        crlf: bool,
+        /// And how the file holds that.
+        form: Form,
     },
     Image {
         /// Its width and height, when they could be read.
@@ -178,27 +181,6 @@ fn picture(path: &Path) -> Content {
     }
 }
 
-fn read_text(path: &Path) -> Result<String, String> {
-    let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
-    let largest = if Preview::of(path) == Some(Preview::Notebook) {
-        LARGEST_NOTEBOOK
-    } else {
-        LARGEST
-    };
-    if size > largest {
-        return Err(trf(
-            "too large to be edited here ({} bytes)",
-            &[&size.to_string()],
-        ));
-    }
-    let text = fs::read(path).map_err(|e| e.to_string())?;
-    let text = String::from_utf8(text).map_err(|_| tr("not a text in UTF-8").to_owned())?;
-    if text.contains('\0') {
-        return Err(tr("not a text").to_owned());
-    }
-    Ok(text)
-}
-
 /// The pictures of the pages with their sizes. A page of a PDF is made finer than it is shown.
 fn sized(what: What, pages: Vec<PathBuf>) -> Vec<(PathBuf, (f32, f32))> {
     let part = if what == What::Pdf {
@@ -215,7 +197,8 @@ fn sized(what: What, pages: Vec<PathBuf>) -> Vec<(PathBuf, (f32, f32))> {
         .collect()
 }
 
-fn blame(path: &Path) -> String {
+/// What `git blame` says of the file, its lines read in the encoding of the file.
+fn blame(path: &Path, encoding: &str) -> String {
     let (Some(directory), Some(name)) = (path.parent(), path.file_name()) else {
         return String::new();
     };
@@ -228,13 +211,40 @@ fn blame(path: &Path) -> String {
         .stdin(Stdio::null())
         .output();
     match done {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).into_owned(),
+        Ok(out) if out.status.success() => blamed_lines(&out.stdout, encoding),
         Ok(out) => String::from_utf8_lossy(&out.stderr).into_owned(),
         Err(error) => error.to_string(),
     }
 }
 
+/// The output of `git blame`: who and when is UTF-8, the line after it is as the file has it.
+pub(super) fn blamed_lines(out: &[u8], encoding: &str) -> String {
+    let mut read = String::new();
+    for line in out.split_inclusive(|&byte| byte == b'\n') {
+        // The number of the line closes what git says before it.
+        let at = line
+            .windows(3)
+            .position(|three| three[0].is_ascii_digit() && three[1..] == *b") ")
+            .map_or(0, |at| at + 3);
+        let (said, content) = line.split_at(at);
+        read.push_str(&String::from_utf8_lossy(said));
+        match text_encoding::decode_line(content, encoding) {
+            Some(content) => read.push_str(&content),
+            None => read.push_str(&String::from_utf8_lossy(content)),
+        }
+    }
+    read
+}
+
 impl FileView {
+    /// The encoding of the text of the file.
+    pub(super) const fn encoding(&self) -> &'static str {
+        match &self.content {
+            Content::Text { form, .. } => form.encoding,
+            _ => "utf8",
+        }
+    }
+
     /// The text of the editor of the file, when it is one.
     pub(super) fn source(&self, cx: &App) -> Option<String> {
         match &self.content {
@@ -364,6 +374,21 @@ impl Workbench {
             Content::Text { editor, .. } => Some(editor.read(cx).value().to_string()),
             _ => None,
         }
+    }
+
+    /// The text of the file that is open as its bytes would be on disk.
+    pub(super) fn bytes_in_file(&self, cx: &App) -> Option<Vec<u8>> {
+        let file = self.file()?;
+        let Content::Text { editor, form, .. } = &file.content else {
+            return None;
+        };
+        let text = editor.read(cx).value();
+        let end = self.editing.config.end_of_line.end();
+        // A character that the encoding cannot hold is of a line that is not committed anyway.
+        Some(
+            text_encoding::encode(&text, form, end)
+                .unwrap_or_else(|_| text.to_string().into_bytes()),
+        )
     }
 
     #[cfg(test)]
@@ -497,17 +522,15 @@ impl Workbench {
             Self::render_pages(what, path.clone(), window, cx);
             Content::Other(tr("Making the pages…").into())
         } else {
-            match read_text(&path) {
-                Ok(text) => {
-                    let crlf = text.contains("\r\n");
-                    let disk = text.replace("\r\n", "\n");
+            match read_text(&path, self.how_to_read(&path)) {
+                Ok((disk, form)) => {
                     let editor = self.new_editor(&path, &disk, window, cx);
-                    let document = self.attend(&path, &editor, cx);
+                    let document = self.attend(&path, &editor, window, cx);
                     Content::Text {
                         editor,
                         document,
                         disk,
-                        crlf,
+                        form,
                     }
                 }
                 Err(_) if kind == "svg" => picture(&path),
@@ -725,16 +748,16 @@ impl Workbench {
         cx.notify();
     }
 
-    pub(super) fn save_file(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn save_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.file().map(|file| file.id)
-            && self.write_file(id, cx)
+            && self.write_file(id, window, cx)
         {
             self.format_file(id, window, cx);
         }
     }
 
     /// Save once the typing stops, when autosave is on and the text of the file that is shown changed.
-    pub(super) fn autosave_soon(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn autosave_soon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.autosave
             && self.text_in_file(cx).is_some_and(|text| {
                 self.file()
@@ -743,17 +766,17 @@ impl Workbench {
         if !typed {
             return;
         }
-        self.save_when_quiet(cx);
+        self.save_when_quiet(window, cx);
         let delay = self.editing.autosave_delay();
-        self.editing.saving = Some(cx.spawn(async move |this, cx| {
+        self.editing.saving = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
-            let _ = this.update(cx, Self::save_when_quiet);
+            let _ = this.update_in(cx, Self::save_when_quiet);
         }));
     }
 
     /// Save what has not changed for as long as the settings say. The formatter is left to an asked for
     /// save, as reading its work back would move the cursor under the typing.
-    pub(super) fn save_when_quiet(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn save_when_quiet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.autosave {
             return;
         }
@@ -783,42 +806,58 @@ impl Workbench {
             }
         }
         for id in quiet_ones {
-            self.write_file(id, cx);
+            self.write_file(id, window, cx);
         }
     }
 
     /// Write the text of a tab to its file, and say whether that was done.
-    pub(super) fn write_file(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
+    pub(super) fn write_file(
+        &mut self,
+        id: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let config = self.editing.config.clone();
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return false;
         };
         let Content::Text {
-            editor, disk, crlf, ..
+            editor, disk, form, ..
         } = &mut file.content
         else {
             return false;
         };
-        let text = editor.read(cx).value().to_string();
+        let mut text = editor.read(cx).value().to_string();
         // An agent may have written it in the meantime.
-        let now = read_text(&file.path).map(|now| now.replace("\r\n", "\n"));
         let gone = file.outside == Outside::Deleted && !file.path.exists();
-        if !gone && now.as_ref() != Ok(disk) {
+        if !gone && !encoding::still_holds(&file.path, disk, form) {
             file.outside = Outside::Changed;
             file.said =
                 Some(tr("Changed on disk since it was read: reload to see that, then save").into());
             cx.notify();
             return false;
         }
-        let written = if *crlf {
-            text.replace('\n', "\r\n")
-        } else {
-            text.clone()
+        if config.insert_final_newline
+            && file.notebook.is_none()
+            && let Some(ended) = text_encoding::with_final_newline(&text)
+        {
+            encoding::append_line_end(editor, &ended, window, cx);
+            text = ended;
+        }
+        let written = match text_encoding::encode(&text, form, config.end_of_line.end()) {
+            Ok(written) => written,
+            Err(lost) => {
+                file.said = Some(encoding::cannot_hold(lost, form).into());
+                cx.notify();
+                return false;
+            }
         };
-        if let Err(error) = fs::write(&file.path, written) {
+        if let Err(error) = fs::write(&file.path, &written) {
             file.said = Some(trf("Not saved: {}", &[&error.to_string()]).into());
             cx.notify();
             return false;
         }
+        form.bytes = written.into();
         *disk = text;
         file.outside = Outside::Same;
         file.compare = None;
@@ -890,7 +929,7 @@ impl Workbench {
     fn look_at(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(file) = self.file_mut() {
             if look == Look::Blame {
-                file.blame = blame(&file.path).into();
+                file.blame = blame(&file.path, file.encoding()).into();
             }
             file.look = look;
             if look == Look::Preview && What::of(&kind(&file.path)) == Some(What::Diagram) {
@@ -1347,6 +1386,7 @@ impl Workbench {
                 preview.map(|view| Self::look_button(Look::Preview, view.name(), file.look, cx)),
             )
             .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
+            .children(Self::encoding_button(file, cx))
             .children(Self::reading_buttons(file, cx))
             .child(div().id("reload").px_2().child(tr("Reload")).on_click(
                 cx.listener(move |this, _, window, cx| this.reload_from_disk(id, window, cx)),

@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Режим «Агент» предотвращает сон во время работы агентов, даже с закрытой крышкой, если это позволяют настройки питания.",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Экран остаётся включённым, пока Orcxide не даёт этому компьютеру уснуть. Если настройка выключена, экран может выключаться и блокироваться.",
   "Bold text in bright colors": "Жирный текст яркими цветами",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "Использовать яркие варианты восьми базовых цветов ANSI для жирного текста."
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Использовать яркие варианты восьми базовых цветов ANSI для жирного текста.",
+  "File encoding": "Кодировка файлов",
+  "Guess file encoding": "Определять кодировку файлов",
+  "Line endings": "Окончания строк",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "«Авто» использует стандарт сервера рабочего пространства: LF в Linux, macOS и WSL, CRLF в Windows. Существующие окончания строк не меняются.",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "Добавлять завершающий перевод строки",
+  "End nonempty code files with a line break on save. Off by default.": "Завершать непустые файлы кода переводом строки при сохранении. По умолчанию выключено.",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "Как файлы и диффы Git показывают текст в устаревшей кодировке, например GBK.",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "Пытаться определить кодировку файлов не в UTF-8 при их открытии и открытии диффов Git.",
+  "not a text in {}": "это не текст в {}",
+  "Not saved: {} cannot hold “{}”, in line {}": "Не сохранено: {} не может содержать «{}», строка {}",
+  "Save or reload the file before changing its encoding": "Сохраните или перезагрузите файл, прежде чем менять его кодировку"
 }

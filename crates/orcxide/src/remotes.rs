@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use orcxide_core::{Error, Git, LARGEST_SHOWN, as_text};
+use orcxide_core::{Error, Git, LARGEST_SHOWN};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,7 +139,7 @@ impl Git for Over {
         })
     }
 
-    fn text(&self, file: &Path) -> Result<Option<String>, Error> {
+    fn content(&self, file: &Path) -> Result<Option<Vec<u8>>, Error> {
         let Some(file) = file.to_str() else {
             return Ok(None);
         };
@@ -150,7 +150,7 @@ impl Git for Over {
         );
         let command = format!("sh -c {} sh {}", quoted(&script), quoted(file));
         let said = self.reach.run(&self.ssh, &command).map_err(Error::Git)?;
-        Ok(as_text(said).and_then(|said| said.strip_prefix('x').map(str::to_owned)))
+        Ok(said.strip_prefix(b"x").map(<[u8]>::to_vec))
     }
 
     fn counts_new_files(&self) -> bool {

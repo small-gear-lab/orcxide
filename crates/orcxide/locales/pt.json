@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "O modo Agente impede a suspensão enquanto agentes trabalham, mesmo com a tampa fechada se as configurações de energia permitirem.",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "A tela fica ligada enquanto o Orcxide mantém este computador ativo. Com esta opção desativada, a tela pode desligar e bloquear.",
   "Bold text in bright colors": "Texto em negrito com cores brilhantes",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "Use versões mais brilhantes das oito cores ANSI básicas para texto em negrito."
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Use versões mais brilhantes das oito cores ANSI básicas para texto em negrito.",
+  "File encoding": "Codificação de arquivos",
+  "Guess file encoding": "Detectar a codificação de arquivos",
+  "Line endings": "Finais de linha",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "Automático usa o padrão do host do espaço de trabalho (LF no Linux, macOS e WSL, CRLF no Windows). Os finais de linha existentes são mantidos.",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "Inserir nova linha final",
+  "End nonempty code files with a line break on save. Off by default.": "Termine arquivos de código não vazios com uma quebra de linha ao salvar. Desativado por padrão.",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "Escolha como arquivos e diffs do Git exibem texto salvo em uma codificação legada, como GBK.",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "Tentar detectar a codificação de arquivos que não são UTF-8 ao abri-los e ao abrir diffs do Git.",
+  "not a text in {}": "não é um texto em {}",
+  "Not saved: {} cannot hold “{}”, in line {}": "Não salvo: {} não comporta “{}”, na linha {}",
+  "Save or reload the file before changing its encoding": "Salve ou recarregue o arquivo antes de mudar a codificação"
 }

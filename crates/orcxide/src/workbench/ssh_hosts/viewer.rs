@@ -314,11 +314,12 @@ impl Workbench {
             Tab::Changes => view.changed.iter().find(|f| f.path == chosen).cloned(),
         };
         cx.notify();
+        let encoded = self.editing.config.reading();
         let reading = cx.background_spawn(async move {
             let answer = match file {
                 None => Answer::Text(git.text(&path.join(&chosen))?),
                 Some(file) => {
-                    let patches = file_patches_with(&git, &path, scope, &[file], true)?;
+                    let patches = file_patches_with(&git, &path, scope, &[file], true, encoded)?;
                     Answer::Patch(patches.concat())
                 }
             };

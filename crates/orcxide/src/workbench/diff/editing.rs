@@ -114,7 +114,8 @@ impl Workbench {
         let (Some(path), Some(chosen)) = (self.editable_diff(), self.diff.chosen.clone()) else {
             return;
         };
-        let text = match old_text(&self.diff.directory, self.diff.scope, &chosen) {
+        let reading = self.editing.config.reading();
+        let text = match old_text(&self.diff.directory, self.diff.scope, &chosen, reading) {
             Ok(text) => text,
             Err(error) => {
                 self.diff.problem = Some(error.to_string().into());
@@ -260,8 +261,8 @@ impl Workbench {
                 .gap_1()
                 // The keys of a file work here, as saving does.
                 .key_context(CONTEXT)
-                .on_action(cx.listener(move |this, _: &Save, _, cx| {
-                    this.write_file(id, cx);
+                .on_action(cx.listener(move |this, _: &Save, window, cx| {
+                    this.write_file(id, window, cx);
                     cx.notify();
                 }))
                 .child(status)

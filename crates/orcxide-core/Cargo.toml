@@ -27,6 +27,9 @@ fancy-regex = "0.16"
 rustix = { version = "1.1", features = ["fs", "process"] }
 # The lines two texts differ in; the window has it for its diffs already.
 similar = "2.7"
+# Text in other encodings than UTF-8, and the guess of which (the detector of Firefox).
+encoding_rs = "0.8"
+chardetng = "1.0"
 # What `.gitignore` leaves out of a folder that is no repository itself.
 ignore = "0.4"
 # Several agents keep their sessions in SQLite. With SQLite's source, so that nothing has to be installed; docs/DECISIONS.md, "Histories in databases".

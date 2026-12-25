@@ -114,7 +114,7 @@ impl Workbench {
         self.follow_notebooks(window, cx);
         self.focus_active(window, cx);
         // After the cursor was put where it is asked for.
-        cx.defer_in(window, |this, _, cx| this.moved(cx));
+        cx.defer_in(window, Self::moved);
     }
 
     /// Keep the tab of a preview.
@@ -241,7 +241,7 @@ impl Workbench {
             }
         });
         let save = Choice::new("save", "Save", false, move |this, window, cx| {
-            if this.write_file(id, cx) {
+            if this.write_file(id, window, cx) {
                 this.drop_files(|file| file.id == id, cx);
                 this.close_files_then(ids[1..].to_vec(), then.clone(), window, cx);
             } else {

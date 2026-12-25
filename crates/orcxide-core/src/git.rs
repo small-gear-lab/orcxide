@@ -59,12 +59,21 @@ pub trait Git {
     /// When it cannot be run, or refuses.
     fn output(&self, directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error>;
 
-    /// The content of a file there that is text and small enough to be shown; none for another, or for a link.
+    /// The content of a file there that is small enough to be shown; none for another, or for a link.
     ///
     /// # Errors
     ///
     /// When the machine cannot be asked.
-    fn text(&self, file: &Path) -> Result<Option<String>, Error>;
+    fn content(&self, file: &Path) -> Result<Option<Vec<u8>>, Error>;
+
+    /// The same of one that is text in UTF-8.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::content`].
+    fn text(&self, file: &Path) -> Result<Option<String>, Error> {
+        Ok(self.content(file)?.and_then(as_text))
+    }
 
     /// Whether the lines of files that git does not know yet are counted, which reads each of them.
     fn counts_new_files(&self) -> bool {
@@ -103,13 +112,13 @@ impl Git for Local {
         output_of(directory, arguments)
     }
 
-    fn text(&self, file: &Path) -> Result<Option<String>, Error> {
+    fn content(&self, file: &Path) -> Result<Option<Vec<u8>>, Error> {
         let shown = fs::symlink_metadata(file)
             .is_ok_and(|found| found.is_file() && found.len() <= LARGEST_SHOWN);
         if !shown {
             return Ok(None);
         }
-        Ok(fs::read(file).ok().and_then(as_text))
+        Ok(fs::read(file).ok())
     }
 }
 

@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Der Agentenmodus verhindert den Ruhezustand, während Agenten arbeiten, auch bei geschlossenem Deckel, sofern die Energieeinstellungen es erlauben.",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Der Bildschirm bleibt an, während Orcxide diesen Computer wach hält. Ist dies deaktiviert, kann er sich ausschalten und gesperrt werden.",
   "Bold text in bright colors": "Fetter Text in hellen Farben",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "Hellere Varianten der acht ANSI-Grundfarben für fetten Text verwenden."
+  "Use brighter versions of the eight base ANSI colors for bold text.": "Hellere Varianten der acht ANSI-Grundfarben für fetten Text verwenden.",
+  "File encoding": "Dateicodierung",
+  "Guess file encoding": "Dateicodierung erkennen",
+  "Line endings": "Zeilenenden",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "„Automatisch“ verwendet den Standard des Arbeitsbereich-Hosts (LF unter Linux, macOS und WSL, CRLF unter Windows). Bestehende Zeilenenden bleiben unverändert.",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "Abschließenden Zeilenumbruch einfügen",
+  "End nonempty code files with a line break on save. Off by default.": "Nicht leere Codedateien beim Speichern mit einem Zeilenumbruch abschließen. Standardmäßig deaktiviert.",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "Legt fest, wie Dateien und Git-Diffs Text in einer älteren Kodierung wie GBK anzeigen.",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "Beim Öffnen von Dateien und Git-Diffs versuchen, die Kodierung von Nicht-UTF-8-Dateien zu erkennen.",
+  "not a text in {}": "kein Text in {}",
+  "Not saved: {} cannot hold “{}”, in line {}": "Nicht gespeichert: {} kann „{}“ nicht darstellen (Zeile {})",
+  "Save or reload the file before changing its encoding": "Speichern oder laden Sie die Datei neu, bevor Sie ihre Kodierung ändern"
 }

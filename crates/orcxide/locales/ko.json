@@ -3268,5 +3268,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "에이전트 모드는 에이전트가 작업하는 동안 절전을 방지하며, 전원 설정에서 허용하면 덮개를 닫아도 유지됩니다.",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide가 이 컴퓨터의 절전을 방지하는 동안 화면을 켜 둡니다. 이 설정을 끄면 화면이 꺼지고 잠길 수 있습니다.",
   "Bold text in bright colors": "굵은 텍스트를 밝은 색으로 표시",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "굵은 텍스트에 기본 ANSI 색상 8가지의 밝은 색상을 사용합니다."
+  "Use brighter versions of the eight base ANSI colors for bold text.": "굵은 텍스트에 기본 ANSI 색상 8가지의 밝은 색상을 사용합니다.",
+  "File encoding": "파일 인코딩",
+  "Guess file encoding": "파일 인코딩 감지",
+  "Line endings": "줄 끝 형식",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "자동은 워크스페이스 호스트의 기본값을 사용합니다(Linux, macOS, WSL은 LF, Windows는 CRLF). 기존 줄 끝 형식은 유지됩니다.",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "마지막 줄바꿈 삽입",
+  "End nonempty code files with a line break on save. Off by default.": "저장 시 비어 있지 않은 코드 파일 끝에 줄바꿈을 추가합니다. 기본적으로 꺼져 있습니다.",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "GBK 같은 레거시 인코딩으로 저장된 텍스트를 파일과 Git diff에서 어떻게 표시할지 선택합니다.",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "UTF-8이 아닌 파일과 Git diff를 열 때 인코딩을 감지해 봅니다.",
+  "not a text in {}": "{} 텍스트가 아닙니다",
+  "Not saved: {} cannot hold “{}”, in line {}": "저장하지 않음: {}(으)로는 “{}”을(를) 담을 수 없습니다({}번째 줄)",
+  "Save or reload the file before changing its encoding": "인코딩을 바꾸기 전에 파일을 저장하거나 다시 불러오세요"
 }

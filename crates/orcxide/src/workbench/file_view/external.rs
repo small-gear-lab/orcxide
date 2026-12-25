@@ -17,11 +17,12 @@ use gpui_kit::component::diff::{Diff, DiffFile, DiffParseOptions, DiffState};
 use gpui_kit::*;
 use orcxide_core::compare_with;
 
-use super::{Content, FileView, Look, blame, kind, read_text};
+use super::{Content, FileView, Look, blame, encoding, kind, read_text};
 use crate::i18n::tr;
 use crate::layout::Id;
 use crate::pages::What;
 use crate::workbench::Workbench;
+use orcxide_core::text_encoding::Form;
 
 /// What tells that a file was written again: which one it is, how long, and when it was changed.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,11 +52,6 @@ pub(in crate::workbench) enum Outside {
     Changed,
     /// It is gone; the tab keeps its text.
     Deleted,
-}
-
-/// A text as the editor holds it, and whether its lines ended with a carriage return too.
-fn plain(text: &str) -> (String, bool) {
-    (text.replace("\r\n", "\n"), text.contains("\r\n"))
 }
 
 impl Workbench {
@@ -111,12 +107,15 @@ impl Workbench {
     }
 
     fn follow_text(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(how) = self.how_to_read_tab(id) else {
+            return;
+        };
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;
         };
         let unsaved = file.unsaved(cx);
         let Content::Text {
-            editor, disk, crlf, ..
+            editor, disk, form, ..
         } = &mut file.content
         else {
             return;
@@ -126,24 +125,25 @@ impl Workbench {
         if file.stamp.is_none() {
             file.outside = Outside::Deleted;
         } else {
-            match read_text(&file.path).map(|now| plain(&now)) {
-                Ok((now, ends)) if now == *disk => {
-                    *crlf = ends;
+            match read_text(&file.path, how) {
+                // Written with another encoding, the tab does not take that over beside what was typed.
+                Ok((now, read)) if now == *disk && (!unsaved || read.encoding == form.encoding) => {
+                    *form = read;
                     file.outside = Outside::Same;
                 }
-                Ok((now, ends)) if *editor.read(cx).value() == *now => {
-                    (*disk, *crlf) = (now, ends);
+                Ok((now, read)) if *editor.read(cx).value() == *now => {
+                    (*disk, *form) = (now, read);
                     file.outside = Outside::Same;
                 }
                 Ok(_) | Err(_) if unsaved => file.outside = Outside::Changed,
-                Ok((now, ends)) => take = Some((now, ends)),
+                Ok((now, read)) => take = Some((now, read)),
                 // It is no longer a text that is edited here: that is said instead of it.
                 Err(_) => return self.reread_file(id, window, cx),
             }
         }
         let changed = file.outside;
-        if let Some((text, ends)) = take {
-            self.take_in(id, text, ends, window, cx);
+        if let Some((text, read)) = take {
+            self.take_in(id, text, read, window, cx);
         } else if changed == Outside::Changed {
             self.compare_again(id, cx);
         }
@@ -157,7 +157,7 @@ impl Workbench {
         &mut self,
         id: Id,
         text: String,
-        ends: bool,
+        read: Form,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -167,7 +167,7 @@ impl Workbench {
         file.outside = Outside::Same;
         file.compare = None;
         let Content::Text {
-            editor, disk, crlf, ..
+            editor, disk, form, ..
         } = &mut file.content
         else {
             return;
@@ -182,9 +182,9 @@ impl Workbench {
             editor.set_selected_range(at..at, cx);
             editor.set_scroll_offset(scrolled, cx);
         });
-        (*disk, *crlf) = (text, ends);
+        (*disk, *form) = (text, read);
         if file.look == Look::Blame {
-            file.blame = blame(&file.path).into();
+            file.blame = blame(&file.path, file.encoding()).into();
         }
         if file.diagram.is_some() {
             Self::render_pages(What::Diagram, file.path.clone(), window, cx);
@@ -201,14 +201,16 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(how) = self.how_to_read_tab(id) else {
+            return;
+        };
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;
         };
         file.stamp = stamp(&file.path);
-        match (&file.content, read_text(&file.path)) {
-            (Content::Text { .. }, Ok(now)) => {
-                let (now, ends) = plain(&now);
-                self.take_in(id, now, ends, window, cx);
+        match (&file.content, read_text(&file.path, how)) {
+            (Content::Text { .. }, Ok((now, read))) => {
+                self.take_in(id, now, read, window, cx);
             }
             _ => self.reload_file(id, window, cx),
         }
@@ -219,12 +221,12 @@ impl Workbench {
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;
         };
-        if let Content::Text { disk, crlf, .. } = &mut file.content {
+        if let Content::Text { disk, form, .. } = &mut file.content {
             // A file that cannot be read stays as it is: the bar stays too.
-            let Ok(now) = read_text(&file.path) else {
+            let Some((now, read)) = encoding::read_keeping(&file.path, form) else {
                 return;
             };
-            (*disk, *crlf) = plain(&now);
+            (*disk, *form) = (now, read);
             file.outside = Outside::Same;
             file.compare = None;
             file.said = None;
@@ -233,9 +235,14 @@ impl Workbench {
     }
 
     /// Save over what was written to disk, which the bar says is lost.
-    pub(in crate::workbench) fn overwrite_disk(&mut self, id: Id, cx: &mut Context<Self>) {
+    pub(in crate::workbench) fn overwrite_disk(
+        &mut self,
+        id: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.keep_edits(id, cx);
-        self.write_file(id, cx);
+        self.write_file(id, window, cx);
     }
 
     /// Show what is on disk beside what was typed, or stop showing it.
@@ -310,8 +317,8 @@ pub(in crate::workbench) fn bar(file: &FileView, cx: &Context<Workbench>) -> Opt
             button("reload-disk", "Reload from Disk", |this, id, window, cx| {
                 this.reload_from_disk(id, window, cx);
             }),
-            button("overwrite", "Overwrite", |this, id, _, cx| {
-                this.overwrite_disk(id, cx);
+            button("overwrite", "Overwrite", |this, id, window, cx| {
+                this.overwrite_disk(id, window, cx);
             }),
             button("keep-edits", "Keep My Edits", |this, id, _, cx| {
                 this.keep_edits(id, cx);

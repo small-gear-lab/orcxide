@@ -234,6 +234,7 @@ impl Workbench {
         let (directory, scope) = (self.diff.directory.clone(), self.diff.scope);
         let (chosen, all) = (self.diff.chosen.clone(), self.diff.all);
         let whitespace = self.editing.config.diff_whitespace;
+        let encoded = self.editing.config.reading();
         let requested = chosen.clone();
         let listing = self.diff.log.wanted();
         let reading = cx.background_spawn({
@@ -254,7 +255,7 @@ impl Workbench {
                 } else {
                     file.map_or_else(Default::default, std::slice::from_ref)
                 };
-                let read = view::read(&directory, scope, wanted, all, whitespace)?;
+                let read = view::read(&directory, scope, wanted, all, whitespace, encoded)?;
                 let listed = listing.then(|| {
                     orcxide_core::history(&directory)
                         .map_err(|error| SharedString::from(error.to_string()))

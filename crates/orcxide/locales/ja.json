@@ -3267,5 +3267,18 @@
   "Agent mode prevents sleep while agents work, even with the lid closed if power settings allow.": "Agent モードは Agent の作業中のスリープを防ぎます。電源設定で許可されていれば、蓋を閉じても動作を続けます。",
   "The screen stays on while Orcxide keeps this computer awake. When this is off, the screen can turn off and lock.": "Orcxide がこのコンピュータをスリープさせない間、画面をオンのままにします。この設定がオフの場合、画面はオフになり、ロックされることがあります。",
   "Bold text in bright colors": "太字を明るい色で描画",
-  "Use brighter versions of the eight base ANSI colors for bold text.": "太字に 8 つの基本 ANSI カラーの明るい色を使います。"
+  "Use brighter versions of the eight base ANSI colors for bold text.": "太字に 8 つの基本 ANSI カラーの明るい色を使います。",
+  "File encoding": "ファイルの文字コード",
+  "Guess file encoding": "ファイルの文字コードを推定",
+  "Line endings": "改行コード",
+  "Auto uses the workspace host’s default (LF on Linux, macOS and WSL, CRLF on Windows). Existing line endings stay unchanged.": "「自動」はワークスペースのホストの既定値を使います（Linux、macOS、WSL は LF、Windows は CRLF）。既存の改行コードは維持されます。",
+  "LF": "LF",
+  "CRLF": "CRLF",
+  "Insert final newline": "末尾に改行を挿入",
+  "End nonempty code files with a line break on save. Off by default.": "空でないコードファイルの末尾に、保存時に改行を追加します。デフォルトではオフです。",
+  "Choose how files and Git diffs display text saved in a legacy encoding such as GBK.": "GBK などの従来の文字コードで保存されたテキストを、ファイルと Git の差分でどう表示するかを選びます。",
+  "Try to detect the encoding of non-UTF-8 files when opening them and Git diffs.": "UTF-8 でないファイルや Git の差分を開くときに、文字コードの判別を試みます。",
+  "not a text in {}": "{} のテキストではありません",
+  "Not saved: {} cannot hold “{}”, in line {}": "保存していません: {} では「{}」を表せません（{} 行目）",
+  "Save or reload the file before changing its encoding": "文字コードを変える前に、ファイルを保存するか読み直してください"
 }

@@ -203,7 +203,14 @@ mod tests {
         let files = changed_files(&root, mine).expect("files");
         assert_eq!(files.len(), 1);
         assert_eq!((files[0].path.as_str(), files[0].status), ("b", 'A'));
-        let patches = file_patches(&root, mine, &files, true).expect("patches");
+        let patches = file_patches(
+            &root,
+            mine,
+            &files,
+            true,
+            crate::text_encoding::Reading::default(),
+        )
+        .expect("patches");
         assert!(patches[0].contains("+new"), "{}", patches[0]);
         assert!(CommitId::new("--output=x").is_none());
         git(&["commit", "-qam", "subject\n\nbody"]);

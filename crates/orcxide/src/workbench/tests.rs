@@ -2575,7 +2575,9 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.run_until_parked();
     cx.simulate_input("own ");
     let quiet = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| view.update(cx, Workbench::save_when_quiet));
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.save_when_quiet(window, cx));
+        });
     };
     quiet(cx);
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "theirs\n");
@@ -2585,6 +2587,74 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     quiet(cx);
     let written = std::fs::read_to_string(&file).expect("read");
     assert!(written.contains("own "), "{written:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_file_is_saved_in_the_encoding_it_was_read_in(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-encoding-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("japanese.txt");
+    // "これは日本語の文章です。" in Shift_JIS, with the line ends of Windows.
+    let line: &[u8] = b"\x82\xb1\x82\xea\x82\xcd\x93\xfa\x96\x7b\x8c\xea\x82\xcc\x95\xb6\x8f\xcd\x82\xc5\x82\xb7\x81B\r\n";
+    let held = line.repeat(3);
+    std::fs::write(&file, &held).expect("write");
+    let (view, cx) = workbench(cx);
+    let typed = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let (id, editor) = workbench.open_behind(&file, window, cx).expect("an editor");
+                editor.update(cx, |editor, cx| {
+                    editor.replace_all(text.to_owned(), window, cx);
+                });
+                let written = workbench.write_file(id, window, cx);
+                let shown = editor.read(cx).value().to_string();
+                let said = workbench.file().and_then(|file| file.said.clone());
+                (written, shown, said)
+            })
+        })
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    let shown = cx.read_entity(&view, |workbench, cx| {
+        workbench.file().and_then(|file| file.source(cx))
+    });
+    let shown = shown.expect("a text");
+    assert_eq!(shown, "これは日本語の文章です。\n".repeat(3));
+    // Saved as it is, not a byte changes.
+    assert!(typed(&shown, cx).0);
+    assert_eq!(std::fs::read(&file).expect("read"), held);
+    // What the encoding cannot hold stops the save, and says why.
+    let (written, _, said) = typed(&format!("{shown}😀\n"), cx);
+    assert!(!written);
+    assert!(said.expect("said").contains("Shift JIS"));
+    assert_eq!(std::fs::read(&file).expect("read"), held);
+    // A new line takes the encoding and the line end of the file.
+    assert!(typed(&format!("{shown}日本\n"), cx).0);
+    let wanted = [held.as_slice(), b"\x93\xfa\x96\x7b\r\n"].concat();
+    assert_eq!(std::fs::read(&file).expect("read"), wanted);
+    // The end of the last line is added only when that is asked for.
+    assert!(typed(&format!("{shown}日本"), cx).0);
+    assert_eq!(
+        std::fs::read(&file).expect("read"),
+        wanted[..wanted.len() - 2]
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let config = crate::config::EditorConfig {
+                insert_final_newline: true,
+                ..crate::config::EditorConfig::default()
+            };
+            workbench.set_editing(config, window, cx);
+        });
+    });
+    let (written, shown_after, _) = typed(&format!("{shown}日本"), cx);
+    assert!(written);
+    assert_eq!(shown_after, format!("{shown}日本\n"));
+    assert_eq!(std::fs::read(&file).expect("read"), wanted);
     let _ = std::fs::remove_dir_all(&root);
 }
 

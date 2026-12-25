@@ -8,6 +8,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffMode, DiffParseOptions, DiffState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orcxide_core::text_encoding::Reading;
 use orcxide_core::{ChangedFile, DiffLine, Scope, file_patches, patch_lines};
 
 use super::picture::{self, Pictures};
@@ -37,8 +38,9 @@ pub(super) fn read(
     wanted: &[ChangedFile],
     all: bool,
     whitespace: bool,
+    reading: Reading,
 ) -> Result<Read, orcxide_core::Error> {
-    let patches = file_patches(directory, scope, wanted, whitespace)?;
+    let patches = file_patches(directory, scope, wanted, whitespace, reading)?;
     let left_out = wanted.len() - patches.len();
     // A long patch is cut where it is, inside a part.
     let options = DiffParseOptions::new().truncated_hunks(true);

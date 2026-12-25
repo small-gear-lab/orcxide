@@ -66,6 +66,7 @@ mod state;
 mod symbols;
 mod sync;
 pub mod templates;
+pub mod text_encoding;
 pub mod transfer;
 mod usage;
 pub mod usage_history;
