@@ -1372,14 +1372,17 @@ impl Workbench {
         let repository = project.repository.path.clone();
         let forgotten = project.repository.path.clone();
         let new_worktree = (!project.repository.folder).then(|| {
-            small(("new-worktree", number), IconName::Plus).on_click(cx.listener(
-                move |this, _, window, cx| {
+            small(("new-worktree", number), IconName::Plus)
+                .debug_selector(move || format!("new-worktree-{number}"))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    // Not also a click on the heading, which folds the project.
+                    cx.stop_propagation();
                     this.ask_worktree(repository.clone(), window, cx);
-                },
-            ))
+                }))
         });
         let forget = small(("forget", number), IconName::Minus).on_click(cx.listener(
             move |this, _, window, cx| {
+                cx.stop_propagation();
                 this.forget_repository(forgotten.clone(), window, cx);
             },
         ));

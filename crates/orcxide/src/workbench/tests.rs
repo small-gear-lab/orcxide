@@ -8984,3 +8984,43 @@ fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
     wait_for(&view, "got=s3cret-typed", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_button_for_a_workspace_on_a_project_row_does_not_fold_the_project(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-plus-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.backend = Backend::Local(Some(Arc::new(projects)));
+            workbench.refresh(window, cx);
+        });
+    });
+    while view.read_with(cx, |workbench, _| workbench.sidebar.projects.is_empty()) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    let folded =
+        |cx: &VisualTestContext| cx.read_entity(&view, |this, _| this.kept.view.list.folded.len());
+    press("new-worktree-0", cx);
+    assert_eq!(folded(cx), 0);
+    // The heading itself still folds.
+    cx.simulate_keystrokes("escape");
+    press("project-0", cx);
+    assert_eq!(folded(cx), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
