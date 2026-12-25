@@ -2648,5 +2648,9 @@
   "You have about {} of chats": "Ваши чаты занимают около {}",
   "You have {} tabs you haven't viewed in over {} hours. Close them to free up their memory.": "Вкладок, не открывавшихся: {}, более {} ч. Закройте их, чтобы освободить память.",
   "Your disk has {} left. Delete workspaces you no longer need to free up space.": "На диске осталось {}. Удалите ненужные рабочие области, чтобы освободить место.",
-  "Your disk is almost full": "Ваш диск почти заполнен"
+  "Your disk is almost full": "Ваш диск почти заполнен",
+  "Copy code": "Копировать код",
+  "Image unavailable": "Изображение недоступно",
+  "Yesterday {}": "Вчера {}",
+  "Load earlier messages": "Загрузить более ранние сообщения"
 }

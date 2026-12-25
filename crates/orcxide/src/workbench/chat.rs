@@ -8,6 +8,7 @@
 mod approval;
 mod find;
 pub(super) mod queue;
+mod rows;
 mod tools;
 
 use crate::groups::Item;
@@ -19,11 +20,12 @@ use std::time::SystemTime;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Message, Question, Roots, codex_questions_in, conversation, session_file_of};
+use orcxide_core::{
+    Message, Question, Roots, codex_questions_in, conversation_window, session_file_of,
+};
 
 use super::composer::Composer;
 use super::question::Asked;
@@ -50,6 +52,13 @@ pub(super) struct Chat {
     opened: HashSet<String>,
     /// The search, while it is open.
     find: Option<find::Find>,
+    /// The pictures of each message.
+    pictures: Vec<Vec<rows::Drawn>>,
+    /// How many of the last messages are read, and whether there are earlier ones.
+    limit: usize,
+    more: bool,
+    /// How many messages there were when earlier ones were asked for.
+    earlier: Option<usize>,
 }
 
 impl Chat {
@@ -102,6 +111,10 @@ impl Workbench {
             scroll: ScrollHandle::new(),
             opened: HashSet::new(),
             find: None,
+            pictures: Vec::new(),
+            limit: rows::FIRST,
+            more: false,
+            earlier: None,
         });
         self.overlay = Some(Overlay::Chat);
         self.cleanup = None;
@@ -167,6 +180,7 @@ impl Workbench {
         };
         let agent = chat.agent.split(':').next().unwrap_or_default().to_owned();
         let (status_file, last, pane) = (chat.status_file.clone(), chat.read.clone(), chat.pane);
+        let limit = chat.limit;
         let reading = cx.background_spawn(async move {
             let id = std::fs::read_to_string(session_file(&status_file)).ok()?;
             let file = match &last {
@@ -178,18 +192,22 @@ impl Workbench {
                 return None;
             }
             let asks = (agent == "codex").then(|| codex_questions_in(&file));
-            Some((conversation(&agent, &file), (file, modified), asks))
+            let (messages, more) = conversation_window(&agent, &file, limit);
+            let pictures = rows::drawn(&messages);
+            Some(((messages, pictures, more), (file, modified), asks))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some((messages, read, asks)) = reading.await else {
+            let Some(((messages, pictures, more), read, asks)) = reading.await else {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 if let Some(chat) = this.chat.as_mut().filter(|c| c.pane == pane) {
-                    chat.messages = messages;
-                    chat.read = Some(read);
+                    // What was read before earlier messages were asked for does not answer that.
+                    if chat.limit == limit {
+                        chat.show(messages, pictures, more);
+                        chat.read = Some(read);
+                    }
                     chat.codex_asks = asks.unwrap_or_default();
-                    chat.scroll.scroll_to_bottom();
                     this.read_question(window, cx);
                     cx.notify();
                 }
@@ -235,7 +253,8 @@ impl Workbench {
             let row = if message.tool {
                 Self::tool_row(chat, index, message, cx)
             } else {
-                Self::said_row(index, message)
+                let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
+                rows::said_row(index, message, pictures, cx)
             };
             div()
                 .rounded_md()
@@ -283,6 +302,10 @@ impl Workbench {
                 ),
             )
             .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
+            .children(
+                chat.more
+                    .then(|| Self::older_row(chat.earlier.is_some(), cx)),
+            )
             .child(
                 div()
                     .id("messages")
@@ -311,21 +334,6 @@ impl Workbench {
             .children(question)
             .children(self.queue_view(chat, cx))
             .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
-            .into_any_element()
-    }
-
-    /// What was said, under who said it.
-    fn said_row(index: usize, message: &Message) -> AnyElement {
-        let who = if message.from_user {
-            tr("You")
-        } else {
-            tr("Agent")
-        };
-        div()
-            .flex()
-            .flex_col()
-            .child(div().font_weight(FontWeight::BOLD).child(who))
-            .child(TextView::markdown(("said", index), message.text.clone()))
             .into_any_element()
     }
 }

@@ -153,9 +153,9 @@ pub use secrets::{
     secret_name_is_allowed,
 };
 pub use sessions::{
-    Call as ToolCall, Change as EditKind, FileEdit, Line as EditLine, Message, Roots, Session,
-    add_resume_arguments, conversation, resume_arguments, session_cache, session_file_of, sessions,
-    sessions_where,
+    Call as ToolCall, Change as EditKind, FileEdit, Line as EditLine, Message, Picture, Roots,
+    Session, add_resume_arguments, conversation, conversation_window, resume_arguments,
+    session_cache, session_file_of, sessions, sessions_where,
 };
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,

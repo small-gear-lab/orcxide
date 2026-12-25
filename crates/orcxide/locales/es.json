@@ -2648,5 +2648,9 @@
   "You have about {} of chats": "Tienes unos {} de chats",
   "You have {} tabs you haven't viewed in over {} hours. Close them to free up their memory.": "Tienes {} pestañas que no has visto en más de {} horas. Ciérralas para liberar memoria.",
   "Your disk has {} left. Delete workspaces you no longer need to free up space.": "Quedan {} en tu disco. Borra los espacios que ya no necesites para liberar sitio.",
-  "Your disk is almost full": "Tu disco está casi lleno"
+  "Your disk is almost full": "Tu disco está casi lleno",
+  "Copy code": "Copiar código",
+  "Image unavailable": "Imagen no disponible",
+  "Yesterday {}": "Ayer {}",
+  "Load earlier messages": "Cargar mensajes anteriores"
 }

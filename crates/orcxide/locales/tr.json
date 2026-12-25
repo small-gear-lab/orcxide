@@ -2648,5 +2648,9 @@
   "You have about {} of chats": "Yaklaşık {} sohbetiniz var",
   "You have {} tabs you haven't viewed in over {} hours. Close them to free up their memory.": "{} sekmeyi {} saatten uzun süredir görüntülemediniz. Belleği boşaltmak için kapatın.",
   "Your disk has {} left. Delete workspaces you no longer need to free up space.": "Diskinizde {} kaldı. Yer açmak için artık gerekmeyen çalışma alanlarını silin.",
-  "Your disk is almost full": "Diskiniz neredeyse dolu"
+  "Your disk is almost full": "Diskiniz neredeyse dolu",
+  "Copy code": "Kodu kopyala",
+  "Image unavailable": "Görsel kullanılamıyor",
+  "Yesterday {}": "Dün {}",
+  "Load earlier messages": "Önceki iletileri yükle"
 }

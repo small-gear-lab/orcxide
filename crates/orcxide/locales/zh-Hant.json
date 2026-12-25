@@ -2648,5 +2648,9 @@
   "You have about {} of chats": "聊天記錄約有 {}",
   "You have {} tabs you haven't viewed in over {} hours. Close them to free up their memory.": "有 {} 個分頁超過 {} 小時未查看。關閉它們以釋放記憶體。",
   "Your disk has {} left. Delete workspaces you no longer need to free up space.": "磁碟還剩 {}。刪除不再需要的工作區以釋出空間。",
-  "Your disk is almost full": "磁碟快滿了"
+  "Your disk is almost full": "磁碟快滿了",
+  "Copy code": "複製程式碼",
+  "Image unavailable": "圖片無法顯示",
+  "Yesterday {}": "昨天 {}",
+  "Load earlier messages": "載入更早的訊息"
 }

@@ -11,6 +11,8 @@ mod graphs;
 mod hermes;
 mod opencode;
 mod others;
+mod pictures;
+pub use pictures::Picture;
 #[cfg(test)]
 mod testing;
 
@@ -214,6 +216,10 @@ pub struct Message {
     pub tool: bool,
     /// The call, for the agents whose conversation is shown as a chat.
     pub call: Option<Box<Call>>,
+    /// The pictures sent with it.
+    pub pictures: Vec<Picture>,
+    /// When it was said, in seconds since 1970, for the agents whose conversation is shown as a chat.
+    pub at: Option<i64>,
 }
 
 /// How many messages of a conversation are shown.
@@ -249,9 +255,16 @@ pub fn session_file_of(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> 
 /// What was said in a session, the oldest first, as far as it is shown.
 #[must_use]
 pub fn conversation(agent: &str, file: &Path) -> Vec<Message> {
-    let mut reading = reading_of(agent, file).unwrap_or_default();
-    let extra = reading.messages.len().saturating_sub(MESSAGES);
-    reading.messages.split_off(extra)
+    conversation_window(agent, file, MESSAGES).0
+}
+
+/// The last `limit` messages of a session, and whether there are earlier ones.
+#[must_use]
+pub fn conversation_window(agent: &str, file: &Path, limit: usize) -> (Vec<Message>, bool) {
+    let mut reading = reading_of(agent, file, limit).unwrap_or_default();
+    let extra = reading.messages.len().saturating_sub(limit);
+    let messages = reading.messages.split_off(extra);
+    (messages, extra > 0 || reading.dropped)
 }
 
 /// The `.jsonl` files at most `depth` directories under `directory`, with their times.
@@ -332,15 +345,30 @@ struct Reading {
     first: Option<String>,
     text: String,
     messages: Vec<Message>,
+    /// How many of the last messages are wanted.
+    limit: usize,
+    /// Earlier messages were let go.
+    dropped: bool,
+    /// When the record that is being read was written.
+    at: Option<i64>,
     /// The message of Gemini that was read last, and whether it said something.
     last: Option<(String, bool)>,
 }
 
 impl Reading {
     fn hear(&mut self, role: &str, message: &str) {
-        let message = message.trim();
+        self.hear_with(role, message, Vec::new());
+    }
+
+    fn hear_with(&mut self, role: &str, message: &str, pictures: Vec<Picture>) {
+        let message = if pictures.is_empty() {
+            message.trim().to_owned()
+        } else {
+            pictures::without_markers(message)
+        };
+        let message = message.as_str();
         // What programs put into a conversation comes in tags.
-        if message.is_empty() || message.starts_with('<') {
+        if message.starts_with('<') || message.is_empty() && pictures.is_empty() {
             return;
         }
         self.messages.push(Message {
@@ -348,8 +376,13 @@ impl Reading {
             text: message.to_owned(),
             tool: false,
             call: None,
+            pictures,
+            at: self.at,
         });
         self.trim();
+        if message.is_empty() {
+            return;
+        }
         if role == "user" && self.first.is_none() {
             self.first = Some(message.to_owned());
         }
@@ -361,8 +394,10 @@ impl Reading {
 
     /// Listing many sessions must not keep all they hold.
     fn trim(&mut self) {
-        if self.messages.len() >= 2 * MESSAGES {
-            self.messages.drain(..MESSAGES);
+        let kept = self.limit.max(MESSAGES);
+        if self.messages.len() >= 2 * kept {
+            self.messages.drain(..self.messages.len() - kept);
+            self.dropped = true;
         }
     }
 
@@ -388,6 +423,8 @@ impl Reading {
             text: format!("{name} {told}").trim_end().to_owned(),
             tool: true,
             call: None,
+            pictures: Vec::new(),
+            at: self.at,
         });
         self.trim();
     }
@@ -412,9 +449,31 @@ impl Reading {
         }
     }
 
+    /// The files of the pictures of the last message of the user.
+    fn pictured(&mut self, paths: Vec<PathBuf>) {
+        let pictures = paths.into_iter().map(Picture::File).collect();
+        let last = self.messages.iter_mut().rev().find(|message| !message.tool);
+        let Some(message) = last.filter(|message| message.from_user) else {
+            self.hear_with("user", "", pictures);
+            return;
+        };
+        if message.pictures.is_empty() {
+            message.pictures = pictures;
+            message.text = pictures::without_markers(&message.text);
+        }
+    }
+
     fn claude(&mut self, line: &Value) {
         let field = |name| line.get(name).and_then(Value::as_str);
         let flag = |name| line.get(name).and_then(Value::as_bool) == Some(true);
+        // Claude Code writes where the pictures of a message are kept in a record of its own after it.
+        if field("type") == Some("user")
+            && let Some(content) = line.pointer("/message/content")
+            && let Some(paths) = pictures::sources(content)
+        {
+            self.pictured(paths);
+            return;
+        }
         match field("type") {
             Some("ai-title") => self.named = field("aiTitle").map(str::to_owned),
             Some("custom-title") => self.named = field("customTitle").map(str::to_owned),
@@ -423,7 +482,8 @@ impl Reading {
                     self.directory = field("cwd").map(PathBuf::from);
                 }
                 if let Some(content) = line.pointer("/message/content") {
-                    self.hear(role, &said(content));
+                    let pictures = pictures::in_content(content);
+                    self.hear_with(role, &said(content), pictures);
                     for part in content.as_array().into_iter().flatten() {
                         if part.get("type").and_then(Value::as_str) == Some("tool_result")
                             && let Some(id) = part.get("tool_use_id").and_then(Value::as_str)
@@ -489,7 +549,8 @@ impl Reading {
                 if let (Some(role @ ("user" | "assistant")), Some(content)) =
                     (field("role"), payload.get("content"))
                 {
-                    self.hear(role, &said(content));
+                    let text = pictures::without_tags(content);
+                    self.hear_with(role, &text, pictures::in_content(content));
                 }
             }
             _ => {}
@@ -524,11 +585,14 @@ impl Reading {
 }
 
 fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
-    reading_of(agent, file)?.session(agent, file, modified)
+    reading_of(agent, file, MESSAGES)?.session(agent, file, modified)
 }
 
-fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
-    let mut reading = Reading::default();
+fn reading_of(agent: &str, file: &Path, limit: usize) -> Option<Reading> {
+    let mut reading = Reading {
+        limit,
+        ..Reading::default()
+    };
     // Copilot may keep each session in a directory of its own.
     if agent == "copilot" && file.file_stem().is_some_and(|stem| stem == "events") {
         reading.id = file
@@ -561,18 +625,27 @@ fn reading_of(agent: &str, file: &Path) -> Option<Reading> {
         "opencode" | "opencode2" | "zcode" => opencode::read(agent, file, &mut reading)?,
         "devin" => devin::read(file, &mut reading)?,
         "hermes" => hermes::read(file, &mut reading)?,
-        _ => each_line(file, |value| match agent {
-            // Qoder writes its records as Claude Code does.
-            "claude" | "qoder" => reading.claude(&value),
-            "codebuddy" => reading.codebuddy(&value),
-            "codex" => reading.codex(&value),
-            "gemini" => reading.gemini(&value),
-            "copilot" => reading.copilot(&value),
-            "droid" => reading.droid(&value),
-            _ => reading.pi(&value),
+        _ => each_line(file, |value| {
+            reading.at = written(&value);
+            match agent {
+                // Qoder writes its records as Claude Code does.
+                "claude" | "qoder" => reading.claude(&value),
+                "codebuddy" => reading.codebuddy(&value),
+                "codex" => reading.codex(&value),
+                "gemini" => reading.gemini(&value),
+                "copilot" => reading.copilot(&value),
+                "droid" => reading.droid(&value),
+                _ => reading.pi(&value),
+            }
         })?,
     }
     Some(reading)
+}
+
+/// The time of a record of Claude Code or of Codex.
+fn written(record: &Value) -> Option<i64> {
+    let time = record.get("timestamp")?.as_str()?;
+    Some(time.parse::<jiff::Timestamp>().ok()?.as_second())
 }
 
 /// The sessions that were changed last, the latest first, at most `limit`. Those without anything the user said are

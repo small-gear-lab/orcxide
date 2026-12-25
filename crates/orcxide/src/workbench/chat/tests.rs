@@ -1,5 +1,6 @@
 //! The chat, with a program in the place of Claude Code and a conversation written for it.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -159,4 +160,48 @@ fn what_is_written_while_the_agent_works_waits_for_its_turn_to_end(cx: &mut Test
     );
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("queued-0").is_none());
+}
+
+#[gpui_kit::test]
+fn messages_are_copied_and_earlier_ones_are_loaded(cx: &mut TestAppContext) {
+    let mut said = String::new();
+    for at in 0..450 {
+        let _ = writeln!(
+            said,
+            "{{\"type\":\"user\",\"timestamp\":\"2026-01-02T03:04:05.000Z\",\"message\":{{\"content\":\"m{at}\"}}}}"
+        );
+    }
+    // A picture of one pixel, and the record that names where another is kept.
+    said.push_str(concat!(
+        r#"{"type":"user","message":{"content":[{"type":"text","text":"[Image #1] look"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}}]}}"#,
+        "\n",
+        r#"{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"[Image: source: /nowhere.png]"}]}}"#,
+        "\n",
+    ));
+    let (_place, view, cx) = chat("chat-earlier", &said, "exec cat", cx);
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let messages = &workbench.chat.as_ref().expect("chat").messages;
+            let last = messages.last().expect("one");
+            assert_eq!((last.text.as_str(), last.pictures.len()), ("look", 1));
+            (messages.len(), messages[0].text.clone(), messages[0].at)
+        })
+    };
+    assert_eq!(shown(cx), (300, "m151".to_owned(), Some(1_767_323_045)));
+    assert!(cx.debug_bounds("chat-picture").is_some());
+    click_selector("load-earlier", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert_eq!(shown(cx).0, 451);
+    assert_eq!(shown(cx).1, "m0");
+    assert!(cx.debug_bounds("load-earlier").is_none());
+    // What was at the top stays there, and shows its time and its button under the pointer.
+    let row = cx.debug_bounds("said-151").expect("shown").center();
+    cx.simulate_mouse_move(row, None, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("time-151").is_some());
+    click_selector("copy-151", cx);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("m151"));
 }

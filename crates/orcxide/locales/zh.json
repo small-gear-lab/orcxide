@@ -2648,5 +2648,9 @@
   "You have about {} of chats": "聊天记录约有 {}",
   "You have {} tabs you haven't viewed in over {} hours. Close them to free up their memory.": "有 {} 个标签页超过 {} 小时未查看。关闭它们以释放内存。",
   "Your disk has {} left. Delete workspaces you no longer need to free up space.": "磁盘还剩 {}。删除不再需要的工作区以释放空间。",
-  "Your disk is almost full": "磁盘快满了"
+  "Your disk is almost full": "磁盘快满了",
+  "Copy code": "复制代码",
+  "Image unavailable": "图片不可用",
+  "Yesterday {}": "昨天 {}",
+  "Load earlier messages": "加载更早的消息"
 }

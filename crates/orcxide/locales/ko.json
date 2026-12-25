@@ -2648,5 +2648,9 @@
   "You have about {} of chats": "채팅이 약 {} 있습니다",
   "You have {} tabs you haven't viewed in over {} hours. Close them to free up their memory.": "탭 {}개를 {}시간 넘게 보지 않았습니다. 닫아 메모리를 확보하세요.",
   "Your disk has {} left. Delete workspaces you no longer need to free up space.": "디스크에 {} 남았습니다. 필요 없는 워크스페이스를 삭제해 공간을 확보하세요.",
-  "Your disk is almost full": "디스크가 거의 가득 찼습니다"
+  "Your disk is almost full": "디스크가 거의 가득 찼습니다",
+  "Copy code": "코드 복사",
+  "Image unavailable": "이미지를 표시할 수 없음",
+  "Yesterday {}": "어제 {}",
+  "Load earlier messages": "이전 메시지 불러오기"
 }
