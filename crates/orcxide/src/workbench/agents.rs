@@ -521,6 +521,7 @@ impl Workbench {
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
                     this.read_children(cx);
+                    this.read_chat_workers(cx);
                     this.read_dashboard(cx);
                     this.open_asked(window, cx);
                     this.follow_disk(window, cx);

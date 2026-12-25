@@ -3179,3 +3179,11 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   messages, stopping at the ends, Escape closes, and Download asks where to save, starting in the download directory.
 - Not built: zooming and panning inside the enlarged picture.
 
+## The workers of a chat (ported from Orca)
+
+- Below the conversation stand the workers that its agent started, those of their workers among them, with how far
+  each is; a press shows its terminal. It opens by itself while one waits for a permission.
+- Allow and Deny answer the permission hook of the worker as the person, whatever "coordinator approvals" says, and
+  the coordinator is told. The dialog in the worker's terminal stays: whoever answers first wins.
+- Not built: stopping and clearing workers from the dock, their questions, and the failed ones' details.
+

@@ -3436,5 +3436,8 @@
   "Cancel reply": "Yanıtı iptal et",
   "Add to Chat": "Sohbete ekle",
   "Previous image": "Önceki görsel",
-  "Next image": "Sonraki görsel"
+  "Next image": "Sonraki görsel",
+  "Waiting on you": "Sizi bekliyor",
+  "1 worker": "1 worker",
+  "{} workers": "{} worker"
 }

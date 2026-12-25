@@ -213,8 +213,25 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
     made.into_iter().collect()
 }
 
+/// Answer what a worker asks for, as the person at its coordinator does.
+pub fn answer_approval(store: &Store, id: &str, allow: bool) -> Result<(), String> {
+    approvals::by_person(store, id, allow)
+}
+
+/// A permission that a worker waits for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub id: String,
+    /// The tool it asks to use.
+    pub title: String,
+    pub detail: String,
+}
+
 /// A worker that a terminal of this daemon started.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Started {
+    /// What it waits to be allowed, oldest first.
+    pub asked: Vec<Asked>,
     /// The terminal that started it.
     pub creator: u64,
     /// Its own terminal.
@@ -237,10 +254,16 @@ pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
     shown
         .filter_map(|d| {
             let worker = d.worker.as_ref().filter(|worker| !worker.released)?;
-            let asks = state
+            let asked: Vec<Asked> = state
                 .approvals
                 .iter()
-                .any(|a| a.dispatch_id == d.id && a.is_open());
+                .filter(|a| a.dispatch_id == d.id && a.is_open())
+                .map(|a| Asked {
+                    id: a.id.clone(),
+                    title: a.title.clone(),
+                    detail: a.detail.clone(),
+                })
+                .collect();
             Some(Started {
                 creator: number(d.creator.as_deref()?)?,
                 terminal: number(&d.assignee_handle),
@@ -250,9 +273,10 @@ pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
                 status: match d.status.as_str() {
                     "completed" => Status::Done,
                     "failed" | "circuit_broken" => Status::Failed,
-                    _ if asks => Status::Waiting,
+                    _ if !asked.is_empty() => Status::Waiting,
                     _ => Status::Working,
                 },
+                asked,
             })
         })
         .collect()

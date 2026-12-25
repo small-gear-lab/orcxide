@@ -3435,5 +3435,8 @@
   "Cancel reply": "返信をキャンセル",
   "Add to Chat": "チャットに追加",
   "Previous image": "前の画像",
-  "Next image": "次の画像"
+  "Next image": "次の画像",
+  "Waiting on you": "対応待ち",
+  "1 worker": "ワーカー1件",
+  "{} workers": "ワーカー{}件"
 }

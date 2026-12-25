@@ -3436,5 +3436,8 @@
   "Cancel reply": "답장 취소",
   "Add to Chat": "채팅에 추가",
   "Previous image": "이전 이미지",
-  "Next image": "다음 이미지"
+  "Next image": "다음 이미지",
+  "Waiting on you": "사용자 대기 중",
+  "1 worker": "워커 1개",
+  "{} workers": "워커 {}개"
 }

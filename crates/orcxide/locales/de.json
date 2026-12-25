@@ -3436,5 +3436,8 @@
   "Cancel reply": "Antwort abbrechen",
   "Add to Chat": "Zum Chat hinzufügen",
   "Previous image": "Vorheriges Bild",
-  "Next image": "Nächstes Bild"
+  "Next image": "Nächstes Bild",
+  "Waiting on you": "Wartet auf dich",
+  "1 worker": "1 Worker",
+  "{} workers": "{} Worker"
 }

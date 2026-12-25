@@ -25,9 +25,11 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
+#[cfg(test)]
+pub use orchestration::Asked;
 pub use orchestration::{
-    Started, bot_workers, hold_approval, linked_workers, made_worktrees, running_workers, started,
-    wake_idle, workers_of,
+    Started, answer_approval, bot_workers, hold_approval, linked_workers, made_worktrees,
+    running_workers, started, wake_idle, workers_of,
 };
 
 use std::ffi::OsStr;

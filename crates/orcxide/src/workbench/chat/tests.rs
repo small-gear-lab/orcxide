@@ -881,3 +881,36 @@ fn a_picture_is_enlarged_and_gone_through(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert_eq!(shown(cx), None);
 }
+
+#[gpui_kit::test]
+fn a_worker_of_the_chat_is_allowed_from_it(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-workers", TOOLS, "exec cat", cx);
+    let store = place.root.join("store");
+    std::fs::create_dir_all(&store).expect("directory");
+    let state = serde_json::json!({
+        "dispatches": [{"id": "ctx_1", "task_id": "task_1", "status": "dispatched"}],
+        "approvals": [{"id": "apr_1", "dispatch_id": "ctx_1", "title": "Bash", "detail": "make", "state": "open"}],
+    });
+    let file = store.join("orchestration-state.json");
+    std::fs::write(&file, state.to_string()).expect("state");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.bots.automations = Some(crate::automations::Store::new(store.clone()));
+            workbench.chat_has_worker(cx);
+        });
+    });
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("docked-worker-0").is_some());
+    click_selector("worker-allow-0-0", cx);
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("worker-allow-0-0").is_none());
+    let written = std::fs::read_to_string(&file).expect("state");
+    let written: serde_json::Value = serde_json::from_str(&written).expect("json");
+    let approval = &written["approvals"][0];
+    assert_eq!(
+        (&approval["state"], &approval["decision"], &approval["by"]),
+        (&"closed".into(), &"allow".into(), &"person".into())
+    );
+}

@@ -11,8 +11,10 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::state::{Approval, Dispatch, Message, State, generated_id};
+use super::world::FILE;
 use super::world::World;
 use super::{Call, Failure, Reply};
+use crate::automations::Store;
 use crate::status::{self, Status};
 
 /// How long the agent's hook waits for the coordinator; its dialog is there for a person all the while.
@@ -295,4 +297,37 @@ pub fn answer(world: &World, call: &Call, allow: bool) -> Result<Reply, Failure>
             text: format!("approvalId: {id}\n{done}: {option}\nreason: {told}"),
         })
     })
+}
+
+/// Answer a prompt as the person who reads the chat of the coordinator, which needs no setting: the hook of the
+/// worker takes the answer as it takes that of a coordinator.
+pub fn by_person(store: &Store, id: &str, allow: bool) -> Result<(), String> {
+    let _held = store.lock()?;
+    let mut state: State = store.read(FILE)?;
+    let approval = state
+        .approvals
+        .iter_mut()
+        .find(|a| a.id == id && a.is_open())
+        .ok_or_else(|| "The prompt is no longer open.".to_owned())?;
+    "closed".clone_into(&mut approval.state);
+    "person".clone_into(&mut approval.by);
+    approval.decision = Some(if allow { "allow" } else { "deny" }.to_owned());
+    approval.reason = (!allow).then(|| "The user denied this.".to_owned());
+    let approval = approval.clone();
+    if let Some(dispatch) = state.dispatch(&approval.dispatch_id).cloned() {
+        let body = format!(
+            "Closed by the user in your chat: approval {id} of worker {} ({}) was {}.",
+            dispatch.assignee_handle,
+            approval.title,
+            if allow { "allowed" } else { "denied" }
+        );
+        tell(
+            &mut state,
+            &dispatch,
+            "Worker permission prompt closed",
+            body,
+            &approval,
+        );
+    }
+    store.write(FILE, &state)
 }

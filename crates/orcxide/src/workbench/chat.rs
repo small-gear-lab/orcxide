@@ -18,6 +18,7 @@ pub(super) mod queue;
 mod rail;
 mod reply;
 mod viewer;
+mod workers;
 pub(super) use reply::Reply;
 mod rows;
 mod runs;
@@ -79,6 +80,8 @@ pub(super) struct Chat {
     linked: Vec<Option<String>>,
     /// The picture that is enlarged over the chat.
     enlarged: Option<viewer::Place>,
+    /// The workers that the agent of the chat started.
+    workers: Vec<crate::cli::Started>,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -178,6 +181,7 @@ impl Workbench {
             selected: None,
             linked: Vec::new(),
             enlarged: None,
+            workers: Vec::new(),
             opened: HashSet::new(),
             find: None,
             plan: None,
@@ -492,6 +496,7 @@ impl Workbench {
                     )
                     .children(Self::agents_at_work(chat))
                     .children(Self::docked(chat, cx))
+                    .children(Self::workers_dock(chat, cx))
                     .children(self.queue_view(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
             )

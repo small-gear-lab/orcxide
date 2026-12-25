@@ -53,7 +53,7 @@ impl Child {
 
 /// The workers started by the terminals of `roots`, those of their own workers among them: the list goes one level
 /// deep, as Orca's does.
-fn below(roots: &[SessionId], workers: &[Started]) -> Vec<Child> {
+pub(super) fn descendants<'a>(roots: &[SessionId], workers: &'a [Started]) -> Vec<&'a Started> {
     let mut seen: HashSet<SessionId> = roots.iter().copied().collect();
     let mut waiting: VecDeque<SessionId> = roots.iter().copied().collect();
     let mut found = Vec::new();
@@ -65,7 +65,7 @@ fn below(roots: &[SessionId], workers: &[Started]) -> Vec<Child> {
             {
                 continue;
             }
-            found.push(Child::of(worker));
+            found.push(worker);
             waiting.extend(worker.terminal);
         }
     }
@@ -126,7 +126,8 @@ impl Workbench {
         let mut children = BTreeMap::new();
         for tab in self.workspaces.iter().flat_map(|w| &w.tabs) {
             let mut of = self.subagents_of(tab);
-            of.extend(below(&self.sessions_of(tab), &workers));
+            let under = descendants(&self.sessions_of(tab), &workers);
+            of.extend(under.into_iter().map(Child::of));
             if !of.is_empty() {
                 children.insert(tab.id, of);
             }

@@ -3436,5 +3436,8 @@
   "Cancel reply": "取消回覆",
   "Add to Chat": "新增到聊天",
   "Previous image": "上一張圖片",
-  "Next image": "下一張圖片"
+  "Next image": "下一張圖片",
+  "Waiting on you": "等待你處理",
+  "1 worker": "1 個 worker",
+  "{} workers": "{} 個 worker"
 }
