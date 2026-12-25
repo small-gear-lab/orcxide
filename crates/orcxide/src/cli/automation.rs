@@ -1,5 +1,7 @@
 //! `orcxide automation ...`, and the starting of what is due.
 
+mod edit;
+
 use std::io::Write;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -515,11 +517,11 @@ fn act(
                             .strftime("%F %R")
                             .to_string()
                     });
-                    writeln!(out, "{at}\t{}", json!(run.outcome))
+                    writeln!(out, "{at}\t{}\t{}", json!(run.outcome), run.id)
                 })
                 .map_err(|error| error.to_string())
         }
-        _ => Err(usage()),
+        _ => edit::run(store, here, &words, as_json, out),
     }
 }
 
@@ -592,6 +594,88 @@ mod tests {
         ask(&["remove", "build"]).expect("remove");
         ask(&["remove", "nightly"]).expect("remove");
         assert_eq!(ask(&["list"]).expect("list"), "");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_automation_is_shown_and_edited_and_a_run_cancelled() {
+        let root = std::env::temp_dir().join(format!("orcxide-auto-edit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(root.clone());
+        let ask = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|&w| w.to_owned()).collect();
+            let mut out = Vec::new();
+            let no_daemon = || Err("no daemon here".to_owned());
+            let here = Path::new("/work");
+            act(&store, no_daemon, here, &words, false, &mut out)
+                .map(|()| String::from_utf8(out).expect("text"))
+        };
+        let precheck = [
+            "add",
+            "a",
+            "--schedule",
+            "0 3 * * *",
+            "--prompt",
+            "tidy",
+            "--precheck",
+            "true",
+        ];
+        ask(&precheck).expect("add");
+        assert!(
+            ask(&["show", "a"])
+                .expect("show")
+                .contains("prompt: tidy\nprecheck: true\n")
+        );
+
+        let refused = ask(&["edit", "a", "--prompt", "sweep"]).expect_err("refused");
+        assert!(refused.contains("the prompt \"tidy\""), "{refused}");
+        assert!(
+            ask(&["show", "a"])
+                .expect("show")
+                .contains("prompt: tidy\n")
+        );
+        ask(&["edit", "a", "--prompt", "sweep", "--force"]).expect("edited");
+        // Switching it off writes over nothing.
+        ask(&["edit", "a", "--disabled"]).expect("disabled");
+        let shown = ask(&["show", "a"]).expect("show");
+        assert!(shown.contains("schedule: 0 3 * * *\n") && shown.contains("enabled: false"));
+        assert!(shown.contains("precheck: true\n"), "{shown}");
+        ask(&[
+            "edit",
+            "a",
+            "--on",
+            "github:issue",
+            "--name",
+            "b",
+            "--precheck",
+            "",
+            "--force",
+        ])
+        .expect("moved");
+        let shown = ask(&["show", "b"]).expect("show");
+        assert!(
+            shown.contains("on: github:issue") && shown.contains("precheck: -"),
+            "{shown}"
+        );
+        assert!(ask(&["show", "a"]).is_err());
+
+        let run = Run::new(1, Outcome::Started(4), Cause::Manual);
+        let id = run.id.clone();
+        store.record("b", run).expect("recorded");
+        assert!(
+            ask(&["runs", "b"])
+                .expect("runs")
+                .ends_with(&format!("\t{id}\n"))
+        );
+        let cancel = ["cancel-run", "b", "--run", id.as_str()];
+        assert!(ask(&cancel).expect_err("refused").contains("still running"));
+        let forced = ["cancel-run", "b", "--run", id.as_str(), "--force"];
+        ask(&forced).expect("cancelled");
+        let ended = store.history().expect("history").runs["b"][0].ended;
+        assert_eq!(ended, Some(Ended::Failed));
+        // What is over is left as it is.
+        ask(&cancel).expect("left");
+        assert!(ask(&["cancel-run", "b", "--run", "0"]).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 

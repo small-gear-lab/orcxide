@@ -62,6 +62,7 @@ pub const SPEC: Spec = Spec {
 
 const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
+    crate::cli::cleanup::SPECS,
     crate::cli::computer::specs::SPECS,
     crate::cli::bundled::SPECS,
     jira::SPECS,

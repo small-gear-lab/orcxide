@@ -18,6 +18,7 @@ use super::dialog::button;
 use super::removal::found_lines;
 use super::space::Space;
 use crate::backend::Change;
+use crate::cleanup_rules::{Facts, kept_because};
 use crate::config::CleanupConfig;
 
 struct Candidate {
@@ -232,15 +233,15 @@ impl Workbench {
         let (enabled, days) = self.rules.of(&candidate.repository);
         let ignored = self.rules.deletes_ignored(&candidate.repository);
         (enabled || !only_enabled)
-            && !candidate.pinned
-            && !self.in_use(&candidate.path, cx)
-            && candidate.state.is_some_and(|state| {
-                !state.changed && state.ahead == 0 && state.idle_seconds >= u64::from(days) * 86_400
+            && kept_because(&Facts {
+                pinned: candidate.pinned,
+                in_use: self.in_use(&candidate.path, cx),
+                state: candidate.state,
+                loss: candidate.loss.as_ref(),
+                idle_days: days,
+                delete_ignored: ignored,
             })
-            // `commits` also counts when there is no branch to compare with, as for a detached `HEAD`.
-            && candidate.loss.as_ref().is_some_and(|loss| {
-                !holds_changes(loss) && loss.commits == 0 && (ignored || loss.ignored.is_empty())
-            })
+            .is_none()
     }
 
     /// Remove what the rules that are on match.

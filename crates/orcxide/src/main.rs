@@ -10,6 +10,7 @@ mod bot_template;
 mod bot_tool_paste;
 mod bot_tools;
 mod browser;
+mod cleanup_rules;
 mod cli;
 mod config;
 mod daemon;

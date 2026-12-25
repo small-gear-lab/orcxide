@@ -2171,3 +2171,13 @@ terminals.
   status of its own.
 - `kill-server`, `kill-pane -a` and other commands of tmux that Orca does not take are refused.
 - Not built: the "Claude Agent Teams" entry of Orca in the list of agents.
+
+## Automations and cleanup rules from the command line (#549)
+
+- `automation edit` changes only what is named. Writing over a value, and marking a run failed with `cancel-run`, need
+  `--force`; switching an automation on or off does not.
+- `workspace cleanup` has Orca's commands over the one rule orcxide has, `inactive`. Turning it on and `run` need
+  `--force`, which Orca does not ask.
+- `run` judges as the window does, and takes a worktree for used when the saved layout, a terminal of the daemon, a
+  running process, review notes or a draft is in it.
+- Not built: `automations watch-pr`, which needs a bot to be woken by the events of one pull request.

@@ -7,6 +7,7 @@ pub mod automation;
 pub mod bot;
 mod browser;
 pub mod bundled;
+mod cleanup;
 mod computer;
 mod github;
 mod inspect;
@@ -37,7 +38,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 28] = [
+pub const COMMANDS: [&str; 29] = [
     "jira",
     "linear",
     "tracker",
@@ -65,6 +66,7 @@ pub const COMMANDS: [&str; 28] = [
     "browser",
     "plugin",
     "claude-teams",
+    "workspace",
     teams::SHIM_COMMAND,
 ];
 
@@ -90,6 +92,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done] [--force]
                                    a comment or name that there is already is replaced only with --force
 
+  orcxide workspace cleanup rules|rules set|preview|run|report
+                                   the automatic cleanup rules, as Orca has them; `orcxide help workspace`
   orcxide ports                    what listens and runs in each worktree
   orcxide search TEXT              lines of the files here that hold TEXT
 
@@ -130,6 +134,12 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
   orcxide automation add NAME --on webhook --prompt TEXT   prints how to call it
   orcxide automation list|remove NAME|run NAME|runs NAME|pause NAME|resume NAME
+  orcxide automation show NAME
+  orcxide automation edit NAME [--name NEW] [--schedule CRON|--on EVENT] [--prompt TEXT] [--agent NAME]
+          [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse|--fresh] [--enabled|--disabled] [--force]
+                                   what is written over is lost only with --force
+  orcxide automation cancel-run NAME --run ID [--force]
+                                   a run that still counts as running is marked failed; its agent goes on
                                    the daemon runs them on time, while it lives
   orcxide orchestration run-create|task-create|task-list|dispatch|send|check|reply|ask ...
                                    coordinate agents, as Orca does; `orcxide help orchestration`
