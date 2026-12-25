@@ -56,6 +56,11 @@ impl Number {
         range: (1.0, 3650.0),
         suffix: "days",
     };
+    pub(super) const CHAT_TEXT_SIZE: Self = Self {
+        get: |c| f64::from(c.chat.text_size),
+        range: (12.0, 28.0),
+        suffix: "px",
+    };
     pub(super) const BOLD_WEIGHT: Self = Self {
         get: |c| f64::from(c.terminal.bold_weight),
         range: (100.0, 900.0),

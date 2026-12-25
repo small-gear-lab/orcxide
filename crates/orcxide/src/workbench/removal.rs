@@ -6,10 +6,12 @@
 
 //! Asking before a workspace is removed, and saying what goes with it.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::*;
-use orcxide_core::{Changes, Loss, Removal, loss};
+use orcxide_core::{Changes, ChatWithin, Loss, Removal, Roots, chats_within, delete_chat, loss};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line, listed};
@@ -26,10 +28,12 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.care.doomed.clear();
         // Nothing that only the window holds goes unasked.
         let unsaved = self.unsaved_files(cx);
         let held = self.notes_under(&path) > 0 || unsaved.iter().any(|f| f.starts_with(&path));
-        if self.prefs.confirmations.workspaces || held {
+        // Chats that would be deleted are always named first.
+        if self.prefs.confirmations.workspaces || self.prefs.chat.delete_with_workspace || held {
             self.ask_removal_of(repository, path, how, window, cx);
             return;
         }
@@ -64,9 +68,13 @@ impl Workbench {
         let title = trf("Remove {}?", &[&self.workspace_name(&path)]);
         let mut lines = self.going_with(&path, cx);
         lines.insert(0, Line::Text(tr("Checking for changes…").to_owned()));
+        // Those that the question names, once it names them.
+        let found: Rc<RefCell<Vec<ChatWithin>>> = Rc::default();
         let remove = Choice::new("remove", "Remove", true, {
             let (repository, path) = (repository, path.clone());
+            let found = found.clone();
             move |this, window, cx| {
+                this.care.doomed = vec![(path.clone(), found.borrow().clone())];
                 let changes = this.discards;
                 let how = Removal { changes, ..how };
                 this.remove_worktree(repository.clone(), path.clone(), how, window, cx);
@@ -79,10 +87,67 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
         let looked_at = path.clone();
         let looking = cx.background_spawn(async move { loss(&looked_at) });
+        let chats = self.chats_going_with(&path, cx);
         cx.spawn_in(window, async move |this, cx| {
-            let found = looking.await;
+            let lost = looking.await;
+            let chats = chats.await;
             let _ = this.update(cx, |this, cx| {
-                this.say_loss(ticket, &path, found.as_ref().ok(), cx);
+                this.say_loss(ticket, &path, lost.as_ref().ok(), &chats, cx);
+                found.replace(chats);
+            });
+        })
+        .detach();
+    }
+
+    /// The chats that are deleted with the workspace at `path`, when the settings ask for that.
+    pub(super) fn chats_going_with(&self, path: &Path, cx: &App) -> Task<Vec<ChatWithin>> {
+        if !self.prefs.chat.delete_with_workspace {
+            return Task::ready(Vec::new());
+        }
+        let roots: Vec<Roots> = self
+            .session_places()
+            .into_iter()
+            .map(|(_, roots)| roots)
+            .collect();
+        // A worktree inside this one stays, and its chats with it.
+        let others: Vec<PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .flat_map(|p| p.worktrees.iter().map(|w| w.path.clone()))
+            .collect();
+        let path = path.to_path_buf();
+        cx.background_spawn(async move { chats_within(&roots, &path, &others) })
+    }
+
+    /// Delete the chats that the question named, as the workspace they ran in is gone.
+    pub(super) fn delete_doomed_chats(&mut self, removed: &Path, cx: &Context<Self>) {
+        let Some(at) = self
+            .care
+            .doomed
+            .iter()
+            .position(|(path, _)| path == removed)
+        else {
+            return;
+        };
+        let (_, chats) = self.care.doomed.swap_remove(at);
+        let deleting = cx.background_spawn(async move {
+            chats
+                .iter()
+                .filter_map(|chat| {
+                    let error = delete_chat(chat).err()?;
+                    Some(format!("{}: {error}", chat.file.display()))
+                })
+                .collect::<Vec<_>>()
+        });
+        cx.spawn(async move |this, cx| {
+            let failed = deleting.await;
+            if failed.is_empty() {
+                return;
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.sidebar.report(failed.join("\n"));
+                cx.notify();
             });
         })
         .detach();
@@ -101,7 +166,14 @@ impl Workbench {
     }
 
     /// Put what git found in the question, when it is still the one that asked for it.
-    fn say_loss(&mut self, ticket: u64, path: &Path, found: Option<&Loss>, cx: &mut Context<Self>) {
+    fn say_loss(
+        &mut self,
+        ticket: u64,
+        path: &Path,
+        found: Option<&Loss>,
+        chats: &[ChatWithin],
+        cx: &mut Context<Self>,
+    ) {
         // Only changes that the question names are thrown away.
         let discards = match found {
             Some(loss) if !loss.changed.is_empty() || !loss.untracked.is_empty() => {
@@ -117,6 +189,7 @@ impl Workbench {
         ];
         lines.extend(found_lines(found));
         lines.extend(self.going_with(path, cx));
+        lines.extend(chat_lines(chats));
         if let Some(confirmation) = self.confirmation.as_mut().filter(|c| c.ticket == ticket) {
             confirmation.lines = lines;
             confirmation.waiting = false;
@@ -167,6 +240,24 @@ impl Workbench {
         }
         lines
     }
+}
+
+/// The chats that a removal deletes, by their titles.
+pub(super) fn chat_lines(chats: &[ChatWithin]) -> Vec<Line> {
+    let titles: Vec<String> = chats
+        .iter()
+        .map(|chat| {
+            if chat.title.is_empty() {
+                file_name(&chat.file)
+            } else {
+                chat.title.clone()
+            }
+        })
+        .collect();
+    listed(
+        "Chats that will be deleted and can’t be recovered: {}",
+        &titles,
+    )
 }
 
 /// The lines for what git found would be lost with a workspace; absent when it could not say.

@@ -9,12 +9,16 @@ mod devin;
 mod documents;
 mod graphs;
 mod hermes;
+mod limit;
+pub use limit::{LimitCut, limit_cut};
 mod opencode;
 mod others;
 mod pictures;
 pub use pictures::Picture;
 #[cfg(test)]
 mod testing;
+mod within;
+pub use within::{ChatWithin, chats_within, delete_chat};
 
 pub use others::{add_resume_arguments, resume_arguments};
 

@@ -9,14 +9,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Changes, Loss, Removal, State, base_ref, landed, loss, state};
+use orcxide_core::{Changes, ChatWithin, Loss, Removal, State, base_ref, landed, loss, state};
 use serde::{Deserialize, Serialize};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::details::name_of;
 use super::dialog::button;
-use super::removal::found_lines;
+use super::removal::{chat_lines, found_lines};
 use super::space::Space;
 use crate::automations::Store;
 use crate::backend::Change;
@@ -108,6 +108,8 @@ pub(super) struct Cleanup {
     log: Vec<String>,
     /// What the question that is open would remove, by repository and path.
     asked: Vec<(PathBuf, PathBuf)>,
+    /// The chats that the question says go with them.
+    doomed: Vec<(PathBuf, Vec<ChatWithin>)>,
     /// What each workspace takes on disk, when that is shown.
     pub(super) space: Option<Space>,
 }
@@ -496,6 +498,10 @@ impl Workbench {
             cleanup.asked.clear();
         }
         self.ask_confirmation(confirmation, window, cx);
+        let chats: Vec<_> = chosen
+            .iter()
+            .map(|(_, path, _)| self.chats_going_with(path, cx))
+            .collect();
         let looking = cx.background_spawn(async move {
             chosen
                 .into_iter()
@@ -507,7 +513,11 @@ impl Workbench {
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = looking.await;
-            let _ = this.update(cx, |this, cx| this.say_losses(ticket, found, cx));
+            let mut going = Vec::new();
+            for found in chats {
+                going.push(found.await);
+            }
+            let _ = this.update(cx, |this, cx| this.say_losses(ticket, found, going, cx));
         })
         .detach();
     }
@@ -517,6 +527,7 @@ impl Workbench {
         &mut self,
         ticket: u64,
         found: Vec<(Chosen, Option<Loss>)>,
+        going: Vec<Vec<ChatWithin>>,
         cx: &mut Context<Self>,
     ) {
         let deletes = if found.len() == 1 {
@@ -526,7 +537,8 @@ impl Workbench {
         };
         let mut lines = vec![Line::Text(deletes.to_owned())];
         let mut asked = Vec::new();
-        for ((repository, path, name), found) in found {
+        let mut doomed = Vec::new();
+        for (((repository, path, name), found), chats) in found.into_iter().zip(going) {
             lines.push(Line::Heading(name));
             lines.push(Line::Text(path.display().to_string()));
             // Changed since the list was read: the list removes nothing with changes, so this one stays.
@@ -538,6 +550,8 @@ impl Workbench {
             }
             lines.extend(found_lines(found.as_ref()));
             lines.extend(self.going_with(&path, cx));
+            lines.extend(chat_lines(&chats));
+            doomed.push((path.clone(), chats));
             asked.push((repository, path));
         }
         if let Some(confirmation) = self.confirmation.as_mut().filter(|c| c.ticket == ticket) {
@@ -545,6 +559,7 @@ impl Workbench {
             confirmation.waiting = false;
             if let Some(cleanup) = &mut self.cleanup {
                 cleanup.asked = asked;
+                cleanup.doomed = doomed;
             }
             cx.notify();
         }
@@ -557,6 +572,7 @@ impl Workbench {
         };
         let queue = std::mem::take(&mut cleanup.asked);
         cleanup.chosen.clear();
+        self.care.doomed = std::mem::take(&mut cleanup.doomed);
         self.remove_queued(queue, None, Vec::new(), window, cx);
     }
 
@@ -613,6 +629,10 @@ impl Workbench {
                         if let Some(space) = &mut cleanup.space {
                             space.forget(&path);
                         }
+                    }
+                    // What the rules remove keeps its chats: no question named them.
+                    if record.is_none() {
+                        this.delete_doomed_chats(&path, cx);
                     }
                     this.drop_workspace(&path, window, cx);
                 }

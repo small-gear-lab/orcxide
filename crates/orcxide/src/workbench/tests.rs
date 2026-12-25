@@ -3164,6 +3164,130 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn the_chats_of_a_workspace_go_with_it_only_when_wanted_and_agreed_to(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-chats-gone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.create_worktree(repository.clone(), "work".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/work");
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    let chat = |name: &str, place: &std::path::Path, said: &str| {
+        let line = serde_json::json!({"type": "user", "cwd": place, "message": {"content": said}});
+        let file = project.join(name);
+        std::fs::write(&file, format!("{line}\n")).expect("write");
+        file
+    };
+    let gone = chat("a.jsonl", &made, "mend the roof");
+    let kept = chat("b.jsonl", &repository, "keep me");
+    view.update(cx, |workbench, _| {
+        workbench.prefs.chat.delete_with_workspace = true;
+        // Told not to ask, chats that go are still named first.
+        workbench.set_confirmations(crate::config::ConfirmationsConfig {
+            workspaces: false,
+            ..Default::default()
+        });
+    });
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let how = Removal::default();
+                workbench.ask_removal(repository.clone(), made.clone(), how, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.asked())
+    };
+    let said = ask(cx).expect("asked");
+    assert!(
+        said.contains("Chats that will be deleted and can’t be recovered: 1\nmend the roof"),
+        "{said}"
+    );
+    assert!(!said.contains("keep me"), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(made.exists() && gone.exists());
+    ask(cx);
+    cx.refresh().expect("drawn");
+    click_selector("remove", cx);
+    cx.run_until_parked();
+    assert!(!made.exists() && !gone.exists() && kept.exists());
+    cleaned_up_chats_go_too(&view, cx, (&repository, &root), &chat);
+    assert!(kept.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Removed from the list of the cleanup, the chats of a workspace are named and go as well.
+fn cleaned_up_chats_go_too(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    (repository, root): (&std::path::Path, &std::path::Path),
+    chat: &dyn Fn(&str, &std::path::Path, &str) -> PathBuf,
+) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_worktree(repository.to_path_buf(), "more".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let more = root.join("workspaces/repo/more");
+    let listed = chat("c.jsonl", &more, "paint it");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_cleanup(window, cx));
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let cleanup = workbench.cleanup.as_mut().expect("cleanup");
+            cleanup.chosen.insert(more.clone());
+            workbench.ask_chosen(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let said = cx.read_entity(view, |workbench, _| workbench.asked());
+    assert!(said.is_some_and(|said| said.contains("paint it")));
+    cx.refresh().expect("drawn");
+    click_selector("remove", cx);
+    cx.run_until_parked();
+    assert!(!more.exists() && !listed.exists());
+}
+
 /// Wait until the terminal of the active pane has something running in front.
 fn wait_until_busy(view: &Entity<Workbench>, cx: &VisualTestContext) {
     let deadline = Instant::now() + Duration::from_secs(10);

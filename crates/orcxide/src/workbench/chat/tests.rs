@@ -4,9 +4,10 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 
 use super::{click_selector, wait_for, workbench};
+use crate::config::{ChatConfig, ChatWidth, SendShortcut};
 use crate::workbench::Workbench;
 
 pub(super) struct Place {
@@ -204,4 +205,149 @@ fn messages_are_copied_and_earlier_ones_are_loaded(cx: &mut TestAppContext) {
     click_selector("copy-151", cx);
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("m151"));
+}
+
+/// Press `keys` in the field and give the writes to the terminal their time.
+fn press(cx: &mut VisualTestContext, keys: &str) {
+    cx.simulate_keystrokes(keys);
+    cx.run_until_parked();
+}
+
+fn pass(cx: &VisualTestContext) {
+    for _ in 0..20 {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn set(view: &Entity<Workbench>, cx: &mut VisualTestContext, chat: impl FnOnce(&mut ChatConfig)) {
+    view.update(cx, |workbench, cx| {
+        chat(&mut workbench.prefs.chat);
+        cx.notify();
+    });
+}
+
+#[gpui_kit::test]
+fn the_send_key_and_the_queueing_of_follow_ups_are_those_that_are_chosen(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-keys", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    let got = place.root.join("bin/claude.got");
+    let sent = || std::fs::read_to_string(&got).unwrap_or_default();
+    // With Ctrl+Enter, Enter makes a line.
+    set(&view, cx, |c| c.send_shortcut = SendShortcut::ModEnter);
+    cx.simulate_input("one");
+    press(cx, "enter");
+    cx.simulate_input("two");
+    assert_eq!(super::chat_typed(&view, cx), "one\ntwo");
+    press(cx, "ctrl-enter");
+    assert_eq!(super::chat_typed(&view, cx), "");
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_some());
+    // With nothing written, the other way of sending takes what waits first.
+    press(cx, "ctrl-alt-enter");
+    pass(cx);
+    assert!(sent().contains("two"), "{}", sent());
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_none());
+
+    set(&view, cx, |c| c.send_shortcut = SendShortcut::ShiftEnter);
+    cx.simulate_input("three");
+    press(cx, "enter");
+    assert_eq!(super::chat_typed(&view, cx), "three\n");
+    press(cx, "shift-enter");
+    assert_eq!(super::chat_typed(&view, cx), "");
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_some());
+
+    // Without queueing, a follow-up goes at once, and the other way of sending keeps it.
+    set(&view, cx, |c| {
+        c.send_shortcut = SendShortcut::Enter;
+        c.queue_follow_ups = false;
+    });
+    cx.simulate_input("four");
+    press(cx, "enter");
+    pass(cx);
+    assert!(sent().contains("four"), "{}", sent());
+    cx.simulate_input("five");
+    press(cx, "ctrl-enter");
+    pass(cx);
+    assert!(!sent().contains("five"), "{}", sent());
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-1").is_some());
+}
+
+#[gpui_kit::test]
+fn the_chat_is_as_wide_as_the_settings_say(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-width", TOOLS, "exec cat", cx);
+    cx.simulate_resize(size(px(2000.), px(900.)));
+    let width = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        cx.debug_bounds("chat-column").expect("shown").size.width
+    };
+    let comfortable = width(cx);
+    set(&view, cx, |c| c.width = ChatWidth::Wide);
+    let wide = width(cx);
+    set(&view, cx, |c| c.width = ChatWidth::Full);
+    let full = width(cx);
+    assert!(
+        comfortable < wide && wide < full,
+        "{comfortable:?} {wide:?} {full:?}"
+    );
+}
+
+/// Claude Code that waits for text and keeps what it is sent.
+const IDLE: &str = "echo done > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\nexec cat > \"$0.got\"";
+
+#[gpui_kit::test]
+fn a_turn_that_a_limit_ended_is_continued_once_the_limit_resets(cx: &mut TestAppContext) {
+    let limit = r#"{"type":"assistant","timestamp":"t1","isApiErrorMessage":true,"error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your session limit · resets 3pm"}]}}"#;
+    let (place, view, cx) = chat("chat-limit", &format!("{limit}\n"), IDLE, cx);
+    wait_for(&view, "taking", cx);
+    let got = place.root.join("bin/claude.got");
+    let sent = || std::fs::read_to_string(&got).unwrap_or_default();
+    pass(cx);
+    // The reset is not known yet: nothing is sent.
+    assert_eq!(sent(), "");
+    let reset = |view: &Entity<Workbench>, cx: &mut VisualTestContext, at: u64| {
+        view.update(cx, |workbench, cx| {
+            let watched = workbench.care.limits.values_mut().next().expect("watched");
+            watched.at = Some(at);
+            cx.notify();
+        });
+    };
+    let now = crate::workbench::rates::now();
+    reset(&view, cx, now + 3600);
+    pass(cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("usage-limit").is_some());
+    assert_eq!(sent(), "");
+    // Turned off, it is left to the user also after the reset.
+    set(&view, cx, |c| c.resume_after_limit = false);
+    reset(&view, cx, now - 120);
+    pass(cx);
+    assert_eq!(sent(), "");
+    set(&view, cx, |c| c.resume_after_limit = true);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !sent().contains("Continue where you left off.") {
+        assert!(Instant::now() < deadline, "not sent: {}", sent());
+        pass(cx);
+    }
+    pass(cx);
+    assert_eq!(sent().matches("Continue where").count(), 1, "{}", sent());
+}
+
+#[gpui_kit::test]
+fn the_cache_of_an_idle_claude_is_counted_down_on_its_workspace(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-cache", TOOLS, IDLE, cx);
+    wait_for(&view, "taking", cx);
+    pass(cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("cache-timer").is_none());
+    set(&view, cx, |c| c.cache_timer = true);
+    pass(cx);
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.care.idle.len(), 1);
+    });
 }

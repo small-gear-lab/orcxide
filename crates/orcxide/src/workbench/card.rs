@@ -397,6 +397,7 @@ impl Workbench {
                     )
                     .children(self.card_lines(entry, project, head, cx)),
             )
+            .children(self.cache_mark(&worktree.path, cx))
             .children(
                 self.age_of(&worktree.path)
                     .map(|age| div().text_xs().text_color(muted).child(age)),

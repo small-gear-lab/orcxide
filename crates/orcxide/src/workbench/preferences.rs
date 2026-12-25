@@ -15,7 +15,7 @@ use super::floating::Floating;
 use super::project_secrets::Keyring;
 use crate::backend::Change;
 use crate::config::{
-    CompareBase, Config, ConfirmationsConfig, FloatingConfig, OpenInApplication,
+    ChatConfig, CompareBase, Config, ConfirmationsConfig, FloatingConfig, OpenInApplication,
     SourceControlConfig, WorkspacesConfig,
 };
 use crate::i18n::tr;
@@ -46,6 +46,7 @@ pub(super) struct Prefs {
     pub(super) hidden: Hidden,
     /// The pictures of files and folders of a plugin, when one is chosen.
     pub(super) icons: Option<Rc<IconTheme>>,
+    pub(super) chat: ChatConfig,
 }
 
 /// The buttons of the rail that are not wanted.
@@ -117,6 +118,7 @@ impl Workbench {
 
     /// What the settings say of the window as a whole.
     pub fn set_general(&mut self, config: &Config) {
+        self.prefs.chat = config.chat.clone();
         self.prefs.follow_symlinks = config.files.follow_symlinks;
         self.prefs.hidden = Hidden {
             tasks: !config.appearance.show_tasks_button,

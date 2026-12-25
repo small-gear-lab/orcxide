@@ -17,8 +17,50 @@ use orcxide_core::{
 };
 
 use super::{Overlay, Workbench};
+use crate::config::SendShortcut;
 use crate::i18n::{tr, trf};
 use crate::pictures;
+
+/// What Enter does in the field, where that is not what the field does by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Entered {
+    Send,
+    /// Send the other way than the follow-up setting says.
+    Other,
+    Line,
+}
+
+/// Orca's `nativeChatEnterAction`: src/shared/native-chat/input/composer/native-chat-send-shortcut.ts at commit
+/// 482c3f7633df, Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+const fn enter_means(shortcut: SendShortcut, control: bool, shift: bool) -> Option<Entered> {
+    match shortcut {
+        SendShortcut::Enter => {
+            if control {
+                Some(Entered::Other)
+            } else {
+                None
+            }
+        }
+        SendShortcut::ModEnter => {
+            if control {
+                Some(Entered::Send)
+            } else if shift {
+                None
+            } else {
+                Some(Entered::Line)
+            }
+        }
+        SendShortcut::ShiftEnter => {
+            if control {
+                Some(Entered::Other)
+            } else if shift {
+                Some(Entered::Send)
+            } else {
+                Some(Entered::Line)
+            }
+        }
+    }
+}
 
 /// How many names are offered at once.
 const OFFERED: usize = 8;
@@ -71,7 +113,7 @@ impl Composer {
         });
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::Change => this.suggest(window, cx),
-            InputEvent::PressEnter { shift: false, .. } => this.say(window, cx),
+            InputEvent::PressEnter { shift: false, .. } => this.say(false, window, cx),
             _ => {}
         });
         Self {
@@ -387,7 +429,7 @@ impl Workbench {
     }
 
     /// Send what is in the field, with what is attached, to the agent.
-    pub(super) fn say(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn say(&mut self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(chat) = &self.chat else {
             return;
         };
@@ -399,8 +441,9 @@ impl Workbench {
         }
         let (pane, agent) = (chat.pane, chat.kind().to_owned());
         // A command and a file go at once; what is only words waits for the turn to end.
-        let queued =
-            attached.is_empty() && !is_typed_command(&agent, &text) && self.queue_message(&text);
+        let queued = attached.is_empty()
+            && !is_typed_command(&agent, &text)
+            && self.queue_message(&text, reverse);
         let mut writes = Vec::new();
         let shows_terminal =
             attached.is_empty() && bare_command(&agent, &text).is_some_and(|c| c.opens_in_terminal);
@@ -533,6 +576,45 @@ impl Workbench {
             }))
     }
 
+    /// Do what the Enter that was pressed means with the send key that is chosen; false when the field does it.
+    fn enter_in_composer(
+        &mut self,
+        action: &Enter,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match enter_means(
+            self.prefs.chat.send_shortcut,
+            action.secondary,
+            action.shift,
+        ) {
+            None => return false,
+            Some(Entered::Send) => self.say(false, window, cx),
+            Some(Entered::Other) => self.send_the_other_way(window, cx),
+            Some(Entered::Line) => {
+                if let Some(input) = self.composer_mut().map(|c| c.input.clone()) {
+                    input.update(cx, |input, cx| input.insert("\n", window, cx));
+                }
+            }
+        }
+        true
+    }
+
+    /// Queue what is written where it would be sent, or send it where it would be queued. With nothing written, send
+    /// the first message that waits.
+    fn send_the_other_way(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(composer) = self.composer_mut() else {
+            return;
+        };
+        let empty =
+            composer.attached.is_empty() && composer.input.read(cx).value().trim().is_empty();
+        if empty {
+            self.steer_queued(window, cx);
+        } else {
+            self.say(true, window, cx);
+        }
+    }
+
     /// The list of names, the attached files and the field with its buttons.
     pub(super) fn composer_view(composer: &Composer, working: bool, cx: &Context<Self>) -> Div {
         // What is written is sent with Return while the agent works; Stop stands there only while nothing is.
@@ -556,7 +638,21 @@ impl Workbench {
                 }
             }))
             .capture_action(cx.listener(|this, action: &Enter, window, cx| {
-                if !action.shift && this.accept_offer(None, window, cx) {
+                if (!action.shift && this.accept_offer(None, window, cx))
+                    || this.enter_in_composer(action, window, cx)
+                {
+                    cx.stop_propagation();
+                }
+            }))
+            // Where Ctrl+Enter sends, Ctrl+Alt+Enter is the other way of sending; the field has no action for it.
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let held = event.keystroke.modifiers;
+                if event.keystroke.key == "enter"
+                    && held.control
+                    && held.alt
+                    && this.prefs.chat.send_shortcut == SendShortcut::ModEnter
+                {
+                    this.send_the_other_way(window, cx);
                     cx.stop_propagation();
                 }
             }))

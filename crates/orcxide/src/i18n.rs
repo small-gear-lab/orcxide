@@ -350,6 +350,7 @@ mod tests {
         "{path}: schemaVersion",
         "{path}: more than",
         "{picture}: not",
+        "Continue where you left off.",
         // Sent to an agent or a program.
         // The lines of a patch, which is read again.
         "new file mode ",

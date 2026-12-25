@@ -2335,9 +2335,8 @@ than that of the repository (that of a to-do) can be read too.
 - A disk under 10 GB free (5% on small disks), 10 browser tabs unseen for 4 hours and 5 GB of chat history are each
   said on a card, at most one a day, then by the week (the disk by the day, the history once). Only the disk is said in
   the first 10 minutes. Each can be turned off.
-- Not as in Orca: without Memory Saver the card of the tabs closes them; without the deleting of chats with their
-  workspace the card of the history, of Claude Code's and Codex's, opens its folder. Unread marks of muted workspaces
-  are kept.
+- Not as in Orca: without Memory Saver the card of the tabs closes them; without a list of old chats to delete the card
+  of the history, of Claude Code's and Codex's, opens its folder. Unread marks of muted workspaces are kept.
 
 
 ## Completion, hover, diagnostics and places in the editor (#558, ported from Orca)
@@ -2599,3 +2598,23 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   its mode where a mode has none. Icon themes of plugins use the file format of Orca, with SVG files of the plugin.
 - "Reduce visual effects" turns off animations; orcxide draws no blur.
 - There is no name of the machine: nothing in orcxide shows this machine to another one.
+
+## Chat settings (#565)
+
+- The page "Chat" holds the send key, whether follow-ups are queued, resuming after a usage limit, the permission of new
+  chats, font, size and width, deleting chats with a workspace, and the prompt cache timer, with Orca's defaults.
+- The permission is the one of the agents (`agents.permissions`): a chat is an agent in a terminal and has none of its
+  own. What an agent or a project says for itself stays under its settings.
+- Keys as in Orca: with another send key than Enter, Enter makes a line. Ctrl+Enter (Ctrl+Alt+Enter where Ctrl+Enter
+  sends) does the other of queueing and sending for one message; with an empty field it sends the first that waits.
+  Orca's Ctrl+Shift+Enter is not built. A message is never sent into a permission prompt.
+- A usage limit is seen in the session file at the end of the last turn. Codex says when it resets; for Claude Code the
+  usage of the account does, so nothing is resumed while that is not known. A minute after the reset, and at most a day
+  after it, Escape, Orca's message and Return are written to the agent, once. Only an agent that still runs in an open
+  tab is told. Not seen with a signed-in agent at a real limit.
+- Chats are the records of Claude Code and Codex whose every directory is in the workspace; a worktree inside it keeps
+  its own. They are deleted only after a removal that was asked for in the window named them, also when questions are
+  turned off. The cleanup rules and the command line keep them. Other agents keep theirs.
+- The cache timer counts from when a Claude Code was first told to be idle, on the row of its workspace.
+- Not built from Orca's chat settings: what belongs to its own chat runtime (idle stop, compaction, artifacts, link
+  previews, spellcheck and the like), resuming after a restart, line height, the size of code and the contrast.

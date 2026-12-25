@@ -974,6 +974,7 @@ impl Workbench {
         };
         self.change(change, window, cx, move |this, result, window, cx| {
             if result.is_ok() {
+                this.delete_doomed_chats(&path, cx);
                 this.drop_workspace(&path, window, cx);
             } else if !how.force {
                 this.sidebar.refused = Some((repository, path, how.skip_archive));

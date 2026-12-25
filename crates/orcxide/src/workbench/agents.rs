@@ -530,6 +530,8 @@ impl Workbench {
                     this.follow_diff_tabs(window, cx);
                     this.follow_notebooks(window, cx);
                     this.send_queued(cx);
+                    this.follow_limits(window, cx);
+                    this.follow_cache(cx);
                     this.follow_items(window, cx);
                     this.follow_groups(window, cx);
                     this.follow_souls(window, cx);

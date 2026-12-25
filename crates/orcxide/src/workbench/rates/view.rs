@@ -23,7 +23,7 @@ use crate::i18n::{tr, trf};
 const CALM_FOR: u64 = 30 * 60;
 
 /// "47m", "3h 54m" or "6d 7h".
-fn duration(seconds: u64) -> String {
+pub(in crate::workbench) fn duration(seconds: u64) -> String {
     let minutes = seconds / 60;
     let (hours, days) = (minutes / 60, minutes / 1440);
     let pair = |large: u64, unit: &str, small: u64, lower: &str| {

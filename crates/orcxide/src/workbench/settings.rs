@@ -24,13 +24,14 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    CompareBase, Config, Contrast, CursorStyle, DictationMode, FloatingTrigger, GroupOrder,
-    KeyCasing, Ligatures, Percentage, PrefixChoice, ShortcutPriority, Surface, ThemeChoice,
-    UnreadBadge,
+    CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DictationMode,
+    FloatingTrigger, GroupOrder, KeyCasing, Ligatures, Percentage, PrefixChoice, SendShortcut,
+    ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
 pub(super) use cleanup::Policy as CleanupPolicy;
+use orcxide_core::Permissions;
 
 /// What the page of the settings adds to its key context.
 pub(super) const CONTEXT: &str = "SettingsPage";
@@ -90,6 +91,8 @@ pub(super) enum Section {
     Appearance,
     Editor,
     Terminal,
+    /// The chat view of agents.
+    Chat,
     SourceControl,
     Notifications,
     Voice,
@@ -112,11 +115,12 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 21] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
         Self::Terminal,
+        Self::Chat,
         Self::SourceControl,
         Self::Notifications,
         Self::Voice,
@@ -141,6 +145,7 @@ impl Section {
             Self::Appearance => "Appearance",
             Self::Editor => "Editor",
             Self::Terminal => "Terminal",
+            Self::Chat => "Chat",
             Self::SourceControl => "Source Control",
             Self::Notifications => "Notifications",
             Self::Voice => "Voice",
@@ -181,6 +186,7 @@ impl Section {
             Self::Appearance => IconName::Palette,
             Self::Editor => IconName::File,
             Self::Terminal => IconName::SquareTerminal,
+            Self::Chat => IconName::MessageSquare,
             Self::SourceControl => IconName::GitBranch,
             Self::Notifications => IconName::Bell,
             Self::Voice => IconName::Mic,
@@ -202,6 +208,110 @@ impl Section {
 }
 
 const SETTINGS: &[Setting] = &[
+    Setting {
+        key: "agents.permissions",
+        section: Section::Chat,
+        title: "Permissions for new chats",
+        said: "New chats follow each agent’s permission in Settings → Agents.",
+        control: Control::Named(
+            &[("manual", "Ask"), ("auto", "Auto"), ("yolo", "Never ask")],
+            |c| match c.agents.permissions {
+                Permissions::Manual => "manual",
+                Permissions::Auto => "auto",
+                Permissions::Yolo => "yolo",
+            },
+        ),
+    },
+    Setting {
+        key: "chat.send_shortcut",
+        section: Section::Chat,
+        title: "Send messages with",
+        said: "Choose Ctrl+Enter or Shift+Enter to add new lines with Enter.",
+        control: Control::Named(
+            &[
+                ("enter", "Enter"),
+                ("mod-enter", "Ctrl+Enter"),
+                ("shift-enter", "Shift+Enter"),
+            ],
+            |c| match c.chat.send_shortcut {
+                SendShortcut::Enter => "enter",
+                SendShortcut::ModEnter => "mod-enter",
+                SendShortcut::ShiftEnter => "shift-enter",
+            },
+        ),
+    },
+    Setting {
+        key: "chat.queue_follow_ups",
+        section: Section::Chat,
+        title: "Queue follow-ups",
+        said: "Hold messages until the turn ends. Ctrl+Enter, or Ctrl+Alt+Enter when Ctrl+Enter sends, reverses this for one message. With an empty box, it sends the first queued message now.",
+        control: Control::Switch(|c| c.chat.queue_follow_ups),
+    },
+    Setting {
+        key: "chat.resume_after_limit",
+        section: Section::Chat,
+        title: "Resume chats when usage limits reset",
+        said: "When the limit resets at a known time, orcxide asks the agent to resume with the same models, including for subagents.",
+        control: Control::Switch(|c| c.chat.resume_after_limit),
+    },
+    Setting {
+        key: "chat.font_family",
+        section: Section::Chat,
+        title: "Font family",
+        said: "Font used for messages, activity, and the message box.",
+        control: Control::Text(|c| c.chat.font_family.clone()),
+    },
+    Setting {
+        key: "chat.text_size",
+        section: Section::Chat,
+        title: "Text size",
+        said: "Applies to messages, activity and input.",
+        control: Control::Number(terminal::Number::CHAT_TEXT_SIZE),
+    },
+    Setting {
+        key: "chat.width",
+        section: Section::Chat,
+        title: "Width",
+        said: "Limit the width of messages and the message box.",
+        control: Control::Named(
+            &[
+                ("comfortable", "Comfortable"),
+                ("wide", "Wide"),
+                ("full", "Full"),
+            ],
+            |c| match c.chat.width {
+                ChatWidth::Comfortable => "comfortable",
+                ChatWidth::Wide => "wide",
+                ChatWidth::Full => "full",
+            },
+        ),
+    },
+    Setting {
+        key: "chat.delete_with_workspace",
+        section: Section::Chat,
+        title: "Delete chat history with workspaces",
+        said: "Deleting a workspace in the window also deletes the chats of Claude Code and Codex that ran in it, which can’t be recovered. The question before it lists them. The cleanup rules and the command line keep them.",
+        control: Control::Switch(|c| c.chat.delete_with_workspace),
+    },
+    Setting {
+        key: "chat.cache_timer",
+        section: Section::Chat,
+        title: "Cache timer",
+        said: "Show a countdown after a Claude agent becomes idle.",
+        control: Control::Switch(|c| c.chat.cache_timer),
+    },
+    Setting {
+        key: "chat.cache_duration",
+        section: Section::Chat,
+        title: "Timer duration",
+        said: "Match this to your provider’s cache TTL.",
+        control: Control::Named(&[("5m", "5 minutes"), ("1h", "1 hour")], |c| {
+            match c.chat.cache_duration {
+                CacheDuration::FiveMinutes => "5m",
+                CacheDuration::Hour => "1h",
+            }
+        }),
+    },
     Setting {
         key: "language",
         section: Section::General,
@@ -1939,6 +2049,7 @@ impl Workbench {
         div()
             .w(px(256.))
             .flex_none()
+            .min_h_0()
             .flex()
             .flex_col()
             .gap_1()
@@ -1954,7 +2065,18 @@ impl Workbench {
                     .as_ref()
                     .map(|(input, _)| Input::new(input)),
             )
-            .children(sections)
+            // More sections than a low window holds.
+            .child(
+                div()
+                    .id("settings-sections")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .overflow_y_scroll()
+                    .children(sections),
+            )
     }
 
     fn setting_row(

@@ -77,6 +77,7 @@ pub struct Config {
     /// The pictures of files of an enabled plugin, as `plugin/title`.
     pub icon_theme: Option<String>,
     pub files: FilesConfig,
+    pub chat: ChatConfig,
 }
 
 /// An app of the "Open in" menu.
@@ -407,6 +408,87 @@ impl Default for TasksConfig {
             gitlab: true,
             linear: true,
             jira: true,
+        }
+    }
+}
+
+/// Which key sends a message of the chat; with any but `Enter`, plain Enter adds a line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SendShortcut {
+    #[default]
+    Enter,
+    ModEnter,
+    ShiftEnter,
+}
+
+/// How wide the messages of the chat and its field get.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatWidth {
+    #[default]
+    Comfortable,
+    Wide,
+    Full,
+}
+
+/// How long the prompt cache of Claude is kept by the provider.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CacheDuration {
+    #[default]
+    #[serde(rename = "5m")]
+    FiveMinutes,
+    #[serde(rename = "1h")]
+    Hour,
+}
+
+impl CacheDuration {
+    #[must_use]
+    pub const fn seconds(self) -> u64 {
+        match self {
+            Self::FiveMinutes => 300,
+            Self::Hour => 3600,
+        }
+    }
+}
+
+/// The sizes of the text of the chat.
+pub const CHAT_TEXT_SIZES: (f32, f32) = (12.0, 28.0);
+
+/// The chat view and what goes with the chats of agents.
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ChatConfig {
+    pub send_shortcut: SendShortcut,
+    /// Hold what is written while the agent works until its turn ends.
+    pub queue_follow_ups: bool,
+    /// Have the agent go on when the usage limit that ended its turn resets.
+    pub resume_after_limit: bool,
+    /// Empty for the font of the interface.
+    pub font_family: String,
+    pub text_size: f32,
+    pub width: ChatWidth,
+    /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
+    pub delete_with_workspace: bool,
+    /// Count down how long the prompt cache of an idle Claude is kept.
+    pub cache_timer: bool,
+    pub cache_duration: CacheDuration,
+}
+
+impl Default for ChatConfig {
+    fn default() -> Self {
+        Self {
+            send_shortcut: SendShortcut::default(),
+            queue_follow_ups: true,
+            resume_after_limit: true,
+            font_family: String::new(),
+            text_size: 13.0,
+            width: ChatWidth::default(),
+            delete_with_workspace: false,
+            cache_timer: false,
+            cache_duration: CacheDuration::default(),
         }
     }
 }
@@ -1239,6 +1321,9 @@ impl Config {
         }
         if !(0.8..=3.0).contains(&config.font.line_height) {
             return Err(tr("font.line_height must be between 0.8 and 3").to_owned());
+        }
+        if !(CHAT_TEXT_SIZES.0..=CHAT_TEXT_SIZES.1).contains(&config.chat.text_size) {
+            return Err(tr("chat.text_size must be between 12 and 28").to_owned());
         }
         if !(0.0..=1.0).contains(&config.terminal.cursor_opacity) {
             return Err(tr("terminal.cursor_opacity must be between 0 and 1").to_owned());

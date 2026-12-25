@@ -61,6 +61,7 @@ mod bot_tidy;
 mod bot_tool_edit;
 mod bots;
 mod browser;
+mod cache_timer;
 mod card;
 mod chat;
 mod checks;
@@ -148,6 +149,7 @@ mod tray_icon;
 mod unsaved;
 mod updates;
 mod usage;
+mod usage_resume;
 mod view;
 mod view_menu;
 mod write;
@@ -332,6 +334,17 @@ const EDITOR: &str = if cfg!(test) {
     r#"exec ${VISUAL:-${EDITOR:-vi}} ${2:++$2} "$1""#
 };
 
+/// What is looked after for the chats of agents.
+#[derive(Default)]
+struct ChatCare {
+    /// What is known of the sessions of agents, for the limits that end their turns.
+    limits: BTreeMap<Id, usage_resume::Watched>,
+    /// Since when each tab of an idle Claude has been so.
+    idle: BTreeMap<Id, std::time::SystemTime>,
+    /// The chats that go with the workspaces whose removal was agreed to.
+    doomed: Vec<(std::path::PathBuf, Vec<orcxide_core::ChatWithin>)>,
+}
+
 pub struct Workbench {
     side: Option<side::Side>,
     workspaces: Vec<Workspace>,
@@ -355,6 +368,7 @@ pub struct Workbench {
     confirmation: Option<confirm::Confirmation>,
     /// What the removal that is asked about does with uncommitted changes, which the question names.
     discards: orcxide_core::Changes,
+    care: ChatCare,
     /// What is shown instead of the terminals.
     overlay: Option<Overlay>,
     cleanup: Option<cleanup::Cleanup>,
@@ -519,6 +533,7 @@ impl Workbench {
             form: None,
             confirmation: None,
             discards: orcxide_core::Changes::Keep,
+            care: ChatCare::default(),
             overlay: None,
             side: None,
             cleanup: None,

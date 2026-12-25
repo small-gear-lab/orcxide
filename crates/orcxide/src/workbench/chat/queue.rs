@@ -43,12 +43,14 @@ enum Choice {
 }
 
 impl Workbench {
-    /// Keep a message for later, when the agent is busy with a turn or shows a prompt that Enter would answer.
-    pub(in crate::workbench) fn queue_message(&mut self, text: &str) -> bool {
+    /// Keep a message for later, when the agent shows a prompt that Enter would answer, or is busy with a turn and
+    /// follow-ups are queued. `reverse` does the other of the two for this one message of a busy agent.
+    pub(in crate::workbench) fn queue_message(&mut self, text: &str, reverse: bool) -> bool {
         let Some(chat) = &self.chat else {
             return false;
         };
-        if !Self::works(chat) && !Self::asks_permission(chat) {
+        let held = self.prefs.chat.queue_follow_ups != reverse;
+        if !(Self::asks_permission(chat) || held && Self::works(chat)) {
             return false;
         }
         let queue = self.sidebar.queued.entry(chat.pane).or_default();
@@ -70,6 +72,15 @@ impl Workbench {
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
         ];
         self.write_to(pane, writes, cx);
+    }
+
+    /// Send the first message that waits for the agent of the chat, without waiting for its turn to end.
+    pub(in crate::workbench) fn steer_queued(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.choose_queued(0, Choice::Steer, window, cx);
     }
 
     /// Send the first message of each queue whose agent is done with its turn.

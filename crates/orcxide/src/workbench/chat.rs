@@ -11,6 +11,7 @@ pub(super) mod queue;
 mod rows;
 mod tools;
 
+use crate::config::ChatWidth;
 use crate::groups::Item;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
@@ -65,6 +66,15 @@ impl Chat {
     /// `claude` or `codex`.
     pub(super) fn kind(&self) -> &str {
         self.agent.split(':').next().unwrap_or_default()
+    }
+}
+
+/// Orca's widths of the chat: none for one as wide as its place.
+const fn chat_width(width: ChatWidth) -> Option<Rems> {
+    match width {
+        ChatWidth::Comfortable => Some(rems(46.)),
+        ChatWidth::Wide => Some(rems(60.)),
+        ChatWidth::Full => None,
     }
 }
 
@@ -248,6 +258,91 @@ impl Workbench {
         let asks = chat.asked.is_none()
             && !permission
             && Status::read(&chat.status_file) == Some(Status::Waiting);
+        div()
+            .id("chat")
+            .debug_selector(|| "chat".to_owned())
+            .track_focus(&self.overlay_focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .p_2()
+            .gap_2()
+            .text_size(px(self.prefs.chat.text_size))
+            .when(!self.prefs.chat.font_family.is_empty(), |chat| {
+                chat.font_family(SharedString::from(self.prefs.chat.font_family.clone()))
+            })
+            .items_center()
+            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let keys = &event.keystroke;
+                if keys.key == "f" && keys.modifiers.control && !keys.modifiers.shift {
+                    cx.stop_propagation();
+                    this.find_in_chat(window, cx);
+                }
+            }))
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
+                this.attach(dropped.paths(), cx);
+            }))
+            // A file of the explorer.
+            .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dragged: &DraggedFile, _, cx| {
+                this.attach(std::slice::from_ref(&dragged.0), cx);
+            }))
+            // What is shown is as wide as the setting says, in the middle.
+            .child(
+                div()
+                    .debug_selector(|| "chat-column".to_owned())
+                    .w_full()
+                    .when_some(chat_width(self.prefs.chat.width), |column, width| {
+                        column.max_w(width)
+                    })
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Self::show_terminal_row(cx))
+                    .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
+                    .children(
+                        chat.more
+                            .then(|| Self::older_row(chat.earlier.is_some(), cx)),
+                    )
+                    .child(self.messages_view(chat, cx))
+                    .children(asks.then_some(tr(
+                        "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
+                    )))
+                    .children(
+                        permission
+                            .then(|| Self::permission_card(chat, cx))
+                            .flatten(),
+                    )
+                    .children(question)
+                    .children(self.limit_notice(chat.pane).map(|notice| {
+                        div()
+                            .debug_selector(|| "usage-limit".to_owned())
+                            .text_color(cx.theme().warning)
+                            .child(notice)
+                    }))
+                    .children(self.queue_view(chat, cx))
+                    .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
+            )
+            .into_any_element()
+    }
+
+    fn show_terminal_row(cx: &Context<Self>) -> Div {
+        div().flex().justify_end().child(
+            Button::new("show-terminal")
+                .debug_selector(|| "show-terminal".to_owned())
+                .ghost()
+                .xsmall()
+                .icon(IconName::SquareTerminal)
+                .label(tr("Show terminal"))
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
+        )
+    }
+
+    /// What was said, as far as it is shown.
+    fn messages_view(&self, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
         let found = self.found_in_chat(cx).map(|(message, ..)| message);
         let messages = chat.messages.iter().enumerate().map(|(index, message)| {
             let row = if message.tool {
@@ -265,75 +360,19 @@ impl Workbench {
                 .child(row)
         });
         div()
-            .id("chat")
-            .debug_selector(|| "chat".to_owned())
-            .track_focus(&self.overlay_focus)
-            .size_full()
+            .id("messages")
+            .flex_1()
+            .min_h_0()
             .flex()
             .flex_col()
-            .p_2()
-            .gap_2()
-            .text_sm()
-            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
-            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                let keys = &event.keystroke;
-                if keys.key == "f" && keys.modifiers.control && !keys.modifiers.shift {
-                    cx.stop_propagation();
-                    this.find_in_chat(window, cx);
-                }
-            }))
-            .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
-                this.attach(dropped.paths(), cx);
-            }))
-            // A file of the explorer.
-            .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
-            .on_drop(cx.listener(|this, dragged: &DraggedFile, _, cx| {
-                this.attach(std::slice::from_ref(&dragged.0), cx);
-            }))
-            .child(
-                div().flex().justify_end().child(
-                    Button::new("show-terminal")
-                        .debug_selector(|| "show-terminal".to_owned())
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::SquareTerminal)
-                        .label(tr("Show terminal"))
-                        .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
-                ),
-            )
-            .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
+            .gap_3()
+            .overflow_y_scroll()
+            .track_scroll(&chat.scroll)
+            .children(messages)
             .children(
-                chat.more
-                    .then(|| Self::older_row(chat.earlier.is_some(), cx)),
+                chat.messages
+                    .is_empty()
+                    .then_some(tr("Nothing was said yet")),
             )
-            .child(
-                div()
-                    .id("messages")
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .overflow_y_scroll()
-                    .track_scroll(&chat.scroll)
-                    .children(messages)
-                    .children(
-                        chat.messages
-                            .is_empty()
-                            .then_some(tr("Nothing was said yet")),
-                    ),
-            )
-            .children(asks.then_some(tr(
-                "The agent asks for input: answer it in the terminal (Ctrl+Shift+M)",
-            )))
-            .children(
-                permission
-                    .then(|| Self::permission_card(chat, cx))
-                    .flatten(),
-            )
-            .children(question)
-            .children(self.queue_view(chat, cx))
-            .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
-            .into_any_element()
     }
 }

@@ -5,7 +5,7 @@
 //! `src/renderer/src/components/status-bar/`, `composition/status-bar-usage-sections.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
-mod view;
+pub(super) mod view;
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
