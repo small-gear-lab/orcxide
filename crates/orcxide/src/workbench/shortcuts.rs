@@ -670,6 +670,7 @@ pub fn bind_fixed_keys(cx: &mut App) {
     super::confirm::bind_keys(cx);
     super::file_view::bind_notebook_keys(cx);
     operations::bind_keys(cx);
+    file_view::bind_keys(cx);
 }
 
 #[cfg(test)]

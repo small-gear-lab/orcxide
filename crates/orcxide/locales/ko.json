@@ -2469,5 +2469,6 @@
   "Edit {}": "{} 편집",
   "Check the secret name, the region and the profile.": "비밀 이름, 리전, 프로필을 확인하세요.",
   "Use op://<vault>/<item>/<field>": "op://<vault>/<item>/<field> 형식을 사용하세요",
-  "AWS Secrets Manager": "AWS Secrets Manager"
+  "AWS Secrets Manager": "AWS Secrets Manager",
+  "Type a line number to go to (from 1 to {})": "이동할 줄 번호를 입력하세요 (1~{})"
 }

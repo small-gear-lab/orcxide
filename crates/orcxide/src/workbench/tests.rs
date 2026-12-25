@@ -9024,3 +9024,48 @@ fn the_button_for_a_workspace_on_a_project_row_does_not_fold_the_project(cx: &mu
     assert_eq!(folded(cx), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_editor_takes_the_keys_of_its_operations(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-editing-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("a.rs");
+    std::fs::write(&file, "let x = 1;\nlet xs = x;\nf(x);\n").expect("write");
+    cx.update(|window, cx| {
+        super::bind_fixed_keys(cx);
+        view.update(cx, |workbench, cx| workbench.view_file(&file, window, cx));
+    });
+    cx.run_until_parked();
+    let text = |cx: &VisualTestContext| cx.read_entity(&view, Workbench::text_of_file);
+    let press = |cx: &mut VisualTestContext, keys: &str| {
+        cx.simulate_keystrokes(keys);
+        cx.run_until_parked();
+    };
+    press(cx, "ctrl-home ctrl-/");
+    assert_eq!(text(cx), "// let x = 1;\nlet xs = x;\nf(x);\n");
+    press(cx, "ctrl-/ alt-down");
+    assert_eq!(text(cx), "let xs = x;\nlet x = 1;\nf(x);\n");
+    press(cx, "ctrl-z");
+    assert_eq!(text(cx), "let x = 1;\nlet xs = x;\nf(x);\n");
+    press(cx, "ctrl-shift-k");
+    assert_eq!(text(cx), "let xs = x;\nf(x);\n");
+    press(cx, "ctrl-enter");
+    cx.simulate_input("g();");
+    assert_eq!(text(cx), "let xs = x;\ng();\nf(x);\n");
+    // To the line that is typed, then the word there and its next places, which are written over together.
+    press(cx, "ctrl-g");
+    cx.simulate_input("1:10");
+    press(cx, "enter");
+    let at = cx.read_entity(&view, Workbench::cursor_in_file);
+    assert_eq!(at, Some((file.clone(), 1, 10)));
+    press(cx, "ctrl-d ctrl-d");
+    cx.simulate_input("y");
+    assert_eq!(text(cx), "let xs = y;\ng();\nf(y);\n");
+    // Escape leaves the bar with the cursor where it was.
+    press(cx, "ctrl-g escape");
+    press(cx, "ctrl-home ctrl-d ctrl-shift-l");
+    cx.simulate_input("z");
+    assert_eq!(text(cx), "z xs = y;\ng();\nf(y);\n");
+    let _ = std::fs::remove_dir_all(&root);
+}

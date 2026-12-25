@@ -2469,5 +2469,6 @@
   "Edit {}": "{} düzenle",
   "Check the secret name, the region and the profile.": "Adı, bölgeyi ve profili denetleyin.",
   "Use op://<vault>/<item>/<field>": "op://<vault>/<item>/<field> biçimini kullanın",
-  "AWS Secrets Manager": "AWS Secrets Manager"
+  "AWS Secrets Manager": "AWS Secrets Manager",
+  "Type a line number to go to (from 1 to {})": "Gidilecek satır numarasını yazın (1 ile {} arası)"
 }

@@ -2469,5 +2469,6 @@
   "Edit {}": "编辑 {}",
   "Check the secret name, the region and the profile.": "请检查机密名称、区域和配置文件。",
   "Use op://<vault>/<item>/<field>": "请使用 op://<vault>/<item>/<field>",
-  "AWS Secrets Manager": "AWS Secrets Manager"
+  "AWS Secrets Manager": "AWS Secrets Manager",
+  "Type a line number to go to (from 1 to {})": "输入要转到的行号 (1 到 {})"
 }

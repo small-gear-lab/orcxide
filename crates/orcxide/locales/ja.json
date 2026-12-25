@@ -2468,5 +2468,6 @@
   "Edit {}": "{} を編集",
   "Check the secret name, the region and the profile.": "シークレット名、リージョン、プロファイルを確認して。",
   "Use op://<vault>/<item>/<field>": "op://<vault>/<item>/<field> の形式で",
-  "AWS Secrets Manager": "AWS Secrets Manager"
+  "AWS Secrets Manager": "AWS Secrets Manager",
+  "Type a line number to go to (from 1 to {})": "移動する行番号を入力してください (1 から {})"
 }

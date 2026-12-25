@@ -2150,3 +2150,11 @@ terminals.
   secret instead), declarations in `orca.yaml` and which secrets are required, the banner about missing secrets,
   secrets of another host, one `op inject` for several references, and a command line for them. A secret that cannot
   be had in time is left out of the terminal without a word; "Check" says why.
+
+## Editor operations (#547)
+
+- The keys are those of Orca's editor on Linux (Monaco): Ctrl+G, Ctrl+D, Ctrl+Shift+L, Ctrl+/, Shift+Alt+A, Alt+Up/Down,
+  Ctrl+Alt+Shift+Up/Down (copy lines), Ctrl+Shift+K, Ctrl+Enter, Ctrl+Shift+Enter and Ctrl+Shift+\\.
+- In the text of a file they come before the keys of the window: Ctrl+Shift+L does not open Skills there, and
+  Ctrl+Shift+Enter does not zoom the pane.
+- Not built: select line (Ctrl+L stays with the sidebar), undo of the cursor (Ctrl+U), and joining lines.

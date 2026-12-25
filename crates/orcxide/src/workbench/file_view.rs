@@ -2,8 +2,10 @@
 //! are open is in `file_tabs`.
 
 mod aids;
+mod commands;
 mod drafts;
 mod edit;
+mod editing;
 mod external;
 mod find;
 mod language;
@@ -16,6 +18,7 @@ mod viewer;
 pub(super) use viewer::size_text;
 
 pub(super) use drafts::Drafts;
+pub(super) use editing::bind_keys;
 
 use super::add_to_chat::reference;
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
@@ -102,6 +105,10 @@ pub(super) struct FileView {
     zoom: viewer::Zoom,
     /// The bar that searches a PDF, while it is open.
     find: Option<find::Find>,
+    /// The bar that asks for a line, while it is open.
+    goto: Option<editing::Goto>,
+    /// The word that was selected to find more of it, which finds whole words only.
+    word: Option<std::ops::Range<usize>>,
     blame: SharedString,
     pub(super) said: Option<SharedString>,
     /// The file on disk as it was looked at last.
@@ -404,6 +411,8 @@ impl Workbench {
             reading,
             zoom: viewer::Zoom::default(),
             find: None,
+            goto: None,
+            word: None,
             blame: SharedString::default(),
             said: None,
             stamp,
@@ -1125,42 +1134,42 @@ impl Workbench {
                 vim::Mode::Insert => "INSERT".to_owned(),
             }))
             .children(file.said.clone());
-        div()
-            .id("file")
-            .when(focused, |view| {
-                view.key_context(CONTEXT).track_focus(&self.overlay_focus)
-            })
-            .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
-            .on_action(cx.listener(Self::toggle_word_wrap))
-            .on_action(cx.listener(|this, _: &AddSelectionToChat, window, cx| {
-                this.add_selection_to_chat(window, cx);
-            }))
-            .on_action(cx.listener(|this, _: &ToggleMarkdownPreview, window, cx| {
-                this.toggle_markdown_preview(window, cx);
-            }))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                this.find_in_source(&event.keystroke, window, cx);
-            }))
-            .size_full()
-            .flex()
-            .flex_col()
-            .p_2()
-            .gap_2()
-            .text_sm()
-            .child(bar)
-            .children(external::bar(file, cx))
-            .child(
-                div().flex_1().min_h_0().child(
-                    external::compared(file)
-                        .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
-                ),
-            )
-            .children(
-                file.problems
-                    .1
-                    .iter()
-                    .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
-            )
-            .into_any_element()
+        let view = Self::editing_actions(div().id("file"), cx);
+        view.when(focused, |view| {
+            view.key_context(CONTEXT).track_focus(&self.overlay_focus)
+        })
+        .on_action(cx.listener(|this, _: &Save, window, cx| this.save_file(window, cx)))
+        .on_action(cx.listener(Self::toggle_word_wrap))
+        .on_action(cx.listener(|this, _: &AddSelectionToChat, window, cx| {
+            this.add_selection_to_chat(window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ToggleMarkdownPreview, window, cx| {
+            this.toggle_markdown_preview(window, cx);
+        }))
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            this.find_in_source(&event.keystroke, window, cx);
+        }))
+        .size_full()
+        .flex()
+        .flex_col()
+        .p_2()
+        .gap_2()
+        .text_sm()
+        .child(bar)
+        .children(Self::goto_bar(file, cx))
+        .children(external::bar(file, cx))
+        .child(
+            div().flex_1().min_h_0().child(
+                external::compared(file)
+                    .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
+            ),
+        )
+        .children(
+            file.problems
+                .1
+                .iter()
+                .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
+        )
+        .into_any_element()
     }
 }

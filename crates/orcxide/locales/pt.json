@@ -2469,5 +2469,6 @@
   "Edit {}": "Editar {}",
   "Check the secret name, the region and the profile.": "Verifique o nome, a região e o perfil.",
   "Use op://<vault>/<item>/<field>": "Use op://<vault>/<item>/<field>",
-  "AWS Secrets Manager": "AWS Secrets Manager"
+  "AWS Secrets Manager": "AWS Secrets Manager",
+  "Type a line number to go to (from 1 to {})": "Digite o número da linha para onde ir (de 1 a {})"
 }
