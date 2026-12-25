@@ -3,6 +3,7 @@
 mod commit_menu;
 mod conflict;
 mod discard;
+mod editing;
 mod history;
 mod listing;
 mod notes;
@@ -10,7 +11,7 @@ mod picture;
 mod refresh;
 mod sync;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 mod view;
 
 use listing::Listing;
@@ -72,6 +73,8 @@ pub(super) struct Review {
     fields: Option<Fields>,
     /// The note that is being written.
     pub(super) writing: Option<Writing>,
+    /// The new side of the diff, while it is edited.
+    editing: Option<editing::Editing>,
 }
 
 impl Review {

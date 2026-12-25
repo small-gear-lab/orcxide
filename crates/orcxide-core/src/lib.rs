@@ -20,6 +20,7 @@ mod branch_prefix;
 mod composer;
 mod config;
 mod conflict;
+pub mod conflict_markers;
 mod details;
 mod diff;
 mod discard;
@@ -50,6 +51,7 @@ mod review_notes;
 mod search;
 mod secrets;
 mod sessions;
+pub mod side_by_side;
 mod skills;
 mod source;
 mod sparse;
@@ -124,7 +126,7 @@ pub use details::{Details, Link, LinkSource, Naming, Status};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,
-    patch_files, patch_lines, top_of,
+    old_text, patch_files, patch_lines, top_of,
 };
 pub use discard::{Discard, discard, discard_plan};
 pub use disk::disk_space;

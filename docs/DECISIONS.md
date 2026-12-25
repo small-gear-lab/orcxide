@@ -2394,3 +2394,18 @@ than that of the repository (that of a to-do) can be read too.
   have the same fault of the library and are not changed here.
 - Not built from Orca: scrolling while dragging at an edge, the picture of several dragged rows (and a terminal or
   the chat takes only the row that was dragged), and dragging out of the window to another program.
+
+## Editing in the diff, and conflict markers (#560)
+
+- The diff of one file of the working tree has "Edit". It shows the old side, read only, beside the editor of the file
+  itself, with the changed lines coloured and blank rows where one side is shorter. It is the same editor as in the
+  file's tab, which it gets: saving, autosave, drafts, unsaved marks and the questions about a file that changed on
+  disk are those of that tab. Lines do not wrap while it is edited.
+- Unlike Orca, whose diff editor (Monaco) takes typing at once, this is a second view: the diff view of
+  `gpui-component` is read only. Notes on lines are written in the diff view, not while editing, and the diffs of all
+  files are not edited. The old side is read when editing starts: a commit made meanwhile shows after "Stop editing"
+  and "Edit" again.
+- Conflict markers are read as Orca reads them and their parts coloured in every editor of a file. The bar above it
+  counts them, goes to the previous and the next one, and, unlike Orca, resolves the one at the cursor with "Accept
+  Current Change", "Accept Incoming Change" or "Accept Both Changes". Undo brings the markers back. Orca's labels
+  after the marker lines are not there.

@@ -205,7 +205,8 @@ impl Workbench {
             .pictures
             .as_ref()
             .map(|pictures| self.picture_diff(pictures, cx));
-        let diff = diff.filter(|_| pictures.is_none());
+        let edited = self.diff_editors(cx);
+        let diff = diff.filter(|_| pictures.is_none() && edited.is_none());
         let left_out = (self.diff.left_out > 0).then(|| {
             trf(
                 "{} more files are too long to be shown here",
@@ -245,7 +246,8 @@ impl Workbench {
                             .font_weight(FontWeight::MEDIUM)
                             .children(title),
                     )
-                    .child(self.mode_button(cx)),
+                    .children(self.edit_button(cx))
+                    .children(edited.is_none().then(|| self.mode_button(cx))),
             )
             .children(left_out)
             .child(
@@ -266,7 +268,8 @@ impl Workbench {
                             .min_w_0()
                             .h_full()
                             .children(diff)
-                            .children(pictures),
+                            .children(pictures)
+                            .children(edited),
                     ),
             )
             .children(self.note_rows(cx))

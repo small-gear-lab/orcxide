@@ -3,10 +3,11 @@
 
 mod aids;
 mod commands;
+mod conflicts;
 mod drafts;
 mod edit;
 mod editing;
-mod external;
+pub(super) mod external;
 mod find;
 mod language;
 mod notebook;
@@ -310,6 +311,16 @@ impl Workbench {
     }
 
     /// The line and column of the cursor of the file that is open, counted from 1.
+    /// What the editor of the file that is shown, or of the only one, holds.
+    #[cfg(test)]
+    pub(super) fn file_text(&self, cx: &App) -> String {
+        let file = self.file().or_else(|| self.files.first());
+        match file.map(|file| &file.content) {
+            Some(Content::Text { editor, .. }) => editor.read(cx).value().to_string(),
+            _ => String::new(),
+        }
+    }
+
     pub(super) fn cursor_in_file(&self, cx: &App) -> Option<(PathBuf, u32, u32)> {
         let file = self.file()?;
         let Content::Text { editor, .. } = &file.content else {
@@ -368,6 +379,44 @@ impl Workbench {
         self.file().is_some_and(|file| file.look == Look::Source)
     }
 
+    /// The grammar that colors the file at `path`.
+    pub(super) fn language_of(path: &Path, text: &str) -> SharedString {
+        let name = path.file_name().map_or_default(|n| n.to_string_lossy());
+        // Coloring a file of many megabytes takes too long.
+        let language = if u64::try_from(text.len()).is_ok_and(|length| length <= LARGEST) {
+            language::detect(&name, text)
+        } else {
+            "plaintext"
+        };
+        language::grammar(language, &name).into()
+    }
+
+    /// Open a tab for `path` without going to it, unless it has one, and give its editor.
+    pub(super) fn open_behind(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(Id, Entity<EditorState>)> {
+        let here = self.workspace().path.clone();
+        if let Some(file) = self.files.iter_mut().find(|file| file.path == path) {
+            file.workspace = here;
+            file.preview = false;
+        } else {
+            let read = self.load(path.to_owned(), window, cx);
+            if !matches!(read.content, Content::Text { .. }) {
+                return None;
+            }
+            self.files.push(read);
+            self.sync_groups();
+        }
+        let file = self.files.iter().find(|file| file.path == path)?;
+        match &file.content {
+            Content::Text { editor, .. } => Some((file.id, editor.clone())),
+            _ => None,
+        }
+    }
+
     /// Read the file for a tab of the workspace that is shown.
     /// The editor of the file at `path`, holding `text`.
     pub(super) fn new_editor(
@@ -377,22 +426,17 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<EditorState> {
-        let name = path.file_name().map_or_default(|n| n.to_string_lossy());
-        // Coloring a file of many megabytes takes too long.
-        let language = if u64::try_from(text.len()).is_ok_and(|length| length <= LARGEST) {
-            language::detect(&name, text)
-        } else {
-            "plaintext"
-        };
-        let grammar = language::grammar(language, &name);
-        cx.new(|cx| {
+        let grammar = Self::language_of(path, text);
+        let editor = cx.new(|cx| {
             EditorState::new(window, cx)
                 .language(grammar)
                 .line_number(true)
                 .searchable(true)
                 .soft_wrap(!self.kept.view.no_wrap)
                 .default_value(text.to_owned())
-        })
+        });
+        conflicts::follow(&editor, cx);
+        editor
     }
 
     pub(super) fn load(
@@ -1181,6 +1225,16 @@ impl Workbench {
         .on_action(cx.listener(|this, _: &GoToSymbol, window, cx| this.find_symbol(window, cx)))
     }
 
+    /// The bar over a file with conflict markers, where its source is shown.
+    fn conflicts_of(file: &FileView, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        match &file.content {
+            Content::Text { editor, .. } if file.look == Look::Source => {
+                Self::conflict_bar(editor, cx)
+            }
+            _ => None,
+        }
+    }
+
     /// A file in its group: the keys of files go to the one of the focused group.
     pub(super) fn file_view_of(
         &self,
@@ -1270,6 +1324,7 @@ impl Workbench {
         .child(bar)
         .children(Self::goto_bar(file, cx))
         .children(external::bar(file, cx))
+        .children(Self::conflicts_of(file, cx))
         .child(
             div().flex_1().min_h_0().child(
                 external::compared(file)

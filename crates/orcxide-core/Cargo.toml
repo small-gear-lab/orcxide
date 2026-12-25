@@ -23,6 +23,8 @@ serde-saphyr = "3.1"
 fancy-regex = "0.16"
 # Renaming that does not overwrite, and stopping a clone with what it started; `unsafe` is not allowed here.
 rustix = { version = "1.1", features = ["fs", "process"] }
+# The lines two texts differ in; the window has it for its diffs already.
+similar = "2.7"
 # What `.gitignore` leaves out of a folder that is no repository itself.
 ignore = "0.4"
 # Several agents keep their sessions in SQLite. With SQLite's source, so that nothing has to be installed; docs/DECISIONS.md, "Histories in databases".

@@ -272,7 +272,7 @@ fn comparison(file: &FileView, cx: &mut Context<Workbench>) -> Option<Entity<Dif
 }
 
 /// The bar over a file that was written while it has changes that are not saved, or that is gone.
-pub(super) fn bar(file: &FileView, cx: &Context<Workbench>) -> Option<Div> {
+pub(in crate::workbench) fn bar(file: &FileView, cx: &Context<Workbench>) -> Option<Div> {
     let id = file.id;
     let said = match file.outside {
         Outside::Same => return None,

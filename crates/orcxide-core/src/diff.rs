@@ -142,6 +142,25 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
     }
 }
 
+/// The old side of a file as `scope` compares it, with `\n` for every line end. Empty for a file that is new.
+///
+/// # Errors
+///
+/// When the directory is no checkout or git cannot be run.
+pub fn old_text(directory: &Path, scope: Scope, path: &str) -> Result<String, Error> {
+    let top = top(&Local, directory)?;
+    let base = against(&Local, &top, scope)?;
+    let Some(base) = base.first() else {
+        return Ok(String::new());
+    };
+    let name = format!("{base}:{path}");
+    if Local.run(&top, &["cat-file", "-e", &name]).is_err() {
+        return Ok(String::new());
+    }
+    let text = Local.run(&top, &["cat-file", "blob", &name])?;
+    Ok(text.replace("\r\n", "\n"))
+}
+
 /// `git diff` of `paths` between `ends`.
 fn between(
     git: &dyn Git,

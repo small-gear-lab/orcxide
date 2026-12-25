@@ -109,6 +109,7 @@ impl Workbench {
         self.shown_file = Some(id);
         self.overlay = Some(Overlay::File);
         self.cleanup = None;
+        self.follow_diff_tabs(window, cx);
         self.check_file(cx);
         self.follow_notebooks(window, cx);
         self.focus_active(window, cx);
