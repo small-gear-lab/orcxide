@@ -219,8 +219,13 @@ fn safe(text: &str) -> String {
         .collect()
 }
 
+/// The environment, and for the trackers what the window keeps.
 fn environment(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|value| !value.is_empty())
+    let said = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    // A test never reads what whoever runs it keeps.
+    let kept = crate::integrations::file_of_user().filter(|_| !cfg!(test));
+    let stored = kept.map(|file| crate::integrations::load(&file));
+    crate::integrations::layered(said, stored.unwrap_or_default())(name)
 }
 
 fn specs() -> impl Iterator<Item = &'static Spec> {

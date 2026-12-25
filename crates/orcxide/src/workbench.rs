@@ -23,7 +23,7 @@ use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions};
 
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
-use crate::config::{FontConfig, TabsConfig, TerminalConfig};
+use crate::config::{FontConfig, TabsConfig, TasksConfig, TerminalConfig};
 use crate::groups::{Groups, Item, Zone};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
@@ -88,6 +88,7 @@ mod gitlab_page;
 mod guide;
 mod handoff;
 mod hosts;
+mod integrations;
 mod jump;
 mod listing;
 mod mcp_servers;
@@ -982,6 +983,10 @@ impl Workbench {
 
     pub const fn set_tabs(&mut self, tabs: TabsConfig) {
         self.switching.close_pinned_unasked = !tabs.confirm_close_pinned;
+    }
+
+    pub const fn set_task_sources(&mut self, sources: TasksConfig) {
+        self.settings.integrations.sources = sources;
     }
 
     pub const fn set_autosave(&mut self, autosave: bool) {

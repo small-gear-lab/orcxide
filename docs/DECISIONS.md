@@ -2221,3 +2221,18 @@ than that of the repository (that of a to-do) can be read too.
 - To-dos are listed and opened; they are not marked done from the window.
 - Not built: changing reviewers and assignees, comments on a line of the changes, and the squash and branch-removal
   choices of a merge.
+
+## Settings: Integrations and Tasks (#552)
+
+- A token of Linear or Jira that is typed into the window is kept in `integrations.json` in the data directory, mode
+  0600. This replaces "stores nothing" of D16 for these two; the other tokens still come from the environment. It is
+  not the keyring, so that it can be read by `orcxide linear` and `orcxide jira` on a machine without one; moving it
+  there is possible once the secrets of projects (#516) use it.
+- A token of the environment comes first. A kept token goes only to the address it was kept with: none of the
+  `ORCXIDE_JIRA_*` variables of the environment is used with it.
+- A token is checked with the service before it is kept, and is given to `curl` on its standard input.
+- `gh` and `glab` are asked with `auth status`; signing in is left to their own commands, which the card names.
+- The budgets are `gh api rate_limit` and the `RateLimit-*` headers of `glab api -i user`, asked when the section is
+  opened or "Re-check" is pressed.
+- A hidden source is not asked. Unlike Orca, its setup steps are not repeated under Tasks: they are under
+  Integrations. Linear has one workspace, and Jira is signed in to with email and API token only.

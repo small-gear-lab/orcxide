@@ -50,6 +50,13 @@ impl Workbench {
     pub(super) fn tracker_variables(
         &self,
     ) -> impl Fn(&str) -> Option<String> + Send + 'static + use<> {
+        crate::integrations::layered(self.said_variables(), self.kept())
+    }
+
+    /// The same without what the window keeps.
+    pub(super) fn said_variables(
+        &self,
+    ) -> impl Fn(&str) -> Option<String> + Send + 'static + use<> {
         let said = self.review.variables.clone();
         move |name| {
             let value = if cfg!(test) || !said.is_empty() {
@@ -111,23 +118,35 @@ impl Workbench {
         let vars = self.forge_vars.clone();
         let filter = self.review.filter.clone();
         let plain = filter.is_plain() && filter.page == 0;
+        let sources = self.settings.integrations.sources;
         let asking = cx.background_spawn(async move {
             let place = hosted::place(&glab, &vars);
-            place
-                .filter(|place| place.provider == Provider::GitLab)
-                .map_or_else(
-                    || list(&gh, &filter),
-                    |place| {
-                        item::listing(&place, &filter)
-                            .map(|(items, more)| Listing {
-                                items,
-                                more,
-                                filtered: true,
-                                gitlab: true,
-                            })
-                            .map_err(|error| clean(&error))
-                    },
-                )
+            let gitlab = place
+                .as_ref()
+                .is_some_and(|place| place.provider == Provider::GitLab);
+            if !(if gitlab {
+                sources.gitlab
+            } else {
+                sources.github
+            }) {
+                return Ok(Listing {
+                    gitlab,
+                    ..Listing::default()
+                });
+            }
+            place.filter(|_| gitlab).map_or_else(
+                || list(&gh, &filter),
+                |place| {
+                    item::listing(&place, &filter)
+                        .map(|(items, more)| Listing {
+                            items,
+                            more,
+                            filtered: true,
+                            gitlab: true,
+                        })
+                        .map_err(|error| clean(&error))
+                },
+            )
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
@@ -309,7 +328,14 @@ impl Workbench {
 
     pub(super) fn ask_trackers(&self, window: &Window, cx: &Context<Self>) {
         let env = self.tracker_variables();
-        let asking = cx.background_spawn(async move { trackers::list(&env) });
+        let sources = self.settings.integrations.sources;
+        // A source that is not to be listed is asked nothing: it looks as if it had no token.
+        let shown = move |name: &str| {
+            let hidden = (!sources.linear && name == "ORCXIDE_LINEAR_API_KEY")
+                || (!sources.jira && name == "ORCXIDE_JIRA_API_TOKEN");
+            (!hidden).then(|| env(name)).flatten()
+        };
+        let asking = cx.background_spawn(async move { trackers::list(&shown) });
         cx.spawn_in(window, async move |this, cx| {
             let (tickets, errors) = asking.await;
             let _ = this.update(cx, |this, cx| {

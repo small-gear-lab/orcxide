@@ -20,6 +20,7 @@ mod github;
 mod groups;
 mod hook_events;
 mod i18n;
+mod integrations;
 mod launch;
 mod launcher_badge;
 mod layout;
@@ -436,6 +437,8 @@ fn apply(
     workbench.set_updates(config.updates, cx);
     workbench.set_voice(config.voice);
     workbench.set_artifact_service(config.artifacts.url);
+    workbench.set_task_sources(config.tasks);
+    workbench.set_integrations_file(integrations::file_of_user());
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());

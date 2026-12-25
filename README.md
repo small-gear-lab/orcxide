@@ -365,8 +365,12 @@ The same tokens are used to read and make the pull request of a branch.
 ## Linear and Jira
 
 `orcxide tracker list` and Ctrl+Shift+U show the open issues assigned to you. The window can move one to another
-state and make a workspace for it; `orcxide tracker comment` and `title` change the rest. Tokens are read from the
-environment and stored nowhere; `curl` is needed.
+state and make a workspace for it; `orcxide tracker comment` and `title` change the rest; `curl` is needed.
+
+Settings, Integrations says which services are connected and how much of the API budgets of GitHub and GitLab is
+left. Linear and Jira can be connected there: the token is checked with the service and kept in `integrations.json` in
+the data directory, readable by you only, and "Disconnect" removes it. A token in the environment comes first and is
+not stored. Settings, Tasks chooses which of GitHub, GitLab, Linear and Jira the Tasks view lists.
 
 | Tracker | Variables |
 | --- | --- |

@@ -84,12 +84,14 @@ pub(super) enum Section {
     McpServers,
     Accounts,
     Browser,
+    Integrations,
+    Tasks,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 17] = [
         Self::General,
         Self::Appearance,
         Self::Terminal,
@@ -104,6 +106,8 @@ impl Section {
         Self::McpServers,
         Self::Accounts,
         Self::Browser,
+        Self::Integrations,
+        Self::Tasks,
         Self::Values,
     ];
 
@@ -123,6 +127,8 @@ impl Section {
             Self::McpServers => "MCP Servers",
             Self::Accounts => "Accounts",
             Self::Browser => "Browser",
+            Self::Integrations => "Integrations",
+            Self::Tasks => "Tasks",
             Self::Values => "All values",
         }
     }
@@ -138,6 +144,7 @@ impl Section {
                 | Self::Projects
                 | Self::McpServers
                 | Self::Accounts
+                | Self::Integrations
         )
     }
 
@@ -157,6 +164,8 @@ impl Section {
             Self::McpServers => IconName::Plug,
             Self::Accounts => IconName::User,
             Self::Browser => IconName::Globe,
+            Self::Integrations => IconName::Link,
+            Self::Tasks => IconName::ListChecks,
             Self::Values => IconName::List,
         }
     }
@@ -245,6 +254,34 @@ const SETTINGS: &[Setting] = &[
                 FloatingTrigger::StatusBar => "status-bar",
             },
         ),
+    },
+    Setting {
+        key: "tasks.github",
+        section: Section::Tasks,
+        title: "GitHub",
+        said: "Show in Tasks",
+        control: Control::Switch(|c| c.tasks.github),
+    },
+    Setting {
+        key: "tasks.gitlab",
+        section: Section::Tasks,
+        title: "GitLab",
+        said: "Show in Tasks",
+        control: Control::Switch(|c| c.tasks.gitlab),
+    },
+    Setting {
+        key: "tasks.linear",
+        section: Section::Tasks,
+        title: "Linear",
+        said: "Show in Tasks",
+        control: Control::Switch(|c| c.tasks.linear),
+    },
+    Setting {
+        key: "tasks.jira",
+        section: Section::Tasks,
+        title: "Jira",
+        said: "Show in Tasks",
+        control: Control::Switch(|c| c.tasks.jira),
     },
     Setting {
         key: "autosave",
@@ -865,6 +902,7 @@ pub(super) struct Settings {
     shortcuts: shortcuts::Editing,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
+    pub(super) integrations: super::integrations::Integrations,
 }
 
 /// Whether the file of an administrator fixes `key`.
@@ -1083,6 +1121,16 @@ impl Workbench {
         };
         match Config::load_from(Some(&files.user), &files.managed) {
             Ok(config) => {
+                let sources = config.tasks;
+                let shown = [sources.github, sources.gitlab, sources.linear, sources.jira];
+                if key.starts_with("tasks.")
+                    && setting.next(&config).and_then(|new| new.as_bool()) == Some(false)
+                    && shown.into_iter().filter(|on| *on).count() == 1
+                {
+                    self.settings.said = Some(tr("Keep at least one visible in Tasks.").into());
+                    cx.notify();
+                    return;
+                }
                 if let Some(new) = wanted.map(Into::into).or_else(|| setting.next(&config)) {
                     self.put_setting(key, Some(new), window, cx);
                 }
@@ -1165,6 +1213,7 @@ impl Workbench {
                 set_theme(config.theme, Some(window), cx);
                 self.set_autosave(config.autosave);
                 self.set_tabs(config.tabs);
+                self.set_task_sources(config.tasks);
                 self.set_vim(config.vim, window, cx);
                 self.set_side_by_side(config.side_by_side_diff, cx);
                 self.set_notifications(config.notifications.clone());
@@ -1282,6 +1331,9 @@ impl Workbench {
                         this.read_mcp();
                     }
                     this.settings.shortcuts.stop();
+                    if section == Section::Integrations {
+                        this.check_integrations(cx);
+                    }
                     if section == Section::Usage {
                         this.refresh_stats(cx);
                     }
@@ -1405,6 +1457,7 @@ impl Workbench {
             Section::McpServers => self.mcp_card(sought, cx),
             Section::Plugins => self.plugin_cards(sought, cx),
             Section::Accounts => self.account_cards(sought, cx),
+            Section::Integrations => self.integration_cards(sought, cx),
             _ => {
                 let priority = self.priority_row(files, config, sought, cx);
                 self.shortcut_list(files, config, sought, priority, cx)

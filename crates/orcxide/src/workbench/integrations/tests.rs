@@ -1,0 +1,160 @@
+//! Settings > Integrations, with scripts in the place of `gh` and `glab` and a service on this machine.
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
+use orcxide_terminal::SpawnOptions;
+
+use crate::backend::Backend;
+use crate::config::FontConfig;
+use crate::github::trackers::tests::answering;
+use crate::integrations;
+use crate::workbench::settings::SettingsFiles;
+use crate::workbench::{Workbench, bind_keys};
+
+const GH: &str = r#"
+case "$*" in
+  "auth status") exit 0 ;;
+  "api rate_limit") echo '{"resources":{"core":{"limit":5000,"remaining":4999,"reset":0}}}' ;;
+  *) exit 1 ;;
+esac
+"#;
+
+fn wait(cx: &mut VisualTestContext, what: &str, done: impl Fn(&mut VisualTestContext) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "never: {what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    wait(cx, selector, |cx| cx.debug_bounds(selector).is_some());
+    let at = cx.debug_bounds(selector).expect("shown").center();
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn kept(file: &Path) -> Option<String> {
+    integrations::load(file).linear
+}
+
+#[gpui_kit::test]
+fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-integrations-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    std::fs::write(root.join("gh"), GH).expect("script");
+    let (url, served) = answering(&[r#"{"data":{"viewer":{"name":"Ann"}}}"#]);
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let file = root.join("integrations.json");
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let script = root.join("gh").to_string_lossy().into_owned();
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.set_settings_files(Some(files));
+            workbench.set_integrations_file(Some(file.clone()));
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.review.variables = vec![("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone())];
+        });
+    });
+    cx.simulate_keystrokes("ctrl-,");
+    click("section-Integrations", cx);
+    wait(cx, "the budget", |cx| {
+        cx.debug_bounds("budget-gh").is_some()
+    });
+    // `glab` is not there.
+    assert!(cx.debug_bounds("budget-glab").is_none());
+
+    click("connect-Linear", cx);
+    cx.simulate_input("lin_key");
+    click("tracker-save", cx);
+    wait(cx, "kept", |_| kept(&file).is_some());
+    assert_eq!(kept(&file).as_deref(), Some("lin_key"));
+    let asked = served.join().expect("served");
+    assert!(asked[0].to_lowercase().contains("authorization: lin_key"));
+
+    click("disconnect-Linear", cx);
+    assert!(kept(&file).is_some(), "removed unasked");
+    click("disconnect", cx);
+    assert_eq!(kept(&file), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn one_source_stays_visible_in_tasks(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-sources-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let user = root.join("config.toml");
+    let files = SettingsFiles {
+        user: user.clone(),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
+    });
+    cx.simulate_keystrokes("ctrl-,");
+    click("section-Tasks", cx);
+    for row in [
+        "setting-tasks.github",
+        "setting-tasks.gitlab",
+        "setting-tasks.linear",
+        "setting-tasks.jira",
+    ] {
+        click(row, cx);
+    }
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(written.contains("linear = false"), "{written}");
+    assert!(!written.contains("jira"), "the last was hidden: {written}");
+    view.read_with(cx, |workbench, _| {
+        let sources = workbench.settings.integrations.sources;
+        assert!(sources.jira && !sources.github);
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

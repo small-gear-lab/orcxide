@@ -27,6 +27,7 @@ pub struct Config {
     pub updates: UpdatesConfig,
     pub tabs: TabsConfig,
     pub floating: FloatingConfig,
+    pub tasks: TasksConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
     /// The apps of the "Open in" menu of a workspace.
@@ -288,6 +289,28 @@ pub enum FloatingTrigger {
     #[default]
     FloatingButton,
     StatusBar,
+}
+
+/// The sources that the Tasks view lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct TasksConfig {
+    pub github: bool,
+    pub gitlab: bool,
+    pub linear: bool,
+    pub jira: bool,
+}
+
+impl Default for TasksConfig {
+    fn default() -> Self {
+        Self {
+            github: true,
+            gitlab: true,
+            linear: true,
+            jira: true,
+        }
+    }
 }
 
 /// What is done with the tabs.
