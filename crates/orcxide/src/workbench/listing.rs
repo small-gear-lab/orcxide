@@ -392,7 +392,10 @@ fn project_order(
 ) -> Vec<usize> {
     let mut order: Vec<usize> = (0..projects.len()).collect();
     let wanted = &arrangement.filters.projects;
-    order.retain(|&at| wanted.is_empty() || wanted.contains(&projects[at].repository.path));
+    order.retain(|&at| {
+        let repository = &projects[at].repository;
+        !repository.settings.hidden && (wanted.is_empty() || wanted.contains(&repository.path))
+    });
     match arrangement.project_order {
         ProjectOrder::Manual => {
             order.sort_by_key(|&at| dragged(&arrangement.projects, &projects[at].repository.path));
@@ -418,7 +421,8 @@ pub(super) fn arrange(
         project.details.get(path).cloned().unwrap_or_default()
     };
     let mut entries: Vec<(Key, Entry)> = Vec::new();
-    for (at, project) in projects.iter().enumerate() {
+    let listed_projects = projects.iter().enumerate();
+    for (at, project) in listed_projects.filter(|(_, p)| !p.repository.settings.hidden) {
         for (place, worktree) in project.worktrees.iter().enumerate() {
             let known = facts(&worktree.path);
             if listed(project, place, worktree, &arrangement.filters, known) {
@@ -579,6 +583,23 @@ mod tests {
                 format!("{}: {}", group.head.key(&projects), names.join(" "))
             })
             .collect()
+    }
+
+    #[test]
+    fn a_hidden_project_and_its_workspaces_are_not_listed() {
+        let mut projects = projects();
+        projects[1].repository.settings.hidden = true;
+        for group_by in [GroupBy::None, GroupBy::Status, GroupBy::Project] {
+            let arrangement = Arrangement {
+                group_by,
+                ..Arrangement::default()
+            };
+            let groups = arrange(&projects, &arrangement, &known);
+            let entries = groups.iter().flat_map(|group| &group.entries);
+            assert!(entries.clone().all(|entry| entry.project == 0));
+            assert_eq!(entries.count(), 3, "{group_by:?}");
+            assert!(groups.iter().all(|group| group.head != Head::Project(1)));
+        }
     }
 
     fn with(edit: impl FnOnce(&mut Arrangement)) -> Vec<String> {

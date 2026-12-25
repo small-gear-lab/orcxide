@@ -2746,5 +2746,9 @@
   "Can’t reach {}": "{}에 연결할 수 없습니다",
   "Delete {} skills?": "스킬 {}개를 삭제할까요?",
   "Delete {} skills": "스킬 {}개 삭제",
-  "Clear selection": "선택 해제"
+  "Clear selection": "선택 해제",
+  "Color": "색상",
+  "Hide from sidebar": "사이드바에서 숨기기",
+  "Yes": "예",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "프로젝트를 사이드바에서 숨깁니다. 터미널, 에이전트, 자동화는 계속 실행됩니다."
 }

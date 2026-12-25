@@ -2746,5 +2746,9 @@
   "Can’t reach {}": "{} ist nicht erreichbar",
   "Delete {} skills?": "{} Skills löschen?",
   "Delete {} skills": "{} Skills löschen",
-  "Clear selection": "Auswahl aufheben"
+  "Clear selection": "Auswahl aufheben",
+  "Color": "Farbe",
+  "Hide from sidebar": "In der Seitenleiste ausblenden",
+  "Yes": "Ja",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "Blendet das Projekt in der Seitenleiste aus. Seine Terminals, Agenten und Automatisierungen laufen weiter."
 }

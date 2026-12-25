@@ -2746,5 +2746,9 @@
   "Can’t reach {}": "Não é possível acessar {}",
   "Delete {} skills?": "Excluir {} skills?",
   "Delete {} skills": "Excluir {} skills",
-  "Clear selection": "Limpar seleção"
+  "Clear selection": "Limpar seleção",
+  "Color": "Cor",
+  "Hide from sidebar": "Ocultar da barra lateral",
+  "Yes": "Sim",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "Oculta o projeto da barra lateral. Seus terminais, agentes e automações continuam em execução."
 }

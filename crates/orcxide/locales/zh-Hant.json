@@ -2746,5 +2746,9 @@
   "Can’t reach {}": "無法連線到 {}",
   "Delete {} skills?": "要刪除 {} 個技能嗎？",
   "Delete {} skills": "刪除 {} 個技能",
-  "Clear selection": "清除選取"
+  "Clear selection": "清除選取",
+  "Color": "顏色",
+  "Hide from sidebar": "從側邊欄隱藏",
+  "Yes": "是",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "將專案從側邊欄隱藏。其終端機、代理程式和自動化會繼續執行。"
 }

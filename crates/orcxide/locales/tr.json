@@ -2746,5 +2746,9 @@
   "Can’t reach {}": "{} adresine ulaşılamıyor",
   "Delete {} skills?": "{} beceri silinsin mi?",
   "Delete {} skills": "{} beceriyi sil",
-  "Clear selection": "Seçimi temizle"
+  "Clear selection": "Seçimi temizle",
+  "Color": "Renk",
+  "Hide from sidebar": "Kenar çubuğundan gizle",
+  "Yes": "Evet",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "Projeyi kenar çubuğundan gizler. Terminalleri, ajanları ve otomasyonları çalışmaya devam eder."
 }

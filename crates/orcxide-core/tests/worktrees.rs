@@ -671,3 +671,25 @@ fn a_new_branch_takes_the_prefix_and_the_directory_of_the_user() {
     let made = projects.create(&repository, &wanted).expect("create");
     assert_eq!(made.branch.as_deref(), Some("as-asked"));
 }
+
+#[test]
+fn a_color_that_is_none_is_not_kept() {
+    let root = std::env::temp_dir().join(format!("orcxide-color-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("folder")).expect("directory");
+    let mut registry = orcxide_core::Registry::load(root.join("registry.json")).expect("registry");
+    let added = registry.add(&root.join("folder")).expect("added");
+    for (color, kept) in [("#22c55e", true), ("red", false), ("#zzzzzz", false)] {
+        let settings = RepositorySettings {
+            color: Some(color.to_owned()),
+            hidden: true,
+            ..RepositorySettings::default()
+        };
+        registry
+            .configure(&added.path, "", settings)
+            .expect("configure");
+        let settings = registry.settings(&added.path);
+        assert_eq!(settings.color.is_some(), kept, "{color}");
+        assert!(settings.hidden);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

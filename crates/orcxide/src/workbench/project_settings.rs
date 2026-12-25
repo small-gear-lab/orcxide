@@ -6,6 +6,10 @@
 //   src/renderer/src/components/settings/repository/hooks/RepositoryHookPolicySettings.tsx
 //   src/renderer/src/components/settings/repository/project/ProjectEnvVarsSection.tsx
 //   src/renderer/src/components/settings/repository/project/ProjectSecretsSection.tsx
+// and, at commit 482c3f763:
+//   src/renderer/src/components/settings/repository/identity/RepositoryIconColorSection.tsx
+//   src/renderer/src/components/settings/repository/RepositorySidebarVisibilitySection.tsx
+//   src/shared/repository/appearance/repo-badge-color.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
@@ -35,6 +39,8 @@ pub(super) struct Form {
     pub(super) setup: Entity<TextareaState>,
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
+    pub(super) color: Option<String>,
+    pub(super) hidden: bool,
     pub(super) env: EnvRows,
     pub(super) secrets: Secrets,
     pub(super) agents_ask: bool,
@@ -57,6 +63,18 @@ const SETUP_RUNS: [(SetupRun, &str, &str); 3] = [
         "Skip by default",
         "Only run setup when chosen.",
     ),
+];
+
+/// The colors a project can have in the sidebar, those of Orca; the first is none.
+const COLORS: [(u32, &str); 8] = [
+    (0x0073_7373, "#737373"),
+    (0x00ef_4444, "#ef4444"),
+    (0x00f9_7316, "#f97316"),
+    (0x00ea_b308, "#eab308"),
+    (0x0022_c55e, "#22c55e"),
+    (0x0014_b8a6, "#14b8a6"),
+    (0x008b_5cf6, "#8b5cf6"),
+    (0x00ec_4899, "#ec4899"),
 ];
 
 /// The settings that were set, as the question before a removal names them.
@@ -85,6 +103,11 @@ fn set(settings: &RepositorySettings) -> Vec<String> {
         (
             "Agent folder trust",
             settings.agents_ask.then(|| tr("Let agents ask").to_owned()),
+        ),
+        ("Color", settings.color.clone()),
+        (
+            "Hide from sidebar",
+            settings.hidden.then(|| tr("Yes").to_owned()),
         ),
     ]
     .into_iter()
@@ -133,6 +156,8 @@ impl Workbench {
             setup,
             archive,
             setup_run: settings.setup_run,
+            color: settings.color,
+            hidden: settings.hidden,
             env,
             secrets: Secrets::default(),
             agents_ask: settings.agents_ask,
@@ -181,6 +206,8 @@ impl Workbench {
             sparse_presets: form_presets,
             secrets,
             agents_ask: form.agents_ask,
+            color: form.color,
+            hidden: form.hidden,
         };
         let change = Change::Configure {
             repository: form.repository,
@@ -359,6 +386,62 @@ impl Workbench {
             .child(choose("let-agents-ask", tr("Let agents ask"), true))
     }
 
+    /// The color of its mark, and whether the sidebar leaves it out.
+    fn appearance_choices(form: &Form, cx: &Context<Self>) -> Div {
+        let swatches = COLORS.iter().enumerate().map(|(at, &(value, hex))| {
+            let color = (at > 0).then(|| hex.to_owned());
+            let chosen = form.color == color;
+            div()
+                .id(("project-color", at))
+                .debug_selector(move || format!("project-color-{at}"))
+                .size_5()
+                .rounded_full()
+                .border_2()
+                .border_color(if chosen {
+                    cx.theme().foreground
+                } else {
+                    transparent_black()
+                })
+                .bg(rgb(value))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(form) = &mut this.project_form {
+                        form.color.clone_from(&color);
+                        cx.notify();
+                    }
+                }))
+        });
+        let hidden = form.hidden;
+        let choice = |id: &'static str, said: &'static str, hide: bool| {
+            button(id, tr(said), hidden == hide, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(form) = &mut this.project_form {
+                        form.hidden = hide;
+                        cx.notify();
+                    }
+                }))
+        };
+        let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(heading("Color"))
+            .child(div().flex().gap_1().children(swatches))
+            .child(heading("Hide from sidebar"))
+            .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                "Hides the project from the sidebar. Its terminals, agents and automations keep running.",
+            )))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(choice("project-shown", "Show", false))
+                    .child(choice("project-hidden", "Hide", true)),
+            )
+    }
+
     fn project_fields_of(&self, form: &Form, project: &Project, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str, said: &'static str| {
@@ -402,6 +485,7 @@ impl Workbench {
                 "Project-specific display details for the sidebar and tabs.",
             ))
             .child(Input::new(&form.name))
+            .child(Self::appearance_choices(form, cx))
             .children(worktrees)
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))

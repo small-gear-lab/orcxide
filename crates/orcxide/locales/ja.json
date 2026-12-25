@@ -2745,5 +2745,9 @@
   "Can’t reach {}": "{} に接続できません",
   "Delete {} skills?": "{} 個のスキルを削除しますか？",
   "Delete {} skills": "{} 個のスキルを削除",
-  "Clear selection": "選択を解除"
+  "Clear selection": "選択を解除",
+  "Color": "色",
+  "Hide from sidebar": "サイドバーから隠す",
+  "Yes": "はい",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "プロジェクトをサイドバーから隠します。ターミナル、エージェント、オートメーションは動き続けます。"
 }

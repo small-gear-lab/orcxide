@@ -58,6 +58,10 @@ pub struct RepositorySettings {
     pub secrets: Vec<ProjectSecret>,
     /// Let agents ask whether its workspaces are trusted, rather than saying so before they start.
     pub agents_ask: bool,
+    /// The color of its mark in the sidebar, as `#rrggbb`.
+    pub color: Option<String>,
+    /// Left out of the sidebar; what runs in it keeps running.
+    pub hidden: bool,
 }
 
 impl RepositorySettings {
@@ -83,6 +87,11 @@ impl RepositorySettings {
             sparse_presets: self.sparse_presets,
             secrets: tidied_secrets(self.secrets),
             agents_ask: self.agents_ask,
+            color: self.color.filter(|color| {
+                let digits = color.strip_prefix('#');
+                digits.is_some_and(|d| d.len() == 6 && d.chars().all(|c| c.is_ascii_hexdigit()))
+            }),
+            hidden: self.hidden,
         }
     }
 }

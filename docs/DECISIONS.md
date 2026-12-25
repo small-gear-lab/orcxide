@@ -2467,3 +2467,12 @@ left. Skills of a repository cannot be picked.
 
 Not as in Orca yet: installing from links and packages, updating the bundled skills, examples of use, the skills of
 plugins, and sharing (which needs Orca's service).
+
+## The color of a project, and hiding it (#384)
+
+A project can be given one of Orca's colors, which paints the badge before its name in the sidebar, and can be left out of
+the sidebar. Both are kept with its settings. A hidden project and its workspaces are not in the list; it stays in
+Settings, where it is shown again, and what runs in it keeps running.
+
+Not as in Orca yet: icons and emoji of a project, hiding it from the pickers too, its GitHub account, following a
+fork, the command for a GitHub issue, the default Jira project, the trust of agents, and its browser profile.

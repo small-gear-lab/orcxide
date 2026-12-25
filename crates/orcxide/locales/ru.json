@@ -2746,5 +2746,9 @@
   "Can’t reach {}": "Не удаётся связаться с {}",
   "Delete {} skills?": "Удалить навыки ({})?",
   "Delete {} skills": "Удалить навыки ({})",
-  "Clear selection": "Снять выделение"
+  "Clear selection": "Снять выделение",
+  "Color": "Цвет",
+  "Hide from sidebar": "Скрыть из боковой панели",
+  "Yes": "Да",
+  "Hides the project from the sidebar. Its terminals, agents and automations keep running.": "Скрывает проект из боковой панели. Его терминалы, агенты и автоматизации продолжают работать."
 }
