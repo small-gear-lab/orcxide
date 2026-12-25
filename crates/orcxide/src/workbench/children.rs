@@ -104,7 +104,7 @@ impl Workbench {
             .collect()
     }
 
-    fn workers(&self) -> Vec<Started> {
+    pub(super) fn workers(&self) -> Vec<Started> {
         match (&self.backend, &self.bots.automations) {
             (Backend::Daemon(client), Some(store)) => crate::cli::started(store, &client.since),
             _ => Vec::new(),
@@ -199,6 +199,20 @@ impl Workbench {
         let at = self.workspace().tabs.iter().position(|t| t.id == tab);
         if let Some(index) = at {
             self.show_tab(index, window, cx);
+        }
+    }
+
+    /// Show the terminal of the worker that runs in `session`.
+    pub(super) fn show_worker(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let workers = self.workers();
+        let found = workers.iter().find(|w| w.terminal == Some(session));
+        if let Some(terminal) = found.and_then(|w| Child::of(w).terminal) {
+            self.go_to_worker(&terminal, window, cx);
         }
     }
 

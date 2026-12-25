@@ -24,9 +24,9 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DictationMode,
-    FloatingTrigger, GroupOrder, KeyCasing, Ligatures, Percentage, PrefixChoice, SendShortcut,
-    ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+    CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DashboardMode,
+    DictationMode, FloatingTrigger, GroupOrder, KeyCasing, Ligatures, Percentage, PrefixChoice,
+    SendShortcut, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -110,12 +110,14 @@ pub(super) enum Section {
     Tasks,
     /// "Workspace Cleanup".
     Cleanup,
+    /// What Orca offers there.
+    Experimental,
     /// Every other setting, written as in the file.
     Values,
 }
 
 impl Section {
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 22] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
@@ -136,6 +138,7 @@ impl Section {
         Self::Integrations,
         Self::Tasks,
         Self::Cleanup,
+        Self::Experimental,
         Self::Values,
     ];
 
@@ -161,6 +164,7 @@ impl Section {
             Self::Integrations => "Integrations",
             Self::Tasks => "Tasks",
             Self::Cleanup => "Workspace Cleanup",
+            Self::Experimental => "Experimental",
             Self::Values => "All values",
         }
     }
@@ -202,6 +206,7 @@ impl Section {
             Self::Integrations => IconName::Link,
             Self::Tasks => IconName::ListChecks,
             Self::Cleanup => IconName::BrushCleaning,
+            Self::Experimental => IconName::FlaskConical,
             Self::Values => IconName::List,
         }
     }
@@ -364,6 +369,33 @@ const SETTINGS: &[Setting] = &[
         title: "Confirm before closing pinned tabs",
         said: "Ask before a pinned tab is closed.",
         control: Control::Switch(|c| c.tabs.confirm_close_pinned),
+    },
+    Setting {
+        key: "dashboard.enabled",
+        section: Section::Experimental,
+        title: "Agent Dashboard",
+        said: "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.",
+        control: Control::Switch(|c| c.dashboard.enabled),
+    },
+    Setting {
+        key: "dashboard.mode",
+        section: Section::Experimental,
+        title: "Open as",
+        said: "Show the dashboard as an in-window board beside the sidebar or a separate pop-out window.",
+        control: Control::Named(
+            &[("in-window", "In-window"), ("popout", "Pop-out")],
+            |c| match c.dashboard.mode {
+                DashboardMode::InWindow => "in-window",
+                DashboardMode::Popout => "popout",
+            },
+        ),
+    },
+    Setting {
+        key: "dashboard.show_idle",
+        section: Section::Experimental,
+        title: "Show idle agents",
+        said: "Include agents that have gone quiet for 30 minutes without reporting completion. Hidden by default.",
+        control: Control::Switch(|c| c.dashboard.show_idle),
     },
     Setting {
         key: "floating.enabled",
@@ -1928,6 +1960,7 @@ impl Workbench {
                 self.set_workspaces(config.workspaces.clone());
                 self.set_source_control(config.source_control.clone());
                 self.set_floating(config.floating.clone());
+                self.set_dashboard(config.dashboard, cx);
                 crate::look::set_interface(cx, &config.appearance);
                 self.set_usage(config.usage);
                 self.set_usage_history(config.usage_history);

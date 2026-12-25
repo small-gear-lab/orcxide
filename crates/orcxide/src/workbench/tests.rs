@@ -1,6 +1,7 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
 mod code;
+mod dashboard;
 mod editing;
 
 use std::path::{Path, PathBuf};
@@ -34,6 +35,7 @@ pub(super) fn workbench(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut Vis
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -114,6 +116,7 @@ fn connected_with<'a>(
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let deadline = Instant::now() + Duration::from_secs(10);
     let client = loop {
@@ -481,6 +484,7 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-side-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -593,6 +597,7 @@ fn the_list_of_workspaces_scrolls_to_the_one_that_is_shown(cx: &mut TestAppConte
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-scroll-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -659,6 +664,7 @@ fn a_dialog_keeps_what_was_typed_when_adding_fails(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-retry-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -743,6 +749,7 @@ fn a_workspace_is_made_of_an_existing_branch_with_a_first_prompt(cx: &mut TestAp
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-existing-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -812,6 +819,7 @@ fn the_agent_of_a_new_workspace_starts_with_the_chosen_model(cx: &mut TestAppCon
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-model-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -877,6 +885,7 @@ fn a_project_is_cloned_from_the_dialog_which_keeps_a_bad_url(cx: &mut TestAppCon
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-cloned-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -952,6 +961,7 @@ fn the_commands_of_a_repository_run_only_once_accepted(cx: &mut TestAppContext) 
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-hooks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1051,6 +1061,7 @@ fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppConte
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-setup-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1134,6 +1145,7 @@ fn a_sparse_preset_is_saved_and_checks_out_its_directories(cx: &mut TestAppConte
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-sparse-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1213,6 +1225,7 @@ fn a_workspace_is_shown_with_the_emoji_that_were_typed(cx: &mut TestAppContext) 
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-emoji-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1284,6 +1297,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-jump-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1484,6 +1498,7 @@ fn clean_worktrees_can_be_removed_together_and_others_cannot_be_chosen(cx: &mut 
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-clean-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1594,6 +1609,7 @@ fn every_failure_of_a_batch_removal_is_still_said_at_its_end(cx: &mut TestAppCon
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-batch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1673,6 +1689,7 @@ fn an_agent_that_is_typed_into_a_shell_is_recognised(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-typed-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
@@ -1742,6 +1759,7 @@ fn a_bell_nobody_looks_at_is_told_when_wanted(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-bell-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
@@ -1796,6 +1814,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-installed-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
@@ -1907,6 +1926,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-found-{}", std::process::id()));
     let project = root.join("claude/projects/p");
@@ -1980,6 +2000,7 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-sleep-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
@@ -2091,6 +2112,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-chat-{}", std::process::id()));
     let project = root.join("claude/projects/p");
@@ -2155,6 +2177,7 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-permission-{}", std::process::id()));
     let bin = root.join("bin");
@@ -2202,6 +2225,7 @@ fn a_workspace_of_a_project_is_trusted_before_claude_starts_there(cx: &mut TestA
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-trusted-{}", std::process::id()));
     let (bin, home, work) = (root.join("bin"), root.join("home"), root.join("work"));
@@ -2329,6 +2353,7 @@ fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-changes-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
@@ -2479,6 +2504,7 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-find-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
@@ -3065,6 +3091,7 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-removal-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -3575,6 +3602,7 @@ fn one_folder_dropped_on_the_sidebar_becomes_a_project(cx: &mut TestAppContext) 
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-dropped-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -3625,6 +3653,7 @@ fn the_repositories_under_a_folder_are_added_at_once(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-many-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -3706,6 +3735,7 @@ fn files_are_made_renamed_copied_and_deleted_with_the_keys_of_the_explorer(
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-explorer-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -3821,6 +3851,7 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-throw-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -4407,6 +4438,7 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-buttons-{}", std::process::id()));
     let bin = root.join("bin");
@@ -4730,6 +4762,7 @@ fn chatting<'a>(
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let (bin, work) = (root.join("bin"), root.join("work"));
     std::fs::create_dir_all(&bin).expect("directory");
@@ -4925,6 +4958,7 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-past-{}", std::process::id()));
     let project = root.join("claude/projects/p");
@@ -5026,6 +5060,7 @@ fn a_right_click_on_a_row_offers_its_actions(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-row-menu-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -5105,6 +5140,7 @@ fn a_workspace_is_put_to_sleep_and_keeps_its_conversation(cx: &mut TestAppContex
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-row-sleep-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -5593,6 +5629,7 @@ fn keys_go_through_the_workspaces_of_the_sidebar(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-step-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -7200,6 +7237,7 @@ fn a_markdown_preview_has_a_table_of_contents_that_goes_to_a_heading(cx: &mut Te
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-contents-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -7261,6 +7299,7 @@ fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut T
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-mdedit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -7981,6 +8020,7 @@ fn what_overwrites_commits_is_asked_about_with_them_named(cx: &mut TestAppContex
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-parted-{}", std::process::id()));
     let work = parted(&root);
@@ -8077,6 +8117,7 @@ fn several_changes_are_chosen_and_only_those_that_are_seen_are_acted_on(cx: &mut
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-several-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -8593,6 +8634,7 @@ fn with_project<'a>(
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -9206,6 +9248,7 @@ fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
         bind_keys(cx);
+        super::bind_dashboard_keys(cx);
     });
     let root = std::env::temp_dir().join(format!("orcxide-ui-secret-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

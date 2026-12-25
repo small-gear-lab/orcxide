@@ -85,6 +85,10 @@ repository off the list once its terminals are closed. A folder without git can 
 without worktrees, and that is asked about first. A folder with repositories under it offers to add the chosen ones at once. The list is kept in
 `~/.local/share/orcxide/registry.json`.
 
+With `[dashboard] enabled`, or the switch in the settings, the sidebar has an Agent Dashboard: the agents of every
+workspace in columns by their state, over the panes or in a window of its own. A card shows the screen of the agent's
+terminal and goes to it.
+
 A right click on a workspace offers to put it to sleep (its terminals close, and the conversations of its agents can be
 continued), to mark it read or unread, mute it, delete it, edit, pin or move it to a status, open it elsewhere and copy
 its path or name. A right click on a repository offers to make a workspace, open or copy its path, and remove it from
@@ -415,7 +419,7 @@ ShowTasks = ""
 ```
 
 The names are OpenFile, ShowSettings, JumpTo, PreviousWorkspace, NextWorkspace, SelectWorkspace, HistoryBack,
-HistoryForward, ToggleSidebar, ToggleBoard, ShowTasks, ShowFiles, SearchText, ShowDiff, StartAgent, ResumeSession,
+HistoryForward, ToggleSidebar, ToggleBoard, ToggleDashboard (no key unless set), ShowTasks, ShowFiles, SearchText, ShowDiff, StartAgent, ResumeSession,
 ShowActivity, ShowAutomations, ShowBrowser, ShowSkills, OpenExternally, NewTab, ReopenClosedTab, NextTabSameType,
 PreviousTabSameType, NextTab, PreviousTab, PreviousRecentTab, NextTerminalTab, PreviousTerminalTab, SelectTab, Save,
 ExplorerCopyPath, ExplorerCopyRelativePath, ExplorerDelete, CopyTerminalSelection, PasteIntoTerminal, SearchTerminal,

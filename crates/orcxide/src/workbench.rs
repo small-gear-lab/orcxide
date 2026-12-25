@@ -3,6 +3,7 @@
 #[cfg(test)]
 use crate::config::ShortcutPriority;
 use crate::i18n::{tr, trf};
+pub use dashboard::bind_keys as bind_dashboard_keys;
 pub use rates::Source as UsageSource;
 pub use settings::{SettingsFiles, set_theme};
 pub use shortcuts::{Keys, bind_fixed_keys, bind_keys_with, check_keys};
@@ -72,6 +73,7 @@ mod code;
 mod commands;
 mod composer;
 mod confirm;
+mod dashboard;
 mod design;
 mod details;
 mod dialog;
@@ -264,6 +266,8 @@ struct Pane {
     /// Where an agent in it reports, and what it said last.
     status_file: Option<PathBuf>,
     status: Option<Status>,
+    /// Since when the agent has had this status, in seconds since 1970.
+    since: Option<u64>,
     /// The agent that was typed into its shell and is in front.
     recognised: Option<&'static str>,
     /// Said over a terminal that was brought back, until it is used.
@@ -358,6 +362,7 @@ pub struct Workbench {
     updates: updates::Updates,
     projects: projects::Projects,
     tray: tray_icon::TrayIcon,
+    dashboard: dashboard::Dashboard,
     /// The limits of the accounts, and the card that shows them.
     rates: rates::Rates,
     stats: stats::Stats,
@@ -514,6 +519,19 @@ impl Workbench {
         set_up: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
     ) -> Self {
         let saved = backend.load_layout();
+        Self::build(saved.as_ref(), options, backend, font, window, cx, set_up)
+    }
+
+    /// A window with what `saved` names.
+    fn build(
+        saved: Option<&Saved>,
+        options: SpawnOptions,
+        backend: Backend,
+        font: FontConfig,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        set_up: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
+    ) -> Self {
         let (hook_places, status_directory, hook_program, session_roots) = agent_places();
         let mut this = Self {
             workspaces: vec![Workspace::empty(None)],
@@ -526,6 +544,7 @@ impl Workbench {
             updates: updates::Updates::default(),
             projects: projects::Projects::default(),
             tray: tray_icon::TrayIcon::default(),
+            dashboard: dashboard::Dashboard::default(),
             rates: rates::Rates::default(),
             stats: stats::Stats::default(),
             usage_focus: cx.focus_handle(),
@@ -612,7 +631,7 @@ impl Workbench {
             backend,
         };
         set_up(&mut this, window, cx);
-        this.begin(saved.as_ref(), options, window, cx);
+        this.begin(saved, options, window, cx);
         this
     }
 
@@ -730,6 +749,7 @@ impl Workbench {
                 session,
                 status_file: None,
                 status: None,
+                since: None,
                 recognised: None,
                 banner: None,
                 title: None,
@@ -1080,6 +1100,7 @@ impl Workbench {
         self.sync_groups();
         self.mark_host_panes(cx);
         self.ready_unread(window, cx);
+        self.drop_dashboard_under_a_page();
         // What is asked keeps the keys until it is answered.
         if self.focus_question(window, cx)
             || self.focus_confirmation(window, cx)
@@ -1089,6 +1110,8 @@ impl Workbench {
             || self.focus_account_form(window, cx)
             || self.focus_mcp_form(window, cx)
         {
+        } else if let Some(board) = self.dashboard_drawer() {
+            board.focus_handle(cx).focus(window, cx);
         } else if let Some(chat) = self
             .chat
             .as_ref()
@@ -1497,6 +1520,11 @@ impl Workbench {
                 this.focus_active(window, cx);
                 cx.notify();
             }))
+            .on_action(
+                cx.listener(|this, _: &dashboard::ToggleDashboard, window, cx| {
+                    this.toggle_dashboard(window, cx);
+                }),
+            )
             .on_action(cx.listener(|this, _: &ShowSettings, window, cx| {
                 this.toggle_settings(window, cx);
             }))

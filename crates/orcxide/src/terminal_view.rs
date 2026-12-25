@@ -55,7 +55,7 @@ mod keys {
     );
 }
 pub use keys::{ClearScreen, CopySelection, Paste, Search, SelectAll};
-use keys::{SendBackTab, SendTab};
+pub use keys::{SendBackTab, SendTab};
 
 /// Take Tab back from the focus navigation of the window.
 pub fn bind_keys(cx: &mut App) {
@@ -332,7 +332,6 @@ impl TerminalView {
     }
 
     /// The rows of the screen, one per line.
-    #[cfg(test)]
     pub fn screen_text(&self) -> String {
         let Some(session) = &self.session else {
             return String::new();
@@ -523,6 +522,37 @@ impl TerminalView {
         if let Some(picture) = picture {
             self.paste_picture(picture, cx);
         }
+    }
+
+    /// A key that is typed somewhere else than on the terminal, as on its preview: what a key and the input method
+    /// would send, without the composing of the latter.
+    pub fn type_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let pressed = event.keystroke.modifiers;
+        if pressed.platform || self.session.is_none() {
+            return;
+        }
+        let encoded = self.session.as_ref().is_some_and(|session| {
+            encode_stroke(
+                &event.keystroke.key,
+                held_with(pressed),
+                session.keyboard(),
+                Stroke::Press,
+            )
+            .is_some()
+        });
+        if encoded {
+            self.key_down(event, window, cx);
+        } else if let Some(text) = &event.keystroke.key_char
+            && !pressed.control
+        {
+            self.send(text.as_bytes().to_vec());
+        }
+        cx.stop_propagation();
+    }
+
+    /// Tab, which the window binds, from the preview of the terminal.
+    pub fn type_tab(&self, back: bool) {
+        self.send_stroke("tab", back);
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {

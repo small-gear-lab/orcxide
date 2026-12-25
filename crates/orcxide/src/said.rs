@@ -51,6 +51,11 @@ pub fn keep(file: &Path, state: &str, input: &str) -> io::Result<()> {
     }
 }
 
+/// The request that the agent of the status file was given last.
+pub fn last_request(file: &Path) -> Option<String> {
+    fs::read_to_string(file.with_extension("last-prompt")).ok()
+}
+
 /// The first request that the agent of the status file was given.
 pub fn first_request(file: &Path) -> Option<String> {
     fs::read_to_string(file.with_extension("prompt")).ok()
@@ -60,6 +65,7 @@ fn keep_request(file: &Path, payload: &Value) -> io::Result<()> {
     let Some(prompt) = text(payload, &["prompt"]) else {
         return Ok(());
     };
+    fs::write(file.with_extension("last-prompt"), cut(prompt, SCANNED))?;
     if file.with_extension("prompt").exists() {
         return Ok(());
     }

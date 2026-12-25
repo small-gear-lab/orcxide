@@ -16,6 +16,7 @@ mod cli;
 mod config;
 mod connections;
 mod daemon;
+mod dashboard;
 mod design;
 mod emoji;
 mod folder_trust;
@@ -388,6 +389,7 @@ fn main() -> ExitCode {
             set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);
             workbench::bind_fixed_keys(cx);
+            workbench::bind_dashboard_keys(cx);
             workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
@@ -460,6 +462,7 @@ fn apply(
     workbench.set_external_editor(config.external_editor);
     workbench.set_open_in(config.open_in_applications.0);
     workbench.set_floating(config.floating);
+    workbench.set_dashboard(config.dashboard, cx);
     workbench.set_workspaces(config.workspaces);
     look::set_interface(cx, &config.appearance);
     workbench.set_formatters(config.formatters);

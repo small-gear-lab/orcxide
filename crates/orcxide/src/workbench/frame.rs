@@ -222,6 +222,13 @@ impl Workbench {
                         .children(groups.focused().map(|group| self.tab_bar(group, cx)))
                         .child(self.sole_body(shown, cx))
                 };
+                // The dashboard lies over the panes, beside the sidebar.
+                let panes = match self.dashboard_drawer() {
+                    Some(board) => panes
+                        .relative()
+                        .child(div().absolute().inset_0().child(board.clone())),
+                    None => panes,
+                };
                 body.children(self.sidebar(cx))
                     .child(panes)
                     .children(self.side_panel(cx))

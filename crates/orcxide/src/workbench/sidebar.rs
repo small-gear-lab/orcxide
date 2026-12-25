@@ -1209,6 +1209,7 @@ impl Workbench {
                 .overflow_hidden()
                 .child(self.history_row(cx))
                 .child(Self::search_box(cx))
+                .children(self.dashboard_entry(cx))
                 .children(self.bots_section(cx))
                 .child(self.projects_heading(cx))
                 // Only the list scrolls: what is above it and below it stays in place.

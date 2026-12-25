@@ -227,6 +227,7 @@ mod shortcut_names {
         FindInBrowser, ShowBrowserHistory,
     };
     pub(super) use super::super::code::{GoToSymbol, NavigateBack, NavigateForward};
+    pub(super) use super::super::dashboard::ToggleDashboard;
     pub(super) use super::super::keybound::{
         AddReviewNote, CopyContext, FocusWorktreeList, MoveTabLeft, MoveTabRight, OpenPlugins,
         RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts, ToggleChangesView,
@@ -280,6 +281,7 @@ shortcuts! {
         ToggleRightSidebar, "Toggle Right Sidebar", CONTEXT, ["ctrl-l"];
         CollapseProjects, "Collapse / Expand All Projects", CONTEXT, ["ctrl-shift-h"];
         ToggleBoard, "Toggle Workspace Board", CONTEXT, ["ctrl-shift-o"];
+        ToggleDashboard, "Toggle Agent Dashboard", CONTEXT, [];
         ShowTasks, "Open Tasks", CONTEXT, ["ctrl-shift-u"];
         ShowFiles, "Show Explorer", CONTEXT, ["ctrl-shift-e"];
         SearchText, "Show Search", CONTEXT, ["ctrl-shift-s"];
@@ -613,7 +615,7 @@ pub(super) fn hint(action: &dyn Action, cx: &App) -> String {
 }
 
 /// The actions of the window that a terminal does not take from them when it comes first: Orca's.
-const IN_TERMINAL: [&str; 15] = [
+const IN_TERMINAL: [&str; 16] = [
     "SelectAllTerminal",
     "ClearTerminal",
     "EqualizePanes",
@@ -627,6 +629,7 @@ const IN_TERMINAL: [&str; 15] = [
     "NextTerminalTab",
     "PreviousTerminalTab",
     "ToggleBoard",
+    "ToggleDashboard",
     "ToggleChat",
     // What a terminal does itself; its search is for the program first.
     "CopyTerminalSelection",

@@ -522,6 +522,7 @@ impl Workbench {
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
                     this.read_children(cx);
+                    this.read_dashboard(cx);
                     this.open_asked(window, cx);
                     this.follow_disk(window, cx);
                     this.save_when_quiet(cx);
@@ -640,6 +641,7 @@ impl Workbench {
         self.keep_awake();
         self.count_unread();
         if changed {
+            self.read_dashboard(cx);
             cx.notify();
         }
     }

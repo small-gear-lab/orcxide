@@ -34,6 +34,7 @@ pub struct Config {
     pub tabs: TabsConfig,
     pub confirmations: ConfirmationsConfig,
     pub floating: FloatingConfig,
+    pub dashboard: DashboardConfig,
     pub tasks: TasksConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
@@ -277,6 +278,25 @@ pub struct ArtifactsConfig {
 pub struct WindowConfig {
     /// Closing the window keeps the program running in the tray.
     pub minimize_to_tray_on_close: bool,
+}
+
+/// The board of all agents by state, which is off until it is turned on, as in Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DashboardConfig {
+    pub enabled: bool,
+    pub mode: DashboardMode,
+    /// Show the lane of the agents that went quiet without saying that they are done.
+    pub show_idle: bool,
+}
+
+/// Where the dashboard opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DashboardMode {
+    #[default]
+    InWindow,
+    Popout,
 }
 
 /// Agents that hand work to other agents, as `orcxide orchestration` has them.

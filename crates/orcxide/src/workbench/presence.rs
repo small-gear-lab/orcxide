@@ -27,7 +27,11 @@ pub(super) fn speaking(
             continue;
         };
         look(pane, tab, cx);
+        let before = pane.status;
         settle(pane, tab.agent.as_deref(), seen);
+        if pane.status != before {
+            pane.since = Some(super::now());
+        }
         if pane.status > found.0 {
             found = (pane.status, pane.recognised, pane.status_file.clone());
         }

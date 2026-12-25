@@ -25,6 +25,7 @@ use super::Workbench;
 use super::details::name_of;
 use super::listing::{Entry, GroupBy, Head, PrGroup};
 use super::sidebar::small;
+use crate::dashboard::Review;
 use crate::github::branch::State as Checked;
 use crate::github::hosted::{self, Provider};
 use crate::i18n::{tr, trf};
@@ -246,6 +247,22 @@ impl Workbench {
             self.pulls.get(&project.repository.path, worktree)
         });
         found.map_or(PrGroup::InProgress, |pull| pull.group)
+    }
+
+    /// The number and the state of the pull request of a branch.
+    pub(super) fn review_of(
+        &self,
+        repository: &Path,
+        worktree: &Worktree,
+    ) -> Option<(u64, Review)> {
+        let pull = self.pulls.get(repository, worktree)?;
+        let state = match (pull.group, pull.state) {
+            (PrGroup::Done, _) => Review::Merged,
+            (PrGroup::Closed, _) => Review::Closed,
+            (_, Some("Draft")) => Review::Draft,
+            _ => Review::Open,
+        };
+        Some((pull.number, state))
     }
 
     /// The number and the title of the pull request of a branch.

@@ -620,7 +620,6 @@ change ignores `modifiers` until there is a keymap; the compositor sends both on
 - **To do:** drop the copy when a release of `gpui-kit` brings a platform layer without the unwrap. An update of
   `gpui-kit` that asks for another version of the crate leaves the patch unused, which Cargo warns about: check then.
 
-
 ## SSH hosts added in the window (#319)
 
 A host is an `[[ssh_hosts]]` table of the settings with Orca's fields of a manual target (label, host, port, username,
@@ -1333,7 +1332,6 @@ and their names told. Unlike Orca, a paste with headers is refused, since orcxid
 cannot be carried refuses the whole paste rather than being left out without a word. A name that the paste chose and
 that is taken is refused; nothing is replaced. JSON with comments is not read.
 
-
 ## The page of an issue of Linear or Jira (#408)
 
 "Show" on a row of Linear or Jira opens the issue in place of the list, with Orca's words: title, status, priority,
@@ -1433,7 +1431,6 @@ API through `gh api graphql`, so it needs nothing but the `project` scope of the
 - The view that was shown last is kept in one file beside the registry of projects, and opened again.
 - Not built from Orca: pinned and recent projects, resizing and hiding columns, issue types and parent issues, and
   adding items to a project.
-
 
 ## Bots: the pages of the templates (#331)
 
@@ -1774,7 +1771,6 @@ orcxide differs:
   passes `--from` of the coordinator is taken for it.
 - A depth or approval setting is the user's; nothing stops an agent from editing the configuration file.
 
-
 ## Tab groups (#483)
 
 The tabs of a workspace stand in groups side by side, as in Orca, each with its own strip and its own tab in front.
@@ -1818,8 +1814,6 @@ browser out.
   the one that wrote last.
 - The addresses of the browser's pages are kept, not their history, scrolling or what was typed into them. A browser
   that still runs keeps its own pages; a new one opens the remembered addresses once its tab is on the screen.
-
-
 
 ## The rest of the menu of a terminal (#476)
 
@@ -2084,7 +2078,6 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
 - Nothing is sent to a pane whose agent ended, and after Stop the queue is paused until "Resume".
 - The queue is kept while the window lives, not after it. Orca also reorders it and sends all of it.
 
-
 ## Default agent, workspace directory, branch prefix, interface and "Open in" (#515)
 
 As in Orca. The default agent is "Auto" until one is chosen: the first installed one of Orca's order is preselected
@@ -2337,7 +2330,6 @@ than that of the repository (that of a to-do) can be read too.
   the first 10 minutes. Each can be turned off.
 - Not as in Orca: without Memory Saver the card of the tabs closes them; without a list of old chats to delete the card
   of the history, of Claude Code's and Codex's, opens its folder. Unread marks of muted workspaces are kept.
-
 
 ## Completion, hover, diagnostics and places in the editor (#558, ported from Orca)
 
@@ -2618,3 +2610,20 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
 - The cache timer counts from when a Claude Code was first told to be idle, on the row of its workspace.
 - Not built from Orca's chat settings: what belongs to its own chat runtime (idle stop, compaction, artifacts, link
   previews, spellcheck and the like), resuming after a restart, line height, the size of code and the contrast.
+
+## The Agent Dashboard (#574)
+
+Turned on by `[dashboard] enabled`, as in Orca, it adds an entry to the left sidebar with the number of agents in each
+state. It opens over the panes, or in a window of its own (`mode = "popout"`): a column for the agents that need you,
+that work, and that are done, and one for the idle ones when `show_idle` is on. A card says what was last asked and
+answered; pressing it shows the screen of the terminal, which takes the keys once pressed, and `Open worktree` goes
+there. The window of its own goes away with the main window and with the setting. There is no key for it unless one is
+set, as in Orca.
+
+Not as in Orca yet:
+
+- The preview is the text of the screen, without colors, cursor or the composing of an input method.
+- The window of its own does not keep its place and size.
+- A worker without a tab has no preview: pressing it opens its terminal.
+- The board has no settings page of its own: "Board settings" is a menu on the board, and the same switches are in the
+  settings.

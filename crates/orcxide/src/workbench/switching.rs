@@ -249,6 +249,9 @@ impl Workbench {
     pub(super) fn key_context(&self) -> KeyContext {
         let mut context = KeyContext::default();
         context.add(WINDOW);
+        if self.dashboard_drawer().is_some() {
+            context.add(super::dashboard::OPEN_CONTEXT);
+        }
         if self.switching.switcher.is_some() {
             context.add(CONTEXT);
         }
