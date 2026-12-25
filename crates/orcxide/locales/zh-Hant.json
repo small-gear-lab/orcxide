@@ -2964,5 +2964,8 @@
   "Move to New Window": "移到新視窗",
   "Move to Window": "移到視窗",
   "In another window": "在另一個視窗中",
-  "{} and {} more": "{} 及另外 {} 個"
+  "{} and {} more": "{} 及另外 {} 個",
+  "Reasoning": "推理",
+  "Context compacted": "上下文已壓縮",
+  "Conversation interrupted": "對話已中斷"
 }

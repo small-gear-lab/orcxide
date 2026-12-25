@@ -71,7 +71,7 @@ pub fn chats_within(roots: &[Roots], directory: &Path, others: &[PathBuf]) -> Ve
                 if !seen.insert(real) || !ran_within(&file, directory, &others) {
                     continue;
                 }
-                let title = reading_of(agent, &file, MESSAGES)
+                let title = reading_of(agent, &file, MESSAGES, false)
                     .and_then(|reading| reading.named.or(reading.first))
                     .unwrap_or_default();
                 let title = title

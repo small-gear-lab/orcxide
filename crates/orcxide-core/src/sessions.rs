@@ -1,5 +1,7 @@
 //! The past conversations that agents keep on this machine.
 
+mod asides;
+pub use asides::Aside;
 mod cache;
 mod calls;
 pub use calls::{Call, Change, FileEdit, Line};
@@ -224,6 +226,16 @@ pub struct Message {
     pub pictures: Vec<Picture>,
     /// When it was said, in seconds since 1970, for the agents whose conversation is shown as a chat.
     pub at: Option<i64>,
+    /// What is neither said nor a call: only a chat is told of these.
+    pub aside: Option<Aside>,
+}
+
+impl Message {
+    /// Said by the user or the agent: neither a call nor an event.
+    #[must_use]
+    pub const fn said(&self) -> bool {
+        !self.tool && self.aside.is_none()
+    }
 }
 
 /// How many messages of a conversation are shown.
@@ -259,13 +271,17 @@ pub fn session_file_of(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> 
 /// What was said in a session, the oldest first, as far as it is shown.
 #[must_use]
 pub fn conversation(agent: &str, file: &Path) -> Vec<Message> {
-    conversation_window(agent, file, MESSAGES).0
+    window(agent, file, MESSAGES, false).0
 }
 
-/// The last `limit` messages of a session, and whether there are earlier ones.
+/// What a chat shows: the last `limit` messages with the reasoning of the agent and what happened between them.
 #[must_use]
-pub fn conversation_window(agent: &str, file: &Path, limit: usize) -> (Vec<Message>, bool) {
-    let mut reading = reading_of(agent, file, limit).unwrap_or_default();
+pub fn chat_window(agent: &str, file: &Path, limit: usize) -> (Vec<Message>, bool) {
+    window(agent, file, limit, true)
+}
+
+fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> (Vec<Message>, bool) {
+    let mut reading = reading_of(agent, file, limit, chat).unwrap_or_default();
     let extra = reading.messages.len().saturating_sub(limit);
     let messages = reading.messages.split_off(extra);
     (messages, extra > 0 || reading.dropped)
@@ -355,6 +371,8 @@ struct Reading {
     dropped: bool,
     /// When the record that is being read was written.
     at: Option<i64>,
+    /// Read for a chat, which shows the reasoning and the events too.
+    chat: bool,
     /// The message of Gemini that was read last, and whether it said something.
     last: Option<(String, bool)>,
 }
@@ -382,6 +400,7 @@ impl Reading {
             call: None,
             pictures,
             at: self.at,
+            aside: None,
         });
         self.trim();
         if message.is_empty() {
@@ -394,6 +413,23 @@ impl Reading {
             self.text.push_str(&message.to_lowercase());
             self.text.push('\n');
         }
+    }
+
+    /// Something that is shown in the chat only.
+    fn aside(&mut self, aside: Aside, text: &str) {
+        if !self.chat {
+            return;
+        }
+        self.messages.push(Message {
+            from_user: false,
+            text: text.trim().to_owned(),
+            tool: false,
+            call: None,
+            pictures: Vec::new(),
+            at: self.at,
+            aside: Some(aside),
+        });
+        self.trim();
     }
 
     /// Listing many sessions must not keep all they hold.
@@ -429,6 +465,7 @@ impl Reading {
             call: None,
             pictures: Vec::new(),
             at: self.at,
+            aside: None,
         });
         self.trim();
     }
@@ -456,7 +493,11 @@ impl Reading {
     /// The files of the pictures of the last message of the user.
     fn pictured(&mut self, paths: Vec<PathBuf>) {
         let pictures = paths.into_iter().map(Picture::File).collect();
-        let last = self.messages.iter_mut().rev().find(|message| !message.tool);
+        let last = self
+            .messages
+            .iter_mut()
+            .rev()
+            .find(|message| message.said());
         let Some(message) = last.filter(|message| message.from_user) else {
             self.hear_with("user", "", pictures);
             return;
@@ -478,6 +519,9 @@ impl Reading {
             self.pictured(paths);
             return;
         }
+        if self.chat && self.claude_aside(line) {
+            return;
+        }
         match field("type") {
             Some("ai-title") => self.named = field("aiTitle").map(str::to_owned),
             Some("custom-title") => self.named = field("customTitle").map(str::to_owned),
@@ -486,6 +530,8 @@ impl Reading {
                     self.directory = field("cwd").map(PathBuf::from);
                 }
                 if let Some(content) = line.pointer("/message/content") {
+                    // What the agent thought came before what it then said.
+                    self.claude_thoughts(content);
                     let pictures = pictures::in_content(content);
                     self.hear_with(role, &said(content), pictures);
                     for part in content.as_array().into_iter().flatten() {
@@ -519,6 +565,17 @@ impl Reading {
                 self.id = field("id").map(str::to_owned);
                 self.directory = field("cwd").map(PathBuf::from);
             }
+            Some("response_item") if field("type") == Some("reasoning") => {
+                let thought = asides::codex_reasoning(payload);
+                if !thought.is_empty() {
+                    self.aside(Aside::Reasoning, &thought);
+                }
+            }
+            Some("event_msg") => match field("type") {
+                Some("turn_aborted") => self.aside(Aside::Interrupted, ""),
+                Some("context_compacted") => self.aside(Aside::Compaction, ""),
+                _ => {}
+            },
             Some("response_item") if field("type") == Some("function_call") => {
                 // The arguments are JSON inside a string.
                 let input = field("arguments")
@@ -571,7 +628,7 @@ impl Reading {
         }
         let title = self.named.or(self.first)?;
         let title = title.lines().next()?.chars().take(TITLE).collect();
-        let last = self.messages.iter().rev().find(|message| !message.tool);
+        let last = self.messages.iter().rev().find(|message| message.said());
         let preview = last.map_or_default(|message| {
             let words: Vec<&str> = message.text.split_whitespace().collect();
             words.join(" ").chars().take(PREVIEW).collect()
@@ -589,12 +646,13 @@ impl Reading {
 }
 
 fn read(agent: &'static str, file: &Path, modified: u64) -> Option<Session> {
-    reading_of(agent, file, MESSAGES)?.session(agent, file, modified)
+    reading_of(agent, file, MESSAGES, false)?.session(agent, file, modified)
 }
 
-fn reading_of(agent: &str, file: &Path, limit: usize) -> Option<Reading> {
+fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Reading> {
     let mut reading = Reading {
         limit,
+        chat,
         ..Reading::default()
     };
     // Copilot may keep each session in a directory of its own.

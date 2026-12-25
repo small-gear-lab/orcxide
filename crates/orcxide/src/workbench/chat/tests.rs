@@ -351,3 +351,20 @@ fn the_cache_of_an_idle_claude_is_counted_down_on_its_workspace(cx: &mut TestApp
         assert_eq!(workbench.care.idle.len(), 1);
     });
 }
+
+#[gpui_kit::test]
+fn the_reasoning_is_folded_and_events_are_lines(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"Weigh it"}]}}"#,
+        "\n",
+        r#"{"type":"system","subtype":"compact_boundary"}"#,
+        "\n",
+    );
+    let (_place, _view, cx) = chat("chat-asides", said, "exec cat", cx);
+    assert!(cx.debug_bounds("aside-1").is_some());
+    assert!(cx.debug_bounds("reasoning-text").is_none());
+    click_selector("aside-0", cx);
+    assert!(cx.debug_bounds("reasoning-text").is_some());
+    click_selector("aside-0", cx);
+    assert!(cx.debug_bounds("reasoning-text").is_none());
+}

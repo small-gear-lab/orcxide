@@ -99,7 +99,7 @@ fn time(index: usize, at: i64) -> Option<impl IntoElement> {
 }
 
 /// The words of a message as Markdown that can be selected, with a button to copy each block of code.
-fn words(index: usize, text: &str) -> TextView {
+pub(super) fn words(index: usize, text: &str) -> TextView {
     TextView::markdown(("said", index), text.to_owned())
         .selectable(true)
         .code_block_actions(move |block, _, _| {

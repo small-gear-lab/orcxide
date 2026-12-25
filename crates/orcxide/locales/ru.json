@@ -2964,5 +2964,8 @@
   "Move to New Window": "Переместить в новое окно",
   "Move to Window": "Переместить в окно",
   "In another window": "В другом окне",
-  "{} and {} more": "{} и ещё {}"
+  "{} and {} more": "{} и ещё {}",
+  "Reasoning": "Рассуждения",
+  "Context compacted": "Контекст сжат",
+  "Conversation interrupted": "Разговор прерван"
 }

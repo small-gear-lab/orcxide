@@ -6,6 +6,7 @@
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
 mod approval;
+mod asides;
 mod find;
 pub(super) mod queue;
 mod rows;
@@ -24,9 +25,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{
-    Message, Question, Roots, codex_questions_in, conversation_window, session_file_of,
-};
+use orcxide_core::{Message, Question, Roots, chat_window, codex_questions_in, session_file_of};
 
 use super::composer::Composer;
 use super::question::Asked;
@@ -202,7 +201,7 @@ impl Workbench {
                 return None;
             }
             let asks = (agent == "codex").then(|| codex_questions_in(&file));
-            let (messages, more) = conversation_window(&agent, &file, limit);
+            let (messages, more) = chat_window(&agent, &file, limit);
             let pictures = rows::drawn(&messages);
             Some(((messages, pictures, more), (file, modified), asks))
         });
@@ -345,11 +344,13 @@ impl Workbench {
     fn messages_view(&self, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
         let found = self.found_in_chat(cx).map(|(message, ..)| message);
         let messages = chat.messages.iter().enumerate().map(|(index, message)| {
-            let row = if message.tool {
-                Self::tool_row(chat, index, message, cx)
-            } else {
-                let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
-                rows::said_row(index, message, pictures, cx)
+            let row = match &message.aside {
+                Some(aside) => Self::aside_row(chat, index, aside, message, cx),
+                None if message.tool => Self::tool_row(chat, index, message, cx),
+                None => {
+                    let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
+                    rows::said_row(index, message, pictures, cx)
+                }
             };
             div()
                 .rounded_md()

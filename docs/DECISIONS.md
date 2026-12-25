@@ -2650,3 +2650,12 @@ Not as in Orca yet:
   group.
 - The other windows do not keep their place and size.
 - The activity list and the count of the tray are of the main window only.
+
+## Reasoning and events in the chat (ported from Orca)
+
+- The reasoning of Claude Code (`thinking`) and of Codex (`reasoning`, its text or summary) is a folded "Reasoning"
+  row. A record that holds only an encrypted thought shows nothing. A transcript does not say how long it took, so
+  Orca's "Thought for …" is not said.
+- A compaction and an interruption are lines across the chat; the summary that Claude Code writes after compacting is
+  not shown. An error of the API is shown in the colour of an error.
+- Only the chat reads these. The list of sessions, the command line and handoffs see what was said and the calls.

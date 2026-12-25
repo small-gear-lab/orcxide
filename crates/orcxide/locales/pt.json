@@ -2964,5 +2964,8 @@
   "Move to New Window": "Mover para nova janela",
   "Move to Window": "Mover para janela",
   "In another window": "Em outra janela",
-  "{} and {} more": "{} e mais {}"
+  "{} and {} more": "{} e mais {}",
+  "Reasoning": "Raciocínio",
+  "Context compacted": "Contexto compactado",
+  "Conversation interrupted": "Conversa interrompida"
 }

@@ -2963,5 +2963,8 @@
   "Move to New Window": "新しいウィンドウに移動",
   "Move to Window": "ウィンドウに移動",
   "In another window": "別のウィンドウで表示中",
-  "{} and {} more": "{} ほか {} 件"
+  "{} and {} more": "{} ほか {} 件",
+  "Reasoning": "思考",
+  "Context compacted": "コンテキストを圧縮しました",
+  "Conversation interrupted": "会話を中断しました"
 }

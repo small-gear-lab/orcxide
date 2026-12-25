@@ -2964,5 +2964,8 @@
   "Move to New Window": "새 창으로 이동",
   "Move to Window": "창으로 이동",
   "In another window": "다른 창에 있음",
-  "{} and {} more": "{} 외 {}개"
+  "{} and {} more": "{} 외 {}개",
+  "Reasoning": "추론",
+  "Context compacted": "컨텍스트 압축됨",
+  "Conversation interrupted": "대화가 중단됨"
 }

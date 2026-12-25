@@ -2964,5 +2964,8 @@
   "Move to New Window": "Yeni pencereye taşı",
   "Move to Window": "Pencereye taşı",
   "In another window": "Başka bir pencerede",
-  "{} and {} more": "{} ve {} tane daha"
+  "{} and {} more": "{} ve {} tane daha",
+  "Reasoning": "Akıl yürütme",
+  "Context compacted": "Bağlam sıkıştırıldı",
+  "Conversation interrupted": "Konuşma kesildi"
 }

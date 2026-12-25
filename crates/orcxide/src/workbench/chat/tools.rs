@@ -177,16 +177,9 @@ impl Workbench {
                     .child(mark)
                     .child(div().min_w_0().truncate().child(title(message)))
                     .when(call.is_some(), |row| {
-                        row.cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let Some(chat) = &mut this.chat else {
-                                    return;
-                                };
-                                if !chat.opened.remove(&toggled) {
-                                    chat.opened.insert(toggled.clone());
-                                }
-                                cx.notify();
-                            }))
+                        row.cursor_pointer().on_click(
+                            cx.listener(move |this, _, _, cx| this.toggle_row(&toggled, cx)),
+                        )
                     }),
             )
             .children(open.map(|call| detail(&key, call, cx)))
