@@ -125,6 +125,21 @@ impl Workbench {
         }
     }
 
+    /// Read the history of the user, when the browser has not done so yet.
+    pub(in crate::workbench) fn read_history(&mut self) {
+        if self.browser.fields.is_none() && self.browser.visits.history.is_empty() {
+            self.browser.visits.history = kept();
+        }
+    }
+
+    /// The titles and addresses of the few visited pages that have `typed`.
+    pub(in crate::workbench) fn visited_pages(&self, typed: &str) -> Vec<(String, String)> {
+        let pages = self.browser.visits.history.pages(typed, now()).into_iter();
+        pages
+            .map(|visit| (visit.title.clone(), visit.url.clone()))
+            .collect()
+    }
+
     /// What is typed into the address bar has changed, or the bar was pressed.
     pub(super) fn suggest_visits(&mut self, cx: &mut Context<Self>) {
         let Some(fields) = &self.browser.fields else {

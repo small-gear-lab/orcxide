@@ -433,7 +433,13 @@ impl Workbench {
     }
 
     /// Keep with a new workspace what it was made for, which its card says.
-    fn note_link(&mut self, path: PathBuf, link: Link, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn note_link(
+        &mut self,
+        path: PathBuf,
+        link: Link,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let details = Details {
             links: vec![link],
             ..Details::default()

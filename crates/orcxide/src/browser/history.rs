@@ -217,6 +217,24 @@ impl History {
         found.into_iter().map(|(_, _, visit)| visit).collect()
     }
 
+    pub const fn is_empty(&self) -> bool {
+        self.visits.is_empty()
+    }
+
+    /// The few pages that the list to jump with offers for `typed`: none for a single letter, a path or a search that
+    /// is asked for with `?`, and none that has it only in what is asked of the page.
+    pub fn pages(&self, typed: &str, now: i64) -> Vec<&Visit> {
+        if typed.chars().count() < 2 || typed.len() > 2048 || typed.starts_with(['/', '~', '?']) {
+            return Vec::new();
+        }
+        let sought = typed.to_lowercase();
+        let found = self.matches(typed, now).into_iter().filter(|visit| {
+            let page = visit.url.split(['?', '#']).next().unwrap_or_default();
+            page.to_lowercase().contains(&sought) || visit.title.to_lowercase().contains(&sought)
+        });
+        found.take(3).collect()
+    }
+
     /// The rows under an address bar that holds `value`. The first is what Enter does with it.
     pub fn suggestions(&self, value: &str, now: i64) -> Vec<Suggestion> {
         let visited = |visit: &Visit| Suggestion {
@@ -265,6 +283,26 @@ fn score(visit: &Visit, now: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_few_pages_are_offered_and_none_for_what_is_only_asked_of_one() {
+        let mut history = super::History::default();
+        for url in [
+            "https://docs.rs/serde",
+            "https://docs.rs/tokio",
+            "https://docs.rs/url",
+            "https://docs.rs/jiff",
+            "https://search.test/?q=crate",
+        ] {
+            history.visit(url, "", 1).expect("kept nowhere");
+        }
+        let pages = |typed: &str| history.pages(typed, 2).len();
+        assert_eq!(pages("docs"), 3);
+        assert_eq!(pages("serde"), 1);
+        for none in ["d", "crate", "/docs", "?docs"] {
+            assert_eq!(pages(none), 0, "{none}");
+        }
+    }
+
     use super::*;
 
     const HOUR: i64 = 3_600_000;

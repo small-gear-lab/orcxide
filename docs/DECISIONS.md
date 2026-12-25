@@ -1149,7 +1149,13 @@ faces, proposals a bot offers with a card, importing a bot from another app's fo
   the list is closed. It is there only with more than one host or project. What is of no project, as the settings and
   the bots, stays listed. The projects are not grouped across hosts, where Orca can join the same repository of two
   hosts into one project.
-- Orca's issues-and-tasks results, browser history and simulator results are not there.
+- What is typed also lists up to three visited pages of the browser, from two letters on, and, 600 ms after the last
+  letter, open issues: of the repositories of this computer with `gh` or `glab`, and of one's own in Linear and Jira,
+  where Orca searches all of those two. Nothing is listed of the history before something is typed. Orca offers
+  visited pages in the field for a new tab rather than here.
+- A pasted address of an issue, a pull request or a merge request offers a workspace for it. It is made in the project
+  whose `origin` is that repository and in no other, so that a number is never fetched from the wrong one.
+- Orca's simulator results are not there.
 - The actions are offered only where they can be done, as in Orca. "Split Right" and "Split Down" are there while a
   chat is in front: a new terminal opens in a group beside it, so that both are seen, where Orca splits the pane of
   the terminal under the chat. "Reload File from Disk" never drops what was typed: with unsaved text, a change on disk

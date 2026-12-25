@@ -3305,5 +3305,17 @@
   "This computer": "Этот компьютер",
   "{} active": "Активно: {}",
   "Select all matching ({})": "Выбрать все подходящие ({})",
-  "Clear all": "Сбросить все"
+  "Clear all": "Сбросить все",
+  "Browser History": "История браузера",
+  "Searching tasks…": "Поиск задач…",
+  "Some task sources could not be searched": "Не удалось выполнить поиск в некоторых источниках задач",
+  "Create worktree from Linear issue {}": "Создать рабочее дерево из задачи Linear {}",
+  "Create worktree from Jira issue {}": "Создать рабочее дерево из задачи Jira {}",
+  "Create worktree from {} {}#{}": "Создать рабочее дерево из {} {}#{}",
+  "GitHub pull request": "pull request GitHub",
+  "GitHub issue": "задача GitHub",
+  "GitLab merge request": "merge request GitLab",
+  "GitLab issue": "задача GitLab",
+  "No project here has {} as its origin.": "Здесь нет проекта, у которого origin — {}.",
+  "Couldn't create the worktree.": "Не удалось создать рабочее дерево."
 }

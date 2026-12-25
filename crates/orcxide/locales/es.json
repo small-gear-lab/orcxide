@@ -3305,5 +3305,17 @@
   "This computer": "Este equipo",
   "{} active": "{} activos",
   "Select all matching ({})": "Seleccionar todos los coincidentes ({})",
-  "Clear all": "Borrar todo"
+  "Clear all": "Borrar todo",
+  "Browser History": "Historial del navegador",
+  "Searching tasks…": "Buscando tareas…",
+  "Some task sources could not be searched": "No se pudieron buscar en algunas fuentes de tareas",
+  "Create worktree from Linear issue {}": "Crear worktree desde el issue {} de Linear",
+  "Create worktree from Jira issue {}": "Crear worktree desde la incidencia {} de Jira",
+  "Create worktree from {} {}#{}": "Crear worktree desde {} {}#{}",
+  "GitHub pull request": "pull request de GitHub",
+  "GitHub issue": "issue de GitHub",
+  "GitLab merge request": "merge request de GitLab",
+  "GitLab issue": "issue de GitLab",
+  "No project here has {} as its origin.": "Ningún proyecto aquí tiene {} como origin.",
+  "Couldn't create the worktree.": "No se pudo crear el worktree."
 }

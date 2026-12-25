@@ -3305,5 +3305,17 @@
   "This computer": "此计算机",
   "{} active": "{} 项生效",
   "Select all matching ({})": "选择全部匹配项 ({})",
-  "Clear all": "全部清除"
+  "Clear all": "全部清除",
+  "Browser History": "浏览器历史记录",
+  "Searching tasks…": "正在搜索任务…",
+  "Some task sources could not be searched": "部分任务来源无法搜索",
+  "Create worktree from Linear issue {}": "从 Linear 议题 {} 创建工作树",
+  "Create worktree from Jira issue {}": "从 Jira 事务 {} 创建工作树",
+  "Create worktree from {} {}#{}": "从 {} {}#{} 创建工作树",
+  "GitHub pull request": "GitHub 拉取请求",
+  "GitHub issue": "GitHub 议题",
+  "GitLab merge request": "GitLab 合并请求",
+  "GitLab issue": "GitLab 议题",
+  "No project here has {} as its origin.": "这里没有以 {} 为 origin 的项目。",
+  "Couldn't create the worktree.": "无法创建工作树。"
 }

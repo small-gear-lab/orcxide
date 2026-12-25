@@ -34,6 +34,9 @@ pub(super) enum Part {
     Bots,
     Projects,
     Actions,
+    /// Pages of the browser and issues of the sources, which are added to what `find` finds.
+    History,
+    Tasks,
 }
 
 impl Part {
@@ -55,6 +58,8 @@ impl Part {
             Self::Bots => "Bots",
             Self::Projects => "Projects",
             Self::Actions => "Actions & Settings",
+            Self::History => "Browser History",
+            Self::Tasks => "Tasks",
         }
     }
 }
@@ -104,7 +109,7 @@ pub(super) fn find(entries: &[Entry], query: &str) -> Vec<Found> {
                 Part::Tabs => RECENT_TABS,
                 Part::Workspaces => RECENT_WORKSPACES.min(RECENT - recent),
                 Part::Bots => RECENT_BOTS,
-                Part::Projects | Part::Actions => FOUND,
+                Part::Projects | Part::Actions | Part::History | Part::Tasks => FOUND,
             };
             let listed = of.into_iter().filter(|e| e.recent).take(most);
             let before = found.len();
@@ -405,6 +410,7 @@ impl Workbench {
             Target::NewPage => self.open_browser_tab(window, cx),
             Target::GoTo(url) => self.open_in_browser(url, window, cx),
             Target::Do(action) => self.do_from_palette(action, window, cx),
+            Target::Task(link) => self.work_on_link(link, window, cx),
             Target::AskWorktree(repository) => self.ask_worktree(repository, window, cx),
             Target::Remove { repository, path } => {
                 self.ask_removal(repository, path, Removal::default(), window, cx);

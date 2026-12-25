@@ -3305,5 +3305,17 @@
   "This computer": "這台電腦",
   "{} active": "{} 項啟用",
   "Select all matching ({})": "選取所有相符項目 ({})",
-  "Clear all": "全部清除"
+  "Clear all": "全部清除",
+  "Browser History": "瀏覽器記錄",
+  "Searching tasks…": "正在搜尋任務…",
+  "Some task sources could not be searched": "部分任務來源無法搜尋",
+  "Create worktree from Linear issue {}": "從 Linear 議題 {} 建立工作樹",
+  "Create worktree from Jira issue {}": "從 Jira 議題 {} 建立工作樹",
+  "Create worktree from {} {}#{}": "從 {} {}#{} 建立工作樹",
+  "GitHub pull request": "GitHub 提取要求",
+  "GitHub issue": "GitHub 議題",
+  "GitLab merge request": "GitLab 合併請求",
+  "GitLab issue": "GitLab 議題",
+  "No project here has {} as its origin.": "這裡沒有以 {} 為 origin 的專案。",
+  "Couldn't create the worktree.": "無法建立工作樹。"
 }

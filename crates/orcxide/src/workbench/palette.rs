@@ -10,13 +10,14 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Session, files, follow_links, rank, symbols};
+use orcxide_core::{Link, Session, files, follow_links, rank, symbols};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::jump::{Entry, Found, Part, find};
 use super::palette_actions::Do;
 use super::palette_filter::{Choices, Filter, Menu};
+use super::palette_tasks::pasted;
 use super::past::time_ago;
 use super::recent_files::recent_first;
 use super::settings::Section;
@@ -109,6 +110,8 @@ pub(super) enum Target {
     /// A page that was typed.
     GoTo(String),
     Do(Do),
+    /// An issue or a review that a workspace is made for.
+    Task(Link),
     AskWorktree(PathBuf),
     Remove {
         repository: PathBuf,
@@ -139,7 +142,9 @@ pub(super) struct Palette {
     at: (Option<u32>, Option<u32>),
     /// The search for symbols, and what is said instead of them.
     symbols: Option<Task<()>>,
-    note: Option<&'static str>,
+    note: Option<SharedString>,
+    /// The search for issues and pull requests.
+    pub(super) searching: Option<Task<()>>,
     /// What the list to jump with can be narrowed to, and what it is narrowed to.
     pub(super) choices: Choices,
     pub(super) filter: Filter,
@@ -188,6 +193,7 @@ impl Workbench {
         };
         let (labels, targets) = listed.into_iter().unzip();
         let entries = if kind == Kind::Jump {
+            self.read_history();
             self.read_purposes();
             self.jump_entries(cx)
         } else {
@@ -204,6 +210,7 @@ impl Workbench {
             at: (None, None),
             symbols: None,
             note: None,
+            searching: None,
             choices: if kind == Kind::Jump {
                 self.filter_choices()
             } else {
@@ -302,6 +309,7 @@ impl Workbench {
     pub(super) fn filter(&mut self, cx: &mut Context<Self>) {
         let recent = self.recent_in_palette(cx);
         let narrowed = self.narrowed();
+        let pages = self.page_rows(cx);
         // A new worktree can be made in the repository that is shown.
         let repository = self.sidebar.repository_of(self.workspace().path.as_ref());
         let Some(palette) = &mut self.palette else {
@@ -310,6 +318,7 @@ impl Workbench {
         let mut query = palette.input.read(cx).value().trim().to_owned();
         palette.at = (None, None);
         palette.symbols = None;
+        palette.searching = None;
         palette.note = None;
         if palette.kind == Kind::Files
             && let Some(wanted) = query.strip_prefix('#')
@@ -355,6 +364,11 @@ impl Workbench {
                 })
                 .collect()
         };
+        if palette.kind == Kind::Jump {
+            palette.shown.extend(pages);
+        }
+        let searched = (palette.kind == Kind::Jump).then(|| query.clone());
+        let pasted = searched.as_deref().and_then(pasted);
         if palette.kind == Kind::Jump
             && !query.is_empty()
             && let Some(repository) = repository
@@ -380,8 +394,54 @@ impl Workbench {
                 },
             );
         }
+        if let Some(found) = pasted {
+            palette.shown.insert(0, found);
+        }
         palette.selected = 0;
         cx.notify();
+        if let Some(query) = searched {
+            self.search_tasks(&query, cx);
+        }
+    }
+
+    pub(super) fn say_in_palette(&mut self, note: Option<SharedString>, cx: &mut Context<Self>) {
+        if let Some(palette) = &mut self.palette {
+            palette.note = note;
+            cx.notify();
+        }
+    }
+
+    /// List what was found later, above the row that makes a worktree, which stays chosen if it was.
+    pub(super) fn add_to_palette(&mut self, rows: Vec<Found>, cx: &mut Context<Self>) {
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        let last = palette.shown.last();
+        let before_last = last.is_some_and(|f| matches!(f.target, Target::NewWorktree { .. }));
+        let at = palette.shown.len() - usize::from(before_last);
+        // Nothing is chosen in place of what the arrows are on.
+        if palette.selected >= at && palette.selected > 0 {
+            palette.selected += rows.len();
+        }
+        palette.shown.splice(at..at, rows);
+        cx.notify();
+    }
+
+    /// The visited pages that have what is typed.
+    fn page_rows(&self, cx: &App) -> Vec<Found> {
+        let Some(palette) = self.palette.as_ref().filter(|p| p.kind == Kind::Jump) else {
+            return Vec::new();
+        };
+        let typed = palette.input.read(cx).value();
+        let pages = self.visited_pages(typed.trim()).into_iter();
+        pages
+            .map(|(title, url)| Found {
+                part: Some(Part::History),
+                title: if title.is_empty() { url.clone() } else { title },
+                why: Some(url.clone()),
+                target: Target::GoTo(url),
+            })
+            .collect()
     }
 
     /// The entries of the list to jump with that the filter lets through, when there is one.
@@ -433,16 +493,15 @@ impl Workbench {
         palette.selected = 0;
         cx.notify();
         if wanted.chars().count() < 2 {
-            palette.note = Some(tr(
-                "Type at least 2 characters after # to search symbols across the workspace.",
-            ));
+            let said = "Type at least 2 characters after # to search symbols across the workspace.";
+            palette.note = Some(tr(said).into());
             return;
         }
         let Some(root) = root else {
-            palette.note = Some(tr("No matching symbols."));
+            palette.note = Some(tr("No matching symbols.").into());
             return;
         };
-        palette.note = Some(tr("Searching symbols..."));
+        palette.note = Some(tr("Searching symbols...").into());
         palette.symbols = Some(cx.spawn(async move |this, cx| {
             // The one before is given up when more is typed.
             cx.background_executor()
@@ -455,7 +514,7 @@ impl Workbench {
                 let Some(palette) = &mut this.palette else {
                     return;
                 };
-                palette.note = found.is_empty().then(|| tr("No matching symbols."));
+                palette.note = found.is_empty().then(|| tr("No matching symbols.").into());
                 palette.shown = found
                     .into_iter()
                     .map(|symbol| Found {
@@ -679,7 +738,7 @@ impl Workbench {
                         .children(self.filter_chips(cx))
                         .children(menu)
                         .children(rows)
-                        .children(palette.note.map(|note| {
+                        .children(palette.note.clone().map(|note| {
                             div()
                                 .debug_selector(|| "palette-note".into())
                                 .px_2()

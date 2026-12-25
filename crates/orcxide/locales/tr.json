@@ -3305,5 +3305,17 @@
   "This computer": "Bu bilgisayar",
   "{} active": "{} etkin",
   "Select all matching ({})": "Tüm eşleşenleri seç ({})",
-  "Clear all": "Tümünü temizle"
+  "Clear all": "Tümünü temizle",
+  "Browser History": "Tarayıcı geçmişi",
+  "Searching tasks…": "Görevler aranıyor…",
+  "Some task sources could not be searched": "Bazı görev kaynakları aranamadı",
+  "Create worktree from Linear issue {}": "{} Linear kaydından worktree oluştur",
+  "Create worktree from Jira issue {}": "{} Jira kaydından worktree oluştur",
+  "Create worktree from {} {}#{}": "{} {}#{} üzerinden worktree oluştur",
+  "GitHub pull request": "GitHub pull request",
+  "GitHub issue": "GitHub issue",
+  "GitLab merge request": "GitLab merge request",
+  "GitLab issue": "GitLab issue",
+  "No project here has {} as its origin.": "Burada origin'i {} olan bir proje yok.",
+  "Couldn't create the worktree.": "Worktree oluşturulamadı."
 }

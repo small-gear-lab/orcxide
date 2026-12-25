@@ -114,6 +114,7 @@ mod page;
 mod palette;
 mod palette_actions;
 mod palette_filter;
+mod palette_tasks;
 mod pane_look;
 mod pane_menu;
 mod panel;

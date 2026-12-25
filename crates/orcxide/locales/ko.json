@@ -3305,5 +3305,17 @@
   "This computer": "이 컴퓨터",
   "{} active": "{}개 활성",
   "Select all matching ({})": "일치하는 항목 모두 선택 ({})",
-  "Clear all": "모두 지우기"
+  "Clear all": "모두 지우기",
+  "Browser History": "브라우저 방문 기록",
+  "Searching tasks…": "작업 검색 중…",
+  "Some task sources could not be searched": "일부 작업 소스를 검색하지 못했습니다",
+  "Create worktree from Linear issue {}": "Linear 이슈 {}에서 워크트리 만들기",
+  "Create worktree from Jira issue {}": "Jira 이슈 {}에서 워크트리 만들기",
+  "Create worktree from {} {}#{}": "{} {}#{}에서 워크트리 만들기",
+  "GitHub pull request": "GitHub 풀 리퀘스트",
+  "GitHub issue": "GitHub 이슈",
+  "GitLab merge request": "GitLab 머지 리퀘스트",
+  "GitLab issue": "GitLab 이슈",
+  "No project here has {} as its origin.": "{}을(를) origin으로 하는 프로젝트가 없습니다.",
+  "Couldn't create the worktree.": "워크트리를 만들지 못했습니다."
 }

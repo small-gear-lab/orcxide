@@ -3304,5 +3304,17 @@
   "This computer": "このコンピューター",
   "{} active": "{} 件有効",
   "Select all matching ({})": "一致するものをすべて選択 ({})",
-  "Clear all": "すべてクリア"
+  "Clear all": "すべてクリア",
+  "Browser History": "ブラウザの履歴",
+  "Searching tasks…": "タスクを検索しています…",
+  "Some task sources could not be searched": "一部のタスクソースを検索できませんでした",
+  "Create worktree from Linear issue {}": "Linear の課題 {} からワークツリーを作成",
+  "Create worktree from Jira issue {}": "Jira の課題 {} からワークツリーを作成",
+  "Create worktree from {} {}#{}": "{} {}#{} からワークツリーを作成",
+  "GitHub pull request": "GitHub プルリクエスト",
+  "GitHub issue": "GitHub Issue",
+  "GitLab merge request": "GitLab マージリクエスト",
+  "GitLab issue": "GitLab Issue",
+  "No project here has {} as its origin.": "{} を origin に持つプロジェクトはここにありません。",
+  "Couldn't create the worktree.": "ワークツリーを作成できませんでした。"
 }
