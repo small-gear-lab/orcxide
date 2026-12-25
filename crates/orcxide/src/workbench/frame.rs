@@ -545,6 +545,16 @@ impl Workbench {
                     }
                 }))
                 .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                // On release, as in Orca: a press would leave the release to what comes under the pointer.
+                .on_aux_click(cx.listener({
+                    let close = close.clone();
+                    move |this, event: &ClickEvent, window, cx| {
+                        let pinned = this.workspace().tabs.iter().any(|t| t.id == id && t.pinned);
+                        if event.is_middle_click() && !pinned {
+                            this.request_close(close.clone(), window, cx);
+                        }
+                    }
+                }))
             })
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {

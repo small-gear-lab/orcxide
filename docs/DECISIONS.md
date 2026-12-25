@@ -3048,3 +3048,10 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
   rules and the lists of monaco-editor, with the language of the window and the locale of the system as the languages
   the person reads. Markdown is not. Unlike Monaco: comments are framed too, there is no hover that names the letter,
   no invisible characters, and the two-column diff is not framed (the file that is edited beside a diff is).
+
+## Middle click on a tab (#637)
+
+As in Orca, the middle button closes the tab it is let go over, of a terminal, a file, the diffs or the browser, and a
+tab of the floating terminal. A pinned tab stays. It asks as the × does: about what runs in the terminals, and about a
+file that is not saved. It closes on release, as a close on the press would leave the release to what comes under the
+pointer.

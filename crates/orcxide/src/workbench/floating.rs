@@ -354,6 +354,11 @@ impl Workbench {
                             this.request_close(vec![id], window, cx);
                         })),
                 )
+                .on_aux_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    if event.is_middle_click() {
+                        this.request_close(vec![id], window, cx);
+                    }
+                }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.prefs.floating.current = at;

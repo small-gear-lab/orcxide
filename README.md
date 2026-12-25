@@ -41,7 +41,7 @@ every program in it. After rebuilding orcxide, stop the daemon to run the new on
 | Shift+click | extend the selection |
 | Ctrl+C or Ctrl+Shift+C | copy the selection; without one Ctrl+C interrupts the program |
 | Ctrl+V, Ctrl+Shift+V, Shift+Insert | paste |
-| Middle click | paste the primary selection |
+| Middle click | paste the primary selection; on a tab, close it |
 | Ctrl+click | open a link |
 | Shift+PageUp, Shift+PageDown, Shift+Home, Shift+End | move through the history |
 | Wheel | the history; arrow keys for a full-screen program that asks for that |

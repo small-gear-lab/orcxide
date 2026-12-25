@@ -539,6 +539,11 @@ impl Workbench {
                 this.go_to_item(item, window, cx);
             }))
             .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .on_aux_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                if event.is_middle_click() {
+                    this.close_view(item, window, cx);
+                }
+            }))
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                 this.move_item(dragged.item, group, place, window, cx);

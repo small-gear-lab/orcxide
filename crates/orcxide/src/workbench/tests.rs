@@ -3,6 +3,7 @@
 mod code;
 mod dashboard;
 mod editing;
+mod tabs;
 mod windows;
 
 use std::path::{Path, PathBuf};

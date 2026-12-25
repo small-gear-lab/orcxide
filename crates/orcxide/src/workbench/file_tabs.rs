@@ -386,6 +386,12 @@ impl Workbench {
                 this.show_file_tab(id, window, cx);
             }))
             .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .on_aux_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                let pinned = this.files.iter().any(|file| file.id == id && file.pinned);
+                if event.is_middle_click() && !pinned {
+                    this.request_close_file(id, window, cx);
+                }
+            }))
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                 this.move_item(dragged.item, group, place, window, cx);
