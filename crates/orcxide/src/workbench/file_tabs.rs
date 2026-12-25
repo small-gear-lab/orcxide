@@ -112,6 +112,8 @@ impl Workbench {
         self.check_file(cx);
         self.follow_notebooks(window, cx);
         self.focus_active(window, cx);
+        // After the cursor was put where it is asked for.
+        cx.defer_in(window, |this, _, cx| this.note_place(cx));
     }
 
     /// Keep the tab of a preview.

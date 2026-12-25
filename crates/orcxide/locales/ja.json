@@ -2661,5 +2661,13 @@
   "Google": "Google",
   "DuckDuckGo": "DuckDuckGo",
   "Bing": "Bing",
-  "Kagi": "Kagi"
+  "Kagi": "Kagi",
+  "Navigate Back": "前に戻る",
+  "Navigate Forward": "次に進む",
+  "Go to Symbol in Workspace": "ワークスペース内のシンボルへ移動",
+  "Go to Definition": "定義へ移動",
+  "Trigger Suggest": "候補を表示",
+  "Type at least 2 characters after # to search symbols across the workspace.": "# の後に 2 文字以上入力すると、ワークスペース全体のシンボルを検索します。",
+  "Searching symbols...": "シンボルを検索中…",
+  "No matching symbols.": "一致するシンボルはありません。"
 }

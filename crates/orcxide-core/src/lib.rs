@@ -55,6 +55,7 @@ mod source;
 mod sparse;
 mod ssh;
 mod state;
+mod symbols;
 mod sync;
 mod usage;
 pub mod usage_history;
@@ -167,6 +168,7 @@ pub use source::{
 pub use sparse::{PresetProblem, SparsePreset, sparse_directories};
 pub use ssh::ssh_hosts;
 pub use state::{State, state};
+pub use symbols::{Symbol, symbols};
 pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_merging,
     pull_plan, rebase, rebase_plan, sync,

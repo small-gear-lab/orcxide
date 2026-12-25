@@ -2662,5 +2662,13 @@
   "Google": "Google",
   "DuckDuckGo": "DuckDuckGo",
   "Bing": "Bing",
-  "Kagi": "Kagi"
+  "Kagi": "Kagi",
+  "Navigate Back": "后退",
+  "Navigate Forward": "前进",
+  "Go to Symbol in Workspace": "转到工作区中的符号",
+  "Go to Definition": "转到定义",
+  "Trigger Suggest": "触发建议",
+  "Type at least 2 characters after # to search symbols across the workspace.": "在 # 后输入至少 2 个字符以搜索整个工作区的符号。",
+  "Searching symbols...": "正在搜索符号…",
+  "No matching symbols.": "没有匹配的符号。"
 }

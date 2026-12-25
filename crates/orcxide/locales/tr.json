@@ -2662,5 +2662,13 @@
   "Google": "Google",
   "DuckDuckGo": "DuckDuckGo",
   "Bing": "Bing",
-  "Kagi": "Kagi"
+  "Kagi": "Kagi",
+  "Navigate Back": "Geri git",
+  "Navigate Forward": "İleri git",
+  "Go to Symbol in Workspace": "Çalışma alanında sembole git",
+  "Go to Definition": "Tanıma git",
+  "Trigger Suggest": "Önerileri göster",
+  "Type at least 2 characters after # to search symbols across the workspace.": "Çalışma alanında sembol aramak için # sonrasına en az 2 karakter yazın.",
+  "Searching symbols...": "Semboller aranıyor…",
+  "No matching symbols.": "Eşleşen sembol yok."
 }

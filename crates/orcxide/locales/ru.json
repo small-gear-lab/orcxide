@@ -2662,5 +2662,13 @@
   "Google": "Google",
   "DuckDuckGo": "DuckDuckGo",
   "Bing": "Bing",
-  "Kagi": "Kagi"
+  "Kagi": "Kagi",
+  "Navigate Back": "Перейти назад",
+  "Navigate Forward": "Перейти вперёд",
+  "Go to Symbol in Workspace": "Перейти к символу в рабочей области",
+  "Go to Definition": "Перейти к определению",
+  "Trigger Suggest": "Показать предложения",
+  "Type at least 2 characters after # to search symbols across the workspace.": "Введите после # не менее 2 символов, чтобы искать символы в рабочей области.",
+  "Searching symbols...": "Поиск символов…",
+  "No matching symbols.": "Подходящих символов нет."
 }

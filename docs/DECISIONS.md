@@ -2337,3 +2337,26 @@ than that of the repository (that of a to-do) can be read too.
 - Not as in Orca: without Memory Saver the card of the tabs closes them; without the deleting of chats with their
   workspace the card of the history, of Claude Code's and Codex's, opens its folder. Unread marks of muted workspaces
   are kept.
+
+
+## Completion, hover, diagnostics and places in the editor (#558, ported from Orca)
+
+- Orca's Monaco suggests the words of a file, has the language services of JSON, CSS and HTML in its own workers, and
+  completes TypeScript and JavaScript; it turns the diagnostics and hovers of TypeScript off, as its sandbox cannot
+  see the project. orcxide has no such workers: it speaks the Language Server Protocol to the servers that are already
+  installed, found in `PATH`: `typescript-language-server`, `vscode-json-language-server`,
+  `vscode-css-language-server` and `vscode-html-language-server` (the last three are in `vscode-langservers-extracted`).
+  Nothing is downloaded. A server starts for the workspace when the user opens a file of its language, and ends with
+  the last of those files.
+- Without a server, and until one answers, the words of the file are suggested; there is then no hover, no problem
+  and no definition. The check of JSON against its schema is as before.
+- TypeScript does not fetch type declarations (`disableAutomaticTypingAcquisition`), and the JSON server fetches no
+  schema from the network. The TypeScript beside the server is used, not the one inside the workspace, so that opening
+  a file runs nothing of the repository; plugins of the workspace are not loaded.
+- Problems are marked for the file that is shown, within a second.
+- A symbol of the workspace is found as Orca finds it, without a server: type `#` and two characters in Go to File,
+  or press Ctrl+Alt+O in the editor. Orca's Ctrl+Shift+S is the search of the window here. Orca parses the files with
+  tree-sitter; here declarations are read line by line, so a few are missed and a few are taken for one.
+- Alt+Left and Alt+Right go back and forward between places of the editor, with Orca's history for each workspace.
+  Places in diffs are not kept.
+- Orca's own navigation through imports without a language service, peek, references and signature help are not built.

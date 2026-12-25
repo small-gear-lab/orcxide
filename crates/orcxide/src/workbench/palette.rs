@@ -9,7 +9,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Session, files, rank};
+use orcxide_core::{Session, files, rank, symbols};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
@@ -78,6 +78,11 @@ pub(super) enum Target {
         tab: usize,
     },
     File(PathBuf),
+    Symbol {
+        path: PathBuf,
+        line: u32,
+        column: u32,
+    },
     Agent(Box<crate::launch::Launch>),
     Session {
         session: Box<Session>,
@@ -125,6 +130,9 @@ pub(super) struct Palette {
     selected: usize,
     /// The line and column that were asked for with the name of a file.
     at: (Option<u32>, Option<u32>),
+    /// The search for symbols, and what is said instead of them.
+    symbols: Option<Task<()>>,
+    note: Option<&'static str>,
     _events: Subscription,
 }
 
@@ -177,6 +185,8 @@ impl Workbench {
             shown: Vec::new(),
             selected: 0,
             at: (None, None),
+            symbols: None,
+            note: None,
             _events: events,
         });
         self.filter(cx);
@@ -271,6 +281,15 @@ impl Workbench {
         };
         let mut query = palette.input.read(cx).value().trim().to_owned();
         palette.at = (None, None);
+        palette.symbols = None;
+        palette.note = None;
+        if palette.kind == Kind::Files
+            && let Some(wanted) = query.strip_prefix('#')
+        {
+            let wanted = wanted.trim().to_owned();
+            self.search_symbols(wanted, cx);
+            return;
+        }
         // A file that is named that way is asked for as it is.
         if palette.kind == Kind::Files && !palette.labels.contains(&query) {
             let (name, line, column) = location(&query);
@@ -320,6 +339,72 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Open the list of files to search the symbols of the workspace.
+    pub(super) fn find_symbol(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        self.open_palette(Kind::Files, window, cx);
+        if let Some(palette) = &self.palette {
+            let input = palette.input.clone();
+            input.update(cx, |input, cx| input.set_value("#", window, cx));
+            self.filter(cx);
+        }
+    }
+
+    fn search_symbols(&mut self, wanted: String, cx: &mut Context<Self>) {
+        let root = self
+            .workspace()
+            .path
+            .clone()
+            .or_else(|| self.active_view()?.read(cx).working_directory());
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        palette.shown.clear();
+        palette.selected = 0;
+        cx.notify();
+        if wanted.chars().count() < 2 {
+            palette.note = Some(tr(
+                "Type at least 2 characters after # to search symbols across the workspace.",
+            ));
+            return;
+        }
+        let Some(root) = root else {
+            palette.note = Some(tr("No matching symbols."));
+            return;
+        };
+        palette.note = Some(tr("Searching symbols..."));
+        palette.symbols = Some(cx.spawn(async move |this, cx| {
+            // The one before is given up when more is typed.
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(120))
+                .await;
+            let found = cx
+                .background_spawn(async move { symbols(&root, &wanted) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(palette) = &mut this.palette else {
+                    return;
+                };
+                palette.note = found.is_empty().then(|| tr("No matching symbols."));
+                palette.shown = found
+                    .into_iter()
+                    .map(|symbol| Found {
+                        part: None,
+                        title: format!("{}  {}", symbol.kind, symbol.name),
+                        why: Some(format!("{}:{}", symbol.relative, symbol.line)),
+                        target: Target::Symbol {
+                            path: symbol.path,
+                            line: symbol.line,
+                            column: symbol.column,
+                        },
+                    })
+                    .collect();
+                palette.selected = 0;
+                cx.notify();
+            });
+        }));
+    }
+
     fn move_selection(&mut self, step: isize, cx: &mut Context<Self>) {
         if let Some(palette) = &mut self.palette
             && !palette.shown.is_empty()
@@ -359,6 +444,9 @@ impl Workbench {
             Target::HostFile { place, file } => {
                 let at = at.0.map(|line| (line, at.1.unwrap_or(1)));
                 self.open_host_file(place, file, at, window, cx);
+            }
+            Target::Symbol { path, line, column } => {
+                self.view_file_at(&path, Some(line), Some(column), window, cx);
             }
             Target::Agent(launch) => self.start_agent(*launch, window, cx),
             Target::Session { session, account } => {
@@ -499,7 +587,15 @@ impl Workbench {
                             cx.stop_propagation();
                         }))
                         .child(Input::new(&palette.input))
-                        .children(rows),
+                        .children(rows)
+                        .children(palette.note.map(|note| {
+                            div()
+                                .debug_selector(|| "palette-note".into())
+                                .px_2()
+                                .py_2()
+                                .opacity(0.6)
+                                .child(note)
+                        })),
                 ),
         )
     }

@@ -1,0 +1,567 @@
+//! What the editor knows of the code: completion, hover, problems and definitions, from the language servers that are
+//! installed, the words of the file without one, and the places that were left.
+
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Arc, Weak};
+
+use gpui_kit::component::input::{
+    CompletionProvider, DefinitionProvider, EditorState, HoverProvider, Rope, RopeExt as _,
+};
+use gpui_kit::*;
+use lsp_types::{
+    CompletionContext, CompletionItem, CompletionResponse, CompletionTextEdit,
+    GotoDefinitionResponse, Hover, LocationLink, Position, Range, TextEdit,
+};
+use serde_json::{Value, json};
+
+use super::Workbench;
+use super::places::{Place, Places};
+use crate::lsp::{self, Client};
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(code, [NavigateBack, NavigateForward, GoToSymbol]);
+}
+pub(super) use keys::{GoToSymbol, NavigateBack, NavigateForward};
+
+/// The most suggestions that are listed.
+const MOST: usize = 200;
+
+#[derive(Default)]
+pub(super) struct Code {
+    /// The servers that run, by their program and the directory they run for. Each goes with its last file.
+    servers: HashMap<(&'static str, PathBuf), Weak<Client>>,
+    places: HashMap<Option<PathBuf>, Places>,
+}
+
+impl Code {
+    /// The server for a file that the user opens, started when none runs yet.
+    fn client(&mut self, path: &Path, root: &Path) -> Option<(Arc<Client>, &'static str)> {
+        let (server, language) = lsp::server_for(path)?;
+        let key = (server.program, root.to_path_buf());
+        if let Some(client) = self.servers.get(&key).and_then(Weak::upgrade) {
+            return Some((client, language));
+        }
+        // A test starts no program of the machine it runs on.
+        if cfg!(test) {
+            return None;
+        }
+        let client = Client::start(&lsp::installed(server.program)?, root)?;
+        self.servers.insert(key, Arc::downgrade(&client));
+        Some((client, language))
+    }
+
+    /// Stand in for the server of the files like `path` under `root`.
+    #[cfg(test)]
+    pub(super) fn serve(&mut self, path: &str, root: &Path, client: &Arc<Client>) {
+        let (server, _) = lsp::server_for(Path::new(path)).unwrap();
+        self.servers
+            .insert((server.program, root.to_path_buf()), Arc::downgrade(client));
+    }
+}
+
+/// What the editor of one file asks.
+struct Help {
+    client: Option<Arc<Client>>,
+    uri: String,
+}
+
+/// A file as its server knows it; it is closed there when this goes.
+pub(super) struct Document {
+    help: Rc<Help>,
+    /// How much of what the server found wrong was shown.
+    seen: Cell<u64>,
+    _moved: Subscription,
+}
+
+impl Drop for Document {
+    fn drop(&mut self) {
+        if let Some(client) = &self.help.client {
+            client.close(&self.help.uri);
+        }
+    }
+}
+
+impl Document {
+    /// Tell the server what was typed, and mark what it has found wrong since.
+    pub(super) fn follow(&self, editor: &Entity<EditorState>, cx: &mut App) {
+        let Some(client) = &self.help.client else {
+            return;
+        };
+        let text = editor.read(cx).value().to_string();
+        client.change(&self.help.uri, &text);
+        let Some((seen, wrong)) = client.wrong(&self.help.uri, self.seen.get()) else {
+            return;
+        };
+        self.seen.set(seen);
+        editor.update(cx, |editor, cx| {
+            let rope = editor.text().clone();
+            if let Some(marks) = editor.diagnostics_mut() {
+                marks.reset(&rope);
+                marks.extend(wrong.into_iter().map(|mut problem| {
+                    problem.range = in_characters(&text, problem.range);
+                    problem
+                }));
+                cx.notify();
+            }
+        });
+    }
+}
+
+fn line_of(text: &str, line: u32) -> &str {
+    text.split('\n').nth(line as usize).unwrap_or_default()
+}
+
+/// The protocol counts the columns in UTF-16, the editor in characters.
+fn in_characters(text: &str, range: Range) -> Range {
+    let column = |at: Position| {
+        let mut units = 0;
+        let characters = line_of(text, at.line)
+            .chars()
+            .take_while(|c| {
+                units += c.len_utf16();
+                units <= at.character as usize
+            })
+            .count();
+        Position::new(at.line, u32::try_from(characters).unwrap_or(u32::MAX))
+    };
+    Range::new(column(range.start), column(range.end))
+}
+
+fn in_units(text: &str, at: Position) -> Position {
+    let units: usize = line_of(text, at.line)
+        .chars()
+        .take(at.character as usize)
+        .map(char::len_utf16)
+        .sum();
+    Position::new(at.line, u32::try_from(units).unwrap_or(u32::MAX))
+}
+
+fn of_a_word(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Where the word that ends at `offset` starts.
+fn word_start(text: &str, offset: usize) -> usize {
+    offset
+        - text[..offset]
+            .chars()
+            .rev()
+            .take_while(|&c| of_a_word(c))
+            .map(char::len_utf8)
+            .sum::<usize>()
+}
+
+/// Whether `typed` picks `name`: its letters are there in their order, the first at the start.
+fn picks(typed: &str, name: &str) -> bool {
+    let mut letters = name.chars().flat_map(char::to_lowercase);
+    let mut typed = typed.chars().flat_map(char::to_lowercase);
+    let Some(first) = typed.next() else {
+        return true;
+    };
+    letters.next() == Some(first) && typed.all(|wanted| letters.any(|letter| letter == wanted))
+}
+
+fn starts(name: &str, typed: &str) -> bool {
+    name.to_lowercase().starts_with(&typed.to_lowercase())
+}
+
+/// The words of the file that the one before `offset` picks, as Monaco suggests without a language service.
+fn words(text: &str, offset: usize) -> Vec<String> {
+    let start = word_start(text, offset);
+    let typed = &text[start..offset];
+    let mut found: Vec<&str> = text
+        .split(|c| !of_a_word(c))
+        .filter(|word| word.len() > 1 && !word.starts_with(|c: char| c.is_ascii_digit()))
+        // Not the one that is being typed.
+        .filter(|word| *word != typed && picks(typed, word))
+        .collect();
+    found.sort_unstable_by_key(|word| (!starts(word, typed), *word));
+    found.dedup();
+    found.into_iter().take(MOST).map(str::to_owned).collect()
+}
+
+fn replacing(mut item: CompletionItem, range: Range, text: String) -> CompletionItem {
+    item.text_edit = Some(CompletionTextEdit::Edit(TextEdit::new(range, text)));
+    item.insert_text = None;
+    // What would be changed elsewhere in the file comes only when asked for, which is not done.
+    item.additional_text_edits = None;
+    item
+}
+
+/// The suggestions of a server, or the words of the file without any, each replacing what it completes.
+fn suggestions(
+    text: &str,
+    offset: usize,
+    answer: Option<CompletionResponse>,
+) -> Vec<CompletionItem> {
+    let rope = Rope::from(text);
+    let cursor = rope.offset_to_position(offset);
+    let word = rope.offset_to_position(word_start(text, offset));
+    let served = match answer {
+        Some(CompletionResponse::Array(items)) => items,
+        Some(CompletionResponse::List(list)) => list.items,
+        None => Vec::new(),
+    };
+    if served.is_empty() {
+        return words(text, offset)
+            .into_iter()
+            .map(|found| {
+                let item = CompletionItem {
+                    label: found.clone(),
+                    kind: Some(lsp_types::CompletionItemKind::TEXT),
+                    ..CompletionItem::default()
+                };
+                replacing(item, Range::new(word, cursor), found)
+            })
+            .collect();
+    }
+    let mut kept: Vec<(bool, String, CompletionItem)> = served
+        .into_iter()
+        .filter_map(|item| {
+            let (start, new) = match &item.text_edit {
+                Some(CompletionTextEdit::Edit(edit)) => (Some(edit.range), edit.new_text.clone()),
+                Some(CompletionTextEdit::InsertAndReplace(edit)) => {
+                    (Some(edit.insert), edit.new_text.clone())
+                }
+                None => (
+                    None,
+                    item.insert_text
+                        .clone()
+                        .unwrap_or_else(|| item.label.clone()),
+                ),
+            };
+            let start = start.map_or(word, |range| in_characters(text, range).start);
+            let typed = text
+                .get(rope.position_to_offset(&start)..offset)
+                .unwrap_or_default();
+            let name = item.filter_text.as_ref().unwrap_or(&item.label);
+            if !picks(typed, name) {
+                return None;
+            }
+            let later = !starts(name, typed);
+            let order = item.sort_text.clone().unwrap_or_else(|| item.label.clone());
+            Some((
+                later,
+                order,
+                replacing(item, Range::new(start, cursor), new),
+            ))
+        })
+        .collect();
+    kept.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    kept.into_iter()
+        .take(MOST)
+        .map(|(_, _, item)| item)
+        .collect()
+}
+
+impl Help {
+    /// Ask the server about the place of `offset`, once it answers.
+    fn ask(
+        &self,
+        method: &str,
+        text: &str,
+        offset: usize,
+    ) -> Option<async_channel::Receiver<Value>> {
+        let client = self.client.as_ref().filter(|client| client.ready())?;
+        client.change(&self.uri, text);
+        let at = Rope::from(text).offset_to_position(offset);
+        let params = json!({ "textDocument": { "uri": self.uri }, "position": in_units(text, at) });
+        Some(client.request(method, &params))
+    }
+}
+
+async fn answered<T: serde::de::DeserializeOwned>(
+    asked: Option<async_channel::Receiver<Value>>,
+) -> Option<T> {
+    serde_json::from_value(asked?.recv().await.ok()?).ok()
+}
+
+impl CompletionProvider for Help {
+    fn completions(
+        &self,
+        text: &Rope,
+        offset: usize,
+        _: CompletionContext,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Task<Result<CompletionResponse>> {
+        let text = text.to_string();
+        let before = text[..offset].chars().next_back();
+        let triggered = before.is_some_and(|c| {
+            self.client
+                .as_ref()
+                .is_some_and(|client| client.triggers(&c.to_string()))
+        });
+        // Nothing is suggested after a space or a sign, which also closes the list of the word before.
+        if !triggered && !before.is_some_and(of_a_word) {
+            return Task::ready(Ok(CompletionResponse::Array(Vec::new())));
+        }
+        let asked = self.ask("textDocument/completion", &text, offset);
+        cx.background_spawn(async move {
+            let answer = answered(asked).await;
+            Ok(CompletionResponse::Array(suggestions(
+                &text, offset, answer,
+            )))
+        })
+    }
+
+    fn is_completion_trigger(&self, _: usize, new_text: &str, _: &mut App) -> bool {
+        // Not for what is pasted.
+        new_text.chars().count() == 1
+    }
+}
+
+impl HoverProvider for Help {
+    fn hover(
+        &self,
+        text: &Rope,
+        offset: usize,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Task<Result<Option<Hover>>> {
+        let text = text.to_string();
+        let asked = self.ask("textDocument/hover", &text, offset);
+        cx.background_spawn(async move {
+            Ok(answered::<Option<Hover>>(asked)
+                .await
+                .flatten()
+                .map(|mut hover| {
+                    hover.range = hover.range.map(|range| in_characters(&text, range));
+                    hover
+                }))
+        })
+    }
+}
+
+/// The path that an address of a file names.
+fn file_of(uri: &str) -> Option<PathBuf> {
+    let mut rest = uri.strip_prefix("file://")?.bytes();
+    let mut path = Vec::new();
+    while let Some(byte) = rest.next() {
+        if byte == b'%' {
+            let digits = [rest.next()?, rest.next()?];
+            path.push(u8::from_str_radix(std::str::from_utf8(&digits).ok()?, 16).ok()?);
+        } else {
+            path.push(byte);
+        }
+    }
+    String::from_utf8(path).ok().map(PathBuf::from)
+}
+
+/// The places of a definition as the editor takes them.
+fn links(found: GotoDefinitionResponse, uri: &str, text: &str) -> Vec<LocationLink> {
+    let links = match found {
+        GotoDefinitionResponse::Scalar(one) => vec![one],
+        GotoDefinitionResponse::Array(several) => several,
+        GotoDefinitionResponse::Link(links) => {
+            return links
+                .into_iter()
+                .map(|link| converted(link, uri, text))
+                .collect();
+        }
+    };
+    links
+        .into_iter()
+        .map(|location| {
+            let link = LocationLink {
+                origin_selection_range: None,
+                target_uri: location.uri,
+                target_range: location.range,
+                target_selection_range: location.range,
+            };
+            converted(link, uri, text)
+        })
+        .collect()
+}
+
+fn converted(mut link: LocationLink, uri: &str, text: &str) -> LocationLink {
+    let target = if link.target_uri.as_str() == uri {
+        Some(text.to_owned())
+    } else {
+        file_of(link.target_uri.as_str()).and_then(|path| std::fs::read_to_string(path).ok())
+    };
+    if let Some(target) = target {
+        link.target_range = in_characters(&target, link.target_range);
+        link.target_selection_range = in_characters(&target, link.target_selection_range);
+    }
+    link.origin_selection_range = link
+        .origin_selection_range
+        .map(|range| in_characters(text, range));
+    link
+}
+
+impl DefinitionProvider for Help {
+    fn definitions(
+        &self,
+        text: &Rope,
+        offset: usize,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Task<Result<Vec<LocationLink>>> {
+        let text = text.to_string();
+        let asked = self.ask("textDocument/definition", &text, offset);
+        let uri = self.uri.clone();
+        cx.background_spawn(async move {
+            let found = answered::<Option<GotoDefinitionResponse>>(asked)
+                .await
+                .flatten();
+            Ok(found.map_or_else(Vec::new, |found| links(found, &uri, &text)))
+        })
+    }
+}
+
+impl Workbench {
+    /// Give the editor of the file at `path` its help, and watch where its cursor goes.
+    pub(super) fn attend(
+        &mut self,
+        path: &Path,
+        editor: &Entity<EditorState>,
+        cx: &mut Context<Self>,
+    ) -> Document {
+        let root = self
+            .workspace()
+            .path
+            .clone()
+            .or_else(|| path.parent().map(Path::to_path_buf))
+            .unwrap_or_default();
+        let uri = crate::browser::address::address(&path.to_string_lossy());
+        let server = self.code.client(path, &root);
+        if let Some((client, language)) = &server {
+            client.open(&uri, language, &editor.read(cx).value());
+        }
+        let help = Rc::new(Help {
+            client: server.map(|(client, _)| client),
+            uri,
+        });
+        let workbench = cx.weak_entity();
+        let own = help.uri.clone();
+        editor.update(cx, |editor, _| {
+            let lsp = editor.lsp_mut();
+            lsp.completion_provider = Some(help.clone());
+            lsp.hover_provider = Some(help.clone());
+            lsp.definition_provider = Some(help.clone());
+            lsp.show_document = Some(Rc::new(move |shown, window, cx| {
+                let Some(path) = file_of(shown.uri.as_str()).filter(|_| shown.uri.as_str() != own)
+                else {
+                    return false;
+                };
+                let at = shown.selection.map_or_default(|range| range.start);
+                let workbench = workbench.clone();
+                // The editor that asks is being changed now.
+                window.defer(cx, move |window, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.view_file_at(
+                            &path,
+                            Some(at.line + 1),
+                            Some(at.character + 1),
+                            window,
+                            cx,
+                        );
+                    });
+                });
+                true
+            }));
+        });
+        Document {
+            help,
+            seen: Cell::new(0),
+            _moved: cx.observe(editor, |this, _, cx| this.note_place(cx)),
+        }
+    }
+
+    /// Where the cursor of the file that is shown is.
+    fn code_place(&self, cx: &App) -> Option<Place> {
+        let (path, line, column) = self.cursor_in_file(cx)?;
+        Some(Place { path, line, column })
+    }
+
+    pub(super) fn note_place(&mut self, cx: &App) {
+        if let Some(place) = self.code_place(cx) {
+            let workspace = self.workspace().path.clone();
+            self.code
+                .places
+                .entry(workspace)
+                .or_default()
+                .record(&place);
+        }
+    }
+
+    /// Go to the place that was left before this one, or with `forward` to the one that was come back from.
+    pub(super) fn navigate(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let here = self.code_place(cx);
+        let workspace = self.workspace().path.clone();
+        let places = self.code.places.entry(workspace).or_default();
+        let target = if forward {
+            places.forward(here)
+        } else {
+            places.back(here)
+        };
+        if let Some(place) = target {
+            self.view_file_at(
+                &place.path,
+                Some(place.line),
+                Some(place.column),
+                window,
+                cx,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lsp_types::{CompletionItem, CompletionResponse, CompletionTextEdit, Position, Range};
+
+    use super::{file_of, in_characters, in_units, suggestions, words};
+
+    #[test]
+    fn words_of_the_file_complete_the_one_that_is_typed() {
+        let text = "let counter = count_all(); co";
+        assert_eq!(words(text, text.len()), ["count_all", "counter"]);
+        assert_eq!(words("alpha beta al", 13), ["alpha"]);
+        assert_eq!(words("a_long_name aln", 15), ["a_long_name"]);
+    }
+
+    #[test]
+    fn what_a_server_suggests_replaces_the_word_and_is_picked_by_it() {
+        let item = |label: &str| CompletionItem {
+            label: label.to_owned(),
+            ..CompletionItem::default()
+        };
+        let text = "😀 x.to";
+        let found = suggestions(
+            text,
+            text.len(),
+            Some(CompletionResponse::Array(vec![
+                item("length"),
+                item("toString"),
+            ])),
+        );
+        assert_eq!(found.len(), 1);
+        let Some(CompletionTextEdit::Edit(edit)) = &found[0].text_edit else {
+            panic!("no edit");
+        };
+        assert_eq!(
+            edit.range,
+            Range::new(Position::new(0, 4), Position::new(0, 6))
+        );
+        assert_eq!(edit.new_text, "toString");
+    }
+
+    #[test]
+    fn columns_and_paths_are_converted() {
+        let text = "a\n😀b";
+        let range = Range::new(Position::new(1, 2), Position::new(1, 3));
+        assert_eq!(
+            in_characters(text, range),
+            Range::new(Position::new(1, 1), Position::new(1, 2))
+        );
+        assert_eq!(in_units(text, Position::new(1, 1)), Position::new(1, 2));
+        assert_eq!(file_of("file:///a%20b/c.ts"), Some("/a b/c.ts".into()));
+    }
+}

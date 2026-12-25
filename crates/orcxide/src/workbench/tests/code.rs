@@ -1,0 +1,171 @@
+use std::time::Duration;
+
+use serde_json::json;
+
+use super::*;
+use crate::lsp::tests::Fake;
+
+/// What a server says comes through threads of its own.
+fn until(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    for _ in 0..200 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    panic!("never: {what}");
+}
+
+fn text(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
+    cx.read_entity(view, |workbench, cx| {
+        workbench.text_in_file(cx).unwrap_or_default()
+    })
+}
+
+fn at(view: &Entity<Workbench>, cx: &VisualTestContext) -> (String, u32, u32) {
+    cx.read_entity(view, |workbench, cx| {
+        let (path, line, column) = workbench.cursor_in_file(cx).expect("a file");
+        (
+            path.file_name().unwrap().to_string_lossy().into_owned(),
+            line,
+            column,
+        )
+    })
+}
+
+fn open(
+    view: &Entity<Workbench>,
+    file: &std::path::Path,
+    line: u32,
+    column: u32,
+    cx: &mut VisualTestContext,
+) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.view_file_at(file, Some(line), Some(column), window, cx);
+        });
+    });
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn words_of_the_file_are_suggested_without_a_server(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-words-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("created");
+    let file = root.join("a.txt");
+    std::fs::write(&file, "alphabet\n").expect("written");
+    let (view, cx) = workbench(cx);
+    open(&view, &file, 2, 1, cx);
+    cx.simulate_input("al");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(text(&view, cx), "alphabet\nalphabet");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_server_completes_marks_problems_and_leads_to_definitions_that_are_come_back_from(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-lsp-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("created");
+    let file = root.join("a.ts");
+    let other = root.join("b.ts");
+    std::fs::write(&file, "one\n").expect("written");
+    std::fs::write(&other, "// 😀\nexport const two = 2\n").expect("written");
+    let (view, cx) = workbench(cx);
+    let (client, mut server) = Fake::start();
+    view.update(cx, |workbench, _| {
+        let at = workbench
+            .workspace()
+            .path
+            .clone()
+            .unwrap_or_else(|| root.clone());
+        workbench.code.serve("a.ts", &at, &client);
+    });
+    server.answer_initialize();
+    until(cx, "ready", |_| client.ready());
+    open(&view, &file, 2, 1, cx);
+    let opened = server.until("textDocument/didOpen");
+    let uri = opened["params"]["textDocument"]["uri"].clone();
+    assert_eq!(opened["params"]["textDocument"]["languageId"], "typescript");
+
+    cx.simulate_input("x");
+    cx.run_until_parked();
+    let asked = server.until("textDocument/completion");
+    assert_eq!(
+        asked["params"]["position"],
+        json!({ "line": 1, "character": 1 })
+    );
+    server.say(json!({ "id": asked["id"], "result": [{ "label": "xylophone" }] }));
+    until(cx, "list", |cx| {
+        std::thread::sleep(Duration::from_millis(100));
+        cx.run_until_parked();
+        true
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(text(&view, cx), "one\nxylophone");
+
+    let range =
+        json!({ "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 3 } });
+    server.say(json!({
+        "method": "textDocument/publishDiagnostics",
+        "params": { "uri": uri, "diagnostics": [{ "range": range, "message": "wrong" }] },
+    }));
+    until(cx, "marked", |cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.check_file(cx);
+            workbench.problems_marked(cx) == ["wrong"]
+        })
+    });
+
+    cx.simulate_keystrokes("f12");
+    cx.run_until_parked();
+    let asked = server.until("textDocument/definition");
+    let target = crate::browser::address::address(&other.to_string_lossy());
+    let range =
+        json!({ "start": { "line": 1, "character": 13 }, "end": { "line": 1, "character": 16 } });
+    server.say(json!({ "id": asked["id"], "result": [{ "uri": target, "range": range }] }));
+    until(cx, "definition", |cx| at(&view, cx).0 == "b.ts");
+    assert_eq!(at(&view, cx), ("b.ts".to_owned(), 2, 14));
+
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert_eq!(at(&view, cx), ("a.ts".to_owned(), 2, 10));
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert_eq!(at(&view, cx), ("b.ts".to_owned(), 2, 14));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_symbol_of_the_workspace_is_found_from_quick_open(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-symbol-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("created");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(root.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    std::fs::write(root.join("a.rs"), "// first\nfn sought_after() {}\n").expect("written");
+    std::fs::write(root.join("b.txt"), "here\n").expect("written");
+    open(&view, &root.join("b.txt"), 1, 1, cx);
+    cx.simulate_keystrokes("ctrl-alt-o");
+    cx.run_until_parked();
+    cx.simulate_input("sought");
+    cx.executor().advance_clock(Duration::from_secs(1));
+    until(cx, "found", |cx| cx.debug_bounds("choice-0").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(at(&view, cx), ("a.rs".to_owned(), 2, 4));
+    let _ = std::fs::remove_dir_all(&root);
+}

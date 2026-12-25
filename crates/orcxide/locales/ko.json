@@ -2662,5 +2662,13 @@
   "Google": "Google",
   "DuckDuckGo": "DuckDuckGo",
   "Bing": "Bing",
-  "Kagi": "Kagi"
+  "Kagi": "Kagi",
+  "Navigate Back": "뒤로 이동",
+  "Navigate Forward": "앞으로 이동",
+  "Go to Symbol in Workspace": "작업 영역의 기호로 이동",
+  "Go to Definition": "정의로 이동",
+  "Trigger Suggest": "제안 표시",
+  "Type at least 2 characters after # to search symbols across the workspace.": "# 뒤에 2자 이상 입력하면 작업 영역 전체에서 기호를 검색합니다.",
+  "Searching symbols...": "기호 검색 중…",
+  "No matching symbols.": "일치하는 기호가 없습니다."
 }

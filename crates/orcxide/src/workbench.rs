@@ -67,6 +67,7 @@ mod checks;
 mod children;
 mod cleanup;
 mod closing;
+mod code;
 mod commands;
 mod composer;
 mod confirm;
@@ -104,6 +105,7 @@ mod panel;
 mod past;
 mod perf_notices;
 mod pins;
+mod places;
 mod plugin_market;
 mod ports;
 mod preferences;
@@ -376,6 +378,7 @@ pub struct Workbench {
     drafts: DraftsConfig,
     /// The files that are open in tabs, in the order of the tabs, and the one that was shown last.
     files: Vec<file_view::FileView>,
+    code: code::Code,
     shown_file: Option<Id>,
     chat: Option<chat::Chat>,
     dictation: dictation::Dictation,
@@ -530,6 +533,7 @@ impl Workbench {
             formatters: BTreeMap::new(),
             drafts: DraftsConfig::default(),
             files: Vec::new(),
+            code: code::Code::default(),
             shown_file: None,
             chat: None,
             dictation: dictation::Dictation::default(),

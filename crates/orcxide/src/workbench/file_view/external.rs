@@ -115,7 +115,10 @@ impl Workbench {
             return;
         };
         let unsaved = file.unsaved(cx);
-        let Content::Text { editor, disk, crlf } = &mut file.content else {
+        let Content::Text {
+            editor, disk, crlf, ..
+        } = &mut file.content
+        else {
             return;
         };
         let before = file.outside;
@@ -163,7 +166,10 @@ impl Workbench {
         };
         file.outside = Outside::Same;
         file.compare = None;
-        let Content::Text { editor, disk, crlf } = &mut file.content else {
+        let Content::Text {
+            editor, disk, crlf, ..
+        } = &mut file.content
+        else {
             return;
         };
         editor.update(cx, |editor, cx| {

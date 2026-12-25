@@ -1,5 +1,7 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
+mod code;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

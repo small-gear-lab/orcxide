@@ -127,6 +127,11 @@ const YIELDING: &[&str] = &[
     "NextTerminalTab",
     "PreviousTerminalTab",
     "SelectTab",
+    "NavigateBack",
+    "NavigateForward",
+    "GoToSymbol",
+    "GoToDefinition",
+    "ShowCompletions",
     "OpenFile",
     "JumpTo",
     "ToggleSidebar",
@@ -169,6 +174,8 @@ const BENEATH: [(&str, &str); 2] = [
 
 /// Where a text is shown that has lines to wrap.
 const TEXT_SHOWN: &str = "FileView || DiffView";
+/// In the editor, before its own keys, and in the other views of a file.
+const IN_EDITOR: &str = "FileView > Input || FileView";
 
 /// The strokes of `key`, each as a text that is the same for the same keys; for a row of digits, all nine of them.
 fn strokes(name: &str, key: &str) -> Vec<Vec<String>> {
@@ -219,6 +226,7 @@ mod shortcut_names {
         BrowserHardReload, BrowserReload, BrowserZoomIn, BrowserZoomOut, BrowserZoomReset,
         FindInBrowser, ShowBrowserHistory,
     };
+    pub(super) use super::super::code::{GoToSymbol, NavigateBack, NavigateForward};
     pub(super) use super::super::keybound::{
         AddReviewNote, CopyContext, FocusWorktreeList, MoveTabLeft, MoveTabRight, OpenPlugins,
         RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts, ToggleChangesView,
@@ -251,6 +259,7 @@ mod shortcut_names {
         Paste as PasteIntoTerminal, Search as SearchTerminal, SelectAll as SelectAllTerminal,
     };
     pub(super) use crate::terminal_view::{ResetSize, ZoomIn, ZoomOut};
+    pub(super) use gpui_kit::component::input::{GoToDefinition, ShowCompletions};
 }
 
 shortcuts! {
@@ -320,6 +329,11 @@ shortcuts! {
         ToggleChangesView, "Toggle Changes View", TEXT_SHOWN, [];
         CopyContext, "Copy Context", file_view::CONTEXT, ["ctrl-alt-c"];
         AddReviewNote, "Add Review Note", diff::CONTEXT, ["ctrl-shift-a"];
+        NavigateBack, "Navigate Back", IN_EDITOR, ["alt-left"];
+        NavigateForward, "Navigate Forward", IN_EDITOR, ["alt-right"];
+        GoToSymbol, "Go to Symbol in Workspace", IN_EDITOR, ["ctrl-alt-o"];
+        GoToDefinition, "Go to Definition", IN_EDITOR, ["f12"];
+        ShowCompletions, "Trigger Suggest", IN_EDITOR, ["ctrl-space"];
     }
     "File Explorer" {
         ExplorerCopyPath, "Copy file path", operations::CONTEXT, ["alt-shift-c"];

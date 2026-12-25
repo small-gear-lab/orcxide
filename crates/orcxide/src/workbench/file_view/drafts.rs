@@ -98,7 +98,10 @@ impl Workbench {
         };
         let mut unsaved = HashSet::new();
         for file in &mut self.files {
-            let Content::Text { editor, disk, crlf } = &file.content else {
+            let Content::Text {
+                editor, disk, crlf, ..
+            } = &file.content
+            else {
                 continue;
             };
             let text = editor.read(cx).value().to_string();
@@ -182,12 +185,14 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let editor = self.new_editor(&draft.path, &draft.text, window, cx);
+        let document = self.attend(&draft.path, &editor, cx);
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;
         };
         // The file may be gone or no text any more: the tab holds the text all the same.
         file.content = Content::Text {
             editor,
+            document,
             disk: draft.base.clone(),
             crlf: draft.crlf,
         };

@@ -22,6 +22,7 @@ pub(super) use editing::bind_keys;
 
 use super::add_to_chat::context;
 use super::add_to_chat::reference;
+use super::code::{self, GoToSymbol, NavigateBack, NavigateForward};
 use super::keybound::{CopyContext, ToggleChangesView};
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
 use crate::i18n::{tr, trf};
@@ -68,6 +69,8 @@ pub(super) use keys::Save;
 enum Content {
     Text {
         editor: Entity<EditorState>,
+        /// What helps with its code.
+        document: code::Document,
         /// As it was read or written last.
         disk: String,
         /// Its lines end with a carriage return too.
@@ -304,7 +307,6 @@ impl Workbench {
     }
 
     /// The line and column of the cursor of the file that is open, counted from 1.
-    #[cfg(test)]
     pub(super) fn cursor_in_file(&self, cx: &App) -> Option<(PathBuf, u32, u32)> {
         let file = self.file()?;
         let Content::Text { editor, .. } = &file.content else {
@@ -312,6 +314,29 @@ impl Workbench {
         };
         let at = editor.read(cx).cursor_position();
         Some((file.path.clone(), at.line + 1, at.character + 1))
+    }
+
+    /// The text of the editor of the file that is open, and what is marked wrong there.
+    #[cfg(test)]
+    pub(super) fn text_in_file(&self, cx: &App) -> Option<String> {
+        match &self.file()?.content {
+            Content::Text { editor, .. } => Some(editor.read(cx).value().to_string()),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn problems_marked(&self, cx: &App) -> Vec<String> {
+        let Some(Content::Text { editor, .. }) = self.file().map(|file| &file.content) else {
+            return Vec::new();
+        };
+        let mut said = Vec::new();
+        if let Some(marks) = editor.read(cx).diagnostics() {
+            for mark in marks.iter() {
+                said.push(mark.message.to_string());
+            }
+        }
+        said
     }
 
     /// Press a check box of the preview of the file that is shown.
@@ -391,7 +416,13 @@ impl Workbench {
                     let crlf = text.contains("\r\n");
                     let disk = text.replace("\r\n", "\n");
                     let editor = self.new_editor(&path, &disk, window, cx);
-                    Content::Text { editor, disk, crlf }
+                    let document = self.attend(&path, &editor, cx);
+                    Content::Text {
+                        editor,
+                        document,
+                        disk,
+                        crlf,
+                    }
                 }
                 Err(_) if kind == "svg" => picture(&path),
                 Err(why) => Content::Other(why.into()),
@@ -444,9 +475,13 @@ impl Workbench {
         let Some(file) = self.file_mut() else {
             return;
         };
-        let Content::Text { editor, .. } = &file.content else {
+        let Content::Text {
+            editor, document, ..
+        } = &file.content
+        else {
             return;
         };
+        document.follow(editor, cx);
         if let Some(reading) = &mut file.reading
             && file.look == Look::Preview
         {
@@ -642,7 +677,10 @@ impl Workbench {
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return false;
         };
-        let Content::Text { editor, disk, crlf } = &mut file.content else {
+        let Content::Text {
+            editor, disk, crlf, ..
+        } = &mut file.content
+        else {
             return false;
         };
         let text = editor.read(cx).value().to_string();
@@ -1096,6 +1134,17 @@ impl Workbench {
         )
     }
 
+    /// The keys that go from place to place in the code.
+    fn code_actions(view: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
+        view.on_action(
+            cx.listener(|this, _: &NavigateBack, window, cx| this.navigate(false, window, cx)),
+        )
+        .on_action(cx.listener(|this, _: &NavigateForward, window, cx| {
+            this.navigate(true, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &GoToSymbol, window, cx| this.find_symbol(window, cx)))
+    }
+
     /// A file in its group: the keys of files go to the one of the focused group.
     pub(super) fn file_view_of(
         &self,
@@ -1156,7 +1205,7 @@ impl Workbench {
                 vim::Mode::Insert => "INSERT".to_owned(),
             }))
             .children(file.said.clone());
-        let view = Self::editing_actions(div().id("file"), cx);
+        let view = Self::code_actions(Self::editing_actions(div().id("file"), cx), cx);
         view.when(focused, |view| {
             view.key_context(CONTEXT).track_focus(&self.overlay_focus)
         })

@@ -5346,6 +5346,7 @@ dependencies = [
  "image",
  "jiff 1.1.1",
  "jsonschema",
+ "lsp-types",
  "markdown",
  "orcxide-core",
  "orcxide-daemon",
