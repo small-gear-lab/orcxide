@@ -3059,5 +3059,14 @@
   "Most capable for the hardest, longest-running tasks": "最适合最困难、耗时最长的任务",
   "Best for everyday, complex tasks": "最适合日常复杂任务",
   "Efficient for routine tasks": "适合高效处理常规任务",
-  "Fastest for quick answers": "快速回答最快"
+  "Fastest for quick answers": "快速回答最快",
+  "Rewind": "回退",
+  "Fork from this response": "从此回复分叉",
+  "The new chat includes this whole response, up to the end of its turn.": "新聊天包含此完整回复，直到该轮结束。",
+  "Rewind to this message?": "回退到这条消息？",
+  "1 message leaves the conversation.": "1 条消息将从对话中移除。",
+  "{} messages leave the conversation.": "{} 条消息将从对话中移除。",
+  "Files the agent changed stay as they are.": "代理更改过的文件保持原样。",
+  "The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.": "代理将结束并在不含这些消息的情况下重新启动。当前对话仍保留在历史会话中。",
+  "The conversation could not be copied: {}": "无法复制对话：{}"
 }

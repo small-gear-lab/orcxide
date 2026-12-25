@@ -15,9 +15,11 @@ mod limit;
 pub use limit::{LimitCut, limit_cut};
 mod meters;
 pub use meters::{Context, UsageLimit};
+mod branching;
 mod opencode;
 mod others;
 mod pictures;
+pub use branching::{Until, branch_conversation};
 mod subagents;
 pub use subagents::{Subagent, SubagentState, chat_modified};
 mod tasks;
@@ -234,6 +236,8 @@ pub struct Message {
     pub at: Option<i64>,
     /// What is neither said nor a call: only a chat is told of these.
     pub aside: Option<Aside>,
+    /// The id of the record of Claude Code it comes from, for a chat: a conversation is branched there.
+    pub record: Option<String>,
 }
 
 impl Message {
@@ -444,6 +448,7 @@ impl Reading {
             pictures,
             at: self.at,
             aside: None,
+            record: None,
         });
         self.trim();
         if message.is_empty() {
@@ -471,6 +476,7 @@ impl Reading {
             pictures: Vec::new(),
             at: self.at,
             aside: Some(aside),
+            record: None,
         });
         self.trim();
     }
@@ -509,6 +515,7 @@ impl Reading {
             pictures: Vec::new(),
             at: self.at,
             aside: None,
+            record: None,
         });
         self.trim();
     }
@@ -550,6 +557,19 @@ impl Reading {
         if message.pictures.is_empty() {
             message.pictures = pictures;
             message.text = pictures::without_markers(&message.text);
+        }
+    }
+
+    /// Note which record the messages that were just added come from.
+    fn keep_record(&mut self, line: &Value) {
+        let Some(record) = line.get("uuid").and_then(Value::as_str) else {
+            return;
+        };
+        for message in self.messages.iter_mut().rev() {
+            if message.record.is_some() {
+                break;
+            }
+            message.record = Some(record.to_owned());
         }
     }
 
@@ -768,7 +788,12 @@ fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Read
             reading.at = written(&value);
             match agent {
                 // Qoder writes its records as Claude Code does.
-                "claude" | "qoder" => reading.claude(&value),
+                "claude" | "qoder" => {
+                    reading.claude(&value);
+                    if chat {
+                        reading.keep_record(&value);
+                    }
+                }
                 "codebuddy" => reading.codebuddy(&value),
                 "codex" => reading.codex(&value),
                 "gemini" => reading.gemini(&value),

@@ -3059,5 +3059,14 @@
   "Most capable for the hardest, longest-running tasks": "가장 어렵고 오래 걸리는 작업에 가장 강력함",
   "Best for everyday, complex tasks": "일상적인 복잡한 작업에 가장 적합",
   "Efficient for routine tasks": "일상 작업에 효율적",
-  "Fastest for quick answers": "빠른 답변에 가장 빠름"
+  "Fastest for quick answers": "빠른 답변에 가장 빠름",
+  "Rewind": "되감기",
+  "Fork from this response": "이 응답에서 포크",
+  "The new chat includes this whole response, up to the end of its turn.": "새 채팅에는 이 응답 전체가 해당 턴의 끝까지 포함됩니다.",
+  "Rewind to this message?": "이 메시지로 되감을까요?",
+  "1 message leaves the conversation.": "메시지 1개가 대화에서 빠집니다.",
+  "{} messages leave the conversation.": "메시지 {}개가 대화에서 빠집니다.",
+  "Files the agent changed stay as they are.": "에이전트가 변경한 파일은 그대로 남습니다.",
+  "The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.": "에이전트를 종료하고 해당 메시지 없이 다시 시작합니다. 현재 대화는 지난 세션에 남습니다.",
+  "The conversation could not be copied: {}": "대화를 복사하지 못했습니다: {}"
 }

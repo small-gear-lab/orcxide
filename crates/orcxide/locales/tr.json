@@ -3059,5 +3059,14 @@
   "Most capable for the hardest, longest-running tasks": "En zor ve en uzun görevler için en yetenekli",
   "Best for everyday, complex tasks": "Günlük karmaşık görevler için en iyisi",
   "Efficient for routine tasks": "Rutin görevler için verimli",
-  "Fastest for quick answers": "Hızlı yanıtlar için en hızlısı"
+  "Fastest for quick answers": "Hızlı yanıtlar için en hızlısı",
+  "Rewind": "Geri sar",
+  "Fork from this response": "Bu yanıttan çatalla",
+  "The new chat includes this whole response, up to the end of its turn.": "Yeni sohbet, turunun sonuna kadar bu yanıtın tamamını içerir.",
+  "Rewind to this message?": "Bu iletiye geri sarılsın mı?",
+  "1 message leaves the conversation.": "1 ileti konuşmadan çıkar.",
+  "{} messages leave the conversation.": "{} ileti konuşmadan çıkar.",
+  "Files the agent changed stay as they are.": "Ajanın değiştirdiği dosyalar olduğu gibi kalır.",
+  "The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.": "Ajan sonlandırılıp onlarsız yeniden başlatılır. Konuşmanın şu anki hali geçmiş oturumlarda kalır.",
+  "The conversation could not be copied: {}": "Konuşma kopyalanamadı: {}"
 }

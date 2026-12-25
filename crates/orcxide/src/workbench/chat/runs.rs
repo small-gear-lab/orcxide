@@ -435,6 +435,7 @@ mod tests {
             pictures: Vec::new(),
             at: None,
             aside: None,
+            record: None,
         }
     }
 

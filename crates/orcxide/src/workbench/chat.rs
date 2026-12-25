@@ -7,6 +7,7 @@
 
 mod approval;
 mod asides;
+mod branching;
 mod find;
 pub(super) mod meters;
 mod options;
@@ -284,6 +285,7 @@ impl Workbench {
                         .bg(cx.theme().accent)
                 })
                 .child(row)
+                .children(Self::branch_actions(chat, index, cx))
                 .into_any_element()
         };
         runs::rows(&chat.messages, working)

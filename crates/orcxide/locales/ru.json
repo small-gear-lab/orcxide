@@ -3059,5 +3059,14 @@
   "Most capable for the hardest, longest-running tasks": "Самая мощная для самых сложных и долгих задач",
   "Best for everyday, complex tasks": "Лучшая для повседневных сложных задач",
   "Efficient for routine tasks": "Эффективная для рутинных задач",
-  "Fastest for quick answers": "Самая быстрая для коротких ответов"
+  "Fastest for quick answers": "Самая быстрая для коротких ответов",
+  "Rewind": "Откатить",
+  "Fork from this response": "Ответвить от этого ответа",
+  "The new chat includes this whole response, up to the end of its turn.": "Новый чат включает весь этот ответ до конца его хода.",
+  "Rewind to this message?": "Откатить до этого сообщения?",
+  "1 message leaves the conversation.": "1 сообщение уйдёт из разговора.",
+  "{} messages leave the conversation.": "Из разговора уйдёт сообщений: {}.",
+  "Files the agent changed stay as they are.": "Изменённые агентом файлы останутся как есть.",
+  "The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.": "Агент завершается и запускается заново без них. Нынешний разговор остаётся в прошлых сессиях.",
+  "The conversation could not be copied: {}": "Не удалось скопировать разговор: {}"
 }

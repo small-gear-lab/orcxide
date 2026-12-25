@@ -3058,5 +3058,14 @@
   "Most capable for the hardest, longest-running tasks": "最難関の長時間タスクに最も高性能",
   "Best for everyday, complex tasks": "日常の複雑なタスクに最適",
   "Efficient for routine tasks": "定型タスクに効率的",
-  "Fastest for quick answers": "短い回答なら最速"
+  "Fastest for quick answers": "短い回答なら最速",
+  "Rewind": "巻き戻す",
+  "Fork from this response": "この応答からフォーク",
+  "The new chat includes this whole response, up to the end of its turn.": "新しいチャットには、この応答全体がそのターンの終わりまで含まれます。",
+  "Rewind to this message?": "このメッセージまで巻き戻しますか？",
+  "1 message leaves the conversation.": "メッセージ 1 件が会話から外れます。",
+  "{} messages leave the conversation.": "メッセージ {} 件が会話から外れます。",
+  "Files the agent changed stay as they are.": "エージェントが変更したファイルはそのまま残ります。",
+  "The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.": "エージェントを終了し、それらを除いて開始し直します。現在の会話は過去のセッションに残ります。",
+  "The conversation could not be copied: {}": "会話をコピーできませんでした: {}"
 }

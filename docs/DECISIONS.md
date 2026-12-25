@@ -2709,3 +2709,29 @@ Not as in Orca yet:
 - The controls work only while the agent waits for words, not while it works or asks a question.
 - The models listed are the families of Orca's catalog. Effort is not shown as a current value: the conversation does
   not say it.
+
+## Rewind and fork in the chat
+
+- Both write a conversation of their own beside the one of Claude Code, with its records up to the chosen point and a
+  new session id, and start the agent on it in a new tab (`claude --resume`). The conversation it is made from is only
+  read, so it stays in Past Sessions.
+- A rewind ends before a message of the user, puts its words back into the field and ends the agent it was, after a
+  question that says how many messages leave and that changed files stay. A fork takes the whole turn of a response, as
+  Orca's does, and leaves the agent running.
+- Orca rewinds through its own transport. A terminal agent has `/rewind`, whose list the chat cannot drive, hence the
+  copy. It rests on Claude Code resuming a shortened conversation, which was not tried with a signed-in agent.
+- Codex is not covered: its sessions are listed in more places than the file. Claude Code's records of what sub-agents
+  did are not copied, so their rows in the new conversation have no steps.
+
+## Rewind and fork in the chat
+
+- Both write a conversation of their own beside the one of Claude Code, with its records up to the chosen point and a
+  new session id, and start the agent on it in a new tab (`claude --resume`). The conversation it is made from is only
+  read, so it stays in Past Sessions.
+- A rewind ends before a message of the user, puts its words back into the field and ends the agent it was, after a
+  question that says how many messages leave and that changed files stay. A fork takes the whole turn of a response, as
+  Orca's does, and leaves the agent running.
+- Orca rewinds through its own transport. A terminal agent has `/rewind`, whose list the chat cannot drive, hence the
+  copy. It rests on Claude Code resuming a shortened conversation, which was not tried with a signed-in agent.
+- Codex is not covered: its sessions are listed in more places than the file. Claude Code's records of what sub-agents
+  did are not copied, so their rows in the new conversation have no steps.

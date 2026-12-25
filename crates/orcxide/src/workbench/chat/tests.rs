@@ -551,3 +551,58 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
         std::thread::sleep(Duration::from_millis(20));
     }
 }
+
+#[gpui_kit::test]
+fn a_rewind_asks_first_and_leaves_the_conversation_as_it_was(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"user","uuid":"1","sessionId":"s-9","message":{"content":"one"}}"#,
+        "\n",
+        r#"{"type":"assistant","uuid":"2","sessionId":"s-9","message":{"content":"first"}}"#,
+        "\n",
+        r#"{"type":"user","uuid":"3","sessionId":"s-9","message":{"content":"two"}}"#,
+        "\n",
+        r#"{"type":"assistant","uuid":"4","sessionId":"s-9","message":{"content":"second"}}"#,
+        "\n",
+    );
+    let (place, view, cx) = chat("chat-rewind", said, "exec cat", cx);
+    // Nothing comes before the first words, and each answer can be forked from.
+    assert!(cx.debug_bounds("rewind-0").is_none());
+    assert!(cx.debug_bounds("fork-1").is_some() && cx.debug_bounds("fork-3").is_some());
+    let conversations = || {
+        let directory = place.root.join("claude/projects/p");
+        let files = std::fs::read_dir(directory).expect("sessions").flatten();
+        let mut names: Vec<_> = files
+            .map(|file| file.path())
+            .filter(|path| path.extension().is_some_and(|e| e == "jsonl"))
+            .collect();
+        names.sort();
+        names
+    };
+    let before = conversations();
+    assert_eq!(before.len(), 1);
+    click_selector("rewind-2", cx);
+    let asked = cx.read_entity(&view, |workbench, _| {
+        let confirmation = workbench.confirmation.as_ref().expect("asked");
+        format!("{:?}", confirmation.lines)
+    });
+    assert!(
+        asked.contains("2 messages leave the conversation."),
+        "{asked}"
+    );
+    assert!(
+        asked.contains("Files the agent changed stay as they are."),
+        "{asked}"
+    );
+    assert_eq!(conversations(), before);
+    click_selector("rewind-confirm", cx);
+    cx.run_until_parked();
+    let after = conversations();
+    assert_eq!(after.len(), 2);
+    let made = after
+        .iter()
+        .find(|path| !before.contains(path))
+        .expect("made");
+    let made = std::fs::read_to_string(made).expect("written");
+    assert!(made.contains("first") && !made.contains("two"), "{made}");
+    assert_eq!(std::fs::read_to_string(&before[0]).expect("kept"), said);
+}

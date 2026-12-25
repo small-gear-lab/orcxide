@@ -3059,5 +3059,14 @@
   "Most capable for the hardest, longest-running tasks": "O mais capaz para as tarefas mais difíceis e longas",
   "Best for everyday, complex tasks": "Ideal para tarefas complexas do dia a dia",
   "Efficient for routine tasks": "Eficiente para tarefas rotineiras",
-  "Fastest for quick answers": "O mais rápido para respostas curtas"
+  "Fastest for quick answers": "O mais rápido para respostas curtas",
+  "Rewind": "Retroceder",
+  "Fork from this response": "Bifurcar a partir desta resposta",
+  "The new chat includes this whole response, up to the end of its turn.": "O novo chat inclui esta resposta inteira, até o fim do seu turno.",
+  "Rewind to this message?": "Retroceder até esta mensagem?",
+  "1 message leaves the conversation.": "1 mensagem sai da conversa.",
+  "{} messages leave the conversation.": "{} mensagens saem da conversa.",
+  "Files the agent changed stay as they are.": "Os arquivos que o agente alterou ficam como estão.",
+  "The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.": "O agente é encerrado e iniciado de novo sem elas. A conversa como está fica nas sessões anteriores.",
+  "The conversation could not be copied: {}": "Não foi possível copiar a conversa: {}"
 }
