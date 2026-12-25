@@ -209,6 +209,14 @@ impl Workbench {
         }
     }
 
+    /// When the limit that stopped the agent of a pane resets, and whether orcxide then tells it to go on.
+    pub(super) fn limit_stop(&self, pane: Id) -> Option<(i64, bool)> {
+        let watched = self.care.limits.get(&pane)?;
+        watched.cut.as_ref()?;
+        let at = i64::try_from(watched.at?).ok()?;
+        Some((at, self.prefs.chat.resume_after_limit))
+    }
+
     /// What the chat says of a limit that ended the turn of its agent.
     pub(super) fn limit_notice(&self, pane: Id) -> Option<String> {
         let watched = self.care.limits.get(&pane)?;

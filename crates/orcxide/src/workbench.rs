@@ -55,6 +55,7 @@ mod bot_import;
 mod bot_items;
 mod bot_memory;
 mod bot_page;
+mod bot_row;
 mod bot_section;
 mod bot_settings;
 mod bot_share;

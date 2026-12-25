@@ -3196,5 +3196,15 @@
   "GitHub": "GitHub",
   "Restart orcxide": "Orcxide neu starten",
   "Check for Updates...": "Nach Updates suchen...",
-  "Save your changes before restarting orcxide.": "Speichern Sie Ihre Änderungen, bevor Sie orcxide neu starten."
+  "Save your changes before restarting orcxide.": "Speichern Sie Ihre Änderungen, bevor Sie orcxide neu starten.",
+  "Replying": "Antwortet",
+  "{} working": "{} arbeiten",
+  "Continues at {}": "Geht um {} weiter",
+  "Hit limit · resets {}": "Limit erreicht · Zurücksetzung {}",
+  "Waiting for {} · until {}": "Wartet auf {} · bis {}",
+  "Usage limit reached · Resumes {}": "Nutzungslimit erreicht · Geht {} weiter",
+  "Usage limit reached · Resets {}": "Nutzungslimit erreicht · Zurücksetzung {}",
+  "Open {}’s Home": "Startseite von {} öffnen",
+  "Pause bot": "Bot pausieren",
+  "Resume bot": "Bot fortsetzen"
 }

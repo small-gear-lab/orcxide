@@ -3196,5 +3196,15 @@
   "GitHub": "GitHub",
   "Restart orcxide": "重新啟動 Orcxide",
   "Check for Updates...": "檢查更新...",
-  "Save your changes before restarting orcxide.": "請先儲存變更，再重新啟動 orcxide。"
+  "Save your changes before restarting orcxide.": "請先儲存變更，再重新啟動 orcxide。",
+  "Replying": "正在回覆",
+  "{} working": "{} 個正在工作",
+  "Continues at {}": "{} 繼續",
+  "Hit limit · resets {}": "已達上限 · {} 重置",
+  "Waiting for {} · until {}": "正在等待 {} · 直到 {}",
+  "Usage limit reached · Resumes {}": "已達用量上限 · {} 恢復",
+  "Usage limit reached · Resets {}": "已達用量上限 · {} 重置",
+  "Open {}’s Home": "開啟 {} 的主頁",
+  "Pause bot": "暫停機器人",
+  "Resume bot": "恢復機器人"
 }

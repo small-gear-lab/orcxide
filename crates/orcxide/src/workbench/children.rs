@@ -32,9 +32,9 @@ pub(super) struct Terminal {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Child {
     title: String,
-    status: Status,
+    pub(super) status: Status,
     /// That of a worker; a subagent runs in the terminal of its agent.
-    terminal: Option<Terminal>,
+    pub(super) terminal: Option<Terminal>,
 }
 
 impl Child {

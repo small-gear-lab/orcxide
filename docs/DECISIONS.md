@@ -2865,3 +2865,12 @@ has unsaved changes.
   what the agent printed: orcxide does not rewrite a TUI, so Orca's hiding of the marker in the chat is not ported.
 - The preamble carries Orca's delegation and silence rules, with the commands orcxide has: `orchestration
   worker-list` where Orca names `bot work list`, and no paired servers.
+
+## Bots: what a row says, its card and its menu (#653)
+
+- The second line follows Orca's `selectBotRowLine`: paused, else the question of one of its chats, else what
+  needs the owner, else what a chat or a worker does, else a usage limit, else what a chat replied last, else the
+  automation that runs next, else the first paragraph of its soul. Orca says "Waiting for … · until …" of its
+  one-shot waits; orcxide has none, so the same words name the automation that runs next.
+- The place a turn is in (a thread, a group) is not named: orcxide's bots have no chat services.
+- The faces on a folded section are at most six and a count; Orca pages through all of them.

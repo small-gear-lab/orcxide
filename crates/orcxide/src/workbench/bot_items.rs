@@ -70,6 +70,9 @@ impl Workbench {
         };
         let changed = items != self.bots.items;
         self.bots.items = items;
+        if changed {
+            self.read_bot_rows();
+        }
         changed
     }
 
@@ -80,25 +83,6 @@ impl Workbench {
             .iter()
             .filter(|item| item.bot == folder && item.status == ItemStatus::NeedsYou)
             .count()
-    }
-
-    /// What a row of the bot says of what needs the owner.
-    pub(super) fn needs_mark(&self, folder: &str, cx: &Context<Self>) -> Option<Div> {
-        let count = self.need_you(folder);
-        let said = match count {
-            0 => return None,
-            1 => tr("1 needs you").to_owned(),
-            _ => trf("{} need you", &[&count.to_string()]),
-        };
-        let folder = folder.to_owned();
-        Some(
-            div()
-                .debug_selector(move || format!("needs-{folder}"))
-                .flex_none()
-                .text_xs()
-                .text_color(cx.theme().warning)
-                .child(said),
-        )
     }
 
     /// Read the items, and give the bots what they are owed.

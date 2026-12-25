@@ -5357,8 +5357,8 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
     cx.simulate_input("Scout");
     cx.simulate_keystrokes("enter");
     told(&root, "you were just created", cx);
-    // Rename, Move to folder, Mark Unread, Bot settings, Copy Path, Delete bot.
-    menu_of("bot-0", "down enter", cx);
+    // Open in New Window, Rename, Move to folder, Bot settings, Pause, Copy Path, Mark Unread, Mute, Delete bot.
+    menu_of("bot-0", "down down enter", cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Ranger");
     cx.simulate_keystrokes("enter");
@@ -9985,5 +9985,65 @@ fn a_bot_that_replies_only_no_reply_is_not_unread_and_notifies_nothing(cx: &mut 
     assert!(said.contains("Ready."), "{said}");
     assert!(!said.contains("NO_REPLY"), "{said}");
     assert_eq!(said.lines().count(), 1, "{said}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_row_of_a_bot_says_what_it_does_and_that_it_is_paused(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("bot-row-line", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_new_bot(window, cx);
+            workbench.create_bot("scout", window, cx);
+        });
+    });
+    told(&root, "bots/scout", cx);
+    let file = cx.read_entity(&view, |workbench, _| {
+        let mut tabs = workbench.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.find_map(|tab| tab.status_file.clone())
+            .expect("a chat")
+    });
+    let line = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.read_statuses(window, cx));
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let facts = workbench.bots.facts.get("scout").expect("facts");
+            facts.line(0).map(|(_, text)| text)
+        })
+    };
+    let asks = r#"{"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which branch?"}]}}"#;
+    crate::said::keep(&file, "waiting", asks).expect("said");
+    std::fs::write(&file, "waiting").expect("status");
+    assert_eq!(line(cx).as_deref(), Some("Which branch?"));
+    assert!(cx.debug_bounds("needs-scout").is_some());
+    crate::said::keep(
+        &file,
+        "done",
+        r#"{"last_assistant_message":"The build is green."}"#,
+    )
+    .expect("said");
+    std::fs::write(&file, "done").expect("status");
+    assert_eq!(line(cx).as_deref(), Some("The build is green."));
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.change_bot_settings("scout", |settings| settings.paused = true, cx);
+        });
+    });
+    assert_eq!(line(cx).as_deref(), Some("Paused"));
+    assert!(cx.debug_bounds("paused-scout").is_some());
+    let saved = orcxide_core::Bots::new(root.join("bots")).get("scout");
+    assert!(saved.expect("read").settings.paused);
+    // A folded section still shows the face of the bot, which opens it.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.fold_bots(true);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-0").is_none());
+    assert!(cx.debug_bounds("face-scout").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }

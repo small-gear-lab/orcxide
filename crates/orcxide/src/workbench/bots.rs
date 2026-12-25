@@ -69,6 +69,8 @@ pub(super) struct Roster {
     pub(super) import: Option<super::bot_import::ImportAsk>,
     /// What the dialog of a bot lets it do.
     pub(super) permissions: Option<Permissions>,
+    /// What the row of each bot says, by folder.
+    pub(super) facts: HashMap<String, super::bot_row::Facts>,
     /// The items of all bots, the last changed first.
     pub(super) items: Vec<orcxide_core::Item>,
     /// The folders, and how the bots are sorted.
@@ -109,6 +111,7 @@ impl Default for Roster {
             apps_home: std::env::home_dir().filter(|_| !cfg!(test)),
             import: None,
             permissions: None,
+            facts: HashMap::new(),
             items: Vec::new(),
             layout: orcxide_core::FolderLayout::default(),
             groups: Vec::new(),
@@ -155,6 +158,7 @@ impl Workbench {
         self.read_items();
         self.read_layout();
         self.read_groups();
+        self.read_bot_rows();
     }
 
     /// Fold or open the section, for the next start too.
@@ -402,15 +406,57 @@ impl Workbench {
             cx.write_to_clipboard(ClipboardItem::new_string(home.display().to_string()));
         });
         let delete = entry(workbench, "Delete bot", of(Self::ask_bot_deletion));
+        let (paused, muted) = (bot.settings.paused, bot.settings.muted);
+        let toggle = |label, edit: fn(&mut BotSettings)| {
+            let folder = folder.to_owned();
+            entry(workbench, label, move |this, _, cx| {
+                this.change_bot_settings(&folder, edit, cx);
+            })
+        };
+        let pause = if paused {
+            toggle("Resume bot", |settings| settings.paused = false)
+        } else {
+            toggle("Pause bot", |settings| settings.paused = true)
+        };
+        let mute = if muted {
+            toggle("Unmute Notifications", |settings| settings.muted = false)
+        } else {
+            toggle("Mute Notifications", |settings| settings.muted = true)
+        };
+        let at_window = bot.home.clone();
         let folders = this.folder_choices(folder);
-        let menu = menu.item(rename);
+        let menu = Self::window_entries(workbench, &at_window, menu, window, cx);
+        let menu = menu.separator().item(rename);
         let menu = Self::move_to_folder_menu(workbench, folder, folders, menu, window, cx);
-        menu.item(read.disabled(!open))
+        menu.item(settings)
+            .item(pause)
             .separator()
-            .item(settings)
             .item(copy)
+            .item(read.disabled(!open))
+            .item(mute)
             .separator()
             .item(delete)
+    }
+
+    /// Change the settings of a bot as `edit` says, as its menu does.
+    pub(super) fn change_bot_settings(
+        &mut self,
+        folder: &str,
+        edit: impl FnOnce(&mut BotSettings),
+        cx: &mut Context<Self>,
+    ) {
+        let done = self.bots.shown().map(|store| {
+            let bot = store.get(folder)?;
+            let mut settings = bot.settings;
+            edit(&mut settings);
+            store.change(folder, &bot.name, settings)
+        });
+        if let Some(Err(error)) = done {
+            self.sidebar.report(said(&error));
+        }
+        self.read_bots();
+        self.read_bot_page(cx);
+        cx.notify();
     }
 
     /// Ask with a dialog whose field holds the name of the bot; false when the bot is gone.
@@ -671,7 +717,8 @@ impl Workbench {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.fold_bots(!this.bots.folded);
                         cx.notify();
-                    })),
+                    }))
+                    .when(folded, |heading| heading.child(self.bot_faces(cx))),
             )
             .children(search)
             .child(self.bot_options_menu(cx))
@@ -728,7 +775,7 @@ impl Workbench {
         let status = self.agent_status(&bot.home);
         let folder = bot.folder.clone();
         let (menued, workbench) = (bot.folder.clone(), cx.weak_entity());
-        div()
+        let row = div()
             .id(("bot", number))
             .debug_selector(move || format!("bot-{number}"))
             .flex()
@@ -736,24 +783,40 @@ impl Workbench {
             .items_center()
             .gap_2()
             .min_h(px(32.))
+            .py_0p5()
             .mx_2()
             .px_2()
             .rounded_lg()
             .cursor_pointer()
             .when(shown, |row| row.bg(cx.theme().sidebar_accent))
             .on_click(cx.listener(move |this, _, window, cx| this.open_bot(&folder, window, cx)))
+            .when(bot.settings.paused, |row| row.opacity(0.6))
             .child(avatar(bot))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .when(self.is_unread(&bot.home), |name| {
-                        name.font_weight(FontWeight::BOLD)
-                    })
-                    .child(bot.name.clone()),
+                    .child(
+                        div()
+                            .truncate()
+                            .when(self.is_unread(&bot.home), |name| {
+                                name.font_weight(FontWeight::BOLD)
+                            })
+                            .child(bot.name.clone()),
+                    )
+                    .children(self.bot_line(bot, cx)),
             )
-            .children(self.needs_mark(&bot.folder, cx))
+            .when(bot.settings.paused, |row| {
+                let folder = bot.folder.clone();
+                row.child(
+                    div()
+                        .debug_selector(move || format!("paused-{folder}"))
+                        .flex_none()
+                        .text_color(muted)
+                        .child(Icon::new(IconName::Pause).size_3p5()),
+                )
+            })
+            .children(self.limit_mark(bot, cx))
             .children(status.map(|status| crate::look::status_icon(status, cx)))
             .children(
                 self.age_of(&bot.home)
@@ -761,8 +824,8 @@ impl Workbench {
             )
             .context_menu(move |menu, window, cx| {
                 Self::bot_menu(&workbench, &menued, menu, window, cx)
-            })
-            .into_any_element()
+            });
+        self.bot_card(number, bot, row, cx).into_any_element()
     }
 
     /// Before the first bot: a card to make one, or to turn bots off.

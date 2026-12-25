@@ -3195,5 +3195,15 @@
   "GitHub": "GitHub",
   "Restart orcxide": "Orcxide を再起動",
   "Check for Updates...": "アップデートを確認...",
-  "Save your changes before restarting orcxide.": "orcxide を再起動する前に変更を保存してください。"
+  "Save your changes before restarting orcxide.": "orcxide を再起動する前に変更を保存してください。",
+  "Replying": "返信中",
+  "{} working": "{} 件が作業中",
+  "Continues at {}": "{} に続行",
+  "Hit limit · resets {}": "上限に到達 · {} にリセット",
+  "Waiting for {} · until {}": "{} を待機中 · {} まで",
+  "Usage limit reached · Resumes {}": "使用量の上限に到達 · {} に再開",
+  "Usage limit reached · Resets {}": "使用量の上限に到達 · {} にリセット",
+  "Open {}’s Home": "{} のホームを開く",
+  "Pause bot": "ボットを一時停止",
+  "Resume bot": "ボットを再開"
 }

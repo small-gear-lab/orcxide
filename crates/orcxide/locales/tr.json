@@ -3196,5 +3196,15 @@
   "GitHub": "GitHub",
   "Restart orcxide": "Orcxide'yı Yeniden Başlat",
   "Check for Updates...": "Güncellemeleri denetle...",
-  "Save your changes before restarting orcxide.": "orcxide'i yeniden başlatmadan önce değişikliklerinizi kaydedin."
+  "Save your changes before restarting orcxide.": "orcxide'i yeniden başlatmadan önce değişikliklerinizi kaydedin.",
+  "Replying": "Yanıtlıyor",
+  "{} working": "{} çalışıyor",
+  "Continues at {}": "{} saatinde devam eder",
+  "Hit limit · resets {}": "Sınıra ulaşıldı · {} sıfırlanır",
+  "Waiting for {} · until {}": "{} bekleniyor · {} kadar",
+  "Usage limit reached · Resumes {}": "Kullanım sınırına ulaşıldı · {} devam eder",
+  "Usage limit reached · Resets {}": "Kullanım sınırına ulaşıldı · {} sıfırlanır",
+  "Open {}’s Home": "{} ana sayfasını aç",
+  "Pause bot": "Botu duraklat",
+  "Resume bot": "Botu sürdür"
 }

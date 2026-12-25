@@ -651,6 +651,7 @@ impl Workbench {
         self.read_chat(window, cx);
         self.keep_awake();
         self.count_unread();
+        changed |= self.read_bot_rows();
         if changed {
             self.read_dashboard(cx);
             cx.notify();
