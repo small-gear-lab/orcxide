@@ -72,8 +72,8 @@ use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
-use crate::config::{Config, ThemeChoice};
-use crate::workbench::{SettingsFiles, UsageSource, Workbench, set_theme};
+use crate::config::Config;
+use crate::workbench::{SettingsFiles, UsageSource, Workbench, follow_desktop, set_theme};
 
 /// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
 fn codex_turn_ended(words: &[String]) -> ExitCode {
@@ -401,14 +401,8 @@ fn main() -> ExitCode {
             gpui_kit::open_window(window_options(), cx, move |window, cx| {
                 let log =
                     Places::of_user().map(|places| places.registry.with_file_name("cleanup.log"));
-                if config.theme == ThemeChoice::System {
-                    set_theme(config.theme, Some(window), cx);
-                    window
-                        .observe_window_appearance(move |window, cx| {
-                            set_theme(ThemeChoice::System, Some(window), cx);
-                        })
-                        .detach();
-                }
+                set_theme(config.theme, Some(window), cx);
+                window.observe_window_appearance(follow_desktop).detach();
                 cx.new(|cx| {
                     let font = config.font.clone();
                     let mut workbench =

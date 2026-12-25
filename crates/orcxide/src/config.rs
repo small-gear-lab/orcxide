@@ -636,10 +636,10 @@ pub enum ShortcutPriority {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
-    #[default]
     Dark,
     Light,
     /// As the desktop says.
+    #[default]
     System,
 }
 
@@ -1457,6 +1457,7 @@ mod tests {
         assert_eq!(config.font.family.as_deref(), Some("Mono"));
         assert!((config.font.size - 18.0).abs() < f32::EPSILON);
         assert_eq!(config.font.fallbacks, FontConfig::default().fallbacks);
+        assert_eq!(config.theme, ThemeChoice::System);
     }
 
     #[test]

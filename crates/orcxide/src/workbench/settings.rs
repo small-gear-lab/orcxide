@@ -1686,8 +1686,24 @@ fn place(
     Ok(())
 }
 
+/// The choice that the colors were last given by.
+struct Chosen(ThemeChoice);
+
+impl Global for Chosen {}
+
+/// The desktop changed between dark and light: follow it, unless a mode was chosen meanwhile.
+pub fn follow_desktop(window: &mut Window, cx: &mut App) {
+    if cx
+        .try_global::<Chosen>()
+        .is_some_and(|chosen| chosen.0 == ThemeChoice::System)
+    {
+        Theme::sync_system_appearance(Some(window), cx);
+    }
+}
+
 /// Give the window the colors of the choice.
 pub fn set_theme(choice: ThemeChoice, window: Option<&mut Window>, cx: &mut App) {
+    cx.set_global(Chosen(choice));
     match choice {
         ThemeChoice::Dark => Theme::change(ThemeMode::Dark, window, cx),
         ThemeChoice::Light => Theme::change(ThemeMode::Light, window, cx),
