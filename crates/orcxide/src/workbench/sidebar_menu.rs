@@ -370,7 +370,7 @@ impl Workbench {
                 let agent = tab.agent.clone()?;
                 let session = fs::read_to_string(session_file(tab.status_file.as_deref()?)).ok()?;
                 // The agent runs in the first pane of its tab; the others were split off it.
-                let pane = tab.layout.panes().first().copied()?;
+                let pane = self.agent_pane(tab)?;
                 Some(Asleep {
                     name: tab
                         .custom_title

@@ -4,6 +4,7 @@
 //   src/shared/workspace-layout/tab-groups/pane-column-split-drop-no-op.ts
 //   src/renderer/src/store/slices/tabs/tabs-drop-actions.ts
 //   src/renderer/src/components/tab-group/drag/tab-drop-zone.ts
+//   src/renderer/src/lib/pane-manager/pane-layout/pane-drag-pointer.ts (commit 51bdb5677fed)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The groups of tabs that stand side by side: which tabs each has, which it shows, and how they share the space.
@@ -56,14 +57,14 @@ pub enum Side {
 }
 
 impl Side {
-    const fn direction(self) -> Direction {
+    pub const fn direction(self) -> Direction {
         match self {
             Self::Right | Self::Left => Direction::Right,
             Self::Down | Self::Up => Direction::Down,
         }
     }
 
-    const fn before(self) -> bool {
+    pub const fn before(self) -> bool {
         matches!(self, Self::Left | Self::Up)
     }
 }
@@ -102,6 +103,23 @@ pub fn drop_zone((x, y): (f32, f32), bounds: (f32, f32), own: bool) -> Option<Zo
         return (!own).then_some(Zone::Into);
     };
     Some(Zone::Split(side))
+}
+
+/// The side of a pane that the point `(x, y)` of it is nearest to, when it is in the pane.
+pub fn nearest_side((x, y): (f32, f32), (width, height): (f32, f32)) -> Option<Side> {
+    let inside = x >= 0. && x <= width && y >= 0. && y <= height;
+    if !inside || width <= 0. || height <= 0. {
+        return None;
+    }
+    let (right, down) = (x / width, y / height);
+    let sides = [
+        (down, Side::Up),
+        (1. - down, Side::Down),
+        (right, Side::Left),
+        (1. - right, Side::Right),
+    ];
+    let nearest = sides.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
+    nearest.map(|(_, side)| side)
 }
 
 #[derive(Debug, Default)]

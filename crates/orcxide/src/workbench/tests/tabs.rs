@@ -1,6 +1,6 @@
 //! What is done to a tab with the mouse and from its menu.
 
-use gpui_kit::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
+use gpui_kit::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, px};
 
 use super::*;
 
@@ -99,6 +99,64 @@ fn the_menu_of_a_file_tab_copies_its_path_and_renames_it_on_disk(cx: &mut TestAp
     let unsaved = cx.read_entity(&view, Workbench::unsaved_files);
     assert_eq!(unsaved, [new]);
     std::fs::remove_dir_all(root).expect("removed");
+}
+
+/// The middle of what is drawn under `name`.
+fn middle_of(name: &'static str, cx: &mut VisualTestContext) -> gpui_kit::Point<Pixels> {
+    cx.debug_bounds(name).expect(name).center()
+}
+
+fn drag(from: Point<Pixels>, to: Point<Pixels>, cx: &mut VisualTestContext) {
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+}
+
+/// The panes of each tab, in order.
+fn panes(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<Vec<u64>> {
+    cx.read_entity(view, |workbench, _| {
+        let tabs = workbench.workspace().tabs.iter();
+        tabs.map(|tab| tab.layout.panes()).collect()
+    })
+}
+
+fn named(what: &str, pane: u64) -> &'static str {
+    format!("{what}-{pane}").leak()
+}
+
+#[gpui_kit::test]
+fn a_pane_is_moved_by_its_header_beside_another_and_to_a_tab(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-d");
+    cx.run_until_parked();
+    let [first, second] = panes(&view, cx)[0][..] else {
+        panic!("panes");
+    };
+    // To the left half of the first one.
+    let from = middle_of(named("pane-header", second), cx);
+    let over = cx.debug_bounds(named("pane", first)).expect("a pane");
+    let left = gpui_kit::point(over.left() + px(10.), over.center().y);
+    drag(from, left, cx);
+    assert_eq!(panes(&view, cx), [vec![second, first]]);
+
+    // Below the tabs: a tab of its own.
+    let from = middle_of(named("pane-header", first), cx);
+    let rest = cx.read_entity(&view, |workbench, _| {
+        workbench.workspace().groups.focused_id()
+    });
+    let to = middle_of(named("tab-rest", rest), cx);
+    drag(from, to, cx);
+    assert_eq!(panes(&view, cx), [vec![second], vec![first]]);
+    assert_eq!(shape(&view, cx).1, 1);
+
+    // And into the other tab again, by the middle of that one.
+    let from = middle_of(named("pane-header", first), cx);
+    let to = tab_middle(&view, 0, cx);
+    drag(from, to, cx);
+    assert_eq!(panes(&view, cx), [vec![second, first]]);
+    assert_eq!(asked(&view, cx), None);
 }
 
 #[gpui_kit::test]

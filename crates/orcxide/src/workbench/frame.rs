@@ -11,6 +11,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
 use super::settings::Section;
 use super::side::Side;
@@ -422,7 +423,7 @@ impl Workbench {
     }
 
     /// The line over a pane: what runs in it, and buttons to split it and close it.
-    pub(super) fn pane_header(&self, pane: Id, cx: &Context<Self>) -> Div {
+    pub(super) fn pane_header(&self, pane: Id, cx: &Context<Self>) -> Stateful<Div> {
         let title = self
             .panes
             .get(&pane)
@@ -435,7 +436,19 @@ impl Workbench {
         let renaming = self.renaming.as_ref();
         let renaming = renaming.filter(|r| r.of == Named::Pane(pane));
         let small = |id: (&'static str, u64), icon: IconName| button(id, icon).size_5();
+        let dragged = DraggedPane {
+            pane,
+            title: title.clone().into(),
+        };
         div()
+            .id(("pane-header", pane))
+            .debug_selector(move || format!("pane-header-{pane}"))
+            // Not while its title is typed.
+            .when(renaming.is_none(), |header| {
+                header
+                    .cursor_grab()
+                    .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            })
             .h_6()
             .flex_none()
             .flex()
@@ -456,7 +469,7 @@ impl Workbench {
                     .iter()
                     .find(|tab| tab.layout.panes().contains(&pane))
                     .filter(|tab| Self::can_chat(tab))
-                    .filter(|tab| tab.layout.panes().first() == Some(&pane))
+                    .filter(|tab| self.agent_pane(tab) == Some(pane))
                     .map(|_| {
                         small(("chat-pane", pane), IconName::MessageSquare)
                             .debug_selector(|| "chat-pane".to_owned())
@@ -559,6 +572,10 @@ impl Workbench {
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                 this.move_item(dragged.item, group, place, window, cx);
+            }))
+            .drag_over::<DraggedPane>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {
+                this.drop_pane_on_tab(dragged.pane, (group, place), id, window, cx);
             }))
             .child(status.map_or_else(
                 || Icon::new(IconName::SquareTerminal).size_3p5().flex_none(),
@@ -698,6 +715,9 @@ impl Workbench {
                     .h_full()
                     .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                         this.move_item(dragged.item, id, usize::MAX, window, cx);
+                    }))
+                    .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {
+                        this.pane_to_new_tab(dragged.pane, id, usize::MAX, window, cx);
                     })),
             )
             .children(self.split_shown().then(|| Self::group_menu(id, cx)))

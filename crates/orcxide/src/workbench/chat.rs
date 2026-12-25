@@ -121,9 +121,9 @@ impl Workbench {
             self.focus_active(window, cx);
             return;
         }
-        // The agent runs in the first pane of its tab; the others were split off it.
+        // The other panes of the tab were split off the one of the agent.
         let Some((pane, agent, status_file)) = self.tab().and_then(|tab| {
-            let pane = *tab.layout.panes().first()?;
+            let pane = self.agent_pane(tab)?;
             Some((pane, Self::chat_agent(tab)?, tab.status_file.clone()?))
         }) else {
             self.sidebar

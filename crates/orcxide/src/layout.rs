@@ -125,6 +125,48 @@ impl Node {
         }
     }
 
+    /// The tree with the pane `source` on this side of the pane `target`; nothing when that changes nothing or
+    /// `target` is not in it. `split` numbers a split that this makes.
+    pub fn moved(
+        &self,
+        source: Id,
+        target: Id,
+        direction: Direction,
+        before: bool,
+        split: Id,
+    ) -> Option<Self> {
+        if source == target {
+            return None;
+        }
+        let mut tree = self.clone().without(source)?;
+        let found = tree.split_at(target, direction, source, split, before);
+        (found && !tree.same_shape(self)).then_some(tree)
+    }
+
+    /// Whether both look the same, whatever the splits are numbered and sized.
+    fn same_shape(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Pane(a), Self::Pane(b)) => a == b,
+            (
+                Self::Split {
+                    direction,
+                    children,
+                    ..
+                },
+                Self::Split {
+                    direction: other_direction,
+                    children: others,
+                    ..
+                },
+            ) => {
+                direction == other_direction
+                    && children.len() == others.len()
+                    && children.iter().zip(others).all(|(a, b)| a.same_shape(b))
+            }
+            _ => false,
+        }
+    }
+
     /// The pane that is next to `target` in the split that holds it, one place further `before` or after, along
     /// `direction`.
     pub fn neighbor(&self, target: Id, direction: Direction, before: bool) -> Option<Id> {
@@ -241,6 +283,25 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pane_moves_beside_another_unless_it_is_there_already() {
+        let mut tree = Node::Pane(1);
+        tree.split(1, Direction::Right, 2, 10);
+        tree.split(2, Direction::Right, 3, 11);
+        let moved = |source, target, direction, before| {
+            tree.moved(source, target, direction, before, 20)
+                .map(|tree| tree.panes())
+        };
+        assert_eq!(moved(3, 1, Direction::Right, true), Some(vec![3, 1, 2]));
+        assert_eq!(moved(1, 3, Direction::Right, false), Some(vec![2, 3, 1]));
+        assert_eq!(moved(1, 3, Direction::Down, false), Some(vec![2, 3, 1]));
+        // Where it is already, onto itself, and beside a pane that is not there.
+        assert_eq!(moved(2, 1, Direction::Right, false), None);
+        assert_eq!(moved(2, 3, Direction::Right, true), None);
+        assert_eq!(moved(2, 2, Direction::Down, false), None);
+        assert_eq!(moved(2, 9, Direction::Down, false), None);
+    }
 
     #[test]
     fn sizes_are_kept_as_long_as_the_children_are() {

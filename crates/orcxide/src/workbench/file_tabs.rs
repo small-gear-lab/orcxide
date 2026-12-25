@@ -24,6 +24,7 @@ use gpui_kit::*;
 use super::confirm::{Choice, Confirmation, Line};
 use super::file_view::{FileView, Outside};
 use super::frame::pill;
+use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
 use super::removal::file_name;
 use super::tabs::{Dragged, Named};
@@ -482,6 +483,10 @@ impl Workbench {
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                 this.move_item(dragged.item, group, place, window, cx);
+            }))
+            .drag_over::<DraggedPane>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {
+                this.pane_to_new_tab(dragged.pane, group, place, window, cx);
             }))
             .child(Icon::new(IconName::File).size_3p5().flex_none())
             .child(renaming.map_or_else(

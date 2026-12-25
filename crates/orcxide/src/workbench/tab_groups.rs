@@ -22,11 +22,21 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::frame::pill;
+use super::pane_drag::DraggedPane;
 use super::tabs::Dragged;
 use super::{Overlay, Workbench};
 use crate::groups::{Group, Item, Side, Zone, drop_zone};
 use crate::i18n::tr;
 use crate::layout::{Direction, Id, Node};
+
+/// What something that is dragged would take.
+#[derive(Default)]
+pub(super) struct DropHint {
+    /// The group, and the zone of it, that a tab would take.
+    item: Option<(Id, Zone)>,
+    /// The pane, and the side of it, that a pane would take.
+    pub(super) pane: Option<(Id, Side)>,
+}
 
 impl Workbench {
     /// Whether a page takes the place of the tabs and what they show.
@@ -394,6 +404,7 @@ impl Workbench {
     pub(super) fn drop_body(&self, id: Id, content: AnyElement, cx: &Context<Self>) -> Div {
         let hint = self
             .drop_hint
+            .item
             .filter(|&(group, _)| group == id && cx.has_active_drag())
             .map(|(_, zone)| zone);
         div()
@@ -437,15 +448,15 @@ impl Workbench {
     /// Note where the dragged tab would go, as far as the group `id` is concerned.
     fn hint_drop(&mut self, id: Id, zone: Option<Zone>, cx: &mut Context<Self>) {
         let hint = zone.map(|zone| (id, zone));
-        let mine = self.drop_hint.is_some_and(|(group, _)| group == id);
-        if (hint.is_some() || mine) && self.drop_hint != hint {
-            self.drop_hint = hint;
+        let mine = self.drop_hint.item.is_some_and(|(group, _)| group == id);
+        if (hint.is_some() || mine) && self.drop_hint.item != hint {
+            self.drop_hint.item = hint;
             cx.notify();
         }
     }
 
     fn drop_on_group(&mut self, item: Item, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        match self.drop_hint.take().filter(|&(group, _)| group == id) {
+        match self.drop_hint.item.take().filter(|&(group, _)| group == id) {
             Some((_, Zone::Into)) => self.move_item(item, id, usize::MAX, window, cx),
             Some((_, Zone::Split(side))) => self.move_to_split(item, id, side, window, cx),
             None => {}
@@ -547,6 +558,10 @@ impl Workbench {
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
                 this.move_item(dragged.item, group, place, window, cx);
+            }))
+            .drag_over::<DraggedPane>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {
+                this.pane_to_new_tab(dragged.pane, group, place, window, cx);
             }))
             .child(Icon::new(icon).size_3p5().flex_none())
             .child(div().overflow_hidden().child(title))

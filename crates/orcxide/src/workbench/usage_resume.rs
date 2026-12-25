@@ -58,7 +58,7 @@ impl Workbench {
             };
             matches!(kind, "claude" | "codex").then_some(())?;
             Some(Agent {
-                pane: *tab.layout.panes().first()?,
+                pane: self.agent_pane(tab)?,
                 kind: kind.to_owned(),
                 account,
                 status_file: tab.status_file.clone()?,

@@ -94,7 +94,7 @@ impl Workbench {
                 let held = self.panes.get(&pane)?;
                 let file = held.status_file.clone().or_else(|| {
                     let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
-                    let mut of = tabs.filter(|t| t.layout.panes().first() == Some(&pane));
+                    let mut of = tabs.filter(|t| self.agent_pane(t) == Some(pane));
                     of.find_map(|tab| tab.status_file.clone())
                 })?;
                 let now = told(&file);

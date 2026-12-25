@@ -89,7 +89,7 @@ impl Workbench {
             return cx.notify();
         };
         let tab = &workspace.tabs[at];
-        let (chats, pane) = (Self::can_chat(tab), tab.layout.panes().first().copied());
+        let (chats, pane) = (Self::can_chat(tab), self.agent_pane(tab));
         // Control characters of what was selected are not for a field or a terminal.
         let quote = quote(&orcxide_core::clean_prompt(text));
         let shown = self.chat.as_ref().filter(|chat| Some(chat.pane) == pane);

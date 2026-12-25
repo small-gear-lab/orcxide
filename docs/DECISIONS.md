@@ -3071,3 +3071,14 @@ file, keeps what is not saved, and can be undone in the explorer when the file i
 that are not saved is not moved to another window: it says to save it first. The same now holds on the way to the main
 window, where a moved workspace dropped what was not saved.
 
+## Moving panes by dragging (#637)
+
+A pane is taken by the line over it (Orca also has a handle that shows at the top of a pane). The half of the pane
+under the pointer that is nearest is marked, and letting go puts the dragged one there, also in the pane of a tab that
+another group shows. A move that changes nothing is not offered. On a tab of terminals the middle of it takes the pane
+into that tab, to the right of its current pane (Orca picks the pane and the side by the sizes), and its ends, another
+tab or the rest of the strip give the pane a tab of its own there. The terminal runs on, and the agent of a tab goes
+with its pane: which pane that is was taken to be the first one before, and is now read from the file it reports in.
+A pinned tab does not lose its last pane, and a pane stays on its SSH host. Not built: Orca's preview of the tab under
+the pointer, and cancelling a drag with Escape.
+

@@ -26,7 +26,7 @@ use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions, limit, reached, said_full}
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
 use crate::config::{FontConfig, TabsConfig, TasksConfig, TerminalConfig};
-use crate::groups::{Groups, Item, Zone};
+use crate::groups::{Groups, Item};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
 use crate::status::Status;
@@ -116,6 +116,7 @@ mod palette;
 mod palette_actions;
 mod palette_filter;
 mod palette_tasks;
+mod pane_drag;
 mod pane_look;
 mod pane_menu;
 mod panel;
@@ -489,7 +490,7 @@ pub struct Workbench {
     switching: switching::Switching,
     renaming: Option<tabs::Rename>,
     /// Where the tab that is dragged over a group would go.
-    drop_hint: Option<(Id, Zone)>,
+    drop_hint: tab_groups::DropHint,
     /// What a new pane runs; the login shell of the user when there is none.
     shell: Option<(String, Vec<String>)>,
     last_id: Id,
@@ -646,7 +647,7 @@ impl Workbench {
             closed: Vec::new(),
             switching: switching::Switching::default(),
             renaming: None,
-            drop_hint: None,
+            drop_hint: tab_groups::DropHint::default(),
             shell: Self::shell_of_tests(),
             last_id: 0,
             font,
@@ -1512,6 +1513,7 @@ impl Workbench {
         match node {
             Node::Pane(id) => self
                 .pane_frame(*id, cx)
+                .map(|frame| self.pane_drop(frame, *id, cx))
                 .when(self.dimmed(*id), |pane| {
                     pane.opacity(self.terminal.inactive_pane_opacity.clamp(0.0, 1.0))
                 })

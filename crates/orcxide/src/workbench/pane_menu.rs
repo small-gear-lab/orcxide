@@ -39,10 +39,10 @@ impl Workbench {
                     session: this.conversation_of(id).is_some(),
                     agent: tabs
                         .clone()
-                        .any(|tab| tab.agent.is_some() && tab.layout.panes().first() == Some(&id)),
+                        .any(|tab| tab.agent.is_some() && this.agent_pane(tab) == Some(id)),
                     chat: tabs
                         .clone()
-                        .any(|tab| tab.layout.panes().first() == Some(&id) && Self::can_chat(tab)),
+                        .any(|tab| this.agent_pane(tab) == Some(id) && Self::can_chat(tab)),
                 },
             }
         })
