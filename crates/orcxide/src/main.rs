@@ -14,6 +14,7 @@ mod cli;
 mod config;
 mod daemon;
 mod design;
+mod emoji;
 mod github;
 mod groups;
 mod hook_events;

@@ -2422,5 +2422,7 @@
   "Give the preset a name.": "Задайте имя набора.",
   "The name is too long.": "Имя слишком длинное.",
   "Use paths relative to the repository root.": "Используйте пути от корня репозитория.",
-  "Add at least one directory.": "Добавьте хотя бы один каталог."
+  "Add at least one directory.": "Добавьте хотя бы один каталог.",
+  "Search emoji…": "Поиск эмодзи…",
+  "No emoji found.": "Эмодзи не найдены."
 }

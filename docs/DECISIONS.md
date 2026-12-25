@@ -2114,3 +2114,12 @@ terminals.
   place; the settings of the project do the same and delete. Directories typed with the name (`name: dirs`) win over
   the preset.
 - Not built: Orca's picker that browses the folders of the repository; the directories are typed.
+
+## Emoji on a workspace (#518)
+
+- As in Orca the emoji is part of the name of the workspace: the name field of a new workspace and of "Edit
+  workspace" has an emoji button, turns `:shortcode:` into its emoji and suggests some while one is typed. Return takes
+  the first suggestion. A new workspace is shown by the name that was typed; its directory and branch keep no emoji.
+- The emoji and shortcodes are those of the `emojis` crate (GitHub's gemoji), where Orca uses those of Emojibase; a few
+  shortcodes differ.
+- Not built: arrow keys in the suggestions.

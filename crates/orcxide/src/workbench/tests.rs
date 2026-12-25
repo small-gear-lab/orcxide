@@ -1189,6 +1189,57 @@ fn a_sparse_preset_is_saved_and_checks_out_its_directories(cx: &mut TestAppConte
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_workspace_is_shown_with_the_emoji_that_were_typed(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-emoji-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let projects = Arc::new(projects);
+    let backend = Backend::Local(Some(projects.clone()));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input(":rocket: login");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/login");
+    assert!(made.exists(), "the directory keeps no emoji");
+    let listed = projects.list();
+    let details = &listed[0].details[&made];
+    assert_eq!(details.name.as_deref(), Some("🚀 login"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The second card of the board is dragged to another column, and onto the target that pins it.
 fn check_a_dragged_card(view: &Entity<Workbench>, path: &PathBuf, cx: &mut VisualTestContext) {
     let drag = |to: &'static str, cx: &mut VisualTestContext| {

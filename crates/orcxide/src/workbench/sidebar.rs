@@ -12,13 +12,15 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Hooks, NewWorktree, Project, Removal, Step, environment, model_arguments, names_a_model,
+    Details, Hooks, NewWorktree, Project, Removal, Step, environment, model_arguments,
+    names_a_model,
 };
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::admission::Review;
 use super::dialog::button;
+use super::emoji_field::EmojiField;
 use super::listing::Head;
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
@@ -26,6 +28,7 @@ use super::palette::Kind as Kind_;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
 use crate::backend::Change;
+use crate::emoji::has_emoji;
 use crate::launch::Launch;
 
 /// What the field at the foot of the list is for.
@@ -112,6 +115,8 @@ pub(super) struct Sidebar {
     pub(super) children: std::collections::BTreeMap<super::Id, Vec<super::children::Child>>,
     /// The preset of a sparse checkout that is being made or edited.
     pub(super) preset: Option<PresetForm>,
+    /// The picker and the suggestions of emoji under a name field.
+    pub(super) emoji: EmojiField,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
     pub(super) agent: Option<String>,
@@ -263,7 +268,7 @@ impl Workbench {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 if let Some(chosen) = this.sidebar.field.as_ref().and_then(|field| field.chosen) {
                     this.take_completion(chosen, window, cx);
-                } else {
+                } else if !this.take_emoji(input, None, window, cx) {
                     let answer = input.read(cx).value().trim().to_owned();
                     this.answered(&answer, window, cx);
                 }
@@ -426,6 +431,16 @@ impl Workbench {
         self.admit(path, window, cx);
     }
 
+    /// Give a new workspace the name it is shown by.
+    fn show_as(&mut self, path: PathBuf, name: String, window: &Window, cx: &mut Context<Self>) {
+        let details = Details {
+            name: Some(name),
+            ..Details::default()
+        };
+        let change = Change::Details { path, details };
+        self.change(change, window, cx, |_, _, _, _| {});
+    }
+
     /// Make what a dialog asks for. The dialog stays, with what was typed, until that is done.
     pub(super) fn submit(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
         // The dialog that asks for it, when that is still open.
@@ -446,6 +461,11 @@ impl Workbench {
             _ => None,
         };
         let unnamed = asking.is_some() && self.asks_without_name(cx);
+        // The name of the branch and of the directory keep no emoji, so what was typed is kept to show.
+        let shown = asking
+            .as_ref()
+            .map(|input| wanted(input.read(cx).value().trim()).name)
+            .filter(|name| has_emoji(name));
         // What was chosen in the dialog about the setup.
         let decision = asking.as_ref().and_then(|_| {
             let work = self.sidebar.field.as_ref()?.work.as_ref()?;
@@ -488,6 +508,9 @@ impl Workbench {
                 this.sidebar.model = None;
                 this.close_field(window, cx);
             }
+            if let Some(name) = shown {
+                this.show_as(path.clone(), name, window, cx);
+            }
             if unnamed {
                 this.await_first_request(path.clone(), window, cx);
             }
@@ -529,6 +552,7 @@ impl Workbench {
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
         self.sidebar.preset = None;
+        self.sidebar.emoji = EmojiField::default();
         if !self.focus_templates(window, cx) {
             self.focus_active(window, cx);
         }

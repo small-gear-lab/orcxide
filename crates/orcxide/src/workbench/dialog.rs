@@ -227,6 +227,7 @@ impl Workbench {
                     .h_0()
                     .overflow_hidden()
                     .child(Input::new(&field.input)),
+                Question::Worktree(_) => self.emoji_input(&field.input, cx),
                 _ => div().child(Input::new(&field.input)),
             })
             .children(self.folder_choice(&field.question, cx))

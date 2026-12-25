@@ -2422,5 +2422,7 @@
   "Give the preset a name.": "Dê um nome à predefinição.",
   "The name is too long.": "O nome é longo demais.",
   "Use paths relative to the repository root.": "Use caminhos relativos à raiz do repositório.",
-  "Add at least one directory.": "Adicione pelo menos um diretório."
+  "Add at least one directory.": "Adicione pelo menos um diretório.",
+  "Search emoji…": "Pesquisar emoji…",
+  "No emoji found.": "Nenhum emoji encontrado."
 }

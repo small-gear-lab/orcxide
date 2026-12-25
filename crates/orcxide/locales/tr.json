@@ -2422,5 +2422,7 @@
   "Give the preset a name.": "Ön ayara bir ad verin.",
   "The name is too long.": "Ad çok uzun.",
   "Use paths relative to the repository root.": "Depo köküne göre yollar kullanın.",
-  "Add at least one directory.": "En az bir dizin ekleyin."
+  "Add at least one directory.": "En az bir dizin ekleyin.",
+  "Search emoji…": "Emoji ara…",
+  "No emoji found.": "Emoji bulunamadı."
 }

@@ -40,6 +40,8 @@ tungstenite = { version = "0.30.0", default-features = false, features = ["hands
 base64 = "0.23.1"
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 wayland-client = "0.31"
+# The emoji and their GitHub shortcodes, for the names of workspaces.
+emojis = "0.9.1"
 xkbcommon = "0.8"
 wayland-backend = "0.3"
 wayland-scanner = "0.31"

@@ -76,6 +76,7 @@ mod dialog;
 mod dictation;
 mod diff;
 mod draft;
+mod emoji_field;
 mod explorer;
 mod file_tabs;
 mod file_view;

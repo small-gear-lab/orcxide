@@ -2422,5 +2422,7 @@
   "Give the preset a name.": "請為預設組命名。",
   "The name is too long.": "名稱過長。",
   "Use paths relative to the repository root.": "請使用相對於儲存庫根目錄的路徑。",
-  "Add at least one directory.": "請至少新增一個目錄。"
+  "Add at least one directory.": "請至少新增一個目錄。",
+  "Search emoji…": "搜尋表情符號…",
+  "No emoji found.": "找不到表情符號。"
 }

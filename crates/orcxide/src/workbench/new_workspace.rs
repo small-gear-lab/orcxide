@@ -12,6 +12,7 @@ use orcxide_core::{Branch, NewWorktree, base_ref, branches, clean_prompt, creatu
 use super::Workbench;
 use super::setup_choice::SetupChoice;
 use super::sidebar::wanted;
+use crate::emoji::has_emoji;
 use crate::i18n::{tr, trf};
 
 /// How many branches are offered at most: the list is under the field, in a dialog.
@@ -118,8 +119,12 @@ fn asked(
         wanted.start = Some(start);
     } else {
         // Without a name it gets that of a creature, until its first request names it.
+        let creature = || creature_name(|name| taken.iter().any(|t| t.eq_ignore_ascii_case(name)));
         if wanted.name.is_empty() {
-            wanted.name = creature_name(|name| taken.iter().any(|t| t.eq_ignore_ascii_case(name)));
+            wanted.name = creature();
+        } else if slug(&wanted.name).is_empty() && has_emoji(&wanted.name) {
+            // Only emoji, which it is shown by: the directory and the branch still need a name.
+            wanted.name = creature();
         }
         if !branch.is_empty() {
             // It would be checked out as it is, and the base left aside.
@@ -199,6 +204,7 @@ impl Workbench {
             base: String::new(),
             _events: [branch_events, prompt_events],
         });
+        Self::watch_emoji(&name, window, cx);
         cx.subscribe(&name, |this, _, event, cx| {
             if matches!(event, InputEvent::Focus) {
                 this.offer_nothing(cx);

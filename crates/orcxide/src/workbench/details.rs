@@ -8,6 +8,7 @@ use gpui_kit::*;
 use orcxide_core::{Details, RepositoryConfig, Status, Step};
 
 use super::Workbench;
+use super::emoji_field::EmojiField;
 use crate::backend::Change;
 
 pub(super) use super::listing::name_of;
@@ -57,8 +58,10 @@ impl Workbench {
                     .placeholder(placeholder)
                     .default_value(value)
             });
-            let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
+            let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. })
+                    && !this.take_emoji(input, None, window, cx)
+                {
                     this.save_details(window, cx);
                 }
             });
@@ -66,6 +69,7 @@ impl Workbench {
         };
         let (name, named) = field(&details.name, tr("Name"));
         let (comment, commented) = field(&details.comment, tr("Comment"));
+        Self::watch_emoji(&name, window, cx);
         name.update(cx, |input, cx| input.focus(window, cx));
         self.form = Some(Form {
             path,
@@ -91,6 +95,7 @@ impl Workbench {
             comment: text(&form.comment),
             ..form.details
         };
+        self.sidebar.emoji = EmojiField::default();
         self.focus_active(window, cx);
         let change = Change::Details {
             path: form.path,
@@ -101,6 +106,7 @@ impl Workbench {
 
     fn close_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.form = None;
+        self.sidebar.emoji = EmojiField::default();
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -119,7 +125,7 @@ impl Workbench {
                         this.close_form(window, cx);
                     }
                 }))
-                .child(Input::new(&form.name))
+                .child(self.emoji_input(&form.name, cx))
                 .child(Input::new(&form.comment))
                 .children(form.steps.iter().map(|(primary, step)| {
                     let (primary, step, path) = (primary.clone(), *step, form.path.clone());
