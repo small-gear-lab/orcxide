@@ -2181,3 +2181,12 @@ terminals.
 - `run` judges as the window does, and takes a worktree for used when the saved layout, a terminal of the daemon, a
   running process, review notes or a draft is in it.
 - Not built: `automations watch-pr`, which needs a bot to be woken by the events of one pull request.
+
+## The rest of Orca's commands that are built (#549)
+
+- `status`, `open`, `account select`, `agent models`, `agent hooks status|on|off`, `file open-changed` and
+  `diagnostics memory` take Orca's words.
+- Replacing a selected account and `agent hooks off` need `--force`.
+- `file open-changed` opens the files only (`--mode edit`, which is the default here). Orca opens diffs by default.
+- Not built: `mcp connect` and `mcp exec`, which Orca writes into the configurations of agents; orcxide hands an agent
+  its servers when it starts it.

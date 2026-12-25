@@ -1,0 +1,451 @@
+//! `status`, `open`, `account select`, `agent models`, `agent hooks`, `file open-changed` and `diagnostics memory`.
+//!
+//! The commands, their flags and what they say follow Orca (<https://github.com/stablyai/orca>) at commit
+//! f1b33602821c: `src/cli/specs/core.ts`, `src/cli/specs/account.ts`, `src/cli/specs/agent-launch.ts`,
+//! `src/cli/specs/agent-hooks.ts`, `src/cli/specs/file.ts` and `src/cli/specs/diagnostics.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::ffi::OsStr;
+use std::fs;
+use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use orcxide_core::{Scope, changed_files, models, running};
+use orcxide_protocol::{connect, runtime_directory};
+use serde_json::{Value, json};
+use toml_edit::{DocumentMut, Item, Table, value};
+
+use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use super::repositories;
+use crate::agent_hooks::{self, Places};
+use crate::config::{Account, Config};
+use crate::requests;
+
+/// How long `open` waits for the window.
+const OPENING: Duration = Duration::from_secs(30);
+
+pub const SPECS: &[Spec] = &[
+    Spec {
+        path: "status",
+        summary: "Show app/runtime readiness",
+        usage: "status [--json]",
+        run: status,
+        ..SPEC
+    },
+    Spec {
+        path: "open",
+        summary: "Launch orcxide, unless a window is open",
+        usage: "open [--json]",
+        notes: &[
+            "Agents should run it only when the user asks or `orcxide status` says it is not running.",
+        ],
+        run: open,
+        ..SPEC
+    },
+    Spec {
+        path: "account select",
+        summary: "Select the account new agent launches use on this host",
+        usage: "account select <account|system> --agent claude|codex [--force] [--json]",
+        flags: "agent account force",
+        switches: "force",
+        positional: &["account"],
+        notes: &[
+            "The selection applies to agents launched after it.",
+            "Another account that was selected is replaced only with --force.",
+        ],
+        run: select,
+        ..SPEC
+    },
+    Spec {
+        path: "agent models",
+        summary: "List the models an agent can be started with",
+        usage: "agent models [--agent <agent>] [--json]",
+        flags: "agent",
+        run: listed_models,
+        ..SPEC
+    },
+    Spec {
+        path: "agent hooks status",
+        summary: "Show whether the agent status hooks are enabled",
+        usage: "agent hooks status [--json]",
+        run: hooks_status,
+        ..SPEC
+    },
+    Spec {
+        path: "agent hooks on",
+        summary: "Enable the agent status hooks",
+        usage: "agent hooks on [--json]",
+        notes: &["Writes the hooks of orcxide into the settings of the agents that are installed."],
+        run: hooks_on,
+        ..SPEC
+    },
+    Spec {
+        path: "agent hooks off",
+        summary: "Disable the agent status hooks and remove their entries",
+        usage: "agent hooks off [--force] [--json]",
+        flags: "force",
+        switches: "force",
+        run: hooks_off,
+        ..SPEC
+    },
+    Spec {
+        path: "file open-changed",
+        summary: "Open all git-changed files as tabs",
+        usage: "file open-changed [--mode edit] [--json]",
+        flags: "mode",
+        notes: &[
+            "Changed files come from git status of the worktree here. Deleted files are skipped.",
+            "Orca opens diffs by default; orcxide only opens the files, and shows diffs in its Changes panel.",
+        ],
+        run: open_changed,
+        ..SPEC
+    },
+    Spec {
+        path: "diagnostics memory",
+        summary: "Collect a memory snapshot for orcxide and managed terminals",
+        usage: "diagnostics memory [--json]",
+        run: memory,
+        ..SPEC
+    },
+];
+
+fn window_open(socket: &Path) -> bool {
+    UnixStream::connect(socket).is_ok()
+}
+
+fn status(_: &Call) -> Result<Reply, Failure> {
+    let socket =
+        requests::socket().ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
+    let daemon = runtime_directory().is_some_and(|directory| connect(&directory).is_ok());
+    Ok(readiness(window_open(&socket), daemon))
+}
+
+fn readiness(app: bool, daemon: bool) -> Reply {
+    let runtime = if daemon { "ready" } else { "not_running" };
+    Reply {
+        result: json!({"app": {"running": app}, "runtime": {"state": runtime}}),
+        text: format!("appRunning: {app}\nruntimeState: {runtime}"),
+    }
+}
+
+fn open(_: &Call) -> Result<Reply, Failure> {
+    let socket =
+        requests::socket().ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
+    let program = std::env::current_exe().map_err(Failure::runtime)?;
+    open_with(&socket, &program, OPENING)
+}
+
+/// Start `program`, which is to listen on `socket`, unless something does already.
+fn open_with(socket: &Path, program: &Path, limit: Duration) -> Result<Reply, Failure> {
+    let reply = |opened: bool, text: &str| Reply {
+        result: json!({"opened": opened, "app": {"running": true}}),
+        text: text.to_owned(),
+    };
+    if window_open(socket) {
+        return Ok(reply(false, "orcxide is already open."));
+    }
+    // It stays when the terminal it was started from goes.
+    let mut child = Command::new(program)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map_err(Failure::runtime)?;
+    let deadline = Instant::now() + limit;
+    loop {
+        if window_open(socket) {
+            return Ok(reply(true, "Opened orcxide."));
+        }
+        if let Some(status) = child.try_wait().map_err(Failure::runtime)? {
+            return Err(Failure::runtime(format!("orcxide ended: {status}")));
+        }
+        if Instant::now() > deadline {
+            return Err(Failure::new("timeout", "no window opened in time"));
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn config_file() -> Result<PathBuf, Failure> {
+    Config::user_file().ok_or_else(|| Failure::runtime("there is no home directory"))
+}
+
+/// Change the configuration file; the rest of it, comments too, stays.
+fn configure(file: &Path, change: impl FnOnce(&mut Table)) -> Result<(), Failure> {
+    let text = match fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(Failure::runtime(error)),
+    };
+    let mut document: DocumentMut = text.parse().map_err(Failure::runtime)?;
+    let agents = document
+        .entry("agents")
+        .or_insert_with(|| {
+            let mut table = Table::new();
+            table.set_implicit(true);
+            Item::Table(table)
+        })
+        .as_table_mut()
+        .ok_or_else(|| Failure::runtime("agents is not a table"))?;
+    change(agents);
+    if let Some(directory) = file.parent() {
+        fs::create_dir_all(directory).map_err(Failure::runtime)?;
+    }
+    fs::write(file, document.to_string()).map_err(Failure::runtime)
+}
+
+fn read_config(file: &Path) -> Result<Config, Failure> {
+    match fs::read_to_string(file) {
+        Ok(text) => Config::parse(&text).map_err(Failure::runtime),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
+        Err(error) => Err(Failure::runtime(error)),
+    }
+}
+
+fn select(call: &Call) -> Result<Reply, Failure> {
+    select_in(call, &config_file()?)
+}
+
+fn select_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
+    let agent = call.required("agent")?;
+    let wanted = call.required("account")?;
+    if Account::variable(agent).is_none() {
+        return Err(Failure::argument(format!(
+            "{agent} has no accounts: claude or codex"
+        )));
+    }
+    let agents = read_config(file)?.agents;
+    let known = agents
+        .accounts
+        .iter()
+        .any(|a| a.agent == agent && a.name == wanted);
+    if wanted != "system" && !known {
+        return Err(
+            Failure::argument(format!("{agent} has no account {wanted}"))
+                .next("Run `orcxide account list` to see the accounts."),
+        );
+    }
+    let now = agents.selected.get(agent).map_or("system", String::as_str);
+    if now != wanted && now != "system" {
+        confirmed(
+            call,
+            &format!("that {now} is the selected account of {agent}"),
+        )?;
+    }
+    configure(file, |agents| {
+        let selected = agents
+            .entry("selected")
+            .or_insert_with(|| Item::Table(Table::new()));
+        if let Some(selected) = selected.as_table_like_mut() {
+            if wanted == "system" {
+                selected.remove(agent);
+            } else {
+                selected.insert(agent, value(wanted));
+            }
+        }
+    })?;
+    Ok(Reply {
+        result: json!({"agent": agent, "selected": wanted, "previous": now}),
+        text: format!("{agent} uses {wanted} from now on; it used {now}."),
+    })
+}
+
+fn listed_models(call: &Call) -> Result<Reply, Failure> {
+    let agents = call
+        .optional("agent")
+        .map_or_else(|| vec!["claude", "codex"], |a| vec![a]);
+    let found: Vec<(&str, _)> = agents.iter().map(|&agent| (agent, models(agent))).collect();
+    if found.iter().all(|(_, models)| models.is_empty()) {
+        return Err(Failure::argument(
+            "The models of this agent are not known beforehand.",
+        ));
+    }
+    let text: Vec<String> = found
+        .iter()
+        .flat_map(|(agent, models)| {
+            models
+                .iter()
+                .map(move |m| format!("{agent}\t{}\t{}", m.id, m.name))
+        })
+        .collect();
+    let result: Vec<Value> = found
+        .iter()
+        .map(|(agent, models)| {
+            let models: Vec<Value> = models
+                .iter()
+                .map(|m| json!({"id": m.id, "name": m.name}))
+                .collect();
+            json!({"agent": agent, "models": models})
+        })
+        .collect();
+    Ok(Reply {
+        result: json!({"agents": result}),
+        text: text.join("\n"),
+    })
+}
+
+fn hooks_status(_: &Call) -> Result<Reply, Failure> {
+    let on = read_config(&config_file()?)?.agents.status_hooks;
+    Ok(hooks_said(on, &[]))
+}
+
+fn hooks_said(on: bool, failed: &[String]) -> Reply {
+    let mut text = format!("Agent status hooks are {}.", if on { "on" } else { "off" });
+    for failure in failed {
+        text.push_str("\nfailed: ");
+        text.push_str(failure);
+    }
+    Reply {
+        result: json!({"enabled": on, "failed": failed}),
+        text,
+    }
+}
+
+fn places() -> Result<Places, Failure> {
+    Places::of_user().ok_or_else(|| Failure::runtime("there is no home directory"))
+}
+
+fn search() -> std::ffi::OsString {
+    std::env::var_os("PATH").unwrap_or_default()
+}
+
+fn hooks_on(call: &Call) -> Result<Reply, Failure> {
+    switch_hooks(call, true, &places()?, &search(), &config_file()?)
+}
+
+fn hooks_off(call: &Call) -> Result<Reply, Failure> {
+    switch_hooks(call, false, &places()?, &search(), &config_file()?)
+}
+
+fn switch_hooks(
+    call: &Call,
+    on: bool,
+    places: &Places,
+    search: &OsStr,
+    file: &Path,
+) -> Result<Reply, Failure> {
+    if !on {
+        confirmed(
+            call,
+            "the hook entries of orcxide in the settings of the agents, and with them the live status of agents",
+        )?;
+    }
+    configure(file, |agents| {
+        agents.insert("status_hooks", value(on));
+    })?;
+    let failed = agent_hooks::install(places, search, on);
+    Ok(hooks_said(on, &failed))
+}
+
+fn open_changed(call: &Call) -> Result<Reply, Failure> {
+    let socket =
+        requests::socket().ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
+    open_changed_in(call, &socket)
+}
+
+fn open_changed_in(call: &Call, socket: &Path) -> Result<Reply, Failure> {
+    if call.optional("mode").is_some_and(|mode| mode != "edit") {
+        return Err(Failure::argument("Only --mode edit is built."));
+    }
+    let top = top_of(call.here)?;
+    let changed = changed_files(&top, Scope::Uncommitted).map_err(Failure::runtime)?;
+    let mut opened = Vec::new();
+    for file in changed {
+        let path = top.join(&file.path);
+        if path.is_file() {
+            requests::ask(socket, &path).map_err(Failure::runtime)?;
+            opened.push(file.path);
+        }
+    }
+    let text = format!("Opened {} changed files.", opened.len());
+    Ok(Reply {
+        result: json!({"opened": opened}),
+        text,
+    })
+}
+
+/// The top of the worktree that `directory` is in.
+fn top_of(directory: &Path) -> Result<PathBuf, Failure> {
+    let found = Command::new("git")
+        .current_dir(directory)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .map_err(Failure::runtime)?;
+    if !found.status.success() {
+        return Err(Failure::argument("This is no git worktree."));
+    }
+    Ok(PathBuf::from(
+        String::from_utf8_lossy(&found.stdout).trim_end(),
+    ))
+}
+
+/// The resident memory of each process of this program, by its number.
+fn own_processes(proc: &Path, name: &str) -> Vec<(u32, u64)> {
+    let entries = fs::read_dir(proc).into_iter().flatten();
+    let mut found: Vec<(u32, u64)> = entries
+        .filter_map(|entry| {
+            let entry = entry.ok()?;
+            let process = entry.file_name().to_str()?.parse().ok()?;
+            let status = fs::read_to_string(entry.path().join("status")).ok()?;
+            let value = |key: &str| status.lines().find_map(|line| line.strip_prefix(key));
+            if value("Name:")?.trim() != name {
+                return None;
+            }
+            let kilobytes: u64 = value("VmRSS:")?.split_whitespace().next()?.parse().ok()?;
+            Some((process, kilobytes * 1024))
+        })
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+fn memory(_: &Call) -> Result<Reply, Failure> {
+    let worktrees: Vec<PathBuf> = repositories()
+        .map_err(Failure::runtime)?
+        .list()
+        .into_iter()
+        .flat_map(|p| p.worktrees.into_iter().map(|w| w.path))
+        .collect();
+    let mut used: Vec<(PathBuf, usize, u64)> = running(&worktrees)
+        .into_iter()
+        .map(|(path, r)| (path, r.processes, r.memory))
+        .collect();
+    used.sort();
+    Ok(measured(
+        &own_processes(Path::new("/proc"), "orcxide"),
+        &used,
+    ))
+}
+
+fn measured(own: &[(u32, u64)], worktrees: &[(PathBuf, usize, u64)]) -> Reply {
+    let megabytes = |bytes: u64| format!("{} MB", bytes / (1024 * 1024));
+    let lines: Vec<String> = own
+        .iter()
+        .map(|(process, bytes)| format!("orcxide {process}\t{}", megabytes(*bytes)))
+        .chain(worktrees.iter().map(|(path, processes, bytes)| {
+            format!(
+                "{}\t{}\t{processes} processes",
+                path.display(),
+                megabytes(*bytes)
+            )
+        }))
+        .collect();
+    Reply {
+        result: json!({
+            "app": own.iter().map(|(pid, bytes)| json!({"pid": pid, "memory": bytes})).collect::<Vec<_>>(),
+            "worktrees": worktrees
+                .iter()
+                .map(|(path, processes, bytes)| json!({"worktree": path, "processes": processes, "memory": bytes}))
+                .collect::<Vec<_>>(),
+        }),
+        text: lines.join("\n"),
+    }
+}
+
+#[cfg(test)]
+mod tests;
