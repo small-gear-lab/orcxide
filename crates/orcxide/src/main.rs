@@ -18,6 +18,7 @@ mod connections;
 mod daemon;
 mod dashboard;
 mod design;
+mod education;
 mod emoji;
 mod folder_trust;
 mod github;
@@ -504,6 +505,7 @@ fn apply(
     workbench.set_artifact_service(config.artifacts.url);
     workbench.set_task_sources(config.tasks);
     workbench.set_integrations_file(integrations::file_of_user(), window, cx);
+    workbench.set_education_file(education::file_of_user(), window, cx);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
     workbench.set_accounts_home(launch::accounts_of_user());

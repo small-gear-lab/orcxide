@@ -137,6 +137,8 @@ pub(super) struct Guide {
     /// The other agents are listed too.
     all_agents: bool,
     asks_to_skip: bool,
+    /// What is remembered and shown of the setup guide.
+    pub(super) setup: super::setup_guide::Guidance,
 }
 
 impl Workbench {
@@ -178,6 +180,7 @@ impl Workbench {
         };
         self.guide = Guide {
             kept: self.guide.kept.take(),
+            setup: std::mem::take(&mut self.guide.setup),
             step: Some(step),
             surface,
             agent,

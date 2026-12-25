@@ -40,6 +40,7 @@ impl Workbench {
                         | Overlay::Browser
                         | Overlay::Chat
                         | Overlay::Guide
+                        | Overlay::SetupGuide
                 )
             )
     }
@@ -69,7 +70,9 @@ impl Workbench {
             Some(Overlay::File) => self.file().map(|file| Item::File(file.id)),
             Some(Overlay::Diff) => Some(Item::Diff),
             Some(Overlay::Browser) => Some(Item::Browser),
-            None | Some(Overlay::Chat | Overlay::Guide) => terminal().or_else(file),
+            None | Some(Overlay::Chat | Overlay::Guide | Overlay::SetupGuide) => {
+                terminal().or_else(file)
+            }
             Some(_) => None,
         }
     }

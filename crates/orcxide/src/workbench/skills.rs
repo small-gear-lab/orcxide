@@ -317,7 +317,7 @@ impl Workbench {
     }
 
     /// Install the skills that orcxide brings; those changed by hand only when that is confirmed.
-    fn install_bundled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn install_bundled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(roots) = &self.skill_roots else {
             return;
         };
@@ -359,6 +359,7 @@ impl Workbench {
             |error| error.to_string().into(),
         ));
         self.read_skills();
+        self.look_for_skills();
         cx.notify();
     }
 

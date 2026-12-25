@@ -131,6 +131,7 @@ mod review;
 mod search;
 mod settings;
 mod setup_choice;
+mod setup_guide;
 mod shortcuts;
 mod side;
 mod sidebar;
@@ -323,6 +324,8 @@ enum Overlay {
     Skills,
     Settings,
     Guide,
+    /// The checklist of what is left to set up.
+    SetupGuide,
     Tasks,
     Automations,
     Browser,
@@ -1524,7 +1527,7 @@ impl Workbench {
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),
             // The guide is a dialog over the terminals.
-            Some(Overlay::Guide | Overlay::File) | None => {
+            Some(Overlay::Guide | Overlay::SetupGuide | Overlay::File) | None => {
                 div().size_full().children(terminals).into_any_element()
             }
         }

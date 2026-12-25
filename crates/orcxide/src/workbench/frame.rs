@@ -157,6 +157,7 @@ impl Workbench {
             .dropdown_menu(move |menu, _, _| {
                 let shortcuts = workbench.clone();
                 let onboarding = workbench.clone();
+                let checklist = workbench.clone();
                 menu.item(
                     PopupMenuItem::new(crate::i18n::tr("Keyboard shortcuts")).on_click(
                         move |_, window, cx| {
@@ -166,6 +167,13 @@ impl Workbench {
                         },
                     ),
                 )
+                .item(PopupMenuItem::new(crate::i18n::tr("Setup guide")).on_click(
+                    move |_, window, cx| {
+                        let _ = checklist.update(cx, |this, cx| {
+                            this.show_setup_guide(None, window, cx);
+                        });
+                    },
+                ))
                 .item(PopupMenuItem::new(crate::i18n::tr("Onboarding")).on_click(
                     move |_, window, cx| {
                         let _ = onboarding.update(cx, |this, cx| {

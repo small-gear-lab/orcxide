@@ -657,6 +657,9 @@ impl Workbench {
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Browser);
         self.cleanup = None;
+        if self.overlay == Some(Overlay::Browser) {
+            self.note_browser_used();
+        }
         let opened = self.overlay == Some(Overlay::Browser) && self.browser.fields.is_none();
         if opened {
             self.make_browser(window, cx);

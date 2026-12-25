@@ -1,0 +1,40 @@
+//! What the window remembers of its guidance: what was put away and what was already shown. One file beside the
+//! registry of projects.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::Places;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Education {
+    /// The checklist was taken out of the sidebar.
+    pub checklist_hidden: bool,
+    /// The browser was opened once.
+    pub browser_used: bool,
+}
+
+/// The file of the user.
+pub fn file_of_user() -> Option<PathBuf> {
+    Some(Places::of_user()?.registry.with_file_name("education.json"))
+}
+
+/// What the file says; nothing when it is not there or not understood.
+pub fn load(file: &Path) -> Education {
+    fs::read(file)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+pub fn save(file: &Path, education: &Education) -> io::Result<()> {
+    if let Some(directory) = file.parent() {
+        fs::create_dir_all(directory)?;
+    }
+    let part = file.with_extension("part");
+    fs::write(&part, serde_json::to_vec(education)?)?;
+    fs::rename(part, file)
+}

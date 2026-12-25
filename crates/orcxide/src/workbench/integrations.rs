@@ -120,6 +120,23 @@ fn card(name: &'static str, what: &'static str, state: &str, cx: &App) -> Div {
 }
 
 impl Workbench {
+    /// Whether a source of tasks is connected and listed, as far as it is known; none while it is still asked.
+    pub(super) fn task_source_connected(&self) -> Option<bool> {
+        let state = &self.settings.integrations;
+        let env = self.tracker_variables();
+        let tracker =
+            env("ORCXIDE_LINEAR_API_KEY").is_some() || env("ORCXIDE_JIRA_API_TOKEN").is_some();
+        if tracker {
+            return Some(true);
+        }
+        let (github, gitlab) = (state.github?, state.gitlab?);
+        Some(
+            !state.reading
+                && (github == Client::Connected && state.sources.github
+                    || gitlab == Client::Connected && state.sources.gitlab),
+        )
+    }
+
     /// Where the sign-ins that the window keeps are.
     pub fn set_integrations_file(
         &mut self,
@@ -175,6 +192,11 @@ impl Workbench {
     /// Ask the clients of GitHub and GitLab how they stand, and what is left of their budgets.
     pub(super) fn check_integrations(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.read_tokens(window, cx);
+        self.check_clients(true, cx);
+    }
+
+    /// Ask `gh` and `glab` whether they are signed in, and with `budgets` what is left of them.
+    pub(super) fn check_clients(&mut self, budgets: bool, cx: &mut Context<Self>) {
         let state = &mut self.settings.integrations;
         state.github = None;
         state.gitlab = None;
@@ -189,7 +211,7 @@ impl Workbench {
             };
             let asking = cx.background_spawn(async move {
                 let client = integrations::client(&cli);
-                let budget = (client == Client::Connected).then(|| {
+                let budget = (budgets && client == Client::Connected).then(|| {
                     if gitlab {
                         integrations::gitlab_budget(&cli)
                     } else {

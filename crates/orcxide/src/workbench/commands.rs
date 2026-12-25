@@ -43,7 +43,7 @@ impl Workbench {
     }
 
     /// Ask for a workspace of the project that is shown, or else of the first.
-    fn new_worktree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn new_worktree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shown = self.workspace().path.as_ref();
         let repository = self.sidebar.repository_of(shown).or_else(|| {
             let first = self.sidebar.projects.first()?;

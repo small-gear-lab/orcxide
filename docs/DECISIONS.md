@@ -1590,6 +1590,22 @@ be read, so nothing was made up.
   line ends would send it.
 - What was not sent from the field of a chat is kept while its terminal or something else is shown.
 
+## The setup guide (#576)
+
+The guide lists Orca's eight steps in its two parts, "Setup" and "Milestones", with its words, its rules for what is
+done, the counts and the ring. It opens from the row "Onboarding checklist" of the sidebar and from "Setup guide" in
+the help menu of the rail.
+
+- The row is there until every step is done or it is hidden ("Hide", or "Hide from sidebar" of its menu). Hiding asks
+  nothing: the help menu still opens the guide.
+- What was hidden and whether the browser was opened is kept in `education.json` beside the registry of projects.
+- "Task sources" is done with a Linear or Jira sign-in, or with `gh` or `glab` signed in and listed. The row is shown
+  once those two have answered, so that it does not appear and then leave.
+- "Skills" is done when the skills `orcxide-cli` and `orchestration` are in the shared directory of skills or in that
+  of Claude Code, changed by hand or not. Its button is the install of the Skills page, which asks before it replaces.
+- "Automate workspace setup" opens the settings of a project, where Orca has a field in the guide itself.
+- Not built from Orca: the animations of the steps.
+
 ## The steps of the first start (#425)
 
 The first start leads through Orca's steps: where agents open (chat view or terminal), the default agent and whether
