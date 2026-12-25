@@ -2348,5 +2348,8 @@
   "Lines not shown": "Linhas não exibidas",
   "Deleted": "Excluída",
   "Diff truncated": "Diff truncado",
-  "Find in chat": "Localizar no chat"
+  "Find in chat": "Localizar no chat",
+  "Steer": "Orientar",
+  "Edit message": "Editar mensagem",
+  "Queued messages": "Mensagens na fila"
 }

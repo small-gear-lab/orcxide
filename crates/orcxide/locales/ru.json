@@ -2348,5 +2348,8 @@
   "Lines not shown": "Пропущенные строки",
   "Deleted": "Удалено",
   "Diff truncated": "Изменения показаны не полностью",
-  "Find in chat": "Найти в чате"
+  "Find in chat": "Найти в чате",
+  "Steer": "Направить",
+  "Edit message": "Изменить сообщение",
+  "Queued messages": "Очередь сообщений"
 }

@@ -2348,5 +2348,8 @@
   "Lines not shown": "部分行未顯示",
   "Deleted": "已刪除",
   "Diff truncated": "差異已截斷",
-  "Find in chat": "在聊天中查詢"
+  "Find in chat": "在聊天中查詢",
+  "Steer": "引導",
+  "Edit message": "編輯訊息",
+  "Queued messages": "排隊的訊息"
 }

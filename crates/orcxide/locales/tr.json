@@ -2348,5 +2348,8 @@
   "Lines not shown": "Gösterilmeyen satırlar",
   "Deleted": "Silindi",
   "Diff truncated": "Diff kısaltıldı",
-  "Find in chat": "Sohbette bul"
+  "Find in chat": "Sohbette bul",
+  "Steer": "Yönlendir",
+  "Edit message": "Mesajı düzenle",
+  "Queued messages": "Kuyruktaki mesajlar"
 }

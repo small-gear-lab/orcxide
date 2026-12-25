@@ -23,7 +23,7 @@ use crate::pictures;
 /// How many names are offered at once.
 const OFFERED: usize = 8;
 /// A terminal agent takes a return that comes with a paste as part of it, so it is written this much later.
-const AFTER_PASTE: Duration = Duration::from_millis(500);
+pub(super) const AFTER_PASTE: Duration = Duration::from_millis(500);
 /// Between the keys of a command that is typed.
 const BETWEEN_KEYS: Duration = Duration::from_millis(16);
 
@@ -391,10 +391,15 @@ impl Workbench {
             return;
         }
         let (pane, agent) = (chat.pane, chat.kind().to_owned());
+        // A command and a file go at once; what is only words waits for the turn to end.
+        let queued =
+            attached.is_empty() && !is_typed_command(&agent, &text) && self.queue_message(&text);
         let mut writes = Vec::new();
         let shows_terminal =
             attached.is_empty() && bare_command(&agent, &text).is_some_and(|c| c.opens_in_terminal);
-        if attached.is_empty() && is_typed_command(&agent, &text) {
+        if queued {
+            // It is kept; only the field is emptied below.
+        } else if attached.is_empty() && is_typed_command(&agent, &text) {
             // Ctrl+U takes away what was left in its field.
             writes.push((Duration::ZERO, Written::Keys(vec![0x15])));
             writes.extend(

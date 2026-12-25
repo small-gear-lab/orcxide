@@ -2348,5 +2348,8 @@
   "Lines not shown": "표시되지 않은 줄",
   "Deleted": "삭제됨",
   "Diff truncated": "변경 일부 생략",
-  "Find in chat": "채팅에서 찾기"
+  "Find in chat": "채팅에서 찾기",
+  "Steer": "지금 보내기",
+  "Edit message": "메시지 편집",
+  "Queued messages": "대기 중인 메시지"
 }

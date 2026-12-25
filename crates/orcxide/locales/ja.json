@@ -2347,5 +2347,8 @@
   "Lines not shown": "省略された行",
   "Deleted": "削除されました",
   "Diff truncated": "差分を一部省略",
-  "Find in chat": "チャット内を検索"
+  "Find in chat": "チャット内を検索",
+  "Steer": "今すぐ送信",
+  "Edit message": "メッセージを編集",
+  "Queued messages": "キュー内のメッセージ"
 }

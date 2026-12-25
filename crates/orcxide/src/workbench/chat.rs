@@ -6,6 +6,7 @@
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
 mod find;
+pub(super) mod queue;
 mod tools;
 
 use crate::groups::Item;
@@ -206,7 +207,7 @@ impl Workbench {
     }
 
     /// Interrupt the turn of the agent with the key its own interface takes; false when it does not work.
-    pub(super) fn stop_agent(&self, cx: &App) -> bool {
+    pub(super) fn stop_agent(&mut self, cx: &App) -> bool {
         let Some(chat) = self.chat.as_ref().filter(|c| Self::works(c)) else {
             return false;
         };
@@ -214,6 +215,8 @@ impl Workbench {
             return false;
         };
         pane.view.read(cx).send_key(b"\x1b");
+        // What waits is not for an agent that was stopped.
+        self.pause_queue();
         true
     }
 
@@ -333,6 +336,7 @@ impl Workbench {
             )))
             .children(permission.then(|| Self::permission_bar(cx)))
             .children(question)
+            .children(self.queue_view(chat, cx))
             .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
             .into_any_element()
     }

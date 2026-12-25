@@ -2348,5 +2348,8 @@
   "Lines not shown": "Líneas no mostradas",
   "Deleted": "Eliminado",
   "Diff truncated": "Diff truncado",
-  "Find in chat": "Buscar en el chat"
+  "Find in chat": "Buscar en el chat",
+  "Steer": "Enviar ahora",
+  "Edit message": "Editar mensaje",
+  "Queued messages": "Mensajes en cola"
 }

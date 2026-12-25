@@ -1,6 +1,7 @@
 //! The chat, with a program in the place of Claude Code and a conversation written for it.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
@@ -109,4 +110,53 @@ fn the_chat_is_searched_from_the_latest_message(cx: &mut TestAppContext) {
     assert_eq!(found(cx), None);
     cx.simulate_input("back in the field");
     assert_eq!(super::chat_typed(&view, cx), "back in the field");
+}
+
+/// Claude Code that is at work until `done` appears, and keeps what it is sent.
+const BUSY: &str = "echo working > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\n(while [ ! -e \"$0.done\" ]; do sleep 0.05; done; echo done > \"$ORCXIDE_STATUS\") &\nexec cat > \"$0.got\"";
+
+#[gpui_kit::test]
+fn what_is_written_while_the_agent_works_waits_for_its_turn_to_end(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-queue", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    let got = place.root.join("bin/claude.got");
+    let sent = || std::fs::read_to_string(&got).unwrap_or_default();
+    for text in ["first", "second", "third"] {
+        cx.simulate_input(text);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+    assert_eq!(super::chat_typed(&view, cx), "");
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-2").is_some());
+    // Taken back into the field, and thrown away.
+    click_selector("queued-edit-2", cx);
+    cx.run_until_parked();
+    assert_eq!(super::chat_typed(&view, cx), "third");
+    cx.refresh().expect("drawn");
+    click_selector("queued-delete-1", cx);
+    cx.run_until_parked();
+    let pass = |cx: &mut VisualTestContext| {
+        for _ in 0..20 {
+            cx.executor().advance_clock(Duration::from_millis(500));
+            cx.run_until_parked();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    pass(cx);
+    assert_eq!(sent(), "", "sent while the agent worked");
+
+    std::fs::write(place.root.join("bin/claude.done"), "").expect("write");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !sent().contains("first") {
+        assert!(Instant::now() < deadline, "not sent");
+        pass(cx);
+    }
+    assert!(
+        !sent().contains("second") && !sent().contains("third"),
+        "{}",
+        sent()
+    );
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_none());
 }

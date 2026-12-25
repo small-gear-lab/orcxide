@@ -2069,3 +2069,11 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
 - Ctrl+F in the chat finds messages from the latest on; Enter goes to the earlier one, Shift+Enter to the later.
 - The message that is found is marked as a whole; Orca marks the words. The output inside a closed row of a tool is
   not searched.
+
+## Messages that wait in the chat (ported from Orca)
+
+- A message written while the agent works, or while Claude Code asks for permission, waits above the field. One is sent
+  each time the agent reports that its turn is done; "Steer" sends it at once, "Edit message" takes it back into the
+  field. Commands and messages with files are sent at once, as before.
+- Nothing is sent to a pane whose agent ended, and after Stop the queue is paused until "Resume".
+- The queue is kept while the window lives, not after it. Orca also reorders it and sends all of it.
