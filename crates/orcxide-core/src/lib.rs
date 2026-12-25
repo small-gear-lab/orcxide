@@ -145,7 +145,7 @@ pub use registry::{Registry, Repository, RepositorySettings, SetupRun};
 pub use remote_url::commit_url;
 pub use repository::{clone_repository, clone_repository_asking, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
-pub use search::{HITS, Hit, Query, search};
+pub use search::{HITS, Hit, Query, search, search_with};
 pub use secrets::{
     ProjectSecret, SecretCache, SecretSource, SecretTools, check_secrets, secret_environment,
     secret_name_is_allowed,

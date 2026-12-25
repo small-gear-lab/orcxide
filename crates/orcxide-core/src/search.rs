@@ -15,7 +15,7 @@ use fancy_regex::Regex;
 use ignore::overrides::{Override, OverrideBuilder};
 
 use crate::files::files;
-use crate::git::{self, Error};
+use crate::git::{self, Error, Git, Local};
 
 /// How many matching lines are given.
 pub const HITS: usize = 2000;
@@ -201,10 +201,22 @@ pub fn search(root: &Path, query: &Query) -> Result<Vec<Hit>, Error> {
     if git::run(root, &["rev-parse", "--is-inside-work-tree"]).is_err() {
         return walk(root, query);
     }
+    search_with(&Local, root, query)
+}
+
+/// As [`search`], in a repository that `git` answers for.
+///
+/// # Errors
+///
+/// As [`search`], and when `root` is in no repository.
+pub fn search_with(git: &dyn Git, root: &Path, query: &Query) -> Result<Vec<Hit>, Error> {
+    if query.text.is_empty() {
+        return Ok(Vec::new());
+    }
     // Perl's expressions are what is typed elsewhere; a git that was built without them has the extended ones.
-    let found = match grep(root, query, "--perl-regexp") {
+    let found = match grep(git, root, query, "--perl-regexp") {
         Err(Error::Git(said)) if query.regex && said.contains("PCRE") => {
-            grep(root, query, "--extended-regexp")
+            grep(git, root, query, "--extended-regexp")
         }
         found => found,
     }?;
@@ -221,7 +233,7 @@ pub fn search(root: &Path, query: &Query) -> Result<Vec<Hit>, Error> {
         .collect())
 }
 
-fn grep(root: &Path, query: &Query, expressions: &str) -> Result<String, Error> {
+fn grep(git: &dyn Git, root: &Path, query: &Query, expressions: &str) -> Result<String, Error> {
     let mut arguments = vec![
         "grep",
         "--line-number",
@@ -248,7 +260,7 @@ fn grep(root: &Path, query: &Query, expressions: &str) -> Result<String, Error> 
     let exclude = exclude.iter().map(|glob| format!(":(exclude,glob){glob}"));
     let paths: Vec<String> = include.chain(exclude).collect();
     arguments.extend(paths.iter().map(String::as_str));
-    match git::run_lossy(root, &arguments) {
+    match git.run_lossy(root, &arguments) {
         // It ends with 1 and says nothing when nothing matches.
         Err(Error::Git(said)) if said.is_empty() => Ok(String::new()),
         found => found,

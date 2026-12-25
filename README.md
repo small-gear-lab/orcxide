@@ -310,6 +310,9 @@ A passphrase or password that `ssh` needs for *Connect*, *Test connection* or a 
 kept nowhere. The connections are shared and listed from the status bar, with connect and disconnect, and made again
 when the window starts. A project is added by typing its path or by browsing the directories of the host.
 
+The view of a workspace on a host edits and saves its files, stages, commits, discards and pushes; Ctrl+P and the search
+work there as well. Nothing on the host is overwritten or discarded without asking.
+
 `orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
 an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.
 Ctrl+Shift+A also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.

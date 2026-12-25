@@ -2,8 +2,10 @@
 
 use crate::i18n::{tr, trf};
 use crate::ssh_target::SshTarget;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::thread;
 
 use orcxide_core::{Error, Git, LARGEST_SHOWN, as_text};
 use serde::{Deserialize, Serialize};
@@ -78,6 +80,42 @@ impl Reach {
     }
 }
 
+impl Reach {
+    /// Run `command` there with `input` on its standard input, without asking anything.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run`].
+    pub fn send(&self, ssh: &Path, command: &str, input: Vec<u8>) -> Result<(), String> {
+        let asked = self.arguments(
+            ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+                .map(str::to_owned)
+                .into(),
+            command.to_owned(),
+        );
+        let failed = |error: io::Error| format!("ssh: {error}");
+        let mut child = Command::new(ssh)
+            .args(asked)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(failed)?;
+        // Aside, so that what is said meanwhile is read.
+        let writing =
+            (child.stdin.take()).map(|mut stdin| thread::spawn(move || stdin.write_all(&input)));
+        let done = child.wait_with_output().map_err(failed)?;
+        if !done.status.success() {
+            let said = String::from_utf8_lossy(&done.stderr);
+            return Err(format!("{}: {}", self.destination, clean(said.trim())));
+        }
+        match writing.map(thread::JoinHandle::join) {
+            Some(Ok(written)) => written.map_err(failed),
+            _ => Err(tr("ssh: the text was not sent").to_owned()),
+        }
+    }
+}
+
 /// The `git` of a host, asked over `ssh`.
 pub struct Over {
     pub reach: Reach,
@@ -94,7 +132,11 @@ impl Git for Over {
             format!("env GIT_TERMINAL_PROMPT=0 git -C {}", quoted(directory)),
             |line, argument| format!("{line} {}", quoted(argument)),
         );
-        self.reach.run(&self.ssh, &command).map_err(Error::Git)
+        self.reach.run(&self.ssh, &command).map_err(|said| {
+            // A command that only failed says nothing, as here.
+            let silent = said == format!("{}: ", self.reach.destination);
+            Error::Git(if silent { String::new() } else { said })
+        })
     }
 
     fn text(&self, file: &Path) -> Result<Option<String>, Error> {

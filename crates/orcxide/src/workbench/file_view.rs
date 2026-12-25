@@ -340,7 +340,7 @@ impl Workbench {
 
     /// Read the file for a tab of the workspace that is shown.
     /// The editor of the file at `path`, holding `text`.
-    fn new_editor(
+    pub(super) fn new_editor(
         &self,
         path: &Path,
         text: &str,

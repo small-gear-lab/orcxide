@@ -942,13 +942,16 @@ fn dim_text(text: String, cx: &App) -> Div {
 }
 
 mod browse;
+mod commit;
 mod connect;
+mod edit;
 mod left;
 mod viewer;
 mod worktrees;
 
 pub(super) use connect::Links;
-pub(super) use viewer::{HostView, Tab};
+pub(super) use edit::{Draft as HostDraft, Key as HostKey};
+pub(super) use viewer::{HostView, Tab, host_files};
 
 #[cfg(test)]
 mod tests;

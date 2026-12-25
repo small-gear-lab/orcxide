@@ -2267,3 +2267,16 @@ than that of the repository (that of a to-do) can be read too.
 - The hosts that were connected are remembered in `ssh-connected.json` and connected again when the window starts.
   Orca keeps the passphrases of a session in memory; `ssh-agent` does that here.
 - The directories of a host are listed with `cd DIR && pwd && ls -1A`, as Orca does.
+
+## Files and changes of a host are worked on in the window (#554)
+
+- A file of a host is edited in the view of its workspace and written with *Save* or Ctrl+S, never by itself. Before
+  it is written it is read again: when the host has something else than what was read, the lines that would be lost are
+  shown and it is asked whether to overwrite. It is written beside the file and moved into its place, only when all of
+  it arrived; a link is not written through.
+- What was typed is kept while the window is open, also when another file is looked at. Closing the window asks. It is
+  not kept across a restart, which the drafts of local files are.
+- Stage, unstage, commit, discard and push are `git` of the host. Discarding asks first and says what is lost. A branch
+  without upstream is pushed to `origin`. Signing and pushing use what the host has; nothing is forwarded.
+- Quick Open and the search use `git ls-files` and `git grep` of the host, when the workspace in front is on a host.
+  The explorer and the Source Control panel beside terminals do not show a host: its view does.

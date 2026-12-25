@@ -1,20 +1,24 @@
-//! The files and the changes of a workspace on a host, to be read. Nothing here writes to the host.
+//! The files and the changes of a workspace on a host.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffParseOptions, DiffState};
+use gpui_kit::component::input::{Editor, Position, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{ChangedFile, Error, Git, Scope, changed_files_with, file_patches_with};
 
 use super::Workbench;
+use super::commit::{Status, status};
+use super::edit::{Expected, Key as HostKey};
 use crate::i18n::tr;
 use crate::remotes::{Over, Remote, clean};
 use crate::workbench::Overlay;
 use crate::workbench::dialog::button;
 use crate::workbench::explorer::{Row, rows};
+use crate::workbench::file_view::{self, Save};
 
 /// A list this long is enough to look through; the rest is left out.
 const PATHS: usize = 50_000;
@@ -29,8 +33,8 @@ pub(in crate::workbench) enum Tab {
 enum Content {
     Nothing,
     Loading,
-    /// The lines of a file.
-    Text(Vec<SharedString>),
+    /// A file, in the editor of its draft.
+    Editor(HostKey),
     Diff(Entity<DiffState>),
     /// Not text, too large, or a link.
     Unshown,
@@ -38,12 +42,19 @@ enum Content {
 }
 
 pub(in crate::workbench) struct HostView {
-    remote: Remote,
-    path: PathBuf,
+    pub(super) remote: Remote,
+    pub(super) path: PathBuf,
     tab: Tab,
     scope: Scope,
     files: Vec<String>,
     changed: Vec<ChangedFile>,
+    /// What `git status` says, for the changes that are not committed.
+    status: Status,
+    /// Set while the host does what a button asked.
+    pub(super) working: bool,
+    pub(super) said: Option<SharedString>,
+    /// The line and column to show once the file is read.
+    pub(super) at: Option<(u32, u32)>,
     /// The directories that are unfolded.
     open: BTreeSet<String>,
     chosen: Option<String>,
@@ -67,12 +78,15 @@ enum Answer {
     Patch(String),
 }
 
-fn list_of(
+/// The files, the changed ones, and what `git status` says.
+type Found = (Vec<String>, Vec<ChangedFile>, Status);
+
+pub(in crate::workbench) fn list_of(
     git: &Over,
     path: &Path,
     tab: Tab,
     scope: Scope,
-) -> Result<(Vec<String>, Vec<ChangedFile>), Error> {
+) -> Result<Found, Error> {
     match tab {
         Tab::Files => {
             let arguments = [
@@ -89,10 +103,23 @@ fn list_of(
             names.sort_unstable();
             names.dedup();
             names.truncate(PATHS);
-            Ok((names, Vec::new()))
+            Ok((names, Vec::new(), Status::new()))
         }
-        Tab::Changes => Ok((Vec::new(), changed_files_with(git, path, scope)?)),
+        Tab::Changes => {
+            let changed = changed_files_with(git, path, scope)?;
+            let states = match scope {
+                Scope::Uncommitted => status(git, path)?,
+                _ => Status::new(),
+            };
+            Ok((Vec::new(), changed, states))
+        }
     }
+}
+
+/// The files of a workspace of a host, as Quick Open lists them.
+pub(in crate::workbench) fn host_files(git: &Over, path: &Path) -> Vec<String> {
+    let found = list_of(git, path, Tab::Files, Scope::Uncommitted);
+    found.map_or_else(|_| Vec::new(), |(files, ..)| files)
 }
 
 impl Workbench {
@@ -111,6 +138,10 @@ impl Workbench {
             scope: Scope::Uncommitted,
             files: Vec::new(),
             changed: Vec::new(),
+            status: Status::new(),
+            working: false,
+            said: None,
+            at: None,
             open: BTreeSet::new(),
             chosen: None,
             content: Content::Nothing,
@@ -119,9 +150,63 @@ impl Workbench {
             read_for: 0,
         });
         self.overlay = Some(Overlay::Host);
+        self.keep_commit_message(window, cx);
         self.cleanup = None;
         self.focus_active(window, cx);
         self.read_host_list(window, cx);
+    }
+
+    /// The host and directory of the workspace in front, when it is on a host.
+    pub(in crate::workbench) fn host_workspace(&self) -> Option<(String, PathBuf)> {
+        match self.overlay {
+            Some(Overlay::Host) => {
+                let view = self.hosts.view.as_ref()?;
+                Some((view.remote.host.clone(), view.path.clone()))
+            }
+            None => {
+                let place = self.tab()?.host.as_ref()?;
+                Some((place.host.clone(), place.directory.clone()?))
+            }
+            _ => None,
+        }
+    }
+
+    /// Show a file of a workspace of a host, at a line and column when one is meant.
+    pub(in crate::workbench) fn open_host_file(
+        &mut self,
+        (host, path): (String, PathBuf),
+        file: String,
+        at: Option<(u32, u32)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(remote) = self.remotes.iter().find(|r| r.host == host).cloned() else {
+            return;
+        };
+        self.open_host_view(remote, path, Tab::Files, window, cx);
+        if let Some(view) = &mut self.hosts.view {
+            // The folders it is in are unfolded.
+            let above = Path::new(&file).ancestors().skip(1);
+            view.open
+                .extend(above.filter_map(|p| p.to_str()).map(str::to_owned));
+            view.chosen = Some(file);
+            view.at = at;
+        }
+    }
+
+    /// Keep a field for the message of a commit in the workspace that is shown.
+    fn keep_commit_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = &self.hosts.view else {
+            return;
+        };
+        let key = (view.remote.host.clone(), view.path.clone());
+        self.hosts.messages.entry(key).or_insert_with(|| {
+            cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .auto_grow(1, 5)
+                    .placeholder(tr("Message"))
+            })
+        });
     }
 
     /// Forget the view when what it shows matches `gone`.
@@ -135,7 +220,7 @@ impl Workbench {
     }
 
     /// Ask the host for the list again.
-    fn read_host_list(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn read_host_list(&mut self, window: &Window, cx: &mut Context<Self>) {
         let ticket = self.next_id();
         let Some(view) = &mut self.hosts.view else {
             return;
@@ -171,7 +256,7 @@ impl Workbench {
     fn host_list_read(
         &mut self,
         ticket: u64,
-        found: Result<(Vec<String>, Vec<ChangedFile>), String>,
+        found: Result<Found, String>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -184,9 +269,10 @@ impl Workbench {
         view.listing = false;
         cx.notify();
         match found {
-            Ok((files, changed)) => {
+            Ok((files, changed, states)) => {
                 view.files = files;
                 view.changed = changed;
+                view.status = states;
             }
             Err(why) => {
                 view.files.clear();
@@ -240,7 +326,9 @@ impl Workbench {
         });
         cx.spawn_in(window, async move |this, cx| {
             let answer = reading.await;
-            let _ = this.update(cx, |this, cx| this.host_file_read(ticket, answer, cx));
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.host_file_read(ticket, answer, window, cx);
+            });
         })
         .detach();
     }
@@ -249,6 +337,7 @@ impl Workbench {
         &mut self,
         ticket: u64,
         answer: Result<Answer, Error>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let side_by_side = self.side_by_side;
@@ -258,11 +347,25 @@ impl Workbench {
         if view.read_for != ticket {
             return;
         }
-        view.content = match answer {
-            Ok(Answer::Text(Some(text))) => {
-                Content::Text(text.lines().map(|line| clean(line).into()).collect())
+        if let Ok(Answer::Text(Some(text))) = &answer {
+            let Some(chosen) = &view.chosen else {
+                return;
+            };
+            let key = (view.remote.host.clone(), view.path.join(chosen));
+            view.content = Content::Editor(key.clone());
+            let at = view.at.take();
+            self.keep_draft_of_host(&key, text, window, cx);
+            if let (Some((line, column)), Some(draft)) = (at, self.hosts.drafts.get(&key)) {
+                let at = Position::new(line.saturating_sub(1), column.saturating_sub(1));
+                draft
+                    .editor
+                    .update(cx, |editor, cx| editor.set_cursor_position(at, window, cx));
             }
-            Ok(Answer::Text(None)) => Content::Unshown,
+            cx.notify();
+            return;
+        }
+        view.content = match answer {
+            Ok(Answer::Text(_)) => Content::Unshown,
             Ok(Answer::Patch(patch)) => {
                 // A long patch is cut where it is, inside a part.
                 let options = DiffParseOptions::new().truncated_hunks(true);
@@ -331,7 +434,10 @@ impl Workbench {
         let content = match &view.content {
             Content::Nothing => String::new(),
             Content::Loading => return None,
-            Content::Text(lines) => lines.join("\n"),
+            Content::Editor(key) => {
+                let draft = self.hosts.drafts.get(key)?;
+                draft.editor.read(cx).value().to_string()
+            }
             Content::Diff(diff) => format!("diff of {}", diff.read(cx).files().len()),
             Content::Unshown => "unshown".to_owned(),
             Content::Failed(why) => format!("failed: {why}"),
@@ -375,6 +481,10 @@ impl Workbench {
         let chosen = view.chosen.clone();
         let this = cx.weak_entity();
         let open = view.open.clone();
+        let staged: BTreeSet<String> = (view.status.iter())
+            .filter(|(_, state)| state.staged())
+            .map(|(path, _)| path.clone())
+            .collect();
         uniform_list("host-list", listed.len(), move |range, _, cx| {
             range
                 .map(|index| {
@@ -402,7 +512,12 @@ impl Workbench {
                                 .text_color(crate::look::git_color(status, cx))
                                 .child(status.to_string())
                         }))
-                        .child(div().truncate().child(name))
+                        .child(div().flex_1().min_w_0().truncate().child(name))
+                        .children(staged.contains(&row.path).then(|| {
+                            div()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(tr("Staged"))
+                        }))
                         .on_click(move |_, window, cx| {
                             let (path, directory) = (row.path.clone(), row.directory);
                             let _ = this.update(cx, |this, cx| {
@@ -429,32 +544,7 @@ impl Workbench {
                 .text_color(cx.theme().danger)
                 .child(why.clone())
                 .into_any_element(),
-            Content::Text(lines) => {
-                let lines = lines.clone();
-                let font = self.font.family.clone();
-                uniform_list("host-text", lines.len(), move |range, _, _| {
-                    range
-                        .map(|index| {
-                            div()
-                                .flex()
-                                .gap_2()
-                                .whitespace_nowrap()
-                                .child(
-                                    div()
-                                        .w_12()
-                                        .text_color(muted)
-                                        .child((index + 1).to_string()),
-                                )
-                                .child(lines[index].clone())
-                        })
-                        .collect()
-                })
-                .size_full()
-                .when_some(font, |list, font| {
-                    list.font_family(SharedString::from(font))
-                })
-                .into_any_element()
-            }
+            Content::Editor(key) => self.host_editor(key, cx),
             Content::Diff(diff) => {
                 let font = self.font.family.clone();
                 Diff::new(diff)
@@ -465,6 +555,51 @@ impl Workbench {
                     .into_any_element()
             }
         }
+    }
+
+    /// The editor of a file, with what saves it.
+    fn host_editor(&self, key: &HostKey, cx: &Context<Self>) -> AnyElement {
+        let Some(draft) = self.hosts.drafts.get(key) else {
+            return div().into_any_element();
+        };
+        let unsaved = draft.unsaved(cx);
+        let saved = key.clone();
+        let save = button("host-save", tr("Save"), unsaved, cx)
+            .debug_selector(|| "host-save".to_owned())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.save_on_host(saved.clone(), Expected::Loaded, window, cx);
+            }));
+        let said = draft.said.clone();
+        let pressed = key.clone();
+        let font = self.font.family.clone();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .key_context(file_view::CONTEXT)
+            .on_action(cx.listener(move |this, _: &Save, window, cx| {
+                this.save_on_host(pressed.clone(), Expected::Loaded, window, cx);
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(save)
+                    .children(unsaved.then(|| div().child("\u{25cf}")))
+                    .children(said),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    Editor::new(&draft.editor)
+                        .h(relative(1.0))
+                        .when_some(font, |editor, font| {
+                            editor.font_family(SharedString::from(font))
+                        }),
+                ),
+            )
+            .into_any_element()
     }
 
     pub(in crate::workbench) fn host_view(&self, cx: &Context<Self>) -> AnyElement {
@@ -496,6 +631,12 @@ impl Workbench {
                 (Tab::Changes, scope),
                 cx,
             ));
+        let key = (view.remote.host.clone(), view.path.clone());
+        let uncommitted = tab == Tab::Changes && scope == Scope::Uncommitted;
+        let buttons = (view.chosen.as_ref())
+            .filter(|_| uncommitted)
+            .and_then(|file| Some(Self::file_buttons(file, view.status.get(file)?, cx)));
+        let commit = uncommitted.then(|| Self::commit_row(self.hosts.messages.get(&key), cx));
         let scopes = (tab == Tab::Changes).then(|| {
             div()
                 .flex()
@@ -532,6 +673,8 @@ impl Workbench {
                 cx,
             )))
             .children(scopes)
+            .children(view.said.clone())
+            .children(buttons)
             .child(
                 div()
                     .flex_1()
@@ -553,6 +696,7 @@ impl Workbench {
                             .child(self.host_content(view, cx)),
                     ),
             )
+            .children(commit)
             .into_any_element()
     }
 }

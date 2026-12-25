@@ -20,7 +20,7 @@ use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
 use crate::workbench::removal::found_lines;
 
 impl Workbench {
-    pub(super) fn git_of(&self, host: &str) -> Option<Over> {
+    pub(in crate::workbench) fn git_of(&self, host: &str) -> Option<Over> {
         Some(Over {
             reach: self.reach(host),
             ssh: self.ssh()?,

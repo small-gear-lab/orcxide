@@ -16,6 +16,7 @@ use super::Workbench;
 use super::jump::{Entry, Found, Part, find};
 use super::past::time_ago;
 use super::settings::Section;
+use super::ssh_hosts::host_files;
 
 /// How many past sessions are listed.
 pub(super) const SESSIONS: usize = 200;
@@ -66,6 +67,11 @@ const ROWS: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
+    /// A file of a workspace of a host.
+    HostFile {
+        place: (String, PathBuf),
+        file: String,
+    },
     Workspace(PathBuf),
     Tab {
         workspace: usize,
@@ -182,6 +188,10 @@ impl Workbench {
     }
 
     fn read_files(&self, window: &Window, cx: &Context<Self>) {
+        if let Some(place) = self.host_workspace() {
+            self.read_host_files(place, window, cx);
+            return;
+        }
         let Some(root) = self
             .workspace()
             .path
@@ -197,6 +207,30 @@ impl Workbench {
             let _ = this.update(cx, |this, cx| {
                 if let Some(palette) = this.palette.as_mut().filter(|p| p.kind == Kind::Files) {
                     palette.targets = found.iter().map(|f| Target::File(root.join(f))).collect();
+                    palette.labels = found;
+                    this.filter(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn read_host_files(&self, place: (String, PathBuf), window: &Window, cx: &Context<Self>) {
+        let Some(git) = self.git_of(&place.0) else {
+            return;
+        };
+        let path = place.1.clone();
+        let listing = cx.background_spawn(async move { host_files(&git, &path) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = listing.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(palette) = this.palette.as_mut().filter(|p| p.kind == Kind::Files) {
+                    palette.targets = (found.iter())
+                        .map(|file| Target::HostFile {
+                            place: place.clone(),
+                            file: file.clone(),
+                        })
+                        .collect();
                     palette.labels = found;
                     this.filter(cx);
                 }
@@ -322,6 +356,10 @@ impl Workbench {
                 }
             }
             Target::File(path) => self.view_file_at(&path, at.0, at.1, window, cx),
+            Target::HostFile { place, file } => {
+                let at = at.0.map(|line| (line, at.1.unwrap_or(1)));
+                self.open_host_file(place, file, at, window, cx);
+            }
             Target::Agent(launch) => self.start_agent(*launch, window, cx),
             Target::Session { session, account } => {
                 self.resume_session(account.as_deref(), &session, window, cx);

@@ -1,5 +1,7 @@
 //! What is on SSH hosts: the worktrees of the repositories there, and the agents and shells started there.
 
+use gpui_kit::component::input::TextareaState;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,7 +12,7 @@ use orcxide_core::{Worktree, find_command, list_with};
 
 use super::Workbench;
 use super::sidebar::small;
-use super::ssh_hosts::{HostForm, HostView, Links, Tab};
+use super::ssh_hosts::{HostDraft, HostForm, HostKey, HostView, Links, Tab};
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::layout::Id;
@@ -37,6 +39,10 @@ pub(super) struct Hosts {
     pub(super) form: Option<HostForm>,
     /// The connections to the hosts.
     pub(super) links: Links,
+    /// The files of hosts as they are edited.
+    pub(super) drafts: BTreeMap<HostKey, HostDraft>,
+    /// The messages of commits that are being written, for each workspace.
+    pub(super) messages: BTreeMap<HostKey, Entity<TextareaState>>,
     /// What is copied to hosts to keep their terminals there.
     pub(super) relay: Option<Relay>,
     /// The workspace on a host whose files or changes are read.

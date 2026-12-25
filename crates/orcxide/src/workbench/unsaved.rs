@@ -16,10 +16,13 @@ impl Workbench {
     /// Whether the window may go at once, as the compositor or the title bar asks. When not, the user is asked.
     pub(super) fn may_close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.save_souls(cx);
-        if self.unsaved_files(cx).is_empty() {
+        if !self.unsaved_files(cx).is_empty() {
+            self.ask_unsaved(Vec::new(), window, cx);
+        } else if !self.unsaved_on_hosts(cx).is_empty() {
+            self.ask_unsaved_on_hosts(Vec::new(), window, cx);
+        } else {
             return true;
         }
-        self.ask_unsaved(Vec::new(), window, cx);
         false
     }
 
@@ -67,17 +70,24 @@ impl Workbench {
     }
 
     /// Ask about the next file, or close the window when none is left.
-    fn ask_or_end(&mut self, panes: Vec<Id>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_or_end(
+        &mut self,
+        panes: Vec<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // What was saved has no draft to come back with.
         self.keep_drafts(cx);
-        if self.unsaved_files(cx).is_empty() {
+        if !self.unsaved_files(cx).is_empty() {
+            self.ask_unsaved(panes, window, cx);
+        } else if !self.unsaved_on_hosts(cx).is_empty() {
+            self.ask_unsaved_on_hosts(panes, window, cx);
+        } else {
             self.end_sessions(self.sessions_in(&panes));
             for pane in panes {
                 self.close_pane(pane, window, cx);
             }
             window.remove_window();
-        } else {
-            self.ask_unsaved(panes, window, cx);
         }
     }
 }

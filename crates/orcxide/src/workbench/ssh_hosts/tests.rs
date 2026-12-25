@@ -511,8 +511,8 @@ fn the_files_and_changes_of_a_workspace_on_a_host_are_read(cx: &mut TestAppConte
     assert_eq!(content, "");
     // In the order of the tree: by name.
     for (row, wanted) in [
-        ("host-file-2", "new"),
-        ("host-file-4", "two"),
+        ("host-file-2", "new\n"),
+        ("host-file-4", "two\n"),
         ("host-file-0", "unshown"),
         ("host-file-3", "unshown"),
     ] {
@@ -857,5 +857,260 @@ fn found_above(above: &Path) -> super::browse::Directory {
     super::browse::Directory {
         path: above.display().to_string(),
         entries: vec![("tool".to_owned(), true), ("notes".to_owned(), false)],
+    }
+}
+
+fn said_of_git(directory: &Path, arguments: &[&str]) -> String {
+    let done = Command::new("git")
+        .arg("-C")
+        .arg(directory)
+        .args(arguments)
+        .output()
+        .expect("git");
+    String::from_utf8_lossy(&done.stdout).into_owned()
+}
+
+fn set_identity(repository: &Path) {
+    for (key, value) in [
+        ("user.name", "t"),
+        ("user.email", "t@example.com"),
+        ("commit.gpgsign", "false"),
+        ("core.hooksPath", "none"),
+    ] {
+        git(repository, &["config", key, value]);
+    }
+}
+
+fn shown(this: &Workbench, cx: &gpui_kit::App) -> Option<String> {
+    this.host_view_holds(cx).map(|(_, content)| content)
+}
+
+fn open_files(view: &Entity<Workbench>, cx: &mut VisualTestContext, repository: &Path, file: &str) {
+    let repository = repository.to_owned();
+    let file = file.to_owned();
+    open(view, cx, |this, window, cx| {
+        this.open_host_file(("box".to_owned(), repository), file, None, window, cx);
+    });
+}
+
+#[gpui_kit::test]
+fn a_file_of_a_host_is_edited_and_nothing_there_is_overwritten_unasked(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("edited");
+    let file = fixture.repository.join("read.me");
+    fs::write(&file, "one\r\ntwo\r\n").expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    open_files(&view, cx, &fixture.repository, "read.me");
+    wait_until(&view, cx, |this| this.unsaved_drafts().is_some());
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.type_in_draft("zero\n", window, cx));
+    });
+    assert_eq!(
+        view.read_with(cx, |this, cx| this.unsaved_on_hosts(cx).len()),
+        1
+    );
+    // The window does not go with it unasked.
+    open(&view, cx, |this, window, cx| {
+        assert!(!this.may_close_window(window, cx));
+    });
+    let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
+    assert!(asked.contains("read.me"), "{asked}");
+    cx.simulate_keystrokes("enter");
+
+    click(cx, "host-save");
+    wait_until(&view, cx, |this| this.draft_said() == Some("Saved".into()));
+    assert_eq!(
+        fs::read_to_string(&file).expect("read"),
+        "zero\r\none\r\ntwo\r\n"
+    );
+    assert_eq!(
+        view.read_with(cx, |this, cx| this.unsaved_on_hosts(cx).len()),
+        0
+    );
+
+    // What was written there meanwhile is asked about, and named.
+    fs::write(&file, "theirs\n").expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.type_in_draft("mine\n", window, cx));
+    });
+    click(cx, "host-save");
+    wait_until(&view, cx, |this| this.asked().is_some());
+    let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
+    for wanted in [
+        "Overwrite file",
+        "Lines of the host that are lost: 1",
+        "theirs",
+    ] {
+        assert!(asked.contains(wanted), "{wanted:?} in {asked}");
+    }
+    cx.simulate_keystrokes("enter");
+    assert_eq!(fs::read_to_string(&file).expect("read"), "theirs\n");
+    click(cx, "host-save");
+    wait_until(&view, cx, |this| this.asked().is_some());
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("enter");
+    wait_until(&view, cx, |this| this.draft_said() == Some("Saved".into()));
+    let written = fs::read_to_string(&file).expect("read");
+    assert!(written.starts_with("mine\r\n"), "{written:?}");
+}
+
+#[gpui_kit::test]
+fn changes_on_a_host_are_staged_discarded_once_agreed_committed_and_pushed(
+    cx: &mut TestAppContext,
+) {
+    let fixture = Fixture::new("committed");
+    let repository = &fixture.repository;
+    set_identity(repository);
+    let origin = fixture.root.join("origin.git");
+    git(
+        repository,
+        &["init", "-q", "--bare", &origin.display().to_string()],
+    );
+    git(
+        repository,
+        &["remote", "add", "origin", &origin.display().to_string()],
+    );
+    fs::write(repository.join("read.me"), "two\n").expect("write");
+    fs::write(repository.join("new file"), "n\n").expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    let remote = crate::remotes::Remote {
+        host: "box".to_owned(),
+        repository: repository.clone(),
+        forward: Vec::new(),
+    };
+    open(&view, cx, |this, window, cx| {
+        this.open_host_view(remote, repository.clone(), super::Tab::Changes, window, cx);
+    });
+    let holds =
+        |this: &Workbench, cx: &gpui_kit::App| this.host_view_holds(cx).map(|(names, _)| names);
+    wait_for_view(&view, cx, |this, app| {
+        holds(this, app).is_some_and(|names| names.len() == 2)
+    });
+    let choose = |cx: &mut VisualTestContext, name: &str| {
+        let names = view
+            .read_with(cx, |this, app| holds(this, app))
+            .expect("listed");
+        let at = names
+            .iter()
+            .position(|n| n.ends_with(name))
+            .expect("listed");
+        click(cx, ["host-file-0", "host-file-1", "host-file-2"][at]);
+        wait_for_view(&view, cx, |this, app| shown(this, app).is_some());
+    };
+
+    // Discarding a file that git does not have says that it is deleted, and waits.
+    choose(cx, "new file");
+    click(cx, "host-discard");
+    wait_until(&view, cx, |this| this.asked().is_some());
+    let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
+    assert!(asked.contains("The file is deleted"), "{asked}");
+    cx.simulate_keystrokes("enter");
+    assert!(repository.join("new file").exists());
+
+    choose(cx, "read.me");
+    click(cx, "host-discard");
+    wait_until(&view, cx, |this| this.asked().is_some());
+    let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
+    assert!(asked.contains("1 added and 1 removed lines"), "{asked}");
+    cx.simulate_keystrokes("escape");
+
+    click(cx, "host-stage");
+    wait_until(&view, cx, |_| {
+        said_of_git(repository, &["diff", "--cached", "--name-only"]) == "read.me\n"
+    });
+    wait_for_view(&view, cx, |this, app| {
+        shown(this, app).is_some() && !this.host_working()
+    });
+    click(cx, "host-unstage");
+    wait_until(&view, cx, |_| {
+        said_of_git(repository, &["diff", "--cached", "--name-only"]).is_empty()
+    });
+    wait_for_view(&view, cx, |this, app| {
+        shown(this, app).is_some() && !this.host_working()
+    });
+
+    choose(cx, "new file");
+    click(cx, "host-discard");
+    wait_until(&view, cx, |this| this.asked().is_some());
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("enter");
+    wait_until(&view, cx, |_| !repository.join("new file").exists());
+    wait_for_view(&view, cx, |this, app| {
+        !this.host_working() && holds(this, app).is_some_and(|names| names.len() == 1)
+    });
+
+    click(cx, "host-stage-all");
+    wait_until(&view, cx, |_| {
+        said_of_git(repository, &["diff", "--cached", "--name-only"]) == "read.me\n"
+    });
+    wait_for_view(&view, cx, |this, app| {
+        shown(this, app).is_some() && !this.host_working()
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.type_commit_message("it's $(two)", window, cx);
+        });
+    });
+    click(cx, "host-commit");
+    wait_until(&view, cx, |_| {
+        said_of_git(repository, &["log", "-1", "--format=%s"]) == "it's $(two)\n"
+    });
+    wait_for_view(&view, cx, |this, _| !this.host_working());
+    click(cx, "host-push");
+    wait_until(&view, cx, |_| {
+        said_of_git(&origin, &["log", "-1", "--format=%s", "trunk"]) == "it's $(two)\n"
+    });
+}
+
+#[gpui_kit::test]
+fn files_of_a_workspace_on_a_host_are_searched_and_opened_by_name(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("searched");
+    fs::create_dir_all(fixture.repository.join("deep")).expect("made");
+    fs::write(fixture.repository.join("deep/found.txt"), "a\nthe needle\n").expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    open_files(&view, cx, &fixture.repository, "read.me");
+    wait_until(&view, cx, |this| this.unsaved_drafts().is_some());
+
+    cx.simulate_keystrokes("ctrl-shift-s");
+    cx.run_until_parked();
+    cx.simulate_input("needle");
+    cx.simulate_keystrokes("enter");
+    wait_until(&view, cx, |this| {
+        this.search.as_ref().is_some_and(|s| s.hits.len() == 1)
+    });
+    open(&view, cx, |this, window, cx| this.open_hit(0, window, cx));
+    wait_for_view(&view, cx, |this, app| {
+        shown(this, app).is_some_and(|text| text.contains("needle"))
+    });
+
+    open_files(&view, cx, &fixture.repository, "read.me");
+    wait_for_view(&view, cx, |this, app| {
+        shown(this, app).is_some_and(|text| text.contains("one"))
+    });
+    cx.simulate_keystrokes("ctrl-p");
+    cx.run_until_parked();
+    cx.simulate_input("found");
+    wait_until(&view, cx, |this| this.palette_selection().is_some());
+    std::thread::sleep(Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    wait_for_view(&view, cx, |this, app| {
+        shown(this, app).is_some_and(|text| text.contains("needle"))
+    });
+}
+
+fn wait_for_view(
+    view: &Entity<Workbench>,
+    cx: &VisualTestContext,
+    done: impl Fn(&Workbench, &gpui_kit::App) -> bool,
+) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.executor().run_until_parked();
+        if view.read_with(cx, |this, app| done(this, app)) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "it did not happen");
+        std::thread::sleep(Duration::from_millis(10));
     }
 }

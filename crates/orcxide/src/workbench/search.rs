@@ -18,7 +18,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{HITS, Hit, Query, search};
+use orcxide_core::{HITS, Hit, Query, search, search_with};
 
 use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
@@ -37,6 +37,8 @@ pub(super) struct Matching {
 /// The search that is shown.
 pub(super) struct Search {
     root: PathBuf,
+    /// The host that `root` is on; nothing for this machine.
+    host: Option<String>,
     input: Entity<InputState>,
     include: Entity<InputState>,
     exclude: Entity<InputState>,
@@ -99,27 +101,33 @@ impl Search {
 
 impl Workbench {
     pub(super) fn toggle_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Asked before the search is put over it.
+        let remote = self.host_workspace();
         self.toggle_overlay(Overlay::Search);
         self.cleanup = None;
         if self.overlay == Some(Overlay::Search) {
-            let root = self
-                .workspace()
-                .path
-                .clone()
+            let (host, root) = remote.unzip();
+            let root = root
+                .or_else(|| self.workspace().path.clone())
                 .or_else(|| self.active_view()?.read(cx).working_directory());
             let Some(root) = root else {
                 self.overlay = None;
                 return;
             };
             // What was found before is still there when it is opened again.
-            if self.search.as_ref().is_none_or(|s| s.root != root) {
-                self.search = Some(Self::new_search(root, window, cx));
+            if (self.search.as_ref()).is_none_or(|s| s.root != root || s.host != host) {
+                self.search = Some(Self::new_search(host, root, window, cx));
             }
         }
         self.focus_active(window, cx);
     }
 
-    fn new_search(root: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Search {
+    fn new_search(
+        host: Option<String>,
+        root: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Search {
         let mut field = |placeholder: &'static str| {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr(placeholder)));
             let events =
@@ -135,6 +143,7 @@ impl Workbench {
         let (exclude, excluded) = field("files to exclude");
         Search {
             root,
+            host,
             input,
             include,
             exclude,
@@ -194,6 +203,8 @@ impl Workbench {
     }
 
     fn run_search(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let host = self.search.as_ref().and_then(|s| s.host.clone());
+        let git = host.as_deref().and_then(|host| self.git_of(host));
         let Some(shown) = &mut self.search else {
             return;
         };
@@ -204,7 +215,14 @@ impl Workbench {
         cx.notify();
         let searching = cx.background_spawn({
             let (root, query) = (root.clone(), query.clone());
-            async move { search(&root, &query) }
+            async move {
+                match git {
+                    Some(git) => search_with(&git, &root, &query),
+                    // What is on a host is not searched for here.
+                    None if host.is_some() => Ok(Vec::new()),
+                    None => search(&root, &query),
+                }
+            }
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = searching.await;
@@ -235,13 +253,24 @@ impl Workbench {
     }
 
     pub(super) fn open_hit(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((path, line, column)) = self.search.as_ref().and_then(|s| {
+        let Some((host, root, file, line, column)) = self.search.as_ref().and_then(|s| {
             let hit = s.hits.get(index)?;
-            Some((s.root.join(&hit.path), hit.line, hit.column))
+            Some((
+                s.host.clone(),
+                s.root.clone(),
+                hit.path.clone(),
+                hit.line,
+                hit.column,
+            ))
         }) else {
             return;
         };
-        self.view_file_at(&path, Some(line), Some(column), window, cx);
+        match host {
+            Some(host) => {
+                self.open_host_file((host, root), file, Some((line, column)), window, cx);
+            }
+            None => self.view_file_at(&root.join(file), Some(line), Some(column), window, cx),
+        }
     }
 
     /// One of the ways to match, as a button that stays pressed.
