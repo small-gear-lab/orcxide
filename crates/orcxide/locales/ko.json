@@ -3133,5 +3133,19 @@
   "Open a second terminal pane with {}, or right-click the pane for split options.": "{}(으)로 두 번째 터미널 창을 열거나, 창을 오른쪽 클릭해 분할 옵션을 고르세요.",
   "Start another task in parallel": "다른 작업을 병렬로 시작",
   "Each worktree gets its own branch, so parallel work stays separate.": "워크트리마다 브랜치가 있어 병렬 작업이 섞이지 않습니다.",
-  "Split terminal": "터미널 나누기"
+  "Split terminal": "터미널 나누기",
+  "Chat UI is here": "채팅 UI가 나왔습니다",
+  "Agents can now open as a chat, with rich messages, visuals and images.": "이제 에이전트를 채팅으로 열어 풍부한 메시지, 시각 자료, 이미지를 볼 수 있습니다.",
+  "Use Chat UI": "채팅 UI 사용",
+  "Ask it in a thread. It runs the work, gets it reviewed and brings back a pull request.": "스레드에서 요청하면 작업을 수행하고 리뷰를 받아 풀 리퀘스트를 가져옵니다.",
+  "Create a bot": "봇 만들기",
+  "Let agents drive orcxide with the orcxide CLI": "orcxide CLI로 에이전트가 orcxide를 다루게 하기",
+  "Enable agents to coordinate child worktrees and communicate between worktrees.": "에이전트가 하위 워크트리를 조율하고 워크트리끼리 소통하게 합니다.",
+  "Jump to a worktree with {}": "{}(으)로 워크트리 이동",
+  "Search worktrees, switch tabs, tweak settings, or spin up a new worktree, all without leaving the keyboard.": "키보드에서 손을 떼지 않고 워크트리 검색, 탭 전환, 설정 변경, 새 워크트리 생성을 할 수 있습니다.",
+  "Got it": "알겠습니다",
+  "Dictate into any pane": "어느 창에서나 받아쓰기",
+  "Start voice dictation in any focused pane, then use the shortcut again to stop.": "포커스된 창에서 받아쓰기를 시작하고, 단축키를 다시 눌러 멈춥니다.",
+  "Set up dictation": "받아쓰기 설정",
+  "Maybe Later": "나중에"
 }

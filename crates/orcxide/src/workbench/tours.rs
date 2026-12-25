@@ -322,6 +322,7 @@ impl Workbench {
             || self.confirmation.is_some()
             || self.palette.is_some()
             || self.project_form.is_some()
+            || self.guide.tips.open.is_some()
             || matches!(self.overlay, Some(Overlay::Guide | Overlay::SetupGuide))
     }
 

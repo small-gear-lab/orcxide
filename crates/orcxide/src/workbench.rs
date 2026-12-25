@@ -149,6 +149,7 @@ mod teams;
 #[cfg(test)]
 mod tests;
 mod ticket;
+mod tips;
 mod tours;
 mod tray_icon;
 mod unsaved;
@@ -1604,6 +1605,7 @@ impl Workbench {
 impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_groups();
+        self.tip_advance(window, cx);
         self.tour_advance();
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)

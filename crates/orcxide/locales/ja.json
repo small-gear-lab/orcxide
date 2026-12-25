@@ -3132,5 +3132,19 @@
   "Open a second terminal pane with {}, or right-click the pane for split options.": "{} で 2 つ目のターミナルペインを開くか、ペインを右クリックして分割を選びます。",
   "Start another task in parallel": "別の作業を並行して始める",
   "Each worktree gets its own branch, so parallel work stays separate.": "ワークツリーごとにブランチがあるので、並行作業が混ざりません。",
-  "Split terminal": "ターミナルを分割"
+  "Split terminal": "ターミナルを分割",
+  "Chat UI is here": "チャット UI が使えるようになりました",
+  "Agents can now open as a chat, with rich messages, visuals and images.": "エージェントをチャットとして開けます。リッチなメッセージ、図、画像も表示できます。",
+  "Use Chat UI": "チャット UI を使う",
+  "Ask it in a thread. It runs the work, gets it reviewed and brings back a pull request.": "スレッドで頼むと、作業してレビューを受け、プルリクエストを持ち帰ります。",
+  "Create a bot": "ボットを作成",
+  "Let agents drive orcxide with the orcxide CLI": "orcxide CLI でエージェントに orcxide を操作させる",
+  "Enable agents to coordinate child worktrees and communicate between worktrees.": "エージェントが子ワークツリーを取りまとめ、ワークツリー間で連絡できるようにします。",
+  "Jump to a worktree with {}": "{} でワークツリーへ移動",
+  "Search worktrees, switch tabs, tweak settings, or spin up a new worktree, all without leaving the keyboard.": "キーボードから手を離さずに、ワークツリーの検索、タブの切り替え、設定の変更、新しいワークツリーの作成ができます。",
+  "Got it": "了解",
+  "Dictate into any pane": "どのペインにも音声入力",
+  "Start voice dictation in any focused pane, then use the shortcut again to stop.": "フォーカスしたペインで音声入力を始め、もう一度ショートカットを押すと止まります。",
+  "Set up dictation": "音声入力を設定",
+  "Maybe Later": "あとで"
 }

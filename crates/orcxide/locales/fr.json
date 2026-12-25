@@ -3133,5 +3133,19 @@
   "Open a second terminal pane with {}, or right-click the pane for split options.": "Ouvrez un second panneau avec {}, ou faites un clic droit sur le panneau pour les options de découpage.",
   "Start another task in parallel": "Lancez une autre tâche en parallèle",
   "Each worktree gets its own branch, so parallel work stays separate.": "Chaque worktree a sa branche, et les travaux parallèles restent séparés.",
-  "Split terminal": "Scinder le terminal"
+  "Split terminal": "Scinder le terminal",
+  "Chat UI is here": "La vue chat est là",
+  "Agents can now open as a chat, with rich messages, visuals and images.": "Les agents peuvent désormais s'ouvrir en chat, avec messages riches, visuels et images.",
+  "Use Chat UI": "Utiliser la vue chat",
+  "Ask it in a thread. It runs the work, gets it reviewed and brings back a pull request.": "Demandez-lui dans un fil. Il fait le travail, le fait relire et revient avec une pull request.",
+  "Create a bot": "Créer un bot",
+  "Let agents drive orcxide with the orcxide CLI": "Laissez les agents piloter orcxide avec sa CLI",
+  "Enable agents to coordinate child worktrees and communicate between worktrees.": "Permettez aux agents de coordonner des worktrees enfants et de communiquer entre worktrees.",
+  "Jump to a worktree with {}": "Accédez à un worktree avec {}",
+  "Search worktrees, switch tabs, tweak settings, or spin up a new worktree, all without leaving the keyboard.": "Cherchez des worktrees, changez d'onglet, réglez des options ou créez un worktree, sans quitter le clavier.",
+  "Got it": "Compris",
+  "Dictate into any pane": "Dictez dans n'importe quel panneau",
+  "Start voice dictation in any focused pane, then use the shortcut again to stop.": "Lancez la dictée dans le panneau actif, puis refaites le raccourci pour l'arrêter.",
+  "Set up dictation": "Configurer la dictée",
+  "Maybe Later": "Plus tard"
 }

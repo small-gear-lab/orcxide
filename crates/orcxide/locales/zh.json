@@ -3133,5 +3133,19 @@
   "Open a second terminal pane with {}, or right-click the pane for split options.": "按 {} 打开第二个终端窗格，或右键点击窗格查看拆分选项。",
   "Start another task in parallel": "并行开始另一项任务",
   "Each worktree gets its own branch, so parallel work stays separate.": "每个工作树有自己的分支，并行工作互不干扰。",
-  "Split terminal": "拆分终端"
+  "Split terminal": "拆分终端",
+  "Chat UI is here": "聊天界面来了",
+  "Agents can now open as a chat, with rich messages, visuals and images.": "代理现在可以以聊天方式打开，支持富文本消息、可视化内容和图片。",
+  "Use Chat UI": "使用聊天界面",
+  "Ask it in a thread. It runs the work, gets it reviewed and brings back a pull request.": "在话题里吩咐它。它完成工作、送交评审，然后带回一个拉取请求。",
+  "Create a bot": "创建机器人",
+  "Let agents drive orcxide with the orcxide CLI": "让代理通过 orcxide CLI 操作 orcxide",
+  "Enable agents to coordinate child worktrees and communicate between worktrees.": "让代理协调子工作树并在工作树之间通信。",
+  "Jump to a worktree with {}": "用 {} 跳转到工作树",
+  "Search worktrees, switch tabs, tweak settings, or spin up a new worktree, all without leaving the keyboard.": "无需离开键盘即可搜索工作树、切换标签页、调整设置或新建工作树。",
+  "Got it": "知道了",
+  "Dictate into any pane": "在任意窗格中语音输入",
+  "Start voice dictation in any focused pane, then use the shortcut again to stop.": "在任意聚焦的窗格中开始语音输入，再按一次快捷键停止。",
+  "Set up dictation": "设置语音输入",
+  "Maybe Later": "以后再说"
 }

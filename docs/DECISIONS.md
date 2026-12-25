@@ -1606,6 +1606,18 @@ the help menu of the rail.
 - "Automate workspace setup" opens the settings of a project, where Orca has a field in the guide itself.
 - Not built from Orca: the animations of the steps.
 
+## Feature tips (#576)
+
+When the window opens, one card about a part that was not set up, with Orca's words, order and buttons: the chat view,
+bots, the skills of the command line, the list to jump with and dictation. Each is shown once (`tips_seen`), one in a
+run, not in the run of the first start, and not while something is asked. It is marked as seen as it opens.
+
+- A tip is left out when its part is there: agents open as a chat, a bot exists or bots are off, the skills are
+  installed, dictation is on.
+- "Install CLI & Skills" of Orca is "Install skills": the command line is the program itself.
+- Not built from Orca: the tip for session search (the search of past sessions needs no turning on), the animated
+  pictures of the tips, and the launch cohorts of the chat tip.
+
 ## Contextual tours (#576)
 
 A card beside the parts of a surface the first time it is shown, with Orca's words and rules: for those who begin with

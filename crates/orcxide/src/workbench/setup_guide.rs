@@ -117,11 +117,18 @@ pub(super) struct Guidance {
     file: Option<PathBuf>,
     pub(super) kept: Education,
     /// Whether the skills that orcxide brings for its agents are there.
-    skills: bool,
+    pub(super) skills: bool,
     /// The window was opened by someone who had not been through the first start; unknown until it is asked.
-    first_start: Option<bool>,
+    pub(super) first_start: Option<bool>,
     /// The step that is looked at; the first that is left when none was chosen.
     chosen: Option<Step>,
+}
+
+impl Guidance {
+    /// Whether there is a file in which what was shown is remembered.
+    pub(super) const fn kept_somewhere(&self) -> bool {
+        self.file.is_some()
+    }
 }
 
 impl Workbench {

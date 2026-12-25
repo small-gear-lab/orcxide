@@ -158,6 +158,9 @@ impl Workbench {
         if let Some(form) = self.form(cx) {
             return Some(modal(tr("Edit workspace"), form, cx));
         }
+        if let Some((title, content)) = self.tip_view(cx) {
+            return Some(modal(&title, content, cx));
+        }
         match self.overlay {
             Some(Overlay::Guide) => Some(self.guide_view(cx)),
             Some(Overlay::SetupGuide) => Some(self.setup_guide_view(cx)),

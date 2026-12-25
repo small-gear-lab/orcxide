@@ -93,6 +93,10 @@ impl Workbench {
         self.dictation.config = config;
     }
 
+    pub(super) const fn voice_enabled(&self) -> bool {
+        self.dictation.config.enabled
+    }
+
     pub fn set_speech_models(&mut self, directory: PathBuf) {
         self.dictation.models = Some(directory);
     }

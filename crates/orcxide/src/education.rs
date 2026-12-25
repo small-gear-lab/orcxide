@@ -18,6 +18,8 @@ pub struct Education {
     pub browser_used: bool,
     /// Whether tours are shown by themselves: decided at the first run that knows of them.
     pub tours_offered: Option<bool>,
+    /// The feature tips that were shown, by their names.
+    pub tips_seen: BTreeSet<String>,
     /// The tours that were shown, by their names.
     pub tours_seen: BTreeSet<String>,
 }

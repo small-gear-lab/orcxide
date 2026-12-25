@@ -140,6 +140,7 @@ pub(super) struct Guide {
     /// What is remembered and shown of the setup guide.
     pub(super) setup: super::setup_guide::Guidance,
     pub(super) tours: super::tours::Tours,
+    pub(super) tips: super::tips::Tips,
 }
 
 impl Workbench {
@@ -185,6 +186,7 @@ impl Workbench {
             kept: self.guide.kept.take(),
             setup: std::mem::take(&mut self.guide.setup),
             tours: std::mem::take(&mut self.guide.tours),
+            tips: std::mem::take(&mut self.guide.tips),
             step: Some(step),
             surface,
             agent,

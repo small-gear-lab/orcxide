@@ -3133,5 +3133,19 @@
   "Open a second terminal pane with {}, or right-click the pane for split options.": "{} ile ikinci bir terminal bölmesi açın ya da bölme seçenekleri için bölmeye sağ tıklayın.",
   "Start another task in parallel": "Paralel bir görev daha başlatın",
   "Each worktree gets its own branch, so parallel work stays separate.": "Her worktree'nin kendi dalı vardır, paralel işler ayrı kalır.",
-  "Split terminal": "Terminali böl"
+  "Split terminal": "Terminali böl",
+  "Chat UI is here": "Sohbet arayüzü geldi",
+  "Agents can now open as a chat, with rich messages, visuals and images.": "Ajanlar artık zengin iletiler, görseller ve resimlerle sohbet olarak açılabiliyor.",
+  "Use Chat UI": "Sohbet arayüzünü kullan",
+  "Ask it in a thread. It runs the work, gets it reviewed and brings back a pull request.": "Bir konuda isteyin. İşi yapar, inceletir ve bir pull request ile döner.",
+  "Create a bot": "Bot oluştur",
+  "Let agents drive orcxide with the orcxide CLI": "Ajanlar orcxide CLI ile orcxide'ı yönetsin",
+  "Enable agents to coordinate child worktrees and communicate between worktrees.": "Ajanların alt worktree'leri eşgüdümlemesine ve aralarında iletişim kurmasına izin verin.",
+  "Jump to a worktree with {}": "{} ile bir worktree'ye atlayın",
+  "Search worktrees, switch tabs, tweak settings, or spin up a new worktree, all without leaving the keyboard.": "Klavyeden ayrılmadan worktree arayın, sekme değiştirin, ayar yapın veya yeni bir worktree açın.",
+  "Got it": "Anladım",
+  "Dictate into any pane": "Herhangi bir bölmeye yazdırın",
+  "Start voice dictation in any focused pane, then use the shortcut again to stop.": "Odaktaki bölmede sesle yazmayı başlatın, durdurmak için kısayolu yeniden kullanın.",
+  "Set up dictation": "Sesle yazmayı ayarla",
+  "Maybe Later": "Belki sonra"
 }

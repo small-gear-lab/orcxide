@@ -3133,5 +3133,19 @@
   "Open a second terminal pane with {}, or right-click the pane for split options.": "Откройте вторую панель клавишами {} или щёлкните панель правой кнопкой, чтобы разделить её.",
   "Start another task in parallel": "Запустите ещё одну задачу параллельно",
   "Each worktree gets its own branch, so parallel work stays separate.": "У каждого рабочего дерева своя ветка, и параллельная работа не смешивается.",
-  "Split terminal": "Разделить терминал"
+  "Split terminal": "Разделить терминал",
+  "Chat UI is here": "Появился чат-интерфейс",
+  "Agents can now open as a chat, with rich messages, visuals and images.": "Агентов теперь можно открывать как чат — с оформленными сообщениями, схемами и изображениями.",
+  "Use Chat UI": "Использовать чат",
+  "Ask it in a thread. It runs the work, gets it reviewed and brings back a pull request.": "Попросите в треде: он выполнит работу, отправит на ревью и вернётся с pull request.",
+  "Create a bot": "Создать бота",
+  "Let agents drive orcxide with the orcxide CLI": "Пусть агенты управляют orcxide через CLI",
+  "Enable agents to coordinate child worktrees and communicate between worktrees.": "Дайте агентам координировать дочерние рабочие деревья и обмениваться сообщениями между ними.",
+  "Jump to a worktree with {}": "Переход к рабочему дереву по {}",
+  "Search worktrees, switch tabs, tweak settings, or spin up a new worktree, all without leaving the keyboard.": "Ищите рабочие деревья, переключайте вкладки, меняйте настройки и создавайте новые деревья, не отрываясь от клавиатуры.",
+  "Got it": "Понятно",
+  "Dictate into any pane": "Диктуйте в любую панель",
+  "Start voice dictation in any focused pane, then use the shortcut again to stop.": "Начните диктовку в активной панели и остановите её тем же сочетанием.",
+  "Set up dictation": "Настроить диктовку",
+  "Maybe Later": "Может быть, позже"
 }
