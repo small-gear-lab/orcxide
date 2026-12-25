@@ -67,7 +67,7 @@ const OFFERED: usize = 8;
 /// A terminal agent takes a return that comes with a paste as part of it, so it is written this much later.
 pub(super) const AFTER_PASTE: Duration = Duration::from_millis(500);
 /// Between the keys of a command that is typed.
-const BETWEEN_KEYS: Duration = Duration::from_millis(16);
+pub(super) const BETWEEN_KEYS: Duration = Duration::from_millis(16);
 
 /// What is written into the terminal of an agent.
 pub(super) enum Written {

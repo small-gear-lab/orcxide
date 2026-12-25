@@ -3043,5 +3043,21 @@
   "1 tool call": "1 llamada a herramienta",
   "{} tool calls": "{} llamadas a herramientas",
   "1 agent working": "1 agente trabajando",
-  "{} agents working": "{} agentes trabajando"
+  "{} agents working": "{} agentes trabajando",
+  "Effort": "Esfuerzo",
+  "Fast mode": "Modo rápido",
+  "Model and effort": "Modelo y esfuerzo",
+  "Ask for approval": "Pedir aprobación",
+  "Accept edits": "Aceptar ediciones",
+  "Approve for me": "Aprobar por mí",
+  "Full access": "Acceso completo",
+  "Plan mode": "Modo de planificación",
+  "Available when chat is idle": "Disponible cuando el chat esté inactivo",
+  "Switch to the next permission mode (Shift+Tab)": "Cambiar al siguiente modo de permisos (Mayús+Tab)",
+  "Extra high": "Muy alto",
+  "Max": "Máximo",
+  "Most capable for the hardest, longest-running tasks": "El más capaz para las tareas más difíciles y largas",
+  "Best for everyday, complex tasks": "Ideal para tareas complejas cotidianas",
+  "Efficient for routine tasks": "Eficiente para tareas rutinarias",
+  "Fastest for quick answers": "El más rápido para respuestas breves"
 }

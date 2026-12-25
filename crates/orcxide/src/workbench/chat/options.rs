@@ -1,0 +1,298 @@
+// Switching the model, the effort and the permission mode from the chat, the models' descriptions and the answer to
+// Claude Code's question about the cache follow Orca (https://github.com/stablyai/orca), commit f1b336028:
+//   src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex.ts
+//   src/renderer/src/components/native-chat/session/options/terminal/claude-model-switch-confirmation.ts
+//   src/renderer/src/components/native-chat/session/options/controls/native-chat-permission-mode-labels.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The model, effort and permission mode of the agent of a chat, switched with its own commands.
+
+use std::time::Duration;
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{Disableable as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use orcxide_core::models;
+
+use super::Chat;
+use crate::i18n::tr;
+use crate::status::Status;
+use crate::workbench::composer::{AFTER_PASTE, BETWEEN_KEYS, Written};
+use crate::workbench::{Id, Overlay, Workbench};
+
+/// The levels of effort Claude Code takes.
+const EFFORTS: [(&str, &str); 5] = [
+    ("low", "Low"),
+    ("medium", "Medium"),
+    ("high", "High"),
+    ("xhigh", "Extra high"),
+    ("max", "Max"),
+];
+
+/// How long its question about a switch of the model is watched for.
+const CONFIRMATION: Duration = Duration::from_secs(5);
+const LOOK: Duration = Duration::from_millis(200);
+
+fn description(model: &str) -> Option<&'static str> {
+    Some(match model {
+        "fable" => "Most capable for the hardest, longest-running tasks",
+        "opus" => "Best for everyday, complex tasks",
+        "sonnet" => "Efficient for routine tasks",
+        "haiku" => "Fastest for quick answers",
+        _ => return None,
+    })
+}
+
+/// The permission mode Claude Code says it is in at the foot of its screen.
+fn permission_mode(screen: &str) -> &'static str {
+    let lines: Vec<&str> = screen.lines().filter(|l| !l.trim().is_empty()).collect();
+    let foot = lines[lines.len().saturating_sub(3)..].join("\n");
+    [
+        ("bypass permissions on", "Full access"),
+        ("accept edits on", "Accept edits"),
+        ("plan mode on", "Plan mode"),
+        ("auto mode on", "Approve for me"),
+    ]
+    .iter()
+    .find(|(said, _)| foot.contains(said))
+    .map_or("Ask for approval", |&(_, mode)| mode)
+}
+
+/// Whether the screen holds the question Claude Code asks before it drops what it cached for the current model.
+fn asks_to_switch(screen: &str) -> bool {
+    let compact: String = screen
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect();
+    compact.contains("switchmodel?")
+        && compact.contains("thisconversationiscachedforthecurrentmodel")
+}
+
+impl Workbench {
+    /// Whether the agent of the chat takes a command now: it waits for words, not for a choice.
+    fn idle(&self, chat: &Chat, cx: &App) -> bool {
+        !Self::works(chat)
+            && Status::read(&chat.status_file) != Some(Status::Waiting)
+            && self
+                .panes
+                .get(&chat.pane)
+                .is_some_and(|pane| pane.view.read(cx).prompting().is_some())
+    }
+
+    /// The pane of the chat, when its agent takes a command now.
+    fn commanded(&self, cx: &App) -> Option<Id> {
+        self.chat
+            .as_ref()
+            .filter(|chat| self.idle(chat, cx))
+            .map(|chat| chat.pane)
+    }
+
+    /// Send a command of Claude Code, as it is pasted.
+    pub(super) fn send_command(&mut self, command: String, cx: &Context<Self>) {
+        let Some(pane) = self.commanded(cx) else {
+            return;
+        };
+        let writes = vec![
+            (Duration::ZERO, Written::Paste(command)),
+            (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
+        ];
+        self.write_to(pane, writes, cx);
+    }
+
+    /// Switch the model of Claude Code, and agree when it asks about what it cached.
+    pub(in crate::workbench) fn switch_model(&mut self, model: &str, cx: &Context<Self>) {
+        let Some(pane) = self.commanded(cx) else {
+            return;
+        };
+        self.send_command(format!("/model {model}"), cx);
+        cx.spawn(async move |this, cx| {
+            let mut waited = Duration::ZERO;
+            while waited < CONFIRMATION {
+                cx.background_executor().timer(LOOK).await;
+                waited += LOOK;
+                let answered = this.update(cx, |this, cx| {
+                    let Some(held) = this.panes.get(&pane) else {
+                        return true;
+                    };
+                    let view = held.view.read(cx);
+                    let asked = asks_to_switch(&view.screen_text());
+                    if asked {
+                        view.send_bytes(b"\r".to_vec());
+                    }
+                    asked
+                });
+                if !matches!(answered, Ok(false)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Type a command of Codex, whose choices its own interface lists, and show that.
+    pub(super) fn open_codex_choices(
+        &mut self,
+        command: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(pane) = self.commanded(cx) else {
+            return;
+        };
+        // Ctrl+U takes away what was left in its field.
+        let mut writes = vec![(Duration::ZERO, Written::Keys(vec![0x15]))];
+        writes.extend(
+            command
+                .chars()
+                .map(|c| (BETWEEN_KEYS, Written::Keys(c.to_string().into_bytes()))),
+        );
+        writes.push((BETWEEN_KEYS, Written::Keys(b"\r".to_vec())));
+        self.write_to(pane, writes, cx);
+        if self.overlay == Some(Overlay::Chat) {
+            self.toggle_chat(window, cx);
+        }
+    }
+
+    /// Have Claude Code go to its next permission mode, with the key it takes for that.
+    pub(super) fn next_permission_mode(&mut self, cx: &Context<Self>) {
+        let Some(pane) = self.commanded(cx) else {
+            return;
+        };
+        self.write_to(
+            pane,
+            vec![(Duration::ZERO, Written::Keys(b"\x1b[Z".to_vec()))],
+            cx,
+        );
+        // Its screen says the new mode a moment later.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(500))
+                .await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+
+    /// The controls of the agent of the chat.
+    pub(super) fn agent_options(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
+        let idle = self.idle(chat, cx);
+        let button = |id: &'static str, label: SharedString| {
+            Button::new(id)
+                .debug_selector(move || id.to_owned())
+                .ghost()
+                .xsmall()
+                .label(label)
+                .disabled(!idle)
+                .when(!idle, |b| b.tooltip(tr("Available when chat is idle")))
+        };
+        let row = div()
+            .debug_selector(|| "agent-options".to_owned())
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1()
+            .flex_1();
+        match chat.kind() {
+            "claude" => {}
+            "codex" => {
+                return Some(
+                    row.child(
+                        button("option-model", tr("Model and effort").into()).on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.open_codex_choices("/model", window, cx);
+                            }),
+                        ),
+                    )
+                    .child(
+                        button("option-permissions", tr("Permissions").into()).on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.open_codex_choices("/permissions", window, cx);
+                            }),
+                        ),
+                    ),
+                );
+            }
+            _ => return None,
+        }
+        let current = chat.model.clone().unwrap_or_default();
+        let listed = models("claude");
+        let named = listed.iter().find(|m| current.contains(m.id));
+        let workbench = cx.weak_entity();
+        let model = button(
+            "option-model",
+            named.map_or_else(|| tr("Model").into(), |m| m.name.into()),
+        )
+        .dropdown_menu(move |mut menu, _, _| {
+            for model in models("claude") {
+                let said = description(model.id).map_or_else(
+                    || model.name.to_owned(),
+                    |about| format!("{} — {}", model.name, tr(about)),
+                );
+                let workbench = workbench.clone();
+                menu = menu.item(PopupMenuItem::new(said).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| this.switch_model(model.id, cx));
+                }));
+            }
+            menu
+        });
+        let workbench = cx.weak_entity();
+        let effort =
+            button("option-effort", tr("Effort").into()).dropdown_menu(move |mut menu, _, _| {
+                for (level, name) in EFFORTS {
+                    let workbench = workbench.clone();
+                    menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.send_command(format!("/effort {level}"), cx);
+                        });
+                    }));
+                }
+                menu
+            });
+        // Opus alone has it among the models listed.
+        let fast = current.contains("opus").then(|| {
+            button("option-fast", tr("Fast mode").into())
+                .on_click(cx.listener(|this, _, _, cx| this.send_command("/fast".to_owned(), cx)))
+        });
+        let mode = self
+            .panes
+            .get(&chat.pane)
+            .map_or("Ask for approval", |pane| {
+                permission_mode(&pane.view.read(cx).screen_text())
+            });
+        let permissions = button("option-permissions", tr(mode).into())
+            .when(idle, |b| {
+                b.tooltip(tr("Switch to the next permission mode (Shift+Tab)"))
+            })
+            .on_click(cx.listener(|this, _, _, cx| this.next_permission_mode(cx)));
+        Some(
+            row.child(model)
+                .child(effort)
+                .when_some(fast, ParentElement::child)
+                .child(permissions),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{asks_to_switch, permission_mode};
+
+    #[test]
+    fn the_foot_of_the_screen_says_the_permission_mode() {
+        assert_eq!(permission_mode("hi\n> \n"), "Ask for approval");
+        let foot = "> \n  ⏵⏵ accept edits on (shift+tab to cycle)\n\n";
+        assert_eq!(permission_mode(foot), "Accept edits");
+        assert_eq!(permission_mode("plan mode on\na\nb\nc"), "Ask for approval");
+    }
+
+    #[test]
+    fn only_the_question_about_the_cache_is_answered() {
+        assert!(asks_to_switch(
+            "Switch model?\n This conversation is cached for the current model."
+        ));
+        assert!(!asks_to_switch("Switch model? (y/n)"));
+    }
+}

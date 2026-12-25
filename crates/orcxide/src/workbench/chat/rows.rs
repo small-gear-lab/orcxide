@@ -194,6 +194,7 @@ impl Chat {
         self.plan = shown.plan;
         self.background = shown.background;
         self.context = shown.context;
+        self.model = shown.model;
         self.spent = shown.limit;
         match added {
             // At rest or not, the rows above a message are the same.

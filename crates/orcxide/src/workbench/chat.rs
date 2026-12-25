@@ -9,6 +9,7 @@ mod approval;
 mod asides;
 mod find;
 pub(super) mod meters;
+mod options;
 pub(super) mod queue;
 mod rows;
 mod runs;
@@ -63,6 +64,8 @@ pub(super) struct Chat {
     background: Vec<orcxide_core::Background>,
     /// How full its context is, and the usage limit it ran into.
     context: Option<orcxide_core::Context>,
+    /// The model that answered last.
+    model: Option<String>,
     spent: Option<orcxide_core::UsageLimit>,
     /// The pictures of each message.
     pictures: Vec<Vec<rows::Drawn>>,
@@ -135,6 +138,7 @@ impl Workbench {
             plan: None,
             background: Vec::new(),
             context: None,
+            model: None,
             spent: None,
             pictures: Vec::new(),
             limit: rows::FIRST,
@@ -349,7 +353,7 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(Self::show_terminal_row(chat, cx))
+                    .child(self.show_terminal_row(chat, cx))
                     .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
                     .children(
                         chat.more
@@ -381,17 +385,19 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn show_terminal_row(chat: &Chat, cx: &Context<Self>) -> Div {
+    fn show_terminal_row(&self, chat: &Chat, cx: &Context<Self>) -> Div {
         let row = div().flex().justify_end().items_center().gap_2();
-        row.children(chat.context.map(meters::ring)).child(
-            Button::new("show-terminal")
-                .debug_selector(|| "show-terminal".to_owned())
-                .ghost()
-                .xsmall()
-                .icon(IconName::SquareTerminal)
-                .label(tr("Show terminal"))
-                .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
-        )
+        row.children(self.agent_options(chat, cx))
+            .children(chat.context.map(meters::ring))
+            .child(
+                Button::new("show-terminal")
+                    .debug_selector(|| "show-terminal".to_owned())
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::SquareTerminal)
+                    .label(tr("Show terminal"))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
+            )
     }
 
     fn limit_line(&self, pane: Id, cx: &Context<Self>) -> Option<Div> {

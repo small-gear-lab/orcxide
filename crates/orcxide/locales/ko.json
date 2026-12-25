@@ -3043,5 +3043,21 @@
   "1 tool call": "도구 호출 1회",
   "{} tool calls": "도구 호출 {}회",
   "1 agent working": "에이전트 1개 작업 중",
-  "{} agents working": "에이전트 {}개 작업 중"
+  "{} agents working": "에이전트 {}개 작업 중",
+  "Effort": "추론 강도",
+  "Fast mode": "빠른 모드",
+  "Model and effort": "모델 및 추론 강도",
+  "Ask for approval": "승인 요청",
+  "Accept edits": "편집 수락",
+  "Approve for me": "대신 승인",
+  "Full access": "전체 액세스",
+  "Plan mode": "플랜 모드",
+  "Available when chat is idle": "채팅이 유휴 상태일 때 사용 가능",
+  "Switch to the next permission mode (Shift+Tab)": "다음 권한 모드로 전환(Shift+Tab)",
+  "Extra high": "매우 높음",
+  "Max": "최대",
+  "Most capable for the hardest, longest-running tasks": "가장 어렵고 오래 걸리는 작업에 가장 강력함",
+  "Best for everyday, complex tasks": "일상적인 복잡한 작업에 가장 적합",
+  "Efficient for routine tasks": "일상 작업에 효율적",
+  "Fastest for quick answers": "빠른 답변에 가장 빠름"
 }

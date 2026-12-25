@@ -3043,5 +3043,21 @@
   "1 tool call": "1 вызов инструмента",
   "{} tool calls": "Вызовов инструментов: {}",
   "1 agent working": "1 агент работает",
-  "{} agents working": "Работает агентов: {}"
+  "{} agents working": "Работает агентов: {}",
+  "Effort": "Усилие",
+  "Fast mode": "Быстрый режим",
+  "Model and effort": "Модель и усилие",
+  "Ask for approval": "Запрашивать одобрение",
+  "Accept edits": "Принимать правки",
+  "Approve for me": "Одобрять за меня",
+  "Full access": "Полный доступ",
+  "Plan mode": "Режим планирования",
+  "Available when chat is idle": "Доступно, когда чат свободен",
+  "Switch to the next permission mode (Shift+Tab)": "Следующий режим разрешений (Shift+Tab)",
+  "Extra high": "Очень высокое",
+  "Max": "Максимальное",
+  "Most capable for the hardest, longest-running tasks": "Самая мощная для самых сложных и долгих задач",
+  "Best for everyday, complex tasks": "Лучшая для повседневных сложных задач",
+  "Efficient for routine tasks": "Эффективная для рутинных задач",
+  "Fastest for quick answers": "Самая быстрая для коротких ответов"
 }

@@ -3043,5 +3043,21 @@
   "1 tool call": "1 次工具调用",
   "{} tool calls": "{} 次工具调用",
   "1 agent working": "1 个代理运行中",
-  "{} agents working": "{} 个代理运行中"
+  "{} agents working": "{} 个代理运行中",
+  "Effort": "推理强度",
+  "Fast mode": "快速模式",
+  "Model and effort": "模型与推理强度",
+  "Ask for approval": "请求批准",
+  "Accept edits": "接受编辑",
+  "Approve for me": "替我批准",
+  "Full access": "完全访问",
+  "Plan mode": "计划模式",
+  "Available when chat is idle": "聊天空闲时可用",
+  "Switch to the next permission mode (Shift+Tab)": "切换到下一个权限模式（Shift+Tab）",
+  "Extra high": "极高",
+  "Max": "最大",
+  "Most capable for the hardest, longest-running tasks": "最适合最困难、耗时最长的任务",
+  "Best for everyday, complex tasks": "最适合日常复杂任务",
+  "Efficient for routine tasks": "适合高效处理常规任务",
+  "Fastest for quick answers": "快速回答最快"
 }

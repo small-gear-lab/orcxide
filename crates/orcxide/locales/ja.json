@@ -3042,5 +3042,21 @@
   "1 tool call": "ツール呼び出し 1 回",
   "{} tool calls": "ツール呼び出し {} 回",
   "1 agent working": "エージェント 1 件が実行中",
-  "{} agents working": "エージェント {} 件が実行中"
+  "{} agents working": "エージェント {} 件が実行中",
+  "Effort": "思考の深さ",
+  "Fast mode": "高速モード",
+  "Model and effort": "モデルと思考の深さ",
+  "Ask for approval": "承認を求める",
+  "Accept edits": "編集を承認",
+  "Approve for me": "代わりに承認",
+  "Full access": "フルアクセス",
+  "Plan mode": "プランモード",
+  "Available when chat is idle": "チャットが待機中のときに使えます",
+  "Switch to the next permission mode (Shift+Tab)": "次の権限モードに切り替える（Shift+Tab）",
+  "Extra high": "特に高い",
+  "Max": "最大",
+  "Most capable for the hardest, longest-running tasks": "最難関の長時間タスクに最も高性能",
+  "Best for everyday, complex tasks": "日常の複雑なタスクに最適",
+  "Efficient for routine tasks": "定型タスクに効率的",
+  "Fastest for quick answers": "短い回答なら最速"
 }

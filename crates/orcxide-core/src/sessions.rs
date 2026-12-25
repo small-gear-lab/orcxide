@@ -291,6 +291,8 @@ pub struct Shown {
     pub plan: Option<Plan>,
     /// What it started in the background and runs still.
     pub background: Vec<Background>,
+    /// The model that answered last.
+    pub model: Option<String>,
     /// How full the context was on its last request.
     pub context: Option<Context>,
     /// The usage limit that ended its last turn.
@@ -315,6 +317,7 @@ fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
         more: extra > 0 || reading.dropped,
         plan: (!plan.tasks.is_empty()).then_some(plan),
         background: reading.kept.background,
+        model: reading.model,
         context: reading.context,
         limit: reading.spent,
     }
@@ -410,6 +413,7 @@ struct Reading {
     side: bool,
     /// The tasks of the agent, for a chat.
     kept: tasks::Kept,
+    model: Option<String>,
     context: Option<Context>,
     spent: Option<UsageLimit>,
     /// The message of Gemini that was read last, and whether it said something.
@@ -616,6 +620,11 @@ impl Reading {
                 let thought = asides::codex_reasoning(payload);
                 if !thought.is_empty() {
                     self.aside(Aside::Reasoning, &thought);
+                }
+            }
+            Some("turn_context") if self.chat => {
+                if let Some(model) = field("model") {
+                    self.model = Some(model.to_owned());
                 }
             }
             Some("event_msg") if self.chat && field("type") == Some("token_count") => {

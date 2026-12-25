@@ -492,3 +492,62 @@ fn a_sub_agent_opens_to_what_it_does(cx: &mut TestAppContext) {
     click_selector("subagent-0", cx);
     assert!(cx.debug_bounds("subagent-steps").is_some());
 }
+
+#[gpui_kit::test]
+fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"assistant","message":{"model":"claude-opus-4-8","content":"ok"}}"#,
+        "\n",
+    );
+    let script = concat!(
+        "stty raw -echo\n",
+        "printf '\\033[?2004haccept edits on'\n",
+        "exec cat > \"${ORCXIDE_STATUS%.*}.heard\"",
+    );
+    let (place, view, cx) = chat("chat-options", said, script, cx);
+    let started = Instant::now();
+    let idle = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, cx| {
+            let pane = workbench.chat.as_ref().expect("chat").pane;
+            workbench.panes[&pane].view.read(cx).prompting().is_some()
+        })
+    };
+    while !idle(cx) {
+        assert!(started.elapsed() < Duration::from_secs(10), "no prompt");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cx.refresh().expect("drawn");
+    for shown in [
+        "option-model",
+        "option-effort",
+        "option-fast",
+        "option-permissions",
+    ] {
+        assert!(cx.debug_bounds(shown).is_some(), "{shown}");
+    }
+    let heard = || {
+        let files = std::fs::read_dir(place.root.join("status"))
+            .into_iter()
+            .flatten()
+            .flatten();
+        files
+            .map(|file| file.path())
+            .find(|path| path.extension().is_some_and(|e| e == "heard"))
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default()
+    };
+    cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.switch_model("haiku", cx)));
+    click_selector("option-permissions", cx);
+    let started = Instant::now();
+    while !(heard().contains("/model haiku") && heard().contains("\x1b[Z")) {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "heard {:?}",
+            heard()
+        );
+        cx.executor().advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

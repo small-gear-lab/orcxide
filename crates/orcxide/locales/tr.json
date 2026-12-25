@@ -3043,5 +3043,21 @@
   "1 tool call": "1 araç çağrısı",
   "{} tool calls": "{} araç çağrısı",
   "1 agent working": "1 ajan çalışıyor",
-  "{} agents working": "{} ajan çalışıyor"
+  "{} agents working": "{} ajan çalışıyor",
+  "Effort": "Efor",
+  "Fast mode": "Hızlı mod",
+  "Model and effort": "Model ve efor",
+  "Ask for approval": "Onay iste",
+  "Accept edits": "Düzenlemeleri kabul et",
+  "Approve for me": "Benim yerime onayla",
+  "Full access": "Tam erişim",
+  "Plan mode": "Plan modu",
+  "Available when chat is idle": "Sohbet boştayken kullanılabilir",
+  "Switch to the next permission mode (Shift+Tab)": "Sonraki izin moduna geç (Shift+Tab)",
+  "Extra high": "Çok yüksek",
+  "Max": "En yüksek",
+  "Most capable for the hardest, longest-running tasks": "En zor ve en uzun görevler için en yetenekli",
+  "Best for everyday, complex tasks": "Günlük karmaşık görevler için en iyisi",
+  "Efficient for routine tasks": "Rutin görevler için verimli",
+  "Fastest for quick answers": "Hızlı yanıtlar için en hızlısı"
 }

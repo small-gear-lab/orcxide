@@ -2698,3 +2698,14 @@ Not as in Orca yet:
   the conversation (`subagents/agent-*.jsonl` and their `.meta.json`, matched by the call). The last 100 are kept.
 - The number of sub-agents at work stands above the field. Orca's dock of them, its sheet and stopping one are its own
   transport's; sub-agents of Codex, which are rollouts of their own, are not shown yet.
+
+## Model, effort and permission mode in the chat (ported from Orca)
+
+- The controls send the agent's own commands. Claude Code: `/model`, `/effort` and, for Opus, `/fast`; when it asks
+  before it drops what it cached for the model, Enter is pressed once, as Orca does, and only for that question.
+- The permission mode of Claude Code is changed with Shift+Tab, and the mode shown is what the foot of its screen says.
+  Orca sets a mode by name in its own transport; a terminal has only the cycle.
+- Codex lists its choices itself: `/model` and `/permissions` are typed and the terminal is shown.
+- The controls work only while the agent waits for words, not while it works or asks a question.
+- The models listed are the families of Orca's catalog. Effort is not shown as a current value: the conversation does
+  not say it.

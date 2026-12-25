@@ -66,6 +66,11 @@ impl Reading {
         }
         // An answer: there was usage for it.
         self.spent = None;
+        let model = line.pointer("/message/model").and_then(Value::as_str);
+        // Claude Code writes its own notes under a model in angle brackets.
+        if let Some(model) = model.filter(|model| !model.starts_with('<')) {
+            self.model = Some(model.to_owned());
+        }
         let Some(usage) = line.pointer("/message/usage") else {
             return;
         };
@@ -75,7 +80,6 @@ impl Reading {
         if used == 0 {
             return;
         }
-        let model = line.pointer("/message/model").and_then(Value::as_str);
         let long = model.is_some_and(|model| model.ends_with("[1m]"));
         self.context = Some(Context {
             used,

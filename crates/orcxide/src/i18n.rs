@@ -358,6 +358,11 @@ mod tests {
         "Continue where you left off.",
         // Sent to an agent or a program.
         "Continue where you left off. ",
+        // What the foot of the screen of Claude Code says, which is looked for.
+        "bypass permissions on",
+        "accept edits on",
+        "plan mode on",
+        "auto mode on",
         // The lines of a patch, which is read again.
         "new file mode ",
         "deleted file mode ",
