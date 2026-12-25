@@ -4176,12 +4176,12 @@ fn a_tab_is_renamed_and_an_empty_name_gives_the_title_back(cx: &mut TestAppConte
     let (view, cx) = workbench(cx);
     let before = titles(&view, cx);
     let rename = |typed: &str, end: &str, cx: &mut VisualTestContext| {
-        choose_of_tab(&view, 0, 3, cx);
+        choose_of_tab(&view, 0, 5, cx);
         cx.simulate_input(typed);
         cx.simulate_keystrokes(end);
         cx.run_until_parked();
     };
-    // Close Others is not to be had with one tab, so the second entry is Change Title.
+    // Close Others is not to be had with one tab, so the fifth entry is Change Title.
     rename("build", "enter", cx);
     assert_eq!(titles(&view, cx), ["build"]);
     rename("other", "escape", cx);
@@ -4199,8 +4199,8 @@ fn the_other_tabs_are_closed_and_brought_back_where_they_were(cx: &mut TestAppCo
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t ctrl-t ctrl-t");
     call_tabs(&view, &["a", "b", "c", "d"], cx);
-    // Close, Close Others.
-    choose_of_tab(&view, 3, 3, cx);
+    // Split terminal, Pin Tab, Copy Tab ID, Close, Close Others.
+    choose_of_tab(&view, 3, 5, cx);
     assert_eq!(titles(&view, cx), ["d"]);
     cx.simulate_keystrokes("ctrl-shift-t ctrl-shift-t ctrl-shift-t ctrl-shift-t");
     cx.run_until_parked();

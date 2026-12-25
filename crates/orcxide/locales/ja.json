@@ -3347,5 +3347,9 @@
   "In {} hours": "{} 時間後",
   "Tomorrow": "明日",
   "Monday": "月曜日",
-  "In a week": "1 週間後"
+  "In a week": "1 週間後",
+  "Split Pane Right": "ターミナルを右に分割",
+  "Split Pane Down": "ターミナルを下に分割",
+  "Copy Tab ID": "タブ ID をコピー",
+  "Tab ID copied": "タブ ID をコピーしました"
 }

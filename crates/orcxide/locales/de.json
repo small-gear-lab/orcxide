@@ -3348,5 +3348,9 @@
   "In {} hours": "In {} Stunde",
   "Tomorrow": "Morgen",
   "Monday": "Montag",
-  "In a week": "In einer Woche"
+  "In a week": "In einer Woche",
+  "Split Pane Right": "Terminal nach rechts teilen",
+  "Split Pane Down": "Terminal nach unten teilen",
+  "Copy Tab ID": "Tab-ID kopieren",
+  "Tab ID copied": "Tab-ID kopiert"
 }

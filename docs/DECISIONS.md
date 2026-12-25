@@ -3055,3 +3055,11 @@ As in Orca, the middle button closes the tab it is let go over, of a terminal, a
 tab of the floating terminal. A pinned tab stays. It asks as the × does: about what runs in the terminals, and about a
 file that is not saved. It closes on release, as a close on the press would leave the release to what comes under the
 pointer.
+
+## The menus of the tabs (#637)
+
+As in Orca, the menu of a terminal tab starts with "Split terminal" ("Split Pane Right", "Split Pane Down"), which
+brings the tab to the front and splits its current pane, and has "Copy Tab ID". It has no "Split terminal" while the
+tab is shown as a chat. The ID is in Orca's form (`orcxideTabId:` and `tabKind:`); no command of `orcxide` takes it
+yet.
+

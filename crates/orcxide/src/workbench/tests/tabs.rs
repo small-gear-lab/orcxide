@@ -11,6 +11,43 @@ fn middle_click(at: Point<Pixels>, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
+fn the_menu_of_a_terminal_tab_splits_it_and_copies_its_id(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    // The first tab is not the one in front: it comes there to be split.
+    for (down, panes) in [(0, vec![2, 1]), (1, vec![3, 1])] {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.show_tab(1, window, cx));
+        });
+        cx.run_until_parked();
+        // Split terminal is the first entry.
+        open_tab_menu(&view, 0, cx);
+        cx.simulate_keystrokes("down");
+        cx.simulate_keystrokes("right");
+        for _ in 0..down {
+            cx.simulate_keystrokes("down");
+        }
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(shape(&view, cx), (panes, 0));
+    }
+    // Split terminal, Pin Tab, Copy Tab ID.
+    choose_of_tab(&view, 0, 3, cx);
+    let id = cx.read_entity(&view, |workbench, _| workbench.workspace().tabs[0].id);
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some(format!("orcxideTabId: {id}\ntabKind: terminal"))
+    );
+}
+
+fn open_tab_menu(view: &Entity<Workbench>, index: usize, cx: &mut VisualTestContext) {
+    let at = tab_middle(view, index, cx);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
 fn a_middle_click_closes_a_tab_and_asks_when_something_runs(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t ctrl-t");

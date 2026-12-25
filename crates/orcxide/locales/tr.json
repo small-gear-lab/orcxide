@@ -3348,5 +3348,9 @@
   "In {} hours": "{} saat sonra",
   "Tomorrow": "Yarın",
   "Monday": "Pazartesi",
-  "In a week": "Bir hafta sonra"
+  "In a week": "Bir hafta sonra",
+  "Split Pane Right": "Terminali Sağa Böl",
+  "Split Pane Down": "Terminali Aşağı Böl",
+  "Copy Tab ID": "Sekme kimliğini kopyala",
+  "Tab ID copied": "Sekme kimliği kopyalandı"
 }

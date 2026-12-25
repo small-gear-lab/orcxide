@@ -3348,5 +3348,9 @@
   "In {} hours": "Dans {} heure",
   "Tomorrow": "Demain",
   "Monday": "Lundi",
-  "In a week": "Dans une semaine"
+  "In a week": "Dans une semaine",
+  "Split Pane Right": "Scinder le terminal vers la droite",
+  "Split Pane Down": "Scinder le terminal vers le bas",
+  "Copy Tab ID": "Copier l'ID de l'onglet",
+  "Tab ID copied": "ID de l'onglet copié"
 }

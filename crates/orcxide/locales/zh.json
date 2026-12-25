@@ -3348,5 +3348,9 @@
   "In {} hours": "{} 小时后",
   "Tomorrow": "明天",
   "Monday": "周一",
-  "In a week": "一周后"
+  "In a week": "一周后",
+  "Split Pane Right": "向右拆分终端",
+  "Split Pane Down": "向下拆分终端",
+  "Copy Tab ID": "复制标签页 ID",
+  "Tab ID copied": "已复制标签页 ID"
 }

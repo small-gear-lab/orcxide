@@ -3,12 +3,17 @@
 //   src/renderer/src/components/tab-bar/terminal-tabs/SortableTabContextMenu.tsx
 //   src/renderer/src/components/tab-bar/terminal-tabs/use-sortable-tab-rename.ts
 //   src/renderer/src/store/terminals/tabs/recently-closed-terminal-tabs.ts
+// and, at commit 51bdb5677fed:
+//   src/renderer/src/components/tab-bar/pane-actions/TerminalTabSplitMenuSection.tsx
+//   src/renderer/src/components/tab-bar/pane-actions/CopyTabIdMenuItem.tsx
+//   src/renderer/src/components/tab-bar/pane-actions/tab-reference.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What is done with the tabs as a whole: moving, renaming, closing the others and bringing a closed one back.
 
 use std::path::PathBuf;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -19,7 +24,7 @@ use orcxide_terminal::SpawnOptions;
 use super::{Overlay, Workbench};
 use crate::groups::Item;
 use crate::i18n::tr;
-use crate::layout::Id;
+use crate::layout::{Direction, Id};
 
 /// How many closed tabs of a workspace can be brought back.
 const KEPT: usize = 10;
@@ -103,8 +108,15 @@ impl Workbench {
         };
         let pinned = tab.is_some_and(|tab| tab.pinned);
         let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
+        // A chat takes the place of the panes, so there is nothing to split.
+        let menu = if chatting {
+            menu
+        } else {
+            Self::split_terminal_entries(workbench, id, menu, window, cx).separator()
+        };
         let menu = menu
             .item(item(pin, Self::toggle_tab_pin))
+            .item(item("Copy Tab ID", Self::copy_tab_id))
             .separator()
             .item(item("Close", Self::close_tab))
             .item(item("Close Others", Self::close_other_tabs).disabled(alone))
@@ -126,6 +138,60 @@ impl Workbench {
             );
         let menu = Self::tab_window_entries(workbench, id, menu.separator(), window, cx);
         Self::split_entries(workbench, Item::Terminal(id), menu.separator(), window, cx)
+    }
+
+    /// The entry of the menu of a terminal tab that splits its current pane.
+    fn split_terminal_entries(
+        workbench: &WeakEntity<Self>,
+        id: Id,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let workbench = workbench.clone();
+        menu.submenu(tr("Split terminal"), window, cx, move |menu, _, _| {
+            [
+                ("Split Pane Right", IconName::Columns2, Direction::Right),
+                ("Split Pane Down", IconName::Rows2, Direction::Down),
+            ]
+            .into_iter()
+            .fold(menu, |menu, (label, icon, direction)| {
+                let workbench = workbench.clone();
+                menu.item(PopupMenuItem::new(tr(label)).icon(icon).on_click(
+                    move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.split_tab(id, direction, window, cx);
+                        });
+                    },
+                ))
+            })
+        })
+    }
+
+    /// Split the current pane of the tab `id`, which is brought to the front for that.
+    fn split_tab(
+        &mut self,
+        id: Id,
+        direction: Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let tabs = &self.workspace().tabs;
+        if let Some(index) = tabs.iter().position(|tab| tab.id == id) {
+            self.show_tab(index, window, cx);
+            self.split(direction, window, cx);
+        }
+    }
+
+    /// Put what names the tab on the clipboard, in Orca's form.
+    fn copy_tab_id(&mut self, id: Id, _: &mut Window, cx: &mut Context<Self>) {
+        self.copy_tab_reference(format!("orcxideTabId: {id}\ntabKind: terminal"), cx);
+    }
+
+    pub(super) fn copy_tab_reference(&mut self, reference: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(reference));
+        self.sidebar.report(tr("Tab ID copied").to_owned());
+        cx.notify();
     }
 
     /// Show the agent of the tab `id` as a chat, or as its terminal again.

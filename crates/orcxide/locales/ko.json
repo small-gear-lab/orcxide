@@ -3348,5 +3348,9 @@
   "In {} hours": "{}시간 후",
   "Tomorrow": "내일",
   "Monday": "월요일",
-  "In a week": "일주일 후"
+  "In a week": "일주일 후",
+  "Split Pane Right": "터미널을 오른쪽으로 분할",
+  "Split Pane Down": "터미널을 아래로 분할",
+  "Copy Tab ID": "탭 ID 복사",
+  "Tab ID copied": "탭 ID 복사됨"
 }

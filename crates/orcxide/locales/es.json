@@ -3348,5 +3348,9 @@
   "In {} hours": "En {} hora",
   "Tomorrow": "Mañana",
   "Monday": "Lunes",
-  "In a week": "En una semana"
+  "In a week": "En una semana",
+  "Split Pane Right": "Dividir terminal a la derecha",
+  "Split Pane Down": "Dividir terminal hacia abajo",
+  "Copy Tab ID": "Copiar ID de pestaña",
+  "Tab ID copied": "ID de pestaña copiado"
 }
