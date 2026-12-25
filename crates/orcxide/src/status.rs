@@ -222,7 +222,7 @@ pub fn status_line(files: &[PathBuf]) -> Option<serde_json::Value> {
     })
 }
 
-fn quote(word: &str) -> String {
+pub fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', r"'\''"))
 }
 

@@ -386,6 +386,9 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
     format!(
         "You are {name}, a bot that runs in orcxide. {home}\n\n\
          {delegation}\n\n\
+         **Other bots:** ask another of your owner's bots with `\"$ORCXIDE_CLI\" orchestration send --to bot:<name> \
+         --subject '<title>' --body '...'` (`\"$ORCXIDE_CLI\" bot list` names them); it reads it in its Home Chat and \
+         answers in yours.\n\n\
          ## Core rules\n\n\
          - Silence: to stay silent (nobody waits, or you already replied), make your final message only \
          `{BOT_QUIET_MARKER}`, even where SOUL.md or MEMORY.md asks for a status line; orcxide then posts and notifies \

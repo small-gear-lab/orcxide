@@ -606,3 +606,33 @@ fn a_rewind_asks_first_and_leaves_the_conversation_as_it_was(cx: &mut TestAppCon
     assert!(made.contains("first") && !made.contains("two"), "{made}");
     assert_eq!(std::fs::read_to_string(&before[0]).expect("kept"), said);
 }
+
+#[gpui_kit::test]
+fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-bot-mention", TOOLS, "exec cat", cx);
+    let bots = orcxide_core::Bots::new(place.root.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+    };
+    bots.create("Scout Two", settings).expect("made");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.bots.store = Some(bots.clone());
+            workbench.read_bots();
+            cx.notify();
+        });
+    });
+    cx.simulate_input("ask @Sco");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    // The name as it is, without quotes: the whole of it is looked for after the `@`.
+    assert_eq!(super::chat_typed(&view, cx), "ask @Scout Two ");
+}

@@ -166,10 +166,14 @@ impl Workbench {
         };
         let (sigil, start, query) = (typed.sigil, typed.start, typed.query.to_owned());
         let mut names: Vec<(String, SharedString)> = Vec::new();
+        // The first of the names are bots.
+        let mut bots = 0;
         if sigil == '@' {
             if !chat.composer.listing {
                 self.list_files(window, cx);
             }
+            names.extend(self.bot_names(&agent));
+            bots = names.len();
             if let Some(chat) = &self.chat {
                 names.extend(
                     chat.composer
@@ -197,6 +201,8 @@ impl Workbench {
                 let (name, about) = names[at].clone();
                 let command = slash_commands(&agent).iter().any(|c| c.name == name);
                 let insert = match sigil {
+                    // A bot is named as it is called: the whole name is looked for after the `@`.
+                    '@' if at < bots => format!("@{name}"),
                     '@' if name.contains(' ') => format!("@\"{name}\""),
                     '@' => format!("@{name}"),
                     // Codex calls its skills with `$`.
@@ -215,6 +221,29 @@ impl Workbench {
             composer.selected = 0;
         }
         cx.notify();
+    }
+
+    /// The bots that a message can name, with what each is for. Only the agents whose hooks read what orcxide adds
+    /// can be told how to ask one, and a bot of this computer cannot be asked from a host.
+    fn bot_names(&self, agent: &str) -> Vec<(String, SharedString)> {
+        let Some(chat) = self.chat.as_ref().filter(|chat| chat.host.is_none()) else {
+            return Vec::new();
+        };
+        if !matches!(agent, "claude" | "codex") {
+            return Vec::new();
+        }
+        let here = chat.composer.directory.as_deref();
+        let others = self.bots.list.iter().filter(|bot| here != Some(&bot.home));
+        others
+            .map(|bot| {
+                let about = if bot.settings.paused {
+                    Some(tr("Paused").to_owned())
+                } else {
+                    crate::bot_hook::purpose(bot)
+                };
+                (bot.name.clone(), about.unwrap_or_default().into())
+            })
+            .collect()
     }
 
     /// The skills `agent` reads, with what each is for.

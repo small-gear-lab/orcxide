@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
+use super::bots;
 use super::state::{Dispatch, Message, State};
 use super::world::World;
 use super::{Call, Failure, Reply, text_or_file};
@@ -230,6 +231,21 @@ fn composed(call: &Call, from_handle: &str) -> Result<Message, Failure> {
 }
 
 pub fn send(world: &World, call: &Call) -> Result<Reply, Failure> {
+    if let Some(name) = call
+        .optional("to")
+        .and_then(|to| to.strip_prefix(bots::PREFIX))
+    {
+        let kept = crate::launch::bots_of_user()
+            .ok_or_else(|| Failure::new("not_sent", "There is no directory of bots."))?;
+        let environment = &world.environment;
+        return bots::send(
+            &kept,
+            environment.bot.as_deref(),
+            environment.handle.as_deref(),
+            name,
+            call,
+        );
+    }
     let sender = world.caller(call, "from")?;
     let daemon = world.terminals.daemon();
     let mut message = composed(call, &sender)?;

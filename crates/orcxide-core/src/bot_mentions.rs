@@ -1,5 +1,7 @@
 // Who a post of a group chat addresses follows Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/shared/bots/bot-group-mentions.ts
+// and what an agent is told of a named bot, at commit 1809e79ac12c:
+//   src/shared/bots/turns/bot-mention-context.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The `@Name` of a post: the longest name of a member that it spells, or `@everyone`. Code and quoted prose is
@@ -148,6 +150,28 @@ pub fn mentions(text: &str, members: &[(&str, &str)]) -> Vec<Mention> {
         found.push(Mention { leading, to });
     }
     found
+}
+
+/// What an agent reads of the bots that a message names, each with what it is for and its address as one word of a
+/// shell; nothing for none.
+#[must_use]
+pub fn mention_context(bots: &[(&str, Option<String>, String)]) -> Option<String> {
+    // Nothing a bot is called or is for can close the block.
+    let inert = |text: &str| text.replace('<', "&lt;").replace('>', "&gt;");
+    let lines: Vec<String> = bots
+        .iter()
+        .map(|(name, purpose, address)| {
+            let about = purpose.as_deref().map_or_default(|about| {
+                format!(" ({})", serde_json::Value::from(inert(about)))
+            });
+            format!(
+                "{} is the user's orcxide bot{about}. To ask it, run `\"$ORCXIDE_CLI\" orchestration send --to \
+                 {address} --subject <text> --body <text>`; don't message it unless asked.",
+                inert(name)
+            )
+        })
+        .collect();
+    (!lines.is_empty()).then(|| format!("<orcxide_context>{}</orcxide_context>", lines.join("\n")))
 }
 
 #[cfg(test)]

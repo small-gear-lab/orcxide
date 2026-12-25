@@ -2952,6 +2952,23 @@ conversation, and its last message waits in the Home Chat as a note.
 - **Not as Orca:** results go to no chat service (Slack, Linear, a thread), and a run cannot continue another chat of
   the bot than the Home Chat.
 
+## Bots: naming a bot in a message, and messages between bots (#654)
+
+After Orca, `@` in the field of a chat offers the bots of this computer besides files, and `orcxide orchestration
+send --to bot:<name>` writes to a bot.
+
+- A message names a bot as a post of a group does, with `@Name`; code and quotes name no one. The hook for
+  `UserPromptSubmit` of Claude Code and Codex then prints what the bot is for and how to ask it, which the model
+  reads with the message. **Not as Orca:** no link with the bot's id is put into the message, so a bot that is
+  renamed is no longer meant, and the block is not part of what is sent. It also works for what is typed into the
+  terminal.
+- Other agents are not told, so `@` offers them no bots. Chats on a host offer none either.
+- A message to a bot waits with what else is owed to its Home Chat and is typed there by the window, which starts
+  or continues the chat. It says who sent it, quotes what was written, and how to answer. A paused bot takes none.
+- **Not as Orca:** a message cannot address one chat of a bot or ask for a new one, carries no record of whom the
+  sending turn is for, and is not mailed to a bot on another computer. Nothing limits bots that answer each other
+  without end but what their preamble says.
+
 ## Bots: the chats and workers under a bot (#651, #653)
 
 Under each bot are its Home Chat, its other open chats and, under the chat that started them, the workspaces of its

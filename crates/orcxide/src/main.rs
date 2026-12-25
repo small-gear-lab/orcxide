@@ -282,6 +282,11 @@ fn approval() -> ExitCode {
 }
 
 /// What the agent of a bot's Home Chat is to read with this hook.
+fn mention_context(input: &str) -> Option<String> {
+    let own = std::env::var(launch::BOT_VARIABLE).ok();
+    bot_hook::mentioned(&launch::bots_of_user()?, own.as_deref(), input)
+}
+
 fn bot_context(file: &Path, input: &str) -> Option<String> {
     let folder = std::env::var(launch::BOT_VARIABLE).ok()?;
     bot_hook::context(&launch::bots_of_user()?, &folder, file, input)
@@ -316,6 +321,9 @@ fn hook(words: Vec<String>) -> ExitCode {
                 let agent = std::env::var(status::AGENT_VARIABLE).unwrap_or_default();
                 status::report_session(file.as_ref(), &agent, &input)?;
                 if let Some(read) = bot_context(file.as_ref(), &input) {
+                    println!("{read}");
+                }
+                if let Some(read) = mention_context(&input) {
                     println!("{read}");
                 }
                 // A cleared conversation says nothing of the status.

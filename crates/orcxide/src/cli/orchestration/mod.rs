@@ -15,6 +15,7 @@ use crate::cleanup_rules::Made;
 use world::World;
 
 mod approvals;
+mod bots;
 mod dispatch;
 mod mail;
 mod preamble;
@@ -283,10 +284,11 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration send",
         summary: "Send an inter-agent message",
-        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|@group>] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
+        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|bot:name|@group>] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
         flags: "to subject run from body body-file type priority thread-id payload task-id dispatch-id outcome files-modified report-path phase retry-request",
         notes: &[
             "From a worker, an omitted recipient defaults to its coordinator.",
+            "--to bot:<name> writes to a bot: it arrives in the bot's Home Chat, typed by the window of orcxide. Only --subject and --body apply.",
             "worker_done requires --outcome succeeded or --outcome failed, and completes or fails the task of the Dispatch. failed means only that the worker could not finish.",
             "Group addresses (@all, @idle, @codex, @worktree:<path>) reach the live Dispatches of your own Run.",
         ],

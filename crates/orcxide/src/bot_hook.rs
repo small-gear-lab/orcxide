@@ -1,13 +1,21 @@
-//! What the hook of the agent of a bot's Home Chat gives it to read: the notes of the automation results that arrived,
-//! once, with what it is told next. Claude Code and Codex add what their `UserPromptSubmit` hook prints to what the
-//! model reads.
+//! What the hooks of agents give them to read: a bot's Home Chat the notes of the automation results that arrived,
+//! once, and any chat what it needs to know of the bots that a message names. Claude Code and Codex add what their
+//! `UserPromptSubmit` hook prints to what the model reads.
 
 use std::path::Path;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bots, ChatResults, HomeChat, result_preamble};
+use orcxide_core::{
+    Addressed, Bot, Bots, ChatResults, HomeChat, mention_context, mentions, result_preamble,
+    soul_description,
+};
 use serde_json::Value;
+
+use crate::status::quote;
+
+/// How much of what a bot is for is said.
+const PURPOSE: usize = 120;
 
 /// What to print for the hook with `input`, of the agent of the bot in `folder` that reports in `status`.
 pub fn context(bots: &Bots, folder: &str, status: &Path, input: &str) -> Option<String> {
@@ -34,6 +42,54 @@ pub fn context(bots: &Bots, folder: &str, status: &Path, input: &str) -> Option<
     }
     let notes = results.read_now().map_err(told).ok()?;
     (!notes.is_empty()).then(|| result_preamble(&notes, when))
+}
+
+/// What a bot is for, as the list under `@` and the agent that is told of it read it: the start of its `SOUL.md`.
+pub fn purpose(bot: &Bot) -> Option<String> {
+    let soul = std::fs::read_to_string(bot.home.join("SOUL.md")).ok()?;
+    let text = soul_description(&soul)?;
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= PURPOSE {
+        return Some(line);
+    }
+    let kept: String = line.chars().take(PURPOSE - 1).collect();
+    Some(format!("{}…", kept.trim_end()))
+}
+
+/// What to print for the hook with `input` when what the agent is told names bots with `@`: what each is for and how
+/// to ask it. `own` is the folder of the bot the agent is, when it is one.
+pub fn mentioned(bots: &Bots, own: Option<&str>, input: &str) -> Option<String> {
+    let payload: Value = serde_json::from_str(input).ok()?;
+    let field = |name| payload.get(name).and_then(Value::as_str);
+    if field("hook_event_name")? != "UserPromptSubmit" {
+        return None;
+    }
+    let prompt = field("prompt").filter(|prompt| prompt.contains('@'))?;
+    let all = bots.list();
+    let members: Vec<(&str, &str)> = all
+        .iter()
+        .map(|bot| (bot.folder.as_str(), bot.name.as_str()))
+        .collect();
+    let mut named: Vec<&Bot> = Vec::new();
+    for mention in mentions(prompt, &members) {
+        let Addressed::Member(folder) = mention.to else {
+            continue;
+        };
+        let bot = all.iter().find(|bot| bot.folder == folder);
+        if let Some(bot) = bot.filter(|bot| !bot.settings.paused && own != Some(&bot.folder))
+            && !named.iter().any(|one| one.folder == bot.folder)
+        {
+            named.push(bot);
+        }
+    }
+    let told: Vec<(&str, Option<String>, String)> = named
+        .iter()
+        .map(|bot| {
+            let address = quote(&format!("bot:{}", bot.name));
+            (bot.name.as_str(), purpose(bot), address)
+        })
+        .collect();
+    mention_context(&told)
 }
 
 /// When a note arrived, as the agent reads it.
@@ -102,6 +158,47 @@ mod tests {
         assert_eq!(say(&status, &clear), None);
         assert_eq!(say(&status, &prompt), None);
         assert_eq!(results.notes()[1].seen, orcxide_core::NoteSeen::Cleared);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_message_that_names_a_bot_tells_how_to_ask_it() {
+        let root = std::env::temp_dir().join(format!("orcxide-mention-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bots = Bots::new(root.join("bots"));
+        let settings = || orcxide_core::BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: BotNotifications::default(),
+        };
+        let scout = bots.create("Scout", settings()).expect("made");
+        bots.create("Scout Two", settings()).expect("made");
+        std::fs::write(scout.home.join("SOUL.md"), "Watches <the> repository.\n").expect("soul");
+        let told = |own, prompt: &str| {
+            let input =
+                serde_json::json!({"hook_event_name": "UserPromptSubmit", "prompt": prompt});
+            mentioned(&bots, own, &input.to_string())
+        };
+        assert_eq!(
+            told(None, "Ask @scout, please").expect("told"),
+            "<orcxide_context>Scout is the user's orcxide bot (\"Watches &lt;the&gt; repository.\"). To ask it, run \
+             `\"$ORCXIDE_CLI\" orchestration send --to 'bot:Scout' --subject <text> --body <text>`; don't message it \
+             unless asked.</orcxide_context>"
+        );
+        // The longest name is meant, code names no one, and a bot is not told of itself.
+        assert!(
+            told(None, "@Scout Two go")
+                .expect("told")
+                .contains("'bot:Scout Two'")
+        );
+        assert_eq!(told(None, "run `@Scout`"), None);
+        assert_eq!(told(Some(&scout.folder), "@Scout"), None);
+        assert_eq!(told(None, "no one"), None);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
