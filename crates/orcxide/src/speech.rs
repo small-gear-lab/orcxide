@@ -329,9 +329,10 @@ pub mod tests {
     fn what_the_recorder_writes_is_heard() {
         let recorder = ["printf", "\\000\\100\\000\\300"].map(str::to_owned);
         let missing = vec!["/nonexistent/recorder".to_owned()];
-        let recording = Recording::start(&[missing, recorder.to_vec()]).expect("started");
-        // The stand-in ends by itself; a microphone goes on until it is stopped.
-        thread::sleep(std::time::Duration::from_millis(200));
+        let mut recording = Recording::start(&[missing, recorder.to_vec()]).expect("started");
+        // The stand-in ends by itself; a microphone goes on until it is stopped. Its end is
+        // waited for, however long a busy machine takes to run it.
+        recording.program.wait().expect("ended");
         assert_eq!(recording.stop(), [0.5, -0.5]);
         Recording::start(&[])
             .map(drop)
