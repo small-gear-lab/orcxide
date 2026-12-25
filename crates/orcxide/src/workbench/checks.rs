@@ -20,6 +20,7 @@ use super::Workbench;
 use super::side::Side;
 use super::write::{Field, Form};
 use crate::github::branch::{self, Details, Pull, State};
+use crate::github::hosted::{self, Provider};
 use crate::github::item::clean;
 use crate::github::write::Write;
 use crate::i18n::tr;
@@ -37,6 +38,8 @@ pub(super) struct Opened {
 #[derive(Default)]
 pub(super) struct Checks {
     directory: PathBuf,
+    /// The forge of the repository, as it was found when the panel was last read.
+    provider: Provider,
     /// Nothing until it was first read; no pull request when the branch has none.
     pull: Option<Result<Option<Pull>, SharedString>>,
     /// The checks that are opened, by their jobs.
@@ -98,13 +101,21 @@ impl Workbench {
         self.checks.asked = self.next_id();
         let asked = self.checks.asked;
         let gh = self.gh_at(self.checks.directory.clone());
-        let reading = cx.background_spawn(async move { branch::read(&gh) });
+        let glab = self.glab_at(self.checks.directory.clone());
+        let vars = self.forge_vars.clone();
+        let reading = cx.background_spawn(async move {
+            match hosted::place(&glab, &vars) {
+                Some(place) => (place.provider, hosted::read(&place)),
+                None => (Provider::GitHub, branch::read(&gh)),
+            }
+        });
         cx.spawn_in(window, async move |this, cx| {
-            let read = reading.await;
+            let (provider, read) = reading.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 if this.checks.asked != asked {
                     return;
                 }
+                this.checks.provider = provider;
                 this.show_pull(read.map_err(SharedString::from), window, cx);
             });
         })
@@ -166,7 +177,14 @@ impl Workbench {
         self.checks.opened.insert(job, opened);
         let directory = self.checks.directory.clone();
         let gh = self.gh_at(directory.clone());
-        let reading = cx.background_spawn(async move { branch::details(&gh, &target, job) });
+        let glab = self.glab_at(directory.clone());
+        let vars = self.forge_vars.clone();
+        let reading = cx.background_spawn(async move {
+            hosted::place(&glab, &vars).map_or_else(
+                || branch::details(&gh, &target, job),
+                |place| hosted::details(&place, job),
+            )
+        });
         cx.spawn_in(window, async move |this, cx| {
             let read = reading.await;
             let _ = this.update_in(cx, |this, _, cx| {
@@ -273,7 +291,14 @@ impl Workbench {
         let directory = self.checks.directory.clone();
         self.tell(tr("Asking…"), cx);
         let gh = self.gh_at(directory.clone());
-        let asking = cx.background_spawn(async move { super::write::prepare(&gh, true) });
+        let glab = self.glab_at(directory.clone());
+        let vars = self.forge_vars.clone();
+        let asking = cx.background_spawn(async move {
+            hosted::place(&glab, &vars).map_or_else(
+                || super::write::prepare(&gh, true),
+                |place| super::write::prepare_at(&place),
+            )
+        });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
             let _ = this.update_in(cx, |this, window, cx| {

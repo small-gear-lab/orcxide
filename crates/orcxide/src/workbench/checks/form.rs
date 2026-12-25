@@ -4,6 +4,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 
+use crate::github::hosted::Provider;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
@@ -33,6 +34,13 @@ impl Workbench {
                     cx.notify();
                 }
             }));
+        // Orca asks Bitbucket for no drafts.
+        let toggle = (pull.provider != Provider::Bitbucket).then_some(toggle);
+        let heading = if pull.provider == Provider::GitLab {
+            tr("New merge request")
+        } else {
+            tr("New pull request")
+        };
         let cancel = button("checks-cancel", tr("Cancel"), false, cx).on_click(cx.listener(
             |this, _, _, cx| {
                 this.checks.form = None;
@@ -51,11 +59,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_2()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(tr("New pull request")),
-            )
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(heading))
             .child(trf("From {} into:", &[&pull.head]))
             .children(self.review.lines.get(&form.base_field()).map(Input::new))
             .children(unpushed.map(|said| div().text_color(cx.theme().danger).child(said)))
@@ -69,7 +73,7 @@ impl Workbench {
                     .flex_wrap()
                     .justify_end()
                     .gap_2()
-                    .child(toggle)
+                    .children(toggle)
                     .child(cancel)
                     .child(create),
             )

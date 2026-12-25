@@ -1,0 +1,204 @@
+//! GitLab, asked with `glab`.
+
+use serde_json::Value;
+
+use super::{Found, NewReview, Place, line, web};
+use crate::github::branch::{Check, Details, State};
+use crate::github::check_log;
+use crate::github::forges::Failure;
+use crate::github::item::clean;
+
+/// `group/name` as the API of GitLab takes it in a path.
+pub(super) fn encoded(text: &str) -> String {
+    use std::fmt::Write as _;
+    let mut said = String::new();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.".contains(&byte) {
+            said.push(char::from(byte));
+        } else {
+            let _ = write!(said, "%{byte:02X}");
+        }
+    }
+    said
+}
+
+/// What `glab` answers to `rest` under the project, as it says it.
+pub fn raw(place: &Place, rest: &str) -> Result<Vec<u8>, String> {
+    let path = format!("projects/{}{rest}", encoded(&place.path));
+    place
+        .glab
+        .run(&["api", "--hostname", &place.host, &path], None)
+}
+
+pub fn get(place: &Place, rest: &str) -> Result<Value, String> {
+    serde_json::from_slice(&raw(place, rest)?).map_err(|error| error.to_string())
+}
+
+fn found(value: &Value) -> Option<Found> {
+    let state = match value["state"].as_str()? {
+        "merged" => "MERGED",
+        "closed" => "CLOSED",
+        _ => "OPEN",
+    };
+    let source = &value["source_project_id"];
+    Some(Found {
+        number: value["iid"].as_u64()?,
+        title: line(&value["title"]),
+        url: web(value["web_url"].as_str()?),
+        state,
+        draft: value["draft"] == true || value["work_in_progress"] == true,
+        branch: value["source_branch"].as_str()?.to_owned(),
+        fork: !source.is_null() && *source != value["target_project_id"],
+        head: line(&value["sha"]),
+    })
+}
+
+pub(super) fn reviews(place: &Place, branch: Option<&str>) -> Result<Vec<Found>, String> {
+    let of = branch.map_or_else(String::new, |branch| {
+        format!("source_branch={}&", encoded(branch))
+    });
+    let asked = format!("/merge_requests?{of}state=all&order_by=updated_at&sort=desc&per_page=100");
+    let list = get(place, &asked)?;
+    Ok(list
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(found)
+        .collect())
+}
+
+/// How a job or a pipeline with this status is.
+pub fn state_of(status: &str) -> State {
+    match status {
+        "success" => State::Passed,
+        "failed" => State::Failed,
+        "canceled" | "canceling" => State::Cancelled,
+        "created"
+        | "pending"
+        | "running"
+        | "scheduled"
+        | "waiting_for_callback"
+        | "waiting_for_resource"
+        | "preparing" => State::Running,
+        // Skipped, and jobs that wait for a person.
+        _ => State::Neutral,
+    }
+}
+
+/// The pipeline and then its jobs.
+pub(super) fn checks(place: &Place, number: u64) -> Result<Vec<Check>, String> {
+    let merge = get(place, &format!("/merge_requests/{number}"))?;
+    let pipeline = if merge["head_pipeline"].is_object() {
+        &merge["head_pipeline"]
+    } else {
+        &merge["pipeline"]
+    };
+    let Some(id) = pipeline["id"].as_u64() else {
+        return Ok(Vec::new());
+    };
+    let jobs = get(place, &format!("/pipelines/{id}/jobs?per_page=100"))?;
+    let status = pipeline["status"].as_str().unwrap_or_default();
+    let mut checks = vec![Check {
+        name: format!("Pipeline #{id}"),
+        state: state_of(status),
+        url: web(&line(&pipeline["web_url"])),
+        job: None,
+    }];
+    checks.extend(jobs.as_array().into_iter().flatten().map(|job| {
+        let (stage, name) = (line(&job["stage"]), line(&job["name"]));
+        let status = job["status"].as_str().unwrap_or_default();
+        // A job that may fail does not fail the whole.
+        let allowed = status == "failed" && job["allow_failure"] == true;
+        Check {
+            name: if stage.is_empty() {
+                name
+            } else {
+                format!("{stage}: {name}")
+            },
+            state: if allowed {
+                State::Neutral
+            } else {
+                state_of(status)
+            },
+            url: web(&line(&job["web_url"])),
+            job: job["id"].as_u64(),
+        }
+    }));
+    Ok(checks)
+}
+
+/// The end of the log of the job `job`.
+pub fn job_log(place: &Place, job: u64) -> Result<String, String> {
+    let log = raw(place, &format!("/jobs/{job}/trace"))?;
+    Ok(check_log::tail(&String::from_utf8_lossy(&log)))
+}
+
+pub(super) fn details(place: &Place, job: u64) -> Result<Details, String> {
+    let said = get(place, &format!("/jobs/{job}"))?;
+    let status = line(&said["status"]);
+    let log = job_log(place, job).ok().filter(|log| !log.is_empty());
+    Ok(Details {
+        title: line(&said["failure_reason"]),
+        summary: String::new(),
+        annotations: Vec::new(),
+        failed_steps: Vec::new(),
+        log,
+        status,
+    })
+}
+
+pub(super) fn default_branch(place: &Place) -> Result<String, String> {
+    Ok(line(&get(place, "")?["default_branch"]))
+}
+
+/// The address of the repository as `--repo` of `glab` takes it.
+pub fn repository(place: &Place) -> String {
+    format!("https://{}/{}", place.host, place.path)
+}
+
+/// The words that make a merge request. Each text is joined to its option, so that none is taken for one.
+pub fn creation(repository: &str, new: NewReview) -> Vec<String> {
+    let mut words: Vec<String> = [
+        "mr".to_owned(),
+        "create".to_owned(),
+        format!("--repo={repository}"),
+        format!("--target-branch={}", new.base),
+        format!("--source-branch={}", new.head),
+        format!("--title={}", new.title),
+        format!("--description={}", new.body),
+        "--yes".to_owned(),
+    ]
+    .into();
+    if new.draft {
+        words.push("--draft".to_owned());
+    }
+    words
+}
+
+/// The address of a merge request or issue in what was answered.
+pub fn address_in(said: &str) -> Option<String> {
+    let mut words = said.split_whitespace();
+    words
+        .find(|word| {
+            word.starts_with("http")
+                && (word.contains("/merge_requests/") || word.contains("/issues/"))
+        })
+        .map(clean)
+}
+
+pub(super) fn create(place: &Place, new: NewReview) -> Result<String, Failure> {
+    let words = creation(&repository(place), new);
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let answer = place.glab.run(&words, None)?;
+    if let Some(url) = address_in(&String::from_utf8_lossy(&answer)) {
+        return Ok(url);
+    }
+    // It did not say where: look for it.
+    let found = reviews(place, Some(new.head))?;
+    let found = found.into_iter().find(|one| one.state == "OPEN");
+    found.map(|one| one.url).ok_or_else(|| Failure {
+        status: None,
+        unconfirmed: true,
+        message: String::new(),
+    })
+}

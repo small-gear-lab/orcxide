@@ -2190,3 +2190,18 @@ terminals.
 - `file open-changed` opens the files only (`--mode edit`, which is the default here). Orca opens diffs by default.
 - Not built: `mcp connect` and `mcp exec`, which Orca writes into the configurations of agents; orcxide hands an agent
   its servers when it starts it.
+
+## Reviews on GitLab, Bitbucket, Gitea and Azure DevOps (#551)
+
+- The Checks panel and the cards ask the forge that `origin` is on: GitLab (a host with `gitlab` in its name) with
+  `glab`, the other three over HTTP with the tokens they are already listed with. GitHub is asked as before.
+- Checks are the jobs of the pipeline of a merge request (with the pipeline itself), the build statuses of Bitbucket
+  and Gitea, and the statuses of an Azure DevOps pull request, or else of its commit. The log of a GitLab job is read
+  in the panel; a check of the others opens its own page.
+- A card shows the review of its branch and, when the review is open, the mark of the worst of its checks. Cards of
+  GitHub show no checks, as before.
+- Creating asks first, showing the repository, title, branches and description. No draft is offered for Bitbucket, as
+  Orca asks none of it. Gitea marks a draft with `WIP:` before the title.
+- The review of a branch is looked for in the repository of `origin` only; one from a fork is not taken for it.
+- Not taken from Orca: conversations of these reviews in the panel, a second branch name (the one followed) for the
+  lookup, linking a review by hand, and hiding a merged review by the commits it holds.

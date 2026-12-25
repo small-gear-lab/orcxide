@@ -25,6 +25,8 @@ use super::Workbench;
 use super::details::name_of;
 use super::listing::{Entry, GroupBy, Head, PrGroup};
 use super::sidebar::small;
+use crate::github::branch::State as Checked;
+use crate::github::hosted::{self, Provider};
 use crate::i18n::{tr, trf};
 
 /// How long the pull requests of a repository are taken to be as they were.
@@ -134,6 +136,10 @@ pub(super) struct Pull {
     group: PrGroup,
     /// What it is, when it is not simply open.
     state: Option<&'static str>,
+    /// Of GitLab, where it is a merge request.
+    merge_request: bool,
+    /// What the worst of its checks came to; asked of the other forges than GitHub only.
+    checks: Option<Checked>,
 }
 
 /// The pull request of each branch in the answer of `gh pr list`, the newest first there. An open one counts before
@@ -164,6 +170,8 @@ fn pulls(answer: &Value) -> HashMap<String, Pull> {
             url: url.to_owned(),
             group,
             state,
+            merge_request: false,
+            checks: None,
         };
         if found
             .get(branch)
@@ -175,7 +183,49 @@ fn pulls(answer: &Value) -> HashMap<String, Pull> {
     found
 }
 
-/// What GitHub said of the repositories.
+/// The same of another forge, with the checks of the open ones of the branches in `shown`.
+fn hosted_pulls(place: &hosted::Place, shown: &[String]) -> Result<HashMap<String, Pull>, String> {
+    let merge_request = place.provider == Provider::GitLab;
+    let found = hosted::by_branch(place.reviews(None)?);
+    Ok(found
+        .into_iter()
+        .map(|(branch, found)| {
+            let (group, state) = match found.state {
+                "MERGED" => (PrGroup::Done, Some("Merged")),
+                "CLOSED" => (PrGroup::Closed, Some("Closed")),
+                _ if found.draft => (PrGroup::InProgress, Some("Draft")),
+                _ => (PrGroup::InReview, None),
+            };
+            let asked = found.state == "OPEN" && shown.contains(&branch);
+            let checks = asked
+                .then(|| place.checks(&found).ok())
+                .flatten()
+                .and_then(|checks| hosted::worst(&checks));
+            let pull = Pull {
+                number: found.number,
+                title: found.title,
+                url: found.url,
+                group,
+                state,
+                merge_request,
+                checks,
+            };
+            (branch, pull)
+        })
+        .collect())
+}
+
+/// The mark of what checks came to.
+const fn mark(checks: Checked) -> &'static str {
+    match checks {
+        Checked::Failed => "✗",
+        Checked::Running => "●",
+        Checked::Cancelled | Checked::Neutral => "○",
+        Checked::Passed => "✓",
+    }
+}
+
+/// What the forges said of the repositories.
 #[derive(Default)]
 pub(super) struct Pulls {
     of: HashMap<PathBuf, HashMap<String, Pull>>,
@@ -227,32 +277,57 @@ impl Workbench {
             })
             .collect();
         for repository in due {
-            self.pulls.asked.insert(repository.clone(), Instant::now());
-            let gh = self.gh_at(repository.clone());
-            let answer = cx.background_spawn(async move {
-                gh.json(&[
-                    "pr",
-                    "list",
-                    "--state",
-                    "all",
-                    "--limit",
-                    "100",
-                    "--json",
-                    "number,title,state,isDraft,headRefName,url,isCrossRepository",
-                ])
-            });
-            cx.spawn(async move |this, cx| {
-                // Without `gh`, or a repository that is not at GitHub, the cards say nothing of it.
-                let Ok(answer) = answer.await else {
-                    return;
-                };
-                let _ = this.update(cx, |this, cx| {
-                    this.pulls.of.insert(repository, pulls(&answer));
-                    cx.notify();
-                });
-            })
-            .detach();
+            self.ask_pulls(repository, cx);
         }
+    }
+
+    fn ask_pulls(&mut self, repository: PathBuf, cx: &Context<Self>) {
+        self.pulls.asked.insert(repository.clone(), Instant::now());
+        let gh = self.gh_at(repository.clone());
+        let glab = self.glab_at(repository.clone());
+        let vars = self.forge_vars.clone();
+        // The branches that have a card.
+        let shown: Vec<String> = self
+            .sidebar
+            .projects
+            .iter()
+            .filter(|project| project.repository.path == repository)
+            .flat_map(|project| project.worktrees.iter().skip(1))
+            .filter_map(|worktree| worktree.branch.clone())
+            .collect();
+        let answer = cx.background_spawn(async move {
+            if let Some(place) = hosted::place(&glab, &vars) {
+                return hosted_pulls(&place, &shown);
+            }
+            let answer = gh.json(&[
+                "pr",
+                "list",
+                "--state",
+                "all",
+                "--limit",
+                "100",
+                "--json",
+                "number,title,state,isDraft,headRefName,url,isCrossRepository",
+            ])?;
+            Ok(pulls(&answer))
+        });
+        cx.spawn(async move |this, cx| {
+            // Without a way to ask, the cards say nothing of it.
+            let Ok(found) = answer.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.pulls.of.insert(repository, found);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Ask anew, as one was just made.
+    pub(super) fn pulls_changed(&mut self, cx: &Context<Self>) {
+        self.pulls.asked.clear();
+        self.look_up_pulls(cx);
     }
 
     /// The row of a workspace under `head`.
@@ -419,9 +494,17 @@ impl Workbench {
         };
         let mut badges = Vec::new();
         if let Some(pull) = pull {
-            let mut text = trf("PR #{}", &[&pull.number.to_string()]);
+            let words = if pull.merge_request {
+                "MR !{}"
+            } else {
+                "PR #{}"
+            };
+            let mut text = trf(words, &[&pull.number.to_string()]);
             if let Some(state) = pull.state {
                 text = format!("{text} · {}", tr(state));
+            }
+            if let Some(checks) = pull.checks {
+                text = format!("{text} {}", mark(checks));
             }
             badges.push(badge(format!("pull-{id}"), text, pull.url.clone()).into_any_element());
         }
@@ -503,7 +586,8 @@ impl Workbench {
 mod tests {
     use serde_json::json;
 
-    use super::{Cards, Layout, PrGroup, Property, pulls};
+    use super::{Cards, Checked, Layout, PrGroup, Property, hosted, hosted_pulls, pulls};
+    use crate::github::Gh;
 
     #[test]
     fn a_branch_has_its_open_pull_request_or_else_the_newest() {
@@ -534,5 +618,41 @@ mod tests {
         assert!(cards.shows(Property::Ports));
         cards.set_layout(Layout::Detailed);
         assert_eq!(cards, Cards::default());
+    }
+
+    #[test]
+    fn the_cards_of_a_gitlab_say_the_merge_request_and_how_its_pipeline_went() {
+        let root = std::env::temp_dir().join(format!("orcxide-card-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        for arguments in [
+            &["init", "-q"][..],
+            &["remote", "add", "origin", "git@gitlab.test:g/n.git"],
+        ] {
+            let git = std::process::Command::new("git")
+                .args(arguments)
+                .current_dir(&root)
+                .status();
+            assert!(git.expect("git").success());
+        }
+        std::fs::write(
+            root.join("glab"),
+            r#"case "$*" in
+  *"merge_requests?state=all"*) echo '[{"iid":5,"title":"Ours","state":"opened","source_branch":"topic",
+    "web_url":"https://gitlab.test/g/n/-/merge_requests/5"}]' ;;
+  *merge_requests/5) echo '{"head_pipeline":{"id":1,"status":"failed"}}' ;;
+  *) echo '[]' ;;
+esac"#,
+        )
+        .expect("script");
+        let glab = Gh::new(
+            &["sh".to_owned(), root.join("glab").display().to_string()],
+            root.clone(),
+        );
+        let place = hosted::place(&glab, &hosted::Vars::only([])).expect("GitLab");
+        let found = hosted_pulls(&place, &["topic".to_owned()]).expect("listed");
+        let pull = &found["topic"];
+        assert_eq!((pull.number, pull.merge_request), (5, true));
+        assert_eq!(pull.checks, Some(Checked::Failed));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

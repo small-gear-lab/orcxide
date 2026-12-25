@@ -6,6 +6,7 @@
 pub mod branch;
 pub mod check_log;
 pub mod forges;
+pub mod hosted;
 pub mod item;
 pub mod items;
 pub mod new_ticket;
@@ -38,6 +39,16 @@ impl Gh {
         }
     }
 
+    /// The `glab` that is run unless told otherwise. A test never reaches the one of whoever runs it.
+    pub fn glab_program() -> Vec<String> {
+        let name = if cfg!(test) {
+            "/nonexistent/glab"
+        } else {
+            "glab"
+        };
+        vec![name.to_owned()]
+    }
+
     /// The `gh` that is run unless told otherwise. A test never reaches the one of whoever runs it.
     pub fn program() -> Vec<String> {
         let name = if cfg!(test) { "/nonexistent/gh" } else { "gh" };
@@ -46,8 +57,8 @@ impl Gh {
 
     /// What it answered. `input` is given on its standard input, for texts that are not to be taken for options.
     pub fn run(&self, arguments: &[&str], input: Option<&str>) -> Result<Vec<u8>, String> {
-        let failed = |error: std::io::Error| format!("gh: {error}");
         let (program, before) = self.program.split_first().ok_or("gh")?;
+        let failed = |error: std::io::Error| format!("{program}: {error}");
         let mut child = Command::new(program)
             .args(before)
             .args(arguments)
@@ -76,7 +87,7 @@ impl Gh {
         }
         let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         Err(if said.is_empty() {
-            format!("gh: {}", output.status)
+            format!("{program}: {}", output.status)
         } else {
             said
         })

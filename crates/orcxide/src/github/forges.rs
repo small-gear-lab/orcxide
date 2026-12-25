@@ -8,6 +8,7 @@
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
 use crate::i18n::tr;
+use std::fmt::Write as _;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
@@ -26,14 +27,14 @@ struct Question {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Forge {
+pub(super) enum Forge {
     Bitbucket,
     Gitea,
     Azure,
 }
 
 /// The host of an address of a remote, and the path under it. Both forms of git are read.
-fn parts(address: &str) -> Option<(String, Vec<&str>)> {
+pub(super) fn parts(address: &str) -> Option<(String, Vec<&str>)> {
     let (authority, path) = match address.split_once("://") {
         Some(("http" | "https" | "ssh" | "git+ssh", rest)) => rest.split_once('/')?,
         Some(_) => return None,
@@ -72,7 +73,15 @@ pub(super) fn basic(user: &str, secret: &str) -> String {
     said
 }
 
-fn bitbucket(path: &[&str], env: Env) -> Result<Question, String> {
+/// Where the API of a repository is, and with which `Authorization` it is asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Api {
+    /// The address of the repository in the API, without a slash at its end.
+    pub base: String,
+    pub authorization: String,
+}
+
+fn bitbucket(path: &[&str], env: Env) -> Result<Api, String> {
     let [.., workspace, name] = path else {
         return Err(tr("the address of origin names no repository").to_owned());
     };
@@ -90,13 +99,16 @@ fn bitbucket(path: &[&str], env: Env) -> Result<Question, String> {
     };
     let api = env("ORCXIDE_BITBUCKET_API_URL")
         .unwrap_or_else(|| "https://api.bitbucket.org/2.0".to_owned());
-    Ok(Question {
-        url: format!("{api}/repositories/{workspace}/{name}/pullrequests?state=OPEN&pagelen=50"),
+    Ok(Api {
+        base: format!(
+            "{}/repositories/{workspace}/{name}",
+            api.trim_end_matches('/')
+        ),
         authorization,
     })
 }
 
-fn gitea(path: &[&str], env: Env) -> Result<Question, String> {
+fn gitea(path: &[&str], env: Env) -> Result<Api, String> {
     let [.., owner, name] = path else {
         return Err(tr("the address of origin names no repository").to_owned());
     };
@@ -104,8 +116,8 @@ fn gitea(path: &[&str], env: Env) -> Result<Question, String> {
     let base = base.trim_end_matches('/').trim_end_matches("/api/v1");
     let token =
         env("ORCXIDE_GITEA_TOKEN").ok_or_else(|| "Gitea: set ORCXIDE_GITEA_TOKEN".to_owned())?;
-    Ok(Question {
-        url: format!("{base}/api/v1/repos/{owner}/{name}/pulls?state=open&limit=50"),
+    Ok(Api {
+        base: format!("{base}/api/v1/repos/{owner}/{name}"),
         authorization: format!("token {token}"),
     })
 }
@@ -144,7 +156,7 @@ fn azure_repository(host: &str, path: &[&str], env: Env) -> Option<(String, Stri
     Some((format!("{origin}/{}", before.join("/")), (*name).to_owned()))
 }
 
-fn azure(host: &str, path: &[&str], env: Env) -> Result<Question, String> {
+fn azure(host: &str, path: &[&str], env: Env) -> Result<Api, String> {
     let (base, name) = azure_repository(host, path, env)
         .ok_or_else(|| tr("the address of origin names no repository").to_owned())?;
     let authorization = if let Some(token) = env("ORCXIDE_AZURE_DEVOPS_ACCESS_TOKEN") {
@@ -154,17 +166,15 @@ fn azure(host: &str, path: &[&str], env: Env) -> Result<Question, String> {
             .ok_or_else(|| "Azure DevOps: set ORCXIDE_AZURE_DEVOPS_TOKEN".to_owned())?;
         basic("", &token)
     };
-    Ok(Question {
-        url: format!(
-            "{base}/_apis/git/repositories/{name}/pullRequests?searchCriteria.status=active&$top=50&api-version=7.1"
-        ),
+    Ok(Api {
+        base: format!("{base}/_apis/git/repositories/{name}"),
         authorization,
     })
 }
 
-/// Which forge the `origin` at this address is on, and what to ask it. A token is only given to the host it is of:
+/// Which forge the `origin` at this address is on, and where its API is. A token is only given to the host it is of:
 /// the official one, or the one whose address the environment names.
-fn question(address: &str, env: Env) -> Option<(Forge, Result<Question, String>)> {
+pub(super) fn api_of(address: &str, env: Env) -> Option<(Forge, Result<Api, String>)> {
     let (host, path) = parts(address)?;
     let named = |variable| env(variable).and_then(|url| host_of(&url)) == Some(host.clone());
     if host == "bitbucket.org" || host == "altssh.bitbucket.org" {
@@ -180,6 +190,21 @@ fn question(address: &str, env: Env) -> Option<(Forge, Result<Question, String>)
     named("ORCXIDE_GITEA_URL").then(|| (Forge::Gitea, gitea(&path, env)))
 }
 
+/// What is asked for the open reviews of a repository.
+fn question(address: &str, env: Env) -> Option<(Forge, Result<Question, String>)> {
+    let (forge, api) = api_of(address, env)?;
+    let asked = match forge {
+        Forge::Bitbucket => "pullrequests?state=OPEN&pagelen=50",
+        Forge::Gitea => "pulls?state=open&limit=50",
+        Forge::Azure => "pullRequests?searchCriteria.status=active&$top=50&api-version=7.1",
+    };
+    let question = api.map(|api| Question {
+        url: format!("{}/{asked}", api.base),
+        authorization: api.authorization,
+    });
+    Some((forge, question))
+}
+
 /// `value` inside quotes of a configuration of `curl`.
 pub(super) fn quoted(value: &str) -> Result<String, String> {
     if value.chars().any(char::is_control) {
@@ -188,18 +213,49 @@ pub(super) fn quoted(value: &str) -> Result<String, String> {
     Ok(value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// Redirects are not followed, so the token stays with the host it is for.
-fn ask(question: &Question) -> Result<Value, String> {
-    let config = format!(
+/// Why a request got no answer that could be used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    /// What HTTP said, when the server answered.
+    pub status: Option<u16>,
+    /// Whether the server may have done what was asked all the same.
+    pub unconfirmed: bool,
+    pub message: String,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self {
+            status: None,
+            unconfirmed: false,
+            message,
+        }
+    }
+}
+
+/// What was answered, as text. `body` is sent with `POST` as JSON. Redirects are not followed, so the token stays
+/// with the host it is for, and what is sent goes to `curl` on its standard input with the token.
+pub(super) fn call(url: &str, authorization: &str, body: Option<&str>) -> Result<Value, Failure> {
+    let mut config = format!(
         "url = \"{}\"\nheader = \"Authorization: {}\"\nheader = \"Accept: application/json\"\n",
-        quoted(&question.url)?,
-        quoted(&question.authorization)?
+        quoted(url)?,
+        quoted(authorization)?
     );
+    if let Some(body) = body {
+        // JSON holds no control character, so it is one line of the configuration.
+        let _ = write!(
+            config,
+            "header = \"Content-Type: application/json\"\ndata-binary = \"{}\"\n",
+            quoted(body)?
+        );
+    }
+    let failed = |error: std::io::Error| Failure::from(format!("curl: {error}"));
     let mut curl = Command::new("curl")
-        .args(["-q", "--silent", "--show-error", "--fail", "--globoff"])
+        .args(["-q", "--silent", "--show-error", "--globoff"])
+        .args(["--write-out", "\n%{http_code}"])
         .args([
             "--max-time",
-            "20",
+            if body.is_some() { "60" } else { "20" },
             "--proto",
             "=http,https",
             "--config",
@@ -209,19 +265,43 @@ fn ask(question: &Question) -> Result<Value, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("curl: {error}"))?;
+        .map_err(failed)?;
     if let Some(mut input) = curl.stdin.take() {
-        input
-            .write_all(config.as_bytes())
-            .map_err(|error| format!("curl: {error}"))?;
+        input.write_all(config.as_bytes()).map_err(failed)?;
     }
-    let output = curl
-        .wait_with_output()
-        .map_err(|error| format!("curl: {error}"))?;
+    let output = curl.wait_with_output().map_err(failed)?;
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+        return Err(Failure {
+            status: None,
+            // 28: it took too long, so the server may still be at it.
+            unconfirmed: output.status.code() == Some(28),
+            message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    serde_json::from_slice(&output.stdout).map_err(|_| tr("the answer is not JSON").to_owned())
+    let said = String::from_utf8_lossy(&output.stdout);
+    let (said, status) = said.rsplit_once('\n').unwrap_or_default();
+    let status: u16 = status.trim().parse().unwrap_or_default();
+    let answer: Option<Value> = serde_json::from_str(said).ok();
+    if !(200..300).contains(&status) {
+        let told = answer.as_ref().and_then(|answer| {
+            let told = answer["message"]
+                .as_str()
+                .or_else(|| answer["error"]["message"].as_str());
+            told.map(str::to_owned)
+        });
+        return Err(Failure {
+            status: Some(status),
+            unconfirmed: false,
+            message: format!("HTTP {status} {}", told.unwrap_or_default())
+                .trim()
+                .to_owned(),
+        });
+    }
+    answer.ok_or_else(|| Failure::from(tr("the answer is not JSON").to_owned()))
+}
+
+fn ask(question: &Question) -> Result<Value, String> {
+    call(&question.url, &question.authorization, None).map_err(|failure| failure.message)
 }
 
 fn read(forge: Forge, question: &Question, answer: &Value) -> Vec<Item> {

@@ -12,6 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::*;
 
 use crate::github::branch::{Check, Details, Pull, State, Thread};
+use crate::github::hosted::Provider;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
@@ -160,23 +161,29 @@ impl Workbench {
         if let Some(form) = &self.checks.form {
             return self.checks_form(form, cx);
         }
-        let create = button("checks-new", tr("Create pull request"), true, cx)
+        let merge = self.checks.provider == Provider::GitLab;
+        let (label, none, hint) = if merge {
+            (
+                tr("Create merge request"),
+                tr("No merge request found"),
+                tr("Create a merge request to start checks and review."),
+            )
+        } else {
+            (
+                tr("Create pull request"),
+                tr("No pull request found"),
+                tr("Create a pull request to start checks and review."),
+            )
+        };
+        let create = button("checks-new", label, true, cx)
             .debug_selector(|| "checks-new".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.start_pull(window, cx)));
         div()
             .flex()
             .flex_col()
             .gap_2()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(tr("No pull request found")),
-            )
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(tr("Create a pull request to start checks and review.")),
-            )
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(none))
+            .child(div().text_color(cx.theme().muted_foreground).child(hint))
             .child(
                 div()
                     .flex()
@@ -190,8 +197,9 @@ impl Workbench {
     fn pull_shown(&self, pull: &Pull, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let url = pull.url.clone();
-        let open = button("checks-open", tr("Open on GitHub"), false, cx)
-            .on_click(move |_, _, cx| cx.open_url(&url));
+        let opening = trf("Open on {}", &[pull.provider.name()]);
+        let open =
+            button("checks-open", opening, false, cx).on_click(move |_, _, cx| cx.open_url(&url));
         let header = div()
             .flex()
             .flex_col()
@@ -200,7 +208,16 @@ impl Workbench {
                 div()
                     .debug_selector(|| "checks-title".to_owned())
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("#{} {}", pull.target.number, pull.title)),
+                    .child(format!(
+                        "{}{} {}",
+                        if pull.provider == Provider::GitLab {
+                            '!'
+                        } else {
+                            '#'
+                        },
+                        pull.target.number,
+                        pull.title
+                    )),
             )
             .child(div().text_color(muted).child(state_of(pull)))
             .child(
@@ -213,8 +230,6 @@ impl Workbench {
             );
         let checks = pull.checks.iter().enumerate();
         let checks = checks.map(|(index, check)| self.pull_check_row(index, check, cx));
-        let threads = pull.threads.iter().enumerate();
-        let threads = threads.map(|(index, thread)| self.thread_shown(pull, index, thread, cx));
         div()
             .flex()
             .flex_col()
@@ -236,6 +251,17 @@ impl Workbench {
             .children(
                 (pull.checks.len() >= CHECKS).then(|| nothing(tr("Showing first 100 checks"), cx)),
             )
+            .children((pull.provider == Provider::GitHub).then(|| self.pull_comments(pull, cx)))
+    }
+
+    fn pull_comments(&self, pull: &Pull, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let threads = pull.threads.iter().enumerate();
+        let threads = threads.map(|(index, thread)| self.thread_shown(pull, index, thread, cx));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
             .child(heading("Comments"))
             .children(threads)
             .children(pull.comments.iter().enumerate().map(|(index, said)| {

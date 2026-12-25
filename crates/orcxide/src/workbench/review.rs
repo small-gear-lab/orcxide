@@ -113,6 +113,10 @@ impl Workbench {
         Gh::new(&self.gh_program, directory)
     }
 
+    pub(super) fn glab_at(&self, directory: PathBuf) -> Gh {
+        Gh::new(&self.glab_program, directory)
+    }
+
     /// Show the item at `target` in place of the list.
     pub(super) fn open_item(
         &mut self,

@@ -122,7 +122,7 @@ fn parse(list: &Value, kind: Kind) -> Vec<Item> {
 }
 
 /// Whether the `origin` at this address is a GitLab; one under another name of a host is not known to be.
-fn is_gitlab(address: &str) -> bool {
+pub(super) fn is_gitlab(address: &str) -> bool {
     let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
     let host = rest.split(['/', ':']).next().unwrap_or_default();
     host.rsplit('@')

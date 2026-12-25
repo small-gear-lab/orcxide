@@ -8,6 +8,7 @@
 use serde_json::json;
 
 use super::Gh;
+use super::hosted::{self, NewReview, Provider};
 use super::item::Target;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +73,9 @@ pub enum Write {
         title: String,
         body: String,
     },
+    /// Of a merge or pull request on `provider`.
     NewPull {
+        provider: Provider,
         repository: String,
         base: String,
         head: String,
@@ -139,6 +142,24 @@ fn resolving(target: &Target, thread: &str, resolve: bool) -> Vec<String> {
     ]
     .map(str::to_owned)
     .into()
+}
+
+/// The words that make a pull or merge request; the forges that are asked over HTTP are told none.
+fn proposing(provider: Provider, repository: &str, new: NewReview) -> Vec<String> {
+    match provider {
+        Provider::GitHub => {
+            let mut rest = vec![
+                format!("--base={}", new.base),
+                format!("--head={}", new.head),
+            ];
+            if new.draft {
+                rest.push("--draft".to_owned());
+            }
+            creation("pr", repository, new.title, &rest)
+        }
+        Provider::GitLab => hosted::gitlab::creation(&format!("https://{repository}"), new),
+        Provider::Bitbucket | Provider::Gitea | Provider::Azure => Vec::new(),
+    }
 }
 
 impl Write {
@@ -215,19 +236,24 @@ impl Write {
                 repository, title, ..
             } => creation("issue", repository, title, &[]),
             Self::NewPull {
+                provider,
                 repository,
                 base,
                 head,
                 title,
+                body,
                 draft,
-                ..
-            } => {
-                let mut rest = vec![format!("--base={base}"), format!("--head={head}")];
-                if *draft {
-                    rest.push("--draft".to_owned());
-                }
-                creation("pr", repository, title, &rest)
-            }
+            } => proposing(
+                *provider,
+                repository,
+                NewReview {
+                    base,
+                    head,
+                    title,
+                    body,
+                    draft: *draft,
+                },
+            ),
         }
     }
 
@@ -261,7 +287,24 @@ impl Write {
 
     /// The command as a shell would have it, to be read before it is run.
     pub fn command(&self) -> String {
-        let words = self.arguments().into_iter().map(|word| {
+        let program = match self {
+            Self::NewPull {
+                provider: Provider::GitLab,
+                ..
+            } => "glab",
+            Self::NewPull { provider, .. } if *provider != Provider::GitHub => {
+                return format!("{} API: POST pull request", provider.name());
+            }
+            _ => "gh",
+        };
+        let mut arguments = self.arguments();
+        // The description is shown in full above the command.
+        for word in &mut arguments {
+            if word.starts_with("--description=") {
+                "--description=…".clone_into(word);
+            }
+        }
+        let words = arguments.into_iter().map(|word| {
             let plain = |c: char| c.is_ascii_alphanumeric() || "-_./=:?".contains(c);
             if word.chars().all(plain) {
                 word
@@ -269,7 +312,7 @@ impl Write {
                 format!("'{}'", word.replace('\'', "'\\''"))
             }
         });
-        format!("gh {}", words.collect::<Vec<_>>().join(" "))
+        format!("{program} {}", words.collect::<Vec<_>>().join(" "))
     }
 
     /// Send it. What `gh` answers is given back: for something new, its address.
@@ -337,6 +380,7 @@ mod tests {
         );
         assert_eq!(reply.input().as_deref(), Some(r#"{"body":"@x"}"#));
         let new = Write::NewPull {
+            provider: Provider::GitHub,
             repository: "github.com/o/n".to_owned(),
             base: "main".to_owned(),
             head: "topic".to_owned(),

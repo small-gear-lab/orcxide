@@ -90,8 +90,9 @@ fn confirm(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
     click("send", cx);
 }
 
-fn scratch() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("orcxide-checks-{}", std::process::id()));
+fn scratch(name: &str) -> PathBuf {
+    let id = std::process::id();
+    let root = std::env::temp_dir().join(format!("orcxide-checks-{name}-{id}"));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("repository")).expect("directory");
     std::fs::write(root.join("gh"), GH).expect("script");
@@ -103,9 +104,11 @@ fn scratch() -> PathBuf {
     root
 }
 
-#[gpui_kit::test]
-fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppContext) {
-    let root = scratch();
+/// A window whose terminal is at `directory`.
+fn shown_at<'a>(
+    cx: &'a mut TestAppContext,
+    directory: &Path,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
@@ -114,9 +117,9 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     let options = SpawnOptions {
         environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
-        working_directory: Some(root.join("repository")),
+        working_directory: Some(directory.to_path_buf()),
     };
-    let (view, cx) = cx.add_window_view(|window, cx| {
+    cx.add_window_view(|window, cx| {
         Workbench::new(
             options,
             Backend::Local(None),
@@ -124,7 +127,13 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
             window,
             cx,
         )
-    });
+    })
+}
+
+#[gpui_kit::test]
+fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppContext) {
+    let root = scratch("github");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
     let script = root.join("gh").to_string_lossy().into_owned();
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -161,5 +170,53 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     let before = views();
     cx.executor().advance_clock(super::AGAIN);
     wait(cx, "asked again", |_| views() > before);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Answers as `glab` would. It has a merge request once `made` is there.
+const GLAB: &str = r#"
+here=$(dirname "$0")
+printf '%s\n' "$*" >> "$here/asked"
+case "$*" in
+  *"merge_requests?source_branch=topic&"*)
+    [ -e "$here/made" ] || { echo '[]'; exit 0; }
+    echo '[{"iid":6,"title":"Greet the world","state":"opened","source_branch":"topic","sha":"ab",
+      "web_url":"https://gitlab.test/g/n/-/merge_requests/6"}]' ;;
+  *merge_requests/6) echo '{"head_pipeline":{"id":11,"status":"success"}}' ;;
+  *pipelines/11/jobs*) echo '[{"id":21,"name":"unit","stage":"test","status":"success"}]' ;;
+  *jobs/21/trace) echo 'all good' ;;
+  *jobs/21) echo '{"status":"success"}' ;;
+  "api --hostname gitlab.test projects/g%2Fn") echo '{"default_branch":"main"}' ;;
+  "mr create"*) : > "$here/made"; echo 'https://gitlab.test/g/n/-/merge_requests/6' ;;
+  *) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn a_merge_request_is_made_from_the_panel_and_its_pipeline_read(cx: &mut TestAppContext) {
+    let root = scratch("gitlab");
+    std::fs::write(root.join("glab"), GLAB).expect("script");
+    let repository = root.join("repository");
+    git(
+        &repository,
+        &["remote", "add", "origin", "git@gitlab.test:g/n.git"],
+    );
+    let (view, cx) = shown_at(cx, &repository);
+    let script = root.join("glab").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.glab_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    click("checks-new", cx);
+    click("checks-create", cx);
+    assert!(!asked(&root).contains("mr create"));
+    confirm(&view, cx);
+    wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
+    let said = asked(&root);
+    assert!(said.contains("mr create --repo=https://gitlab.test/g/n --target-branch=main"));
+    click("check-1", cx);
+    wait(cx, "the log", |cx| cx.debug_bounds("check-log").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }

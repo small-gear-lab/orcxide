@@ -8,6 +8,7 @@
 
 use serde_json::Value;
 
+use super::hosted::Provider;
 use super::item::{self, Entry, Target, clean};
 use super::{Gh, check_log};
 use crate::i18n::tr;
@@ -54,6 +55,7 @@ pub struct Thread {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pull {
+    pub provider: Provider,
     pub target: Target,
     pub title: String,
     pub state: String,
@@ -174,6 +176,7 @@ pub fn read(gh: &Gh) -> Result<Option<Pull>, String> {
         .collect();
     checks.sort_by_key(|check| check.state);
     let mut pull = Pull {
+        provider: Provider::GitHub,
         title: detail.title,
         state: detail.state,
         draft: detail.draft,

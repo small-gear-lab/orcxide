@@ -392,6 +392,9 @@ pub struct Workbench {
     review: review::Review,
     /// The `gh` that is run for the window.
     gh_program: Vec<String>,
+    glab_program: Vec<String>,
+    /// The addresses and tokens of the forges.
+    forge_vars: crate::github::hosted::Vars,
     automations: automations::Automations,
     checks: checks::Checks,
     browser: browser::Browser,
@@ -536,6 +539,12 @@ impl Workbench {
             tasks: tasks::Tasks::default(),
             review: review::Review::default(),
             gh_program: crate::github::Gh::program(),
+            glab_program: crate::github::Gh::glab_program(),
+            forge_vars: if cfg!(test) {
+                crate::github::hosted::Vars::only([])
+            } else {
+                crate::github::hosted::Vars::default()
+            },
             automations: automations::Automations::default(),
             checks: checks::Checks::default(),
             browser: browser::Browser::default(),

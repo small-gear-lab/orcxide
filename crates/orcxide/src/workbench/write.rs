@@ -16,6 +16,7 @@ use super::dialog::button;
 use super::review::Open;
 use super::{Overlay, Workbench};
 use crate::github::Gh;
+use crate::github::hosted::{self, NewReview, Provider};
 use crate::github::item::{Detail, Target, clean};
 use crate::github::items::Act;
 use crate::github::write::{Reason, Verdict, Write};
@@ -54,6 +55,7 @@ pub(super) struct Form {
 
 #[derive(Debug, Clone)]
 pub(super) struct NewPull {
+    pub(super) provider: Provider,
     pub(super) head: String,
     /// How many commits are not pushed; nothing when the branch has no remote one to follow.
     pub(super) unpushed: Option<usize>,
@@ -118,18 +120,11 @@ fn git(directory: &Path, arguments: &[&str]) -> Option<String> {
     output.status.success().then_some(said)
 }
 
-/// The template of pull requests of the workspace. A link that leads out of it is not followed, as what it holds
-/// would become public.
-fn template(top: &Path) -> Option<String> {
+/// The template of pull or merge requests of the workspace. A link that leads out of it is not followed, as what
+/// it holds would become public.
+fn template(top: &Path, provider: Provider) -> Option<String> {
     let top = top.canonicalize().ok()?;
-    [
-        ".github/pull_request_template.md",
-        ".github/PULL_REQUEST_TEMPLATE.md",
-        "pull_request_template.md",
-        "PULL_REQUEST_TEMPLATE.md",
-    ]
-    .iter()
-    .find_map(|name| {
+    hosted::templates(provider).find_map(|name| {
         let file = top.join(name).canonicalize().ok()?;
         let small = file.starts_with(&top) && file.metadata().ok()?.len() <= TEMPLATE;
         small.then(|| std::fs::read_to_string(file).ok()).flatten()
@@ -154,7 +149,7 @@ pub(super) fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
     let mut prepared = Prepared {
         form: Form {
             repository: target.repository(),
-            directory: directory.clone(),
+            directory,
             pull: None,
         },
         base: String::new(),
@@ -162,28 +157,52 @@ pub(super) fn prepare(gh: &Gh, pull: bool) -> Result<Prepared, String> {
         body: String::new(),
     };
     if pull {
-        let head = git(&directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
-            .ok_or_else(|| tr("Check out a branch first").to_owned())?;
         prepared.base = clean(
             view["defaultBranchRef"]["name"]
                 .as_str()
                 .unwrap_or_default(),
         );
-        if head != prepared.base {
-            let subject = git(&directory, &["log", "-1", "--format=%s"]);
-            prepared.title = clean(&subject.unwrap_or_default());
-        }
-        let top = git(&directory, &["rev-parse", "--show-toplevel"]);
-        let body = top.and_then(|top| template(Path::new(&top)));
-        prepared.body = clean(&body.unwrap_or_default());
-        let unpushed = git(&directory, &["rev-list", "--count", "@{upstream}..HEAD"])
-            .and_then(|count| count.parse().ok());
-        prepared.form.pull = Some(NewPull {
-            head,
-            unpushed,
-            draft: false,
-        });
+        branch_of(&mut prepared, Provider::GitHub)?;
     }
+    Ok(prepared)
+}
+
+/// Fill in what the branch that is checked out says of a new review into the base that is set.
+fn branch_of(prepared: &mut Prepared, provider: Provider) -> Result<(), String> {
+    let directory = &prepared.form.directory;
+    let head = git(directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
+        .ok_or_else(|| tr("Check out a branch first").to_owned())?;
+    if head != prepared.base {
+        let subject = git(directory, &["log", "-1", "--format=%s"]);
+        prepared.title = clean(&subject.unwrap_or_default());
+    }
+    let top = git(directory, &["rev-parse", "--show-toplevel"]);
+    let body = top.and_then(|top| template(Path::new(&top), provider));
+    prepared.body = clean(&body.unwrap_or_default());
+    let unpushed = git(directory, &["rev-list", "--count", "@{upstream}..HEAD"])
+        .and_then(|count| count.parse().ok());
+    prepared.form.pull = Some(NewPull {
+        provider,
+        head,
+        unpushed,
+        draft: false,
+    });
+    Ok(())
+}
+
+/// What the form of a new merge or pull request on another forge starts with.
+pub(super) fn prepare_at(place: &hosted::Place) -> Result<Prepared, String> {
+    let mut prepared = Prepared {
+        form: Form {
+            repository: place.repository(),
+            directory: place.directory.clone(),
+            pull: None,
+        },
+        base: clean(&place.base_branch()),
+        title: String::new(),
+        body: String::new(),
+    };
+    branch_of(&mut prepared, place.provider)?;
     Ok(prepared)
 }
 
@@ -245,6 +264,10 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             true,
         ),
         Write::NewIssue { .. } => (tr("Create this issue?"), "Create", false),
+        Write::NewPull {
+            provider: Provider::GitLab,
+            ..
+        } => (tr("Create this merge request?"), "Create", false),
         Write::NewPull { .. } => (tr("Create this pull request?"), "Create", false),
         Write::ResolveThread { resolve: true, .. } => {
             (tr("Resolve this conversation?"), "Resolve", false)
@@ -377,17 +400,54 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.review.sending = true;
-        self.tell(tr("Telling GitHub…"), cx);
-        let gh = self.gh_at(directory);
+        let provider = match &write {
+            Write::NewPull { provider, .. } => *provider,
+            _ => Provider::GitHub,
+        };
+        self.tell(trf("Telling {}…", &[provider.name()]), cx);
+        let gh = self.gh_at(directory.clone());
+        let glab = self.glab_at(directory);
+        let vars = self.forge_vars.clone();
         let sent = write.clone();
-        let sending = cx.background_spawn(async move { sent.send(&gh) });
+        let sending = cx.background_spawn(async move {
+            match &sent {
+                Write::NewPull {
+                    provider,
+                    base,
+                    head,
+                    title,
+                    body,
+                    draft,
+                    ..
+                } if *provider != Provider::GitHub => {
+                    let place = hosted::place(&glab, &vars).ok_or_else(|| {
+                        tr("the address of origin names no repository").to_owned()
+                    })?;
+                    let new = NewReview {
+                        base,
+                        head,
+                        title,
+                        body,
+                        draft: *draft,
+                    };
+                    hosted::create(&place, new)
+                }
+                _ => sent.send(&gh),
+            }
+        });
         cx.spawn_in(window, async move |this, cx| {
             let done = sending.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.review.sending = false;
                 match done {
                     Ok(answer) => this.sent(&write, &answer, window, cx),
-                    Err(error) => this.tell(trf("Not done: {}", &[&clean(&error)]), cx),
+                    Err(error) => {
+                        this.tell(trf("Not done: {}", &[&clean(&error)]), cx);
+                        // It may have been made all the same, or be there already.
+                        if provider != Provider::GitHub {
+                            this.read_checks(window, cx);
+                        }
+                    }
                 }
             });
         })
@@ -423,6 +483,9 @@ impl Workbench {
             }
         }
         self.tell(tr("Done"), cx);
+        if matches!(write, Write::NewPull { .. }) {
+            self.pulls_changed(cx);
+        }
         if self.checks_sent(write, window, cx) {
             return;
         }
@@ -776,6 +839,7 @@ impl Workbench {
                     return;
                 }
                 Write::NewPull {
+                    provider: pull.provider,
                     repository: form.repository.clone(),
                     base,
                     head: pull.head.clone(),

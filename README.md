@@ -280,6 +280,10 @@ they are and a search of GitHub, and paged.
 For a repository whose `origin` is on a host with `gitlab` in its name, the list shows its merge requests and issues,
 asked with your `glab`; they can be opened and given a workspace.
 
+On GitLab, Bitbucket, Gitea and Azure DevOps too, a card shows the merge or pull request of its branch with a mark of
+its checks, and the Checks panel shows it with its checks, or makes one after you agree to what is shown. GitLab is
+asked with your `glab`, the others with the tokens below.
+
 ## Repositories on SSH hosts
 
 ```toml
@@ -346,6 +350,7 @@ written to the configuration file, whose comments stay. The rest is edited in th
 
 `orcxide github list` and Ctrl+Shift+U also list the open pull requests of a repository whose `origin` is on one of
 these. A token is read from the environment (of the window, or of the shell) and stored nowhere; `curl` is needed.
+The same tokens are used to read and make the pull request of a branch.
 
 | Forge | Variables |
 | --- | --- |
