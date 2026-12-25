@@ -7,11 +7,14 @@
 //   src/renderer/src/components/settings/mcp-servers/McpServerWorkspacesGroup.tsx
 //   src/renderer/src/components/settings/mcp-servers/McpCustomServerStep.tsx
 //   src/renderer/src/components/settings/mcp-servers/mcp-server-words.ts
+// The check of a connection and its words, at commit 482c3f763:
+//   src/main/mcp-servers/mcp-host-list-health-checks.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The MCP servers in the settings: those orcxide hands to the agents it starts, and those the agents have
 //! configured, which are only read.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
@@ -26,7 +29,7 @@ use super::dialog::button;
 use super::settings::{managed, read_document, save_document};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::mcp::{self, Found, McpServer};
+use crate::mcp::{self, Connection, Found, McpServer};
 
 const KEY: &str = "agents.mcp_servers";
 /// The agents that can be handed servers.
@@ -39,6 +42,8 @@ pub(super) struct Servers {
     pub(super) form: Option<Form>,
     /// The one whose agents and workspaces are shown.
     opened: Option<String>,
+    /// What the checks of the connections found; `None` while one is under way.
+    checked: BTreeMap<String, Option<Connection>>,
     said: Option<SharedString>,
 }
 
@@ -157,6 +162,23 @@ fn reached(server: &McpServer) -> String {
     )
 }
 
+/// The status of a server's row, in Orca's words.
+fn status(server: &McpServer, found: Option<Connection>) -> String {
+    let host = || {
+        let url = server.url.as_deref().map_or_default(mcp::without_secrets);
+        let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
+        rest.split('/').next().unwrap_or_default().to_owned()
+    };
+    match found {
+        None => tr("Checking…").to_owned(),
+        Some(Connection::Connected) => tr("Connected").to_owned(),
+        Some(Connection::NeedsSignIn) => tr("Needs sign-in").to_owned(),
+        Some(Connection::CommandNotFound) => tr("Command not found on this computer").to_owned(),
+        Some(Connection::CouldNotStart) => tr("Couldn’t start on this computer").to_owned(),
+        Some(Connection::Unreachable) => trf("Can’t reach {}", &[&host()]),
+    }
+}
+
 fn chip(id: &'static str, at: usize, said: String, on: bool, cx: &App) -> Stateful<Div> {
     div()
         .id((id, at))
@@ -202,6 +224,8 @@ impl Workbench {
     /// Change one server in the file and in what is started from now on. Says whether it is done.
     fn put_server(&mut self, name: &str, new: Option<&McpServer>, cx: &mut Context<Self>) -> bool {
         cx.notify();
+        // What was found of it says nothing of what it is now.
+        self.settings.mcp.checked.remove(name);
         let Some(files) = self.settings_files() else {
             return false;
         };
@@ -222,6 +246,28 @@ impl Workbench {
                 false
             }
         }
+    }
+
+    /// Start or reach a server, only when asked to, and say in its row what came of it.
+    fn check_server(&mut self, server: McpServer, window: &Window, cx: &mut Context<Self>) {
+        let name = server.name.clone();
+        if self.settings.mcp.checked.get(&name) == Some(&None) {
+            return;
+        }
+        self.settings.mcp.checked.insert(name.clone(), None);
+        let directory = self.workspace().path.clone();
+        let found = cx.background_spawn(async move {
+            mcp::check_connection(&server, directory.as_deref(), &["curl"])
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = found.await;
+            let _ = this.update(cx, |this, cx| {
+                this.settings.mcp.checked.insert(name, Some(found));
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     /// Add one, under a name that is not taken.
@@ -443,6 +489,12 @@ impl Workbench {
             .map(|d| d.display().to_string())
             .collect();
         let (shown, removed) = (server.name.clone(), server.name.clone());
+        let checked = server.clone();
+        let found = self.settings.mcp.checked.get(&server.name).map(|found| {
+            div()
+                .debug_selector(move || format!("mcp-status-{at}"))
+                .child(status(server, *found))
+        });
         div()
             .flex()
             .flex_col()
@@ -465,6 +517,14 @@ impl Workbench {
                                 whose(&server.agents, "All agents"),
                                 whose(&workspaces, "All workspaces")
                             ))),
+                    )
+                    .children(found)
+                    .child(
+                        word("mcp-check", at, "Check connection").on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.check_server(checked.clone(), window, cx);
+                            },
+                        )),
                     )
                     .child(
                         word("mcp-details", at, "View details").on_click(cx.listener(

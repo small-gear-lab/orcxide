@@ -2739,5 +2739,9 @@
   "Grok Usage": "Grok-Nutzung",
   "Kimi session expired — run kimi on the computer running orcxide, then retry usage.": "Die Kimi-Sitzung ist abgelaufen — führen Sie kimi auf dem Rechner aus, auf dem orcxide läuft, und rufen Sie die Nutzung erneut ab.",
   "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.": "Die Grok-Anmeldung ist abgelaufen — führen Sie grok auf dem Rechner aus, auf dem orcxide läuft, und melden Sie sich an, wenn Sie dazu aufgefordert werden. Eine Chatnachricht ist nicht nötig.",
-  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Die Grok-Nutzung ist für Anmeldungen mit Grok Build 2.0 noch nicht verfügbar"
+  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Die Grok-Nutzung ist für Anmeldungen mit Grok Build 2.0 noch nicht verfügbar",
+  "Check connection": "Verbindung prüfen",
+  "Command not found on this computer": "Befehl auf diesem Computer nicht gefunden",
+  "Couldn’t start on this computer": "Start auf diesem Computer fehlgeschlagen",
+  "Can’t reach {}": "{} ist nicht erreichbar"
 }

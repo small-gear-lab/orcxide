@@ -2448,3 +2448,13 @@ the user gave it.
 
 Not as in Orca yet: sharing settings and history between accounts, switching when a limit is reached, switching a
 running terminal, accounts of other agents and per host, and the usage of the chosen account in the status bar.
+
+## Checking the connection to an MCP server (#384)
+
+A server of orcxide can be checked from its row: its program is started in the shown workspace, or its address is
+asked, and it has thirty seconds to answer `initialize`. It is done only when asked, as it runs the program. The
+address is handed to `curl` on its input. The program and what it started are killed afterwards.
+
+Not as in Orca yet: the check by itself when the page is opened, listing the tools, the servers that the agents
+configured, the catalog, the wizard, signing in, headers and saved keys, choosing per workspace beyond the list, other
+agents than Claude and Codex, and the MCP configuration of a repository.

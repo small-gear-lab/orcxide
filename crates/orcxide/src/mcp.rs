@@ -5,10 +5,17 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::channel;
+use std::thread;
+use std::time::Duration;
 
 use crate::i18n::tr;
 use orcxide_core::Roots;
+use rustix::process::{Pid, Signal, kill_process_group};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -300,9 +307,203 @@ pub fn without_secrets(url: &str) -> String {
     }
 }
 
+/// What a check of the connection to a server found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Connection {
+    Connected,
+    NeedsSignIn,
+    /// The program of the server is not to be found.
+    CommandNotFound,
+    /// The program was started and did not answer as an MCP server does.
+    CouldNotStart,
+    Unreachable,
+}
+
+/// How long a server has to answer; one that fetches itself on its first start takes a while.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
+
+/// The first thing that a client says to an MCP server.
+fn hello() -> String {
+    json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-06-18", "capabilities": {},
+        "clientInfo": {"name": "orcxide", "version": env!("CARGO_PKG_VERSION")}}})
+    .to_string()
+}
+
+/// Whether `text` is the answer to [`hello`].
+fn welcomes(text: &str) -> bool {
+    let value: Value = serde_json::from_str(text.trim()).unwrap_or_default();
+    value["id"] == 1 && value["result"].is_object()
+}
+
+struct Group(Child);
+
+impl Drop for Group {
+    /// The server and what it started.
+    fn drop(&mut self) {
+        if let Some(group) = i32::try_from(self.0.id()).ok().and_then(Pid::from_raw) {
+            let _ = kill_process_group(group, Signal::KILL);
+        }
+        let _ = self.0.wait();
+    }
+}
+
+fn start(program: &str, args: &[String], directory: Option<&Path>) -> Result<Group, Connection> {
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0);
+    if let Some(directory) = directory {
+        command.current_dir(directory);
+    }
+    command
+        .spawn()
+        .map(Group)
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => Connection::CommandNotFound,
+            _ => Connection::CouldNotStart,
+        })
+}
+
+fn greet_command(server: &McpServer, program: &str, directory: Option<&Path>) -> Connection {
+    let mut started = match start(program, &server.args, directory) {
+        Ok(started) => started,
+        Err(connection) => return connection,
+    };
+    let (Some(mut input), Some(output)) = (started.0.stdin.take(), started.0.stdout.take()) else {
+        return Connection::CouldNotStart;
+    };
+    let (sender, answered) = channel();
+    thread::spawn(move || {
+        let mut lines = BufReader::new(output).lines().map_while(Result::ok);
+        if let Some(line) = lines.find(|line| welcomes(line)) {
+            let _ = sender.send(line);
+        }
+    });
+    if writeln!(input, "{}", hello()).is_err() {
+        return Connection::CouldNotStart;
+    }
+    match answered.recv_timeout(ANSWERS_WITHIN) {
+        Ok(_) => Connection::Connected,
+        Err(_) => Connection::CouldNotStart,
+    }
+}
+
+/// `value` inside quotes of a configuration of `curl`.
+fn quoted(value: &str) -> String {
+    let value = value.replace(char::is_control, "");
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// Ask the address over HTTP. The address is handed to `curl` on its input, as it can hold a key.
+fn greet_address(url: &str, curl: &[&str]) -> Connection {
+    let Some((program, before)) = curl.split_first() else {
+        return Connection::Unreachable;
+    };
+    let args: Vec<String> = before
+        .iter()
+        .copied()
+        .chain(["-q", "--silent", "--globoff", "--max-time", "30"])
+        .chain([
+            "--proto",
+            "=http,https",
+            "--write-out",
+            "\n%{http_code}",
+            "--config",
+            "-",
+        ])
+        .map(str::to_owned)
+        .collect();
+    let Ok(mut started) = start(program, &args, None) else {
+        return Connection::Unreachable;
+    };
+    let config = format!(
+        "url = \"{}\"\ndata = \"{}\"\nheader = \"Content-Type: application/json\"\n\
+         header = \"Accept: application/json, text/event-stream\"\n",
+        quoted(url),
+        quoted(&hello())
+    );
+    let sent = started
+        .0
+        .stdin
+        .take()
+        .map(|mut input| input.write_all(config.as_bytes()));
+    let mut text = String::new();
+    let read = started
+        .0
+        .stdout
+        .take()
+        .map(|mut out| out.read_to_string(&mut text));
+    if !matches!((sent, read), (Some(Ok(())), Some(Ok(_)))) {
+        return Connection::Unreachable;
+    }
+    let (body, code) = text.rsplit_once('\n').unwrap_or_default();
+    // The answer is JSON, or the data of an event.
+    let welcomed = welcomes(body)
+        || body
+            .lines()
+            .filter_map(|line| line.strip_prefix("data:"))
+            .any(welcomes);
+    match code {
+        "401" | "403" => Connection::NeedsSignIn,
+        _ if welcomed => Connection::Connected,
+        _ => Connection::Unreachable,
+    }
+}
+
+/// Start the server, or reach it, and see whether it answers as an MCP server does. It waits for the answer.
+pub fn check_connection(server: &McpServer, directory: Option<&Path>, curl: &[&str]) -> Connection {
+    match (&server.command, &server.url) {
+        (Some(program), _) => greet_command(server, program, directory),
+        (None, Some(url)) => greet_address(url, curl),
+        (None, None) => Connection::Unreachable,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_that_answers_is_connected() {
+        let answer = r#"{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}"#;
+        let shell = |script: String| McpServer {
+            command: Some("sh".to_owned()),
+            args: vec!["-c".to_owned(), script],
+            ..McpServer::default()
+        };
+        let checked = |server: &McpServer| check_connection(server, None, &[]);
+        let good = shell(format!(
+            "read line; echo starting; echo '{answer}'; read more"
+        ));
+        assert_eq!(checked(&good), Connection::Connected);
+        assert_eq!(
+            checked(&shell("exit 1".to_owned())),
+            Connection::CouldNotStart
+        );
+        let missing = McpServer {
+            command: Some("/nowhere/server".to_owned()),
+            ..McpServer::default()
+        };
+        assert_eq!(checked(&missing), Connection::CommandNotFound);
+        // A stand-in for `curl`, which answers what it is told to.
+        let remote = McpServer {
+            url: Some("https://host.invalid/mcp".to_owned()),
+            ..McpServer::default()
+        };
+        for (said, found) in [
+            (format!("data: {answer}\n200"), Connection::Connected),
+            ("\n401".to_owned(), Connection::NeedsSignIn),
+            ("\n500".to_owned(), Connection::Unreachable),
+        ] {
+            let script = format!("cat >/dev/null; printf '%s' '{said}'");
+            let curl = ["sh", "-c", script.as_str()];
+            assert_eq!(check_connection(&remote, None, &curl), found, "{said}");
+        }
+    }
 
     fn server(name: &str) -> McpServer {
         McpServer {

@@ -5386,6 +5386,7 @@ dependencies = [
  "ratex-types",
  "regex",
  "rusqlite",
+ "rustix",
  "serde",
  "serde-saphyr 3.1.0",
  "serde_json",

@@ -30,6 +30,8 @@ serde = { version = "1.0", features = ["derive"] }
 # The order of what a user wrote into a JSON file of an agent is kept when it is edited.
 serde_json = { version = "1", features = ["preserve_order"] }
 toml = "1.2"
+# Stopping a program that was checked with what it started.
+rustix = { version = "1.1", features = ["process"] }
 toml_edit = "0.25"
 # To check that a YAML file of an agent still says the same after it was edited.
 serde-saphyr = "3.1"

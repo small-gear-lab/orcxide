@@ -2739,5 +2739,9 @@
   "Grok Usage": "Grok Kullanımı",
   "Kimi session expired — run kimi on the computer running orcxide, then retry usage.": "Kimi oturumunun süresi doldu — orcxide'ın çalıştığı bilgisayarda kimi komutunu çalıştırın, ardından kullanımı yeniden alın.",
   "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.": "Grok oturum açmanın süresi doldu — orcxide'ın çalıştığı bilgisayarda grok komutunu çalıştırın; istenirse oturum açın. Sohbet iletisi gerekmez.",
-  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Grok Build 2.0 oturumlarında Grok kullanımı henüz kullanılamıyor"
+  "Grok usage is not available yet for Grok Build 2.0 sign-ins": "Grok Build 2.0 oturumlarında Grok kullanımı henüz kullanılamıyor",
+  "Check connection": "Bağlantıyı denetle",
+  "Command not found on this computer": "Komut bu bilgisayarda bulunamadı",
+  "Couldn’t start on this computer": "Bu bilgisayarda başlatılamadı",
+  "Can’t reach {}": "{} adresine ulaşılamıyor"
 }
