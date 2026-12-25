@@ -25,6 +25,8 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
 
 #[gpui_kit::test]
 fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContext) {
+    // The PTY is read on a real thread.
+    cx.executor().allow_parking();
     let root = scratch();
     let store = Store::new(root.clone());
     let automation: Automation = serde_json::from_str(

@@ -109,6 +109,8 @@ fn shown_at<'a>(
     cx: &'a mut TestAppContext,
     directory: &Path,
 ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    // The PTY is read on a real thread.
+    cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::terminal_view::bind_keys(cx);
