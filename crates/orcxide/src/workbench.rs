@@ -149,6 +149,7 @@ mod teams;
 #[cfg(test)]
 mod tests;
 mod ticket;
+mod tours;
 mod tray_icon;
 mod unsaved;
 mod updates;
@@ -1603,6 +1604,7 @@ impl Workbench {
 impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_groups();
+        self.tour_advance();
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)
             .font(crate::look::font(cx))
@@ -1699,5 +1701,7 @@ impl Render for Workbench {
             .children(self.update_card(cx))
             .children(self.notice_card(cx))
             .children(self.dictation_pill(cx))
+            .children(self.tour_card(cx))
+            .child(self.tour_settle())
     }
 }

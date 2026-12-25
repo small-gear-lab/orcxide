@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
+use super::tours::TourTarget;
 use super::{ClosePane, NewTab, ToggleFloatingTerminal, Workbench};
 use crate::backend::Missing;
 use crate::config::{FloatingConfig, FloatingTrigger};
@@ -519,6 +520,7 @@ impl Workbench {
             div()
                 .id("floating-panel")
                 .debug_selector(|| "floating-panel".to_owned())
+                .child(self.tour_anchor(TourTarget::FloatingPanel))
                 .absolute()
                 .right(px(place.right))
                 .bottom(px(place.bottom))

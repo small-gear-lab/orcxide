@@ -21,6 +21,7 @@ use gpui_kit::*;
 use super::Workbench;
 use super::dialog::button;
 use super::page::nothing;
+use super::tours::TourTarget;
 use crate::github::Gh;
 use crate::github::item::Target;
 use crate::github::projects::{
@@ -112,6 +113,8 @@ impl Workbench {
             .gap_1()
             .child(mode("mode-items", tr("Pull requests and issues"), false))
             .child(mode("mode-projects", tr("Projects"), true))
+            .relative()
+            .child(self.tour_anchor(TourTarget::TaskModes))
     }
 
     fn show_projects(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {

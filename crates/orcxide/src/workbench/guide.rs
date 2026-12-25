@@ -139,13 +139,16 @@ pub(super) struct Guide {
     asks_to_skip: bool,
     /// What is remembered and shown of the setup guide.
     pub(super) setup: super::setup_guide::Guidance,
+    pub(super) tours: super::tours::Tours,
 }
 
 impl Workbench {
     /// Show the guide, unless `kept` says that it was closed.
     pub fn welcome(&mut self, kept: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let step = left_at(&kept);
+        let first = !kept.exists();
         self.guide.kept = Some(kept);
+        self.offer_tours_to(first);
         if let Some(step) = step {
             self.open_guide(step, window, cx);
         }
@@ -181,6 +184,7 @@ impl Workbench {
         self.guide = Guide {
             kept: self.guide.kept.take(),
             setup: std::mem::take(&mut self.guide.setup),
+            tours: std::mem::take(&mut self.guide.tours),
             step: Some(step),
             surface,
             agent,

@@ -15,6 +15,7 @@ use super::pins::close_glyph;
 use super::settings::Section;
 use super::side::Side;
 use super::tabs::{Dragged, Named, Rename};
+use super::tours::TourTarget;
 use super::{
     Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
     ToggleSidebar, Workbench, palette,
@@ -424,15 +425,16 @@ impl Workbench {
                     }),
             )
             .child(
-                small(("split-pane", pane), IconName::Rows2).on_click(cx.listener(
-                    move |this, _, window, cx| {
+                small(("split-pane", pane), IconName::Rows2)
+                    .relative()
+                    .child(self.tour_anchor(TourTarget::SplitPane))
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if let Some(tab) = this.tab_mut() {
                             tab.active = pane;
                         }
                         this.split(Direction::Down, window, cx);
-                    },
-                )),
+                    })),
             )
             .child(
                 small(("close-pane", pane), IconName::X).on_click(cx.listener(
@@ -621,7 +623,12 @@ impl Workbench {
             .border_color(cx.theme().border)
             .children(self.bot_banner(cx).filter(|_| first))
             .child(self.strip(group, first, cx))
-            .child(Self::new_tab_menu(cx))
+            .child(
+                div()
+                    .relative()
+                    .child(Self::new_tab_menu(cx))
+                    .child(self.tour_anchor(TourTarget::NewTab)),
+            )
             .child(Self::quick_button(cx))
             // What is let go past the last tab goes to the end.
             .child(

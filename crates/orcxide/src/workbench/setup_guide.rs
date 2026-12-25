@@ -118,6 +118,8 @@ pub(super) struct Guidance {
     pub(super) kept: Education,
     /// Whether the skills that orcxide brings for its agents are there.
     skills: bool,
+    /// The window was opened by someone who had not been through the first start; unknown until it is asked.
+    first_start: Option<bool>,
     /// The step that is looked at; the first that is left when none was chosen.
     chosen: Option<Step>,
 }
@@ -132,11 +134,27 @@ impl Workbench {
     ) {
         self.guide.setup.kept = file.as_deref().map_or_default(education::load);
         self.guide.setup.file = file;
+        self.classify_tours();
         self.look_for_skills();
         if self.guide.setup.file.is_some() && !self.guide.setup.kept.checklist_hidden {
             self.check_clients(false, cx);
         }
         cx.notify();
+    }
+
+    /// Tours are for those who begin with the first start: it is said once, when it is first known.
+    pub(super) fn offer_tours_to(&mut self, first: bool) {
+        self.guide.setup.first_start = Some(first);
+        self.classify_tours();
+    }
+
+    fn classify_tours(&mut self) {
+        let setup = &self.guide.setup;
+        if let (Some(first), Some(_), None) =
+            (setup.first_start, &setup.file, setup.kept.tours_offered)
+        {
+            self.remember_guidance(|kept| kept.tours_offered = Some(first));
+        }
     }
 
     /// Change what is remembered of the guidance, and write it.

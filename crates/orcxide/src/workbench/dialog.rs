@@ -3,12 +3,13 @@
 use std::path::Path;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{IndentInline, Input, MoveDown, MoveUp, Textarea};
+use gpui_kit::component::input::{IndentInline, Input, InputState, MoveDown, MoveUp, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::bot_folders::FolderAsk;
 use super::sidebar::{Field, Question};
+use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 use crate::i18n::tr;
 use orcxide_core::{Permissions, models, names_a_model};
@@ -226,7 +227,9 @@ impl Workbench {
             .children(project.map(|project| {
                 div()
                     .text_color(cx.theme().muted_foreground)
+                    .relative()
                     .child(project.display().to_string())
+                    .child(self.tour_anchor(TourTarget::CreationProject))
             }))
             .children(field.project.as_ref().map(|p| Self::project_kinds(p, cx)))
             // The icon is changed without a field, which still has the keys.
@@ -235,7 +238,7 @@ impl Workbench {
                     .h_0()
                     .overflow_hidden()
                     .child(Input::new(&field.input)),
-                Question::Worktree(_) => self.emoji_input(&field.input, cx),
+                Question::Worktree(_) => self.anchored_name(&field.input, cx),
                 _ => div().child(Input::new(&field.input)),
             })
             .children(self.folder_choice(&field.question, cx))
@@ -247,7 +250,7 @@ impl Workbench {
                     .map(|work| Self::branch_choice(work, cx)),
             )
             .children(completion_list(field, cx))
-            .children(agents)
+            .children(agents.map(|agents| self.anchored_agents(&field.question, agents)))
             .children(self.preset_choice(field, cx))
             .children(Self::setup_section(field, cx))
             .children(self.bot_choice(&field.question, cx))
@@ -321,6 +324,20 @@ impl Workbench {
                 this.close_field(window, cx);
                 this.ask_host(None, window, cx);
             }))
+    }
+
+    fn anchored_name(&self, input: &Entity<InputState>, cx: &Context<Self>) -> Div {
+        self.emoji_input(input, cx)
+            .relative()
+            .child(self.tour_anchor(TourTarget::CreationName))
+    }
+
+    /// The choice of the agent, as a tour of a new workspace points at it.
+    fn anchored_agents(&self, question: &Question, agents: Div) -> Div {
+        let worktree = matches!(question, Question::Worktree(_));
+        agents
+            .relative()
+            .children(worktree.then(|| self.tour_anchor(TourTarget::CreationAgent)))
     }
 
     /// Which agent starts in the workspace that is made, if any.

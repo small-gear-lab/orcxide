@@ -2,6 +2,7 @@
 
 use super::dialog::button;
 use super::page::nothing;
+use super::tours::TourTarget;
 use crate::github::query::{Filter, Kinds, State, Whose};
 use crate::i18n::{tr, trf};
 use std::fs;
@@ -272,6 +273,8 @@ impl Workbench {
                         .as_ref()
                         .map(|(input, _)| Input::new(input)),
                 )
+                .relative()
+                .child(self.tour_anchor(TourTarget::TaskFilter))
         })
     }
 
@@ -930,9 +933,12 @@ impl Workbench {
                     .on_click(move |_, _, cx| cx.open_url(&url)),
             )
             .children((!matches!(item.kind, Kind::Run | Kind::Review)).then(|| {
-                button(("task-work", index), tr("Workspace")).on_click(
-                    cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
-                )
+                button(("task-work", index), tr("Workspace"))
+                    .relative()
+                    .children((index == 0).then(|| self.tour_anchor(TourTarget::TaskStart)))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
+                    )
             }))
             .children(pull.then(|| {
                 button(("task-feedback", index), tr("Send feedback")).on_click(

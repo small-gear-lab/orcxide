@@ -15,6 +15,7 @@ use gpui_kit::*;
 
 use super::annotate::Annotations;
 use super::design::Grabbed;
+use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 mod context;
 mod downloads;
@@ -1438,12 +1439,17 @@ impl Workbench {
                 ),
             )
             .child(
-                button(
-                    "browser-annotate",
-                    tr("Annotate"),
-                    self.browser.annotations.on,
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_annotating(cx))),
+                div()
+                    .relative()
+                    .child(
+                        button(
+                            "browser-annotate",
+                            tr("Annotate"),
+                            self.browser.annotations.on,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_annotating(cx))),
+                    )
+                    .child(self.tour_anchor(TourTarget::Annotate)),
             )
             .when(self.browser.zoom_percent() != 100, |bar| {
                 bar.child(
@@ -1463,7 +1469,12 @@ impl Workbench {
                 button("browser-pick", tr("Pick an element"), self.browser.picking)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_picking(cx))),
             )
-            .child(self.browser_menu(cx))
+            .child(
+                div()
+                    .relative()
+                    .child(self.browser_menu(cx))
+                    .child(self.tour_anchor(TourTarget::BrowserMenu)),
+            )
     }
 }
 

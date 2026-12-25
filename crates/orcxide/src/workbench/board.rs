@@ -16,6 +16,7 @@ use orcxide_core::{Details, Status};
 
 use super::Workbench;
 use super::details::name_of;
+use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::i18n::tr;
 
@@ -153,7 +154,18 @@ impl Workbench {
                     Self::card(number, status, card, cx)
                 })
                 .collect();
-            Self::column(status, cards, cx)
+            let column = Self::column(status, cards, cx);
+            if status == Status::Done {
+                return div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(column)
+                    .child(self.tour_anchor(TourTarget::BoardDone))
+                    .into_any_element();
+            }
+            column
         });
         let pin = div()
             .id("board-pin")
@@ -194,13 +206,22 @@ impl Workbench {
             .child(pin)
             .child(
                 div()
-                    .id("board-columns")
+                    .relative()
+                    .flex()
+                    .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .flex()
-                    .gap_2()
-                    .overflow_y_scroll()
-                    .children(columns),
+                    .child(
+                        div()
+                            .id("board-columns")
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .gap_2()
+                            .overflow_y_scroll()
+                            .children(columns),
+                    )
+                    .child(self.tour_anchor(TourTarget::BoardColumns)),
             )
     }
 

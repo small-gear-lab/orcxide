@@ -27,6 +27,7 @@ use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
+use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::emoji::has_emoji;
 use crate::launch::Launch;
@@ -1433,6 +1434,8 @@ impl Workbench {
         let new_worktree = (!project.repository.folder).then(|| {
             small(("new-worktree", number), IconName::Plus)
                 .debug_selector(move || format!("new-worktree-{number}"))
+                .relative()
+                .children((number == 0).then(|| self.tour_anchor(TourTarget::NewWorktree)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     // Not also a click on the heading, which folds the project.
                     cx.stop_propagation();

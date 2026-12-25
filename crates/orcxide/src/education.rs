@@ -1,6 +1,7 @@
 //! What the window remembers of its guidance: what was put away and what was already shown. One file beside the
 //! registry of projects.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,10 @@ pub struct Education {
     pub checklist_hidden: bool,
     /// The browser was opened once.
     pub browser_used: bool,
+    /// Whether tours are shown by themselves: decided at the first run that knows of them.
+    pub tours_offered: Option<bool>,
+    /// The tours that were shown, by their names.
+    pub tours_seen: BTreeSet<String>,
 }
 
 /// The file of the user.

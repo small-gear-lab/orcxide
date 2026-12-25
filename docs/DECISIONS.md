@@ -1606,6 +1606,21 @@ the help menu of the rail.
 - "Automate workspace setup" opens the settings of a project, where Orca has a field in the guide itself.
 - Not built from Orca: the animations of the steps.
 
+## Contextual tours (#576)
+
+A card beside the parts of a surface the first time it is shown, with Orca's words and rules: for those who begin with
+the first start (decided once, and kept as `tours_offered`), each tour once, one in a run of the window, not over a
+dialog (but for the tour of the new-workspace dialog), and marked as seen as it starts. "✕" skips it.
+
+- Tours: new workspace, floating terminal, board, browser, tasks, automations, and the first agent session.
+- A step says where it is by an anchor inside what it is about, measured in each frame; a step without its target is
+  passed over, and a tour whose target leaves ends.
+- The browser's second step points at its menu, where the import of logins is. That of automations points at the
+  heading of the page, which has no button to add one.
+- Not built from Orca: the tours of the app rail, of browser extensions and of pages drawn on the client (orcxide has
+  none of these), the announcement of collapsing all projects, the split of a chat pane, the switch for naming the
+  branch in the new-workspace tour, the pulse of a ring, and Escape (the card does not take the focus).
+
 ## The steps of the first start (#425)
 
 The first start leads through Orca's steps: where agents open (chat view or terminal), the default agent and whether

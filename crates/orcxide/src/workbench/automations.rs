@@ -10,6 +10,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
 use super::page::nothing;
+use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 use crate::automations::{Automation, Outcome, Store};
 use crate::cli::automation::run as command;
@@ -142,6 +143,11 @@ impl Workbench {
                         .children(last.map(|last| div().text_color(muted).child(tr(last))))
                         .child(
                             button(("automation-runs", index), tr("Runs"))
+                                .relative()
+                                .children(
+                                    (index == 0)
+                                        .then(|| self.tour_anchor(TourTarget::AutomationRuns)),
+                                )
                                 .debug_selector(move || format!("automation-runs-{index}"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.show_runs(history.clone(), None, cx);
@@ -160,21 +166,22 @@ impl Workbench {
                 });
         let shown = self.automations.shown.as_ref();
         let list = shown.is_none();
-        let content =
-            div()
-                .id("automations")
-                .track_focus(&self.overlay_focus)
-                .size_full()
-                .flex()
-                .flex_col()
-                .p_4()
-                .gap_1()
-                .text_sm()
-                .overflow_y_scroll()
-                .children(list.then(|| {
-                    Self::page_heading(tr("Automations"), self.automations.list.len(), cx)
-                }))
-                .children(self.automations.said.clone().map(|said| nothing(said, cx)));
+        let content = div()
+            .id("automations")
+            .track_focus(&self.overlay_focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_1()
+            .text_sm()
+            .overflow_y_scroll()
+            .children(list.then(|| {
+                Self::page_heading(tr("Automations"), self.automations.list.len(), cx)
+                    .relative()
+                    .child(self.tour_anchor(TourTarget::AutomationsHeading))
+            }))
+            .children(self.automations.said.clone().map(|said| nothing(said, cx)));
         match shown {
             Some(shown) => content.child(Self::runs_view(shown, cx)),
             None => content.children(rows),
