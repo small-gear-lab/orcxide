@@ -59,6 +59,14 @@ fn joined<'a>(words: impl Iterator<Item = &'a String>) -> String {
     quoted.collect::<Vec<_>>().join(" ")
 }
 
+/// The scheme, host and port of an address.
+fn origin(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    let port = if scheme == "https" { ":443" } else { ":80" };
+    format!("{scheme}://{}", host.strip_suffix(port).unwrap_or(host)).to_ascii_lowercase()
+}
+
 /// What the fields say, as a server.
 fn described(
     server: &McpServer,
@@ -106,8 +114,13 @@ impl Workbench {
             .url
             .clone()
             .unwrap_or_else(|| joined(server.command.iter().chain(&server.args)));
-        let variables = server
-            .env_vars
+        // Of a tool at a URL the rows are its headers, whose names are only known from what is kept.
+        let rows: Vec<String> = if server.url.is_some() {
+            kept.keys().cloned().collect()
+        } else {
+            server.env_vars.clone()
+        };
+        let variables = rows
             .iter()
             .map(|variable| {
                 let value = Self::masked_field(window, cx);
@@ -123,8 +136,12 @@ impl Workbench {
                 }
             })
             .collect();
-        let new_variable =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Variable name")));
+        let hint = if server.url.is_some() {
+            tr("Header name")
+        } else {
+            tr("Variable name")
+        };
+        let new_variable = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let editing = Editing {
             old: server.name.clone(),
             name: Self::filled_field(&server.name, window, cx),
@@ -159,15 +176,31 @@ impl Workbench {
         };
         let field = editing.new_variable.clone();
         let name = field.read(cx).value().trim().to_owned();
-        let plain = name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        let header = editing.server.url.is_some();
+        let plain = if header {
+            bot_tools::header_name(&name)
+        } else {
+            name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
         let value = Self::masked_field(window, cx);
         let Some(editing) = self.editing() else {
             return;
         };
-        if !plain || editing.variables.iter().any(|one| one.name == name) {
-            editing.problem =
-                Some(tr("A variable is named by letters, digits and _, once.").to_owned());
+        let taken = editing.variables.iter().any(|one| {
+            if header {
+                one.name.eq_ignore_ascii_case(&name)
+            } else {
+                one.name == name
+            }
+        });
+        if !plain || taken {
+            let problem = if header {
+                tr("Each header or environment name must be unique.")
+            } else {
+                tr("A variable is named by letters, digits and _, once.")
+            };
+            editing.problem = Some(problem.to_owned());
         } else {
             editing.variables.push(Variable { name, value });
             editing.problem = None;
@@ -201,12 +234,25 @@ impl Workbench {
         let mut values = Values::new();
         if server.command.is_some() {
             server.env_vars = editing.variables.iter().map(|v| v.name.clone()).collect();
-            for variable in &editing.variables {
-                let typed = variable.value.read(cx).value().to_string();
-                let value = Some(typed).filter(|typed| !typed.is_empty());
-                if let Some(value) = value.or_else(|| kept.get(&variable.name).cloned()) {
+        }
+        // What was saved for one address is not sent to another site.
+        let moved = server.url.as_deref().map(origin) != editing.server.url.as_deref().map(origin);
+        for variable in &editing.variables {
+            let typed = variable.value.read(cx).value().to_string();
+            let saved = kept.get(&variable.name).filter(|_| !moved).cloned();
+            let value = Some(typed).filter(|typed| !typed.is_empty());
+            match value.or(saved) {
+                Some(value) => {
                     values.insert(variable.name.clone(), value);
                 }
+                // A variable without a value is taken from the environment; a header has no other source.
+                None if server.url.is_some() => {
+                    return Some(Err(tr(
+                        "Enter a valid name and value for every row, or remove the row.",
+                    )
+                    .to_owned()));
+                }
+                None => {}
             }
         }
         let lost = kept
@@ -247,10 +293,12 @@ impl Workbench {
             return self.write_tool(&bot, &old, server, values, cx);
         }
         let title = trf("Save the changes to {}?", &[&old]);
-        let lines = vec![Line::Warning(trf(
-            "The saved values of these variables are lost: {}",
-            &[&lost.join(", ")],
-        ))];
+        let message = if server.url.is_some() {
+            "The saved values of these headers are lost: {}"
+        } else {
+            "The saved values of these variables are lost: {}"
+        };
+        let lines = vec![Line::Warning(trf(message, &[&lost.join(", ")]))];
         let save = Choice::new("replace-values", "Save", true, move |this, _, cx| {
             this.write_tool(&bot, &old, server.clone(), values.clone(), cx);
         });
@@ -286,15 +334,9 @@ impl Workbench {
         }
     }
 
-    pub(super) fn tool_editor(editing: &Editing, cx: &Context<Self>) -> Div {
+    /// The variables of a tool that a program starts, or the headers of one at a URL.
+    fn tool_rows(editing: &Editing, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let titled = |title: &'static str, input: &Entity<InputState>| {
-            div()
-                .flex()
-                .flex_col()
-                .child(div().text_xs().text_color(muted).child(tr(title)))
-                .child(Input::new(input).small())
-        };
         let starts = editing.server.command.is_some();
         let variables = editing.variables.iter().enumerate().map(|(at, variable)| {
             let remove = Button::new(("drop-variable", at))
@@ -324,10 +366,46 @@ impl Workbench {
                     .child(Input::new(&editing.new_variable).small()),
             )
             .child(
-                button("add-variable", tr("Add variable"), false, cx)
-                    .debug_selector(|| "add-variable".to_owned())
-                    .on_click(cx.listener(|this, _, window, cx| this.add_variable(window, cx))),
+                button(
+                    "add-variable",
+                    if editing.server.command.is_some() {
+                        tr("Add variable")
+                    } else {
+                        tr("Add header")
+                    },
+                    false,
+                    cx,
+                )
+                .debug_selector(|| "add-variable".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| this.add_variable(window, cx))),
             );
+        div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_xs().text_color(muted).child(tr(if starts {
+                        "Variables"
+                    } else {
+                        "Headers"
+                    })))
+                    .children(variables)
+                    .child(add)
+                    .children((!starts).then(|| {
+                        div().text_xs().text_color(muted).child(tr(
+                            "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it.",
+                        ))
+                    }))
+    }
+
+    pub(super) fn tool_editor(editing: &Editing, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str, input: &Entity<InputState>| {
+            div()
+                .flex()
+                .flex_col()
+                .child(div().text_xs().text_color(muted).child(tr(title)))
+                .child(Input::new(input).small())
+        };
         div()
             .debug_selector(|| "tool-editor".to_owned())
             .flex()
@@ -339,15 +417,7 @@ impl Workbench {
             .border_color(cx.theme().border)
             .child(titled("Name", &editing.name))
             .child(titled("Server URL or start command", &editing.source))
-            .children(starts.then(|| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(div().text_xs().text_color(muted).child(tr("Variables")))
-                    .children(variables)
-                    .child(add)
-            }))
+            .child(Self::tool_rows(editing, cx))
             .children(
                 editing
                     .problem

@@ -20,7 +20,7 @@ pub fn run(
 ) -> Result<(), String> {
     // What an agent starts in the place of a tool whose values are kept.
     if let ["serve", home, name] = *words {
-        return Err(bot_tools::serve(std::path::Path::new(home), name));
+        return bot_tools::serve(std::path::Path::new(home), name);
     }
     let (verb, mut options) = match words {
         [verb, rest @ ..] if !verb.starts_with("--") => (*verb, rest.iter()),

@@ -1469,7 +1469,8 @@ pictures in a copy.
 
 As in Orca, the field of a bot's tools takes a URL, a start command (with `NAME=value` before it), an `mcpServers`
 block of JSON, and `claude mcp add`, `claude mcp add-json` and `codex mcp add` lines. Values of variables are dropped
-and their names told. Unlike Orca, a paste with headers is refused, since orcxide keeps none, and one entry that
+and their names told. Headers are kept by the window (see
+"Bots: the headers of a tool"), and one entry that
 cannot be carried refuses the whole paste rather than being left out without a word. A name that the paste chose and
 that is taken is refused; nothing is replaced. JSON with comments is not read.
 
@@ -3621,3 +3622,18 @@ one session. Arguments of the user that name a model or an effort stand, and the
   theme, and puts that back when turned off. Turning it on in the window asks first, naming the file. Unlike Orca, only
   the usual configuration directory (`CLAUDE_CONFIG_DIR` or `~/.claude`) is synced, not those of accounts, and the
   version of Claude Code is not asked for whether it loads custom themes.
+
+## Bots: the headers of a tool (#332, #655)
+
+- Orca keeps the headers of a tool sealed by the app, outside the bot's folder, and the agent reaches the tool through
+  an HTTP relay of the app. orcxide keeps them where it keeps the values of variables, `.orcxide/bot-tools.json` of the
+  home, readable by the owner only. A bot can read its own home, so this keeps them off command lines, out of the
+  agents' configuration and out of copies of the bot, not away from the bot itself.
+- There is no process of orcxide that always runs, so the relay is one of the agent's own: a tool at a URL with headers
+  is handed to the agent as the command `orcxide bot tools serve`, which carries what is said over the streamable HTTP
+  transport with `curl`, the address and the headers on its input. Redirects are not followed. It does not open the
+  stream on which a server can speak outside an answer, so what such a server says on its own is not heard.
+- Headers come in by pasting in the window and by "Edit" of a tool; the command line, which a bot types too, refuses
+  them. A header whose value is read from the environment (`$NAME`, `${NAME}`, `<token>`) is refused.
+- When a tool is pointed at another scheme, host or port, the saved values are not sent there: they have to be typed
+  again, and the question before saving names them.

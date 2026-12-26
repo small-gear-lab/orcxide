@@ -1673,7 +1673,6 @@
   "A name is for one tool.": "이름은 도구 하나에만 지정할 수 있습니다.",
   "Check the mcp add command: a name and a URL or command.": "mcp add 명령을 확인하세요. 이름과 URL 또는 명령이 필요합니다.",
   "Check the pasted JSON: it doesn’t parse.": "붙여넣은 JSON을 확인하세요. 해석할 수 없습니다.",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide는 이 서버를 그대로 추가할 수 없습니다. 헤더, SSE, 자체 OAuth 클라이언트 또는 환경에서 읽는 값을 사용합니다.",
   "Drop here to pin without changing status.": "여기에 놓으면 상태를 바꾸지 않고 고정합니다.",
   "Empty": "비어 있음",
   "Find in page...": "페이지에서 찾기...",
@@ -1920,7 +1919,6 @@
   "Save the changes to {}?": "{}의 변경 사항을 저장할까요?",
   "The saved values of these variables are lost: {}": "다음 변수의 저장된 값이 사라집니다: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "편집기를 연 뒤 도구가 변경되었습니다. 닫았다가 다시 연 뒤 저장하세요.",
-  "there is no tool {} that a command starts": "명령으로 시작하는 도구 {}이(가) 없습니다",
   "Set in your environment: {}": "환경에 설정하세요: {}",
   "Default bot for my requests": "내 요청을 맡을 기본 봇",
   "It takes a line of yours that starts with {} and names no bot.": "{}(으)로 시작하고 봇 이름이 없는 내 줄을 처리합니다.",
@@ -3886,5 +3884,15 @@
   "When a pull request is ready for review": "풀 리퀘스트가 리뷰 준비되면",
   "When you are assigned on GitHub": "GitHub에서 담당자로 지정되면",
   "When you are mentioned on GitHub": "GitHub에서 멘션되면",
-  "When your review is requested": "리뷰 요청을 받으면"
+  "When your review is requested": "리뷰 요청을 받으면",
+  "Each header or environment name must be unique.": "헤더 이름과 환경 변수 이름은 각각 고유해야 합니다.",
+  "Enter a valid name and value for every row, or remove the row.": "모든 행에 올바른 이름과 값을 입력하거나 행을 삭제하세요.",
+  "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it.": "저장된 값은 비공개로 유지됩니다. 저장된 값을 유지하려면 비워 두고, 바꾸려면 값을 입력하고, 삭제하려면 해당 행을 제거하세요.",
+  "orcxide cannot add this server as written: it uses SSE, its own OAuth client, or a value read from the environment.": "orcxide는 이 서버를 작성된 그대로 추가할 수 없습니다. SSE, 자체 OAuth 클라이언트 또는 환경에서 읽는 값을 사용합니다.",
+  "Headers are added in the window, in the settings of the bot.": "헤더는 창의 봇 설정에서 추가합니다.",
+  "there is no tool {}": "{} 도구가 없습니다",
+  "Header name": "헤더 이름",
+  "Headers": "헤더",
+  "Add header": "헤더 추가",
+  "The saved values of these headers are lost: {}": "다음 헤더의 저장된 값이 사라집니다: {}"
 }

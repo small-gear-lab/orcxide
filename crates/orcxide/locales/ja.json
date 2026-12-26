@@ -1684,7 +1684,6 @@
   "A name is for one tool.": "名前を指定できるのは 1 つのツールだけです。",
   "Check the mcp add command: a name and a URL or command.": "mcp add コマンドを確認してください。名前と、URL またはコマンドが必要です。",
   "Check the pasted JSON: it doesn’t parse.": "貼り付けた JSON を確認してください。解析できません。",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide はこのサーバーを書かれたとおりには追加できません。ヘッダー、SSE、独自の OAuth クライアント、または環境から読む値を使っています。",
   "Drop here to pin without changing status.": "ここにドロップすると、状態を変えずにピン留めします。",
   "Empty": "空",
   "Find in page...": "ページ内を検索...",
@@ -1931,7 +1930,6 @@
   "Save the changes to {}?": "{} の変更を保存する?",
   "The saved values of these variables are lost: {}": "次の変数の保存済みの値は失われる: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "エディタを開いた後でツールが変更された。閉じて開き直してから保存してね。",
-  "there is no tool {} that a command starts": "コマンドで起動するツール {} はない",
   "Set in your environment: {}": "環境変数に設定してね: {}",
   "Default bot for my requests": "自分のリクエストに使うデフォルトのボット",
   "It takes a line of yours that starts with {} and names no bot.": "{} で始まってボット名がない、あなたの行を引き受ける。",
@@ -3885,5 +3883,15 @@
   "When a pull request is ready for review": "プルリクエストがレビュー可能になったとき",
   "When you are assigned on GitHub": "GitHubで担当に割り当てられたとき",
   "When you are mentioned on GitHub": "GitHubでメンションされたとき",
-  "When your review is requested": "レビューを依頼されたとき"
+  "When your review is requested": "レビューを依頼されたとき",
+  "Each header or environment name must be unique.": "ヘッダー名と環境変数名はそれぞれ一意にしてください。",
+  "Enter a valid name and value for every row, or remove the row.": "すべての行に有効な名前と値を入力するか、その行を削除してください。",
+  "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it.": "保存済みの値は非公開のままです。保存済みの値を空欄のままにすると維持され、値を入力すると置き換えられ、行を削除すると削除されます。",
+  "orcxide cannot add this server as written: it uses SSE, its own OAuth client, or a value read from the environment.": "orcxide はこのサーバーを書かれたとおりには追加できません。SSE、独自の OAuth クライアント、または環境から読む値を使っています。",
+  "Headers are added in the window, in the settings of the bot.": "ヘッダーはウィンドウのボット設定で追加してください。",
+  "there is no tool {}": "ツール {} はない",
+  "Header name": "ヘッダー名",
+  "Headers": "ヘッダー",
+  "Add header": "ヘッダーを追加",
+  "The saved values of these headers are lost: {}": "次のヘッダーの保存済みの値は失われます: {}"
 }

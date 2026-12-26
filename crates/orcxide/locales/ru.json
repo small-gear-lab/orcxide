@@ -1673,7 +1673,6 @@
   "A name is for one tool.": "Имя задаётся только для одного инструмента.",
   "Check the mcp add command: a name and a URL or command.": "Проверьте команду mcp add: имя и URL или команда.",
   "Check the pasted JSON: it doesn’t parse.": "Проверьте вставленный JSON: он не разбирается.",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide не может добавить этот сервер в таком виде: он использует заголовки, SSE, собственный клиент OAuth или значение из окружения.",
   "Drop here to pin without changing status.": "Перетащите сюда, чтобы закрепить без смены статуса.",
   "Empty": "Пусто",
   "Find in page...": "Найти на странице...",
@@ -1920,7 +1919,6 @@
   "Save the changes to {}?": "Сохранить изменения в {}?",
   "The saved values of these variables are lost: {}": "Сохранённые значения этих переменных будут потеряны: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "Инструменты изменились после открытия редактора. Закройте и откройте его снова перед сохранением.",
-  "there is no tool {} that a command starts": "нет инструмента {}, запускаемого командой",
   "Set in your environment: {}": "Задайте в своём окружении: {}",
   "Default bot for my requests": "Бот по умолчанию для моих запросов",
   "It takes a line of yours that starts with {} and names no bot.": "Он берёт вашу строку, которая начинается с {} и не называет бота.",
@@ -3886,5 +3884,15 @@
   "When a pull request is ready for review": "Когда pull request готов к ревью",
   "When you are assigned on GitHub": "Когда вас назначают на GitHub",
   "When you are mentioned on GitHub": "Когда вас упоминают на GitHub",
-  "When your review is requested": "Когда запрашивают ваше ревью"
+  "When your review is requested": "Когда запрашивают ваше ревью",
+  "Each header or environment name must be unique.": "Каждое имя заголовка или переменной окружения должно быть уникальным.",
+  "Enter a valid name and value for every row, or remove the row.": "Введите правильные имя и значение в каждой строке или удалите строку.",
+  "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it.": "Сохранённые значения остаются закрытыми. Оставьте поле пустым, чтобы не менять сохранённое значение, введите новое, чтобы заменить его, или удалите строку, чтобы стереть его.",
+  "orcxide cannot add this server as written: it uses SSE, its own OAuth client, or a value read from the environment.": "orcxide не может добавить этот сервер в таком виде: он использует SSE, собственный клиент OAuth или значение из окружения.",
+  "Headers are added in the window, in the settings of the bot.": "Заголовки добавляются в окне, в настройках бота.",
+  "there is no tool {}": "инструмента {} нет",
+  "Header name": "Имя заголовка",
+  "Headers": "Заголовки",
+  "Add header": "Добавить заголовок",
+  "The saved values of these headers are lost: {}": "Сохранённые значения этих заголовков будут потеряны: {}"
 }

@@ -1673,7 +1673,6 @@
   "A name is for one tool.": "名称只能用于一个工具。",
   "Check the mcp add command: a name and a URL or command.": "请检查 mcp add 命令：需要名称和 URL 或命令。",
   "Check the pasted JSON: it doesn’t parse.": "请检查粘贴的 JSON：无法解析。",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "orcxide 无法按原样添加此服务器：它使用请求头、SSE、自带的 OAuth 客户端或从环境读取的值。",
   "Drop here to pin without changing status.": "拖到此处可固定，且不更改状态。",
   "Empty": "空",
   "Find in page...": "在页面中查找...",
@@ -1920,7 +1919,6 @@
   "Save the changes to {}?": "保存对 {} 的更改？",
   "The saved values of these variables are lost: {}": "以下变量已保存的值将丢失：{}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "打开编辑器后工具已更改。请关闭并重新打开后再保存。",
-  "there is no tool {} that a command starts": "没有由命令启动的工具 {}",
   "Set in your environment: {}": "请在你的环境中设置：{}",
   "Default bot for my requests": "处理我的请求的默认 bot",
   "It takes a line of yours that starts with {} and names no bot.": "处理你以 {} 开头且未指明机器人的行。",
@@ -3886,5 +3884,15 @@
   "When a pull request is ready for review": "拉取请求可评审时",
   "When you are assigned on GitHub": "在 GitHub 上指派给你时",
   "When you are mentioned on GitHub": "在 GitHub 上提及你时",
-  "When your review is requested": "请求你评审时"
+  "When your review is requested": "请求你评审时",
+  "Each header or environment name must be unique.": "每个请求头或环境变量名称都必须唯一",
+  "Enter a valid name and value for every row, or remove the row.": "请为每一行输入有效的名称和值，或删除该行",
+  "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it.": "已保存的值会保密。将已保存的值留空可保留它，输入新值可替换它，移除其所在行可删除它",
+  "orcxide cannot add this server as written: it uses SSE, its own OAuth client, or a value read from the environment.": "orcxide 无法按原样添加此服务器：它使用了 SSE、自带的 OAuth 客户端或从环境读取的值。",
+  "Headers are added in the window, in the settings of the bot.": "请在窗口的机器人设置中添加请求头。",
+  "there is no tool {}": "没有工具 {}",
+  "Header name": "请求头名称",
+  "Headers": "请求头",
+  "Add header": "添加请求头",
+  "The saved values of these headers are lost: {}": "以下请求头的已保存值将丢失：{}"
 }

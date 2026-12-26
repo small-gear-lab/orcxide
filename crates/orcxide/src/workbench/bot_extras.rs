@@ -73,15 +73,15 @@ fn named(path: &Path) -> String {
         .into_owned()
 }
 
-/// The names of the servers Codex starts by a command. A URL of the same name would be merged into one of them,
-/// which stops every conversation from starting.
-fn codex_commands(config: &Path) -> Vec<String> {
+/// The names of the servers that Codex is configured with. A tool of the same name would be merged into one of them,
+/// which stops every conversation from starting when one is a URL and the other a command.
+fn codex_names(config: &Path) -> Vec<String> {
     let text = fs::read_to_string(config).unwrap_or_default();
     let table = text.parse::<toml::Table>().unwrap_or_default();
     let servers = table.get("mcp_servers").and_then(toml::Value::as_table);
-    let commands = servers.into_iter().flatten();
-    commands
-        .filter(|(_, server)| server.get("command").is_some())
+    servers
+        .into_iter()
+        .flatten()
         .map(|(name, _)| name.clone())
         .collect()
 }
@@ -202,9 +202,15 @@ impl Workbench {
             }
             page.extras.checked.insert(tool.name.clone(), None);
             let (name, home, folder) = (tool.name.clone(), bot.home.clone(), bot.folder.clone());
-            let server = bot_tools::handed(&home, tool, &program);
+            // One at a URL is asked directly, with its headers, so that a refusal is told apart.
+            let (server, headers) = if tool.url.is_some() {
+                let headers = bot_tools::values(&home, &name).unwrap_or_default();
+                (tool, headers.into_iter().collect::<Vec<_>>())
+            } else {
+                (bot_tools::handed(&home, tool, &program), Vec::new())
+            };
             let found = cx.background_spawn(async move {
-                mcp::check_connection(&server, Some(&home), &["curl"])
+                mcp::check_connection(&server, &headers, Some(&home), &["curl"])
             });
             cx.spawn_in(window, async move |this, cx| {
                 let found = found.await;
@@ -279,7 +285,7 @@ impl Workbench {
     /// The names that a tool reached at a URL cannot have.
     pub(super) fn codex_taken(&self) -> Vec<String> {
         let roots = self.session_roots.as_ref();
-        roots.map_or_default(|r| codex_commands(&r.codex.join("config.toml")))
+        roots.map_or_default(|r| codex_names(&r.codex.join("config.toml")))
     }
 
     fn ask_taking(&mut self, taken: Taken, window: &mut Window, cx: &mut Context<Self>) {
@@ -292,10 +298,14 @@ impl Workbench {
                 let kept = bot_tools::values(&bot.home, name).unwrap_or_default();
                 if !kept.is_empty() {
                     let names: Vec<&str> = kept.keys().map(String::as_str).collect();
-                    lines.push(Line::Warning(trf(
-                        "The saved values of these variables are lost: {}",
-                        &[&names.join(", ")],
-                    )));
+                    let tools = bot_tools::read(&bot.home).unwrap_or_default();
+                    let remote = tools.iter().any(|t| t.name == *name && t.url.is_some());
+                    let message = if remote {
+                        "The saved values of these headers are lost: {}"
+                    } else {
+                        "The saved values of these variables are lost: {}"
+                    };
+                    lines.push(Line::Warning(trf(message, &[&names.join(", ")])));
                 }
                 (trf("Remove the tool {}?", &[name]), lines)
             }

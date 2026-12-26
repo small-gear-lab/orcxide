@@ -1673,7 +1673,6 @@
   "A name is for one tool.": "Um nome vale para uma única ferramenta.",
   "Check the mcp add command: a name and a URL or command.": "Verifique o comando mcp add: um nome e uma URL ou um comando.",
   "Check the pasted JSON: it doesn’t parse.": "Verifique o JSON colado: ele não pode ser lido.",
-  "orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.": "O orcxide não pode adicionar este servidor como está: ele usa cabeçalhos, SSE, o próprio cliente OAuth ou um valor lido do ambiente.",
   "Drop here to pin without changing status.": "Solte aqui para fixar sem mudar o status.",
   "Empty": "Vazio",
   "Find in page...": "Localizar na página...",
@@ -1920,7 +1919,6 @@
   "Save the changes to {}?": "Salvar as alterações em {}?",
   "The saved values of these variables are lost: {}": "Os valores salvos destas variáveis serão perdidos: {}",
   "Tools changed since this editor opened. Close and reopen it before saving.": "As ferramentas mudaram desde que o editor foi aberto. Feche e abra de novo antes de salvar.",
-  "there is no tool {} that a command starts": "não há ferramenta {} iniciada por um comando",
   "Set in your environment: {}": "Defina no seu ambiente: {}",
   "Default bot for my requests": "Bot padrão para minhas solicitações",
   "It takes a line of yours that starts with {} and names no bot.": "Ele assume uma linha sua que comece com {} e não cite nenhum bot.",
@@ -3886,5 +3884,15 @@
   "When a pull request is ready for review": "Quando um pull request está pronto para revisão",
   "When you are assigned on GitHub": "Quando você é atribuído no GitHub",
   "When you are mentioned on GitHub": "Quando você é mencionado no GitHub",
-  "When your review is requested": "Quando pedem sua revisão"
+  "When your review is requested": "Quando pedem sua revisão",
+  "Each header or environment name must be unique.": "Cada nome de cabeçalho ou de ambiente deve ser único.",
+  "Enter a valid name and value for every row, or remove the row.": "Digite um nome e um valor válidos em cada linha ou remova a linha.",
+  "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it.": "Valores salvos ficam privados. Deixe um valor salvo em branco para mantê-lo, digite um valor para substituí-lo, ou remova a linha para excluí-lo.",
+  "orcxide cannot add this server as written: it uses SSE, its own OAuth client, or a value read from the environment.": "O orcxide não consegue adicionar este servidor como está escrito: ele usa SSE, um cliente OAuth próprio ou um valor lido do ambiente.",
+  "Headers are added in the window, in the settings of the bot.": "Os cabeçalhos são adicionados na janela, nas configurações do bot.",
+  "there is no tool {}": "não há a ferramenta {}",
+  "Header name": "Nome do cabeçalho",
+  "Headers": "Cabeçalhos",
+  "Add header": "Adicionar cabeçalho",
+  "The saved values of these headers are lost: {}": "Os valores salvos destes cabeçalhos serão perdidos: {}"
 }

@@ -262,7 +262,7 @@ impl Workbench {
         self.settings.mcp.checked.insert(name.clone(), None);
         let directory = self.workspace().path.clone();
         let found = cx.background_spawn(async move {
-            mcp::check_connection(&server, directory.as_deref(), &["curl"])
+            mcp::check_connection(&server, &[], directory.as_deref(), &["curl"])
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
