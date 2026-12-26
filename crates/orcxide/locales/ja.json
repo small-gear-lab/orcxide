@@ -3956,5 +3956,6 @@
   "Party": "パーティー",
   "Security": "セキュリティ",
   "No outfit": "衣装なし",
-  "Outfit": "衣装"
+  "Outfit": "衣装",
+  "That image is under 128 pixels on a side.": "この画像は辺が 128 ピクセル未満です。"
 }

@@ -5565,7 +5565,7 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
     assert_eq!(bot_names(&view, cx), ["Ranger"]);
 
     let source = root.join("face.png");
-    std::fs::write(&source, b"\x89PNG\r\n\x1a\n").expect("written");
+    std::fs::write(&source, square_png()).expect("written");
     let pick = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             view.update(cx, |workbench, cx| {
@@ -5592,6 +5592,15 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
     cx.run_until_parked();
     assert_eq!(bot_names(&view, cx), ["Ranger"]);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A picture that can be brought for a bot.
+fn square_png() -> Vec<u8> {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(200, 200)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .expect("encoded");
+    png.into_inner()
 }
 
 #[gpui_kit::test]
@@ -5636,7 +5645,7 @@ fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agree
     press("mascot-color-0", cx);
 
     // What the clipboard holds is taken over a mascot without a question.
-    let bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    let bytes = square_png();
     let image = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, bytes);
     cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&image));
     let paste = |cx: &mut VisualTestContext| {

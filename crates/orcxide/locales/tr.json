@@ -3957,5 +3957,6 @@
   "Party": "Parti",
   "Security": "Güvenlik",
   "No outfit": "Kıyafetsiz",
-  "Outfit": "Kıyafet"
+  "Outfit": "Kıyafet",
+  "That image is under 128 pixels on a side.": "Bu görselin bir kenarı 128 pikselden kısa."
 }

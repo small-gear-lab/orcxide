@@ -3957,5 +3957,6 @@
   "Party": "派對",
   "Security": "安全",
   "No outfit": "無裝扮",
-  "Outfit": "裝扮"
+  "Outfit": "裝扮",
+  "That image is under 128 pixels on a side.": "該圖片有一邊小於 128 像素。"
 }

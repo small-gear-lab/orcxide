@@ -16,6 +16,7 @@ mod bot_look_policy;
 mod bot_memory;
 mod bot_mentions;
 mod bot_offer;
+mod bot_picture;
 mod bot_quiet;
 mod bot_results;
 mod bot_skills;

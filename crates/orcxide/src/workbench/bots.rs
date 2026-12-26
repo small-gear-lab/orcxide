@@ -190,6 +190,7 @@ pub(super) fn said(error: &BotError) -> String {
         BotError::NameHasControls => tr("Bot names cannot contain control characters").to_owned(),
         BotError::NoSuchBot(name) => trf("There is no bot {}", &[name]),
         BotError::PictureTooBig => tr("That image is over 10 MB.").to_owned(),
+        BotError::PictureTooSmall => tr("That image is under 128 pixels on a side.").to_owned(),
         BotError::PictureUnreadable => tr("That image can’t be read. Try PNG or JPEG.").to_owned(),
         BotError::File(error) => error.clone(),
     }

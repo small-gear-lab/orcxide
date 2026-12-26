@@ -3957,5 +3957,6 @@
   "Party": "Fête",
   "Security": "Sécurité",
   "No outfit": "Sans tenue",
-  "Outfit": "Tenue"
+  "Outfit": "Tenue",
+  "That image is under 128 pixels on a side.": "Cette image fait moins de 128 pixels de côté."
 }

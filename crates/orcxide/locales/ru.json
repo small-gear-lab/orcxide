@@ -3957,5 +3957,6 @@
   "Party": "Праздник",
   "Security": "Безопасность",
   "No outfit": "Без наряда",
-  "Outfit": "Наряд"
+  "Outfit": "Наряд",
+  "That image is under 128 pixels on a side.": "Сторона этого изображения меньше 128 пикселей."
 }

@@ -5429,6 +5429,7 @@ dependencies = [
  "encoding_rs",
  "fancy-regex 0.16.2",
  "ignore",
+ "image",
  "jiff 1.1.1",
  "rusqlite",
  "rustix",

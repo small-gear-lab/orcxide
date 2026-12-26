@@ -160,6 +160,7 @@ pub enum BotError {
     NameHasControls,
     NoSuchBot(String),
     PictureTooBig,
+    PictureTooSmall,
     /// Not a PNG or a JPEG file.
     PictureUnreadable,
     File(String),
@@ -173,6 +174,7 @@ impl std::fmt::Display for BotError {
             Self::NameHasControls => f.write_str("bot names cannot contain control characters"),
             Self::NoSuchBot(name) => write!(f, "{name:?}: there is no bot of that name"),
             Self::PictureTooBig => f.write_str("that image is over 10 MB"),
+            Self::PictureTooSmall => f.write_str("that image is under 128 pixels on a side"),
             Self::PictureUnreadable => f.write_str("that image cannot be read; try PNG or JPEG"),
             Self::File(error) => f.write_str(error),
         }
@@ -917,11 +919,12 @@ impl Bots {
         self.set_picture_bytes(folder, &kind, &bytes)
     }
 
-    /// Keep `bytes`, a picture of the `kind` "png", "jpg" or "jpeg", as the picture of a bot.
+    /// Keep `bytes`, a picture of the `kind` "png", "jpg" or "jpeg", as the picture of a bot: the square in its
+    /// middle, at 512 px.
     ///
     /// # Errors
     ///
-    /// When it is not a PNG or JPEG of at most 10 MB, or cannot be written.
+    /// When it is not a PNG or JPEG of at most 10 MB and at least 128 px, or cannot be written.
     pub fn set_picture_bytes(
         &self,
         folder: &str,
@@ -938,8 +941,8 @@ impl Bots {
             return Err(BotError::PictureUnreadable);
         }
         // A new name each time: what was shown before is kept by its name.
-        let name = format!("picture-{}.{kind}", nanoseconds().unwrap_or_default());
-        self.write_picture(folder, name, bytes)
+        let name = format!("picture-{}.png", nanoseconds().unwrap_or_default());
+        self.write_picture(folder, name, &crate::bot_picture::squared(bytes)?)
     }
 
     /// Give a bot the mascot `id` on `color` as its picture.
@@ -1402,10 +1405,11 @@ mod tests {
             bots.set_picture("scout", &text),
             Err(BotError::PictureUnreadable)
         );
-        fs::write(&source, b"\x89PNG\r\n\x1a\nfirst").expect("written");
+        fs::write(&source, crate::bot_picture::tests::wide(300, 200)).expect("written");
         let first = bots.set_picture("scout", &source).expect("kept");
         let first = first.picture.expect("a picture");
-        assert_eq!(
+        assert_eq!(first.extension().and_then(|e| e.to_str()), Some("png"));
+        assert_ne!(
             fs::read(&first).expect("copy"),
             fs::read(&source).expect("source")
         );

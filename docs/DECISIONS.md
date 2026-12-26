@@ -3467,13 +3467,16 @@ A new bot, made in the window or with `orcxide bot create`, has one of Orca's ma
 Orca's colours and any color of one's own. A mascot is written into the home of the bot as an SVG with its color filled
 in, as Orca fills it for its own pictures, and its file name says which mascot, color and outfit it is; so everything
 that shows a bot's picture shows it, and no field of `bot.json` is added. "Paste picture" takes a PNG or JPEG from the
-clipboard. Replacing a picture that was brought asks, as its copy is deleted; replacing a mascot does not.
+clipboard. What is brought, from a file or the clipboard, is turned as its camera says, cut square from its middle and
+kept as a 512 px PNG, and one under 128 px on its short side is refused, as in Orca; the file it came from is not
+touched. Pictures brought before are left as they are, and Orca's softening of a picture whose PNG is over 2 MB is not
+done. Replacing a picture that was brought asks, as its copy is deleted; replacing a mascot does not.
 
 A mascot can wear one of Orca's nine outfits. The art is Orca's large sheets; the picture holds its outfit's whole sheet
 and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is up to about 400 KB). The face
 an outfit redraws (eyes looking down) is drawn as Orca draws it.
 
-Missing: generated pictures, the crop of a brought picture to a square file, and the icons of folders.
+Missing: generated pictures and the icons of folders.
 
 ## `automations`, as Orca names it (#658)
 

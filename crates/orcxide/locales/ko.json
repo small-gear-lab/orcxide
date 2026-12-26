@@ -3957,5 +3957,6 @@
   "Party": "파티",
   "Security": "보안",
   "No outfit": "의상 없음",
-  "Outfit": "의상"
+  "Outfit": "의상",
+  "That image is under 128 pixels on a side.": "이 이미지는 한 변이 128픽셀 미만입니다."
 }
