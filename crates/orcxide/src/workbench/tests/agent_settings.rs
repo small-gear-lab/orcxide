@@ -135,3 +135,40 @@ fn the_agents_are_looked_for_again_on_the_path_of_the_shell(cx: &mut TestAppCont
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_tab_is_named_after_the_first_prompt_when_that_is_on(cx: &mut TestAppContext) {
+    let (root, view, cx) = agents_page(cx, "agents-titles");
+    let file = root.join("tab-status");
+    std::fs::write(file.with_extension("prompt"), "please fix the login bug").expect("prompt");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let tab = &mut this.workspaces[0].tabs[0];
+            tab.agent = Some("claude".to_owned());
+            tab.status_file = Some(file.clone());
+        });
+    });
+    let title = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.read_statuses(window, cx);
+                this.tab_title(&this.workspaces[0].tabs[0], 0, cx)
+            })
+        })
+    };
+    assert_eq!(title(cx), "Terminal 1", "off by default");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.put_setting("agents.name_tabs", Some(true.into()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(title(cx), "Fix the login bug");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.workspaces[0].tabs[0].custom_title = Some("mine".to_owned());
+        });
+    });
+    assert_eq!(title(cx), "mine");
+    let _ = std::fs::remove_dir_all(&root);
+}

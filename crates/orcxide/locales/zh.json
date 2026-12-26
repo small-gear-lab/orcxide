@@ -3737,5 +3737,7 @@
   "Turn off and stop server": "关闭并停止服务器",
   "Couldn’t turn off sharing.": "无法关闭共享。",
   "Sharing is off, but the server didn’t stop.": "共享已关闭，但服务器未停止。",
-  "{} Run: {}": "{} 请运行：{}"
+  "{} Run: {}": "{} 请运行：{}",
+  "Name tabs automatically": "自动命名标签页",
+  "Titles come from the first agent prompt unless you rename the tab.": "除非重命名标签页，否则标题取自发给智能体的第一条提示。"
 }

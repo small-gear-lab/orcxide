@@ -55,6 +55,7 @@ mod ssh_target;
 mod stand_in;
 mod status;
 mod subagents;
+mod tab_title;
 mod terminal_import;
 mod terminal_view;
 mod title_status;

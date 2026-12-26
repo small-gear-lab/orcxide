@@ -3736,5 +3736,7 @@
   "Turn off and stop server": "オフにしてサーバーを停止",
   "Couldn’t turn off sharing.": "共有をオフにできませんでした。",
   "Sharing is off, but the server didn’t stop.": "共有はオフになりましたが、サーバーは停止しませんでした。",
-  "{} Run: {}": "{} 実行してください: {}"
+  "{} Run: {}": "{} 実行してください: {}",
+  "Name tabs automatically": "タブ名を自動で付ける",
+  "Titles come from the first agent prompt unless you rename the tab.": "タブ名を変更しない限り、エージェントへの最初のプロンプトからタイトルを作ります。"
 }

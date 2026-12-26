@@ -3737,5 +3737,7 @@
   "Turn off and stop server": "關閉並停止伺服器",
   "Couldn’t turn off sharing.": "無法關閉共用。",
   "Sharing is off, but the server didn’t stop.": "共用已關閉，但伺服器未停止。",
-  "{} Run: {}": "{} 請執行：{}"
+  "{} Run: {}": "{} 請執行：{}",
+  "Name tabs automatically": "自動命名分頁",
+  "Titles come from the first agent prompt unless you rename the tab.": "除非重新命名分頁，否則標題取自傳給代理程式的第一則提示。"
 }

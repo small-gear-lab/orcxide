@@ -2,7 +2,10 @@
 
 use crate::i18n::{tr, trf};
 use crate::remotes::Remote;
+use crate::said::first_request;
 use crate::saved::OnHost;
+use crate::tab_title::tab_title;
+use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
@@ -20,7 +23,7 @@ use super::guide::CHAT_AGENTS;
 use super::hosts::{hooks, on_host};
 use super::presence::speaking;
 use super::side::Side;
-use super::{Overlay, Workbench, bots, presence};
+use super::{Id, Overlay, Tab, Workbench, bots, presence};
 use crate::config::disabled_agent;
 use crate::config::{AgentsConfig, Surface};
 use crate::launch::{
@@ -106,9 +109,23 @@ impl AgentsConfig {
         self.trust_folders = config.trust_folders;
         self.codex_own_server = config.codex_own_server;
         self.codex_shared_server_warning = config.codex_shared_server_warning;
+        self.name_tabs = config.name_tabs;
         self.disabled.clone_from(&config.disabled);
         self.settings.clone_from(&config.settings);
     }
+}
+
+/// Name the tab after what its agent was first asked: once, and never over a name of the user.
+fn name_tab(titles: &mut HashMap<Id, String>, tab: &Tab, file: Option<&Path>) -> bool {
+    if tab.custom_title.is_some() || titles.contains_key(&tab.id) {
+        return false;
+    }
+    let prompt = file.and_then(first_request);
+    let Some(title) = prompt.and_then(|prompt| tab_title(&prompt)) else {
+        return false;
+    };
+    titles.insert(tab.id, title);
+    true
 }
 
 impl Workbench {
@@ -609,6 +626,12 @@ impl Workbench {
                 }
                 let seen = looking && at == active && index == workspace.current;
                 let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, cx);
+                if self.agents.name_tabs {
+                    let of_agent = tab.agent.is_some() || typed.is_some();
+                    let file = spoke.as_deref().filter(|_| of_agent);
+                    let file = file.or_else(|| tab.status_file.as_deref().filter(|_| of_agent));
+                    changed |= name_tab(&mut self.inbox.titles, tab, file);
+                }
                 let resting = tab
                     .status_file
                     .as_deref()

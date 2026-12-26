@@ -542,6 +542,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.trust_folders),
     },
     Setting {
+        key: "agents.name_tabs",
+        section: Section::Agents,
+        title: "Name tabs automatically",
+        said: "Titles come from the first agent prompt unless you rename the tab.",
+        control: Control::Switch(|c| c.agents.name_tabs),
+    },
+    Setting {
         key: "agents.codex_own_server",
         section: Section::Agents,
         title: "Separate server per Codex terminal",

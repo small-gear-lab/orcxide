@@ -3737,5 +3737,7 @@
   "Turn off and stop server": "Desativar e parar servidor",
   "Couldn’t turn off sharing.": "Não foi possível desativar o compartilhamento.",
   "Sharing is off, but the server didn’t stop.": "O compartilhamento está desativado, mas o servidor não parou.",
-  "{} Run: {}": "{} Execute: {}"
+  "{} Run: {}": "{} Execute: {}",
+  "Name tabs automatically": "Nomear abas automaticamente",
+  "Titles come from the first agent prompt unless you rename the tab.": "Os títulos vêm do primeiro prompt ao agente, a menos que você renomeie a aba."
 }

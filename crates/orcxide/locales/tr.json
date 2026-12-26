@@ -3737,5 +3737,7 @@
   "Turn off and stop server": "Kapat ve sunucuyu durdur",
   "Couldn’t turn off sharing.": "Paylaşım kapatılamadı.",
   "Sharing is off, but the server didn’t stop.": "Paylaşım kapalı ama sunucu durmadı.",
-  "{} Run: {}": "{} Çalıştırın: {}"
+  "{} Run: {}": "{} Çalıştırın: {}",
+  "Name tabs automatically": "Sekmeleri otomatik adlandır",
+  "Titles come from the first agent prompt unless you rename the tab.": "Sekmeyi yeniden adlandırmadığınız sürece başlıklar ajana ilk isteminizden alınır."
 }

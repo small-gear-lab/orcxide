@@ -59,6 +59,8 @@ impl Filter {
 /// What is chosen in the inbox, and what the agents told of their limits.
 #[derive(Default)]
 pub(super) struct Inbox {
+    /// The names made for tabs from the first prompts of their agents.
+    pub(super) titles: HashMap<Id, String>,
     /// The panes with a Codex that was typed into them, and whether it shares a server.
     pub(super) codex: HashMap<Id, super::codex_server::Watched>,
     /// By agent and account.

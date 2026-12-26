@@ -3737,5 +3737,7 @@
   "Turn off and stop server": "끄고 서버 중지",
   "Couldn’t turn off sharing.": "공유를 끌 수 없습니다.",
   "Sharing is off, but the server didn’t stop.": "공유는 껐지만 서버가 중지되지 않았습니다.",
-  "{} Run: {}": "{} 실행: {}"
+  "{} Run: {}": "{} 실행: {}",
+  "Name tabs automatically": "탭 이름 자동 지정",
+  "Titles come from the first agent prompt unless you rename the tab.": "탭 이름을 바꾸지 않으면 에이전트에 보낸 첫 프롬프트로 제목을 만듭니다."
 }

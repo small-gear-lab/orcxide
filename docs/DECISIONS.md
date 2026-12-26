@@ -3484,3 +3484,9 @@ it, asked at every start so that an older Codex is not broken. A Codex that was 
 orcxide adds nothing to the startup files of a shell, where Orca defines a `codex` function. For that one there is
 the warning, whose fix runs `codex features disable daemon_auto_start` and, only if chosen, `codex app-server daemon
 stop`. Both change what Codex does outside orcxide, so it is asked first.
+
+## Tab names from the first prompt (#646)
+
+Off by default, as in Orca (`tabAutoGenerateTitle`). The name is made from the prompt the hooks told of, by rules
+and without a model. It is made once, is not saved (the prompt is kept beside the status file, so it is made again),
+and never covers a name the user gave. It is shown on the tab; the lists of agents go on naming the agent.

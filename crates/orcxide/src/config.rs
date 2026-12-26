@@ -955,6 +955,8 @@ pub struct AgentsConfig {
     pub codex_own_server: bool,
     /// Say when a Codex in a terminal shares the server of another.
     pub codex_shared_server_warning: bool,
+    /// Name the tab of an agent after what it was first asked.
+    pub name_tabs: bool,
 }
 
 impl Default for AgentsConfig {
@@ -974,6 +976,7 @@ impl Default for AgentsConfig {
             trust_folders: true,
             codex_own_server: true,
             codex_shared_server_warning: true,
+            name_tabs: false,
         }
     }
 }

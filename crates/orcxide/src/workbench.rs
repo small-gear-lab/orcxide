@@ -1118,8 +1118,13 @@ impl Workbench {
     }
 
     fn tab_title(&self, tab: &Tab, index: usize, cx: &App) -> String {
+        let made = self
+            .agents
+            .name_tabs
+            .then(|| self.inbox.titles.get(&tab.id));
         tab.custom_title
             .clone()
+            .or_else(|| made.flatten().cloned())
             .or_else(|| tab.name.clone())
             .or_else(|| self.recognised_name(tab).map(str::to_owned))
             .or_else(|| {
