@@ -189,8 +189,9 @@ impl Repositories {
 
 /// Start a program in this process, with the variables of its project as the daemon gives them.
 fn spawn_here(projects: Option<&Projects>, mut options: SpawnOptions) -> io::Result<Opened> {
-    if let (Some(projects), Some(directory)) = (projects, &options.working_directory) {
-        let own = projects.environment(directory);
+    if let Some(projects) = projects {
+        let directory = options.working_directory.as_deref();
+        let own = projects.terminal_environment(directory, &options.environment);
         options.environment.splice(0..0, own);
     }
     Session::spawn(options, FIRST_SIZE)

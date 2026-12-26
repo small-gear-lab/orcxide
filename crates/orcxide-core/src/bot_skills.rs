@@ -67,6 +67,16 @@ pub fn linked_projects(home: &Path) -> Vec<PathBuf> {
     serde_json::from_str(&text).unwrap_or_default()
 }
 
+/// The projects whose skills a bot uses: the one it is bound to, then those it links.
+fn skill_projects(home: &Path, bound: Option<&Path>) -> Vec<PathBuf> {
+    let mut projects = linked_projects(home);
+    if let Some(bound) = bound {
+        projects.retain(|one| one != bound);
+        projects.insert(0, bound.to_path_buf());
+    }
+    projects
+}
+
 /// Link the project at `path`, or take its link away.
 ///
 /// # Errors
@@ -158,13 +168,13 @@ fn sync_links(folder: &Path, links: &BTreeMap<String, PathBuf>) -> io::Result<()
 /// # Errors
 ///
 /// When a link cannot be made.
-pub fn sync(home: &Path, linked: &Path) -> io::Result<Option<PathBuf>> {
+pub fn sync(home: &Path, bound: Option<&Path>, linked: &Path) -> io::Result<Option<PathBuf>> {
     if !own_skills(home).is_empty() {
         for agent in AGENT_FOLDERS {
             link_own(home, agent)?;
         }
     }
-    let skills: Vec<Skill> = linked_projects(home)
+    let skills: Vec<Skill> = skill_projects(home, bound)
         .iter()
         .flat_map(|project| project_skills(project))
         .collect();
@@ -178,8 +188,8 @@ pub fn sync(home: &Path, linked: &Path) -> io::Result<Option<PathBuf>> {
 
 /// What a chat is told of the skills of the linked projects, for agents that do not load them themselves.
 #[must_use]
-pub fn linked_section(home: &Path) -> Option<String> {
-    let projects: Vec<(String, Vec<Skill>)> = linked_projects(home)
+pub fn linked_section(home: &Path, bound: Option<&Path>) -> Option<String> {
+    let projects: Vec<(String, Vec<Skill>)> = skill_projects(home, bound)
         .iter()
         .map(|path| {
             let name = path.file_name().unwrap_or(path.as_os_str());
@@ -239,24 +249,27 @@ mod tests {
         )
         .expect("link");
         fs::create_dir_all(&home).expect("directory");
-        assert_eq!(sync(&home, &linked).expect("synced"), None);
+        assert_eq!(sync(&home, None, &linked).expect("synced"), None);
         set_linked(&home, &first, true).expect("linked");
         set_linked(&home, &second, true).expect("linked");
 
-        assert_eq!(sync(&home, &linked).expect("synced"), Some(linked.clone()));
+        assert_eq!(
+            sync(&home, None, &linked).expect("synced"),
+            Some(linked.clone())
+        );
         for agent in AGENT_FOLDERS {
             assert!(home.join(agent).join("skills/triage/SKILL.md").is_file());
         }
         assert!(linked.join(".claude/skills/deploy/SKILL.md").is_file());
         assert!(linked.join(".claude/skills/deploy-2/SKILL.md").is_file());
         assert!(!linked.join(".claude/skills/odd").exists());
-        let told = linked_section(&home).expect("section");
+        let told = linked_section(&home, None).expect("section");
         assert!(told.contains("Skills from first, second:"), "{told}");
         assert!(told.contains("- second: deploy — Does deploy."), "{told}");
 
         set_linked(&home, &first, false).expect("unlinked");
         set_linked(&home, &second, false).expect("unlinked");
-        assert_eq!(sync(&home, &linked).expect("synced"), None);
+        assert_eq!(sync(&home, None, &linked).expect("synced"), None);
         assert!(!linked.join(".claude/skills/deploy").exists());
         // The skills of the projects are still theirs.
         assert!(first.join(".agents/skills/deploy/SKILL.md").is_file());
@@ -269,7 +282,7 @@ mod tests {
         let _ = fs::remove_dir_all(&home);
         skill(&home.join("skills"), "triage");
         skill(&home.join(".claude/skills"), "older");
-        sync(&home, &home.join("none")).expect("synced");
+        sync(&home, None, &home.join("none")).expect("synced");
         assert!(home.join(".claude/skills/older/SKILL.md").is_file());
         assert!(home.join(".claude/skills/triage/SKILL.md").is_file());
         let _ = fs::remove_dir_all(&home);

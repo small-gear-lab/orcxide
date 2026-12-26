@@ -14,6 +14,11 @@ use crate::review_notes::ReviewNotes;
 use crate::secrets::{ProjectSecret, SecretCache, SecretSource, SecretTools, secret_environment};
 use crate::worktree::{self, NewWorktree, Removal, Removed, Worktree};
 
+/// Asks a new terminal for the variables of the project at its value, as the chat of a bot bound to it does.
+pub const BOUND_PROJECT_VARIABLE: &str = "ORCXIDE_BOUND_PROJECT";
+/// The names of the secrets of that project that the chat is to get, joined by commas.
+pub const SECRET_GRANTS_VARIABLE: &str = "ORCXIDE_SECRET_GRANTS";
+
 /// Where things are kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Places {
@@ -146,6 +151,43 @@ impl Projects {
             variables.extend(self.secrets_of(&repository.path, &repository.settings.secrets));
             variables
         })
+    }
+
+    /// What a bot that is bound to the project at `repository` gets: its variables, and those of its secrets that
+    /// `grants` names.
+    #[must_use]
+    pub fn bound_environment(&self, repository: &Path, grants: &[String]) -> Vec<(String, String)> {
+        let repositories = self.registry().repositories().to_vec();
+        let Some(found) = repositories.into_iter().find(|r| r.path == repository) else {
+            return Vec::new();
+        };
+        let env = found.settings.env.iter();
+        let mut variables: Vec<_> = env.map(|(n, v)| (n.clone(), v.clone())).collect();
+        let mut secrets = found.settings.secrets;
+        secrets.retain(|secret| grants.contains(&secret.name));
+        variables.extend(self.secrets_of(&found.path, &secrets));
+        variables
+    }
+
+    /// The variables of a new terminal in `directory` that was asked with `asked`: those of the project it works in
+    /// and, before them, those of the project its bot is bound to.
+    #[must_use]
+    pub fn terminal_environment(
+        &self,
+        directory: Option<&Path>,
+        asked: &[(String, String)],
+    ) -> Vec<(String, String)> {
+        let value = |wanted: &str| asked.iter().rfind(|(n, _)| n == wanted).map(|(_, v)| v);
+        let grants: Vec<String> = value(SECRET_GRANTS_VARIABLE).map_or_else(Vec::new, |names| {
+            names.split(',').map(str::to_owned).collect()
+        });
+        let mut own = value(BOUND_PROJECT_VARIABLE).map_or_else(Vec::new, |project| {
+            self.bound_environment(Path::new(project), &grants)
+        });
+        if let Some(directory) = directory {
+            own.extend(self.environment(directory));
+        }
+        own
     }
 
     #[must_use]

@@ -570,6 +570,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: crate::BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         }
     }

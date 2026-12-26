@@ -22,7 +22,9 @@ use super::presence::speaking;
 use super::side::Side;
 use super::{Overlay, Workbench, bots, presence};
 use crate::config::{AgentsConfig, Surface};
-use crate::launch::{Launch, for_bot, launches_of, select_account, terminal_command};
+use crate::launch::{
+    Launch, for_bot, grant_secrets, launches_of, select_account, terminal_command,
+};
 use crate::said::Said;
 use crate::saved::Asleep;
 use crate::status::{FILE_VARIABLE, Status, keep_session, limits_file, session_file};
@@ -465,9 +467,11 @@ impl Workbench {
         if launch.key.is_some()
             && let Some(bot) = bot
             && let Some(store) = &self.bots.store
-            && let Err(error) = for_bot(launch, store, bot, resumed)
         {
-            self.sidebar.report(bots::said(&error));
+            if let Err(error) = for_bot(launch, store, bot, resumed) {
+                self.sidebar.report(bots::said(&error));
+            }
+            grant_secrets(launch, bot);
         }
     }
 

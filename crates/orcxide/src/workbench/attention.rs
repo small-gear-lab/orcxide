@@ -676,6 +676,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         assert!(says(&bot, Status::Waiting) && says(&bot, Status::Done));

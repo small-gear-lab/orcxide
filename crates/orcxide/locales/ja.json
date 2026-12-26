@@ -3616,5 +3616,6 @@
   "URL": "URL",
   "Webhooks": "Webhook",
   "sample": "サンプル",
-  "Standard Webhooks": "Standard Webhooks"
+  "Standard Webhooks": "Standard Webhooks",
+  "Allow this bot to use this project secret during owner-approved runs.": "ボットのオーナーが承認した実行で、このボットがこのプロジェクトシークレットを使用できるようにします。"
 }

@@ -313,6 +313,7 @@ impl Workbench {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         self.close_field(window, cx);

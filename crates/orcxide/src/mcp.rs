@@ -76,7 +76,7 @@ impl McpServer {
         self.agents.is_empty() || self.agents.iter().any(|a| a == agent)
     }
 
-    fn is_in(&self, directory: Option<&Path>) -> bool {
+    pub fn is_in(&self, directory: Option<&Path>) -> bool {
         self.directories.is_empty()
             || directory.is_some_and(|d| self.directories.iter().any(|one| d.starts_with(one)))
     }

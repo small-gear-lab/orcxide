@@ -1492,6 +1492,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         let scout = bots.create("Scout", settings).expect("made");

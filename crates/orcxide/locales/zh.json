@@ -3617,5 +3617,6 @@
   "orcxide makes this secret. You copy it into {} next.": "orcxide 生成此密钥，接下来将它复制到 {}。",
   "URL": "URL",
   "sample": "示例",
-  "Standard Webhooks": "Standard Webhooks"
+  "Standard Webhooks": "Standard Webhooks",
+  "Allow this bot to use this project secret during owner-approved runs.": "允许此 bot 在所有者批准的运行中使用此项目密钥。"
 }

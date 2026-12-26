@@ -3325,3 +3325,15 @@ kept; a delivery that names itself again starts nothing; a hook starts at most 2
 `automations.json` (mode 0600), since the daemon has to check signatures with it, and is left out of a shared bot, as
 keys are. Not built: Orca's per-hook choice of where the results go from the card (the form of the automation has it),
 and waiting calls, as a call starts its run at once.
+
+## Bots: what a bound project gives (#655)
+
+As in Orca, the chats of a bot that is bound to a project are told of it, load its skills and get its variables; where
+Orca gives the MCP servers of the project's repository, orcxide gives those of its configuration whose directories
+include the project. The secrets are granted one by one in the settings of the bot, and changing the project takes every
+grant back. They are given to a chat that the owner starts, from the window or with `orcxide bot start`, and not to what
+runs unattended (automations) or to a chat that a bot starts; Orca has the switches and the rule ("owner-approved runs")
+but, at 2d3012bf3, no run that passes them. The client only names the project and the granted secrets to the daemon,
+which reads the values when it starts the terminal, so none is kept in a layout or sent by a client. This keeps a
+secret from being handed over by mistake, not from an agent that runs as the user. Not built: the project's own
+instructions file (Orca's `instructionsPath` has no setting of its own either).

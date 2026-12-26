@@ -81,10 +81,9 @@ const fn terminal_size(size: Size) -> TerminalSize {
 /// A client that is gone cannot be answered, and needs no answer.
 /// Give a new terminal the variables of its project. What it was asked with is said later, so it wins.
 fn add_project_environment(projects: &Projects, options: &mut SpawnOptions) {
-    if let Some(directory) = &options.working_directory {
-        let own = projects.environment(directory);
-        options.environment.splice(0..0, own);
-    }
+    let directory = options.working_directory.as_deref();
+    let own = projects.terminal_environment(directory, &options.environment);
+    options.environment.splice(0..0, own);
 }
 
 fn answer(outbox: &Outbox, message: &ServerMessage) {

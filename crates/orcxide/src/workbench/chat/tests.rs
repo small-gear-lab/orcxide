@@ -620,6 +620,7 @@ fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     bots.create("Scout Two", settings).expect("made");

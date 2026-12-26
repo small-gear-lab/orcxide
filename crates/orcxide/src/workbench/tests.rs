@@ -5442,6 +5442,7 @@ fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
                 paused: false,
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
+                secret_grants: Vec::new(),
                 items_stale: None,
             };
             store.create("Rex", settings).expect("made");
@@ -5932,6 +5933,7 @@ fn in_the_home_of_scout<'a>(
                 paused: false,
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
+                secret_grants: Vec::new(),
                 items_stale: None,
             };
             store.create("Scout", settings).expect("made");
@@ -6332,6 +6334,7 @@ fn claude_bot() -> orcxide_core::BotSettings {
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     }
 }
@@ -7604,6 +7607,7 @@ fn two_bots<'a>(
                     paused: false,
                     muted: false,
                     notifications: orcxide_core::BotNotifications::default(),
+                    secret_grants: Vec::new(),
                     items_stale: None,
                 };
                 store.create(name, settings).expect("made");
@@ -10506,6 +10510,7 @@ fn several_bots_are_picked_paused_hidden_and_deleted_together(cx: &mut TestAppCo
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         store.create(name, settings).expect("made");
@@ -10611,6 +10616,7 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
@@ -10674,6 +10680,7 @@ fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAp
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
@@ -10734,6 +10741,7 @@ fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestA
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
@@ -10810,6 +10818,7 @@ fn the_results_of_a_bots_automations_land_in_its_home_chat(cx: &mut TestAppConte
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
@@ -11270,6 +11279,47 @@ fn the_menu_of_an_agent_row_marks_copies_and_dismisses(cx: &mut TestAppContext) 
         row(cx).is_none(),
         "the menu of the agent, not of the workspace"
     );
+}
+
+#[gpui_kit::test]
+fn a_bot_is_granted_the_secrets_of_its_project_one_by_one(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-grants", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
+    let repository = orcxide_core::Repository {
+        path: root.join("app"),
+        name: "app".to_owned(),
+        folder: true,
+        settings: orcxide_core::RepositorySettings {
+            secrets: vec![orcxide_core::ProjectSecret {
+                name: "DEPLOY_KEY".to_owned(),
+                source: None,
+            }],
+            ..orcxide_core::RepositorySettings::default()
+        },
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.sidebar.projects.push(orcxide_core::Project {
+                repository: repository.clone(),
+                worktrees: Vec::new(),
+                details: std::collections::BTreeMap::new(),
+                problem: None,
+            });
+            workbench.open_bot_settings("scout", window, cx);
+            workbench.set_of_bot(|bot| bot.project = Some(repository.path.clone()), cx);
+        });
+    });
+    cx.run_until_parked();
+    let grants = || {
+        let store = orcxide_core::Bots::new(root.join("bots"));
+        store.get("scout").expect("scout").settings.secret_grants
+    };
+    assert_eq!(grants(), [] as [String; 0]);
+    press("bot-secret-0", cx);
+    assert_eq!(grants(), ["DEPLOY_KEY"]);
+    press("bot-secret-0", cx);
+    assert_eq!(grants(), [] as [String; 0]);
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[gpui_kit::test]

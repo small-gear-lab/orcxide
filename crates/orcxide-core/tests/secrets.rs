@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    NewWorktree, Places, ProjectSecret, Projects, Removal, RepositorySettings, SecretSource,
-    SecretTools, check_secrets,
+    BOUND_PROJECT_VARIABLE, NewWorktree, Places, ProjectSecret, Projects, Removal,
+    RepositorySettings, SECRET_GRANTS_VARIABLE, SecretSource, SecretTools, check_secrets,
 };
 
 /// A keyring of files beside the script, which also notes how it was called.
@@ -57,6 +57,30 @@ fn secret(name: &str, source: Option<SecretSource>) -> ProjectSecret {
         name: name.to_owned(),
         source,
     }
+}
+
+/// A bot bound to the project gets the secrets it was granted, wherever its chat works.
+fn a_bound_bot_gets_only_the_granted(projects: &Projects, listed: &Path, root: &Path) {
+    let asked = |grants: &str| {
+        projects.terminal_environment(
+            Some(root),
+            &[
+                (
+                    BOUND_PROJECT_VARIABLE.to_owned(),
+                    listed.to_string_lossy().into_owned(),
+                ),
+                (SECRET_GRANTS_VARIABLE.to_owned(), grants.to_owned()),
+            ],
+        )
+    };
+    let names = |given: Vec<(String, String)>| -> Vec<String> {
+        given.into_iter().map(|(name, _)| name).collect()
+    };
+    let all = names(projects.environment(listed));
+    let granted = names(asked("TOKEN"));
+    assert!(granted.contains(&"TOKEN".to_owned()));
+    assert_eq!(granted.len(), names(asked("")).len() + 1);
+    assert!(granted.len() < all.len());
 }
 
 #[test]
@@ -163,6 +187,7 @@ fn the_secrets_of_a_project_are_given_to_it_and_written_nowhere() {
         "{failed}"
     );
 
+    a_bound_bot_gets_only_the_granted(&projects, &listed.path, root);
     projects.forget(&listed.path).expect("forget");
     assert!(!root.join("kept-TOKEN").exists(), "the keyring is cleared");
 }

@@ -221,6 +221,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         let bots = Bots::new(root.join("bots"));

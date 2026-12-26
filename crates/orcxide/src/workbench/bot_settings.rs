@@ -535,7 +535,8 @@ impl Workbench {
                         this.set_of_bot(|settings| settings.paused = !settings.paused, cx);
                     })),
             )
-            .child(self.bot_project_row(bot, cx));
+            .child(self.bot_project_row(bot, cx))
+            .children(self.secret_rows(bot, cx));
         let notifications =
             group(Some("Notifications"), cx).children(NOTIFICATIONS.iter().enumerate().map(
                 |(at, &(id, title, of))| {
@@ -634,6 +635,55 @@ impl Workbench {
             .child(edit)
     }
 
+    /// A switch for each secret of the bound project.
+    fn secret_rows(&self, bot: &Bot, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        let bound = bot.settings.project.as_deref();
+        let projects = self.sidebar.projects.iter();
+        let secrets = projects
+            .map(|project| &project.repository)
+            .find(|repository| Some(repository.path.as_path()) == bound)
+            .map_or_default(|repository| repository.settings.secrets.as_slice());
+        secrets
+            .iter()
+            .enumerate()
+            .map(|(at, secret)| {
+                let name = secret.name.clone();
+                let granted = bot.settings.secret_grants.contains(&name);
+                let title = div().child(name.clone()).child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(
+                            "Allow this bot to use this project secret during owner-approved runs.",
+                        )),
+                );
+                div()
+                    .id(("bot-secret", at))
+                    .debug_selector(move || format!("bot-secret-{at}"))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_2()
+                    .cursor_pointer()
+                    .child(div().flex_1().min_w_0().child(title))
+                    .child(switch(granted, cx))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let name = name.clone();
+                        this.set_of_bot(
+                            |settings| {
+                                if granted {
+                                    settings.secret_grants.retain(|one| *one != name);
+                                } else {
+                                    settings.secret_grants.push(name);
+                                }
+                            },
+                            cx,
+                        );
+                    }))
+            })
+            .collect()
+    }
+
     /// The project the bot takes as its repository: one of the list, or none.
     fn bot_project_row(&self, bot: &Bot, cx: &Context<Self>) -> Div {
         let workbench = cx.weak_entity();
@@ -667,7 +717,16 @@ impl Workbench {
                     menu.item(item.on_click(move |_, _, cx| {
                         let project = project.clone();
                         let _ = workbench.update(cx, |this, cx| {
-                            this.set_of_bot(|settings| settings.project = project, cx);
+                            this.set_of_bot(
+                                |settings| {
+                                    // Secrets never carry over to another project.
+                                    if settings.project != project {
+                                        settings.secret_grants.clear();
+                                    }
+                                    settings.project = project;
+                                },
+                                cx,
+                            );
                         });
                     }))
                 })

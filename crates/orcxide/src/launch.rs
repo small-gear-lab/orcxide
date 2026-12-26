@@ -4,8 +4,9 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use orcxide_core::{
-    AGENTS, Bot, BotError, Bots, Permissions, Roots, add_prompt, bot_first_prompt,
-    bot_instructions, find_command, model_arguments, names_a_model,
+    AGENTS, BOUND_PROJECT_VARIABLE, Bot, BotError, Bots, Permissions, Roots,
+    SECRET_GRANTS_VARIABLE, add_prompt, bot_first_prompt, bot_instructions, find_command,
+    model_arguments, names_a_model,
 };
 use orcxide_terminal::SpawnOptions;
 
@@ -177,6 +178,9 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
         .environment
         .push((BOT_VARIABLE.to_owned(), bot.folder.clone()));
     give_skills(launch, bots, bot);
+    if let Some(project) = &bot.settings.project {
+        give_project(launch, project);
+    }
     give_tools(launch, bot);
     let file = bots.write_preamble(bot)?;
     let (arguments, words) = bot_instructions(launch.id, &file);
@@ -186,6 +190,31 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
         launch.prompt = Some(bot_first_prompt(&words, launch.prompt.as_deref()));
     }
     Ok(())
+}
+
+/// The variables of the project the bot is bound to, and the MCP servers the user set for its workspaces.
+fn give_project(launch: &mut Launch, project: &Path) {
+    let path = project.to_string_lossy().into_owned();
+    launch
+        .environment
+        .push((BOUND_PROJECT_VARIABLE.to_owned(), path));
+    for server in &mut launch.mcp_servers {
+        if server.is_in(Some(project)) {
+            // It works for this project wherever its chat is.
+            server.directories.clear();
+        }
+    }
+}
+
+/// Let a chat that the owner starts have the secrets of the bound project that the bot was granted. What runs
+/// unattended does not get them.
+pub fn grant_secrets(launch: &mut Launch, bot: &Bot) {
+    let grants = &bot.settings.secret_grants;
+    if bot.settings.project.is_some() && launch.host.is_none() && !grants.is_empty() {
+        launch
+            .environment
+            .push((SECRET_GRANTS_VARIABLE.to_owned(), grants.join(",")));
+    }
 }
 
 /// Claude Code loads the skills of added folders: that of the linked projects, and the home of a bot whose chats
@@ -411,5 +440,61 @@ mod tests {
         assert_eq!(launch.arguments, with(Permissions::Manual));
         super::allow(&mut launch, "claude", Permissions::Yolo);
         assert_eq!(launch.arguments, with(Permissions::Yolo));
+    }
+
+    #[test]
+    fn a_bound_bot_takes_its_projects_servers_and_only_its_owner_hands_it_secrets() {
+        let root = std::env::temp_dir().join(format!("orcxide-bound-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bots = orcxide_core::Bots::new(root.join("bots"));
+        let settings = orcxide_core::BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: Some("/srv/app".into()),
+            secret_grants: vec!["A".to_owned(), "B".to_owned()],
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
+        };
+        let bot = bots.create("Scout", settings).expect("made");
+        let server = |name: &str, directory: &str| crate::mcp::McpServer {
+            name: name.to_owned(),
+            command: Some("serve".to_owned()),
+            args: Vec::new(),
+            url: None,
+            env_vars: Vec::new(),
+            agents: Vec::new(),
+            directories: vec![directory.into()],
+        };
+        let mut launch = super::Launch {
+            directory: None,
+            id: Some("claude"),
+            key: Some("claude".to_owned()),
+            name: "Claude".to_owned(),
+            program: "claude".into(),
+            arguments: Vec::new(),
+            environment: Vec::new(),
+            mcp_servers: vec![server("app", "/srv/app"), server("other", "/srv/other")],
+            prompt: None,
+            host: None,
+        };
+        super::for_bot(&mut launch, &bots, &bot, false).expect("told");
+        let value = |launch: &super::Launch, name: &str| {
+            let found = launch.environment.iter().find(|(n, _)| n == name);
+            found.map(|(_, value)| value.clone())
+        };
+        let bound = value(&launch, orcxide_core::BOUND_PROJECT_VARIABLE);
+        assert_eq!(bound.as_deref(), Some("/srv/app"));
+        assert!(launch.mcp_servers[0].is_in(Some(&bot.home)));
+        assert!(!launch.mcp_servers[1].is_in(Some(&bot.home)));
+        // Secrets are not part of being the bot: what runs unattended goes without them.
+        assert_eq!(value(&launch, orcxide_core::SECRET_GRANTS_VARIABLE), None);
+        super::grant_secrets(&mut launch, &bot);
+        let grants = value(&launch, orcxide_core::SECRET_GRANTS_VARIABLE);
+        assert_eq!(grants.as_deref(), Some("A,B"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

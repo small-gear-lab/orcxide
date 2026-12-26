@@ -18,7 +18,7 @@ use serde_json::json;
 
 use super::agent::{self, Context};
 use super::usage;
-use crate::launch::{bots_of_user, for_bot};
+use crate::launch::{bots_of_user, for_bot, grant_secrets};
 
 fn create(
     bots: &Bots,
@@ -37,6 +37,7 @@ fn create(
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     for pair in options.chunks(2) {
@@ -102,12 +103,15 @@ fn start(
         .directory
         .clone()
         .unwrap_or_else(|| bot.home.clone());
-    start_as(
+    // A bot that starts another is not the owner.
+    let owner = std::env::var_os(crate::launch::BOT_VARIABLE).is_none();
+    start_told(
         context,
         bots,
         &bot,
         &directory,
         task.map(str::to_owned),
+        owner,
         out,
     )
 }
@@ -121,6 +125,19 @@ pub(super) fn start_as(
     task: Option<String>,
     out: &mut impl Write,
 ) -> Result<(), String> {
+    start_told(context, bots, bot, directory, task, false, out)
+}
+
+/// As [`start_as`]; a chat that the `owner` starts also gets the secrets the bot was granted.
+fn start_told(
+    context: &Context,
+    bots: &Bots,
+    bot: &Bot,
+    directory: &Path,
+    task: Option<String>,
+    owner: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
     agent::start_in(
         context,
         directory,
@@ -128,6 +145,9 @@ pub(super) fn start_as(
         |launch| {
             launch.prompt = task;
             for_bot(launch, bots, bot, false).map_err(|error| said(&error))?;
+            if owner {
+                grant_secrets(launch, bot);
+            }
             // What is not taken as a prompt is given to it as arguments: nothing can be pasted from here.
             if let Some(prompt) = &launch.prompt
                 && !prompt_is_argument(launch.id, prompt)

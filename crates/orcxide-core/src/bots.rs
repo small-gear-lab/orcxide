@@ -60,6 +60,8 @@ pub struct BotSettings {
     pub permissions: Option<Permissions>,
     /// Its bound project: the one its chats take as their repository unless told otherwise.
     pub project: Option<PathBuf>,
+    /// The secrets of that project its owner lets its chats have, by name.
+    pub secret_grants: Vec<String>,
     /// Its automations do not run while it is off.
     pub paused: bool,
     /// It says nothing on the desktop; what was not seen is still marked.
@@ -126,6 +128,8 @@ struct Record {
     permissions: Option<Permissions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     project: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    secret_grants: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     paused: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -534,6 +538,7 @@ impl Bots {
                 directory: record.directory,
                 permissions: record.permissions,
                 project: record.project,
+                secret_grants: record.secret_grants,
                 paused: record.paused,
                 items_stale: record.items_stale,
                 muted: record.muted,
@@ -786,6 +791,7 @@ impl Bots {
             directory: settings.directory,
             permissions: settings.permissions,
             project: settings.project,
+            secret_grants: settings.secret_grants,
             paused: settings.paused,
             items_stale: settings.items_stale,
             picture: None,
@@ -841,6 +847,7 @@ impl Bots {
         record.permissions = settings.permissions;
         record.directory = settings.directory;
         record.project = settings.project;
+        record.secret_grants = settings.secret_grants;
         record.paused = settings.paused;
         record.items_stale = settings.items_stale;
         record.muted = settings.muted;
@@ -924,7 +931,7 @@ impl Bots {
     /// When a link cannot be made.
     pub fn sync_skills(&self, bot: &Bot) -> std::io::Result<Option<PathBuf>> {
         let linked = self.root.with_extension("linked-skills").join(&bot.folder);
-        crate::bot_skills::sync(&bot.home, &linked)
+        crate::bot_skills::sync(&bot.home, bot.settings.project.as_deref(), &linked)
     }
 
     /// Write what a chat of the bot is told, as its files say now, to a file of its home; its path.
@@ -935,7 +942,8 @@ impl Bots {
     pub fn write_preamble(&self, bot: &Bot) -> Result<PathBuf, BotError> {
         let read = |file: &str| fs::read_to_string(bot.home.join(file)).unwrap_or_default();
         let mut text = bot_preamble(bot, &read("SOUL.md"), &read("MEMORY.md"));
-        if let Some(section) = crate::bot_skills::linked_section(&bot.home) {
+        let bound = bot.settings.project.as_deref();
+        if let Some(section) = crate::bot_skills::linked_section(&bot.home, bound) {
             text.push('\n');
             text.push_str(&section);
             text.push('\n');
@@ -1048,6 +1056,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         }
     }

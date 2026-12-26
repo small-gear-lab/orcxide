@@ -393,6 +393,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         let bot = bots.create("Scout", settings).expect("made");

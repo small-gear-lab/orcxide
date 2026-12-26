@@ -71,6 +71,7 @@ pub fn import(
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
         items_stale: None,
     };
     let bot = bot_package::unpack(bots, Some(automations), &package, settings)?;

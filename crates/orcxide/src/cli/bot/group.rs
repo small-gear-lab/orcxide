@@ -106,6 +106,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            secret_grants: Vec::new(),
             items_stale: None,
         };
         let made = ["Sage", "Scout", "Other"]

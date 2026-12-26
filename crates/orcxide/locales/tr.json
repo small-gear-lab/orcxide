@@ -3617,5 +3617,6 @@
   "orcxide makes this secret. You copy it into {} next.": "Bu gizli anahtarı orcxide oluşturur. Ardından {} içine kopyalarsınız.",
   "URL": "URL",
   "sample": "örnek",
-  "Standard Webhooks": "Standard Webhooks"
+  "Standard Webhooks": "Standard Webhooks",
+  "Allow this bot to use this project secret during owner-approved runs.": "Bot sahibinin onayladığı çalıştırmalarda bu botun bu proje gizli bilgisini kullanmasına izin verin."
 }

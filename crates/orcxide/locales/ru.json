@@ -3617,5 +3617,6 @@
   "orcxide makes this secret. You copy it into {} next.": "orcxide создаст этот секрет. Затем вы скопируете его в {}.",
   "URL": "URL",
   "sample": "пробный",
-  "Standard Webhooks": "Standard Webhooks"
+  "Standard Webhooks": "Standard Webhooks",
+  "Allow this bot to use this project secret during owner-approved runs.": "Если включено, этот bot может использовать этот секрет проекта в запусках, одобренных владельцем."
 }
