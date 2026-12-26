@@ -2,6 +2,7 @@
 
 mod compact;
 mod delete;
+mod elsewhere;
 mod follow;
 mod history;
 pub(super) mod operations;

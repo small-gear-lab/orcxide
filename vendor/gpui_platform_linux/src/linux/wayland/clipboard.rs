@@ -18,6 +18,32 @@ pub(crate) const TEXT_MIME_TYPES: [&str; 3] =
     ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
 pub(crate) const FILE_LIST_MIME_TYPE: &str = "text/uri-list";
 
+/// What file managers of GNOME paste files from.
+const COPIED_FILES_MIME_TYPE: &str = "x-special/gnome-copied-files";
+
+/// Changed by orcxide: files on the own clipboard are offered to file managers, as `mime_type`.
+fn file_list(contents: &ClipboardItem, mime_type: &str) -> Option<String> {
+    let urls = contents
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            ClipboardEntry::ExternalPaths(paths) => Some(paths.paths()),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|path| url::Url::from_file_path(path).ok())
+        .map(String::from)
+        .collect::<Vec<_>>();
+    if urls.is_empty() {
+        return None;
+    }
+    match mime_type {
+        FILE_LIST_MIME_TYPE => Some(urls.iter().map(|url| format!("{url}\r\n")).collect()),
+        COPIED_FILES_MIME_TYPE => Some(format!("copy\n{}", urls.join("\n"))),
+        _ => None,
+    }
+}
+
 /// Text mime types that we'll accept from other programs.
 pub(crate) const ALLOWED_TEXT_MIME_TYPES: [&str; 2] = ["text/plain;charset=utf-8", "UTF8_STRING"];
 
@@ -184,9 +210,13 @@ impl Clipboard {
             _ => None,
         });
         let text = contents.text().is_some();
+        let files = [FILE_LIST_MIME_TYPE, COPIED_FILES_MIME_TYPE]
+            .into_iter()
+            .filter(|mime_type| file_list(contents, mime_type).is_some());
         TEXT_MIME_TYPES
             .into_iter()
             .filter(|_| text)
+            .chain(files)
             .chain(images)
             .map(str::to_string)
             .collect()
@@ -204,6 +234,8 @@ impl Clipboard {
         });
         if let Some(bytes) = image {
             self.send_bytes(fd, bytes);
+        } else if let Some(list) = file_list(contents, &mime_type) {
+            self.send_bytes(fd, list.into_bytes());
         } else if let Some(text) = contents.text() {
             self.send_bytes(fd, text.as_bytes().to_owned());
         }
@@ -282,5 +314,29 @@ impl Clipboard {
                 },
             )
             .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod file_list_tests {
+    use super::{COPIED_FILES_MIME_TYPE, FILE_LIST_MIME_TYPE, file_list};
+    use gpui::{ClipboardEntry, ClipboardItem, ExternalPaths};
+
+    #[test]
+    fn copied_files_are_offered_in_both_forms_and_text_is_not() {
+        let paths = std::iter::once("/tmp/a b".into()).collect();
+        let files = ClipboardItem {
+            entries: vec![ClipboardEntry::ExternalPaths(ExternalPaths(paths))],
+        };
+        assert_eq!(
+            file_list(&files, FILE_LIST_MIME_TYPE).as_deref(),
+            Some("file:///tmp/a%20b\r\n")
+        );
+        assert_eq!(
+            file_list(&files, COPIED_FILES_MIME_TYPE).as_deref(),
+            Some("copy\nfile:///tmp/a%20b")
+        );
+        let text = ClipboardItem::new_string("/tmp/a".to_owned());
+        assert_eq!(file_list(&text, FILE_LIST_MIME_TYPE), None);
     }
 }

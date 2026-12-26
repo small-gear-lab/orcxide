@@ -3440,5 +3440,10 @@
   "Waiting on you": "Esperando tu respuesta",
   "1 worker": "1 worker",
   "{} workers": "{} workers",
-  "Compact Folders": "Vista compacta de carpetas"
+  "Compact Folders": "Vista compacta de carpetas",
+  "Add as Project...": "Agregar como proyecto…",
+  "Open in Orcxide Browser": "Abrir en Orcxide Browser",
+  "Open in {}": "Abrir en {}",
+  "Add Project": "Agregar proyecto",
+  "Add this folder as a separate Orcxide project.": "Agrega esta carpeta como un proyecto de Orcxide separado."
 }

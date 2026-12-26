@@ -3440,5 +3440,10 @@
   "Waiting on you": "等待你處理",
   "1 worker": "1 個 worker",
   "{} workers": "{} 個 worker",
-  "Compact Folders": "精簡顯示資料夾"
+  "Compact Folders": "精簡顯示資料夾",
+  "Add as Project...": "新增為專案...",
+  "Open in Orcxide Browser": "在 Orcxide 瀏覽器中開啟",
+  "Open in {}": "在 {} 中開啟",
+  "Add Project": "新增專案",
+  "Add this folder as a separate Orcxide project.": "將此資料夾新增為單獨的 Orcxide 專案。"
 }

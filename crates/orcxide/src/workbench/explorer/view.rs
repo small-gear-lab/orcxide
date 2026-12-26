@@ -15,6 +15,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{ROWS, Row, Workbench, compact};
@@ -233,6 +234,7 @@ impl Workbench {
                     let _ = ignored.update(cx, Self::toggle_ignored);
                 }),
         )
+        .map(|menu| Self::open_workspace_in(workbench, menu, cx))
     }
 }
 

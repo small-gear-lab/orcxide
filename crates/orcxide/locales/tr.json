@@ -3440,5 +3440,10 @@
   "Waiting on you": "Sizi bekliyor",
   "1 worker": "1 worker",
   "{} workers": "{} worker",
-  "Compact Folders": "Klasörleri Sıkışık Göster"
+  "Compact Folders": "Klasörleri Sıkışık Göster",
+  "Add as Project...": "Proje Olarak Ekle...",
+  "Open in Orcxide Browser": "Orcxide Browser'da Aç",
+  "Open in {}": "{} ile aç",
+  "Add Project": "Proje Ekle",
+  "Add this folder as a separate Orcxide project.": "Bu klasörü ayrı bir Orcxide projesi olarak ekleyin."
 }

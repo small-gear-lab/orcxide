@@ -3909,8 +3909,8 @@ fn files_are_made_renamed_copied_and_deleted_with_the_keys_of_the_explorer(
     cx.simulate_keystrokes("ctrl-alt-shift-c");
     assert_eq!(copied(cx).as_deref(), Some("src/a.rs"));
 
-    // Duplicate, from the menu: the fifth of a file.
-    cx.simulate_keystrokes("shift-f10 down down down down enter");
+    // Duplicate, from the menu: the sixth of a file.
+    cx.simulate_keystrokes("shift-f10 down down down down down enter");
     assert_eq!(explorer(&view, cx).0.as_deref(), Some("src/a copy.rs"));
     assert_eq!(read("src/a copy.rs").as_deref(), Some("a"));
 
@@ -8191,6 +8191,112 @@ fn folders_with_one_folder_share_a_row_and_each_is_pressed_by_itself(cx: &mut Te
     // Pressing a folder in the middle folds it, which ends the row there.
     click_selector("entry-0-1", cx);
     assert_eq!(listed(cx), ["src/main"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_menu_of_the_explorer_copies_files_and_opens_them_elsewhere(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-hand-on-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    std::fs::write(root.join("read.md"), "# Title").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.toggle_side(super::side::Side::Files, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let menu = |cx: &mut VisualTestContext| {
+        let row = cx.debug_bounds("entry-0").expect("the row").center();
+        cx.simulate_mouse_down(
+            row,
+            gpui_kit::MouseButton::Right,
+            gpui_kit::Modifiers::default(),
+        );
+        cx.run_until_parked();
+    };
+    // New File, New Folder, Copy.
+    menu(cx);
+    click_selector("menu-item-2", cx);
+    let copied = cx.read_from_clipboard().expect("copied");
+    let [gpui_kit::ClipboardEntry::ExternalPaths(paths)] = copied.entries.as_slice() else {
+        panic!("not a file: {copied:?}");
+    };
+    assert_eq!(paths.paths(), [root.join("read.md")]);
+    // New File, New Folder, Copy, the two paths, Duplicate, the browser, the preview.
+    menu(cx);
+    click_selector("menu-item-7", cx);
+    assert!(view.read_with(cx, |workbench, _| workbench.shows_preview()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_folder_of_a_folder_project_is_added_as_a_project_after_asking(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-add-inner-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("outer/inner")).expect("created");
+    std::fs::write(root.join("outer/inner/file"), "").expect("written");
+    let outer = root.join("outer").canonicalize().expect("real");
+    cx.executor().allow_parking();
+    cx.update(gpui_kit::init);
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    let add = |folder: PathBuf, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.admit(folder, window, cx));
+        });
+        cx.run_until_parked();
+    };
+    add(outer.clone(), cx);
+    // A folder without git is asked about first.
+    click_selector("open-folder", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(outer.clone());
+            workbench.toggle_side(super::side::Side::Files, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let row = cx.debug_bounds("entry-0").expect("the folder").center();
+    cx.simulate_mouse_down(
+        row,
+        gpui_kit::MouseButton::Right,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.run_until_parked();
+    // New File, New Folder, Copy, the two paths, Add as Project.
+    click_selector("menu-item-5", cx);
+    let asked = view.read_with(cx, |workbench, _| workbench.asked());
+    let asked = asked.expect("asked");
+    assert!(
+        asked.contains(&outer.join("inner").display().to_string()),
+        "{asked}"
+    );
+    click_selector("add-project", cx);
+    // The folder has no git either, which is asked about as from the sidebar.
+    click_selector("open-folder", cx);
+    let added = view.read_with(cx, |workbench, _| {
+        let projects = workbench.sidebar.projects.iter();
+        projects
+            .map(|p| p.repository.path.clone())
+            .collect::<Vec<_>>()
+    });
+    assert!(added.contains(&outer.join("inner")), "{added:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

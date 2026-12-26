@@ -3440,5 +3440,10 @@
   "Waiting on you": "等待你处理",
   "1 worker": "1 个 worker",
   "{} workers": "{} 个 worker",
-  "Compact Folders": "紧凑显示文件夹"
+  "Compact Folders": "紧凑显示文件夹",
+  "Add as Project...": "添加为项目...",
+  "Open in Orcxide Browser": "在 Orcxide 浏览器中打开",
+  "Open in {}": "在 {} 中打开",
+  "Add Project": "添加项目",
+  "Add this folder as a separate Orcxide project.": "将此文件夹添加为单独的 Orcxide 项目"
 }

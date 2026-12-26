@@ -272,6 +272,11 @@ impl FileView {
     }
 }
 
+/// Whether `path` names a file that has a Markdown preview.
+pub(super) fn is_markdown(path: &Path) -> bool {
+    Preview::of(path) == Some(Preview::Markdown)
+}
+
 impl Workbench {
     /// The file that was shown last, when its tab is of the workspace that is shown.
     pub(super) fn file(&self) -> Option<&FileView> {
@@ -940,6 +945,22 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    #[cfg(test)]
+    pub(super) fn shows_preview(&self) -> bool {
+        self.file().is_some_and(|file| file.look == Look::Preview)
+    }
+
+    /// Open a Markdown file as its preview.
+    pub(super) fn preview_markdown(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.view_file(path, window, cx);
+        self.look_at(Look::Preview, window, cx);
     }
 
     fn look_at(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) {

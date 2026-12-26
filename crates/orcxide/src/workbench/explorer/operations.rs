@@ -23,7 +23,9 @@ use super::view::folder_glob;
 use super::{Row, Workbench};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
+use crate::workbench::file_view::is_markdown;
 use crate::workbench::removal::file_name;
+use crate::workbench::settings::Section;
 use crate::workbench::shortcuts;
 use crate::workbench::side::Side;
 
@@ -103,11 +105,21 @@ pub(in crate::workbench) fn bind_keys(cx: &mut App) {
 enum Item {
     NewFile,
     NewFolder,
+    /// The file itself, to be pasted by a file manager.
+    Copy,
     CopyPath,
     CopyRelativePath,
     Duplicate,
+    AddAsProject,
     OpenInTerminal,
+    OpenInBrowser,
+    MarkdownPreview,
     FindInFolder,
+    /// The list of apps, in place of the menu.
+    OpenIn,
+    /// An app of that list, by its place.
+    App(usize),
+    CustomizeApps,
     OpenWithDefault,
     OpenContainingFolder,
     Rename,
@@ -121,6 +133,14 @@ impl Item {
             Self::CopyRelativePath if several => tr("Copy Relative Paths"),
             Self::NewFile => tr("New File"),
             Self::NewFolder => tr("New Folder"),
+            Self::Copy => tr("Copy"),
+            Self::AddAsProject => tr("Add as Project..."),
+            Self::OpenInBrowser => tr("Open in Orcxide Browser"),
+            Self::MarkdownPreview => tr("Open Markdown Preview"),
+            Self::OpenIn => tr("Open in"),
+            // Its name is that of the app, which the menu has.
+            Self::App(_) => "",
+            Self::CustomizeApps => tr("Customize apps..."),
             Self::CopyPath => tr("Copy Path"),
             Self::CopyRelativePath => tr("Copy Relative Path"),
             Self::Duplicate => tr("Duplicate"),
@@ -139,6 +159,7 @@ impl Item {
             Self::CopyRelativePath => shortcuts::hint(&CopyRelativePath, cx),
             Self::Rename => "Enter".to_owned(),
             Self::Delete => shortcuts::hint(&DeleteChosen, cx),
+            Self::OpenIn => "▸".to_owned(),
             _ => String::new(),
         }
     }
@@ -361,13 +382,27 @@ impl Workbench {
         if !self.on_disk(path) {
             return vec![Item::CopyPath, Item::CopyRelativePath];
         }
+        // As in Orca, one file or folder at a time is copied itself.
+        if self.explorer.chosen.paths.len() <= 1 {
+            items.push(Item::Copy);
+        }
         items.extend([Item::CopyPath, Item::CopyRelativePath]);
         if row.directory {
+            if self.is_folder_project(&self.explorer.root) {
+                items.push(Item::AddAsProject);
+            }
             items.extend([Item::OpenInTerminal, Item::FindInFolder]);
         } else {
-            items.push(Item::Duplicate);
+            items.extend([Item::Duplicate, Item::OpenInBrowser]);
+            if is_markdown(Path::new(path)) {
+                items.push(Item::MarkdownPreview);
+            }
         }
-        items.extend([Item::OpenWithDefault, Item::OpenContainingFolder]);
+        items.extend([
+            Item::OpenIn,
+            Item::OpenWithDefault,
+            Item::OpenContainingFolder,
+        ]);
         items.extend([Item::Rename, Item::Delete]);
         items
     }
@@ -436,6 +471,10 @@ impl Workbench {
             return;
         };
         let several = menu.several;
+        if item == Item::OpenIn {
+            self.list_apps(cx);
+            return;
+        }
         self.close_menu(window, cx);
         match (item, path) {
             (Item::NewFile, path) => self.name_new(Kind::File, path.as_deref(), window, cx),
@@ -451,6 +490,21 @@ impl Workbench {
             (Item::Delete, Some(path)) => {
                 self.ask_delete(&self.acted(path, several), window, cx);
             }
+            (Item::Copy, Some(path)) => self.copy_file(&path, cx),
+            (Item::AddAsProject, Some(path)) => self.ask_add_as_project(&path, window, cx),
+            (Item::OpenInBrowser, Some(path)) => self.open_file_in_browser(&path, window, cx),
+            (Item::MarkdownPreview, Some(path)) => {
+                let file = self.explorer.root.join(path);
+                self.preview_markdown(&file, window, cx);
+            }
+            (Item::App(at), Some(path)) => {
+                if let Some(app) = self.prefs.open_in.get(at) {
+                    let command = app.command.clone();
+                    let path = self.explorer.root.join(path);
+                    self.open_in_app(&command, &path, cx);
+                }
+            }
+            (Item::CustomizeApps, _) => self.open_settings_at(Section::General, window, cx),
             (Item::OpenInTerminal, Some(path)) => self.terminal_in(&path, window, cx),
             (Item::FindInFolder, Some(path)) => {
                 self.find_in_folder(folder_glob(&path), window, cx);
@@ -461,7 +515,18 @@ impl Workbench {
             (Item::OpenContainingFolder, Some(path)) => {
                 cx.open_with_system(&self.explorer.root.join(parent(&path)));
             }
-            (_, None) => {}
+            (_, None) | (Item::OpenIn, _) => {}
+        }
+    }
+
+    /// The apps of "Open in" take the place of the menu.
+    fn list_apps(&mut self, cx: &mut Context<Self>) {
+        let count = self.prefs.open_in.len();
+        if let Some(menu) = &mut self.explorer.menu {
+            menu.items = (0..count).map(Item::App).collect();
+            menu.items.push(Item::CustomizeApps);
+            menu.chosen = 0;
+            cx.notify();
         }
     }
 
@@ -843,8 +908,15 @@ impl Workbench {
         let menu = self.explorer.menu.as_ref()?;
         let theme = cx.theme();
         let items = menu.items.iter().enumerate().map(|(index, &item)| {
+            let label: SharedString = match item {
+                Item::App(at) => {
+                    (self.prefs.open_in.get(at)).map_or_default(|app| app.label.clone().into())
+                }
+                _ => item.label(menu.several).into(),
+            };
             div()
                 .id(("menu-item", index))
+                .debug_selector(move || format!("menu-item-{index}"))
                 .flex()
                 .justify_between()
                 .gap_4()
@@ -854,7 +926,9 @@ impl Workbench {
                 .cursor_pointer()
                 // Before the parts that belong together.
                 .when(
-                    index > 0 && matches!(item, Item::CopyPath | Item::Rename),
+                    index > 0
+                        && (matches!(item, Item::Copy | Item::Rename | Item::CustomizeApps)
+                            || item == Item::CopyPath && !menu.items.contains(&Item::Copy)),
                     Styled::mt_1,
                 )
                 .when(menu.chosen == index, |row| row.bg(theme.secondary))
@@ -862,7 +936,7 @@ impl Workbench {
                 .child(
                     div()
                         .when(item == Item::Delete, |label| label.text_color(theme.danger))
-                        .child(item.label(menu.several)),
+                        .child(label),
                 )
                 .child(div().text_color(theme.muted_foreground).child(item.key(cx)))
                 .on_click(cx.listener(move |this, _, window, cx| {

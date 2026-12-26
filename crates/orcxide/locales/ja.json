@@ -3439,5 +3439,10 @@
   "Waiting on you": "対応待ち",
   "1 worker": "ワーカー1件",
   "{} workers": "ワーカー{}件",
-  "Compact Folders": "フォルダーをコンパクトに表示"
+  "Compact Folders": "フォルダーをコンパクトに表示",
+  "Add as Project...": "プロジェクトとして追加…",
+  "Open in Orcxide Browser": "Orcxide ブラウザで開く",
+  "Open in {}": "{} で開く",
+  "Add Project": "プロジェクトを追加",
+  "Add this folder as a separate Orcxide project.": "このフォルダーを独立した Orcxide プロジェクトとして追加します。"
 }

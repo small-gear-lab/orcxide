@@ -617,8 +617,10 @@ here. Showing or hiding the right sidebar therefore no longer closes the chat.
 
 ## The patched Wayland platform layer (#284)
 
-`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with two changes, one in
-`src/linux/wayland/client.rs` and one that hides windows (see "Keeping the window in the tray"), and `[patch.crates-io]` puts it in place of the release.
+`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with three changes, one in
+`src/linux/wayland/client.rs`, one that hides windows (see "Keeping the window in the tray") and one that offers copied
+files to file managers (`src/linux/wayland/clipboard.rs`, #639), and `[patch.crates-io]` puts it in place of the
+release.
 
 A seat can have the keyboard capability and no current keyboard: in wlroots, when a virtual keyboard (that of `wtype`,
 for one) typed last and is gone. A client then gets no `wl_keyboard.keymap`, but still `enter` and `modifiers` when
@@ -3194,3 +3196,11 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   Folders" in the menu of the explorer turns it off; unlike the other two entries there, the choice is kept, in
   `explorer.json` beside the list of projects. In such a row each folder is pressed, dragged and dropped on by itself,
   and Left and Right go from one to the next.
+- "Copy" puts the file itself on the clipboard, as `text/uri-list` for the file managers of KDE and
+  `x-special/gnome-copied-files` for those of GNOME, and its path as text. Orca offers only the one of the desktop it
+  runs on, through `wl-copy`. Wayland only: on X11 the path is copied as text.
+- "Add as Project..." is on a folder of a project that is not a git repository, as in Orca, and asks first. A folder
+  without git is then asked about as when it is added from the sidebar.
+- "Open in" of the menu of a row puts the apps in place of the menu, which has no submenus. The menu of the explorer
+  has "Open in {app}" for each app and "Open in File Manager", for the folder of the workspace.
+- "Open in Orcxide Browser" is on every file, "Open Markdown Preview" on Markdown, as in Orca.

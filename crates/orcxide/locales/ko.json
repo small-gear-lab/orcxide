@@ -3440,5 +3440,10 @@
   "Waiting on you": "사용자 대기 중",
   "1 worker": "워커 1개",
   "{} workers": "워커 {}개",
-  "Compact Folders": "폴더 간결하게 표시"
+  "Compact Folders": "폴더 간결하게 표시",
+  "Add as Project...": "프로젝트로 추가...",
+  "Open in Orcxide Browser": "Orcxide 브라우저에서 열기",
+  "Open in {}": "{}에서 열기",
+  "Add Project": "프로젝트 추가",
+  "Add this folder as a separate Orcxide project.": "이 폴더를 별도의 Orcxide 프로젝트로 추가합니다."
 }
