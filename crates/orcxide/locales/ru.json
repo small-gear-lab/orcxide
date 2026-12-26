@@ -3508,5 +3508,6 @@
   "Definitions ({})": "Определения ({})",
   "References ({})": "Ссылки ({})",
   "No definition found for '{}'": "Определение для \"{}\" не найдено",
-  "No references found for '{}'": "Ссылки для \"{}\" не найдены"
+  "No references found for '{}'": "Ссылки для \"{}\" не найдены",
+  "Committed on Branch": "Зафиксировано в ветке"
 }

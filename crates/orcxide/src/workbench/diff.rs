@@ -61,6 +61,8 @@ pub(super) struct Review {
     pictures: Option<picture::Pictures>,
     /// The pictures of the files among the diffs of all.
     among: std::rc::Rc<picture::Among>,
+    /// Of the files of all changes, those that have nothing uncommitted.
+    committed: Vec<String>,
     /// The sizes that were chosen for the two sides of a picture.
     pub(super) zooms: [super::file_view::Zoom; 2],
     pub(super) problem: Option<SharedString>,
@@ -260,11 +262,28 @@ impl Workbench {
                     file.map_or_else(Default::default, std::slice::from_ref)
                 };
                 let read = view::read(&directory, scope, wanted, all, whitespace, encoded)?;
+                // Among all changes, what is only committed is listed apart.
+                let committed = if matches!(scope, Scope::Branch | Scope::Upstream) {
+                    let uncommitted = changed_files(&directory, Scope::Uncommitted)?;
+                    files
+                        .iter()
+                        .filter(|file| !uncommitted.iter().any(|u| u.path == file.path))
+                        .map(|file| file.path.clone())
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 let listed = listing.then(|| {
                     orcxide_core::history(&directory)
                         .map_err(|error| SharedString::from(error.to_string()))
                 });
-                Ok::<_, orcxide_core::Error>((files, chosen, read, (source, top), listed))
+                Ok::<_, orcxide_core::Error>((
+                    (files, committed),
+                    chosen,
+                    read,
+                    (source, top),
+                    listed,
+                ))
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -280,7 +299,8 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok((files, chosen, read, (source, top), listed)) => {
+                    Ok(((files, committed), chosen, read, (source, top), listed)) => {
+                        this.diff.committed = committed;
                         this.diff.source = source;
                         this.diff.top = top;
                         this.diff.files = files;

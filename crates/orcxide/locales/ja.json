@@ -3507,5 +3507,6 @@
   "Definitions ({})": "定義 ({})",
   "References ({})": "参照 ({})",
   "No definition found for '{}'": "'{}' の定義が見つかりません",
-  "No references found for '{}'": "'{}' の参照が見つかりません"
+  "No references found for '{}'": "'{}' の参照が見つかりません",
+  "Committed on Branch": "ブランチにコミット済み"
 }

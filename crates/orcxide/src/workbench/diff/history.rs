@@ -3,7 +3,7 @@
 //   src/renderer/src/components/right-sidebar/source-control/panel/change-scope.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! What the files are compared with: the last commit, the branch, or one commit of the history.
+//! What the files are compared with: the last commit, all changes of the branch, or one commit of the history.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::Input;
@@ -218,7 +218,7 @@ impl Workbench {
         let log = &self.diff.log;
         let name: SharedString = match (self.diff.scope, &log.picked) {
             (Scope::Uncommitted, _) => tr("Uncommitted").into(),
-            (Scope::Branch | Scope::Upstream, _) => tr("Branch").into(),
+            (Scope::Branch | Scope::Upstream, _) => tr("All changes").into(),
             (Scope::Commit(_), picked) => {
                 picked.as_ref().map_or_default(|c| c.subject.clone().into())
             }
@@ -253,8 +253,8 @@ impl Workbench {
             .on_click(cx.listener(|this, _, window, cx| this.read_changes(window, cx)));
         let menu = log.open.then(|| {
             let fixed = [
+                ("All changes", self.branch_scope()),
                 ("Uncommitted", Scope::Uncommitted),
-                ("Branch", self.branch_scope()),
             ];
             let fixed = fixed.into_iter().map(|(name, scope)| {
                 self.scope_row(name, tr(name).into(), None, (scope, None), cx)

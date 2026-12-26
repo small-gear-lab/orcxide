@@ -47,13 +47,14 @@ pub(in crate::workbench) struct Listing {
     closed: BTreeSet<Group>,
 }
 
-/// A group of what is not committed.
+/// A group of the changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::workbench) enum Group {
     Conflicts,
     Changes,
     Untracked,
     Staged,
+    Committed,
 }
 
 impl Group {
@@ -63,12 +64,16 @@ impl Group {
             Self::Changes => "Changes",
             Self::Untracked => "Untracked Files",
             Self::Staged => "Staged Changes",
+            Self::Committed => "Committed on Branch",
         }
     }
 
     /// Whether the file belongs to the group. One that is staged in part is in two.
-    fn holds(self, file: &ChangedFile, source: &Source) -> bool {
+    fn holds(self, file: &ChangedFile, (source, committed): (&Source, &[String])) -> bool {
         let listed = |paths: &[String]| paths.contains(&file.path);
+        if listed(committed) {
+            return self == Self::Committed;
+        }
         let conflict = source.conflicts.iter().any(|c| c.path == file.path);
         let untracked = file.status == '?';
         let staged = listed(&source.staged);
@@ -77,6 +82,7 @@ impl Group {
             Self::Changes => !conflict && !untracked && (!staged || listed(&source.unstaged)),
             Self::Untracked => !conflict && untracked,
             Self::Staged => !conflict && !untracked && staged,
+            Self::Committed => false,
         }
     }
 }
@@ -132,25 +138,27 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
         .collect()
 }
 
-/// The rows of what is not committed, under the titles of their groups.
+/// The rows under the titles of their groups, with what is only committed last.
 fn grouped(
     files: &[ChangedFile],
     shown: &[usize],
     (tree, folded, closed): (bool, &BTreeSet<String>, &BTreeSet<Group>),
-    source: &Source,
+    (source, committed): (&Source, &[String]),
     order: GroupOrder,
 ) -> Vec<Row> {
     let mut groups = [Group::Changes, Group::Untracked, Group::Staged];
     if order == GroupOrder::StagedFirst {
         groups.rotate_right(1);
     }
-    let listed = std::iter::once(Group::Conflicts).chain(groups);
+    let listed = std::iter::once(Group::Conflicts)
+        .chain(groups)
+        .chain([Group::Committed]);
     listed
         .flat_map(|group| {
             let there: Vec<usize> = shown
                 .iter()
                 .copied()
-                .filter(|&at| group.holds(&files[at], source))
+                .filter(|&at| group.holds(&files[at], (source, committed)))
                 .collect();
             if there.is_empty() {
                 return Vec::new();
@@ -199,13 +207,19 @@ impl Workbench {
     fn change_list(&self, cx: &App) -> Vec<Row> {
         let shown = narrowed(&self.diff.files, &self.files_filter(cx));
         let listing = &self.diff.listing;
-        // Only what is not committed is grouped.
-        if self.diff.scope != Scope::Uncommitted {
+        let apart = (&self.diff.source, self.diff.committed.as_slice());
+        // One commit has no groups; a comparison has them when something in it is not committed yet or is apart.
+        let plain = match self.diff.scope {
+            Scope::Uncommitted => false,
+            Scope::Commit(_) => true,
+            _ => apart.1.is_empty() && apart.0.staged.is_empty(),
+        };
+        if plain {
             return rows(&self.diff.files, &shown, listing.tree, &listing.folded);
         }
         let view = (listing.tree, &listing.folded, &listing.closed);
         let order = self.prefs.source_control.group_order;
-        grouped(&self.diff.files, &shown, view, &self.diff.source, order)
+        grouped(&self.diff.files, &shown, view, apart, order)
     }
 
     /// The paths of the files that are listed, in order.
@@ -366,11 +380,13 @@ impl Workbench {
         } else {
             IconName::ChevronDown
         };
-        // As in Orca, nothing is done to all while the list is narrowed.
-        let all = self.files_filter(cx).trim().is_empty().then(|| {
+        // As in Orca, nothing is done to all while the list is narrowed; a comparison only looks.
+        let whole =
+            self.diff.scope == Scope::Uncommitted && self.files_filter(cx).trim().is_empty();
+        let all = whole.then(|| {
             let files = self.diff.files.iter();
             let paths: Vec<String> = files
-                .filter(|file| group.holds(file, &self.diff.source))
+                .filter(|file| group.holds(file, (&self.diff.source, &[])))
                 .map(|file| file.path.clone())
                 .collect();
             match group {
@@ -384,7 +400,7 @@ impl Workbench {
                     let act = Act::UnstageMany(paths);
                     Some(("unstage-group", "Unstage all", IconName::Minus, act))
                 }
-                Group::Conflicts => None,
+                Group::Conflicts | Group::Committed => None,
             }
         });
         let button = all.flatten().map(|(id, name, icon, act)| {
@@ -481,23 +497,25 @@ impl Workbench {
         // The tree says where it is.
         let folder = if self.diff.listing.tree { "" } else { folder };
         let conflict = self.conflict_of(&file.path);
-        let stage =
-            (!matches!(self.diff.scope, Scope::Commit(_)) && conflict.is_none()).then(|| {
-                let staged = row.group.map_or_else(
-                    || self.diff.source.staged.contains(&file.path),
-                    |group| group == Group::Staged,
-                );
-                if staged {
-                    Self::act_icon(
-                        ("unstage", at),
-                        IconName::Minus,
-                        Act::Unstage(path.clone()),
-                        cx,
-                    )
-                } else {
-                    Self::act_icon(("stage", at), IconName::Plus, Act::Stage(path.clone()), cx)
-                }
-            });
+        let stage = (!matches!(self.diff.scope, Scope::Commit(_))
+            && conflict.is_none()
+            && row.group != Some(Group::Committed))
+        .then(|| {
+            let staged = row.group.map_or_else(
+                || self.diff.source.staged.contains(&file.path),
+                |group| group == Group::Staged,
+            );
+            if staged {
+                Self::act_icon(
+                    ("unstage", at),
+                    IconName::Minus,
+                    Act::Unstage(path.clone()),
+                    cx,
+                )
+            } else {
+                Self::act_icon(("stage", at), IconName::Plus, Act::Stage(path.clone()), cx)
+            }
+        });
         let workbench = cx.weak_entity();
         let of_menu = path.clone();
         // As in Orca, discarding from a row under "Changes" leaves what is staged.
@@ -693,7 +711,7 @@ mod tests {
         };
         let listed = |order, closed: &BTreeSet<Group>| {
             let view = (false, &folded, closed);
-            grouped(&files, &[0, 1, 2, 3], view, &source, order)
+            grouped(&files, &[0, 1, 2, 3], view, (&source, &[]), order)
                 .into_iter()
                 .map(|row| match row.heading {
                     Some(count) => format!("{} {count}", row.group.map_or("", Group::title)),

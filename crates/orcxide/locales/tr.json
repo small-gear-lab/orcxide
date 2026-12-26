@@ -3508,5 +3508,6 @@
   "Definitions ({})": "Tanımlar ({})",
   "References ({})": "Başvurular ({})",
   "No definition found for '{}'": "'{}' için tanım bulunamadı",
-  "No references found for '{}'": "'{}' için başvuru bulunamadı"
+  "No references found for '{}'": "'{}' için başvuru bulunamadı",
+  "Committed on Branch": "Dalda Commit Edilenler"
 }

@@ -3508,5 +3508,6 @@
   "Definitions ({})": "定義 ({})",
   "References ({})": "參考 ({})",
   "No definition found for '{}'": "找不到 '{}' 的定義",
-  "No references found for '{}'": "找不到 '{}' 的參考"
+  "No references found for '{}'": "找不到 '{}' 的參考",
+  "Committed on Branch": "分支上已提交"
 }

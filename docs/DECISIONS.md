@@ -2483,6 +2483,14 @@ than that of the repository (that of a to-do) can be read too.
   Places in diffs are not kept.
 - Going through code is in "Going through code without a language server (#640)".
 
+## All changes (#640)
+
+- "All changes" of the scope menu is what "Branch" was: each file once, compared from where the branch left its base to
+  what is in the worktree, and "View all" shows them in one view. The list sets apart what is staged, what else is not
+  committed and, under "Committed on Branch", what has nothing uncommitted.
+- Unlike Orca, a file that is changed both in commits and since is listed once, with one diff of both; staging and
+  discarding stay in "Uncommitted", which also stays the scope that is shown first.
+
 ## Going through code without a language server (#640)
 
 - With a server that answers, definitions, references and signatures are what it says. Without one, or when it knows

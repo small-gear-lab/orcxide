@@ -3508,5 +3508,6 @@
   "Definitions ({})": "Definições ({})",
   "References ({})": "Referências ({})",
   "No definition found for '{}'": "Nenhuma definição encontrada para '{}'",
-  "No references found for '{}'": "Nenhuma referência encontrada para '{}'"
+  "No references found for '{}'": "Nenhuma referência encontrada para '{}'",
+  "Committed on Branch": "Com commit na branch"
 }

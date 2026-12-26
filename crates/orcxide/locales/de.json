@@ -3508,5 +3508,6 @@
   "Definitions ({})": "Definitionen ({})",
   "References ({})": "Verweise ({})",
   "No definition found for '{}'": "Keine Definition für „{}“ gefunden",
-  "No references found for '{}'": "Keine Verweise für „{}“ gefunden"
+  "No references found for '{}'": "Keine Verweise für „{}“ gefunden",
+  "Committed on Branch": "Auf dem Branch committet"
 }

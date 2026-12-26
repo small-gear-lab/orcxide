@@ -499,3 +499,33 @@ fn each_side_of_a_picture_is_zoomed_and_the_pictures_are_among_all_diffs(cx: &mu
     assert!(cx.debug_bounds("among-picture-after").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn all_changes_lists_what_is_only_committed_apart_from_what_is_not(cx: &mut TestAppContext) {
+    let root = scratch("all-changes");
+    repository(&root);
+    git(&root, &["switch", "-qc", "work"]);
+    std::fs::write(root.join("done"), "done\n").expect("write");
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "on the branch"]);
+    std::fs::write(root.join("a"), "two\n").expect("write");
+    let (view, cx) = window(&root, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let scope = workbench.branch_scope();
+            workbench.pick_scope(scope, None, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let listed = cx.read_entity(&view, |workbench, _| {
+        let paths: Vec<&str> = workbench
+            .diff
+            .files
+            .iter()
+            .map(|f| f.path.as_str())
+            .collect();
+        (paths.join(" "), workbench.diff.committed.join(" "))
+    });
+    assert_eq!(listed, ("a done".to_owned(), "done".to_owned()));
+    let _ = std::fs::remove_dir_all(&root);
+}
