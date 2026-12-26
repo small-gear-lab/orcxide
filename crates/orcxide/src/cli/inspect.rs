@@ -80,34 +80,17 @@ pub fn chat(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(),
     }
 }
 
-pub fn account(
-    here: &Path,
-    words: &[String],
-    as_json: bool,
-    out: &mut impl Write,
-) -> Result<(), String> {
+/// `account add AGENT NAME DIRECTORY` and `account remove AGENT NAME`: keep or forget a directory that is there.
+pub fn account(here: &Path, words: &[String]) -> Result<(), String> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let file = || Config::user_file().ok_or_else(|| "no home directory".to_owned());
     match words[..] {
         ["add", agent, name, directory] => {
-            return accounts::add(&file()?, agent, name, &here.join(directory));
+            accounts::add(&file()?, agent, name, &here.join(directory))
         }
-        ["remove", agent, name] => return accounts::remove(&file()?, agent, name),
-        ["list"] => {}
-        _ => return Err(usage()),
+        ["remove", agent, name] => accounts::remove(&file()?, agent, name),
+        _ => Err(usage()),
     }
-    let accounts = Config::load()?.agents.accounts;
-    if as_json {
-        let list: Vec<_> = accounts
-            .iter()
-            .map(|a| json!({"agent": a.agent, "name": a.name, "directory": a.directory}))
-            .collect();
-        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
-    }
-    accounts
-        .iter()
-        .try_for_each(|a| writeln!(out, "{}\t{}\t{}", a.agent, a.name, a.directory.display()))
-        .map_err(|error| error.to_string())
 }
 
 pub fn diagnostics(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {

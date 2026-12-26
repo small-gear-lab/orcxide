@@ -38,6 +38,7 @@ use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::settings::{managed, read_document, save_document};
+use crate::cli::accounts::{directory_of, ours};
 use crate::config::{Account, Config};
 use crate::i18n::{tr, trf};
 
@@ -195,27 +196,6 @@ fn store(file: &Path, agent: &str, name: Option<&str>, edit: &Edit<'_>) -> Resul
         }
     }
     save_document(file, &document)
-}
-
-/// The directory of a new account, when its name can be one of a directory.
-fn directory_of(home: &Path, agent: &str, name: &str) -> Result<PathBuf, String> {
-    let plain = !name.starts_with('.')
-        && name
-            .chars()
-            .all(|c| c.is_alphanumeric() || " -_.@+".contains(c));
-    if name.is_empty() || !plain {
-        return Err(tr("A name is letters, digits, spaces and - _ . @ +").to_owned());
-    }
-    Ok(home.join(agent).join(name))
-}
-
-/// Whether orcxide made the directory, so that removing the account may delete it.
-fn ours(home: Option<&Path>, account: &Account) -> bool {
-    home.is_some_and(|home| {
-        let parent = home.join(&account.agent);
-        account.directory.parent() == Some(parent.as_path())
-            && account.directory.file_name().is_some()
-    })
 }
 
 fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {

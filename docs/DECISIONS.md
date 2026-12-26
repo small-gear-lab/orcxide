@@ -3395,3 +3395,13 @@ As in Orca, `orcxide file open` and `file diff` open a tab in the file's worktre
 `--focus` goes there. `file open` takes `--line` and `--column`. `file diff PATH` used to print the changed lines; it
 now opens the diff, and `git diff` prints it. The diff is of everything that is not committed: orcxide has no view of
 the staged part alone, so `--staged` is not taken.
+
+## Accounts from the command line (#658)
+
+`orcxide account add` runs the agent's own sign-in in the terminal it is given in, with a new folder of the kind the
+window makes, and keeps the account only when that succeeds. As in Orca, Claude Code signs in with `claude auth login`
+and Codex with `codex login --device-auth`. `account list --agent` and `account rm --agent --account` follow Orca's.
+`account rm` deletes the folder orcxide made, with the sign-in and the past sessions in it, so it asks for `--force`; a
+folder added by hand stays on disk, and the agent's own sign-in is never removed. The former
+`account add AGENT NAME DIRECTORY` and `account remove AGENT NAME` still work and delete nothing. OpenCode and Devin
+accounts are not built: orcxide has no accounts for them.

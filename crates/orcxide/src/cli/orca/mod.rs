@@ -69,6 +69,7 @@ pub const SPEC: Spec = Spec {
 };
 
 const GROUPS: &[&[Spec]] = &[
+    crate::cli::accounts::SPECS,
     browser::SPECS,
     crate::cli::agent::SPECS,
     crate::cli::agent::conversations::SPECS,
