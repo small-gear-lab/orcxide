@@ -35,7 +35,7 @@ pub struct McpServer {
     /// Names of variables of the environment that the server gets; their values stay in the environment.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub env_vars: Vec<String>,
-    /// The agents that get it, `claude` or `codex`; both when empty.
+    /// The agents that get it. When empty, `claude` and `codex`: those that the servers of the settings can be given to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<String>,
     /// The workspaces that get it, with all that is under them; every one when empty.
@@ -74,7 +74,11 @@ impl McpServer {
     }
 
     pub fn is_for(&self, agent: &str) -> bool {
-        self.agents.is_empty() || self.agents.iter().any(|a| a == agent)
+        if self.agents.is_empty() {
+            matches!(agent, "claude" | "codex")
+        } else {
+            self.agents.iter().any(|a| a == agent)
+        }
     }
 
     pub fn is_in(&self, directory: Option<&Path>) -> bool {
@@ -89,6 +93,8 @@ pub fn arguments(agent: &str, servers: &[McpServer], directory: Option<&Path>) -
         .iter()
         .filter(|s| s.is_for(agent) && s.is_in(directory));
     match agent {
+        "copilot" => crate::bot_tool_agents::copilot(chosen),
+        "amp" => crate::bot_tool_agents::amp(chosen),
         "claude" => {
             let all: serde_json::Map<String, Value> = chosen
                 .map(|s| {

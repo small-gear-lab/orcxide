@@ -3915,5 +3915,6 @@
   "Sign out of {}?": "{} からサインアウトしますか？",
   "{} can’t use it until you sign in again.": "もう一度サインインするまで {} は使えません。",
   "Its sign-in is ended.": "サインインは終了されます。",
-  "Its tools are signed out: {}": "次のツールはサインアウトされます: {}"
+  "Its tools are signed out: {}": "次のツールはサインアウトされます: {}",
+  "{} is not given these tools.": "{} にはこれらのツールは渡されません。"
 }

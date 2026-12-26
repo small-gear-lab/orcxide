@@ -3916,5 +3916,6 @@
   "Sign out of {}?": "Выйти из {}?",
   "{} can’t use it until you sign in again.": "{} не сможет пользоваться им, пока вы не войдёте снова.",
   "Its sign-in is ended.": "Вход в него будет завершён.",
-  "Its tools are signed out: {}": "Из его инструментов будет выполнен выход: {}"
+  "Its tools are signed out: {}": "Из его инструментов будет выполнен выход: {}",
+  "{} is not given these tools.": "{} не получает эти инструменты."
 }

@@ -9,6 +9,7 @@ mod backend;
 mod bot_hook;
 mod bot_package;
 mod bot_template;
+mod bot_tool_agents;
 mod bot_tool_oauth;
 mod bot_tool_paste;
 mod bot_tools;

@@ -3916,5 +3916,6 @@
   "Sign out of {}?": "{}에서 로그아웃할까요?",
   "{} can’t use it until you sign in again.": "다시 로그인할 때까지 {}은(는) 사용할 수 없습니다.",
   "Its sign-in is ended.": "로그인이 종료됩니다.",
-  "Its tools are signed out: {}": "다음 도구가 로그아웃됩니다: {}"
+  "Its tools are signed out: {}": "다음 도구가 로그아웃됩니다: {}",
+  "{} is not given these tools.": "{}에는 이 도구가 제공되지 않습니다."
 }

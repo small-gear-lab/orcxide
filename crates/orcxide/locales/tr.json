@@ -3916,5 +3916,6 @@
   "Sign out of {}?": "{} oturumu kapatılsın mı?",
   "{} can’t use it until you sign in again.": "Yeniden oturum açana kadar {} bunu kullanamaz.",
   "Its sign-in is ended.": "Oturumu sonlandırılır.",
-  "Its tools are signed out: {}": "Araçlarının oturumu kapatılır: {}"
+  "Its tools are signed out: {}": "Araçlarının oturumu kapatılır: {}",
+  "{} is not given these tools.": "Bu araçlar {} aracına verilmez."
 }

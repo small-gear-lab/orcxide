@@ -414,6 +414,14 @@ impl Workbench {
                 .child(row)
                 .children(Self::sign_in_row(tool, at, page, cx))
         });
+        let given = crate::bot_tool_agents::AGENTS.contains(&bot.settings.agent.as_str());
+        let not_given = (!given && !tools.is_empty()).then(|| {
+            let id = &bot.settings.agent;
+            let known = orcxide_core::AGENTS.iter().find(|agent| agent.id == id);
+            let name = known.map_or(id.as_str(), |agent| agent.name);
+            let said = trf("{} is not given these tools.", &[name]);
+            small(said, cx).debug_selector(|| "tools-not-given".to_owned())
+        });
         let problem = page.extras.tools.as_ref().err().cloned();
         let add = Button::new("add-tool")
             .label(tr("Add"))
@@ -462,6 +470,7 @@ impl Workbench {
                 cx,
             ))
             .children(problem.map(|said| small(said, cx).text_color(cx.theme().danger)))
+            .children(not_given)
             .children(rows)
             .children(check)
             .children(inherited)

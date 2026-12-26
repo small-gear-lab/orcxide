@@ -3916,5 +3916,6 @@
   "Sign out of {}?": "要退出登录 {} 吗？",
   "{} can’t use it until you sign in again.": "在你重新登录之前，{} 无法使用它。",
   "Its sign-in is ended.": "其登录将结束。",
-  "Its tools are signed out: {}": "以下工具将退出登录：{}"
+  "Its tools are signed out: {}": "以下工具将退出登录：{}",
+  "{} is not given these tools.": "{} 不会获得这些工具。"
 }

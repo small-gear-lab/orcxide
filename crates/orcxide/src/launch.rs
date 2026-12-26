@@ -10,6 +10,7 @@ use orcxide_core::{
 };
 use orcxide_terminal::SpawnOptions;
 
+use crate::bot_tool_agents;
 use crate::codex_server::{ISOLATE_SCRIPT, ISOLATE_VARIABLE};
 use crate::config::{Account, AgentsConfig};
 use crate::mcp::{self, McpServer};
@@ -320,9 +321,10 @@ fn give_tools(launch: &mut Launch, bot: &Bot) {
                 |_| "orcxide".to_owned(),
                 |program| program.display().to_string(),
             );
-            let handed = tools
-                .into_iter()
-                .map(|tool| crate::bot_tools::handed(&bot.home, tool, &program));
+            let handed = tools.into_iter().map(|tool| McpServer {
+                agents: crate::bot_tool_agents::AGENTS.map(str::to_owned).to_vec(),
+                ..crate::bot_tools::handed(&bot.home, tool, &program)
+            });
             launch.mcp_servers.extend(handed);
         }
         Err(error) => eprintln!("orcxide: the tools of {}: {error}", bot.name),
@@ -412,18 +414,15 @@ pub fn terminal_command(
     }
     let opencode_2 =
         matches!(launch.id, Some("opencode" | "opencode2")) && opencode::is_2(&launch.program);
-    if opencode_2
-        && let Some(config) = status.and_then(|status| {
-            let theirs = launch
-                .environment
-                .iter()
-                .find(|(name, _)| name == opencode::CONFIG_VARIABLE)
-                .map(|(_, value)| value.clone())
-                .or_else(|| std::env::var(opencode::CONFIG_VARIABLE).ok());
-            opencode::config(status, theirs.as_deref())
-        })
-    {
+    if let Some(config) = opencode_configuration(launch, status, directory.as_deref(), opencode_2) {
         arguments.push(format!("{}={config}", opencode::CONFIG_VARIABLE));
+    }
+    // Pi is handed an extension that reads the servers of the run from a variable.
+    let pi = status
+        .filter(|_| launch.id == Some("pi"))
+        .and_then(|status| bot_tool_agents::pi(chosen(launch, "pi", directory.as_deref()), status));
+    if let Some((_, servers)) = &pi {
+        arguments.push(format!("{}={servers}", bot_tool_agents::PI_VARIABLE));
     }
     arguments.extend(["sh", "-c", THEN_A_SHELL, "orcxide"].map(str::to_owned));
     arguments.push(shell);
@@ -441,11 +440,18 @@ pub fn terminal_command(
         arguments.push("--standalone".to_owned());
     }
     if let Some(agent) = launch.id {
-        arguments.extend(mcp::arguments(
-            agent,
-            &launch.mcp_servers,
-            directory.as_deref(),
-        ));
+        let words = mcp::arguments(agent, &launch.mcp_servers, directory.as_deref());
+        // An agent stops at a flag it does not know, so an older one is started without the servers.
+        if !words.is_empty()
+            && bot_tool_agents::flag(agent)
+                .is_none_or(|flag| bot_tool_agents::takes_flag(&launch.program, flag))
+        {
+            arguments.extend(words);
+        }
+    }
+    if let Some((extension, _)) = pi {
+        arguments.push("--extension".to_owned());
+        arguments.push(extension.display().to_string());
     }
     arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
     // The last, as `--` ends the options.
@@ -457,6 +463,42 @@ pub fn terminal_command(
         command: Some(("env".to_owned(), arguments)),
         working_directory: directory,
     }
+}
+
+/// The servers of `launch` that `agent`, started in `directory`, gets.
+fn chosen<'a>(
+    launch: &'a Launch,
+    agent: &'a str,
+    directory: Option<&'a Path>,
+) -> impl Iterator<Item = &'a McpServer> {
+    launch
+        .mcp_servers
+        .iter()
+        .filter(move |server| server.is_for(agent) && server.is_in(directory))
+}
+
+/// The variable of `OpenCode` for this run: what the user set for it, with the plugin that `OpenCode` 2 is heard
+/// through and the servers of the run added. Nothing when nothing is added.
+fn opencode_configuration(
+    launch: &Launch,
+    status: Option<&Path>,
+    directory: Option<&Path>,
+    version_2: bool,
+) -> Option<String> {
+    let agent = launch
+        .id
+        .filter(|id| matches!(*id, "opencode" | "opencode2"))?;
+    let theirs = launch
+        .environment
+        .iter()
+        .find(|(name, _)| name == opencode::CONFIG_VARIABLE)
+        .map(|(_, value)| value.clone())
+        .or_else(|| std::env::var(opencode::CONFIG_VARIABLE).ok());
+    let heard = status
+        .filter(|_| version_2)
+        .and_then(|status| opencode::config(status, theirs.as_deref()));
+    let given = heard.as_deref().or(theirs.as_deref());
+    bot_tool_agents::opencode(chosen(launch, agent, directory), given, version_2).or(heard)
 }
 
 /// What is added to the arguments so that the agent tells `program` what it does. Nothing of the user is changed.
@@ -662,5 +704,59 @@ mod tests {
         launch.arguments.clear();
         super::for_new_session(&mut launch, &agents);
         assert_eq!(launch.arguments, ["-m", "gpt-5.5"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_tools_of_a_bot_reach_the_other_agents_each_in_its_way() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let root = std::env::temp_dir().join(format!("orcxide-given-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let stand_in = |name: &str, help: &str| {
+            let path = root.join(name);
+            std::fs::write(&path, format!("#!/bin/sh\necho '{help}'\n")).expect("written");
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).expect("mode");
+            path
+        };
+        let new = stand_in("new", "--additional-mcp-config --mcp-config 1.19.0");
+        let old = stand_in("old", "0.1.0");
+        let status = root.join("t.status");
+        let started = |id: &'static str, program: &std::path::Path| {
+            let launch = super::Launch {
+                directory: None,
+                id: Some(id),
+                key: Some(id.to_owned()),
+                name: id.to_owned(),
+                program: program.into(),
+                arguments: Vec::new(),
+                head: 0,
+                environment: Vec::new(),
+                mcp_servers: vec![crate::mcp::McpServer {
+                    name: "mine".into(),
+                    url: Some("https://example.com/mcp".into()),
+                    agents: crate::bot_tool_agents::AGENTS.map(str::to_owned).to_vec(),
+                    ..crate::mcp::McpServer::default()
+                }],
+                prompt: None,
+                host: None,
+            };
+            let options = super::terminal_command(&launch, "orcxide", Some(&status), None, None);
+            options.command.expect("a command").1.join("\n")
+        };
+        assert!(started("copilot", &new).contains("--additional-mcp-config\n{\"mcpServers\""));
+        assert!(started("amp", &new).contains("--mcp-config\n{\"mine\""));
+        // One that does not know the flag would not start with it.
+        assert!(!started("copilot", &old).contains("--additional-mcp-config"));
+        assert!(!started("amp", &old).contains("--mcp-config"));
+        let opencode = started("opencode", &new);
+        assert!(opencode.contains("OPENCODE_CONFIG_CONTENT="), "{opencode}");
+        assert!(opencode.contains("\"type\":\"remote\""), "{opencode}");
+        let pi = started("pi", &new);
+        assert!(pi.contains("ORCXIDE_PI_MCP_SERVERS={\"mine\""), "{pi}");
+        assert!(pi.contains("--extension\n"), "{pi}");
+        assert!(!started("aider", &new).contains("example.com"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

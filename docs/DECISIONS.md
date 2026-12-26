@@ -1183,7 +1183,7 @@ Codex's; other agents' are not read). "Check" starts or reaches each of the bot'
 in its row what came of it. As with the settings' servers, nothing is started before it is asked; Orca checks when the
 page is shown.
 
-Missing: headers, signing in to a tool (OAuth), and agents other than Claude Code and Codex getting tools. Codex reads
+Headers, signing in and other agents came later (#655, below). Codex reads
 linked skills from the preamble's list only, as `--add-dir` is the only live loading of them.
 
 ## Bots: templates (#331)
@@ -1620,8 +1620,7 @@ value and none is put on a command line: a tool with kept values is configured a
 from the environment. `orcxide bot tools add`, which a bot types, keeps no values, and neither does a shared copy of a
 bot.
 
-Missing: headers (Orca keeps them sealed, outside the folder of the bot, and hands them over through a relay), signing
-in to a tool (OAuth), and agents other than Claude Code and Codex.
+Headers and signing in came later (#655, below).
 
 ## Bots: more places of GitHub that ask (#333)
 
@@ -3657,3 +3656,18 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - `orcxide bot tools connect --name X` signs in from a terminal of this computer. Signing in from another computer, by
   pasting back the address, is not there.
 - Tested against a stand-in app and a stand-in keyring only: no real provider has been signed in to.
+
+## Bots: tools for more agents (#332, #655)
+
+As Orca does for its terminals, the tools of a bot also reach Copilot (`--additional-mcp-config`), Amp
+(`--mcp-config`), OpenCode 1 and 2 (`OPENCODE_CONFIG_CONTENT`) and Pi (an extension loaded with `--extension`), for one
+run and without changing a file of theirs. The servers of the settings still reach Claude Code and Codex only. Settings
+of a bot say when its agent gets none.
+
+- Copilot and Amp are asked for `--help` at each start, and one that does not name the flag is started without the
+  tools. Pi before 0.99 loads the extension and registers nothing.
+- An entry the user has of the same name in `OPENCODE_CONFIG_CONTENT` stays; content that is not plain JSON is left
+  alone and the run gets no tools.
+- Not as Orca: the extension of Pi is not written into Pi's own folder, the words are on the command line and not in a
+  file (no value is among them), and a skipped tool is not reported.
+- Not verified with any of these agents: the tests look at what is started.

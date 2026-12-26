@@ -3916,5 +3916,6 @@
   "Sign out of {}?": "Von {} abmelden?",
   "{} can’t use it until you sign in again.": "{} kann es erst wieder nutzen, wenn du dich erneut anmeldest.",
   "Its sign-in is ended.": "Die Anmeldung wird beendet.",
-  "Its tools are signed out: {}": "Diese Werkzeuge werden abgemeldet: {}"
+  "Its tools are signed out: {}": "Diese Werkzeuge werden abgemeldet: {}",
+  "{} is not given these tools.": "{} erhält diese Tools nicht."
 }

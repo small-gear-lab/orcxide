@@ -3916,5 +3916,6 @@
   "Sign out of {}?": "¿Cerrar sesión en {}?",
   "{} can’t use it until you sign in again.": "{} no podrá usarlo hasta que vuelvas a iniciar sesión.",
   "Its sign-in is ended.": "Se termina su inicio de sesión.",
-  "Its tools are signed out: {}": "Se cierra la sesión de sus herramientas: {}"
+  "Its tools are signed out: {}": "Se cierra la sesión de sus herramientas: {}",
+  "{} is not given these tools.": "{} no recibe estas herramientas."
 }
