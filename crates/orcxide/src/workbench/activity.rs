@@ -4,12 +4,20 @@
 //   src/renderer/src/components/activity/inbox/activity-inbox-filters.ts
 //   src/renderer/src/components/activity/inbox/activity-inbox-entry-state.ts
 //   src/renderer/src/components/activity/terminal-portal/activity-thread-detail-pane.tsx
+// The menu of a row, marking several and clearing what is finished follow Orca, commit 544803b9c3fb:
+//   src/renderer/src/components/activity/inbox/ActivityInboxBulkActions.tsx
+//   src/renderer/src/components/activity/thread-list/activity-thread-context-menu.tsx
+//   src/renderer/src/components/activity/thread-list/activity-clear-completed.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What every agent is doing, in one list, and what the chosen one said.
 
+#[cfg(test)]
+mod actions_tests;
+
 use super::dialog::button;
 use super::page::nothing;
+use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
@@ -17,6 +25,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Limit, codex_limits};
@@ -71,6 +80,13 @@ pub(super) struct Inbox {
     /// Those read while only the unread were listed, which stay until the filter is chosen anew.
     kept: HashSet<Id>,
     filter: Filter,
+    /// Those picked to be acted on together, and the one the last pick was of.
+    picked: HashSet<Id>,
+    anchor: Option<Id>,
+    /// The finished ones that were taken from the list, until their agent does something again.
+    pub(super) cleared: HashSet<Id>,
+    /// Those that "Clear completed" took last, with whether each was unread.
+    undo: Vec<(Id, bool)>,
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
 }
 
@@ -87,6 +103,11 @@ struct Entry {
 }
 
 impl Entry {
+    /// Its agent has finished: it can be taken from the list.
+    const fn finished(&self) -> bool {
+        matches!(self.status, Status::Done | Status::Failed)
+    }
+
     fn place(&self) -> String {
         self.place
             .as_ref()
@@ -112,6 +133,72 @@ impl Entry {
                 Said::Reply(text) | Said::Question(text) => has(&text),
                 Said::Tool { name, input } => has(&name) || has(&input),
             })
+    }
+}
+
+/// What the menu of a row needs to know of it.
+#[derive(Clone)]
+struct RowMenu {
+    id: Id,
+    name: String,
+    place: Option<PathBuf>,
+    unread: bool,
+    finished: bool,
+}
+
+impl RowMenu {
+    fn of(entry: &Entry) -> Self {
+        Self {
+            id: entry.id,
+            name: entry.name.clone(),
+            place: entry.place.clone(),
+            unread: entry.unread,
+            finished: entry.finished(),
+        }
+    }
+
+    fn fill(&self, menu: PopupMenu, workbench: &WeakEntity<Workbench>) -> PopupMenu {
+        let (id, unread) = (self.id, self.unread);
+        let title = self.name.clone();
+        let toggle = if unread { "Mark Read" } else { "Mark Unread" };
+        let mut menu = menu
+            .item(entry(workbench, "Open", move |this, window, cx| {
+                this.go_to_entry(id, true, window, cx);
+            }))
+            .item(entry(
+                workbench,
+                "Go to Workspace",
+                move |this, window, cx| {
+                    this.go_to_entry(id, false, window, cx);
+                },
+            ))
+            .item(entry(workbench, "Select", move |this, _, cx| {
+                this.pick_row(id, false, cx);
+            }))
+            .separator()
+            .item(entry(workbench, toggle, move |this, _, cx| {
+                this.inbox.kept.insert(id);
+                this.mark(id, !unread, cx);
+            }));
+        if self.finished {
+            menu = menu.item(entry(workbench, "Clear from List", move |this, _, cx| {
+                let mut entries = this.entries(cx);
+                entries.retain(|one| one.id == id);
+                this.clear_entries(&entries, cx);
+            }));
+        }
+        menu = menu
+            .separator()
+            .item(entry(workbench, "Copy Title", move |_, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(title.clone()));
+            }));
+        if let Some(place) = self.place.clone() {
+            menu = menu.item(entry(workbench, "Copy Path", move |_, _, cx| {
+                let path = place.to_string_lossy().into_owned();
+                cx.write_to_clipboard(ClipboardItem::new_string(path));
+            }));
+        }
+        menu
     }
 }
 
@@ -270,7 +357,8 @@ impl Workbench {
             .into_iter()
             .filter(|entry| {
                 let wanted = entry.unread || self.inbox.kept.contains(&entry.id);
-                (!self.inbox.unreads_only || wanted)
+                !self.inbox.cleared.contains(&entry.id)
+                    && (!self.inbox.unreads_only || wanted)
                     && self.inbox.filter.takes(entry.status)
                     && entry.matches(&query)
             })
@@ -302,6 +390,138 @@ impl Workbench {
         self.inbox.chosen = Some(id);
         self.inbox.kept.insert(id);
         self.mark(id, false, cx);
+    }
+
+    /// Pick or drop one, or with `range` all from the last picked one to it.
+    fn pick_row(&mut self, id: Id, range: bool, cx: &mut Context<Self>) {
+        let listed: Vec<Id> = self.listed_entries(cx).iter().map(|e| e.id).collect();
+        let at = |wanted: Id| listed.iter().position(|&one| one == wanted);
+        let from = self.inbox.anchor.and_then(at);
+        if let (true, Some(from), Some(to)) = (range, from, at(id)) {
+            let between = &listed[from.min(to)..=from.max(to)];
+            self.inbox.picked.extend(between.iter().copied());
+        } else {
+            if !self.inbox.picked.remove(&id) {
+                self.inbox.picked.insert(id);
+            }
+            self.inbox.anchor = Some(id);
+        }
+        cx.notify();
+    }
+
+    /// The picked ones that are still listed.
+    fn picked_entries(&self, cx: &App) -> Vec<Entry> {
+        let mut listed = self.listed_entries(cx);
+        listed.retain(|entry| self.inbox.picked.contains(&entry.id));
+        listed
+    }
+
+    fn drop_picks(&mut self, cx: &mut Context<Self>) {
+        self.inbox.picked.clear();
+        self.inbox.anchor = None;
+        cx.notify();
+    }
+
+    fn mark_picked(&mut self, unread: bool, cx: &mut Context<Self>) {
+        for entry in self.picked_entries(cx) {
+            self.inbox.kept.insert(entry.id);
+            self.mark(entry.id, unread, cx);
+        }
+        self.drop_picks(cx);
+    }
+
+    /// Take the finished ones among `entries` from the list. Their tabs and agents stay as they are.
+    fn clear_entries(&mut self, entries: &[Entry], cx: &mut Context<Self>) -> Vec<(Id, bool)> {
+        let mut cleared = Vec::new();
+        for entry in entries.iter().filter(|entry| entry.finished()) {
+            cleared.push((entry.id, entry.unread));
+            self.inbox.cleared.insert(entry.id);
+            self.mark(entry.id, false, cx);
+        }
+        cx.notify();
+        cleared
+    }
+
+    fn clear_completed(&mut self, cx: &mut Context<Self>) {
+        let listed = self.listed_entries(cx);
+        let cleared = self.clear_entries(&listed, cx);
+        if !cleared.is_empty() {
+            self.inbox.undo = cleared;
+        }
+        self.drop_picks(cx);
+    }
+
+    fn undo_clear(&mut self, cx: &mut Context<Self>) {
+        for (id, unread) in std::mem::take(&mut self.inbox.undo) {
+            if self.inbox.cleared.remove(&id) && unread {
+                self.mark(id, true, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Show the tab of an agent, or only its workspace.
+    fn go_to_entry(&mut self, id: Id, tab: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let entries = self.entries(cx);
+        let Some(entry) = entries.into_iter().find(|entry| entry.id == id) else {
+            return;
+        };
+        let path = self.workspaces[entry.workspace].path.clone();
+        self.show_workspace(path, window, cx);
+        if tab {
+            self.show_tab(entry.tab, window, cx);
+        }
+    }
+
+    /// The bar that acts on the picked ones, or says what was cleared.
+    fn activity_bar(&self, cx: &Context<Self>) -> Option<Div> {
+        let act = |id: &'static str, label: &'static str| {
+            button(id, tr(label), false, cx).debug_selector(move || id.to_owned())
+        };
+        let bar = div().flex().flex_none().items_center().gap_2();
+        let picked = self.picked_entries(cx);
+        if !picked.is_empty() {
+            let dim = |chip: Stateful<Div>, on: bool| chip.when(!on, |chip| chip.opacity(0.4));
+            let read = picked.iter().any(|e| !e.unread);
+            let unread = picked.iter().any(|e| e.unread);
+            let finished = picked.iter().any(Entry::finished);
+            return Some(
+                bar.child(trf("{} selected", &[&picked.len().to_string()]))
+                    .child(
+                        dim(act("picked-read", "Mark as read"), unread)
+                            .on_click(cx.listener(|this, _, _, cx| this.mark_picked(false, cx))),
+                    )
+                    .child(
+                        dim(act("picked-unread", "Mark as unread"), read)
+                            .on_click(cx.listener(|this, _, _, cx| this.mark_picked(true, cx))),
+                    )
+                    .child(
+                        dim(act("picked-clear", "Clear"), finished).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                let picked = this.picked_entries(cx);
+                                this.clear_entries(&picked, cx);
+                                this.drop_picks(cx);
+                            },
+                        )),
+                    )
+                    .child(
+                        act("picked-cancel", "Cancel")
+                            .on_click(cx.listener(|this, _, _, cx| this.drop_picks(cx))),
+                    ),
+            );
+        }
+        let cleared = self.inbox.undo.len();
+        (cleared > 0).then(|| {
+            let said = if cleared == 1 {
+                "Cleared {} completed agent"
+            } else {
+                "Cleared {} completed agents"
+            };
+            bar.child(trf(said, &[&cleared.to_string()])).child(
+                act("undo-clear", "Undo")
+                    .on_click(cx.listener(|this, _, _, cx| this.undo_clear(cx))),
+            )
+        })
     }
 
     fn activity_toolbar(&self, cx: &Context<Self>) -> Div {
@@ -354,11 +574,20 @@ impl Workbench {
                     .when(!unread, |chip| chip.opacity(0.4))
                     .on_click(cx.listener(|this, _, _, cx| this.mark_all_read(cx))),
             )
+            .child(
+                chip("clear-completed", "Clear completed", false)
+                    .when(
+                        !self.listed_entries(cx).iter().any(Entry::finished),
+                        |chip| chip.opacity(0.4),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.clear_completed(cx))),
+            )
     }
 
     fn activity_row(&self, number: usize, entry: Entry, cx: &Context<Self>) -> AnyElement {
         let place = entry.place();
         let id = entry.id;
+        let menued = (cx.weak_entity(), RowMenu::of(&entry));
         div()
             .id(("agent", number))
             .debug_selector(move || format!("activity-row-{number}"))
@@ -372,6 +601,9 @@ impl Workbench {
             .when(self.inbox.chosen == Some(id), |row| {
                 row.bg(cx.theme().sidebar_accent)
             })
+            .when(self.inbox.picked.contains(&id), |row| {
+                row.bg(cx.theme().secondary)
+            })
             .when(entry.unread, |row| row.font_weight(FontWeight::BOLD))
             .child(crate::look::status_icon(entry.status, cx))
             .child(tr(said(entry.status)))
@@ -382,17 +614,24 @@ impl Workbench {
                     .unread
                     .then(|| div().size_2().rounded_full().bg(cx.theme().primary)),
             )
-            .on_click(cx.listener(move |this, _, _, cx| this.choose_entry(id, cx)))
+            .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
+                let keys = click.modifiers();
+                if keys.secondary(cx) || keys.shift {
+                    this.pick_row(id, keys.shift, cx);
+                } else {
+                    this.choose_entry(id, cx);
+                }
+            }))
+            .context_menu(move |menu, _, _| menued.1.fill(menu, &menued.0))
             .into_any_element()
     }
 
     /// What the chosen agent was asked and said, and what can be done with it.
     fn activity_detail(&self, cx: &Context<Self>) -> Div {
         let entries = self.entries(cx);
-        let found = entries
-            .iter()
-            .enumerate()
-            .find(|(_, entry)| Some(entry.id) == self.inbox.chosen);
+        let found = entries.iter().enumerate().find(|(_, entry)| {
+            Some(entry.id) == self.inbox.chosen && !self.inbox.cleared.contains(&entry.id)
+        });
         let Some((number, entry)) = found else {
             let none = if entries.is_empty() {
                 "No activity yet."
@@ -524,6 +763,7 @@ impl Workbench {
             .gap_2()
             .text_sm()
             .child(self.activity_toolbar(cx))
+            .children(self.activity_bar(cx))
             .child(
                 div()
                     .flex_1()

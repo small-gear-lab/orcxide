@@ -3946,5 +3946,12 @@
   "Time zone": "时区",
   "Precheck timeout": "预检查超时",
   "Missed run grace": "错过运行的宽限时间",
-  "Workspace mode": "工作区模式"
+  "Workspace mode": "工作区模式",
+  "Clear completed": "清除已完成",
+  "Go to Workspace": "转到工作区",
+  "Select": "选择",
+  "Clear from List": "从列表中清除",
+  "Copy Title": "复制标题",
+  "Cleared {} completed agent": "已清除 {} 个已完成的代理",
+  "Cleared {} completed agents": "已清除 {} 个已完成的代理"
 }

@@ -3647,3 +3647,11 @@ run". Closing it asks before what was changed is lost, and a template asks befor
 written. The agents offered are Claude Code and Codex. An automation that an event starts keeps its event, and who may
 start it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the worktrees of
 the listed projects.
+
+## The actions of the activity list (#643)
+
+As in Orca, the menu of a row opens it or goes to its workspace, marks it read or unread, takes a finished one from the
+list and copies its title or path. Ctrl+click picks several and Shift+click all up to one; they are marked or cleared
+together. "Clear completed" takes the listed ones that are done or failed, and "Undo" brings them back. Clearing closes
+no tab and ends no agent, so it does not ask; one comes back by itself when its status changes. What was cleared is not
+kept over a restart. Not built: the marks of bot items, which are not in this list.

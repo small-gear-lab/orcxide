@@ -3946,5 +3946,12 @@
   "Time zone": "Saat dilimi",
   "Precheck timeout": "Ön kontrol zaman aşımı",
   "Missed run grace": "Kaçırılan çalıştırma toleransı",
-  "Workspace mode": "Çalışma alanı modu"
+  "Workspace mode": "Çalışma alanı modu",
+  "Clear completed": "Tamamlananları temizle",
+  "Go to Workspace": "Çalışma alanına git",
+  "Select": "Seç",
+  "Clear from List": "Listeden kaldır",
+  "Copy Title": "Başlığı kopyala",
+  "Cleared {} completed agent": "Tamamlanan {} ajan temizlendi",
+  "Cleared {} completed agents": "Tamamlanan {} ajan temizlendi"
 }

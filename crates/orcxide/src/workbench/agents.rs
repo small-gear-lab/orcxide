@@ -651,6 +651,7 @@ impl Workbench {
                 }
                 tab.status = found;
                 self.sidebar.dismissed.remove(&tab.id);
+                self.inbox.cleared.remove(&tab.id);
                 if found == Some(Status::Working)
                     && let (Some(path), Some(file)) = (&workspace.path, &spoke)
                 {

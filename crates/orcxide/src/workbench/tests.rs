@@ -4554,7 +4554,7 @@ fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
 }
 
 /// Press the middle of the element that is marked `selector`.
-fn press(selector: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn press(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     let at = cx.debug_bounds(selector);
     let at = at.unwrap_or_else(|| panic!("{selector} is not shown"));

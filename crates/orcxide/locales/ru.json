@@ -3946,5 +3946,12 @@
   "Time zone": "Часовой пояс",
   "Precheck timeout": "Тайм-аут предварительной проверки",
   "Missed run grace": "Допуск для пропущенных запусков",
-  "Workspace mode": "Режим рабочего пространства"
+  "Workspace mode": "Режим рабочего пространства",
+  "Clear completed": "Убрать завершённые",
+  "Go to Workspace": "Перейти к рабочему пространству",
+  "Select": "Выбрать",
+  "Clear from List": "Убрать из списка",
+  "Copy Title": "Скопировать название",
+  "Cleared {} completed agent": "Убран {} завершённый агент",
+  "Cleared {} completed agents": "Убрано завершённых агентов: {}"
 }

@@ -3946,5 +3946,12 @@
   "Time zone": "시간대",
   "Precheck timeout": "사전 검사 제한 시간",
   "Missed run grace": "놓친 실행 유예 시간",
-  "Workspace mode": "워크스페이스 모드"
+  "Workspace mode": "워크스페이스 모드",
+  "Clear completed": "완료된 항목 지우기",
+  "Go to Workspace": "워크스페이스로 이동",
+  "Select": "선택",
+  "Clear from List": "목록에서 지우기",
+  "Copy Title": "제목 복사",
+  "Cleared {} completed agent": "완료된 에이전트 {}개를 지웠습니다",
+  "Cleared {} completed agents": "완료된 에이전트 {}개를 지웠습니다"
 }

@@ -3945,5 +3945,12 @@
   "Time zone": "タイムゾーン",
   "Precheck timeout": "事前チェックのタイムアウト",
   "Missed run grace": "逃した実行の猶予",
-  "Workspace mode": "ワークスペースモード"
+  "Workspace mode": "ワークスペースモード",
+  "Clear completed": "完了済みを消去",
+  "Go to Workspace": "ワークスペースへ移動",
+  "Select": "選択",
+  "Clear from List": "リストから消去",
+  "Copy Title": "タイトルをコピー",
+  "Cleared {} completed agent": "完了したエージェントを {} 件消去しました",
+  "Cleared {} completed agents": "完了したエージェントを {} 件消去しました"
 }

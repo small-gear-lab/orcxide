@@ -3946,5 +3946,12 @@
   "Time zone": "Fuseau horaire",
   "Precheck timeout": "Délai de la vérification préalable",
   "Missed run grace": "Délai de rattrapage",
-  "Workspace mode": "Mode d’espace de travail"
+  "Workspace mode": "Mode d’espace de travail",
+  "Clear completed": "Effacer terminé",
+  "Go to Workspace": "Aller à l'espace de travail",
+  "Select": "Sélectionner",
+  "Clear from List": "Retirer de la liste",
+  "Copy Title": "Copier le titre",
+  "Cleared {} completed agent": "{} agent terminé retiré",
+  "Cleared {} completed agents": "{} agents terminés retirés"
 }
