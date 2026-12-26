@@ -48,6 +48,14 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     store
         .finish("nightly", &done.id, Ended::Completed)
         .expect("done");
+    let usage = crate::automations::RunUsage {
+        tokens: 1200,
+        cost: Some("$0.0034".to_owned()),
+    };
+    let answer = Some("All tidy.".to_owned());
+    store
+        .report("nightly", &done.id, answer, Some(usage))
+        .expect("reported");
     store
         .record("nightly", Run::new(200, Outcome::Missed, Cause::Scheduled))
         .expect("recorded");
@@ -84,9 +92,17 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     click("run-back", cx);
     click("automation-past-run-1", cx);
     assert!(cx.debug_bounds("run-output").is_some());
+    assert!(cx.debug_bounds("run-answer").is_some());
+    assert!(cx.debug_bounds("run-again").is_some());
     click("run-back", cx);
     click("runs-back", cx);
     assert!(cx.debug_bounds("automation-runs-0").is_some());
+    // The runs of all of them, newest first.
+    click("all-runs", cx);
+    click("automation-past-run-1", cx);
+    assert!(cx.debug_bounds("run-answer").is_some());
+    click("run-back", cx);
+    click("runs-back", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -121,8 +121,8 @@ impl Workbench {
 
     fn read_automations(&mut self) {
         let shown = self.automations.shown.take();
-        let shown = shown
-            .and_then(|shown| runs::read(self.bots.automations.as_ref(), shown.name, None).ok());
+        let shown =
+            shown.and_then(|shown| runs::read(self.bots.automations.as_ref(), shown.of, None).ok());
         let (list, said) = match read(self.bots.automations.as_ref()) {
             Ok(list) => {
                 let said = list
@@ -279,16 +279,17 @@ impl Workbench {
             .flex_wrap()
             .items_center()
             .gap_2()
-            .children(self.automations.search.as_ref().map(|(input, _)| {
-                div()
-                    .w_64()
-                    .child(Input::new(input).small().cleanable(true))
-            }))
+            .children(self.automation_search())
             .child(label("Status"))
             .children(statuses)
             .child(label("Last run"))
             .children(lasts)
             .children(agents)
+            .child(
+                button("all-runs", tr("All runs"), false, cx)
+                    .debug_selector(|| "all-runs".to_owned())
+                    .on_click(cx.listener(|this, _, _, cx| this.show_runs(None, None, cx))),
+            )
     }
 
     fn listed_row(
@@ -339,7 +340,7 @@ impl Workbench {
                     .debug_selector(move || format!("automation-runs-{index}"))
                     .child(tr("Runs"))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.show_runs(history.clone(), None, cx);
+                        this.show_runs(Some(history.clone()), None, cx);
                     })),
             )
             .child(
@@ -354,12 +355,25 @@ impl Workbench {
             .context_menu(move |menu, _, _| row_menu(menu, &workbench, &menued))
     }
 
-    pub(super) fn automations_view(&self, cx: &Context<Self>) -> AnyElement {
-        let query = self
-            .automations
+    /// What is typed into the search field.
+    fn automation_query(&self, cx: &App) -> String {
+        self.automations
             .search
             .as_ref()
-            .map_or_default(|(input, _)| input.read(cx).value().trim().to_owned());
+            .map_or_default(|(input, _)| input.read(cx).value().trim().to_owned())
+    }
+
+    fn automation_search(&self) -> Option<Div> {
+        let (input, _) = self.automations.search.as_ref()?;
+        Some(
+            div()
+                .w_64()
+                .child(Input::new(input).small().cleanable(true)),
+        )
+    }
+
+    pub(super) fn automations_view(&self, cx: &Context<Self>) -> AnyElement {
+        let query = self.automation_query(cx);
         let filter = &self.automations.filter;
         let rows: Vec<_> = self
             .automations
@@ -394,7 +408,7 @@ impl Workbench {
             .children((list && some).then(|| self.automations_toolbar(cx)))
             .children(self.automations.said.clone().map(|said| nothing(said, cx)));
         match shown {
-            Some(shown) => content.child(Self::runs_view(shown, cx)),
+            Some(shown) => content.child(self.runs_view(shown, cx)),
             None => content.children(rows).children(none),
         }
         .into_any_element()

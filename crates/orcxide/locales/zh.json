@@ -3884,5 +3884,11 @@
   "Automation actions": "自动化操作",
   "Deletes its run history.": "将删除其运行历史。",
   "No automations match your filters": "没有符合筛选条件的自动化",
-  "No automations match your search": "没有匹配搜索的自动化"
+  "No automations match your search": "没有匹配搜索的自动化",
+  "{} tokens · {}": "{} 个令牌 · {}",
+  "All runs": "所有运行",
+  "Successful · 24h: {}": "成功 · 24 小时：{}",
+  "Failed · 24h: {}": "失败 · 24 小时：{}",
+  "Successful · 7d: {}": "成功 · 7 天：{}",
+  "Failed · 7d: {}": "失败 · 7 天：{}"
 }

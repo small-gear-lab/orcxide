@@ -3884,5 +3884,11 @@
   "Automation actions": "Действия с автоматизацией",
   "Deletes its run history.": "История запусков будет удалена.",
   "No automations match your filters": "Нет автоматизаций, подходящих под фильтры",
-  "No automations match your search": "Ничего не найдено"
+  "No automations match your search": "Ничего не найдено",
+  "{} tokens · {}": "{} токенов · {}",
+  "All runs": "Все запуски",
+  "Successful · 24h: {}": "Успешно · 24 ч: {}",
+  "Failed · 24h: {}": "Ошибки · 24 ч: {}",
+  "Successful · 7d: {}": "Успешно · 7 дн: {}",
+  "Failed · 7d: {}": "Ошибки · 7 дн: {}"
 }

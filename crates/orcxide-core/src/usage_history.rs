@@ -93,30 +93,35 @@ impl Log {
         self.files
             .retain(|(of, path), _| *of != source || found.contains(path));
         for path in found {
-            let Ok(metadata) = std::fs::metadata(&path) else {
-                continue;
-            };
-            let (length, modified) = (metadata.len(), metadata.modified().ok());
-            let key = (source, path);
-            let same = self.files.get(&key);
-            if same.is_some_and(|f| f.length == length && f.modified == modified) {
-                continue;
-            }
-            let Ok(text) = std::fs::read(&key.1) else {
-                continue;
-            };
-            let text = String::from_utf8_lossy(&text);
-            let events = match source {
-                Source::Claude => parse::claude(&text, &session_of(&key.1)),
-                Source::Codex => parse::codex(&text, &session_of(&key.1)),
-            };
-            let file = File {
-                length,
-                modified,
-                events,
-            };
-            self.files.insert(key, file);
+            self.read(source, path);
         }
+    }
+
+    /// Read one transcript, unless it is as it was when last read.
+    fn read(&mut self, source: Source, path: PathBuf) {
+        let Ok(metadata) = std::fs::metadata(&path) else {
+            return;
+        };
+        let (length, modified) = (metadata.len(), metadata.modified().ok());
+        let key = (source, path);
+        let same = self.files.get(&key);
+        if same.is_some_and(|f| f.length == length && f.modified == modified) {
+            return;
+        }
+        let Ok(text) = std::fs::read(&key.1) else {
+            return;
+        };
+        let text = String::from_utf8_lossy(&text);
+        let events = match source {
+            Source::Claude => parse::claude(&text, &session_of(&key.1)),
+            Source::Codex => parse::codex(&text, &session_of(&key.1)),
+        };
+        let file = File {
+            length,
+            modified,
+            events,
+        };
+        self.files.insert(key, file);
     }
 
     /// Each answer once, in the order of the files.
@@ -147,6 +152,32 @@ impl Log {
         }
         events
     }
+}
+
+/// What one session used since `since`.
+///
+/// Its transcript counts, and those of its subagents, which Claude Code keeps in a directory named as the
+/// transcript. The answer is the tokens, and the estimated cost in dollars when every model has a price; none when
+/// nothing of it can be read.
+#[must_use]
+pub fn spent(source: Source, transcript: &Path, since: i64) -> Option<(u64, Option<f64>)> {
+    let mut files = vec![transcript.to_owned()];
+    walk(&transcript.with_extension("").join("subagents"), &mut files);
+    let mut log = Log::default();
+    for path in files {
+        log.read(source, path);
+    }
+    let events = log.events(source);
+    let mut events = events.iter().filter(|event| event.at >= since).peekable();
+    events.peek()?;
+    let mut tokens = 0;
+    let mut cost = Some(0.0);
+    for event in events {
+        tokens += event.tokens.total;
+        let priced = pricing::cost(source, event.model.as_deref(), &event.tokens);
+        cost = cost.zip(priced).map(|(sum, one)| sum + one);
+    }
+    Some((tokens, cost))
 }
 
 fn session_of(path: &Path) -> String {

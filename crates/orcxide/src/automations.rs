@@ -6,7 +6,7 @@
 mod calls;
 mod runs;
 pub use calls::{CallState, Line};
-pub use runs::{Cause, Ended, Run};
+pub use runs::{Cause, Ended, Run, RunUsage};
 
 use crate::i18n::trf;
 use std::collections::{BTreeMap, BTreeSet};
@@ -304,6 +304,11 @@ pub struct Store {
 impl Store {
     pub const fn new(directory: PathBuf) -> Self {
         Self { directory }
+    }
+
+    /// Where the files are.
+    pub fn directory(&self) -> PathBuf {
+        self.directory.clone()
     }
 
     pub fn read<T: Default + for<'de> Deserialize<'de>>(&self, name: &str) -> Result<T, String> {

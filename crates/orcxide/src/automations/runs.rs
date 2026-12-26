@@ -43,6 +43,14 @@ pub enum Ended {
     Closed,
 }
 
+/// What a run used of its model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunUsage {
+    pub tokens: u64,
+    /// The estimated cost as it is said, such as `$0.42`; none when a model has no price.
+    pub cost: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
     pub at: i64,
@@ -60,6 +68,17 @@ pub struct Run {
     /// The address of the event that started it.
     #[serde(default)]
     pub event: Option<String>,
+    /// Where its agent worked.
+    #[serde(default)]
+    pub workspace: Option<PathBuf>,
+    /// What it was given, when that is more than the prompt of the automation: an event is in it.
+    #[serde(default)]
+    pub prompt: Option<String>,
+    /// The last message of its agent.
+    #[serde(default)]
+    pub answer: Option<String>,
+    #[serde(default)]
+    pub usage: Option<RunUsage>,
 }
 
 impl Run {
@@ -82,6 +101,10 @@ impl Run {
             daemon: None,
             ended: None,
             event: None,
+            workspace: None,
+            prompt: None,
+            answer: None,
+            usage: None,
         }
     }
 }
@@ -125,6 +148,28 @@ impl Store {
             open.map(move |run| (name.clone(), run))
         });
         Ok(runs.collect())
+    }
+
+    /// Write down what the agent of a run said and used; what is not known stays as it was.
+    pub fn report(
+        &self,
+        name: &str,
+        id: &str,
+        answer: Option<String>,
+        usage: Option<RunUsage>,
+    ) -> Result<(), String> {
+        if answer.is_none() && usage.is_none() {
+            return Ok(());
+        }
+        let _held = self.lock()?;
+        let mut history = self.history()?;
+        let runs = history.runs.get_mut(name);
+        let Some(run) = runs.and_then(|runs| runs.iter_mut().find(|run| run.id == id)) else {
+            return Ok(());
+        };
+        run.answer = answer.or_else(|| run.answer.take());
+        run.usage = usage.or_else(|| run.usage.take());
+        self.write("automation-runs.json", &history)
     }
 
     pub fn finish(&self, name: &str, id: &str, ended: Ended) -> Result<(), String> {

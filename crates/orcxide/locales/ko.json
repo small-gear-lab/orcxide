@@ -3884,5 +3884,11 @@
   "Automation actions": "자동화 작업",
   "Deletes its run history.": "실행 기록도 삭제됩니다.",
   "No automations match your filters": "필터에 맞는 자동화가 없습니다",
-  "No automations match your search": "검색에 맞는 자동화가 없습니다"
+  "No automations match your search": "검색에 맞는 자동화가 없습니다",
+  "{} tokens · {}": "{} 토큰 · {}",
+  "All runs": "모든 실행",
+  "Successful · 24h: {}": "성공 · 24시간: {}",
+  "Failed · 24h: {}": "실패 · 24시간: {}",
+  "Successful · 7d: {}": "성공 · 7일: {}",
+  "Failed · 7d: {}": "실패 · 7일: {}"
 }

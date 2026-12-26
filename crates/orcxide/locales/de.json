@@ -3884,5 +3884,11 @@
   "Automation actions": "Aktionen der Automatisierung",
   "Deletes its run history.": "Löscht den Ausführungsverlauf.",
   "No automations match your filters": "Keine Automatisierung passt zu den Filtern",
-  "No automations match your search": "Keine Automatisierung passt zur Suche"
+  "No automations match your search": "Keine Automatisierung passt zur Suche",
+  "{} tokens · {}": "{} Tokens · {}",
+  "All runs": "Alle Läufe",
+  "Successful · 24h: {}": "Erfolgreich · 24 h: {}",
+  "Failed · 24h: {}": "Fehlgeschlagen · 24 h: {}",
+  "Successful · 7d: {}": "Erfolgreich · 7 T: {}",
+  "Failed · 7d: {}": "Fehlgeschlagen · 7 T: {}"
 }

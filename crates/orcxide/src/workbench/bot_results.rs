@@ -302,7 +302,8 @@ impl Workbench {
             let runs = history.runs.remove(name)?;
             runs.into_iter().find(|run| run.id == id)
         });
-        self.show_runs(name.to_owned(), run.as_ref(), cx);
+        let opened = run.as_ref().map(|run| (name, run));
+        self.show_runs(Some(name.to_owned()), opened, cx);
     }
 }
 

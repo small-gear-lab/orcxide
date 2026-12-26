@@ -3884,5 +3884,11 @@
   "Automation actions": "Actions de l’automatisation",
   "Deletes its run history.": "Supprime son historique d’exécution.",
   "No automations match your filters": "Aucune automatisation ne correspond aux filtres",
-  "No automations match your search": "Aucune automatisation ne correspond à la recherche"
+  "No automations match your search": "Aucune automatisation ne correspond à la recherche",
+  "{} tokens · {}": "{} jetons · {}",
+  "All runs": "Toutes les exécutions",
+  "Successful · 24h: {}": "Réussies · 24 h : {}",
+  "Failed · 24h: {}": "Échouées · 24 h : {}",
+  "Successful · 7d: {}": "Réussies · 7 j : {}",
+  "Failed · 7d: {}": "Échouées · 7 j : {}"
 }

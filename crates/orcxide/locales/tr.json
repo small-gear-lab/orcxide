@@ -3884,5 +3884,11 @@
   "Automation actions": "Otomasyon işlemleri",
   "Deletes its run history.": "Çalıştırma geçmişi silinir.",
   "No automations match your filters": "Filtrelerle eşleşen otomasyon yok",
-  "No automations match your search": "Aramayla eşleşen otomasyon yok"
+  "No automations match your search": "Aramayla eşleşen otomasyon yok",
+  "{} tokens · {}": "{} token · {}",
+  "All runs": "Tüm çalıştırmalar",
+  "Successful · 24h: {}": "Başarılı · 24 sa: {}",
+  "Failed · 24h: {}": "Başarısız · 24 sa: {}",
+  "Successful · 7d: {}": "Başarılı · 7 gün: {}",
+  "Failed · 7d: {}": "Başarısız · 7 gün: {}"
 }

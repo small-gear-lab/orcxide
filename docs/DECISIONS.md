@@ -2083,8 +2083,15 @@ files the user alone can read. Removing an automation removes them.
   while no daemon runs.
 - A run is told apart from the terminals of a later daemon, whose numbers start anew: it is "Closed" then.
 
-Not built from Orca: the agent's own answer in place of the screen, the spend and the workspace of a run, running a
-past run again, and the list of the runs of all automations.
+A run that is over keeps the last message of its agent (from its hook, at most 4,096 bytes) and what it used: the
+tokens and the estimated cost of the session that the agent named, with those of its subagents, since the run began.
+There is none when the agent names no session or its transcript is not found, and no cost when a model has no price.
+"Rerun" runs the automation again with what that run was given (the event is in it) and, as in Orca, a word on the
+time it was for; a slash command gets no word. "All runs" lists the runs of all automations with how many succeeded
+and failed in a day and in a week. The workspace is shown as its directory; there is no button to go there.
+
+The page itself has Orca's search, its filters by status, last run and agent, and the menu of a row. Deleting asks
+first, and can be told not to ask, as on the page of a bot; cancelling a wait is always asked.
 
 ## The Checks panel (#495)
 

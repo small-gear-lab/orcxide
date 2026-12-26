@@ -2,6 +2,7 @@
 
 mod edit;
 pub mod orca;
+mod report;
 mod results;
 mod watch;
 pub use results::RUN_KEY;
@@ -208,7 +209,7 @@ fn run_now(
     record(
         store,
         context.ok().as_ref(),
-        &automation.name,
+        automation,
         outcome,
         cause,
         url,
@@ -219,7 +220,7 @@ fn run_now(
 fn record(
     store: &Store,
     context: Option<&Context>,
-    name: &str,
+    automation: &Automation,
     outcome: Outcome,
     cause: Cause,
     url: Option<&str>,
@@ -229,8 +230,14 @@ fn record(
     run.event = url.map(str::to_owned);
     if matches!(run.outcome, Outcome::Started(_)) {
         run.daemon = context.map(|context| context.daemon().to_string());
+        run.workspace = Some(automation.directory.clone());
     }
-    store.record(name, run)
+    // An event is part of what was given, and a later "Rerun" needs it.
+    let kept = |a: &&Automation| a.name == automation.name && a.prompt != automation.prompt;
+    if store.automations()?.iter().any(|a| kept(&a)) {
+        run.prompt = Some(automation.prompt.clone());
+    }
+    store.record(&automation.name, run)
 }
 
 /// Keep what the terminals of the runs that go on show now, and how those that are over ended.
@@ -268,6 +275,7 @@ fn collect_with(context: &Context, store: &Store, bots: Option<&Bots>) -> Result
             _ if !alive => Ended::Closed,
             _ => continue,
         };
+        report::keep(context, store, &name, &run, id)?;
         store.finish(&name, &run.id, ended)?;
         results::finished(bots, store, context, &name, &run.id, Some(id), ended)?;
     }
@@ -424,6 +432,18 @@ fn run_events(
         }
     }
     Ok(())
+}
+
+/// Run a past run of `name` again, for what it was given and the time it was for.
+pub fn rerun(store: &Store, name: &str, id: &str) -> Result<(), String> {
+    let all = store.automations()?;
+    let automation = all.into_iter().find(|a| a.name == name);
+    let automation = automation.ok_or_else(|| format!("there is no automation {name:?}"))?;
+    let runs = store.history()?.runs.remove(name).unwrap_or_default();
+    let run = runs.iter().find(|run| run.id == id && !id.is_empty());
+    let run = run.ok_or_else(|| format!("{name:?} has no run {id:?}"))?;
+    let again = report::retried(automation, run, &TimeZone::system());
+    run_now(store, &again, Cause::Manual, run.event.as_deref())
 }
 
 /// Run one now.
@@ -998,7 +1018,14 @@ fn act(
             let context = context()?;
             let outcome = start(&context, store, &automation)?;
             writeln!(out, "{}", json!(outcome)).map_err(|error| error.to_string())?;
-            record(store, Some(&context), name, outcome, Cause::Manual, None)
+            record(
+                store,
+                Some(&context),
+                &automation,
+                outcome,
+                Cause::Manual,
+                None,
+            )
         }
         ["runs", name] => {
             find(name)?;
@@ -1255,6 +1282,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Where the agents keep their sessions, with one answer of a model in the session `s1` of Claude Code.
+    fn one_answer_kept_in(path: &Path) -> orcxide_core::Roots {
+        let mut roots = orcxide_core::Roots::under(&path.join("none"));
+        roots.claude = path.join("claude");
+        std::fs::create_dir_all(roots.claude.join("projects/p")).expect("directory");
+        let answered = json!({"type": "assistant", "timestamp": Timestamp::now().to_string(),
+            "requestId": "r", "message": {"id": "m", "model": "claude-sonnet-4-6",
+                "usage": {"input_tokens": 100, "output_tokens": 20}}});
+        std::fs::write(
+            roots.claude.join("projects/p/s1.jsonl"),
+            answered.to_string(),
+        )
+        .expect("transcript");
+        roots
+    }
+
+    /// What was kept of the run that the test below follows.
+    fn reported(run: &Run) {
+        assert_eq!(run.answer.as_deref(), Some("All tidy."));
+        let usage = run.usage.clone().expect("usage");
+        assert_eq!(usage.tokens, 120);
+        assert!(usage.cost.is_some_and(|cost| cost.starts_with("$0.00")));
+        assert_eq!(run.workspace, Some(PathBuf::from("/")));
+    }
+
     #[test]
     fn an_event_automation_takes_orcas_words_and_only_what_passes_starts_it() {
         let root = std::env::temp_dir().join(format!("orcxide-only-when-{}", std::process::id()));
@@ -1413,6 +1465,7 @@ mod tests {
                 Err(error) => panic!("{error}"),
             }
         };
+        let roots = one_answer_kept_in(&path);
         let context = Context {
             client,
             directory: directory.clone(),
@@ -1432,7 +1485,7 @@ mod tests {
                 host: None,
             }],
             program: "true".to_owned(),
-            roots: None,
+            roots: Some(roots),
         };
         let store = Store::new(path.join("store"));
         let mut out = Vec::new();
@@ -1442,10 +1495,15 @@ mod tests {
             .trim()
             .parse()
             .expect("number");
+        let automation: Automation = serde_json::from_str(
+            r#"{"name":"a","schedule":"* * * * *","agent":"claude","directory":"/","prompt":"p",
+                "precheck":null,"grace_minutes":60,"reuse":false,"since":0}"#,
+        )
+        .expect("an automation");
         record(
             &store,
             Some(&context),
-            "a",
+            &automation,
             Outcome::Started(id),
             Cause::Manual,
             None,
@@ -1462,6 +1520,9 @@ mod tests {
             collect_with(&context, &store, None).expect("collected");
         }
         assert_eq!(run().ended, None);
+        let status = agent::status_file(&context, id).expect("status");
+        std::fs::write(crate::status::session_file(&status), "s1").expect("session");
+        std::fs::write(status.with_extension("said"), r#"{"Reply":"All tidy."}"#).expect("said");
         // The terminal is closed before the agent says it is done: what it printed stays.
         let (mut session, _events) = context.client.attach(id, terminal::SIZE).expect("attached");
         session.close();
@@ -1472,6 +1533,7 @@ mod tests {
         collect_with(&context, &store, None).expect("collected");
         assert_eq!(run().ended, Some(Ended::Closed));
         assert!(store.output(&run().id).expect("kept").contains("said this"));
+        reported(&run());
         assert_eq!(store.unfinished().expect("runs"), []);
 
         let mut stream = orcxide_protocol::connect(&directory).expect("connect");

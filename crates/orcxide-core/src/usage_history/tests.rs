@@ -178,3 +178,34 @@ fn model_names_are_brought_to_those_of_the_prices() {
     assert_eq!(cost(Source::Codex, "gpt-5.2-2025-12-11"), Some(14.0));
     assert_eq!(cost(Source::Codex, "gpt-7"), None);
 }
+
+#[test]
+fn what_one_session_used_counts_its_subagents_and_starts_at_a_time() {
+    let home = Home::new("spent");
+    let model = "claude-sonnet-4-6-20260101";
+    home.write(
+        "p/one.jsonl",
+        &[claude("2026-06-20T10:00:00Z", "a", model, "/w", 10)],
+    );
+    home.write(
+        "p/one/subagents/agent-x.jsonl",
+        &[claude("2026-06-20T11:00:00Z", "b", model, "/w", 20)],
+    );
+    let file = home.0.join("p/one.jsonl");
+    let (tokens, cost) = super::spent(Source::Claude, &file, 0).expect("read");
+    assert_eq!(tokens, 6010 + 6020);
+    assert!(cost.expect("priced") > 0.0);
+    let since = "2026-06-20T10:30:00Z"
+        .parse::<jiff::Timestamp>()
+        .expect("time")
+        .as_second();
+    assert_eq!(
+        super::spent(Source::Claude, &file, since).expect("read").0,
+        6020
+    );
+    assert_eq!(super::spent(Source::Claude, &file, since + 3600), None);
+    assert_eq!(
+        super::spent(Source::Claude, &home.0.join("none.jsonl"), 0),
+        None
+    );
+}
