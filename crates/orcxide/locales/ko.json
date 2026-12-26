@@ -3877,5 +3877,8 @@
   "Nothing from {} needs you": "{}의 항목 중 확인할 것이 없습니다",
   "Nothing needs you in {}": "{}에서 확인할 것이 없습니다",
   "Show everywhere": "모든 곳 보기",
-  "This group": "이 그룹"
+  "This group": "이 그룹",
+  "Also from {}: {}": "{}에서 추가: {}",
+  "Check again": "다시 확인",
+  "From {}: {}": "{}에서: {}"
 }

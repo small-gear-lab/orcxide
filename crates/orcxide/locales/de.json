@@ -3877,5 +3877,8 @@
   "Nothing from {} needs you": "Nichts von {} braucht dich",
   "Nothing needs you in {}": "In {} braucht dich nichts",
   "Show everywhere": "Überall anzeigen",
-  "This group": "Diese Gruppe"
+  "This group": "Diese Gruppe",
+  "Also from {}: {}": "Außerdem von {}: {}",
+  "Check again": "Erneut prüfen",
+  "From {}: {}": "Von {}: {}"
 }

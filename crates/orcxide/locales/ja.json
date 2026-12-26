@@ -3876,5 +3876,8 @@
   "Nothing from {} needs you": "{}の項目に対応が必要なものはありません",
   "Nothing needs you in {}": "{}に対応が必要なものはありません",
   "Show everywhere": "すべての場所を表示",
-  "This group": "このグループ"
+  "This group": "このグループ",
+  "Also from {}: {}": "{} からも: {}",
+  "Check again": "再確認",
+  "From {}: {}": "{} から: {}"
 }

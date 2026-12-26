@@ -3877,5 +3877,8 @@
   "Nothing from {} needs you": "{} botundan sizi bekleyen bir şey yok",
   "Nothing needs you in {}": "{} grubunda sizi bekleyen bir şey yok",
   "Show everywhere": "Her yerdekileri göster",
-  "This group": "Bu grup"
+  "This group": "Bu grup",
+  "Also from {}: {}": "Ayrıca {} kaynağından: {}",
+  "Check again": "Yeniden denetle",
+  "From {}: {}": "{} kaynağından: {}"
 }

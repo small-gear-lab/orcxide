@@ -8037,6 +8037,54 @@ fn a_group_in_a_window_of_its_own_posts_there_and_leads_back(cx: &mut TestAppCon
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn the_tools_of_a_bot_are_checked_when_asked_and_inherited_ones_are_listed(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, root) = in_the_home_of_scout("bot-tool-check", cx);
+    let home = root.join("bots/scout");
+    let text = r#"{"mcpServers":{"notes":{"command":"notes-mcp"}}}"#;
+    std::fs::write(home.join(".mcp.json"), text).expect("written");
+    crate::bot_tool_paste::add(
+        &home,
+        "/orcxide/no-such-program serve",
+        Some("gone"),
+        &[],
+        true,
+    )
+    .expect("added");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+        });
+    });
+    press("bot-banner", cx);
+    press("bot-gear", cx);
+    assert!(cx.debug_bounds("inherited-tools").is_some());
+    let checked = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, |this, _| this.tool_checks()))
+    };
+    // Nothing is started before it is asked.
+    assert_eq!(checked(cx), Vec::new());
+    press("check-tools", cx);
+    let started = Instant::now();
+    let found = loop {
+        cx.run_until_parked();
+        let found = checked(cx);
+        if found.iter().all(|(_, found)| found.is_some()) {
+            break found;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "no answer");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let gone = (
+        "gone".to_owned(),
+        Some(crate::mcp::Connection::CommandNotFound),
+    );
+    assert_eq!(found, [gone]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The soul of Scout, in its editor in the settings.
 fn in_the_soul_of_scout<'a>(
     name: &str,

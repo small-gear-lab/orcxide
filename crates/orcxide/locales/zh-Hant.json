@@ -3877,5 +3877,8 @@
   "Nothing from {} needs you": "{} 沒有需要你處理的事項",
   "Nothing needs you in {}": "{} 中沒有需要你處理的事項",
   "Show everywhere": "顯示全部",
-  "This group": "本群組"
+  "This group": "本群組",
+  "Also from {}: {}": "另外來自 {}：{}",
+  "Check again": "重新檢查",
+  "From {}: {}": "來自 {}：{}"
 }

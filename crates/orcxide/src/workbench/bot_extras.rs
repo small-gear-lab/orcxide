@@ -6,10 +6,11 @@
 
 //! The tools (MCP servers) of one bot, its own skills and the projects whose skills it uses. Removing asks first.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _};
 use gpui_kit::*;
@@ -18,8 +19,9 @@ use orcxide_core::{Bot, Skill};
 use super::Workbench;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line};
+use super::mcp_servers::status;
 use crate::i18n::{tr, trf};
-use crate::mcp::McpServer;
+use crate::mcp::{self, Connection, McpServer};
 use crate::{bot_tool_paste, bot_tools};
 
 /// What the settings of a bot show of its tools and skills.
@@ -31,6 +33,10 @@ pub(super) struct Extras {
     projects: Vec<(PathBuf, Vec<Skill>)>,
     /// Whether the projects that can be linked are listed.
     picking: bool,
+    /// The names of the tools that it gets from its owner's own configuration of its agent.
+    inherited: Vec<String>,
+    /// What the last check found of each tool by name; `None` while it runs.
+    checked: BTreeMap<String, Option<Connection>>,
     /// What the last paste of a tool came to, beside the field.
     said: Option<String>,
     /// The tool that is being changed.
@@ -44,6 +50,8 @@ impl Default for Extras {
             skills: Vec::new(),
             projects: Vec::new(),
             picking: false,
+            inherited: Vec::new(),
+            checked: BTreeMap::new(),
             said: None,
             editing: None,
         }
@@ -135,10 +143,17 @@ fn row(
 
 impl Workbench {
     pub(super) fn read_extras(&mut self, bot: &Bot) {
+        let inherited = self.inherited_tools(bot);
         let Some(page) = self.bots.pages.get_mut(&bot.folder) else {
             return;
         };
-        page.extras.tools = bot_tools::read(&bot.home);
+        let tools = bot_tools::read(&bot.home);
+        // What was found of a tool says nothing of one that was changed.
+        if page.extras.tools != tools {
+            page.extras.checked.clear();
+        }
+        page.extras.tools = tools;
+        page.extras.inherited = inherited;
         page.extras.skills = orcxide_core::own_skills(&bot.home);
         page.extras.projects = orcxide_core::linked_projects(&bot.home)
             .into_iter()
@@ -147,6 +162,62 @@ impl Workbench {
                 (path, skills)
             })
             .collect();
+    }
+
+    /// The names of the servers that the agent of `bot` is configured with, which its chats load too. One of the
+    /// name of a tool of the bot's own gives way to it.
+    fn inherited_tools(&self, bot: &Bot) -> Vec<String> {
+        let own = bot_tools::read(&bot.home).unwrap_or_default();
+        let found = self.agent_servers(&bot.home).into_iter();
+        let mut names: Vec<String> = found
+            .filter(|found| match bot.settings.agent.as_str() {
+                "claude" => found.source != "codex",
+                "codex" => found.source == "codex",
+                _ => false,
+            })
+            .map(|found| found.server.name)
+            .filter(|name| own.iter().all(|tool| tool.name != *name))
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// Start or reach each tool of the bot, as its chats would, and say in its row what came of it.
+    fn check_bot_tools(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let tools = bot_tools::read(&bot.home).unwrap_or_default();
+        let program = std::env::current_exe().map_or_else(
+            |_| "orcxide".to_owned(),
+            |program| program.display().to_string(),
+        );
+        for tool in tools {
+            let Some(page) = self.page_mut() else {
+                return;
+            };
+            if page.extras.checked.get(&tool.name) == Some(&None) {
+                continue;
+            }
+            page.extras.checked.insert(tool.name.clone(), None);
+            let (name, home, folder) = (tool.name.clone(), bot.home.clone(), bot.folder.clone());
+            let server = bot_tools::handed(&home, tool, &program);
+            let found = cx.background_spawn(async move {
+                mcp::check_connection(&server, Some(&home), &["curl"])
+            });
+            cx.spawn_in(window, async move |this, cx| {
+                let found = found.await;
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(page) = this.bots.pages.get_mut(&folder) {
+                        page.extras.checked.insert(name, Some(found));
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        cx.notify();
     }
 
     /// The links and the preamble of the bot follow what was changed, for the chats that are open.
@@ -282,10 +353,16 @@ impl Workbench {
                 return Self::tool_editor(editing, cx);
             }
             let taken = Taken::Tool(tool.name.clone());
+            let checked = page.extras.checked.get(&tool.name);
+            let detail = bot_tools::detail(tool);
+            let detail = checked.map_or_else(
+                || detail.clone(),
+                |found| format!("{detail} · {}", status(tool, *found)),
+            );
             row(
                 ("remove-tool", at),
                 tool.name.clone(),
-                bot_tools::detail(tool),
+                detail,
                 taken,
                 Some(tool.name.clone()),
                 cx,
@@ -297,6 +374,35 @@ impl Workbench {
             .xsmall()
             .debug_selector(|| "add-tool".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.add_bot_tool(window, cx)));
+        let check = (!tools.is_empty()).then(|| {
+            let label = if page.extras.checked.is_empty() {
+                tr("Check")
+            } else {
+                tr("Check again")
+            };
+            div().flex().child(
+                Button::new("check-tools")
+                    .label(label)
+                    .xsmall()
+                    .ghost()
+                    .debug_selector(|| "check-tools".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.check_bot_tools(window, cx))),
+            )
+        });
+        let inherited = &page.extras.inherited;
+        let agent = orcxide_core::AGENTS
+            .iter()
+            .find(|agent| agent.id == bot.settings.agent)
+            .map_or("", |agent| agent.name);
+        let inherited = (!inherited.is_empty()).then(|| {
+            let names = inherited.join(", ");
+            let said = if tools.is_empty() {
+                trf("From {}: {}", &[agent, &names])
+            } else {
+                trf("Also from {}: {}", &[agent, &names])
+            };
+            small(said, cx).debug_selector(|| "inherited-tools".to_owned())
+        });
         div()
             .flex()
             .flex_col()
@@ -311,6 +417,8 @@ impl Workbench {
             ))
             .children(problem.map(|said| small(said, cx).text_color(cx.theme().danger)))
             .children(rows)
+            .children(check)
+            .children(inherited)
             .child(
                 div()
                     .flex()
@@ -417,6 +525,11 @@ pub(super) fn tool_field(window: &mut Window, cx: &mut Context<Workbench>) -> En
 
 #[cfg(test)]
 impl Workbench {
+    pub(super) fn tool_checks(&mut self) -> Vec<(String, Option<Connection>)> {
+        let checked = self.page_mut().map(|page| page.extras.checked.clone());
+        checked.unwrap_or_default().into_iter().collect()
+    }
+
     pub(super) fn tool_said(&mut self) -> Option<String> {
         self.page_mut().and_then(|page| page.extras.said.clone())
     }

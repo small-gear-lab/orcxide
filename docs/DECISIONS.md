@@ -1179,6 +1179,11 @@ Orca. The projects it links are named in `.orcxide/skill-projects.json`; their s
 `.claude/skills`) are linked into a folder beside the homes that Claude Code gets with `--add-dir`, and the preamble
 lists them with their files for the other agents. Removing a tool, a skill or a link asks first.
 
+Below the bot's own tools are the names of those it gets from the owner's configuration of its agent (Claude Code's and
+Codex's; other agents' are not read). "Check" starts or reaches each of the bot's own tools as a chat would and says
+in its row what came of it. As with the settings' servers, nothing is started before it is asked; Orca checks when the
+page is shown.
+
 Missing: values of variables and headers, signing in to a tool (OAuth), editing a tool,
 checking whether it starts, the list of the tools a bot inherits, agents other than Claude Code and Codex getting
 tools, and `--add-dir` being the only live loading of linked skills (Codex reads them from the preamble's list).
