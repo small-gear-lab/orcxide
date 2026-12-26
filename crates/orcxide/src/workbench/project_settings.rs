@@ -23,12 +23,11 @@ use gpui_kit::*;
 use orcxide_core::{Project, RepositorySettings, SetupRun};
 
 use super::Workbench;
-use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::project_env::EnvRows;
 use super::project_secrets::Secrets;
 use crate::backend::Change;
-use crate::i18n::{tr, trf};
+use crate::i18n::tr;
 
 /// The fields of the project that is edited.
 pub(super) struct Form {
@@ -81,7 +80,7 @@ const COLORS: [(u32, &str); 8] = [
 ];
 
 /// The settings that were set, as the question before a removal names them.
-fn set(settings: &RepositorySettings) -> Vec<String> {
+pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
     let location = settings.location.as_ref().map(|p| p.display().to_string());
     // The names only: a value can be long, or not for showing.
     let names: Vec<&str> = settings.env.keys().map(String::as_str).collect();
@@ -238,39 +237,6 @@ impl Workbench {
             settings,
         };
         self.change(change, window, cx, |_, _, _, _| {});
-    }
-
-    /// Ask before a project leaves the list, naming what of it is forgotten.
-    pub(super) fn ask_to_remove_project(
-        &mut self,
-        repository: PathBuf,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(project) = self.listed(&repository) else {
-            return;
-        };
-        let title = trf("Remove {}?", &[&project.repository.name]);
-        let mut lines = vec![Line::Text(
-            tr("Files stay on disk, so you can add it again later.").to_owned(),
-        )];
-        let lost = set(&project.repository.settings);
-        if !lost.is_empty() {
-            lines.push(Line::Warning(
-                tr("These settings of the project are forgotten:").to_owned(),
-            ));
-            lines.extend(lost.into_iter().map(Line::Item));
-        }
-        let remove = Choice::new(
-            "confirm-remove-project",
-            "Remove",
-            true,
-            move |this, window, cx| {
-                this.forget_repository(repository.clone(), window, cx);
-            },
-        );
-        let asked = Confirmation::new(title, lines, vec![remove], 0, cx);
-        self.ask_confirmation(asked, window, cx);
     }
 
     /// The section of the settings: a card for each project that has `sought`.

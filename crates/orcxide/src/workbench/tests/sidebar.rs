@@ -1,0 +1,143 @@
+//! The menus of the sidebar, picking several of its rows and the projects that are hidden.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use orcxide_core::{Places, Projects};
+
+use super::super::Workbench;
+use super::{click_selector, git, workbench};
+use crate::backend::Backend;
+
+/// A repository with its primary checkout and the named worktrees, in a scratch directory of its own.
+struct Scratch {
+    root: PathBuf,
+    projects: Arc<Projects>,
+    repository: PathBuf,
+}
+
+impl Scratch {
+    fn new(name: &str, worktrees: &[&str]) -> Self {
+        let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("repo")).expect("directory");
+        let root = root.canonicalize().expect("canonical");
+        let repository = root.join("repo");
+        git(&repository, &["init", "-q", "-b", "main"]);
+        git(
+            &repository,
+            &["commit", "-q", "--allow-empty", "-m", "first"],
+        );
+        for worktree in worktrees {
+            let at = root.join("workspaces").join(worktree);
+            let at = at.display().to_string();
+            git(&repository, &["worktree", "add", "-q", "-b", worktree, &at]);
+        }
+        let projects = Projects::open(Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("workspaces"),
+        })
+        .expect("projects");
+        projects.add(&repository).expect("add");
+        Self {
+            root,
+            projects: Arc::new(projects),
+            repository,
+        }
+    }
+
+    fn worktree(&self, name: &str) -> PathBuf {
+        self.root.join("workspaces").join(name)
+    }
+
+    /// A window that lists the project.
+    fn window<'a>(
+        &self,
+        cx: &'a mut TestAppContext,
+    ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+        let (view, cx) = workbench(cx);
+        let backend = Backend::Local(Some(self.projects.clone()));
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.backend = backend;
+                this.refresh(window, cx);
+            });
+        });
+        cx.run_until_parked();
+        (view, cx)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// Show the workspace, which starts a shell there.
+fn show(view: &Entity<Workbench>, path: &Path, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.show_workspace(Some(path.to_owned()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+}
+
+fn open_tabs(view: &Entity<Workbench>, path: &Path, cx: &VisualTestContext) -> usize {
+    cx.read_entity(view, |this, _| {
+        let of = this
+            .workspaces
+            .iter()
+            .filter(|w| w.path.as_deref() == Some(path));
+        of.map(|w| w.tabs.len()).sum()
+    })
+}
+
+fn asked(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
+    cx.read_entity(view, |this, _| this.asked().expect("a question"))
+}
+
+fn assert_says(view: &Entity<Workbench>, cx: &VisualTestContext, wanted: &str) {
+    let said = asked(view, cx);
+    assert!(said.contains(wanted), "{said}");
+}
+
+#[gpui_kit::test]
+fn removing_a_project_names_its_terminals_and_closes_them(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("remove-project", &["topic"]);
+    let topic = scratch.worktree("topic");
+    let (view, cx) = scratch.window(cx);
+    show(&view, &topic, cx);
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.ask_to_remove_project(scratch.repository.clone(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    ask(cx);
+    assert_says(&view, cx, "It is still on your disk.");
+    assert_says(&view, cx, "Terminals and agents that will be closed: 1");
+    click_selector("cancel", cx);
+    assert_eq!(scratch.projects.list().len(), 1);
+    assert_eq!(open_tabs(&view, &topic, cx), 1);
+
+    // One that is opened after the question is named before anything is closed.
+    ask(cx);
+    cx.update(|window, cx| view.update(cx, |this, cx| this.open_shell_tab(window, cx)));
+    cx.run_until_parked();
+    click_selector("confirm-remove-project", cx);
+    cx.run_until_parked();
+    assert_eq!(scratch.projects.list().len(), 1);
+    assert_eq!(open_tabs(&view, &topic, cx), 2);
+    assert_says(&view, cx, "Terminals and agents that will be closed: 2");
+
+    click_selector("confirm-remove-project", cx);
+    cx.run_until_parked();
+    assert_eq!(scratch.projects.list().len(), 0);
+    assert_eq!(open_tabs(&view, &topic, cx), 0);
+    assert!(topic.is_dir() && scratch.repository.is_dir());
+}

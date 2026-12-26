@@ -3,6 +3,7 @@
 mod code;
 mod dashboard;
 mod editing;
+mod sidebar;
 mod tabs;
 mod windows;
 
@@ -606,31 +607,20 @@ fn a_repository_is_added_and_worktrees_are_made_and_removed(cx: &mut TestAppCont
     assert!(!made.exists());
     assert_ne!(active_path(&view, cx), Some(made));
 
-    // Not while the primary checkout has a terminal.
+    // The primary checkout has a terminal: the question names it, and agreeing closes it with the project.
     let listed = |view: &Entity<Workbench>, cx: &VisualTestContext| {
         cx.read_entity(view, |workbench, _| workbench.sidebar.listed())
     };
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.forget_repository(repository.clone(), window, cx);
+            workbench.ask_to_remove_project(repository.clone(), window, cx);
         });
     });
     cx.run_until_parked();
     assert_eq!(listed(&view, cx), 1);
-    // Its terminal is the one shown: close it, and the repository can go.
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.show_workspace(Some(repository.clone()), window, cx);
-        });
-    });
-    cx.simulate_keystrokes("ctrl-w");
+    click_selector("confirm-remove-project", cx);
     cx.run_until_parked();
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.forget_repository(repository.clone(), window, cx);
-        });
-    });
-    cx.run_until_parked();
+    assert!(repository.is_dir());
     assert_eq!(listed(&view, cx), 0);
     let _ = std::fs::remove_dir_all(&root);
 }

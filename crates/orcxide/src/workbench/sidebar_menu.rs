@@ -17,12 +17,11 @@ use gpui_kit::*;
 use orcxide_core::{Details, Removal, Status};
 
 use super::Workbench;
-use super::confirm::{Choice, Confirmation, Line};
 use super::details::name_of;
 use super::settings::Section;
 use crate::backend::Change;
 use crate::config::OpenInApplication;
-use crate::i18n::{tr, trf};
+use crate::i18n::tr;
 use crate::saved::Asleep;
 use crate::status::session_file;
 
@@ -172,7 +171,7 @@ impl Workbench {
             workbench,
             "Remove Project",
             move |this, window, cx| {
-                this.ask_forget(repository.clone(), window, cx);
+                this.ask_to_remove_project(repository.clone(), window, cx);
             },
         ))
     }
@@ -303,7 +302,7 @@ impl Workbench {
         });
         let at = repository.to_owned();
         let remove = entry(workbench, "Remove Project", move |this, window, cx| {
-            this.ask_forget(at.clone(), window, cx);
+            this.ask_to_remove_project(at.clone(), window, cx);
         });
         menu.item(manager).item(copy).separator().item(remove)
     }
@@ -415,44 +414,5 @@ impl Workbench {
         self.focus_active(window, cx);
         self.remember();
         cx.notify();
-    }
-
-    /// Ask before a project is taken off the list.
-    fn ask_forget(&mut self, repository: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        // What would refuse it is said at once.
-        if self.has_terminals_anywhere(&repository, cx) {
-            self.forget_repository(repository, window, cx);
-            return;
-        }
-        let Some(project) = self
-            .sidebar
-            .projects
-            .iter()
-            .find(|p| p.repository.path == repository)
-        else {
-            return;
-        };
-        let name = project.repository.name.clone();
-        let linked = project.worktrees.len().saturating_sub(1);
-        let mut lines = vec![
-            Line::Text(repository.display().to_string()),
-            Line::Text(trf(
-                "This only removes {} from orcxide. It is still on your disk.",
-                &[&name],
-            )),
-        ];
-        if linked > 0 {
-            lines.push(Line::Warning(trf(
-                "Other workspaces removed from orcxide with it: {}",
-                &[&linked.to_string()],
-            )));
-        }
-        let remove = Choice::new("remove-project", "Remove", true, move |this, window, cx| {
-            this.forget_repository(repository.clone(), window, cx);
-        });
-        let ticket = self.next_id();
-        let title = trf("Remove {}?", &[&name]);
-        let confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
     }
 }

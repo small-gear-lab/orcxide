@@ -991,48 +991,6 @@ impl Workbench {
         });
     }
 
-    /// Whether a terminal is open in one of the workspaces of a repository.
-    pub(super) fn has_terminals(&self, repository: &Path) -> bool {
-        let worktrees: Vec<&PathBuf> = self
-            .sidebar
-            .projects
-            .iter()
-            .filter(|project| project.repository.path == repository)
-            .flat_map(|project| project.worktrees.iter().map(|w| &w.path))
-            .collect();
-        self.workspaces.iter().any(|workspace| {
-            !workspace.tabs.is_empty()
-                && workspace
-                    .path
-                    .as_ref()
-                    .is_some_and(|path| worktrees.contains(&path))
-        })
-    }
-
-    /// Whether a terminal of the repository is open in any window.
-    pub(super) fn has_terminals_anywhere(&self, repository: &Path, cx: &App) -> bool {
-        self.has_terminals(repository)
-            || self
-                .other_windows(cx)
-                .iter()
-                .any(|other| other.workbench.read(cx).has_terminals(repository))
-    }
-
-    /// Take a repository off the list. Its terminals would be lost from sight, so they have to be closed first.
-    pub(super) fn forget_repository(
-        &mut self,
-        repository: PathBuf,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.has_terminals_anywhere(&repository, cx) {
-            self.sidebar.problem = Some(tr("Close the terminals of the repository first").into());
-            cx.notify();
-            return;
-        }
-        self.change(Change::Forget(repository), window, cx, |_, _, _, _| {});
-    }
-
     /// End the terminals of a workspace that is gone.
     pub(super) fn drop_workspace(
         &mut self,
@@ -1452,7 +1410,7 @@ impl Workbench {
         let forget = small(("forget", number), IconName::Minus).on_click(cx.listener(
             move |this, _, window, cx| {
                 cx.stop_propagation();
-                this.forget_repository(forgotten.clone(), window, cx);
+                this.ask_to_remove_project(forgotten.clone(), window, cx);
             },
         ));
         let buttons = div()

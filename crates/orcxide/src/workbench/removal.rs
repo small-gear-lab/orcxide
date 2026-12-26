@@ -226,7 +226,7 @@ impl Workbench {
     }
 
     /// The names of the terminals and agents of a workspace that are in this window.
-    fn terminals_of(&self, path: &Path, cx: &App) -> Vec<String> {
+    pub(super) fn terminals_of(&self, path: &Path, cx: &App) -> Vec<String> {
         let mut terminals = Vec::new();
         for workspace in &self.workspaces {
             if workspace.path.as_deref() != Some(path) {

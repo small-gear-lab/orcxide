@@ -106,6 +106,10 @@ impl Workbench {
         self.windows.setup = Some(setup);
     }
 
+    pub(super) const fn window_number(&self) -> u32 {
+        self.windows.number
+    }
+
     pub(super) const fn is_secondary(&self) -> bool {
         self.windows.number != MAIN
     }
