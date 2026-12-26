@@ -291,6 +291,7 @@
   "Open Tabs": "開いているタブ",
   "Open a file": "ファイルを開く",
   "Open in $EDITOR": "$EDITOR で開く",
+  "Open in new window": "新しいウィンドウで開く",
   "Open on {}": "{} で開く",
   "Open settings in Terminal": "ターミナルで設定を開く",
   "Open {}": "{}を開く",

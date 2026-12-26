@@ -97,6 +97,9 @@ pub(super) struct Roster {
     /// The folders, and how the bots are sorted.
     pub(super) layout: orcxide_core::FolderLayout,
     pub(super) groups: Vec<orcxide_core::Group>,
+    /// The rooms of groups that have a window of their own, and the main window while there are some.
+    pub(super) popped: super::bot_group_window::Popped,
+    pub(super) main_window: Option<gpui_kit::AnyWindowHandle>,
     /// What is picked in the dialog of a folder or of a group.
     pub(super) picked: Vec<String>,
     /// The icon and the color that the dialog of a folder has chosen.
@@ -160,6 +163,8 @@ impl Default for Roster {
             reading_facts: false,
             layout: orcxide_core::FolderLayout::default(),
             groups: Vec::new(),
+            popped: super::bot_group_window::Popped::new(),
+            main_window: None,
             picked: Vec::new(),
             appearance: (orcxide_core::FOLDER_ICON.to_owned(), None),
             reply: orcxide_core::ReplyMode::default(),

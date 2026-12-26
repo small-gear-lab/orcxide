@@ -1392,8 +1392,12 @@ tools, and a turn of an agent whose conversation cannot be read shows nothing.
 "Items" opens the open items of the members beside the room: those written in chats of this group, or everywhere,
 "Needs you only", and those of one member. A row leads to the item on its bot's page; Orca opens it inside the panel.
 
+As in Orca, a group opens in a window of its own. The room and the chats stay with the main window, which gives the
+turns; the other window shows the room, and what needs a dialog (members, renaming, deleting) is done in the main
+one. It does not come back after a restart.
+
 Missing: peer mail
-between bots, bots of other computers, and popping a group out into a window.
+between bots, and bots of other computers.
 
 ## Bots: the tidy-up and the editor of the soul (#328)
 

@@ -7857,7 +7857,7 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     ));
     cx.update(|_, cx| {
         view.update(cx, |this, cx| {
-            assert!(this.paste_into_group(&picture, cx));
+            assert!(this.paste_into_group(1, &picture, cx));
         });
     });
     cx.run_until_parked();
@@ -7866,10 +7866,10 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     assert!(cx.debug_bounds("group-attached-0").is_none());
     cx.update(|_, cx| {
         view.update(cx, |this, cx| {
-            this.paste_into_group(&picture, cx);
+            this.paste_into_group(1, &picture, cx);
         });
     });
-    cx.update(|window, cx| view.update(cx, |this, cx| this.post_to_group(window, cx)));
+    cx.update(|window, cx| view.update(cx, |this, cx| this.post_to_group(1, window, cx)));
     cx.run_until_parked();
     assert!(cx.debug_bounds("posted-3-0").is_some(), "shown");
     press("group-delete", cx);
@@ -7991,6 +7991,49 @@ fn the_items_of_the_members_are_listed_beside_the_room_and_lead_to_their_bot(
         this.bot_here().map(|bot| bot.folder.clone())
     });
     assert_eq!(open.as_deref(), Some("rex"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_group_in_a_window_of_its_own_posts_there_and_leads_back(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-group-window", cx);
+    let groups = orcxide_core::Bots::new(root.join("bots")).groups();
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    press("group-popout", cx);
+    assert!(
+        cx.debug_bounds("group-popout").is_none(),
+        "gone from the main window"
+    );
+    let popped = cx.read_entity(&view, |this, _| this.group_window(1));
+    let popped = popped.expect("a second window");
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 2);
+    {
+        let mut own = VisualTestContext::from_window(popped, cx);
+        own.run_until_parked();
+        // Nothing that asks in a dialog is offered there.
+        assert!(own.debug_bounds("group-delete").is_none());
+        own.simulate_input("@Rex from the window");
+        own.simulate_keystrokes("enter");
+        own.run_until_parked();
+    }
+    assert_eq!(groups.list().expect("read")[0].messages.len(), 1);
+    // The main window gives the turn, in the chats it has.
+    told(&root, "answer in the group chat", cx);
+    // Its row shows that window and not the room here.
+    press("group-1", cx);
+    assert!(cx.debug_bounds("group-popout").is_none());
+    cx.update(|_, cx| {
+        popped
+            .update(cx, |_, window, _| window.remove_window())
+            .expect("closed");
+    });
+    cx.run_until_parked();
+    press("group-1", cx);
+    assert!(cx.debug_bounds("group-popout").is_some(), "back");
     let _ = std::fs::remove_dir_all(&root);
 }
 

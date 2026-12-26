@@ -55,11 +55,19 @@ impl Workbench {
     /// Go to an item of a bot, on its page.
     fn open_group_item(
         &mut self,
+        id: u64,
         folder: &str,
         number: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.bots.popped.contains_key(&id) {
+            let folder = folder.to_owned();
+            self.in_main_window(window, cx, move |this, window, cx| {
+                this.open_group_item(0, &folder, number, window, cx);
+            });
+            return;
+        }
         self.open_bot(folder, window, cx);
         self.side = Some(Side::BotHome);
         if self.open_bot_page(window, cx)
@@ -70,14 +78,15 @@ impl Workbench {
         cx.notify();
     }
 
-    fn change_listed(&mut self, change: impl FnOnce(&mut Listed), cx: &mut Context<Self>) {
-        change(&mut self.bots.room.listed);
+    fn change_listed(&mut self, id: u64, change: impl FnOnce(&mut Listed), cx: &mut Context<Self>) {
+        change(&mut self.room_mut(id).listed);
         cx.notify();
     }
 
     /// The filters of the panel.
     fn group_item_filters(&self, group: &Group, cx: &Context<Self>) -> Div {
-        let listed = &self.bots.room.listed;
+        let id = group.id;
+        let listed = &self.room(id).listed;
         let chip = |id: &'static str, label: &str, on: bool| {
             button(id, label.to_owned(), on, cx).debug_selector(move || id.to_owned())
         };
@@ -93,7 +102,7 @@ impl Workbench {
                     .debug_selector(move || format!("items-of-{index}"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let folder = folder.clone();
-                        this.change_listed(|listed| listed.bot = (!on).then_some(folder), cx);
+                        this.change_listed(id, |listed| listed.bot = (!on).then_some(folder), cx);
                     }))
             });
         div()
@@ -102,22 +111,22 @@ impl Workbench {
             .gap_1()
             .child(
                 chip("items-group", tr("This group"), !listed.everywhere).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.change_listed(|listed| listed.everywhere = false, cx);
+                    move |this, _, _, cx| {
+                        this.change_listed(id, |listed| listed.everywhere = false, cx);
                     },
                 )),
             )
             .child(
                 chip("items-everywhere", tr("Everywhere"), listed.everywhere).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.change_listed(|listed| listed.everywhere = true, cx);
+                    cx.listener(move |this, _, _, cx| {
+                        this.change_listed(id, |listed| listed.everywhere = true, cx);
                     }),
                 ),
             )
             .child(
                 chip("items-needs-you", tr("Needs you only"), listed.needs_you).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.change_listed(|listed| listed.needs_you = !listed.needs_you, cx);
+                    cx.listener(move |this, _, _, cx| {
+                        this.change_listed(id, |listed| listed.needs_you = !listed.needs_you, cx);
                     }),
                 ),
             )
@@ -126,7 +135,8 @@ impl Workbench {
 
     /// Why nothing is listed.
     fn nothing_listed(&self, group: &Group, cx: &Context<Self>) -> Div {
-        let listed = &self.bots.room.listed;
+        let id = group.id;
+        let listed = &self.room(id).listed;
         let named = listed.bot.as_ref().and_then(|f| self.bot_in(f));
         let said = match (named, listed.needs_you) {
             (Some(bot), true) => trf("Nothing from {} needs you", &[&bot.name]),
@@ -149,6 +159,7 @@ impl Workbench {
                 .xsmall()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.change_listed(
+                        id,
                         |listed| {
                             if filtered {
                                 *listed = Listed::default();
@@ -172,8 +183,9 @@ impl Workbench {
 
     pub(super) fn group_items(&self, group: &Group, cx: &Context<Self>) -> Stateful<Div> {
         let muted = cx.theme().muted_foreground;
+        let id = group.id;
         let now = Timestamp::now().as_second();
-        let items = listed_items(group, &self.bots.items, &self.bots.room.listed, now);
+        let items = listed_items(group, &self.bots.items, &self.room(group.id).listed, now);
         let empty = items.is_empty().then(|| self.nothing_listed(group, cx));
         let mut last = None;
         let rows = items.into_iter().flat_map(|item| {
@@ -209,7 +221,7 @@ impl Workbench {
                     row.text_color(cx.theme().warning)
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_group_item(&folder, number, window, cx);
+                    this.open_group_item(id, &folder, number, window, cx);
                 }))
                 .into_any_element();
             head.into_iter().chain([row])

@@ -51,6 +51,8 @@ pub(super) struct Room {
     /// Why the last post was not sent, or that no bot was asked.
     said: Option<SharedString>,
     scroll: ScrollHandle,
+    /// The window of its own that the room is in.
+    window: Option<AnyWindowHandle>,
     /// The files and pictures to post with what is typed.
     attached: Vec<PathBuf>,
     /// The permission requests that were answered here, so that no key is sent twice.
@@ -161,6 +163,13 @@ fn last_line(group: &Group) -> String {
     })
 }
 
+impl Room {
+    #[cfg(test)]
+    pub(super) const fn window(&self) -> Option<AnyWindowHandle> {
+        self.window
+    }
+}
+
 impl Workbench {
     pub(super) fn group_of_key(&self, key: &str) -> Option<&Group> {
         let id: u64 = key.strip_prefix("group:")?.parse().ok()?;
@@ -196,6 +205,9 @@ impl Workbench {
     pub(super) fn follow_groups(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.read_groups() {
             self.bots.room.scroll.scroll_to_bottom();
+            for room in self.bots.popped.values() {
+                room.scroll.scroll_to_bottom();
+            }
             cx.notify();
         }
         let owed: Vec<(u64, Option<u64>, String)> = self
@@ -213,17 +225,45 @@ impl Workbench {
         for (group, thread, bot) in owed {
             self.give_turn(group, thread, &bot, window, cx);
         }
-        // What is looked at is seen.
-        let (shown, thread) = (self.bots.room.id, self.bots.room.thread);
-        if self.overlay == Some(Overlay::Group)
-            && window.is_window_active()
-            && self.group(shown).is_some_and(|g| g.unread_in(thread))
-            && let Some(store) = self.bots.shown()
-            && store.groups().see(shown, thread).is_ok()
-        {
-            self.read_groups();
-            cx.notify();
+        self.see_rooms(window, cx);
+    }
+
+    /// What is looked at is seen: the room of this window, and those of windows of their own that are in front.
+    fn see_rooms(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let main = (self.overlay == Some(Overlay::Group) && window.is_window_active())
+            .then_some(&self.bots.room);
+        let popped: Vec<(u64, Option<u64>)> = self
+            .bots
+            .popped
+            .values()
+            .filter(|room| {
+                room.window.is_some_and(|handle| {
+                    handle
+                        .update(cx, |_, window, _| window.is_window_active())
+                        .unwrap_or(false)
+                })
+            })
+            .chain(main)
+            .map(|room| (room.id, room.thread))
+            .collect();
+        for (id, thread) in popped {
+            if self.group(id).is_some_and(|g| g.unread_in(thread))
+                && let Some(store) = self.bots.shown()
+                && store.groups().see(id, thread).is_ok()
+            {
+                self.read_groups();
+                cx.notify();
+            }
         }
+    }
+
+    /// The room of a group, in this window or in one of its own.
+    pub(super) fn room(&self, id: u64) -> &Room {
+        self.bots.popped.get(&id).unwrap_or(&self.bots.room)
+    }
+
+    pub(super) fn room_mut(&mut self, id: u64) -> &mut Room {
+        self.bots.popped.get_mut(&id).unwrap_or(&mut self.bots.room)
     }
 
     /// Give a member its turn: typed into its chat of the group, or into a new one in its home.
@@ -254,7 +294,8 @@ impl Workbench {
         };
         // A turn that cannot be taken up stays owed.
         if view.is_none() && !self.can_start(&bot) {
-            self.bots.room.said = Some(trf("{} is not installed", &[&bot.settings.agent]).into());
+            self.room_mut(id).said =
+                Some(trf("{} is not installed", &[&bot.settings.agent]).into());
             return;
         }
         let Some(store) = self.bots.shown() else {
@@ -352,31 +393,15 @@ impl Workbench {
         if self.group(id).is_none() {
             return;
         }
-        let placeholder = tr("Message the group, @ to mention a bot");
+        // One that has a window of its own is shown there.
+        if let Some(handle) = self.bots.popped.get(&id).and_then(|room| room.window) {
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |_, window, _| window.activate_window());
+            });
+            return;
+        }
         if self.bots.room.id != id || self.bots.room.input.is_none() {
-            let thread = None;
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-            cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.post_to_group(window, cx),
-                InputEvent::Change => {
-                    this.bots.room.said = None;
-                    cx.notify();
-                }
-                _ => {}
-            })
-            .detach();
-            self.bots.room = Room {
-                id,
-                thread,
-                input: Some(input),
-                said: None,
-                scroll: ScrollHandle::new(),
-                attached: Vec::new(),
-                answered: Vec::new(),
-                work: None,
-                items: false,
-                listed: super::bot_group_items::Listed::default(),
-            };
+            self.bots.room = Self::new_room(id, window, cx);
         }
         self.overlay = Some(Overlay::Group);
         self.cleanup = None;
@@ -388,13 +413,61 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Give the room of a window of its own a field in that window.
+    pub(super) fn move_field(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let typed = self.room(id).input.as_ref().map(|i| i.read(cx).value());
+        let field = Self::new_room(id, window, cx).input;
+        if let (Some(typed), Some(input)) = (typed, &field) {
+            input.update(cx, |input, cx| input.set_value(typed, window, cx));
+        }
+        let room = self.room_mut(id);
+        room.input = field;
+        room.scroll = ScrollHandle::new();
+        room.scroll.scroll_to_bottom();
+        if let Some(input) = room.input.clone() {
+            input.update(cx, |input, cx| input.focus(window, cx));
+        }
+    }
+
+    pub(super) fn set_room_window(&mut self, id: u64, handle: AnyWindowHandle) {
+        if let Some(room) = self.bots.popped.get_mut(&id) {
+            room.window = Some(handle);
+        }
+    }
+
+    /// The room of a group with a field of its own in `window`.
+    fn new_room(id: u64, window: &mut Window, cx: &mut Context<Self>) -> Room {
+        let placeholder = tr("Message the group, @ to mention a bot");
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        cx.subscribe_in(
+            &input,
+            window,
+            move |this, _, event, window, cx| match event {
+                InputEvent::PressEnter { .. } => this.post_to_group(id, window, cx),
+                InputEvent::Change => {
+                    this.room_mut(id).said = None;
+                    cx.notify();
+                }
+                _ => {}
+            },
+        )
+        .detach();
+        let room = Room {
+            id,
+            input: Some(input),
+            ..Room::default()
+        };
+        room.scroll.scroll_to_bottom();
+        room
+    }
+
     /// Send what is typed to the group.
-    pub(super) fn post_to_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(input) = self.bots.room.input.clone() else {
+    pub(super) fn post_to_group(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(input) = self.room(id).input.clone() else {
             return;
         };
         let text = input.read(cx).value().trim().to_owned();
-        let files = self.bots.room.attached.clone();
+        let files = self.room(id).attached.clone();
         if text.is_empty() && files.is_empty() {
             return;
         }
@@ -402,35 +475,47 @@ impl Workbench {
             return;
         };
         let now = jiff::Timestamp::now().as_second();
-        let room = &self.bots.room;
+        let room = self.room(id);
         match store
             .groups()
             .post(room.id, room.thread, &text, &files, &self.bots.list, now)
         {
             Ok(reached) => {
                 input.update(cx, |input, cx| input.set_value("", window, cx));
-                self.bots.room.attached.clear();
-                self.bots.room.said = reached.is_empty().then(|| {
+                self.room_mut(id).attached.clear();
+                self.room_mut(id).said = reached.is_empty().then(|| {
                     tr("No bot was asked. Mention one with @Name or change Replies.").into()
                 });
-                self.follow_groups(window, cx);
+                self.follow_room(id, window, cx);
             }
-            Err(error) => self.bots.room.said = Some(group_said(&error).into()),
+            Err(error) => self.room_mut(id).said = Some(group_said(&error).into()),
         }
         cx.notify();
+    }
+
+    /// Turns are given by the main window, in which the chats are: a room in a window of its own leaves them to it.
+    fn follow_room(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if self.bots.popped.contains_key(&id) {
+            self.read_groups();
+            self.room(id).scroll.scroll_to_bottom();
+            self.with_main_window(window, cx, Self::follow_groups);
+            cx.notify();
+        } else {
+            self.follow_groups(window, cx);
+        }
     }
 
     /// Keep these to be posted with the next message of the group.
-    pub(super) fn attach_to_group(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
+    pub(super) fn attach_to_group(&mut self, id: u64, files: &[PathBuf], cx: &mut Context<Self>) {
         for file in files {
-            if file.is_file() && !self.bots.room.attached.contains(file) {
-                self.bots.room.attached.push(file.clone());
+            if file.is_file() && !self.room_mut(id).attached.contains(file) {
+                self.room_mut(id).attached.push(file.clone());
             }
         }
         cx.notify();
     }
 
-    fn pick_group_files(window: &Window, cx: &Context<Self>) {
+    fn pick_group_files(id: u64, window: &Window, cx: &Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -439,7 +524,7 @@ impl Workbench {
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(files))) = picked.await {
-                let _ = this.update(cx, |this, cx| this.attach_to_group(&files, cx));
+                let _ = this.update(cx, |this, cx| this.attach_to_group(id, &files, cx));
             }
         })
         .detach();
@@ -449,6 +534,7 @@ impl Workbench {
     /// that its text is pasted.
     pub(super) fn paste_into_group(
         &mut self,
+        id: u64,
         item: &ClipboardItem,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -456,7 +542,7 @@ impl Workbench {
         if files.is_empty() {
             return false;
         }
-        self.attach_to_group(&files, cx);
+        self.attach_to_group(id, &files, cx);
         true
     }
 
@@ -487,41 +573,36 @@ impl Workbench {
     }
 
     /// The field of the group, with what is attached and why the last post was not sent.
-    fn group_composer(&self, cx: &Context<Self>) -> Div {
-        let attached = self
-            .bots
-            .room
-            .attached
-            .iter()
-            .enumerate()
-            .map(|(at, file)| {
-                let name = file.file_name().unwrap_or_default().to_string_lossy();
-                div()
-                    .debug_selector(move || format!("group-attached-{at}"))
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .px_2()
-                    .rounded_md()
-                    .bg(cx.theme().muted)
-                    .child(name.into_owned())
-                    .child(
-                        div()
-                            .id(("group-detach", at))
-                            .debug_selector(move || format!("group-detach-{at}"))
-                            .cursor_pointer()
-                            .child(Icon::new(IconName::X).size_3())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.bots.room.attached.remove(at);
-                                cx.notify();
-                            })),
-                    )
-            });
+    fn group_composer(&self, id: u64, cx: &Context<Self>) -> Div {
+        let room = self.room(id);
+        let attached = room.attached.iter().enumerate().map(|(at, file)| {
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            div()
+                .debug_selector(move || format!("group-attached-{at}"))
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_2()
+                .rounded_md()
+                .bg(cx.theme().muted)
+                .child(name.into_owned())
+                .child(
+                    div()
+                        .id(("group-detach", at))
+                        .debug_selector(move || format!("group-detach-{at}"))
+                        .cursor_pointer()
+                        .child(Icon::new(IconName::X).size_3())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.room_mut(id).attached.remove(at);
+                            cx.notify();
+                        })),
+                )
+        });
         let pasted = cx.weak_entity();
-        let input = self.bots.room.input.as_ref().map(|input| {
+        let input = room.input.as_ref().map(|input| {
             Input::new(input).on_paste(move |item, _, cx| {
                 pasted
-                    .update(cx, |this, cx| this.paste_into_group(item, cx))
+                    .update(cx, |this, cx| this.paste_into_group(id, item, cx))
                     .unwrap_or(false)
             })
         });
@@ -531,8 +612,10 @@ impl Workbench {
             .ghost()
             .small()
             .tooltip(tr("Attach"))
-            .on_click(cx.listener(|_, _, window, cx| Self::pick_group_files(window, cx)));
-        let said = self.bots.room.said.clone();
+            .on_click(cx.listener(move |_, _, window, cx| {
+                Self::pick_group_files(id, window, cx);
+            }));
+        let said = room.said.clone();
         div()
             .flex()
             .flex_col()
@@ -800,6 +883,11 @@ impl Workbench {
                 forget_turns(&bot.home, id);
             }
         }
+        if let Some(handle) = self.bots.popped.remove(&id).and_then(|room| room.window) {
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |_, window, _| window.remove_window());
+            });
+        }
         if self.overlay == Some(Overlay::Group) && self.bots.room.id == id {
             self.overlay = None;
         }
@@ -810,11 +898,19 @@ impl Workbench {
     /// Go to the chat of a member.
     fn open_member_chat(
         &mut self,
+        id: u64,
         folder: &str,
         chat: Option<&PathBuf>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.bots.popped.contains_key(&id) {
+            let (folder, chat) = (folder.to_owned(), chat.cloned());
+            self.in_main_window(window, cx, move |this, window, cx| {
+                this.open_member_chat(0, &folder, chat.as_ref(), window, cx);
+            });
+            return;
+        }
         let Some(home) = self.bot_in(folder).map(|bot| bot.home.clone()) else {
             return;
         };
@@ -834,31 +930,32 @@ impl Workbench {
     /// Show a thread of the shown group, or its first room.
     pub(super) fn open_thread(
         &mut self,
+        id: u64,
         thread: Option<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.bots.room.thread = thread;
-        self.bots.room.said = None;
-        self.bots.room.scroll.scroll_to_bottom();
-        if let Some(input) = self.bots.room.input.clone() {
+        self.room_mut(id).thread = thread;
+        self.room_mut(id).said = None;
+        self.room(id).scroll.scroll_to_bottom();
+        if let Some(input) = self.room(id).input.clone() {
             input.update(cx, |input, cx| input.focus(window, cx));
         }
-        self.follow_groups(window, cx);
+        self.follow_room(id, window, cx);
         cx.notify();
     }
 
-    fn start_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_thread(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = self.bots.shown() else {
             return;
         };
-        match store.groups().new_thread(self.bots.room.id) {
+        match store.groups().new_thread(id) {
             Ok(thread) => {
                 self.read_groups();
-                self.open_thread(Some(thread), window, cx);
+                self.open_thread(id, Some(thread), window, cx);
             }
             Err(error) => {
-                self.bots.room.said = Some(error.into());
+                self.room_mut(id).said = Some(error.into());
                 cx.notify();
             }
         }
@@ -922,7 +1019,7 @@ impl Workbench {
                 Some(t) if t.title.is_empty() => tr("New thread").to_owned(),
                 Some(t) => t.title.clone(),
             };
-            let shown = self.bots.room.thread == thread;
+            let shown = self.room(id).thread == thread;
             button(("thread", index), title, shown, cx)
                 .debug_selector(move || format!("thread-{index}"))
                 .max_w(px(220.))
@@ -933,10 +1030,12 @@ impl Workbench {
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     match thread {
                         // A second click names it, as a double click on its tab does.
-                        Some(thread) if event.click_count() == 2 => {
+                        Some(thread)
+                            if event.click_count() == 2 && !this.bots.popped.contains_key(&id) =>
+                        {
                             this.ask_thread_name(id, thread, window, cx);
                         }
-                        _ => this.open_thread(thread, window, cx),
+                        _ => this.open_thread(id, thread, window, cx),
                     }
                 }))
         });
@@ -960,13 +1059,27 @@ impl Workbench {
                     .ghost()
                     .xsmall()
                     .tooltip(tr("starts fresh"))
-                    .on_click(cx.listener(|this, _, window, cx| this.start_thread(window, cx))),
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.start_thread(id, window, cx);
+                    })),
             )
     }
 
     /// Show what a member did in a turn, or hide it again.
-    fn toggle_work(&mut self, of: String, bot: &str, turn: &GroupTurn, cx: &mut Context<Self>) {
-        if self.bots.room.work.take().is_some_and(|work| work.of == of) {
+    fn toggle_work(
+        &mut self,
+        id: u64,
+        of: String,
+        bot: &str,
+        turn: &GroupTurn,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .room_mut(id)
+            .work
+            .take()
+            .is_some_and(|work| work.of == of)
+        {
             cx.notify();
             return;
         }
@@ -977,17 +1090,17 @@ impl Workbench {
         let file = self
             .chat_roots(&agent)
             .and_then(|roots| session_file_of(&roots, &kind, &turn.session));
-        let told = format!("{}-{}.md", self.bots.room.id, turn.post);
+        let told = format!("{}-{}.md", id, turn.post);
         let lines = file.map_or_default(|file| {
             turn_lines(&chat_window(&kind, &file, TURN_MESSAGES).messages, &told)
         });
-        self.bots.room.work = Some(Work { of, lines });
+        self.room_mut(id).work = Some(Work { of, lines });
         cx.notify();
     }
 
     /// The button that shows the work of a turn, and the work when it is shown.
-    fn work_of(&self, of: &str, bot: &str, turn: GroupTurn, cx: &Context<Self>) -> Div {
-        let shown = self.bots.room.work.as_ref().filter(|work| work.of == of);
+    fn work_of(&self, id: u64, of: &str, bot: &str, turn: GroupTurn, cx: &Context<Self>) -> Div {
+        let shown = self.room(id).work.as_ref().filter(|work| work.of == of);
         let lines = shown.map(|work| {
             let empty = work.lines.is_empty();
             div()
@@ -1017,7 +1130,7 @@ impl Workbench {
             .xsmall()
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
-                this.toggle_work(of.clone(), &bot, &turn, cx);
+                this.toggle_work(id, of.clone(), &bot, &turn, cx);
             }));
         div()
             .flex()
@@ -1029,11 +1142,11 @@ impl Workbench {
 
     /// Stop the turn of one member of the shown room, or of all: what is owed is not given, and an agent that works
     /// on it or asks to be allowed something is interrupted with Escape, as its own Stop does.
-    fn stop_group(&mut self, bot: Option<&str>, cx: &mut Context<Self>) {
+    fn stop_group(&mut self, id: u64, bot: Option<&str>, cx: &mut Context<Self>) {
         let Some(store) = self.bots.shown() else {
             return;
         };
-        let (id, thread) = (self.bots.room.id, self.bots.room.thread);
+        let thread = self.room(id).thread;
         match store.groups().stop(id, thread, bot) {
             Ok(chats) => {
                 for chat in chats {
@@ -1065,6 +1178,7 @@ impl Workbench {
     /// Answer the permission prompt of a member's chat, unless it asks for something else by now.
     fn answer_member(
         &mut self,
+        id: u64,
         chat: &Path,
         told: &str,
         choice: approval::Choice,
@@ -1075,19 +1189,19 @@ impl Workbench {
         {
             view.read(cx).send_key(choice.keys());
             let answered = (chat.to_owned(), told.to_owned());
-            self.bots.room.answered.push(answered);
+            self.room_mut(id).answered.push(answered);
         }
         cx.notify();
     }
 
     /// What the chats of the members of the shown room ask to be allowed.
     fn member_requests(&self, group: &Group, cx: &Context<Self>) -> Vec<Div> {
-        let members = group.members_in(self.bots.room.thread).iter();
+        let members = group.members_in(self.room(group.id).thread).iter();
         let asking = members.filter_map(|member| {
             let chat = member.chat.clone()?;
             let told = approval::waiting(&chat)?;
             let bot = self.bot_in(&member.bot)?;
-            let answered = &self.bots.room.answered;
+            let answered = &self.room(group.id).answered;
             (!answered.iter().any(|(c, t)| *c == chat && *t == told)).then_some((bot, chat, told))
         });
         asking
@@ -1095,10 +1209,11 @@ impl Workbench {
             .filter_map(|(index, (bot, chat, told))| {
                 let request = approval::read(told.clone())?;
                 let folder = bot.folder.clone();
+                let id = group.id;
                 let answer: approval::Answer =
                     std::rc::Rc::new(move |this, choice, window, cx| match choice {
-                        Some(choice) => this.answer_member(&chat, &told, choice, cx),
-                        None => this.open_member_chat(&folder, Some(&chat), window, cx),
+                        Some(choice) => this.answer_member(id, &chat, &told, choice, cx),
+                        None => this.open_member_chat(id, &folder, Some(&chat), window, cx),
                     });
                 let card = Self::approval_card(Some(&request), &format!("-{index}"), &answer, cx);
                 Some(
@@ -1120,13 +1235,13 @@ impl Workbench {
 
     /// The work of the turns that go on.
     fn live_work(&self, group: &Group, cx: &Context<Self>) -> Vec<Div> {
-        let members = group.members_in(self.bots.room.thread).iter();
+        let members = group.members_in(self.room(group.id).thread).iter();
         members
             .filter(|m| m.asked && m.owed.is_empty())
             .filter_map(|member| {
                 let bot = self.bot_in(&member.bot)?;
                 let of = format!("live-{}", member.bot);
-                let work = self.work_of(&of, &member.bot, member.turn()?, cx);
+                let work = self.work_of(group.id, &of, &member.bot, member.turn()?, cx);
                 let name = div().text_xs().child(bot.name.clone());
                 Some(div().flex().items_start().gap_2().child(name).child(work))
             })
@@ -1136,7 +1251,8 @@ impl Workbench {
     /// Who has been asked and has not replied, with how its chat is.
     fn waiting_rows(&self, group: &Group, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         let muted = cx.theme().muted_foreground;
-        let members = group.members_in(self.bots.room.thread).iter();
+        let id = group.id;
+        let members = group.members_in(self.room(group.id).thread).iter();
         let asked = members.filter(|m| m.asked).enumerate();
         asked
             .filter_map(|(index, member)| {
@@ -1160,7 +1276,7 @@ impl Workbench {
                     .xsmall()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        this.stop_group(Some(&stopped), cx);
+                        this.stop_group(id, Some(&stopped), cx);
                     }));
                 Some(
                     div()
@@ -1176,7 +1292,7 @@ impl Workbench {
                         .child(said)
                         .child(stop)
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_member_chat(&folder, chat.as_ref(), window, cx);
+                            this.open_member_chat(id, &folder, chat.as_ref(), window, cx);
                         })),
                 )
             })
@@ -1218,7 +1334,7 @@ impl Workbench {
                             .as_ref()
                             .zip(message.turn.clone())
                             .map(|(bot, turn)| {
-                                self.work_of(&message.id.to_string(), bot, turn, cx)
+                                self.work_of(group.id, &message.id.to_string(), bot, turn, cx)
                             }),
                     )
             })
@@ -1227,18 +1343,19 @@ impl Workbench {
 
     /// Before the first message: what the room is for, and names to start with.
     fn group_start(&self, group: &Group, cx: &Context<Self>) -> Div {
+        let id = group.id;
         let chips = group
             .members
             .iter()
             .filter_map(|m| self.bot_in(&m.bot))
             .take(4)
             .enumerate()
-            .map(|(index, bot)| {
+            .map(move |(index, bot)| {
                 let mention = format!("@{} ", bot.name);
                 button(("mention", index), mention.trim().to_owned(), false, cx)
                     .debug_selector(move || format!("mention-{index}"))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        let Some(input) = this.bots.room.input.clone() else {
+                        let Some(input) = this.room(id).input.clone() else {
                             return;
                         };
                         input.update(cx, |input, cx| {
@@ -1270,6 +1387,7 @@ impl Workbench {
     fn group_header(&self, group: &Group, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let id = group.id;
+        let popped = self.bots.popped.contains_key(&id);
         let names: Vec<String> = group
             .members
             .iter()
@@ -1309,42 +1427,56 @@ impl Workbench {
                     .label(tr("Items"))
                     .ghost()
                     .xsmall()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.bots.room.items = !this.bots.room.items;
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let room = this.room_mut(id);
+                        room.items = !room.items;
                         this.read_items();
                         cx.notify();
                     })),
             )
-            .child(
-                Button::new("group-members-button")
-                    .debug_selector(|| "group-members-button".to_owned())
-                    .label(tr("Manage members"))
-                    .ghost()
-                    .xsmall()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ask_group(Some(id), window, cx);
-                    })),
-            )
-            .child(
-                Button::new("group-delete")
-                    .debug_selector(|| "group-delete".to_owned())
-                    .icon(IconName::Trash)
-                    .ghost()
-                    .xsmall()
-                    .tooltip(tr("Delete group"))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ask_group_deletion(id, window, cx);
-                    })),
-            )
+            .when(!popped, |row| {
+                row.child(
+                    Button::new("group-popout")
+                        .debug_selector(|| "group-popout".to_owned())
+                        .icon(IconName::ExternalLink)
+                        .ghost()
+                        .xsmall()
+                        .tooltip(tr("Open in new window"))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.pop_out_group(id, window, cx);
+                        })),
+                )
+                .child(
+                    Button::new("group-members-button")
+                        .debug_selector(|| "group-members-button".to_owned())
+                        .label(tr("Manage members"))
+                        .ghost()
+                        .xsmall()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.ask_group(Some(id), window, cx);
+                        })),
+                )
+                .child(
+                    Button::new("group-delete")
+                        .debug_selector(|| "group-delete".to_owned())
+                        .icon(IconName::Trash)
+                        .ghost()
+                        .xsmall()
+                        .tooltip(tr("Delete group"))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.ask_group_deletion(id, window, cx);
+                        })),
+                )
+            })
     }
 
-    pub(super) fn group_view(&self, cx: &Context<Self>) -> AnyElement {
-        let Some(group) = self.group(self.bots.room.id) else {
+    pub(super) fn group_view(&self, id: u64, cx: &Context<Self>) -> AnyElement {
+        let Some(group) = self.group(id) else {
             return div().into_any_element();
         };
         let muted = cx.theme().muted_foreground;
         let header = self.group_header(group, cx);
-        let thread = self.bots.room.thread;
+        let thread = self.room(id).thread;
         let strip = self.thread_strip(group, cx);
         let (handoffs, paused) = group.handed(thread);
         let paused = paused.then(|| {
@@ -1363,7 +1495,7 @@ impl Workbench {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .track_scroll(&self.bots.room.scroll)
+            .track_scroll(&self.room(id).scroll)
             .flex()
             .flex_col()
             .gap_3()
@@ -1396,13 +1528,13 @@ impl Workbench {
                             .min_w_0()
                             .child(strip)
                             .child(messages)
-                            .child(self.group_composer(cx)),
+                            .child(self.group_composer(id, cx)),
                     )
-                    .children(self.bots.room.items.then(|| self.group_items(group, cx))),
+                    .children(self.room(id).items.then(|| self.group_items(group, cx))),
             )
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
-            .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
-                this.attach_to_group(dropped.paths(), cx);
+            .on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| {
+                this.attach_to_group(id, dropped.paths(), cx);
             }))
             .into_any_element()
     }
