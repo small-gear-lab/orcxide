@@ -70,6 +70,42 @@ pub struct Job {
     pub url: String,
 }
 
+/// The reactions of GitLab that are offered, with what stands for each.
+pub const AWARDS: [(&str, &str); 8] = [
+    ("thumbsup", "👍"),
+    ("thumbsdown", "👎"),
+    ("laughing", "😄"),
+    ("tada", "🎉"),
+    ("confused", "😕"),
+    ("heart", "❤️"),
+    ("rocket", "🚀"),
+    ("eyes", "👀"),
+];
+
+/// One reaction of one user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Award {
+    pub id: u64,
+    pub name: String,
+    pub user: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refs {
+    pub base: String,
+    pub start: String,
+    pub head: String,
+}
+
+/// A line of the change: its number before, after, or both when it did not change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineAt {
+    pub path: String,
+    pub old_path: String,
+    pub old: Option<u32>,
+    pub new: Option<u32>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Approvals {
     pub approved_by: Vec<String>,
@@ -99,6 +135,18 @@ pub struct Detail {
     pub discussions: Vec<Discussion>,
     pub files: Vec<(String, Vec<DiffLine>)>,
     pub approvals: Option<Approvals>,
+    /// The numbers of the assignees and reviewers, in the order of their names.
+    pub assignee_ids: Vec<u64>,
+    pub reviewer_ids: Vec<u64>,
+    /// Who can be assigned or asked to review.
+    pub members: Vec<(u64, String)>,
+    pub awards: Vec<Award>,
+    /// The name of the user, to tell which reactions are theirs; empty when not read.
+    pub viewer: String,
+    /// The commits a comment on a line is placed by.
+    pub refs: Option<Refs>,
+    /// The names that renamed files had before, by the name they have now.
+    pub renamed: std::collections::HashMap<String, String>,
     /// What could not be read.
     pub problems: Vec<String>,
 }
@@ -204,6 +252,35 @@ fn kept<T: Default>(problems: &mut Vec<String>, read: Result<T, String>) -> T {
     })
 }
 
+fn numbers(value: &Value) -> Vec<u64> {
+    list(value).filter_map(|one| one["id"].as_u64()).collect()
+}
+
+/// Read what can be chosen, and the reactions. What is not told is only not offered.
+fn offered(place: &Place, at: &str, detail: &mut Detail) {
+    if let Ok(found) = get(place, "/members/all?per_page=100") {
+        detail.members = list(&found)
+            .filter_map(|one| Some((one["id"].as_u64()?, line(&one["username"]))))
+            .collect();
+    }
+    if let Ok(found) = get(place, &format!("{at}/award_emoji?per_page=100")) {
+        detail.awards = list(&found)
+            .filter_map(|one| {
+                Some(Award {
+                    id: one["id"].as_u64()?,
+                    name: line(&one["name"]),
+                    user: line(&one["user"]["username"]),
+                })
+            })
+            .collect();
+    }
+    if !detail.awards.is_empty()
+        && let Ok(user) = place.glab.json(&["api", "--hostname", &place.host, "user"])
+    {
+        detail.viewer = line(&user["username"]);
+    }
+}
+
 fn read_merge_request(place: &Place, at: &str, raw: &Value, detail: &mut Detail) {
     let pipeline = if raw["head_pipeline"].is_object() {
         &raw["head_pipeline"]
@@ -221,7 +298,18 @@ fn read_merge_request(place: &Place, at: &str, raw: &Value, detail: &mut Detail)
         detail.jobs = list(&jobs).filter_map(job).collect();
     }
     let changed = get(place, &format!("{at}/diffs?per_page=100"));
-    detail.files = files(&kept(&mut detail.problems, changed));
+    let changed = kept(&mut detail.problems, changed);
+    detail.files = files(&changed);
+    detail.renamed = list(&changed)
+        .filter(|file| file["renamed_file"] == true)
+        .map(|file| (line(&file["new_path"]), line(&file["old_path"])))
+        .collect();
+    let refs = &raw["diff_refs"];
+    let commit = |name: &str| refs[name].as_str().map(str::to_owned);
+    detail.refs = commit("base_sha")
+        .zip(commit("start_sha"))
+        .zip(commit("head_sha"))
+        .map(|((base, start), head)| Refs { base, start, head });
     // Some tiers have no approvals; that is not a fault of the page.
     if let Ok(said) = get(place, &format!("{at}/approvals")) {
         detail.approvals = Some(Approvals {
@@ -250,6 +338,8 @@ pub fn read(place: &Place, reference: Reference) -> Result<Detail, String> {
         source: line(&raw["source_branch"]),
         target: line(&raw["target_branch"]),
         head: line(&raw["sha"]),
+        assignee_ids: numbers(&raw["assignees"]),
+        reviewer_ids: numbers(&raw["reviewers"]),
         ..Detail::default()
     };
     let talk = get(place, &format!("{at}/discussions?per_page=100"));
@@ -258,6 +348,7 @@ pub fn read(place: &Place, reference: Reference) -> Result<Detail, String> {
     if reference.merge_request {
         read_merge_request(place, &at, &raw, &mut detail);
     }
+    offered(place, &at, &mut detail);
     Ok(detail)
 }
 
@@ -276,6 +367,24 @@ pub enum Change {
     Revoke,
     /// Merge the commit that was seen.
     Merge(String),
+    /// The same, as one commit.
+    Squash(String),
+    /// Who is to be assigned, or asked to review, in place of who is now.
+    Members {
+        reviewers: bool,
+        ids: Vec<u64>,
+        added: Vec<String>,
+        removed: Vec<String>,
+    },
+    /// Give this reaction.
+    Award(&'static str),
+    /// Take the reaction of this number back.
+    Unaward(u64, &'static str),
+    LineComment {
+        body: String,
+        refs: Refs,
+        at: LineAt,
+    },
     /// What of title and description changed, and the labels to add and to take away.
     Edit {
         title: Option<String>,
@@ -289,6 +398,47 @@ pub enum Change {
         title: String,
         body: String,
     },
+}
+
+/// The method, the path under the project and the body of a change of who an item is given to, of a reaction or of a
+/// comment on a line.
+fn given(path: &str, change: &Change) -> (&'static str, String, Value) {
+    match change {
+        Change::Members { reviewers, ids, .. } => {
+            let key = if *reviewers {
+                "reviewer_ids"
+            } else {
+                "assignee_ids"
+            };
+            // An empty list is not taken for one by every version; 0 takes everyone away.
+            let ids = if ids.is_empty() { vec![0] } else { ids.clone() };
+            ("PUT", path.to_owned(), json!({ key: ids }))
+        }
+        Change::Award(name) => ("POST", format!("{path}/award_emoji"), json!({"name": name})),
+        Change::Unaward(award, _) => ("DELETE", format!("{path}/award_emoji/{award}"), json!({})),
+        Change::LineComment { body, refs, at } => {
+            let mut position = json!({
+                "position_type": "text",
+                "base_sha": refs.base,
+                "start_sha": refs.start,
+                "head_sha": refs.head,
+                "old_path": at.old_path,
+                "new_path": at.path,
+            });
+            if let Some(old) = at.old {
+                position["old_line"] = old.into();
+            }
+            if let Some(new) = at.new {
+                position["new_line"] = new.into();
+            }
+            (
+                "POST",
+                format!("{path}/discussions"),
+                json!({"body": body, "position": position}),
+            )
+        }
+        _ => unreachable!(),
+    }
 }
 
 /// What runs `glab` for a change: the words, and what is written to its standard input.
@@ -338,9 +488,12 @@ pub fn command(place: &Place, at: Reference, change: &Change) -> (Vec<String>, O
         }
         Change::Approve => (on(&["approve"]), None),
         Change::Revoke => (on(&["revoke"]), None),
-        Change::Merge(head) => {
+        Change::Merge(head) | Change::Squash(head) => {
             let mut words = on(&["merge"]);
             words.push("--yes".to_owned());
+            if matches!(change, Change::Squash(_)) {
+                words.push("--squash".to_owned());
+            }
             // It goes on the command line, so it is to be what it says it is.
             if !head.is_empty() && head.chars().all(|c| c.is_ascii_hexdigit()) {
                 words.push(format!("--sha={head}"));
@@ -367,6 +520,13 @@ pub fn command(place: &Place, at: Reference, change: &Change) -> (Vec<String>, O
                 (!remove.is_empty()).then(|| remove.join(",")),
             );
             api("PUT", path, Value::Object(fields))
+        }
+        Change::Members { .. }
+        | Change::Award(_)
+        | Change::Unaward(..)
+        | Change::LineComment { .. } => {
+            let (method, rest, body) = given(&path, change);
+            api(method, rest, body)
         }
         Change::Retry(job) => api("POST", format!("/jobs/{job}/retry"), json!({})),
         Change::NewIssue { title, body } => api(

@@ -14,7 +14,9 @@ use crate::workbench::{Overlay, Workbench};
 fn question(at: Reference, change: &Change) -> (&'static str, &'static str, bool) {
     let merge = at.merge_request;
     match change {
-        Change::Comment(_) | Change::Reply(..) => (tr("Send this comment?"), "Send", false),
+        Change::Comment(_) | Change::Reply(..) | Change::LineComment { .. } => {
+            (tr("Send this comment?"), "Send", false)
+        }
         Change::Resolve(_, true) => (tr("Resolve this conversation?"), "Resolve", false),
         Change::Resolve(_, false) => (tr("Reopen this conversation?"), "Unresolve", false),
         Change::Close if merge => (tr("Close this merge request?"), "Close it", true),
@@ -25,6 +27,14 @@ fn question(at: Reference, change: &Change) -> (&'static str, &'static str, bool
         Change::Approve => (tr("Approve this merge request?"), "Approve", false),
         Change::Revoke => (tr("Take your approval back?"), "Revoke approval", false),
         Change::Merge(_) => (tr("Merge this merge request?"), "Merge", true),
+        Change::Squash(_) => (
+            tr("Squash and merge this merge request?"),
+            "Squash and merge",
+            true,
+        ),
+        Change::Members { removed, .. } => (tr("Save these changes?"), "Save", !removed.is_empty()),
+        Change::Award(_) => (tr("Add this reaction?"), "Add", false),
+        Change::Unaward(..) => (tr("Remove your reaction?"), "Remove", true),
         Change::Edit { .. } => (tr("Save these changes?"), "Save", false),
         Change::Retry(_) => (tr("Run this job again?"), "Retry", false),
         Change::NewIssue { .. } => (tr("Create this issue?"), "Create", false),
@@ -35,6 +45,34 @@ fn question(at: Reference, change: &Change) -> (&'static str, &'static str, bool
 fn text_of(change: &Change) -> Vec<String> {
     match change {
         Change::Comment(body) | Change::Reply(_, body) => vec![body.clone()],
+        Change::Members {
+            reviewers,
+            added,
+            removed,
+            ..
+        } => {
+            let (add, remove) = if *reviewers {
+                (tr("Reviewers added: {}"), tr("Reviewers removed: {}"))
+            } else {
+                (tr("Assignees added: {}"), tr("Assignees removed: {}"))
+            };
+            [(add, added), (remove, removed)]
+                .into_iter()
+                .filter(|(_, names)| !names.is_empty())
+                .map(|(said, names)| said.replacen("{}", &names.join(", "), 1))
+                .collect()
+        }
+        Change::Award(name) | Change::Unaward(_, name) => {
+            let found = item::AWARDS.iter().find(|(known, _)| known == name);
+            found
+                .map(|(_, emoji)| (*emoji).to_owned())
+                .into_iter()
+                .collect()
+        }
+        Change::LineComment { body, at, .. } => {
+            let number = at.new.or(at.old).unwrap_or_default();
+            vec![format!("{}:{number}", at.path), body.clone()]
+        }
         Change::NewIssue { title, body } => vec![trf("Title: {}", &[title]), body.clone()],
         Change::Edit {
             title,
@@ -55,6 +93,26 @@ fn text_of(change: &Change) -> Vec<String> {
         }
         _ => Vec::new(),
     }
+}
+
+/// The texts that a change of title or description takes the place of.
+fn replaced(detail: &Detail, change: &Change) -> Vec<Line> {
+    let Change::Edit { title, body, .. } = change else {
+        return Vec::new();
+    };
+    let old: Vec<&String> = [(title, &detail.title), (body, &detail.body)]
+        .into_iter()
+        .filter(|(new, old)| new.is_some() && !old.is_empty())
+        .map(|(_, old)| old)
+        .collect();
+    if old.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![Line::Warning(
+        tr("What it says now is replaced:").to_owned(),
+    )];
+    lines.extend(old.into_iter().map(|old| Line::Item(old.clone())));
+    lines
 }
 
 /// The labels of a line in which commas part them.
@@ -104,7 +162,12 @@ impl Workbench {
             // Drafts can be closed like any other; only merging waits for them to be ready.
             if !detail.draft {
                 let head = detail.head.clone();
-                acts.push(("gitlab-merge", tr("Merge"), Change::Merge(head)));
+                acts.push(("gitlab-merge", tr("Merge"), Change::Merge(head.clone())));
+                acts.push((
+                    "gitlab-squash",
+                    tr("Squash and merge"),
+                    Change::Squash(head),
+                ));
             }
         }
         if open {
@@ -169,6 +232,10 @@ impl Workbench {
         let mut lines = vec![Line::Text(of)];
         for text in text_of(&change).into_iter().filter(|text| !text.is_empty()) {
             lines.push(Line::Item(text));
+        }
+        let shown = self.review.gitlab.as_ref().filter(|p| p.reference == at);
+        if let Some(detail) = shown.and_then(|page| page.detail.as_ref()) {
+            lines.extend(replaced(detail, &change));
         }
         let (words, _) = item::command(&place, at, &change);
         lines.push(Line::Text(format!("glab {}", words.join(" "))));
@@ -235,6 +302,7 @@ impl Workbench {
         }
         let key = self.review.gitlab.as_ref().filter(|p| p.reference == at);
         let key = match change {
+            Change::LineComment { .. } => key.map(|page| page.key("line")),
             Change::Comment(_) => key.map(|page| page.key("comment")),
             Change::Reply(discussion, _) => key.map(|page| page.key(discussion)),
             _ => None,
@@ -246,6 +314,7 @@ impl Workbench {
             match change {
                 Change::Reply(..) => page.replying = None,
                 Change::Edit { .. } => page.editing = false,
+                Change::LineComment { .. } => page.line = None,
                 // The log of the job that runs again is of the run before.
                 Change::Retry(_) => page.log = None,
                 _ => {}
@@ -255,7 +324,10 @@ impl Workbench {
         if self.overlay == Some(Overlay::Tasks) {
             self.list_tasks(window, cx);
         }
-        if matches!(change, Change::Merge(_) | Change::Close | Change::Reopen) {
+        if matches!(
+            change,
+            Change::Merge(_) | Change::Squash(_) | Change::Close | Change::Reopen
+        ) {
             self.pulls_changed(cx);
         }
     }

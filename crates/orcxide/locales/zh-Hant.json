@@ -3681,5 +3681,6 @@
   "Assignees added: {}": "新增指派：{}",
   "Assignees removed: {}": "移除指派：{}",
   "Reviewers added: {}": "新增審查者：{}",
-  "Reviewers removed: {}": "移除審查者：{}"
+  "Reviewers removed: {}": "移除審查者：{}",
+  "Squash and merge this merge request?": "要壓縮並合併這個合併請求嗎？"
 }

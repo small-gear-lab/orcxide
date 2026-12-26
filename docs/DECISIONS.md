@@ -2348,8 +2348,11 @@ than that of the repository (that of a to-do) can be read too.
   `glab` sets it to merge when the pipeline succeeds while one runs.
 - The list of GitLab heeds the filter of the Tasks view (kind, state, whose, text, page) instead of Orca's own chips.
 - To-dos are listed and opened; they are not marked done from the window.
-- Not built: changing reviewers and assignees, comments on a line of the changes, and the squash and branch-removal
-  choices of a merge.
+- The page also changes assignees and reviewers, gives reactions to the item, comments on a line of the change and
+  merges as one commit (#642). Assignees and reviewers are sent as the whole list of numbers, as the API takes them,
+  so what another changed between reading and sending is replaced; the question names who is added and removed. A
+  question about a new title or description shows the text that is replaced.
+- Not built: reactions to comments, a range of lines, and the rebase and branch-removal choices of a merge.
 
 ## Settings: Integrations and Tasks (#552)
 

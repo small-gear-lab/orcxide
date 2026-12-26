@@ -3681,5 +3681,6 @@
   "Assignees added: {}": "Zugewiesen: {}",
   "Assignees removed: {}": "Zuweisung entfernt: {}",
   "Reviewers added: {}": "Reviewer hinzugefügt: {}",
-  "Reviewers removed: {}": "Reviewer entfernt: {}"
+  "Reviewers removed: {}": "Reviewer entfernt: {}",
+  "Squash and merge this merge request?": "Diesen Merge Request squashen und mergen?"
 }

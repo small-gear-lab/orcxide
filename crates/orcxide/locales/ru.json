@@ -3681,5 +3681,6 @@
   "Assignees added: {}": "Добавляемые исполнители: {}",
   "Assignees removed: {}": "Убираемые исполнители: {}",
   "Reviewers added: {}": "Добавляемые рецензенты: {}",
-  "Reviewers removed: {}": "Убираемые рецензенты: {}"
+  "Reviewers removed: {}": "Убираемые рецензенты: {}",
+  "Squash and merge this merge request?": "Сжать и слить этот merge request?"
 }

@@ -3681,5 +3681,6 @@
   "Assignees added: {}": "Asignados añadidos: {}",
   "Assignees removed: {}": "Asignados quitados: {}",
   "Reviewers added: {}": "Revisores añadidos: {}",
-  "Reviewers removed: {}": "Revisores quitados: {}"
+  "Reviewers removed: {}": "Revisores quitados: {}",
+  "Squash and merge this merge request?": "¿Hacer squash y fusionar esta merge request?"
 }

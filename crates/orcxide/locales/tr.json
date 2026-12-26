@@ -3681,5 +3681,6 @@
   "Assignees added: {}": "Eklenen atananlar: {}",
   "Assignees removed: {}": "Kaldırılan atananlar: {}",
   "Reviewers added: {}": "Eklenen inceleyenler: {}",
-  "Reviewers removed: {}": "Kaldırılan inceleyenler: {}"
+  "Reviewers removed: {}": "Kaldırılan inceleyenler: {}",
+  "Squash and merge this merge request?": "Bu birleştirme isteği squash edilip birleştirilsin mi?"
 }

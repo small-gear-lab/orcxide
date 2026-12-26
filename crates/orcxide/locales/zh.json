@@ -3681,5 +3681,6 @@
   "Assignees added: {}": "新增受理人：{}",
   "Assignees removed: {}": "移除受理人：{}",
   "Reviewers added: {}": "新增审查者：{}",
-  "Reviewers removed: {}": "移除审查者：{}"
+  "Reviewers removed: {}": "移除审查者：{}",
+  "Squash and merge this merge request?": "要压缩并合并这个合并请求吗？"
 }

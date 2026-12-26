@@ -25,11 +25,16 @@ case "$*" in
       {"id":"cd34","notes":[{"system":true,"body":"added 1 commit"}]}]' ;;
   *merge_requests/5/diffs*)
     printf '%s\n' '[{"old_path":"src/main.rs","new_path":"src/main.rs","diff":"@@ -1,1 +1,2 @@\n a\n+b\n"}]' ;;
+  *members/all*) echo '[{"id":7,"username":"ann"},{"id":8,"username":"bo"}]' ;;
+  *merge_requests/5/award_emoji*)
+    echo '[{"id":41,"name":"heart","user":{"username":"me"}},{"id":42,"name":"heart","user":{"username":"bo"}}]' ;;
+  "api --hostname gitlab.test user") echo '{"id":1,"username":"me"}' ;;
   *merge_requests/5/approvals) echo '{"approved_by":[],"approvals_required":1,"approvals_left":1}' ;;
   *merge_requests/5)
     state=opened; [ -e "$here/merged" ] && state=merged
     echo "{\"title\":\"Greet the world\",\"description\":\"Hello.\",\"state\":\"$state\",\"sha\":\"abc123\",
-      \"labels\":[\"bug\"],\"source_branch\":\"topic\",\"target_branch\":\"main\",
+      \"labels\":[\"bug\"],\"assignees\":[{\"id\":8,\"username\":\"bo\"}],
+      \"diff_refs\":{\"base_sha\":\"b0\",\"start_sha\":\"50\",\"head_sha\":\"abc123\"},\"source_branch\":\"topic\",\"target_branch\":\"main\",
       \"head_pipeline\":{\"id\":11,\"status\":\"failed\"}}" ;;
   *pipelines/11/jobs*) echo '[{"id":21,"name":"unit","stage":"test","status":"failed"}]' ;;
   *jobs/21/trace) echo 'error: it broke' ;;
@@ -193,6 +198,60 @@ fn a_merge_request_is_read_and_acted_on_only_once_agreed(cx: &mut TestAppContext
         &view,
         cx,
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_merge_request_is_given_reacted_to_commented_and_squashed_once_agreed(cx: &mut TestAppContext) {
+    let root = scratch("changes");
+    let (view, cx) = shown(cx, &root);
+    click("task-show-0", cx);
+    wait(cx, "read", |cx| cx.debug_bounds("gitlab-title").is_some());
+
+    click("gitlab-award-5", cx);
+    confirm(
+        &root,
+        "--method DELETE projects/g%2Fn/merge_requests/5/award_emoji/41",
+        &view,
+        cx,
+    );
+
+    // The first member is not assigned, so choosing them adds them to who is.
+    click("gitlab-assignees", cx);
+    cx.simulate_keystrokes("down enter");
+    confirm(&root, r#"{"assignee_ids":[8,7]}"#, &view, cx);
+
+    click("gitlab-files", cx);
+    let added = view.read_with(cx, |workbench, _| {
+        let page = workbench.review.gitlab.as_ref().expect("page");
+        let lines = &page.detail.as_ref().expect("read").files[0].1;
+        lines
+            .iter()
+            .position(|line| line.old.is_none() && line.new.is_some())
+            .expect("an added line")
+    });
+    click(
+        Box::leak(format!("gitlab-line-{added}").into_boxed_str()),
+        cx,
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let texts = &workbench.review.texts;
+            let field = texts.iter().find(|(key, _)| {
+                matches!(key, crate::workbench::write::Field::Gitlab(name) if name.starts_with("line:"))
+            });
+            let input = field.expect("the field").1.clone();
+            input.update(cx, |input, cx| input.set_value("why b?", window, cx));
+        });
+    });
+    click("gitlab-line-send", cx);
+    confirm(&root, r#""new_line":2"#, &view, cx);
+    let told = asked(&root);
+    assert!(told.contains(r#""head_sha":"abc123""#), "{told}");
+    assert!(!told.contains(r#""old_line""#), "{told}");
+
+    click("gitlab-squash", cx);
+    confirm(&root, "--yes --squash --sha=abc123", &view, cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 

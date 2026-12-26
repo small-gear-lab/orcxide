@@ -6,6 +6,7 @@
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
 mod actions;
+mod changes;
 #[cfg(test)]
 mod tests;
 
@@ -22,7 +23,7 @@ use super::diff::{colour, shown};
 use super::page::nothing;
 use super::review::{day, untrusted};
 use super::write::Field;
-use crate::github::hosted::item::{Detail, Discussion, Job, Reference};
+use crate::github::hosted::item::{Detail, Discussion, Job, LineAt, Reference};
 use crate::github::hosted::{self, Place, Provider};
 use crate::i18n::{tr, trf};
 
@@ -51,6 +52,8 @@ pub(super) struct Page {
     /// The discussion that is being answered.
     replying: Option<String>,
     editing: bool,
+    /// The line of the change that is being commented on.
+    line: Option<LineAt>,
     /// Tells the last question about it from those before.
     ticket: u64,
 }
@@ -143,6 +146,7 @@ impl Workbench {
             log: None,
             replying: None,
             editing: false,
+            line: None,
             ticket: 0,
         };
         self.text_field(page.key("comment"), window, cx);
@@ -287,6 +291,7 @@ impl Workbench {
             Tab::Files => self.gitlab_files(page, detail, cx),
             Tab::Pipeline => Self::gitlab_pipeline(page, detail, cx),
         };
+        let composer = self.gitlab_line_composer(page, cx);
         body.child(Self::gitlab_about(detail, cx))
             .child(Self::gitlab_actions(page, detail, cx))
             .child(Self::gitlab_tabs(page, detail, cx))
@@ -297,6 +302,7 @@ impl Workbench {
                     .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
             )
             .child(content)
+            .children(composer.filter(|_| page.tab == Tab::Files))
             .into_any_element()
     }
 
@@ -393,7 +399,8 @@ impl Workbench {
             .children(listed("Reviewers: {}", &detail.reviewers))
             .children(approval(detail).map(|said| div().text_color(muted).child(said)))
             .child(div().flex_none().child(body))
-            .child(div().flex().flex_none().justify_end().child(edit))
+            .child(Self::gitlab_reactions(detail, cx))
+            .child(Self::gitlab_members(page, detail, cx).child(edit))
             .into_any_element()
     }
 
@@ -547,12 +554,29 @@ impl Workbench {
                     }
                 }))
         });
-        let changes = lines.iter().map(|line| {
-            div()
+        let path = detail.files[page.file].0.clone();
+        let changes = lines.iter().enumerate().map(|(index, line)| {
+            let row = div()
+                .id(("gitlab-line", index))
+                .debug_selector(move || format!("gitlab-line-{index}"))
                 .flex_none()
                 .whitespace_nowrap()
                 .text_color(colour(line.kind, cx))
-                .child(shown(line))
+                .child(shown(line));
+            if detail.refs.is_none() || (line.old.is_none() && line.new.is_none()) {
+                return row;
+            }
+            let at = LineAt {
+                old_path: detail.renamed.get(&path).unwrap_or(&path).clone(),
+                path: path.clone(),
+                old: line.old,
+                new: line.new,
+            };
+            row.cursor_pointer()
+                .hover(|row| row.bg(cx.theme().muted))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.comment_on_gitlab(at.clone(), window, cx);
+                }))
         });
         let mono = self
             .font

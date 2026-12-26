@@ -3680,5 +3680,6 @@
   "Assignees added: {}": "追加する担当者: {}",
   "Assignees removed: {}": "外す担当者: {}",
   "Reviewers added: {}": "追加するレビュアー: {}",
-  "Reviewers removed: {}": "外すレビュアー: {}"
+  "Reviewers removed: {}": "外すレビュアー: {}",
+  "Squash and merge this merge request?": "このマージリクエストをスカッシュしてマージしますか？"
 }
