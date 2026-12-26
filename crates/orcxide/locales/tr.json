@@ -3946,5 +3946,16 @@
   "Minutes before": "Kaç dakika önce",
   "Calendar": "Takvim",
   "The title contains": "Başlık şunu içeriyor",
-  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Bu botun `orcxide bot google connect` ile oturum açtığı Google."
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Bu botun `orcxide bot google connect` ile oturum açtığı Google.",
+  "Tie": "Kravat",
+  "Detective": "Dedektif",
+  "Hard hat": "Baret",
+  "Reviewer": "İncelemeci",
+  "Night shift": "Gece vardiyası",
+  "Artist": "Sanatçı",
+  "Scientist": "Bilim insanı",
+  "Party": "Parti",
+  "Security": "Güvenlik",
+  "No outfit": "Kıyafetsiz",
+  "Outfit": "Kıyafet"
 }

@@ -420,7 +420,7 @@ impl Workbench {
         let given = self
             .bots
             .shown()
-            .map(|store| store.set_mascot(folder, id, orcxide_core::MASCOT_SKY));
+            .map(|store| store.set_mascot(folder, id, orcxide_core::MASCOT_SKY, None));
         if let Some(Err(error)) = given {
             self.sidebar.report(said(&error));
         }

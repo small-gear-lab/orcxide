@@ -16,6 +16,8 @@ start, of plugin marketplaces, of voice dictation and of artifacts that Orca has
 544803b9c3fb, those of the texts of the settings of the appearance, of links and of chats that Orca has.
 The sounds in crates/orcxide/assets/sounds are those of Orca's resources/notification-sounds, at commit
 f1b33602821c: a sound file has no comment to say so.
+The art of the outfits of the mascots in crates/orcxide-core/assets/outfits (WebP and JSON) is that of Orca's
+src/shared/bot-mascots/outfits, at commit 544803b9c, for the same reason.
 
 Which characters the editor boxes as ambiguous, and the lists of them
 (crates/orcxide/src/workbench/file_view/ambiguous.rs and ambiguous/confusables.rs), are ported from monaco-editor 0.55.1

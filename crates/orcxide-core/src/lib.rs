@@ -179,7 +179,10 @@ pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, hist
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use lineage::{can_nest, descendants, resolved_parents};
-pub use mascots::{MASCOT_COLORS, MASCOT_SKY, mascot_of, mascot_svg, pickable_mascots};
+pub use mascots::{
+    MASCOT_COLORS, MASCOT_SKY, Worn, mascot_of, mascot_outfits, mascot_svg, outfitted_svg,
+    pickable_mascots,
+};
 pub use models::{
     Model, effort_arguments, effort_name, efforts, model_arguments, models, names_a_model,
     names_an_effort,

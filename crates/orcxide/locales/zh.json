@@ -3946,5 +3946,16 @@
   "Minutes before": "提前分钟数",
   "Calendar": "日历",
   "The title contains": "标题包含",
-  "The Google that this bot is signed in to with `orcxide bot google connect`.": "此机器人通过 `orcxide bot google connect` 登录的 Google。"
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "此机器人通过 `orcxide bot google connect` 登录的 Google。",
+  "Tie": "领带",
+  "Detective": "侦探",
+  "Hard hat": "安全帽",
+  "Reviewer": "审查员",
+  "Night shift": "夜班",
+  "Artist": "艺术家",
+  "Scientist": "科学家",
+  "Party": "派对",
+  "Security": "安全",
+  "No outfit": "无装扮",
+  "Outfit": "装扮"
 }

@@ -3946,5 +3946,16 @@
   "Minutes before": "Minutos antes",
   "Calendar": "Agenda",
   "The title contains": "O título contém",
-  "The Google that this bot is signed in to with `orcxide bot google connect`.": "O Google em que este bot entrou com `orcxide bot google connect`."
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "O Google em que este bot entrou com `orcxide bot google connect`.",
+  "Tie": "Gravata",
+  "Detective": "Detetive",
+  "Hard hat": "Capacete",
+  "Reviewer": "Revisor",
+  "Night shift": "Turno da noite",
+  "Artist": "Artista",
+  "Scientist": "Cientista",
+  "Party": "Festa",
+  "Security": "Segurança",
+  "No outfit": "Sem roupa",
+  "Outfit": "Roupa"
 }

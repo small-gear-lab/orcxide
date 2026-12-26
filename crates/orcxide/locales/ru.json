@@ -3946,5 +3946,16 @@
   "Minutes before": "За сколько минут",
   "Calendar": "Календарь",
   "The title contains": "Название содержит",
-  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Google, в который этот бот вошёл командой `orcxide bot google connect`."
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Google, в который этот бот вошёл командой `orcxide bot google connect`.",
+  "Tie": "Галстук",
+  "Detective": "Детектив",
+  "Hard hat": "Каска",
+  "Reviewer": "Рецензент",
+  "Night shift": "Ночная смена",
+  "Artist": "Художник",
+  "Scientist": "Учёный",
+  "Party": "Праздник",
+  "Security": "Безопасность",
+  "No outfit": "Без наряда",
+  "Outfit": "Наряд"
 }

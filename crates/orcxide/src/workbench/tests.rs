@@ -5612,13 +5612,20 @@ fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agree
     };
     let mascot = |cx: &VisualTestContext| {
         let picture = picture(cx)?;
-        let (id, color) = orcxide_core::mascot_of(&picture)?;
-        Some(format!("{id} {color}"))
+        let worn = orcxide_core::mascot_of(&picture)?;
+        let outfit = worn.outfit.map_or_default(|outfit| format!(" {outfit}"));
+        Some(format!("{} {}{outfit}", worn.id, worn.color))
     };
     press("mascot-B1", cx);
     assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4"));
     press("mascot-color-1", cx);
     assert_eq!(mascot(cx).as_deref(), Some("B1 #ffffff"));
+    // What it wears stays with another color, and comes off again.
+    press("mascot-outfit-tie", cx);
+    press("mascot-color-0", cx);
+    assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4 tie"));
+    press("mascot-outfit-none", cx);
+    assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4"));
 
     // What the clipboard holds is taken over a mascot without a question.
     let bytes = b"\x89PNG\r\n\x1a\n".to_vec();

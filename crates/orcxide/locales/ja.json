@@ -3945,5 +3945,16 @@
   "Minutes before": "何分前",
   "Calendar": "カレンダー",
   "The title contains": "タイトルに含まれる文字",
-  "The Google that this bot is signed in to with `orcxide bot google connect`.": "このボットが `orcxide bot google connect` でサインインした Google です。"
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "このボットが `orcxide bot google connect` でサインインした Google です。",
+  "Tie": "ネクタイ",
+  "Detective": "探偵",
+  "Hard hat": "ヘルメット",
+  "Reviewer": "レビュアー",
+  "Night shift": "夜勤",
+  "Artist": "アーティスト",
+  "Scientist": "科学者",
+  "Party": "パーティー",
+  "Security": "セキュリティ",
+  "No outfit": "衣装なし",
+  "Outfit": "衣装"
 }

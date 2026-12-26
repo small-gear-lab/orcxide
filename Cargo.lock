@@ -5424,6 +5424,7 @@ dependencies = [
 name = "orcxide-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "chardetng",
  "encoding_rs",
  "fancy-regex 0.16.2",

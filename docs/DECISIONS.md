@@ -3468,8 +3468,11 @@ written into the home of the bot as an SVG with its color filled in, as Orca fil
 file name says which mascot and color it is; so everything that shows a bot's picture shows it, and no field of
 `bot.json` is added. "Paste picture" takes a PNG or JPEG from the clipboard. Replacing a picture that was brought asks,
 as its copy is deleted; replacing a mascot does not. Bots made by the command line keep the badge of their name.
-Missing: outfits, generated pictures, any color of one's own, the crop of a brought picture to a square file, and the
-icons of folders.
+A mascot can wear one of Orca's nine outfits, which its file name says too. The art is Orca's large sheets; the picture
+holds its outfit's whole sheet and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is
+up to about 400 KB). The face an outfit redraws (eyes looking down) is drawn as Orca draws it.
+Missing: generated pictures, any color of one's own, the crop of a brought picture to a square file, and the icons of
+folders.
 
 ## `automations`, as Orca names it (#658)
 

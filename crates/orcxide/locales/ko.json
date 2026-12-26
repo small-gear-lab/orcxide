@@ -3946,5 +3946,16 @@
   "Minutes before": "몇 분 전",
   "Calendar": "캘린더",
   "The title contains": "제목에 포함",
-  "The Google that this bot is signed in to with `orcxide bot google connect`.": "이 봇이 `orcxide bot google connect`로 로그인한 Google입니다."
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "이 봇이 `orcxide bot google connect`로 로그인한 Google입니다.",
+  "Tie": "넥타이",
+  "Detective": "탐정",
+  "Hard hat": "안전모",
+  "Reviewer": "리뷰어",
+  "Night shift": "야간 근무",
+  "Artist": "예술가",
+  "Scientist": "과학자",
+  "Party": "파티",
+  "Security": "보안",
+  "No outfit": "의상 없음",
+  "Outfit": "의상"
 }

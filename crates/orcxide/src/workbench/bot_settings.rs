@@ -21,7 +21,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions, STALE_CHOICES, models,
+    Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions, STALE_CHOICES, Worn,
+    mascot_outfits, models,
 };
 
 use super::Workbench;
@@ -641,12 +642,13 @@ impl Workbench {
         let shown = bot.picture.as_deref().and_then(orcxide_core::mascot_of);
         let color = shown
             .as_ref()
-            .map_or(MASCOT_SKY, |(_, color)| color.as_str())
+            .map_or(MASCOT_SKY, |shown| shown.color.as_str())
             .to_owned();
+        let outfit = shown.as_ref().and_then(|shown| shown.outfit);
         let border = cx.theme().primary;
         let tiles = orcxide_core::pickable_mascots().map(|id| {
-            let chosen = shown.as_ref().is_some_and(|(shown, _)| *shown == id);
-            let svg = orcxide_core::mascot_svg(id, &color).unwrap_or_default();
+            let chosen = shown.as_ref().is_some_and(|shown| shown.id == id);
+            let svg = orcxide_core::outfitted_svg(id, &color, outfit).unwrap_or_default();
             let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
             let color = color.clone();
             div()
@@ -661,11 +663,11 @@ impl Workbench {
                 .cursor_pointer()
                 .child(img(image).size_full())
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pick_mascot(id, &color, window, cx);
+                    this.pick_mascot(id, &color, outfit, window, cx);
                 }))
         });
-        let swatches = shown.as_ref().map(|(id, color)| {
-            let id = *id;
+        let swatches = shown.as_ref().map(|shown| {
+            let (id, color) = (shown.id, shown.color.as_str());
             let swatches = MASCOT_COLORS
                 .into_iter()
                 .enumerate()
@@ -683,7 +685,7 @@ impl Workbench {
                         .cursor_pointer()
                         .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.pick_mascot(id, hex, window, cx);
+                            this.pick_mascot(id, hex, outfit, window, cx);
                         }))
                 });
             div().flex().flex_wrap().gap_1().children(swatches)
@@ -694,6 +696,41 @@ impl Workbench {
             .gap_2()
             .child(div().flex().flex_wrap().gap_1().children(tiles))
             .children(swatches)
+            .children(shown.as_ref().map(|shown| Self::outfit_picker(shown, cx)))
+    }
+
+    /// What the mascot wears: nothing, then each outfit, shown on the mascot itself.
+    fn outfit_picker(shown: &Worn, cx: &Context<Self>) -> Div {
+        let border = cx.theme().primary;
+        let (id, chosen) = (shown.id, shown.outfit);
+        let outfits = std::iter::once(None).chain(mascot_outfits().map(Some));
+        let tiles = outfits.enumerate().map(|(at, outfit)| {
+            let (outfit, name) = outfit.map_or((None, "No outfit"), |(id, name)| (Some(id), name));
+            let color = shown.color.clone();
+            let svg = orcxide_core::outfitted_svg(id, &color, outfit).unwrap_or_default();
+            let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
+            div()
+                .id(("mascot-outfit", at))
+                .debug_selector(move || format!("mascot-outfit-{}", outfit.unwrap_or("none")))
+                .size_10()
+                .rounded_md()
+                .overflow_hidden()
+                .border_2()
+                .border_color(transparent_black())
+                .when(chosen == outfit, |tile| tile.border_color(border))
+                .cursor_pointer()
+                .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
+                .child(img(image).size_full())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.pick_mascot(id, &color, outfit, window, cx);
+                }))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().text_xs().child(tr("Outfit")))
+            .child(div().flex().flex_wrap().gap_1().children(tiles))
     }
 
     pub(super) fn toggle_mascots(&mut self, cx: &mut Context<Self>) {
@@ -708,12 +745,13 @@ impl Workbench {
         &mut self,
         id: &'static str,
         color: &str,
+        outfit: Option<&'static str>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let color = color.to_owned();
         self.replace_picture(
-            move |store, folder| store.set_mascot(folder, id, &color),
+            move |store, folder| store.set_mascot(folder, id, &color, outfit),
             window,
             cx,
         );

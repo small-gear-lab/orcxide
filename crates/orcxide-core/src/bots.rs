@@ -947,13 +947,21 @@ impl Bots {
     /// # Errors
     ///
     /// When there is no such mascot or color, or it cannot be written.
-    pub fn set_mascot(&self, folder: &str, id: &str, color: &str) -> Result<Bot, BotError> {
-        let svg = crate::mascot_svg(id, color).ok_or(BotError::PictureUnreadable)?;
+    pub fn set_mascot(
+        &self,
+        folder: &str,
+        id: &str,
+        color: &str,
+        outfit: Option<&str>,
+    ) -> Result<Bot, BotError> {
+        let svg = crate::outfitted_svg(id, color, outfit).ok_or(BotError::PictureUnreadable)?;
         let color = color.trim_start_matches('#');
+        let worn = crate::mascot_outfits().find(|(known, _)| Some(*known) == outfit);
+        let worn = worn.map_or_else(String::new, |(outfit, _)| format!("-{outfit}"));
         let made = nanoseconds().unwrap_or_default();
         self.write_picture(
             folder,
-            format!("mascot-{id}-{color}-{made}.svg"),
+            format!("mascot-{id}-{color}{worn}-{made}.svg"),
             svg.as_bytes(),
         )
     }
