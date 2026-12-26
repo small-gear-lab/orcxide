@@ -171,7 +171,7 @@ fn command(words: &[String]) -> ExitCode {
         .map_err(|error| error.to_string())
         .and_then(|here| cli::run(words, &here, &mut out));
     match done {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => ExitCode::from(cli::exit_code()),
         Err(error) => {
             // A command that told its failure as JSON has nothing left to say.
             if !error.is_empty() {

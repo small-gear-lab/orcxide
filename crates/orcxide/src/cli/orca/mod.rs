@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use orcxide_core::SecretTools;
 use serde_json::{Value, json};
@@ -70,6 +71,7 @@ pub const SPEC: Spec = Spec {
 const GROUPS: &[&[Spec]] = &[
     browser::SPECS,
     crate::cli::agent::SPECS,
+    crate::cli::agent::conversations::SPECS,
     crate::cli::artifacts::SPECS,
     crate::cli::automation::orca::SPECS,
     crate::cli::bot::orca::SPECS,
@@ -130,6 +132,17 @@ impl Call<'_> {
             ))),
         }
     }
+}
+
+/// The code that a command which did what it was asked ends with, when it is not 0.
+static EXIT: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_exit_code(code: u8) {
+    EXIT.store(code, Ordering::Relaxed);
+}
+
+pub fn exit_code() -> u8 {
+    EXIT.load(Ordering::Relaxed)
 }
 
 /// What a command answers: the result that `--json` gives, and the text for a person.
@@ -372,9 +385,15 @@ fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Fai
 /// Whether the words are in a form that orcxide had before it had Orca's: words where Orca wants flags.
 fn former(spec: &Spec, rest: &[&str]) -> bool {
     let (flags, positionals) = parse(spec, rest);
+    // `agent send|read|wait ID` of before take the number of a terminal, which no session or request ID is.
+    let numbered = ["agent send", "agent read", "agent wait"].contains(&spec.path)
+        && positionals
+            .first()
+            .is_some_and(|first| terminal::number(first).is_some());
     !flags.contains_key("help")
-        && ((positionals.len() > spec.positional.len()
-            && !spec.positional.iter().any(|name| name.ends_with("...")))
+        && (numbered
+            || (positionals.len() > spec.positional.len()
+                && !spec.positional.iter().any(|name| name.ends_with("...")))
             || rest.contains(&"--")
             || (spec.path == "terminal create" && flags.contains_key("cwd"))
             || (spec.path == "worktree set" && !flags.contains_key("worktree")))
@@ -519,7 +538,7 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
 /// The flags of `agent launch` and `artifacts`.
 fn misc_flag_help(flag: &str) -> Option<&'static str> {
     Some(match flag {
-        "agent" => "--agent <id>           Agent to start, as `orcxide agent list` shows it",
+        "agent" => "--agent <id>           Agent to start, as `orcxide agent installed` shows it",
         "prompt" => "--prompt <text>        What the agent is to do",
         "model" => "--model <id>           Model of claude or codex",
         "effort" => "--effort <level>       Reasoning effort; needs --model",

@@ -25,6 +25,7 @@ mod terminal;
 mod tracker;
 
 pub use automation::schedule;
+pub use orca::exit_code;
 #[cfg(test)]
 pub use orchestration::Asked;
 pub use orchestration::{
@@ -134,11 +135,12 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
                                    share HTML or Markdown files by a link; `orcxide help artifacts`
   orcxide host name|list           this machine and the SSH hosts
   orcxide window list|focus        the window that is open
-  orcxide agent list                           the agents and commands that can be started
+  orcxide agent list|show|read|send|wait       the agents in terminals, by session ID, as Orca has them
+  orcxide agent installed                      the agents and commands that can be started
   orcxide agent start NAME [--cwd DIR] [-- ARGS...]
   orcxide agent ps                             the agents started from here
   orcxide agent wait ID [--timeout SECONDS]    until it is done, waits for you or failed
-  orcxide agent send|read ID ...               as `terminal send` and `terminal read`
+  orcxide agent send|read TERMINAL ...         as `terminal send` and `terminal read`
 
   orcxide claude-teams [claude args...]
                                    Claude Code with Agent Teams in this terminal; teammates become panes beside it

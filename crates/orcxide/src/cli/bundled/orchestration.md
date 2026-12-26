@@ -38,7 +38,7 @@ shell.
 "$ORCXIDE_CLI" orchestration worker-start --spec "<task>" --worktree current --agent <agent>
 ```
 
-`<agent>` is `claude` or `codex`, or another of `"$ORCXIDE_CLI" agent list`: the one the user named, else the agent you
+`<agent>` is `claude` or `codex`, or another of `"$ORCXIDE_CLI" agent installed`: the one the user named, else the agent you
 are running as.
 
 - Start independent workers at the same time, up to about 4 at once, and start the rest as those return. Then **end

@@ -175,6 +175,7 @@ impl State {
                         title: entry.title.clone(),
                         process: entry.session.process(),
                         shown: Some(locked(&entry.log).watched()),
+                        status: entry.reports_in.clone(),
                     })
                     .collect();
                 answer(outbox, &ServerMessage::Sessions { request, sessions });

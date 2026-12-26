@@ -710,6 +710,7 @@ mod tests {
             title: None,
             process: None,
             shown,
+            status: None,
         };
         let all = vec![
             session(1, Some(false)),

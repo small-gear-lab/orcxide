@@ -193,7 +193,7 @@ pub enum ResultsTo {
 pub struct Automation {
     pub name: String,
     pub schedule: String,
-    /// The key of the agent, as `orcxide agent list` shows it.
+    /// The key of the agent, as `orcxide agent installed` shows it.
     pub agent: String,
     pub directory: PathBuf,
     pub prompt: String,

@@ -1,5 +1,7 @@
 //! `orcxide agent ...`: start agents in terminals of the daemon, and follow them.
 
+pub mod conversations;
+
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::DirBuilderExt as _;
@@ -102,24 +104,6 @@ pub fn run(
 ) -> Result<(), String> {
     let list: Vec<&str> = words.iter().map(String::as_str).collect();
     match list[..] {
-        ["list"] => {
-            let names: Vec<(&str, &str)> = context
-                .launches
-                .iter()
-                .map(|l| (l.key.as_deref().unwrap_or(&l.name), l.name.as_str()))
-                .collect();
-            if as_json {
-                let list: Vec<_> = names
-                    .iter()
-                    .map(|(key, name)| json!({"key": key, "name": name}))
-                    .collect();
-                return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
-            }
-            names
-                .iter()
-                .try_for_each(|(key, name)| writeln!(out, "{key}\t{name}"))
-                .map_err(|error| error.to_string())
-        }
         ["start", ref options @ ..] => start_in(context, here, options, |_| Ok(()), out),
         ["ps"] => ps(context, as_json, out),
         ["wait", id, ref options @ ..] => wait(context, id, options, out),
@@ -199,7 +183,7 @@ pub(super) fn start_in(
         .iter()
         .find(|l| l.key.as_deref() == Some(name) || l.name == name)
         .cloned()
-        .ok_or_else(|| format!("{name:?} is not installed: see `orcxide agent list`"))?;
+        .ok_or_else(|| format!("{name:?} is not installed: see `orcxide agent installed`"))?;
     // A conversation that goes on stays with the sign-in it was had with.
     if !added.iter().any(|a| ["--resume", "resume"].contains(a)) {
         select_account(&mut launch, &context.agents);
@@ -439,7 +423,8 @@ mod tests {
             run(&context, Path::new("/"), &words, false, &mut out)
                 .map(|()| String::from_utf8(out).expect("text"))
         };
-        assert_eq!(ask(&["list"]).expect("list"), "echoer\techoer\n");
+        let installed = conversations::installed_of(&context.launches, "echoer");
+        assert_eq!(installed.text, format!("{:<20} echoer (default)", "echoer"));
         assert!(ask(&["start", "nobody"]).is_err());
         let id = ask(&["start", "echoer", "--", "this"]).expect("start");
         let id = id.trim();

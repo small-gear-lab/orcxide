@@ -3372,3 +3372,19 @@ Not taken, as orcxide has nothing behind them: `--repo`, `--project`, `--host`, 
 `--workspace-mode` and `--source-context` (no new worktree for each run), `--timezone`, `--precheck-timeout` (60
 seconds), `--extra-agent-args`, `--agent`/`--model`/`--effort` of a bot's automation, `--item`, `--runs-in chat:<id>` and
 the other places of `--results-to`.
+
+## Agents by the ID of their conversation (#658)
+
+`orcxide agent list|show|read|send|wait|installed` are Orca's. The ID is `orcxide_session_id:` and the id the agent
+reported to its hook, so it is the one the agent resumes by. `agent list`, which used to print what can be started, is
+now `agent installed`. `agent send|read|wait` with the number of a terminal work as before.
+
+orcxide's chats are views of terminal agents, so unlike Orca, which refuses terminal agents, `send` types the message
+into the terminal. It refuses an agent that waits for a person, where the text would answer the question, and one that
+has ended, where it would go to the shell. The daemon now says which file each terminal reports in; with a daemon from
+before this, the list is empty until it is restarted.
+
+`wait` takes the request to be done when the agent's transcript holds the message once more than before and its turn
+is over. Without a transcript it can only tell for an agent that was not busy. The receipts, with the text sent, are
+kept in the runtime directory, which only the user reads. Not taken: `--now`, a turn shared with another message and
+`--environment`.

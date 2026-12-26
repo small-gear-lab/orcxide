@@ -40,6 +40,9 @@ pub struct SessionInfo {
     /// Whether a window or a command receives its output; unknown to a daemon from before this.
     #[serde(default)]
     pub shown: Option<bool>,
+    /// The file in which what runs in it reports, when it was started with one.
+    #[serde(default)]
+    pub status: Option<std::path::PathBuf>,
 }
 
 /// A conversation of an agent that was running in a terminal.
