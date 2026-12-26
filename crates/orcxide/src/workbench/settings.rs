@@ -1,5 +1,8 @@
 //! The settings that can be changed in the window, found by typing.
 
+mod agents;
+#[cfg(test)]
+pub(super) use agents::Field as AgentField;
 mod shortcuts;
 
 use super::keybound::SearchSettings;
@@ -93,6 +96,8 @@ pub(super) enum Section {
     Appearance,
     Editor,
     Terminal,
+    /// The agents: which there are, and how each is started.
+    Agents,
     /// The chat view of agents.
     Chat,
     SourceControl,
@@ -119,11 +124,12 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 23] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
         Self::Terminal,
+        Self::Agents,
         Self::Chat,
         Self::SourceControl,
         Self::Notifications,
@@ -150,6 +156,7 @@ impl Section {
             Self::Appearance => "Appearance",
             Self::Editor => "Editor",
             Self::Terminal => "Terminal",
+            Self::Agents => "Agents",
             Self::Chat => "Chat",
             Self::SourceControl => "Source Control",
             Self::Notifications => "Notifications",
@@ -192,6 +199,7 @@ impl Section {
             Self::Appearance => IconName::Palette,
             Self::Editor => IconName::File,
             Self::Terminal => IconName::SquareTerminal,
+            Self::Agents => IconName::Bot,
             Self::Chat => IconName::MessageSquare,
             Self::SourceControl => IconName::GitBranch,
             Self::Notifications => IconName::Bell,
@@ -335,7 +343,7 @@ const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "agents.default",
-        section: Section::General,
+        section: Section::Agents,
         title: "Default agent",
         said: "The agent of a new workspace.",
         control: Control::Agent,
@@ -494,7 +502,7 @@ const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "agents.default_surface",
-        section: Section::General,
+        section: Section::Agents,
         title: "Open new agents in",
         said: "Agents without a chat view open in a terminal",
         control: Control::Named(
@@ -521,14 +529,14 @@ const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "agents.status_hooks",
-        section: Section::General,
+        section: Section::Agents,
         title: "Agent status hooks",
         said: "Let agents say what they do, through hooks in their own settings",
         control: Control::Switch(|c| c.agents.status_hooks),
     },
     Setting {
         key: "agents.trust_folders",
-        section: Section::General,
+        section: Section::Agents,
         title: "Automatically trust folders for agents",
         said: "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.",
         control: Control::Switch(|c| c.agents.trust_folders),
@@ -1674,6 +1682,7 @@ pub(super) struct Settings {
     custom_rows: bool,
     said: Option<SharedString>,
     pub(super) section: Section,
+    agents: agents::Page,
     shortcuts: shortcuts::Editing,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
@@ -1830,7 +1839,9 @@ impl Workbench {
         self.settings.custom_app = None;
         self.settings.colors = colors::Colors::opened(crate::terminal_view::scheme(cx));
         self.settings.shortcuts.stop();
+        self.settings.agents.close();
         if self.overlay == Some(Overlay::Settings) {
+            self.detect_for_page();
             if self.settings.section == Section::McpServers {
                 self.read_mcp();
             }
@@ -2098,7 +2109,11 @@ impl Workbench {
         self.set_usage(config.usage);
         self.set_usage_history(config.usage_history);
         self.set_updates(config.updates, cx);
+        let disabled = self.agents.disabled != config.agents.disabled;
         self.agents.follow(&config.agents);
+        if disabled {
+            self.install_hooks();
+        }
         self.set_voice(config.voice.clone());
         self.follow_cleanup(config.cleanup.clone());
         self.set_artifact_service(config.artifacts.url.clone());
@@ -2376,6 +2391,7 @@ impl Workbench {
                 .into_iter()
                 .chain([self.update_row(cx).into_any_element()])
                 .collect(),
+            Section::Agents => self.agent_catalog(cx),
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),
             Section::Cleanup => self.cleanup_activity(cx),

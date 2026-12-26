@@ -1,5 +1,6 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
+mod agent_settings;
 mod code;
 mod command_line;
 mod dashboard;

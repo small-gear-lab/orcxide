@@ -132,7 +132,7 @@ impl Workbench {
                     )),
             )
             .child(div().text_xs().text_color(muted).child(tr(
-                "Not a permanent choice. Switch any time in Settings → General.",
+                "Not a permanent choice. Switch any time in Settings → Agents.",
             )))
             // Nothing else works without it, so it is said at once.
             .children(find_command("git", &search).is_none().then(|| {
