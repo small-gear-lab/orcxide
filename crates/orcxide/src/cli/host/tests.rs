@@ -1,7 +1,5 @@
 //! All in temporary directories.
 
-use std::os::unix::fs::PermissionsExt as _;
-
 use super::*;
 use crate::cli::orca::test_call;
 use crate::requests::Asked;
@@ -66,14 +64,17 @@ fn the_hooks_are_switched_in_a_home_of_their_own_and_off_only_with_force() {
 fn open_starts_a_window_only_when_none_listens() {
     let root = directory("open");
     let socket = root.join("window.sock");
-    let program = root.join("window");
-    fs::write(&program, "#!/bin/sh\nexit 3\n").expect("write");
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).expect("mode");
+    // A program of the system that ends at once. One written here could still be open for
+    // writing in a child that another test thread has just forked, and then it cannot be run
+    // ("Text file busy").
+    let ends = Path::new("/bin/false");
     let limit = Duration::from_secs(10);
-    let ended = open_with(&socket, &program, limit).err().expect("ended");
+    let ended = open_with(&socket, ends, limit).err().expect("ended");
     assert!(ended.message.contains("orcxide ended"), "{}", ended.message);
     let _listener = requests::listen(&socket).expect("listen");
-    let open = open_with(&socket, &program, limit).expect("open");
+    // A window listens, so nothing is started: a missing program would fail.
+    let missing = root.join("missing");
+    let open = open_with(&socket, &missing, limit).expect("open");
     assert_eq!(open.text, "orcxide is already open.");
     assert_eq!(
         readiness(true, false).text,
