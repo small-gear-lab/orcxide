@@ -2157,6 +2157,8 @@ command.
 - A zoomed page is given that much less room and draws each of its pixels that much larger, through the same override
   that gives it the size of the view. The steps are Chrome's, as in Orca, and the zoom is kept for each scheme and host
   in `orcxide-zoom.json` of the profile. Orca's default zoom in its settings is not there.
+- The menu is in Orca's order. "Open in default browser" takes web pages only, as in Orca: a page of a file stays in
+  the browser of orcxide.
 - The keys are those of the context `Browser` in the shortcuts, so that they can be changed and do not meet those of
   the terminal. The menu of the toolbar (`…`) holds what Orca's browser menu holds of what there is.
 

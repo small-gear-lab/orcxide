@@ -3971,5 +3971,8 @@
   "Describe a look…": "Descreva um visual…",
   "Use this picture": "Usar esta imagem",
   "Throw away the generated picture?": "Descartar a imagem gerada?",
-  "The picture that was made is lost.": "A imagem criada é perdida."
+  "The picture that was made is lost.": "A imagem criada é perdida.",
+  "Hard Reload": "Recarregamento Forçado",
+  "Open in default browser": "Abrir no navegador padrão",
+  "Browser Settings…": "Configurações do Navegador…"
 }

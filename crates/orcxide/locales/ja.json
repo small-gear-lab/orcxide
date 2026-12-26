@@ -3970,5 +3970,8 @@
   "Describe a look…": "見た目を説明…",
   "Use this picture": "この画像を使う",
   "Throw away the generated picture?": "生成した画像を破棄しますか？",
-  "The picture that was made is lost.": "作った画像は失われます。"
+  "The picture that was made is lost.": "作った画像は失われます。",
+  "Hard Reload": "ハードリロード",
+  "Open in default browser": "デフォルトのブラウザで開く",
+  "Browser Settings…": "ブラウザ設定…"
 }
