@@ -3869,5 +3869,12 @@
   "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "在此电脑上同步 Claude Code 颜色，包括 orcxide 外部。关闭后恢复之前的主题。在 Claude Code 中选择主题会停止同步。",
   "Hide work": "隐藏过程",
   "Nothing of this turn can be read.": "无法读取本轮内容。",
-  "Show work": "查看过程"
+  "Show work": "查看过程",
+  "Everywhere": "全部",
+  "No items from this group yet": "本群组还没有事项",
+  "No items from {}": "{} 没有事项",
+  "Nothing from {} needs you": "{} 没有需要你处理的事项",
+  "Nothing needs you in {}": "{} 中没有需要你处理的事项",
+  "Show everywhere": "显示全部",
+  "This group": "本群组"
 }

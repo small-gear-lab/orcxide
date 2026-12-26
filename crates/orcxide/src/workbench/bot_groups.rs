@@ -57,6 +57,9 @@ pub(super) struct Room {
     answered: Vec<(PathBuf, String)>,
     /// The turn whose work is shown, under the message or the member it is of.
     work: Option<Work>,
+    /// The panel of the items, when it is open, and what it lists.
+    items: bool,
+    pub(super) listed: super::bot_group_items::Listed,
 }
 
 /// What a member did in a turn, as its conversation has it.
@@ -168,7 +171,7 @@ impl Workbench {
         self.bots.groups.iter().find(|group| group.id == id)
     }
 
-    fn bot_in(&self, folder: &str) -> Option<&Bot> {
+    pub(super) fn bot_in(&self, folder: &str) -> Option<&Bot> {
         self.bots.list.iter().find(|bot| bot.folder == folder)
     }
 
@@ -371,6 +374,8 @@ impl Workbench {
                 attached: Vec::new(),
                 answered: Vec::new(),
                 work: None,
+                items: false,
+                listed: super::bot_group_items::Listed::default(),
             };
         }
         self.overlay = Some(Overlay::Group);
@@ -1299,6 +1304,18 @@ impl Workbench {
                     )),
             )
             .child(
+                Button::new("group-items-button")
+                    .debug_selector(|| "group-items-button".to_owned())
+                    .label(tr("Items"))
+                    .ghost()
+                    .xsmall()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.bots.room.items = !this.bots.room.items;
+                        this.read_items();
+                        cx.notify();
+                    })),
+            )
+            .child(
                 Button::new("group-members-button")
                     .debug_selector(|| "group-members-button".to_owned())
                     .label(tr("Manage members"))
@@ -1366,9 +1383,23 @@ impl Workbench {
             .text_color(cx.theme().foreground)
             .text_sm()
             .child(header)
-            .child(strip)
-            .child(messages)
-            .child(self.group_composer(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(strip)
+                            .child(messages)
+                            .child(self.group_composer(cx)),
+                    )
+                    .children(self.bots.room.items.then(|| self.group_items(group, cx))),
+            )
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
                 this.attach_to_group(dropped.paths(), cx);

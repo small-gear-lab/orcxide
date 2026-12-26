@@ -3869,5 +3869,12 @@
   "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Sincronize as cores do Claude Code neste computador, inclusive fora do orcxide. Desative para restaurar o tema anterior. Escolher um tema no Claude Code interrompe a sincronização.",
   "Hide work": "Ocultar o trabalho",
   "Nothing of this turn can be read.": "Nada deste turno pode ser lido.",
-  "Show work": "Ver o trabalho"
+  "Show work": "Ver o trabalho",
+  "Everywhere": "Em todo lugar",
+  "No items from this group yet": "Ainda não há itens deste grupo",
+  "No items from {}": "Nenhum item de {}",
+  "Nothing from {} needs you": "Nada de {} precisa de você",
+  "Nothing needs you in {}": "Nada precisa de você em {}",
+  "Show everywhere": "Mostrar em todo lugar",
+  "This group": "Este grupo"
 }

@@ -168,6 +168,9 @@ pub struct Group {
     pub paused: bool,
     #[serde(default)]
     pub threads: Vec<Thread>,
+    /// The chats that members were on before, so that what they wrote stays of the group.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    former: Vec<PathBuf>,
     #[serde(default)]
     last_thread: u64,
 }
@@ -182,6 +185,15 @@ impl Group {
     #[must_use]
     pub fn member(&self, bot: &str) -> Option<&Member> {
         self.members.iter().find(|m| m.bot == bot)
+    }
+
+    /// Whether a chat is or was one of this group, in any of its rooms.
+    #[must_use]
+    pub fn has_chat(&self, chat: &std::path::Path) -> bool {
+        let is = |m: &Member| m.chat.as_deref() == Some(chat);
+        self.rooms()
+            .any(|room| self.members_in(room).iter().any(is))
+            || self.former.iter().any(|former| former == chat)
     }
 
     #[must_use]
@@ -830,9 +842,11 @@ impl Groups {
         chat: Option<PathBuf>,
     ) -> Result<(), String> {
         self.one(id, |group| {
-            if let Some(member) = group.talk(thread)?.member_mut(bot) {
-                member.chat = chat;
-            }
+            let mut talk = group.talk(thread)?;
+            let old = talk
+                .member_mut(bot)
+                .and_then(|member| std::mem::replace(&mut member.chat, chat));
+            group.former.extend(old);
             Ok(())
         })
     }
@@ -1097,6 +1111,21 @@ mod tests {
         groups
             .reply(id, None, &sage, "now", &bots, 4)
             .expect("taken");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_chat_that_was_replaced_stays_of_the_group() {
+        let (_, root, groups, _, id) = room("group-chats");
+        for chat in ["/one", "/two"] {
+            groups
+                .set_chat(id, None, "sage", Some(chat.into()))
+                .expect("kept");
+        }
+        let group = groups.list().expect("read").remove(0);
+        assert!(group.has_chat(std::path::Path::new("/one")));
+        assert!(group.has_chat(std::path::Path::new("/two")));
+        assert!(!group.has_chat(std::path::Path::new("/three")));
         let _ = std::fs::remove_dir_all(root);
     }
 }

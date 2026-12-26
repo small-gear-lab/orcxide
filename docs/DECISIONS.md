@@ -1389,8 +1389,11 @@ in the member's chat.
 turn, read from the conversation of its chat (the last 1000 messages of it). It is a plain list, not Orca's rows of
 tools, and a turn of an agent whose conversation cannot be read shows nothing.
 
+"Items" opens the open items of the members beside the room: those written in chats of this group, or everywhere,
+"Needs you only", and those of one member. A row leads to the item on its bot's page; Orca opens it inside the panel.
+
 Missing: peer mail
-between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
+between bots, bots of other computers, and popping a group out into a window.
 
 ## Bots: the tidy-up and the editor of the soul (#328)
 

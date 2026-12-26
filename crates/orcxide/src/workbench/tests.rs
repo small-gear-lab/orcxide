@@ -7959,6 +7959,41 @@ fn a_member_that_asks_is_answered_in_the_room_and_can_be_stopped(cx: &mut TestAp
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn the_items_of_the_members_are_listed_beside_the_room_and_lead_to_their_bot(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, root) = two_bots("bot-group-items", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let change = orcxide_core::ItemChange {
+        title: Some("Ship it".to_owned()),
+        ..orcxide_core::ItemChange::default()
+    };
+    let made = store.items().add("rex", change, None, 1);
+    assert_eq!(made, Ok(1));
+    cx.update(|_, cx| view.update(cx, |this, _| this.read_items()));
+    press("group-items-button", cx);
+    // It was not written in a chat of the group.
+    assert!(cx.debug_bounds("group-item-1").is_none());
+    press("items-offer", cx);
+    assert!(cx.debug_bounds("group-item-1").is_some());
+    press("items-of-0", cx);
+    assert!(cx.debug_bounds("group-item-1").is_none(), "of Scout only");
+    press("items-offer", cx);
+    press("items-everywhere", cx);
+    press("group-item-1", cx);
+    let open = cx.read_entity(&view, |this, _| {
+        this.bot_here().map(|bot| bot.folder.clone())
+    });
+    assert_eq!(open.as_deref(), Some("rex"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The soul of Scout, in its editor in the settings.
 fn in_the_soul_of_scout<'a>(
     name: &str,

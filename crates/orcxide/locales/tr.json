@@ -3869,5 +3869,12 @@
   "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Claude Code renklerini bu bilgisayarda, orcxide dışında da eşitleyin. Önceki temayı geri yüklemek için kapatın. Claude Code'da tema seçmek eşitlemeyi durdurur.",
   "Hide work": "Çalışmayı gizle",
   "Nothing of this turn can be read.": "Bu turdan hiçbir şey okunamıyor.",
-  "Show work": "Çalışmayı göster"
+  "Show work": "Çalışmayı göster",
+  "Everywhere": "Her yerde",
+  "No items from this group yet": "Bu gruptan henüz öğe yok",
+  "No items from {}": "{} botundan öğe yok",
+  "Nothing from {} needs you": "{} botundan sizi bekleyen bir şey yok",
+  "Nothing needs you in {}": "{} grubunda sizi bekleyen bir şey yok",
+  "Show everywhere": "Her yerdekileri göster",
+  "This group": "Bu grup"
 }
