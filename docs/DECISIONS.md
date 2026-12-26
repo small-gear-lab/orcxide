@@ -2257,7 +2257,10 @@ terminals.
   Ctrl+Alt+Shift+Up/Down (copy lines), Ctrl+Shift+K, Ctrl+Enter, Ctrl+Shift+Enter and Ctrl+Shift+\\.
 - In the text of a file they come before the keys of the window: Ctrl+Shift+L does not open Skills there, and
   Ctrl+Shift+Enter does not zoom the pane.
-- Not built: select line (Ctrl+L stays with the sidebar), undo of the cursor (Ctrl+U), and joining lines.
+- In the text of a file Ctrl+L selects the line, as Monaco does; anywhere else it shows the right sidebar. Orca
+  takes the key for the sidebar before its editor sees it, so this is where orcxide differs.
+- Ctrl+U puts the cursors back where they were, up to 50 places, until the text changes. Ctrl+J joins lines: it is
+  Monaco's key on macOS, as Monaco has none on Linux.
 
 ## Claude Agent Teams (#548)
 

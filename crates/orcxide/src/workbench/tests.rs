@@ -9833,6 +9833,22 @@ fn the_editor_takes_the_keys_of_its_operations(cx: &mut TestAppContext) {
     press(cx, "ctrl-home ctrl-d ctrl-shift-l");
     cx.simulate_input("z");
     assert_eq!(text(cx), "z xs = y;\ng();\nf(y);\n");
+    // The line is selected, then the next one with it, and what is typed takes their place.
+    press(cx, "ctrl-home ctrl-l ctrl-l");
+    cx.simulate_input("w\n");
+    assert_eq!(text(cx), "w\nf(y);\n");
+    press(cx, "ctrl-home ctrl-j");
+    assert_eq!(text(cx), "w f(y);\n");
+    // The cursor goes back to where it was, until the text changes.
+    press(cx, "ctrl-home end");
+    let column = |cx: &VisualTestContext| {
+        cx.read_entity(&view, Workbench::cursor_in_file)
+            .map(|(_, _, column)| column)
+    };
+    assert_eq!(column(cx), Some(8));
+    press(cx, "ctrl-u");
+    assert_eq!(column(cx), Some(1));
+    assert_eq!(text(cx), "w f(y);\n");
     let _ = std::fs::remove_dir_all(&root);
 }
 

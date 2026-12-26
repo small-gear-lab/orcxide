@@ -126,6 +126,7 @@ pub(super) struct FileView {
     find: Option<find::Find>,
     /// The bar that asks for a line, while it is open.
     goto: Option<editing::Goto>,
+    cursors: editing::Cursors,
     /// The word that was selected to find more of it, which finds whole words only.
     word: Option<std::ops::Range<usize>>,
     blame: SharedString,
@@ -567,6 +568,10 @@ impl Workbench {
             }
             _ => None,
         };
+        let mut cursors = editing::Cursors::default();
+        if let Content::Text { editor, .. } = &content {
+            cursors.note(editor.read(cx));
+        }
         FileView {
             id: self.next_id(),
             workspace: self.workspace().path.clone(),
@@ -579,6 +584,7 @@ impl Workbench {
             zoom: viewer::Zoom::default(),
             find: None,
             goto: None,
+            cursors,
             word: None,
             blame: SharedString::default(),
             said: None,

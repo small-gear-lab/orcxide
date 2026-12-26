@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
-use gpui_kit::component::input::{EditorState, Input, InputEvent, InputState};
+use gpui_kit::component::input::{EditorState, Input, InputEvent, InputState, Rope};
 use gpui_kit::*;
 
 use super::super::Workbench;
@@ -30,14 +30,17 @@ mod keys {
             DeleteLines,
             InsertLineBelow,
             InsertLineAbove,
-            GoToBracket
+            GoToBracket,
+            SelectLine,
+            JoinLines,
+            UndoCursor
         ]
     );
 }
 use keys::{
     AddNextOccurrence, CopyLinesDown, CopyLinesUp, DeleteLines, GoToBracket, GoToLine,
-    InsertLineAbove, InsertLineBelow, MoveLinesDown, MoveLinesUp, SelectAllOccurrences,
-    ToggleBlockComment, ToggleLineComment,
+    InsertLineAbove, InsertLineBelow, JoinLines, MoveLinesDown, MoveLinesUp, SelectAllOccurrences,
+    SelectLine, ToggleBlockComment, ToggleLineComment, UndoCursor,
 };
 
 /// Where the text of a file is edited: the text field within the view of a file.
@@ -55,6 +58,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-alt-shift-up", CopyLinesUp, Some(EDITOR)),
         KeyBinding::new("ctrl-alt-shift-down", CopyLinesDown, Some(EDITOR)),
         KeyBinding::new("ctrl-shift-k", DeleteLines, Some(EDITOR)),
+        // Before the window's: there Ctrl+L shows the right sidebar.
+        KeyBinding::new("ctrl-l", SelectLine, Some(EDITOR)),
+        // Monaco has a key for this on macOS only.
+        KeyBinding::new("ctrl-j", JoinLines, Some(EDITOR)),
+        KeyBinding::new("ctrl-u", UndoCursor, Some(EDITOR)),
         KeyBinding::new("ctrl-enter", InsertLineBelow, Some(EDITOR)),
         KeyBinding::new("ctrl-shift-enter", InsertLineAbove, Some(EDITOR)),
         KeyBinding::new("ctrl-shift-\\", GoToBracket, Some(EDITOR)),
@@ -67,6 +75,41 @@ pub fn bind_keys(cx: &mut App) {
 pub(in crate::workbench) struct Goto {
     input: Entity<InputState>,
     _events: Subscription,
+}
+
+/// The most places of the cursor that are kept, as in Monaco.
+const CURSORS: usize = 50;
+
+/// Where the cursors of an editor have been since its text last changed.
+#[derive(Default)]
+pub(in crate::workbench) struct Cursors {
+    text: Rope,
+    now: Vec<Selection>,
+    before: Vec<Vec<Selection>>,
+}
+
+impl Cursors {
+    /// Take what the editor holds now.
+    pub(in crate::workbench) fn note(&mut self, editor: &EditorState) {
+        let selections = editor.selections();
+        if *editor.text() != self.text {
+            self.text = editor.text().clone();
+            self.before.clear();
+        } else if selections != self.now && !self.now.is_empty() {
+            if self.before.len() == CURSORS {
+                self.before.remove(0);
+            }
+            self.before.push(std::mem::take(&mut self.now));
+        }
+        self.now = selections;
+    }
+
+    /// Where the cursors were before.
+    fn back(&mut self) -> Option<Vec<Selection>> {
+        let selections = self.before.pop()?;
+        self.now.clone_from(&selections);
+        Some(selections)
+    }
 }
 
 /// What a new text changes of the old one: the range of the old, and what takes its place.
@@ -103,6 +146,28 @@ impl Workbench {
         match &file.content {
             Content::Text { editor, .. } => Some((file, editor.clone())),
             _ => None,
+        }
+    }
+
+    /// Remember where the cursors of the file that is shown are.
+    pub(in crate::workbench) fn note_cursors(&mut self, cx: &App) {
+        let Some((_, editor)) = self.editor_shown() else {
+            return;
+        };
+        if let Some(file) = self.file_mut() {
+            file.cursors.note(editor.read(cx));
+        }
+    }
+
+    /// Put the cursors back where they were before they last moved.
+    fn undo_cursor(&mut self, cx: &mut Context<Self>) {
+        self.note_cursors(cx);
+        let Some((_, editor)) = self.editor_shown() else {
+            return;
+        };
+        let back = self.file_mut().and_then(|file| file.cursors.back());
+        if let Some(back) = back {
+            editor.update(cx, |editor, cx| editor.set_selections(back, cx));
         }
     }
 
@@ -298,7 +363,14 @@ impl Workbench {
             .on_action(cx.listener(|this, _: &SelectAllOccurrences, _, cx| {
                 this.add_next_occurrence(true, cx);
             }))
-            .on_action(cx.listener(|this, _: &GoToBracket, _, cx| this.go_to_bracket(cx)));
+            .on_action(cx.listener(|this, _: &GoToBracket, _, cx| this.go_to_bracket(cx)))
+            .on_action(cx.listener(|this, _: &UndoCursor, _, cx| this.undo_cursor(cx)));
+        let view = lines!(view, SelectLine, |text, at, _| Some(
+            commands::select_lines(text, at)
+        ));
+        let view = lines!(view, JoinLines, |text, at, _| Some(commands::join_lines(
+            text, at
+        )));
         let view = lines!(view, ToggleLineComment, |text, at, language| {
             commands::comments(language).map(|with| commands::toggle_line_comment(text, at, with))
         });

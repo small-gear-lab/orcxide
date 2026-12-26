@@ -140,6 +140,7 @@ impl Workbench {
     /// Something of the editor of the file that is shown changed: its text, or where the cursor is.
     pub(super) fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.note_place(cx);
+        self.note_cursors(cx);
         self.follow_blame(cx);
         self.autosave_soon(window, cx);
     }
