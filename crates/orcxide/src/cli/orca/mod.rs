@@ -526,6 +526,202 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
 }
 
 /// The flags of the groups of commands that say some in their own words.
+/// The flags of the commands of one group, where the general words do not fit them: the group, the flag, the help.
+const GROUP_FLAGS: &[(&str, &str, &str)] = &[
+    (
+        "agent",
+        "agent",
+        "--agent <id>           Agent, as `orcxide agent installed` shows it",
+    ),
+    (
+        "automations",
+        "prompt",
+        "--prompt <text>        What a run tells the agent",
+    ),
+    (
+        "automations",
+        "provider",
+        "--provider <agent>     Agent that runs it",
+    ),
+    (
+        "automations",
+        "trigger",
+        "--trigger <preset|cron> hourly, daily, weekdays, weekly, a cron expression or an RRULE",
+    ),
+    (
+        "automations",
+        "schedule",
+        "--schedule <cron>      The same as --trigger",
+    ),
+    (
+        "automations",
+        "time",
+        "--time <HH:MM>         Time of a preset",
+    ),
+    (
+        "automations",
+        "day",
+        "--day <0-6>            Day of the week of weekly, 0 is Sunday",
+    ),
+    (
+        "automations",
+        "on",
+        "--on <event>           Run when this happens instead of at a time",
+    ),
+    (
+        "automations",
+        "once",
+        "--once <time>          Run one time, then no more",
+    ),
+    (
+        "automations",
+        "by",
+        "--by <time>            When a watched pull request is given up",
+    ),
+    (
+        "automations",
+        "bot",
+        "--bot <selector>       The bot it belongs to",
+    ),
+    (
+        "automations",
+        "runs-in",
+        "--runs-in <where>      Where a run happens",
+    ),
+    (
+        "automations",
+        "results-to",
+        "--results-to <where>   Where the result of a run goes",
+    ),
+    (
+        "automations",
+        "precheck",
+        "--precheck <command>   Run only when this command succeeds",
+    ),
+    (
+        "automations",
+        "workspace",
+        "--workspace <selector> Worktree that the runs use",
+    ),
+    (
+        "automations",
+        "enabled",
+        "--enabled              Schedule it",
+    ),
+    (
+        "automations",
+        "disabled",
+        "--disabled             Keep it without scheduling it",
+    ),
+    (
+        "automations",
+        "reuse-session",
+        "--reuse-session        Runs continue the same session",
+    ),
+    (
+        "automations",
+        "fresh-session",
+        "--fresh-session        Each run starts a new session",
+    ),
+    (
+        "automations",
+        "missed-run-grace-minutes",
+        "--missed-run-grace-minutes <n> How long a missed run is still made",
+    ),
+    (
+        "automations",
+        "pr",
+        "--pr <number|url>      Pull request to watch",
+    ),
+    (
+        "automations",
+        "source",
+        "--source <name>        Only the events of this source",
+    ),
+    (
+        "automations",
+        "run",
+        "--run <id>             Run, as `automations runs` shows it",
+    ),
+    (
+        "automations",
+        "cursor",
+        "--cursor <cursor>      The next page",
+    ),
+    (
+        "agent",
+        "retry-request",
+        "--retry-request <id>   Answer a send again without sending twice",
+    ),
+    (
+        "agent",
+        "request-id",
+        "--request-id <id>      The request, as `agent send` printed it",
+    ),
+    (
+        "file",
+        "line",
+        "--line <n>             Line to put the cursor on, from 1",
+    ),
+    (
+        "file",
+        "column",
+        "--column <n>           Column on that line, from 1",
+    ),
+    ("file", "focus", "--focus                Go to the tab"),
+    ("account", "agent", "--agent <agent>        claude or codex"),
+    (
+        "account",
+        "account",
+        "--account <name>       Account, as `account list` shows it",
+    ),
+    (
+        "skills",
+        "skill",
+        "--skill <name>         Skill of orcxide (repeatable)",
+    ),
+    (
+        "skills",
+        "agent",
+        "--agent <agent>        claude, codex or universal",
+    ),
+    (
+        "skills",
+        "local",
+        "--local                The skills of this project",
+    ),
+    (
+        "skills",
+        "dry-run",
+        "--dry-run              Print what would change and write nothing",
+    ),
+    (
+        "plugin",
+        "source",
+        "--source <source>      What to install or add; may stand without the flag",
+    ),
+    ("plugin", "catalog", "--catalog <name|url>   The catalog"),
+    (
+        "plugin",
+        "approve",
+        "--approve <fingerprint> Agree to what was asked",
+    ),
+    (
+        "plugin",
+        "plugin",
+        "--plugin <plugin-key>  Plugin; may stand without the flag",
+    ),
+    ("plugin", "path", "--path <dir>           Plugin folder"),
+];
+
+fn group_flag_help(command: &str, flag: &str) -> Option<&'static str> {
+    let group = command.split(' ').next()?;
+    let found = GROUP_FLAGS
+        .iter()
+        .find(|(of, name, _)| *of == group && *name == flag);
+    found.map(|(.., text)| *text)
+}
+
 fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
     if command.starts_with("artifacts") || command == "agent launch" {
         misc_flag_help(flag)
@@ -536,7 +732,7 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
     } else if command == "terminal split" && flag == "direction" {
         Some("--direction <horizontal|vertical> Stack the panes, or put them side by side")
     } else {
-        None
+        group_flag_help(command, flag)
     }
 }
 
@@ -700,6 +896,24 @@ mod tests {
         let mut out = Vec::new();
         let done = run(&words(list), Path::new("/"), &mut out);
         (done, String::from_utf8(out).expect("text"))
+    }
+
+    #[test]
+    fn the_help_says_what_the_flags_of_the_commands_are_for() {
+        let added = [
+            crate::cli::accounts::SPECS,
+            crate::cli::agent::conversations::SPECS,
+            crate::cli::automation::orca::SPECS,
+            crate::cli::files::SPECS,
+            crate::cli::plugin::SPECS,
+        ];
+        let bundled = specs().filter(|spec| spec.path == "skills update");
+        for spec in added.into_iter().flatten().chain(bundled) {
+            for flag in spec.flags.split(' ').filter(|flag| !flag.is_empty()) {
+                let said = flag_help(spec.path, flag);
+                assert!(!said.ends_with(&format!("({})", spec.path)), "{said}");
+            }
+        }
     }
 
     #[test]
