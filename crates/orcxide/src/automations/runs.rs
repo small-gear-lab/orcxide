@@ -57,6 +57,9 @@ pub struct Run {
     pub daemon: Option<String>,
     #[serde(default)]
     pub ended: Option<Ended>,
+    /// The address of the event that started it.
+    #[serde(default)]
+    pub event: Option<String>,
 }
 
 impl Run {
@@ -78,6 +81,7 @@ impl Run {
             cause: Some(cause),
             daemon: None,
             ended: None,
+            event: None,
         }
     }
 }

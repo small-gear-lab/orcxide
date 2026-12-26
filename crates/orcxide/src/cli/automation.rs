@@ -22,7 +22,7 @@ use crate::automations::{
     Automation, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunsIn, Schedule, Store,
     WAIT_MAX, passes,
 };
-use crate::github::{self, Gh, Trigger};
+use crate::github::{self, Gh, Trigger, trackers};
 use crate::launch::bots_of_user;
 use crate::webhook;
 
@@ -55,8 +55,8 @@ pub fn schedule() {
             collect(&store)?;
             run_due(&store)?;
             if tick == 0 {
-                run_events(&store, &Gh::program(), project_of, |automation| {
-                    run_now(&store, automation, Cause::Event)
+                run_events(&store, &Gh::program(), project_of, |automation, url| {
+                    run_now(&store, automation, Cause::Event, Some(url))
                 })?;
                 ask_bots()?;
             }
@@ -111,7 +111,7 @@ fn listen() -> bool {
         webhook::serve(&listener, &|name| found(name)?.token, &mut |name| {
             let done = found(name)
                 .ok_or_else(|| "it is gone".to_owned())
-                .and_then(|automation| run_now(&store()?, &automation, Cause::Event));
+                .and_then(|automation| run_now(&store()?, &automation, Cause::Event, None));
             if let Err(error) = done {
                 complain(&format!("{name}: {error}"));
             }
@@ -125,7 +125,13 @@ fn complain(error: &str) {
     let _ = writeln!(std::io::stderr(), "orcxide: automations: {error}");
 }
 
-fn run_now(store: &Store, automation: &Automation, cause: Cause) -> Result<(), String> {
+/// Run one, for the event at `url` when one started it.
+fn run_now(
+    store: &Store,
+    automation: &Automation,
+    cause: Cause,
+    url: Option<&str>,
+) -> Result<(), String> {
     if automation.once.is_some() {
         let bots = bots_of_user().ok_or("there is no directory of bots")?;
         return wake(store, &bots, automation, cause);
@@ -148,6 +154,7 @@ fn run_now(store: &Store, automation: &Automation, cause: Cause) -> Result<(), S
         &automation.name,
         outcome,
         cause,
+        url,
     )
 }
 
@@ -158,9 +165,11 @@ fn record(
     name: &str,
     outcome: Outcome,
     cause: Cause,
+    url: Option<&str>,
 ) -> Result<(), String> {
     let at = Timestamp::now().as_second();
     let mut run = Run::new(at, outcome, cause);
+    run.event = url.map(str::to_owned);
     if matches!(run.outcome, Outcome::Started(_)) {
         run.daemon = context.map(|context| context.daemon().to_string());
     }
@@ -255,10 +264,10 @@ fn wake(store: &Store, bots: &Bots, automation: &Automation, cause: Cause) -> Re
 fn run_due(store: &Store) -> Result<(), String> {
     let now = Timestamp::now().as_second();
     for automation in store.due_waits(now)? {
-        run_now(store, &automation, Cause::Scheduled)?;
+        run_now(store, &automation, Cause::Scheduled, None)?;
     }
     for automation in store.take_due(now, &TimeZone::system())? {
-        run_now(store, &automation, Cause::Scheduled)?;
+        run_now(store, &automation, Cause::Scheduled, None)?;
     }
     Ok(())
 }
@@ -271,12 +280,20 @@ fn project_of(automation: &Automation) -> PathBuf {
         .unwrap_or_else(|| automation.directory.clone())
 }
 
+/// Who `gh` is signed in as.
+fn own_login(gh: &[String], repository: &Path) -> Result<String, String> {
+    let gh = Gh::new(gh, repository.to_path_buf());
+    let user = gh.json(&["api", "user"])?;
+    let login = user["login"].as_str().ok_or("gh did not say who it is")?;
+    Ok(login.to_owned())
+}
+
 /// Ask `gh` what happened, and `run` each automation for what is new to it.
 fn run_events(
     store: &Store,
     gh: &[String],
     repository_of: impl Fn(&Automation) -> PathBuf,
-    mut run: impl FnMut(&Automation) -> Result<(), String>,
+    mut run: impl FnMut(&Automation, &str) -> Result<(), String>,
 ) -> Result<(), String> {
     for automation in store.automations()? {
         let Some(trigger) = automation.on else {
@@ -287,15 +304,29 @@ fn run_events(
         if trigger == Trigger::Webhook {
             continue;
         }
+        // Asked only where it matters; without an answer nothing is left out, so nothing runs.
+        let own = if trigger.leaves_own_out() {
+            match own_login(gh, &repository) {
+                Ok(login) => Some(login),
+                Err(error) => {
+                    complain(&format!("{}: {error}", automation.name));
+                    continue;
+                }
+            }
+        } else {
+            None
+        };
         let askers = github::Askers {
             anyone: automation.anyone,
             from: &automation.from,
             except_from: &automation.except_from,
+            own: own.as_deref(),
         };
-        let asked_of = automation.subject.as_ref().map_or_else(
-            || github::ask(gh, trigger, &repository, askers),
-            |subject| watch::ask_pr(gh, subject, &repository),
-        );
+        let asked_of = match (&automation.subject, trigger) {
+            (Some(subject), Trigger::Pr) => watch::ask_pr(gh, subject, &repository),
+            _ if trigger.is_linear() => trackers::events(trigger, &crate::cli::orca::environment),
+            _ => github::ask(gh, trigger, &repository, askers),
+        };
         let events = match asked_of {
             Ok(events) => events,
             Err(error) => {
@@ -309,16 +340,30 @@ fn run_events(
         if let Some(subject) = &automation.subject {
             asked = format!("{asked} {subject}");
         }
+        if automation.contains.is_some() || automation.label.is_some() {
+            let filters = format!(" {:?} {:?}", automation.contains, automation.label);
+            asked.push_str(&filters);
+        }
         // Other people who count are a new question: what is open now is past.
         if !automation.from.is_empty() || !automation.except_from.is_empty() {
             let lists = format!(" {:?} {:?}", automation.from, automation.except_from);
             asked.push_str(&lists);
         }
         let new = store.take_new(&automation.name, &asked, events)?;
-        for event in new.into_iter().filter(|_| !automation.paused) {
+        let only = github::Only {
+            contains: automation.contains.as_deref(),
+            label: automation.label.as_deref(),
+            // A watched pull request is what was asked about, and its events are in words.
+            subject: automation
+                .subject
+                .as_deref()
+                .filter(|_| trigger != Trigger::Pr),
+        };
+        let wanted = new.into_iter().filter(|event| only.passes(event));
+        for event in wanted.filter(|_| !automation.paused) {
             let mut told = automation.clone();
             told.prompt = format!("{}\n\n{}", told.prompt, event.url);
-            run(&told)?;
+            run(&told, &event.url)?;
         }
     }
     Ok(())
@@ -445,6 +490,8 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         token: None,
         once: None,
         subject: None,
+        contains: None,
+        label: None,
         runs_in: RunsIn::New,
         results_to: ResultsTo::Chat,
     };
@@ -462,10 +509,9 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                 let value = (*words.next().ok_or_else(usage)?).to_owned();
                 match option {
                     "--schedule" => automation.schedule = value,
-                    "--on" => {
-                        let trigger = Trigger::named(&value);
-                        automation.on = Some(trigger.ok_or_else(usage)?);
-                    }
+                    "--on" => on_spec(&mut automation, &value)?,
+                    "--contains" => automation.contains = Some(value),
+                    "--label" => automation.label = Some(value),
                     "--from" => automation.from = logins(&value)?,
                     "--except-from" => automation.except_from = logins(&value)?,
                     "--agent" => automation.agent = value,
@@ -480,7 +526,10 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                         automation.results_to = match value.as_str() {
                             "chat" => ResultsTo::Chat,
                             "none" => ResultsTo::None,
-                            _ => return Err("--results-to must be chat or none".to_owned()),
+                            "thread" => ResultsTo::Thread,
+                            _ => {
+                                return Err("--results-to must be chat, thread or none".to_owned());
+                            }
                         };
                     }
                     "--by" => {
@@ -644,11 +693,95 @@ fn add_for_bot(
     add(store, here, name, options)
 }
 
+/// `--on`: the event, and after it Orca's `key=value` filters, a value with blanks in double quotes.
+fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
+    let (event, mut rest) = spec.split_once(' ').unwrap_or((spec, ""));
+    let unknown = || {
+        format!(
+            "Unknown event {event:?}: one of {}",
+            Trigger::ALL.map(|one| one.1).join(", ")
+        )
+    };
+    automation.on = Some(Trigger::named(event).ok_or_else(unknown)?);
+    loop {
+        rest = rest.trim_start();
+        if rest.is_empty() {
+            return Ok(());
+        }
+        let wrong = || format!("--on {spec:?}: filters are written key=value");
+        let (key, after) = rest.split_once('=').ok_or_else(wrong)?;
+        let (value, left) = match after.strip_prefix('"') {
+            Some(quoted) => quoted
+                .split_once('"')
+                .ok_or_else(|| format!("--on {spec:?} needs a closing double quote"))?,
+            None => after.split_once(' ').unwrap_or((after, "")),
+        };
+        // A blank filter would silently widen what starts it.
+        if value.trim().is_empty() {
+            return Err(format!("--on {spec:?} needs one value for {key}="));
+        }
+        match key {
+            "contains" => automation.contains = Some(value.to_owned()),
+            "label" => automation.label = Some(value.to_owned()),
+            "subject" => automation.subject = Some(value.to_owned()),
+            "from" => automation.from = logins(value)?,
+            "except" => automation.except_from = logins(value)?,
+            _ => {
+                return Err(format!(
+                    "--on {spec:?}: use contains=, subject=, from=, except= or label="
+                ));
+            }
+        }
+        rest = left;
+    }
+}
+
+/// What the filters and the destination of the results need of the event.
+fn fits(automation: &Automation) -> Result<(), String> {
+    let on = automation.on;
+    let filtered = automation.contains.is_some() || automation.label.is_some();
+    if filtered && !on.is_some_and(|on| on.is_github() || on.is_linear()) {
+        return Err("contains= and label= narrow events of GitHub and Linear".to_owned());
+    }
+    if automation.label.is_some() && on != Some(Trigger::Labeled) {
+        return Err("label= is for github.labeled only".to_owned());
+    }
+    if on.is_some_and(Trigger::is_linear)
+        && !(automation.from.is_empty() && automation.except_from.is_empty())
+    {
+        return Err("from= and except= name GitHub logins: Linear events take none".to_owned());
+    }
+    if let Some(subject) = &automation.subject {
+        let fits = match on {
+            Some(on) if on.is_linear() => !subject.contains(['#', '/', ' ']),
+            Some(on) if on.is_github() => watch::pr_ref(subject).is_some(),
+            _ => false,
+        };
+        if !fits {
+            return Err(format!(
+                "subject={subject:?} names one issue or pull request (owner/repo#n) or Linear issue (ENG-1)"
+            ));
+        }
+    }
+    if automation.results_to == ResultsTo::Thread {
+        if !on.is_some_and(Trigger::has_thread) {
+            return Err(
+                "--results-to thread answers on the event's issue or pull request, so only such an event can start it"
+                    .to_owned(),
+            );
+        }
+        if automation.runs_in != RunsIn::New || automation.once.is_some() {
+            return Err("--results-to thread needs --runs-in new, and no --once".to_owned());
+        }
+    }
+    Ok(())
+}
+
 /// The automation that the options describe, when it is one that can run.
 fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = described(here, name, options)?;
     let watches = automation.on == Some(Trigger::Pr);
-    if watches != automation.subject.is_some() || (watches && automation.once.is_none()) {
+    if watches && (automation.subject.is_none() || automation.once.is_none()) {
         return Err(
             "github:pr-watch is a wait, with --once and --subject <owner/repo#n>".to_owned(),
         );
@@ -668,6 +801,7 @@ fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, Stri
     } else if !automation.schedule.is_empty() {
         return Err("give --schedule or --on, not both".to_owned());
     }
+    fits(&automation)?;
     // It is an argument of the agent: with a `-` in front it would be taken for an option.
     if automation.prompt.trim().is_empty() || automation.prompt.starts_with('-') {
         return Err("give --prompt, a text that does not start with `-`".to_owned());
@@ -785,7 +919,7 @@ fn act(
             let context = context()?;
             let outcome = start(&context, store, &automation)?;
             writeln!(out, "{}", json!(outcome)).map_err(|error| error.to_string())?;
-            record(store, Some(&context), name, outcome, Cause::Manual)
+            record(store, Some(&context), name, outcome, Cause::Manual, None)
         }
         ["runs", name] => {
             find(name)?;
@@ -995,7 +1129,7 @@ mod tests {
                 &store,
                 &gh,
                 |a| a.directory.clone(),
-                |a| {
+                |a, _| {
                     started.push(format!("{}: {}", a.name, a.prompt));
                     Ok(())
                 },
@@ -1031,13 +1165,80 @@ mod tests {
             &store,
             &gh,
             |a| a.directory.clone(),
-            |_| {
+            |_, _| {
                 started += 1;
                 Ok(())
             },
         )
         .expect("looked");
         assert_eq!(started, 1);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_event_automation_takes_orcas_words_and_only_what_passes_starts_it() {
+        let root = std::env::temp_dir().join(format!("orcxide-only-when-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let store = Store::new(root.join("store"));
+        let add_one = |options: &[&str]| {
+            let mut all = vec!["--prompt", "look"];
+            all.extend(options);
+            add(&store, &root, "merged", &all)
+        };
+        for wrong in [
+            &["--on", "github.pr_merged label=bug"][..],
+            &["--on", "github.pr_merged contains="],
+            &["--on", "github.pr_merged subject=3"],
+            &["--on", "linear.issue_created from=kim"],
+            &["--on", "webhook", "--contains", "x"],
+            &["--on", "github.deploy_finished", "--results-to", "thread"],
+            &["--schedule", "0 3 * * *", "--results-to", "thread"],
+            &[
+                "--on",
+                "github.pr_merged",
+                "--results-to",
+                "thread",
+                "--runs-in",
+                "chat",
+            ],
+        ] {
+            assert!(add_one(wrong).is_err(), "{wrong:?}");
+        }
+        add_one(&[
+            "--on",
+            "github.pr_merged contains=\"fix the build\" from=kim",
+        ])
+        .expect("added");
+        let script = root.join("gh.sh");
+        std::fs::write(&script, format!("cat '{}'\n", root.join("pulls").display()))
+            .expect("script");
+        let gh = vec!["sh".to_owned(), script.display().to_string()];
+        let pull = |number: u32, title: &str| {
+            format!(
+                r#"{{"html_url":"https://github.com/o/r/pull/{number}","merged_at":"x","title":"{title}","user":{{"login":"kim"}}}}"#
+            )
+        };
+        let look = |pulls: &[String]| {
+            std::fs::write(root.join("pulls"), format!("[{}]", pulls.join(","))).expect("pulls");
+            let mut started = Vec::new();
+            run_events(
+                &store,
+                &gh,
+                |a| a.directory.clone(),
+                |_, url| {
+                    started.push(url.to_owned());
+                    Ok(())
+                },
+            )
+            .expect("looked");
+            started
+        };
+        assert_eq!(look(&[pull(1, "Fix the build")]), Vec::<String>::new());
+        assert_eq!(
+            look(&[pull(2, "Fix the Build again"), pull(3, "Docs")]),
+            ["https://github.com/o/r/pull/2"]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1096,6 +1297,7 @@ mod tests {
             "a",
             Outcome::Started(id),
             Cause::Manual,
+            None,
         )
         .expect("recorded");
         let run = || store.history().expect("history").runs["a"][0].clone();

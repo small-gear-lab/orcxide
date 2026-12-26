@@ -6379,6 +6379,36 @@ fn an_automation_is_paused_changed_and_started_by_an_event(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn a_linear_automation_that_runs_once_is_made_from_the_form(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-once", cx);
+    let automations = crate::automations::Store::new(root.join("config"));
+    view.update(cx, |workbench, _| {
+        workbench.set_automations(crate::automations::Store::new(root.join("config")));
+    });
+    press("bot-banner", cx);
+    press("new-automation", cx);
+    cx.simulate_input("triage");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_automation_prompt("Look", window, cx);
+        });
+    });
+    assert!(cx.debug_bounds("start-16").is_none());
+    press("start-more", cx);
+    // Linear needs no project of the bot.
+    press("start-16", cx);
+    press("run-once", cx);
+    // The form is longer than the window: the key makes it, from the field of the name.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let made = automations.automations().expect("read");
+    assert_eq!(made[0].on, Some(crate::github::Trigger::LinearCreated));
+    assert!(made[0].once.is_some());
+    assert_eq!(made[0].runs_in, crate::automations::RunsIn::Chat);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_change_of_the_memory_is_listed_and_undone_once_agreed(cx: &mut TestAppContext) {
     let (view, cx, root) = in_the_home_of_scout("bot-history", cx);
     let home = root.join("bots/scout");

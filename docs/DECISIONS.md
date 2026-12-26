@@ -3289,3 +3289,27 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 - Discarding a file still puts it back to the last commit, what is staged included, from either of its rows. Orca
   keeps what is staged when a row of "Changes" is discarded. The question says so for a file that is staged in part.
 - "Open in File Explorer" in the menu of a change chooses the file in the explorer.
+
+## Bots: more events, "Only when" and the event's thread (#655)
+
+Orca is told of events by its cloud; orcxide asks `gh`, as before, and Linear with `ORCXIDE_LINEAR_API_KEY` (or the key
+kept in the window). Added are Orca's events that `gh` or Linear can be asked about: pull request merged or closed,
+issue closed, comment, review comment, review, CI passes, label added, deployment finished, security alert, and in
+Linear: assigned, issue created, issue moved. `--on` takes orcxide's names and Orca's (`github.pr_merged`), with Orca's
+filters `contains=`, `label=`, `subject=`, `from=`, `except=`; they are also `--contains`, `--label`, `--subject`. The
+window calls this "Only when". Text is read only to filter: the prompt still gets nothing but the address (D11).
+
+- Comments, reviews and labels of whoever `gh` is signed in as start nothing unless `from` names them, as Orca leaves
+  the owner's out: the bot and its workers act as the owner. A comment with the mark of orcxide's replies starts
+  nothing either.
+- Merged and closed pull requests and closed issues are asked about by who opened them: the lists of GitHub do not say
+  who merged or closed.
+- Of a security alert only the address is read; a secret scanning alert holds the secret.
+- `--results-to thread` posts the run's last message as a comment on the issue or pull request, with secrets redacted
+  and the mark. It is not the default, unlike in Orca: it publishes what an agent wrote under the owner's name, so it
+  is chosen. What cannot be posted goes to the Home Chat with why.
+
+Not built: "mentioned", "review requested", "assigned" and "pushed" on GitHub, "pull request ready", conflicts and
+finished CI as events of their own (a wait on one pull request has the last two), workflow runs, `linear.mentioned`,
+`in=` and `project=`, results to the owner or a channel (orcxide has no connector that reaches them), and Gmail and
+Calendar events.

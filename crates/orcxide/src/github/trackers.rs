@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::config::KeyCasing;
 
 use super::forges::{Env, basic, host_of, quoted};
+use super::{Event, Trigger};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tracker {
@@ -165,6 +166,70 @@ pub fn graphql(service: &Service, query: &str, variables: &Value) -> Result<Valu
         return Err(format!("Linear: {error}"));
     }
     Ok(answer["data"].take())
+}
+
+/// What happened in Linear that can start an automation. The owner's own changes are left out: a bot works as the
+/// owner there, and would start on its own work.
+pub fn events(trigger: Trigger, env: Env) -> Result<Vec<Event>, String> {
+    let service = configured(Tracker::Linear, env)?;
+    let query = match trigger {
+        Trigger::LinearAssigned => {
+            "query { viewer { assignedIssues(first: 50, orderBy: updatedAt) \
+             { nodes { identifier url title } } } }"
+        }
+        Trigger::LinearCreated => {
+            "query { viewer { id } issues(first: 50, orderBy: createdAt) \
+             { nodes { identifier url title creator { id } } } }"
+        }
+        _ => {
+            "query { viewer { id } issues(first: 50, orderBy: updatedAt) { nodes { identifier url title \
+             history(first: 10) { nodes { id actorId fromState { id } toState { id } } } } } }"
+        }
+    };
+    let answer = graphql(&service, query, &json!({}))?;
+    Ok(linear_events(trigger, &answer))
+}
+
+fn linear_events(trigger: Trigger, answer: &Value) -> Vec<Event> {
+    let owner = answer["viewer"]["id"].as_str();
+    let nodes = if trigger == Trigger::LinearAssigned {
+        &answer["viewer"]["assignedIssues"]["nodes"]
+    } else {
+        &answer["issues"]["nodes"]
+    };
+    let mut found = Vec::new();
+    for issue in nodes.as_array().into_iter().flatten() {
+        let (Some(url), Some(key)) = (issue["url"].as_str(), issue["identifier"].as_str()) else {
+            continue;
+        };
+        let mut add = |key: String| {
+            found.push(Event {
+                key,
+                url: url.to_owned(),
+                text: issue["title"].as_str().unwrap_or_default().to_owned(),
+                label: None,
+            });
+        };
+        match trigger {
+            Trigger::LinearAssigned => add(key.to_owned()),
+            Trigger::LinearCreated => {
+                if owner.is_none() || issue["creator"]["id"].as_str() != owner {
+                    add(key.to_owned());
+                }
+            }
+            _ => {
+                let history = issue["history"]["nodes"].as_array().into_iter().flatten();
+                for one in history {
+                    let moved = !one["toState"].is_null() && !one["fromState"].is_null();
+                    let by_owner = owner.is_some() && one["actorId"].as_str() == owner;
+                    if let Some(id) = one["id"].as_str().filter(|_| moved && !by_owner) {
+                        add(id.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    found
 }
 
 /// A key is put into the address that is asked.
@@ -469,6 +534,26 @@ pub mod tests {
             "{}",
             asked[3]
         );
+    }
+
+    #[test]
+    fn linear_events_leave_out_what_the_owner_did() {
+        let answer = serde_json::json!({
+            "viewer": {"id": "me"},
+            "issues": {"nodes": [
+                {"identifier":"EN-1","url":"u/EN-1","title":"Crash","creator":{"id":"kim"},"history":{"nodes":[
+                    {"id":"h1","actorId":"kim","fromState":{"id":"a"},"toState":{"id":"b"}},
+                    {"id":"h2","actorId":"me","fromState":{"id":"b"},"toState":{"id":"c"}},
+                    {"id":"h3","actorId":"kim","fromState":null,"toState":null}]}},
+                {"identifier":"EN-2","url":"u/EN-2","title":"Mine","creator":{"id":"me"}}
+            ]}
+        });
+        let keys = |trigger| -> Vec<String> {
+            let found = linear_events(trigger, &answer);
+            found.into_iter().map(|event| event.key).collect()
+        };
+        assert_eq!(keys(Trigger::LinearCreated), ["EN-1"]);
+        assert_eq!(keys(Trigger::LinearMoved), ["h1"]);
     }
 
     #[test]

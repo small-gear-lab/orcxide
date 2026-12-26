@@ -79,13 +79,29 @@ impl Cadence {
     }
 }
 
-/// What starts an automation, as the form offers it.
-const STARTS: [(Option<Trigger>, &str); 5] = [
-    (None, "Schedule"),
-    (Some(Trigger::Issue), "Issue opened"),
-    (Some(Trigger::PullRequest), "Pull request opened"),
-    (Some(Trigger::ChecksFailed), "Checks failed"),
-    (Some(Trigger::Webhook), "Webhook"),
+/// How many of `STARTS` are offered before the rest is asked for.
+const FIRST: usize = 5;
+
+/// What starts an automation, as the form offers it; none is a schedule.
+const STARTS: [Option<Trigger>; 18] = [
+    None,
+    Some(Trigger::Issue),
+    Some(Trigger::PullRequest),
+    Some(Trigger::ChecksFailed),
+    Some(Trigger::Webhook),
+    Some(Trigger::Merged),
+    Some(Trigger::PrClosed),
+    Some(Trigger::IssueClosed),
+    Some(Trigger::Comment),
+    Some(Trigger::ReviewComment),
+    Some(Trigger::Review),
+    Some(Trigger::ChecksPassed),
+    Some(Trigger::Labeled),
+    Some(Trigger::DeployFinished),
+    Some(Trigger::SecurityAlert),
+    Some(Trigger::LinearAssigned),
+    Some(Trigger::LinearCreated),
+    Some(Trigger::LinearMoved),
 ];
 
 /// The cadence, day, time and minute that say these five fields; anything else is written as it is.
@@ -124,6 +140,14 @@ pub(super) struct Form {
     /// The logins that alone may start it, and those that never may.
     from: Entity<InputState>,
     except_from: Entity<InputState>,
+    /// "Only when": what an event has to have.
+    contains: Entity<InputState>,
+    label: Entity<InputState>,
+    subject: Entity<InputState>,
+    /// It runs a single time, on the first event.
+    once: bool,
+    /// All that can start it are shown, not only the first ones.
+    more: bool,
     name: Entity<InputState>,
     prompt: Entity<TextareaState>,
     cadence: Cadence,
@@ -165,7 +189,7 @@ fn at_words(at: DateTime, now: DateTime) -> String {
 }
 
 fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
-    let event = automation.on.map(|on| on.name().to_owned());
+    let event = automation.on;
     let next = match event {
         Some(_) => None,
         None => Schedule::parse(&automation.schedule)
@@ -181,7 +205,7 @@ fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
             Some((Ok(by), Ok(now))) => trf("Until {}", &[&at_words(by, now)]),
             _ => tr("No deadline").to_owned(),
         },
-        (Some(event), _) => trf("On {}", &[event]),
+        (Some(_), _) => automation.on.map_or_default(|on| tr(on.words()).to_owned()),
         (None, Some((Ok(at), Ok(now)))) => at_words(at, now),
         _ => tr("Never").to_owned(),
     };
@@ -222,6 +246,32 @@ pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<R
     Ok(rows)
 }
 
+/// What an event has to have, and whether only the first one counts.
+struct OnlyWhen<'a> {
+    contains: &'a str,
+    label: &'a str,
+    subject: &'a str,
+}
+
+impl<'a> OnlyWhen<'a> {
+    /// The options of `--on` that say it.
+    fn options(&self, start: Option<Trigger>, once: bool, options: &mut Vec<&'a str>) {
+        let filtered = start.is_some_and(|on| on.is_github() || on.is_linear());
+        if once && start.is_some() {
+            options.push("--once");
+        }
+        if filtered && !self.contains.is_empty() {
+            options.extend(["--contains", self.contains]);
+        }
+        if start == Some(Trigger::Labeled) && !self.label.is_empty() {
+            options.extend(["--label", self.label]);
+        }
+        if filtered && !self.subject.is_empty() {
+            options.extend(["--subject", self.subject]);
+        }
+    }
+}
+
 /// What the form says.
 struct Written {
     editing: Option<String>,
@@ -231,6 +281,10 @@ struct Written {
     anyone: bool,
     from: String,
     except_from: String,
+    contains: String,
+    label: String,
+    subject: String,
+    once: bool,
     schedule: Option<String>,
     runs_in: RunsIn,
     results_to: ResultsTo,
@@ -247,6 +301,10 @@ impl Written {
             anyone,
             from,
             except_from,
+            contains,
+            label,
+            subject,
+            once,
             schedule,
             runs_in,
             results_to,
@@ -258,7 +316,7 @@ impl Written {
         if prompt.is_empty() || prompt.starts_with('-') {
             return Err(tr("Write a prompt that does not start with a dash.").to_owned());
         }
-        let from_github = start.is_some_and(|on| on != Trigger::Webhook);
+        let from_github = start.is_some_and(Trigger::is_github);
         if from_github && bot.settings.project.is_none() {
             return Err(tr(
                 "Choose a project in the bot’s settings: events are those of its repository.",
@@ -298,8 +356,23 @@ impl Written {
             "--schedule"
         };
         options.extend([option, &schedule]);
+        let only = OnlyWhen {
+            contains: &contains,
+            label: &label,
+            subject: &subject,
+        };
+        only.options(start, once, &mut options);
+        let once = once && start.is_some();
+        // A wait reports in the Home Chat.
+        let runs_in = if once { RunsIn::Chat } else { runs_in };
         if runs_in == RunsIn::Chat {
             options.extend(["--runs-in", "chat"]);
+        }
+        if results_to == ResultsTo::Thread
+            && runs_in == RunsIn::New
+            && start.is_some_and(Trigger::has_thread)
+        {
+            options.extend(["--results-to", "thread"]);
         }
         if results_to == ResultsTo::None {
             options.extend(["--results-to", "none"]);
@@ -320,14 +393,19 @@ impl Written {
             Some(old) => change(store, &bot.home, old, &name, &options)?,
             None => add(store, &bot.home, &name, &options)?,
         }
-        let token = store.automations()?.into_iter().find(|a| a.name == name);
-        Ok(token.and_then(|a| a.token).map(|token| {
-            let port = webhook::port();
-            format!(
-                "curl -X POST -H 'Authorization: Bearer {token}' http://127.0.0.1:{port}/hooks/{name}"
-            )
-        }))
+        calling(store, &name)
     }
+}
+
+/// The command that calls the webhook of the automation `name`; none when it has none.
+fn calling(store: &Store, name: &str) -> Result<Option<String>, String> {
+    let token = store.automations()?.into_iter().find(|a| a.name == name);
+    Ok(token.and_then(|a| a.token).map(|token| {
+        let port = webhook::port();
+        format!(
+            "curl -X POST -H 'Authorization: Bearer {token}' http://127.0.0.1:{port}/hooks/{name}"
+        )
+    }))
 }
 
 impl Workbench {
@@ -363,6 +441,12 @@ impl Workbench {
             tr("Anyone who can write"),
         );
         let except_from = field(listed(was.as_ref().map(|a| &a.except_from)), tr("Nobody"));
+        let of = |read: fn(&Automation) -> Option<&String>| {
+            was.as_ref().and_then(read).cloned().unwrap_or_default()
+        };
+        let contains = field(of(|a| a.contains.as_ref()), "");
+        let label = field(of(|a| a.label.as_ref()), "");
+        let subject = field(of(|a| a.subject.as_ref()), "owner/repo#1");
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 8)
@@ -378,6 +462,13 @@ impl Workbench {
             results_to: was.as_ref().map_or_default(|a| a.results_to),
             from,
             except_from,
+            contains,
+            label,
+            subject,
+            once: false,
+            more: was
+                .as_ref()
+                .is_some_and(|a| STARTS.iter().skip(FIRST).any(|&start| start == a.on)),
             start: was.as_ref().and_then(|a| a.on),
             anyone: was.as_ref().is_some_and(|a| a.anyone),
             editing: was.map(|a| a.name),
@@ -429,6 +520,10 @@ impl Workbench {
             anyone: form.anyone,
             from: value(&form.from),
             except_from: value(&form.except_from),
+            contains: value(&form.contains),
+            label: value(&form.label),
+            subject: value(&form.subject),
+            once: form.once,
             schedule,
             runs_in: form.runs_in,
             results_to: form.results_to,
@@ -756,18 +851,53 @@ impl Workbench {
     fn event_fields(form: &Form, trigger: Trigger, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let note = |text: &'static str| div().text_xs().text_color(muted).child(tr(text));
+        let once = div()
+            .id("run-once")
+            .debug_selector(|| "run-once".to_owned())
+            .flex()
+            .justify_between()
+            .items_center()
+            .cursor_pointer()
+            .child(tr("Run once"))
+            .child(switch(form.once, cx))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.set_form(|form| form.once = !form.once, cx);
+            }));
+        // What runs once is not changed later, so only a new one is offered it.
+        let once = form.editing.is_none().then_some(once);
         if trigger == Trigger::Webhook {
-            return div().child(note(
+            return div().flex().flex_col().gap_1().children(once).child(note(
                 "Something on this computer calls it; what is sent along is not read.",
             ));
         }
-        div()
+        let only = div()
             .flex()
             .flex_col()
             .gap_1()
+            .child(note("Only when"))
+            .child(note("The text contains"))
+            .child(Input::new(&form.contains).small())
+            .children((trigger == Trigger::Labeled).then(|| note("Label")))
+            .children((trigger == Trigger::Labeled).then(|| Input::new(&form.label).small()))
+            .child(note(if trigger.is_linear() {
+                "It is about this issue"
+            } else {
+                "It is about this issue or pull request"
+            }))
+            .child(Input::new(&form.subject).small());
+        let events = div().flex().flex_col().gap_1().children(once);
+        if trigger.is_linear() {
+            return events
+                .child(note(
+                    "Events of the Linear of ORCXIDE_LINEAR_API_KEY. Your own changes start nothing.",
+                ))
+                .child(only);
+        }
+        events
             .child(note(
                 "Events of the repository of the bot’s project, asked with gh.",
             ))
+            .child(only)
             .child(
                 div()
                     .id("anyone")
@@ -815,7 +945,8 @@ impl Workbench {
         ]
         .map(|(to, id, said)| {
             // The bot's Chat is where they go with and without a reaction.
-            let chosen = (form.results_to == ResultsTo::None) == (to == ResultsTo::None);
+            let chat = |to| matches!(to, ResultsTo::Chat | ResultsTo::React);
+            let chosen = form.results_to == to || chat(form.results_to) && chat(to);
             choice(id, said, chosen).on_click(cx.listener(move |this, _, _, cx| {
                 // Choosing what is chosen keeps whether the bot reacts.
                 if !chosen {
@@ -823,9 +954,18 @@ impl Workbench {
                 }
             }))
         });
+        let thread = (form.runs_in == RunsIn::New && form.start.is_some_and(Trigger::has_thread))
+            .then(|| {
+                let chosen = form.results_to == ResultsTo::Thread;
+                let said = tr("The event's thread").to_owned();
+                choice("results-to-thread", said, chosen).on_click(cx.listener(|this, _, _, cx| {
+                    this.set_form(|form| form.results_to = ResultsTo::Thread, cx);
+                }))
+            });
         // A run in the Chat itself has left its result there for the bot.
-        let react =
-            (form.results_to != ResultsTo::None && form.runs_in == RunsIn::New).then(|| {
+        let react = (matches!(form.results_to, ResultsTo::Chat | ResultsTo::React)
+            && form.runs_in == RunsIn::New)
+            .then(|| {
                 div()
                     .id("let-react")
                     .debug_selector(|| "let-react".to_owned())
@@ -864,7 +1004,14 @@ impl Workbench {
             .child(titled(tr("Runs in")))
             .child(div().flex().flex_wrap().gap_1().children(runs))
             .child(titled(tr("Send results to")))
-            .child(div().flex().flex_wrap().gap_1().children(results))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(results)
+                    .children(thread),
+            )
             .children(react)
     }
 
@@ -876,11 +1023,22 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let muted = cx.theme().muted_foreground;
-        let starts = STARTS.into_iter().enumerate().map(|(at, (start, name))| {
-            Self::chip(("start", at), name, start == form.start, cx).on_click(
-                cx.listener(move |this, _, _, cx| this.set_form(|form| form.start = start, cx)),
-            )
+        let shown = if form.more { STARTS.len() } else { FIRST };
+        let more = (!form.more).then(|| {
+            Self::chip(("start", STARTS.len()), "More events", false, cx)
+                .debug_selector(|| "start-more".to_owned())
+                .on_click(cx.listener(|this, _, _, cx| this.set_form(|form| form.more = true, cx)))
         });
+        let starts = STARTS
+            .into_iter()
+            .take(shown)
+            .enumerate()
+            .map(|(at, start)| {
+                let name = start.map_or("Schedule", Trigger::words);
+                Self::chip(("start", at), name, start == form.start, cx).on_click(
+                    cx.listener(move |this, _, _, cx| this.set_form(|form| form.start = start, cx)),
+                )
+            });
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
         let confirm = if form.editing.is_some() {
             "Save"
@@ -914,12 +1072,21 @@ impl Workbench {
             .child(Input::new(&form.name).small())
             .child(titled(tr("Prompt")))
             .child(Textarea::new(&form.prompt))
-            .child(div().flex().flex_wrap().gap_1().children(starts))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(starts)
+                    .children(more),
+            )
             .child(form.start.map_or_else(
                 || Self::schedule_fields(form, cx),
                 |trigger| Self::event_fields(form, trigger, cx),
             ))
-            .child(Self::target_fields(bot, form, cx))
+            .children(
+                (!(form.once && form.start.is_some())).then(|| Self::target_fields(bot, form, cx)),
+            )
             .children(
                 page.problem
                     .clone()

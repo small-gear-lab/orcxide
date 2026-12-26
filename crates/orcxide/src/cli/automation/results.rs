@@ -8,10 +8,13 @@
 //! with what it is told next, or typed there when the bot is to react to it.
 
 use jiff::Timestamp;
-use orcxide_core::{Bots, ChatResults, ResultNote, is_quiet_bot_reply};
+use orcxide_core::{
+    Bots, ChatResults, GITHUB_REPLY_MARK, ResultNote, is_quiet_bot_reply, redact_secrets,
+};
 
 use super::agent::{self, Context};
 use crate::automations::{Automation, Ended, ResultsTo, RunsIn, Store};
+use crate::github::Gh;
 use crate::said::Said;
 
 /// The start of the keys of what a run has to type into the Home Chat.
@@ -85,6 +88,59 @@ pub fn deliver(bots: &Bots, automation: &Automation, id: &str, how: How) {
     }
 }
 
+/// Post what a run said as a comment on the issue or pull request of its event. What cannot be posted is left for
+/// the bot's Home Chat, with why.
+fn answer_thread(
+    gh: &[String],
+    bots: &Bots,
+    automation: &Automation,
+    id: &str,
+    url: &str,
+    said: &str,
+) {
+    let said = said.trim();
+    if is_quiet_bot_reply(said) || said.is_empty() {
+        return;
+    }
+    let Some(bot) = bots.of_home(&automation.directory) else {
+        return;
+    };
+    let posted = thread_of(url)
+        .ok_or_else(|| format!("{url} is not an issue or pull request"))
+        .and_then(|(repository, number)| {
+            let path = format!("repos/{repository}/issues/{number}/comments");
+            // The mark keeps the comment from starting anything.
+            let body = format!("{}\n\n{GITHUB_REPLY_MARK}", redact_secrets(said));
+            Gh::new(gh, bot.home.clone()).run(
+                &["api", "--method", "POST", &path, "-F", "body=@-"],
+                Some(&body),
+            )
+        });
+    if let Err(error) = posted {
+        let why = format!("The result could not be posted on {url} ({error}).\n\n{said}");
+        deliver(bots, automation, id, How::Unfinished(&why, "not posted"));
+    }
+}
+
+/// `owner/repo` and the number in the address of an issue, a pull request or a comment on one.
+fn thread_of(url: &str) -> Option<(String, u64)> {
+    let page = url.split(['#', '?']).next()?;
+    let path = page.strip_prefix("https://")?.split_once('/')?.1;
+    let parts: Vec<&str> = path.split('/').collect();
+    let [owner, repository, "issues" | "pull", number] = parts[..] else {
+        return None;
+    };
+    let plain = |part: &str| {
+        !part.starts_with(['-', '.'])
+            && !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    };
+    let number = number.parse().ok()?;
+    (plain(owner) && plain(repository)).then(|| (format!("{owner}/{repository}"), number))
+}
+
 /// The run `id` in the terminal `terminal` of the automation `name` is over.
 pub(super) fn finished(
     bots: Option<&Bots>,
@@ -107,6 +163,17 @@ pub(super) fn finished(
         Some(Said::Reply(said)) => said,
         _ => String::new(),
     };
+    if ended == Ended::Completed && automation.results_to == ResultsTo::Thread {
+        let history = store.history()?;
+        let runs = history.runs.get(name).into_iter().flatten();
+        let url = runs
+            .filter(|run| run.id == id)
+            .find_map(|run| run.event.clone());
+        if let Some(url) = url {
+            answer_thread(&Gh::program(), bots, automation, id, &url, &said);
+            return Ok(());
+        }
+    }
     let how = match ended {
         Ended::Completed => How::Completed(&said),
         Ended::Failed => How::Unfinished(&said, "failed"),
@@ -120,6 +187,26 @@ pub(super) fn finished(
 mod tests {
     use super::*;
     use orcxide_core::BotSettings;
+
+    #[test]
+    fn only_an_issue_or_pull_request_of_github_is_answered_on() {
+        assert_eq!(
+            thread_of("https://github.com/o/r/pull/7#issuecomment-1"),
+            Some(("o/r".to_owned(), 7))
+        );
+        assert_eq!(
+            thread_of("https://github.com/o/r/issues/3"),
+            Some(("o/r".to_owned(), 3))
+        );
+        for bad in [
+            "https://github.com/o/r/deployments",
+            "https://github.com/o/r/security/dependabot/3",
+            "https://github.com/-o/r/issues/3",
+            "o/r#3",
+        ] {
+            assert_eq!(thread_of(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn a_result_is_a_note_unless_the_bot_is_to_react_or_has_nothing_to_say() {
@@ -147,6 +234,13 @@ mod tests {
             all.into_iter().find(|a| a.name == name).expect("there")
         };
         let quiet = add("plain", &[]);
+        let add_event = |options: &[&str]| {
+            let mut all = vec!["--prompt", "look"];
+            all.extend(options);
+            super::super::add(&store, &bot.home, "thread", &all).expect("added");
+            let all = store.automations().expect("read");
+            all.into_iter().find(|a| a.name == "thread").expect("there")
+        };
         let results = ChatResults::new(&bot.home);
         deliver(&bots, &quiet, "1", How::Completed("**NO_REPLY**"));
         assert_eq!(results.notes(), []);
@@ -181,14 +275,38 @@ mod tests {
             "Result of \"reacts\":\n\nTwo PRs wait."
         );
 
+        // A thread gets the comment, redacted and marked; what cannot be posted is told in the chat.
+        let thread = add_event(&["--on", "github.pr_merged", "--results-to", "thread"]);
+        let said = root.join("posted");
+        let gh: Vec<String> = [
+            "sh",
+            "-c",
+            "printf '%s\\n' \"$@\" > \"$0\"; cat >> \"$0\"",
+            &said.display().to_string(),
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let url = "https://github.com/o/r/pull/7";
+        // Put together here, so that no scanner takes it for a real one.
+        let secret = format!("ghp_{}", "0123456789".repeat(4));
+        answer_thread(&gh, &bots, &thread, "t", url, &format!("Done {secret}"));
+        let posted = std::fs::read_to_string(&said).expect("posted");
+        assert!(posted.contains("repos/o/r/issues/7/comments"), "{posted}");
+        assert!(posted.contains(GITHUB_REPLY_MARK) && !posted.contains("ghp_0123456789"));
+        assert_eq!(results.notes().len(), 4);
+        answer_thread(&["false".to_owned()], &bots, &thread, "t", url, "Unsent.");
+        let notes = results.notes();
+        assert_eq!(notes.len(), 5);
+        assert!(notes[4].result.contains("could not be posted"), "{notes:?}");
+
         let chat = add("chat", &["--runs-in", "chat"]);
         deliver(&bots, &chat, "8", How::Completed("already there"));
-        assert_eq!((results.notes().len(), results.owed().len()), (4, 1));
+        assert_eq!((results.notes().len(), results.owed().len()), (5, 1));
         // What is of no bot leaves nothing.
         let mut other = chat;
         other.directory = root.clone();
         deliver(&bots, &other, "9", How::CouldNotStart("x"));
-        assert_eq!(results.notes().len(), 4);
+        assert_eq!(results.notes().len(), 5);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

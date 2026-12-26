@@ -42,7 +42,13 @@ pub fn pr_events(answer: &str) -> Result<Vec<Event>, String> {
         .ok_or("gh did not say which pull request")?;
     let head = pr["headRefOid"].as_str().unwrap_or_default();
     let mut found = Vec::new();
-    let mut add = |key: String, what: String| found.push(Event { key, url: what });
+    let mut add = |key: String, what: String| {
+        found.push(Event {
+            key,
+            url: what,
+            ..Event::default()
+        });
+    };
     match pr["state"].as_str() {
         Some("MERGED") => add("merged".to_owned(), format!("{url} was merged")),
         Some("CLOSED") => add("closed".to_owned(), format!("{url} was closed")),

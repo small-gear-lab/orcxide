@@ -71,6 +71,7 @@ fn show(automation: &Automation, as_json: bool, out: &mut impl Write) -> Result<
                 ResultsTo::Chat => "chat",
                 ResultsTo::React => "chat, and the bot reacts",
                 ResultsTo::None => "none",
+                ResultsTo::Thread => "thread",
             }
         ),
     ];
@@ -103,8 +104,9 @@ fn wanted<'a>(options: &[&'a str]) -> Result<Wanted<'a>, String> {
             "--let-react" => wanted.let_react = Some(true),
             "--no-let-react" => wanted.let_react = Some(false),
             "--name" => wanted.name = Some(words.next().ok_or_else(usage)?),
-            "--schedule" | "--on" | "--from" | "--except-from" | "--agent" | "--cwd"
-            | "--prompt" | "--precheck" | "--grace" | "--runs-in" | "--results-to" => {
+            "--schedule" | "--on" | "--contains" | "--label" | "--subject" | "--from"
+            | "--except-from" | "--agent" | "--cwd" | "--prompt" | "--precheck" | "--grace"
+            | "--runs-in" | "--results-to" => {
                 let value = words.next().ok_or_else(usage)?;
                 wanted.values.push((option, value));
             }
@@ -119,6 +121,9 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
     let text = match option {
         "--schedule" => automation.schedule.clone(),
         "--on" => automation.on.map(Trigger::name)?.to_owned(),
+        "--contains" => automation.contains.clone()?,
+        "--label" => automation.label.clone()?,
+        "--subject" => automation.subject.clone()?,
         "--from" => automation.from.join(","),
         "--except-from" => automation.except_from.join(","),
         "--agent" => automation.agent.clone(),
@@ -133,6 +138,7 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
             // `--let-react` says which of the two.
             ResultsTo::Chat | ResultsTo::React => return None,
             ResultsTo::None => "none".to_owned(),
+            ResultsTo::Thread => "thread".to_owned(),
         },
         _ => automation.grace_minutes.to_string(),
     };
@@ -149,6 +155,9 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
     for option in [
         "--schedule",
         "--on",
+        "--contains",
+        "--label",
+        "--subject",
         "--from",
         "--except-from",
         "--agent",
@@ -160,8 +169,11 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
         "--results-to",
     ] {
         // A new way of starting takes the place of the old one.
-        let replaced =
-            (option == "--schedule" && given("--on")) || (option == "--on" && given("--schedule"));
+        let filter = matches!(option, "--contains" | "--label" | "--subject");
+        let replaced = (option == "--schedule" && given("--on"))
+            || (option == "--on" && given("--schedule"))
+            // The filters belong to the event they were written for.
+            || (filter && (given("--on") || given("--schedule")));
         if !given(option) && !replaced {
             options.extend(
                 value_of(was, option)
@@ -216,6 +228,9 @@ fn overwritten(was: &Automation, new: &Automation) -> Vec<String> {
     for option in [
         "--schedule",
         "--on",
+        "--contains",
+        "--label",
+        "--subject",
         "--from",
         "--except-from",
         "--agent",

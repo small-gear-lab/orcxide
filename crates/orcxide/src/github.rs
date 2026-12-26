@@ -5,6 +5,7 @@
 
 pub mod branch;
 pub mod check_log;
+pub mod events;
 pub mod forges;
 pub mod hosted;
 pub mod item;
@@ -110,41 +111,236 @@ pub enum Trigger {
     /// What happens to one pull request, which a wait watches.
     #[serde(rename = "pr-watch")]
     Pr,
+    Merged,
+    PrClosed,
+    IssueClosed,
+    Review,
+    ReviewComment,
+    Comment,
+    ChecksPassed,
+    Labeled,
+    DeployFinished,
+    SecurityAlert,
+    /// Not of GitHub: of the Linear that `ORCXIDE_LINEAR_API_KEY` opens.
+    LinearAssigned,
+    LinearCreated,
+    LinearMoved,
 }
 
 impl Trigger {
+    /// Every one, with orcxide's name, Orca's name, and Orca's words for it.
+    pub const ALL: [(Self, &'static str, &'static str, &'static str); 18] = [
+        (
+            Self::Issue,
+            "github:issue",
+            "github.issue_opened",
+            "When an issue is opened",
+        ),
+        (
+            Self::PullRequest,
+            "github:pr",
+            "github.pr_opened",
+            "When a pull request is opened",
+        ),
+        (
+            Self::Merged,
+            "github:pr-merged",
+            "github.pr_merged",
+            "When a pull request merges",
+        ),
+        (
+            Self::PrClosed,
+            "github:pr-closed",
+            "github.pr_closed",
+            "When a pull request is closed",
+        ),
+        (
+            Self::IssueClosed,
+            "github:issue-closed",
+            "github.issue_closed",
+            "When an issue is closed",
+        ),
+        (
+            Self::Comment,
+            "github:comment",
+            "github.comment",
+            "On a GitHub comment",
+        ),
+        (
+            Self::ReviewComment,
+            "github:review-comment",
+            "github.review_comment",
+            "On a review comment",
+        ),
+        (
+            Self::Review,
+            "github:review",
+            "github.review",
+            "On a pull request review",
+        ),
+        (
+            Self::ChecksFailed,
+            "github:checks-failed",
+            "github.ci_failed",
+            "When CI fails",
+        ),
+        (
+            Self::ChecksPassed,
+            "github:checks-passed",
+            "github.ci_passed",
+            "When CI passes",
+        ),
+        (
+            Self::Labeled,
+            "github:labeled",
+            "github.labeled",
+            "When a label is added",
+        ),
+        (
+            Self::DeployFinished,
+            "github:deploy-finished",
+            "github.deploy_finished",
+            "When a deployment finishes",
+        ),
+        (
+            Self::SecurityAlert,
+            "github:security-alert",
+            "github.security_alert",
+            "On a security alert",
+        ),
+        (
+            Self::LinearAssigned,
+            "linear:assigned",
+            "linear.assigned",
+            "When assigned in Linear",
+        ),
+        (
+            Self::LinearCreated,
+            "linear:issue-created",
+            "linear.issue_created",
+            "When a Linear issue is created",
+        ),
+        (
+            Self::LinearMoved,
+            "linear:issue-moved",
+            "linear.issue_moved",
+            "When a Linear issue moves",
+        ),
+        (
+            Self::Webhook,
+            "webhook",
+            "webhook.call",
+            "When its webhook is called",
+        ),
+        (
+            Self::Pr,
+            "github:pr-watch",
+            "github:pr-watch",
+            "On a pull request review",
+        ),
+    ];
+
+    /// By orcxide's name or Orca's.
     pub fn named(name: &str) -> Option<Self> {
-        match name {
-            "github:issue" => Some(Self::Issue),
-            "github:pr" => Some(Self::PullRequest),
-            "github:checks-failed" => Some(Self::ChecksFailed),
-            "webhook" => Some(Self::Webhook),
-            "github:pr-watch" => Some(Self::Pr),
-            _ => None,
-        }
+        Self::ALL
+            .iter()
+            .find(|(_, ours, orca, _)| *ours == name || *orca == name)
+            .map(|one| one.0)
     }
 
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Issue => "github:issue",
-            Self::PullRequest => "github:pr",
-            Self::ChecksFailed => "github:checks-failed",
-            Self::Webhook => "webhook",
-            Self::Pr => "github:pr-watch",
-        }
+    fn entry(self) -> (Self, &'static str, &'static str, &'static str) {
+        let found = Self::ALL.iter().find(|one| one.0 == self);
+        // Every variant is in the list; a test holds it so.
+        found.copied().unwrap_or(Self::ALL[0])
+    }
+
+    pub fn name(self) -> &'static str {
+        self.entry().1
+    }
+
+    /// In words, the English of the window.
+    pub fn words(self) -> &'static str {
+        self.entry().3
+    }
+
+    pub const fn is_linear(self) -> bool {
+        matches!(
+            self,
+            Self::LinearAssigned | Self::LinearCreated | Self::LinearMoved
+        )
+    }
+
+    /// Of the repository of a project.
+    pub const fn is_github(self) -> bool {
+        !self.is_linear() && !matches!(self, Self::Webhook)
+    }
+
+    /// Whether its events happen on an issue or pull request that can be answered on.
+    pub const fn has_thread(self) -> bool {
+        self.is_github() && !matches!(self, Self::DeployFinished | Self::SecurityAlert | Self::Pr)
+    }
+
+    /// Whether what the owner's own account does is left out: the bot and its workers act as the owner.
+    pub const fn leaves_own_out(self) -> bool {
+        matches!(
+            self,
+            Self::Comment | Self::ReviewComment | Self::Review | Self::Labeled
+        )
     }
 
     /// What `gh` is asked; nothing for what is not of GitHub.
     const fn question(self) -> &'static [&'static str] {
         match self {
             // The pull request is named in the question; see `ask_pr`.
-            Self::Webhook | Self::Pr => &[],
+            Self::Webhook
+            | Self::Pr
+            | Self::LinearAssigned
+            | Self::LinearCreated
+            | Self::LinearMoved
+            | Self::SecurityAlert => &[],
             // Pull requests are among the issues here, and each says who its author is to the repository.
             Self::Issue | Self::PullRequest => &[
                 "api",
                 "repos/{owner}/{repo}/issues?state=open&sort=created&direction=desc&per_page=50",
             ],
-            Self::ChecksFailed => &[
+            Self::Merged | Self::PrClosed => &[
+                "api",
+                "repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50",
+            ],
+            Self::IssueClosed => &[
+                "api",
+                "repos/{owner}/{repo}/issues?state=closed&sort=updated&direction=desc&per_page=50",
+            ],
+            Self::Comment => &[
+                "api",
+                "repos/{owner}/{repo}/issues/comments?sort=created&direction=desc&per_page=50",
+            ],
+            Self::ReviewComment => &[
+                "api",
+                "repos/{owner}/{repo}/pulls/comments?sort=created&direction=desc&per_page=50",
+            ],
+            Self::Labeled => &["api", "repos/{owner}/{repo}/issues/events?per_page=100"],
+            Self::DeployFinished => &[
+                "api",
+                "graphql",
+                "-F",
+                "owner={owner}",
+                "-F",
+                "name={repo}",
+                "-f",
+                events::DEPLOYMENTS,
+            ],
+            Self::Review => &[
+                "pr",
+                "list",
+                "--state",
+                "open",
+                "--limit",
+                "30",
+                "--json",
+                "url,title,latestReviews",
+            ],
+            Self::ChecksFailed | Self::ChecksPassed => &[
                 "pr",
                 "list",
                 "--state",
@@ -152,17 +348,63 @@ impl Trigger {
                 "--limit",
                 "50",
                 "--json",
-                "url,headRefOid,isCrossRepository,statusCheckRollup,author",
+                "url,title,headRefOid,isCrossRepository,statusCheckRollup,author",
             ],
         }
     }
 }
 
 /// One thing that happened; `key` is the same each time it is seen.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Event {
     pub key: String,
     pub url: String,
+    /// What was written there. Only filters read it: it is not put into a prompt.
+    pub text: String,
+    /// The label that was added.
+    pub label: Option<String>,
+}
+
+/// What an event has to have to start anything.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Only<'a> {
+    /// In its text, in any case.
+    pub contains: Option<&'a str>,
+    /// The label that was added, in any case.
+    pub label: Option<&'a str>,
+    /// One issue or pull request, as `owner/repo#n`, or one Linear issue, as `ENG-1`.
+    pub subject: Option<&'a str>,
+}
+
+impl Only<'_> {
+    pub fn passes(&self, event: &Event) -> bool {
+        let lower = str::to_lowercase;
+        self.contains
+            .is_none_or(|words| lower(&event.text).contains(&lower(words)))
+            && self.label.is_none_or(|label| {
+                event
+                    .label
+                    .as_deref()
+                    .is_some_and(|added| lower(added) == lower(label))
+            })
+            && self.subject.is_none_or(|subject| on(&event.url, subject))
+    }
+}
+
+/// Whether the address of an event is of `subject`.
+fn on(url: &str, subject: &str) -> bool {
+    let url = url.to_ascii_lowercase();
+    let subject = subject.to_ascii_lowercase();
+    let Some((repository, number)) = subject.split_once('#') else {
+        // A Linear issue.
+        return url.split('/').any(|part| part == subject);
+    };
+    ["issues", "pull"].iter().any(|kind| {
+        let path = format!("/{repository}/{kind}/{number}");
+        url.split(['#', '?'])
+            .next()
+            .is_some_and(|page| page.ends_with(&path))
+    })
 }
 
 /// Whose events count.
@@ -174,6 +416,8 @@ pub struct Askers<'a> {
     pub from: &'a [String],
     /// Never these.
     pub except_from: &'a [String],
+    /// The login of the owner, whose own events are left out unless `from` names it.
+    pub own: Option<&'a str>,
 }
 
 impl Askers<'_> {
@@ -190,7 +434,10 @@ impl Askers<'_> {
             return false;
         }
         if self.from.is_empty() {
-            self.anyone || trusted
+            let own = self
+                .own
+                .is_some_and(|own| author.is_some_and(|a| a.eq_ignore_ascii_case(own)));
+            !own && (self.anyone || trusted)
         } else {
             listed(self.from)
         }
@@ -199,6 +446,12 @@ impl Askers<'_> {
 
 /// The events in what `gh` answered, of those who count.
 pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Event>, String> {
+    if !matches!(
+        trigger,
+        Trigger::Issue | Trigger::PullRequest | Trigger::ChecksFailed
+    ) {
+        return events::of(trigger, answer, askers);
+    }
     let list: Vec<Value> = serde_json::from_str(answer).map_err(|error| error.to_string())?;
     Ok(list
         .iter()
@@ -215,6 +468,8 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
                 (failed && askers.counts(item["author"]["login"].as_str(), ours)).then(|| Event {
                     key: format!("{url}@{head}"),
                     url: url.to_owned(),
+                    text: events::text_of(item),
+                    label: None,
                 })
             } else {
                 let is_pull = !item["pull_request"].is_null();
@@ -228,6 +483,8 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
                 (kind && askers.counts(author, trusted)).then(|| Event {
                     key: url.to_owned(),
                     url: url.to_owned(),
+                    text: events::text_of(item),
+                    label: None,
                 })
             }
         })
@@ -241,6 +498,9 @@ pub fn ask(
     directory: &Path,
     askers: Askers,
 ) -> Result<Vec<Event>, String> {
+    if trigger == Trigger::SecurityAlert {
+        return events::alerts(&Gh::new(program, directory.to_path_buf()));
+    }
     if trigger.question().is_empty() {
         return Ok(Vec::new());
     }
@@ -298,6 +558,7 @@ mod tests {
                 anyone: false,
                 from: &from,
                 except_from: &except_from,
+                own: None,
             };
             let found = events(Trigger::Issue, issues, askers).expect("json");
             found.into_iter().map(|e| e.url).collect()

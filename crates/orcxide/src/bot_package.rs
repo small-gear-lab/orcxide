@@ -54,6 +54,12 @@ pub struct PackedAutomation {
     pub schedule: String,
     #[serde(default)]
     pub on: Option<Trigger>,
+    #[serde(default)]
+    pub contains: Option<String>,
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default)]
+    pub subject: Option<String>,
     pub prompt: String,
     #[serde(default)]
     pub runs_in: RunsIn,
@@ -322,6 +328,9 @@ fn pack_automations(
                 name,
                 schedule: automation.schedule.clone(),
                 on: automation.on,
+                contains: automation.contains.clone(),
+                label: automation.label.clone(),
+                subject: automation.subject.clone(),
                 prompt: automation.prompt.clone(),
                 runs_in: automation.runs_in,
                 results_to: automation.results_to,
@@ -472,12 +481,14 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 except_from: Vec::new(),
                 token: None,
                 once: None,
-                subject: None,
+                subject: packed.subject.clone(),
+                contains: packed.contains.clone(),
+                label: packed.label.clone(),
                 since: now,
                 runs_in: packed.runs_in,
                 // Nothing that arrived from elsewhere starts turns by itself.
                 results_to: match packed.results_to {
-                    ResultsTo::React => ResultsTo::Chat,
+                    ResultsTo::React | ResultsTo::Thread => ResultsTo::Chat,
                     to => to,
                 },
             });

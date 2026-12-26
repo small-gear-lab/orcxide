@@ -174,6 +174,8 @@ pub enum ResultsTo {
     /// The Home Chat too, where each result starts a turn of the bot.
     React,
     None,
+    /// A comment on the issue or pull request of the event.
+    Thread,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -207,9 +209,16 @@ pub struct Automation {
     pub except_from: Vec<String>,
     #[serde(default)]
     pub once: Option<Once>,
-    /// The pull request that `github:pr-watch` watches, as `owner/repo#n`.
+    /// The pull request that `github:pr-watch` watches, as `owner/repo#n`; for an event, the one issue or pull
+    /// request it is narrowed to.
     #[serde(default)]
     pub subject: Option<String>,
+    /// Only events whose text has this, in any case.
+    #[serde(default)]
+    pub contains: Option<String>,
+    /// Only this label, of `github:labeled`.
+    #[serde(default)]
+    pub label: Option<String>,
     /// The secret that a webhook has to show.
     #[serde(default)]
     pub token: Option<String>,
@@ -546,6 +555,8 @@ mod tests {
             results_to: ResultsTo::Chat,
             once: None,
             subject: None,
+            contains: None,
+            label: None,
             name: name.to_owned(),
             schedule: "30 9 * * *".to_owned(),
             agent: "claude".to_owned(),
@@ -578,6 +589,7 @@ mod tests {
         let event = |key: &str| Event {
             key: key.to_owned(),
             url: key.to_owned(),
+            ..Event::default()
         };
         let new = |events| store.take_new("watch", "here", events).expect("new");
         assert_eq!(new(vec![event("a")]), []);

@@ -232,7 +232,7 @@ fn safe(text: &str) -> String {
 }
 
 /// The environment, and for the trackers what the window keeps.
-fn environment(name: &str) -> Option<String> {
+pub fn environment(name: &str) -> Option<String> {
     let said = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let stored = tracker_of(name, &said).map_or_else(Stored::default, kept);
     crate::integrations::layered(said, stored)(name)

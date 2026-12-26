@@ -75,6 +75,8 @@ fn furnish(
                 token: None,
                 once: None,
                 subject: None,
+                contains: None,
+                label: None,
                 since: now,
             });
         }
