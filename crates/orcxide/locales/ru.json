@@ -3671,5 +3671,15 @@
   "Remove link": "Убрать привязку",
   "Push & Create PR": "Отправить и создать PR",
   "Push & Create MR": "Отправить и создать MR",
-  "The branch is pushed first. It is not forced.": "Сначала ветка отправляется, без force."
+  "The branch is pushed first. It is not forced.": "Сначала ветка отправляется, без force.",
+  "Review requested from {}": "Ревью запрошено у: {}",
+  "Reviewers": "Рецензенты",
+  "Assignees": "Исполнители",
+  "Comment on {}": "Комментарий к {}",
+  "Add this reaction?": "Добавить эту реакцию?",
+  "Remove your reaction?": "Убрать вашу реакцию?",
+  "Assignees added: {}": "Добавляемые исполнители: {}",
+  "Assignees removed: {}": "Убираемые исполнители: {}",
+  "Reviewers added: {}": "Добавляемые рецензенты: {}",
+  "Reviewers removed: {}": "Убираемые рецензенты: {}"
 }

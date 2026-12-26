@@ -16,6 +16,7 @@ use gpui_kit::*;
 use super::Workbench;
 use super::dialog::button;
 use super::diff::{colour, shown};
+use super::item_edit::OnLine;
 use super::new_ticket::NewTicket;
 use super::page::nothing;
 use super::ticket::Shown;
@@ -45,6 +46,10 @@ pub(super) struct Open {
     pub(super) file: usize,
     /// The thread of a comment on a line that the field answers, and where it is.
     pub(super) replying: Option<(u64, String)>,
+    /// The title and the description are being changed.
+    pub(super) editing: bool,
+    /// The line of the change that is being commented on.
+    pub(super) line: Option<OnLine>,
     /// Tells the last question about it from those before.
     ticket: u64,
 }
@@ -138,6 +143,8 @@ impl Workbench {
             tab: Tab::default(),
             file: 0,
             replying: None,
+            editing: false,
+            line: None,
             ticket: 0,
         });
         self.read_item(window, cx);
@@ -233,12 +240,16 @@ impl Workbench {
         let Some(detail) = &open.detail else {
             return page.into_any_element();
         };
+        if open.editing {
+            return page.child(self.item_editor(open, cx)).into_any_element();
+        }
         let content = match open.tab {
-            Tab::Conversation => Self::conversation(detail, cx),
+            Tab::Conversation => self.conversation(detail, cx),
             Tab::Checks => Self::checks(detail, cx),
             Tab::Files => self.changed_files(open, detail, cx),
         };
         page.child(Self::about(detail, cx))
+            .child(Self::item_changes(open, detail, cx))
             .children(open.target.pull.then(|| Self::tabs_of(open, detail, cx)))
             .children(
                 detail
@@ -247,6 +258,10 @@ impl Workbench {
                     .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
             )
             .child(content)
+            .children(
+                self.line_composer(open, cx)
+                    .filter(|_| open.tab == Tab::Files),
+            )
             .child(self.composer(open, detail, cx))
             .into_any_element()
     }
@@ -271,6 +286,12 @@ impl Workbench {
         }
         if !detail.assignees.is_empty() {
             said.push(trf("Assignees: {}", &[&detail.assignees.join(", ")]));
+        }
+        if !detail.reviewers.is_empty() {
+            said.push(trf(
+                "Review requested from {}",
+                &[&detail.reviewers.join(", ")],
+            ));
         }
         div()
             .flex()
@@ -335,7 +356,7 @@ impl Workbench {
             .overflow_y_scroll()
     }
 
-    fn conversation(detail: &Detail, cx: &Context<Self>) -> AnyElement {
+    fn conversation(&self, detail: &Detail, cx: &Context<Self>) -> AnyElement {
         let body = if detail.body.trim().is_empty() {
             div()
                 .flex_none()
@@ -346,13 +367,20 @@ impl Workbench {
                 .flex_none()
                 .child(untrusted("item-body", &detail.body))
         };
-        let entries = detail
-            .entries
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| Self::entry(index, entry, cx));
+        let entries = detail.entries.iter().enumerate().map(|(index, entry)| {
+            Self::entry(index, entry, cx).children(self.reactions(
+                index + 1,
+                &entry.subject,
+                detail,
+                cx,
+            ))
+        });
         Self::scrolled("item-said")
             .child(body)
+            .children(
+                self.reactions(0, &detail.subject, detail, cx)
+                    .map(Styled::flex_none),
+            )
             .children(entries)
             .into_any_element()
     }
@@ -456,12 +484,34 @@ impl Workbench {
                     }
                 }))
         });
-        let changes = lines.iter().map(|line| {
-            div()
+        let changes = lines.iter().enumerate().map(|(index, line)| {
+            // A line that is there after the change is commented on by its number there.
+            let at = line
+                .new
+                .map(|new| (new, false))
+                .or_else(|| line.old.map(|old| (old, true)));
+            let path = detail.files[open.file].0.clone();
+            let row = div()
+                .id(("item-line", index))
+                .debug_selector(move || format!("item-line-{index}"))
                 .flex_none()
                 .whitespace_nowrap()
                 .text_color(colour(line.kind, cx))
-                .child(shown(line))
+                .child(shown(line));
+            match at {
+                Some((number, old)) => row
+                    .cursor_pointer()
+                    .hover(|row| row.bg(cx.theme().muted))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let on = OnLine {
+                            path: path.clone(),
+                            line: number,
+                            old,
+                        };
+                        this.comment_on(on, window, cx);
+                    })),
+                None => row,
+            }
         });
         let mono = self
             .font

@@ -5,8 +5,11 @@
 //!
 //! The fields that are asked for and the parts that are shown follow Orca (<https://github.com/stablyai/orca>, commit
 //! 5958ef38fc61): src/main/github/project-view/work-item-details.ts, src/main/github/issues/issue-work-item-details.ts
-//! and src/renderer/src/components/github-item-dialog/.
+//! and src/renderer/src/components/github-item-dialog/. The reactions follow src/main/github/comments/comment-reactions.ts
+//! and what can be given as labels, assignees and reviewers src/main/github/client/update/ (commit 9e2ada721b08).
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+
+use std::collections::HashMap;
 
 use orcxide_core::{DiffLine, patch_files};
 use serde_json::Value;
@@ -92,6 +95,26 @@ pub enum EntryKind {
     },
 }
 
+/// The reactions GitHub has, with what stands for each.
+pub const REACTIONS: [(&str, &str); 8] = [
+    ("THUMBS_UP", "👍"),
+    ("THUMBS_DOWN", "👎"),
+    ("LAUGH", "😄"),
+    ("HOORAY", "🎉"),
+    ("CONFUSED", "😕"),
+    ("HEART", "❤️"),
+    ("ROCKET", "🚀"),
+    ("EYES", "👀"),
+];
+
+/// How many gave one reaction to a text, and whether the user is among them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reaction {
+    pub content: &'static str,
+    pub count: u64,
+    pub mine: bool,
+}
+
 /// Something that was said.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -100,6 +123,8 @@ pub struct Entry {
     pub when: String,
     pub kind: EntryKind,
     pub body: String,
+    /// What GitHub knows it by, which a reaction is given to; empty when it did not say.
+    pub subject: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,6 +145,17 @@ pub struct Detail {
     pub url: String,
     pub labels: Vec<String>,
     pub assignees: Vec<String>,
+    /// Who is asked to review and has not yet.
+    pub reviewers: Vec<String>,
+    /// The labels of the repository, and who can be assigned or asked to review; empty when not read.
+    pub labels_offered: Vec<String>,
+    pub people: Vec<String>,
+    /// The ways to merge that the repository allows, the default first.
+    pub merge_methods: Vec<&'static str>,
+    /// What GitHub knows the item by.
+    pub subject: String,
+    /// By what they were given to.
+    pub reactions: HashMap<String, Vec<Reaction>>,
     /// The branch it goes into and the one it comes from.
     pub base: String,
     pub head: String,
@@ -160,12 +196,14 @@ pub(super) fn viewed(view: &Value) -> Detail {
         when: line(&said["createdAt"]),
         kind: EntryKind::Comment,
         body: text(&said["body"]),
+        subject: line(&said["id"]),
     });
     let reviews = list(&view["reviews"]).map(|said| Entry {
         author: line(&said["author"]["login"]),
         when: line(&said["submittedAt"]),
         kind: EntryKind::Review(line(&said["state"])),
         body: text(&said["body"]),
+        subject: line(&said["id"]),
     });
     // A review that only comments, with nothing of its own, holds nothing but its comments on lines.
     let reviews = reviews.filter(|entry| {
@@ -193,6 +231,18 @@ pub(super) fn viewed(view: &Value) -> Detail {
         url: line(&view["url"]),
         labels: names(&view["labels"], "name"),
         assignees: names(&view["assignees"], "login"),
+        // A team that is asked has a name, not a login.
+        reviewers: list(&view["reviewRequests"])
+            .map(|one| {
+                line(if one["login"].is_string() {
+                    &one["login"]
+                } else {
+                    &one["slug"]
+                })
+            })
+            .filter(|name| !name.is_empty())
+            .collect(),
+        subject: line(&view["id"]),
         base: line(&view["baseRefName"]),
         head: line(&view["headRefName"]),
         head_commit: line(&view["headRefOid"]),
@@ -220,8 +270,74 @@ fn on_lines(answer: &Value) -> impl Iterator<Item = Entry> {
                 thread: said["in_reply_to_id"].as_u64().unwrap_or(id),
             },
             body: text(&said["body"]),
+            subject: line(&said["node_id"]),
         })
     })
+}
+
+/// Read what can be chosen for the item, and the reactions. What is not told is only not offered.
+fn offered(gh: &Gh, target: &Target, detail: &mut Detail) {
+    let repository = target.repository();
+    let labels = [
+        "label",
+        "list",
+        "--repo",
+        &repository,
+        "--limit",
+        "200",
+        "--json",
+        "name",
+    ];
+    if let Ok(found) = gh.json(&labels) {
+        detail.labels_offered = names(&found, "name");
+    }
+    let path = target.api("assignees?per_page=100");
+    if let Ok(found) = gh.json(&["api", "--hostname", &target.host, &path]) {
+        detail.people = names(&found, "login");
+    }
+    if target.pull && detail.state == "OPEN" {
+        detail.merge_methods = merge_methods(gh, target);
+    }
+    let subjects: Vec<String> = std::iter::once(&detail.subject)
+        .chain(detail.entries.iter().map(|entry| &entry.subject))
+        .filter(|subject| !subject.is_empty())
+        // The most one question takes.
+        .take(100)
+        .map(|subject| format!("ids[]={subject}"))
+        .collect();
+    if subjects.is_empty() {
+        return;
+    }
+    let query = format!("query={REACTIONS_QUERY}");
+    let mut asked = vec!["api", "--hostname", &target.host, "graphql", "-f", &query];
+    for subject in &subjects {
+        asked.extend(["-f", subject]);
+    }
+    if let Ok(answer) = gh.json(&asked) {
+        detail.reactions = reactions(&answer);
+    }
+}
+
+const REACTIONS_QUERY: &str = "query($ids: [ID!]!) { nodes(ids: $ids) { ... on Reactable { id \
+     reactionGroups { content viewerHasReacted reactors { totalCount } } } } }";
+
+fn reactions(answer: &Value) -> HashMap<String, Vec<Reaction>> {
+    list(&answer["data"]["nodes"])
+        .filter_map(|node| {
+            let given = list(&node["reactionGroups"]).filter_map(|group| {
+                let count = group["reactors"]["totalCount"].as_u64()?;
+                let (content, _) = REACTIONS
+                    .iter()
+                    .find(|(content, _)| group["content"] == *content)?;
+                (count > 0).then(|| Reaction {
+                    content,
+                    count,
+                    mine: group["viewerHasReacted"] == true,
+                })
+            });
+            Some((node["id"].as_str()?.to_owned(), given.collect()))
+        })
+        .collect()
 }
 
 /// The ways to merge that the repository allows, the default first; empty when GitHub does not say.
@@ -255,10 +371,11 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
     let number = target.number.to_string();
     let repository = target.repository();
     let kind = if target.pull { "pr" } else { "issue" };
-    let shared = "number,title,body,state,author,labels,assignees,url,comments";
+    let shared = "id,number,title,body,state,author,labels,assignees,url,comments";
     let fields = if target.pull {
         format!(
-            "{shared},isDraft,baseRefName,headRefName,headRefOid,reviewDecision,reviews,statusCheckRollup"
+            "{shared},isDraft,baseRefName,headRefName,headRefOid,reviewDecision,reviews,reviewRequests,\
+             statusCheckRollup"
         )
     } else {
         shared.to_owned()
@@ -303,6 +420,7 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
         }
     }
     detail.entries.sort_by(|a, b| a.when.cmp(&b.when));
+    offered(gh, target, &mut detail);
     Ok(detail)
 }
 
@@ -332,6 +450,23 @@ mod tests {
         ] {
             assert_eq!(Target::of(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn reactions_are_counted_and_those_of_the_user_marked() {
+        let answer = json!({"data": {"nodes": [{"id": "I_1", "reactionGroups": [
+            {"content": "THUMBS_UP", "viewerHasReacted": true, "reactors": {"totalCount": 2}},
+            {"content": "EYES", "viewerHasReacted": false, "reactors": {"totalCount": 0}},
+        ]}, null]}});
+        let found = reactions(&answer);
+        assert_eq!(
+            found["I_1"],
+            [Reaction {
+                content: "THUMBS_UP",
+                count: 2,
+                mine: true
+            }]
+        );
     }
 
     #[test]

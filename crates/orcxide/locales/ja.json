@@ -3670,5 +3670,15 @@
   "Remove link": "リンクを解除",
   "Push & Create PR": "プッシュして PR を作成",
   "Push & Create MR": "プッシュして MR を作成",
-  "The branch is pushed first. It is not forced.": "先にブランチをプッシュします。force はしません。"
+  "The branch is pushed first. It is not forced.": "先にブランチをプッシュします。force はしません。",
+  "Review requested from {}": "{} にレビューを依頼中",
+  "Reviewers": "レビュアー",
+  "Assignees": "担当者",
+  "Comment on {}": "{} へのコメント",
+  "Add this reaction?": "このリアクションを付けますか？",
+  "Remove your reaction?": "自分のリアクションを外しますか？",
+  "Assignees added: {}": "追加する担当者: {}",
+  "Assignees removed: {}": "外す担当者: {}",
+  "Reviewers added: {}": "追加するレビュアー: {}",
+  "Reviewers removed: {}": "外すレビュアー: {}"
 }

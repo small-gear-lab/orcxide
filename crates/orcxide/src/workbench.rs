@@ -110,6 +110,7 @@ mod handoff;
 mod hidden_projects;
 mod hosts;
 mod integrations;
+mod item_edit;
 mod jump;
 mod keybound;
 mod listing;

@@ -18,6 +18,24 @@ pub enum Verdict {
     RequestChanges,
 }
 
+/// What is given to an item by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Given {
+    Labels,
+    Assignees,
+    Reviewers,
+}
+
+impl Given {
+    const fn option(self) -> &'static str {
+        match self {
+            Self::Labels => "label",
+            Self::Assignees => "assignee",
+            Self::Reviewers => "reviewer",
+        }
+    }
+}
+
 /// Why an issue is closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
@@ -82,6 +100,30 @@ pub enum Write {
         target: Target,
         title: Option<(String, String)>,
         body: Option<(String, String)>,
+    },
+    /// Which of labels, assignees or reviewers to give to an item and which to take away.
+    Assign {
+        target: Target,
+        what: Given,
+        add: Vec<String>,
+        remove: Vec<String>,
+    },
+    /// Give a reaction to a text, or take the one of the user back.
+    React {
+        target: Target,
+        subject: String,
+        content: &'static str,
+        on: bool,
+    },
+    /// A comment on a line of the change, as it was at `commit`.
+    LineComment {
+        target: Target,
+        commit: String,
+        path: String,
+        line: u32,
+        /// Of the lines before the change, not of those after it.
+        old: bool,
+        body: String,
     },
     NewIssue {
         repository: String,
@@ -194,6 +236,55 @@ fn on(target: &Target, words: &[&str], rest: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// The words that give and take by name. `gh` reads each value as a row of commas, so one with a comma is quoted.
+fn assigning(target: &Target, what: Given, add: &[String], remove: &[String]) -> Vec<String> {
+    let field = |name: &String| {
+        if name.contains([',', '"']) {
+            format!("\"{}\"", name.replace('"', "\"\""))
+        } else {
+            name.clone()
+        }
+    };
+    let option = what.option();
+    let words: Vec<String> = add
+        .iter()
+        .map(|name| format!("--add-{option}={}", field(name)))
+        .chain(
+            remove
+                .iter()
+                .map(|name| format!("--remove-{option}={}", field(name))),
+        )
+        .collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    on(target, &["edit"], &words)
+}
+
+fn reacting(target: &Target, subject: &str, content: &str, given: bool) -> Vec<String> {
+    let mutation = if given {
+        "addReaction"
+    } else {
+        "removeReaction"
+    };
+    let query = format!(
+        "query=mutation($subjectId: ID!, $content: ReactionContent!) {{ {mutation}(input: {{ \
+         subjectId: $subjectId, content: $content }}) {{ subject {{ id }} }} }}"
+    );
+    [
+        "api",
+        "--hostname",
+        &target.host,
+        "graphql",
+        "-f",
+        &query,
+        "-f",
+        &format!("subjectId={subject}"),
+        "-f",
+        &format!("content={content}"),
+    ]
+    .map(str::to_owned)
+    .into()
+}
+
 /// The words that merge.
 fn merging(target: &Target, method: &str, auto: bool, head: &str) -> Vec<String> {
     let method = match method {
@@ -304,6 +395,24 @@ impl Write {
                 words.extend(["--input".to_owned(), "-".to_owned()]);
                 words
             }
+            Self::Assign {
+                target,
+                what,
+                add,
+                remove,
+            } => assigning(target, *what, add, remove),
+            Self::React {
+                target,
+                subject,
+                content,
+                on: given,
+            } => reacting(target, subject, content, *given),
+            Self::LineComment { target, .. } => {
+                let path = format!("pulls/{}/comments", target.number);
+                let mut words = api(target, "POST", &path);
+                words.extend(["--input".to_owned(), "-".to_owned()]);
+                words
+            }
             Self::NewIssue {
                 repository, title, ..
             } => creation("issue", repository, title, &[]),
@@ -338,6 +447,23 @@ impl Write {
             | Self::NewPull { body, .. } => Some(body.clone()),
             Self::Review { body, .. } => (!body.is_empty()).then(|| body.clone()),
             Self::Reply { body, .. } => Some(json!({ "body": body }).to_string()),
+            Self::LineComment {
+                commit,
+                path,
+                line,
+                old,
+                body,
+                ..
+            } => Some(
+                json!({
+                    "body": body,
+                    "commit_id": commit,
+                    "path": path,
+                    "line": line,
+                    "side": if *old { "LEFT" } else { "RIGHT" },
+                })
+                .to_string(),
+            ),
             Self::Edit { title, body, .. } => {
                 let mut changed = serde_json::Map::new();
                 for (key, value) in [("title", title), ("body", body)] {
@@ -352,6 +478,8 @@ impl Write {
             | Self::Ready { .. }
             | Self::Merge { .. }
             | Self::Rerun { .. }
+            | Self::Assign { .. }
+            | Self::React { .. }
             | Self::ResolveThread { .. } => None,
         }
     }
@@ -362,6 +490,7 @@ impl Write {
             Self::Comment { body, .. }
             | Self::Reply { body, .. }
             | Self::Review { body, .. }
+            | Self::LineComment { body, .. }
             | Self::NewIssue { body, .. }
             | Self::NewPull { body, .. } => Some(body),
             _ => None,
@@ -467,6 +596,52 @@ mod tests {
             "gh api --hostname github.com --method PATCH repos/o/n/pulls/7 --input -"
         );
         assert_eq!(edit.input().as_deref(), Some(r#"{"title":"new"}"#));
+    }
+
+    #[test]
+    fn names_reactions_and_line_comments_are_told_to_gh() {
+        let pull = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+        let labels = Write::Assign {
+            target: pull.clone(),
+            what: Given::Labels,
+            add: vec!["a,b".to_owned()],
+            remove: vec!["old".to_owned()],
+        };
+        assert_eq!(
+            labels.arguments(),
+            [
+                "pr",
+                "edit",
+                "7",
+                "--repo",
+                "github.com/o/n",
+                "--add-label=\"a,b\"",
+                "--remove-label=old"
+            ]
+        );
+        let react = Write::React {
+            target: pull.clone(),
+            subject: "IC_1".to_owned(),
+            content: "HEART",
+            on: false,
+        };
+        assert!(react.command().contains("removeReaction"));
+        let line = Write::LineComment {
+            target: pull,
+            commit: "abc".to_owned(),
+            path: "src/a.rs".to_owned(),
+            line: 3,
+            old: true,
+            body: "@x".to_owned(),
+        };
+        assert_eq!(
+            line.command(),
+            "gh api --hostname github.com --method POST repos/o/n/pulls/7/comments --input -"
+        );
+        assert_eq!(
+            line.input().as_deref(),
+            Some(r#"{"body":"@x","commit_id":"abc","path":"src/a.rs","line":3,"side":"LEFT"}"#)
+        );
     }
 
     #[test]

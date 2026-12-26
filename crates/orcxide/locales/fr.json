@@ -3671,5 +3671,15 @@
   "Remove link": "Retirer le lien",
   "Push & Create PR": "Pousser et créer la PR",
   "Push & Create MR": "Pousser et créer la MR",
-  "The branch is pushed first. It is not forced.": "La branche est d'abord poussée, sans forcer."
+  "The branch is pushed first. It is not forced.": "La branche est d'abord poussée, sans forcer.",
+  "Review requested from {}": "Relecture demandée à {}",
+  "Reviewers": "Relecteurs",
+  "Assignees": "Personnes assignées",
+  "Comment on {}": "Commenter {}",
+  "Add this reaction?": "Ajouter cette réaction ?",
+  "Remove your reaction?": "Retirer votre réaction ?",
+  "Assignees added: {}": "Assignés ajoutés : {}",
+  "Assignees removed: {}": "Assignés retirés : {}",
+  "Reviewers added: {}": "Relecteurs ajoutés : {}",
+  "Reviewers removed: {}": "Relecteurs retirés : {}"
 }

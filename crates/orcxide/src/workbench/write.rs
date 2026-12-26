@@ -23,9 +23,9 @@ use super::{Overlay, Workbench};
 use crate::github::Gh;
 use crate::github::hosted::item::{Change, Reference};
 use crate::github::hosted::{self, NewReview, Provider};
-use crate::github::item::{Detail, Target, clean};
+use crate::github::item::{Detail, REACTIONS, Target, clean};
 use crate::github::items::Act;
-use crate::github::write::{Reason, Verdict, Write};
+use crate::github::write::{Given, Reason, Verdict, Write};
 use crate::i18n::{tr, trf};
 
 /// The largest template of pull requests that is read, in bytes.
@@ -38,6 +38,10 @@ pub(super) enum Field {
     Reply(Target, u64),
     /// The title of an issue or pull request, which is being changed.
     PullTitle(Target),
+    /// The description of an issue or pull request, which is being changed.
+    EditBody(Target),
+    /// A comment on a line of a change.
+    LineComment(Target),
     /// The number or address of a pull request to link to the workspace.
     LinkPull,
     /// Of a new issue, or of a new pull request of a branch, in a repository.
@@ -104,7 +108,11 @@ fn fields_of(write: &Write) -> Vec<Field> {
         Write::Review { target, body, .. } if !body.is_empty() => {
             vec![Field::Comment(target.clone())]
         }
-        Write::Edit { target, .. } => vec![Field::PullTitle(target.clone())],
+        Write::Edit { target, .. } => vec![
+            Field::PullTitle(target.clone()),
+            Field::EditBody(target.clone()),
+        ],
+        Write::LineComment { target, .. } => vec![Field::LineComment(target.clone())],
         Write::NewIssue { repository, .. } => vec![
             Field::Title(repository.clone(), None),
             Field::Body(repository.clone(), None),
@@ -306,7 +314,9 @@ const REBASE_TITLE: &str = "Rebase and merge PR #{}?";
 /// What the question for `write` is called, what its button says and whether something is lost.
 fn headline(write: &Write) -> (String, &'static str, bool) {
     let (title, confirm, destructive) = match write {
-        Write::Comment { .. } | Write::Reply { .. } => (tr("Send this comment?"), "Send", false),
+        Write::Comment { .. } | Write::Reply { .. } | Write::LineComment { .. } => {
+            (tr("Send this comment?"), "Send", false)
+        }
         Write::Close { .. } => (tr("Close it on GitHub?"), "Close it", true),
         Write::Reopen { .. } => (tr("Reopen it on GitHub?"), "Reopen", false),
         Write::Ready { draft: false, .. } => {
@@ -340,6 +350,11 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
         Write::NewPull { .. } => (tr("Create this pull request?"), "Create", false),
         Write::Rerun { .. } => (tr("Run these checks again?"), "Rerun", false),
         Write::Edit { .. } => (tr("Change this on GitHub?"), "Change", true),
+        Write::Assign { remove, .. } => {
+            (tr("Change this on GitHub?"), "Change", !remove.is_empty())
+        }
+        Write::React { on: true, .. } => (tr("Add this reaction?"), "Add", false),
+        Write::React { on: false, .. } => (tr("Remove your reaction?"), "Remove", true),
         Write::ResolveThread { resolve: true, .. } => {
             (tr("Resolve this conversation?"), "Resolve", false)
         }
@@ -357,6 +372,24 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
         _ => title.to_owned(),
     };
     (title, confirm, destructive)
+}
+
+/// What is given and what is taken away, in words.
+fn assigned(what: Given, add: &[String], remove: &[String]) -> Vec<Line> {
+    let (added, removed) = match what {
+        Given::Labels => (tr("Labels added: {}"), tr("Labels removed: {}")),
+        Given::Assignees => (tr("Assignees added: {}"), tr("Assignees removed: {}")),
+        Given::Reviewers => (tr("Reviewers added: {}"), tr("Reviewers removed: {}")),
+    };
+    let filled = |said: &str, names: &[String]| said.replacen("{}", &names.join(", "), 1);
+    let mut lines = Vec::new();
+    if !add.is_empty() {
+        lines.push(Line::Text(filled(added, add)));
+    }
+    if !remove.is_empty() {
+        lines.push(Line::Warning(filled(removed, remove)));
+    }
+    lines
 }
 
 /// What the question for `write` says: where it goes, what runs, and the text that goes with it.
@@ -399,7 +432,10 @@ fn explanation(write: &Write) -> Vec<Line> {
         | Write::Review { target, .. }
         | Write::Merge { target, .. }
         | Write::Rerun { target, .. }
-        | Write::Edit { target, .. } => {
+        | Write::Edit { target, .. }
+        | Write::Assign { target, .. }
+        | Write::React { target, .. }
+        | Write::LineComment { target, .. } => {
             lines.push(Line::Text(format!(
                 "{} #{}",
                 target.repository(),
@@ -429,6 +465,16 @@ fn explanation(write: &Write) -> Vec<Line> {
                 ));
                 lines.push(Line::Item(was.clone()));
             }
+        }
+        Write::Assign {
+            what, add, remove, ..
+        } => lines.extend(assigned(*what, add, remove)),
+        Write::React { content, .. } => {
+            let emoji = REACTIONS.iter().find(|(known, _)| known == content);
+            lines.extend(emoji.map(|(_, emoji)| Line::Item((*emoji).to_owned())));
+        }
+        Write::LineComment { path, line, .. } => {
+            lines.push(Line::Text(format!("{path}:{line}")));
         }
         _ => {}
     }
@@ -591,12 +637,13 @@ impl Workbench {
             let sent = self.written(&key, cx);
             // What was typed since then stays.
             let goes = match &key {
-                Field::Comment(_) | Field::Reply(..) | Field::Body(..) => {
+                Field::Comment(_) | Field::Reply(..) | Field::Body(..) | Field::LineComment(_) => {
                     write.text() == Some(sent.as_str())
                 }
                 Field::Title(..)
                 | Field::Base(..)
                 | Field::PullTitle(_)
+                | Field::EditBody(_)
                 | Field::LinkPull
                 | Field::TicketTitle(_)
                 | Field::TicketLabels(_)
@@ -625,6 +672,13 @@ impl Workbench {
             return;
         }
         let shown = self.overlay == Some(Overlay::Tasks);
+        if let Some(open) = &mut self.review.open {
+            match write {
+                Write::Edit { target, .. } if open.target == *target => open.editing = false,
+                Write::LineComment { target, .. } if open.target == *target => open.line = None,
+                _ => {}
+            }
+        }
         match write {
             Write::NewIssue { .. } | Write::NewPull { .. } => {
                 let made = answer.lines().rev().find_map(Target::of);
@@ -923,7 +977,14 @@ impl Workbench {
                 ];
                 // A draft is not merged.
                 if !detail.draft {
-                    buttons.push(acts("item-merge", tr("Merge"), Act::Merge(None)));
+                    let merge = Self::merge_menu(
+                        "item-merge",
+                        target.clone(),
+                        Some(directory.clone()),
+                        &detail.merge_methods,
+                        cx,
+                    );
+                    buttons.push(div().id("item-merge-menu").child(merge));
                     buttons.push(acts("item-auto", tr("Auto-merge"), Act::AutoMerge));
                 }
                 buttons

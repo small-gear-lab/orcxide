@@ -3671,5 +3671,15 @@
   "Remove link": "移除連結",
   "Push & Create PR": "推送並建立 PR",
   "Push & Create MR": "推送並建立 MR",
-  "The branch is pushed first. It is not forced.": "會先推送分支（不強制）。"
+  "The branch is pushed first. It is not forced.": "會先推送分支（不強制）。",
+  "Review requested from {}": "已請求 {} 審查",
+  "Reviewers": "審查者",
+  "Assignees": "指派對象",
+  "Comment on {}": "評論 {}",
+  "Add this reaction?": "要加上這個回應嗎？",
+  "Remove your reaction?": "要移除你的回應嗎？",
+  "Assignees added: {}": "新增指派：{}",
+  "Assignees removed: {}": "移除指派：{}",
+  "Reviewers added: {}": "新增審查者：{}",
+  "Reviewers removed: {}": "移除審查者：{}"
 }

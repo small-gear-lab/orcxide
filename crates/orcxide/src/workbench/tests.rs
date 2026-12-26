@@ -4375,7 +4375,7 @@ fn an_item_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
     });
     assert_eq!(
         calls(&root),
-        "issue view 1 --repo github.com/o/n --json number,title,body,state,author,labels,assignees,url,comments\n"
+        "issue view 1 --repo github.com/o/n --json id,number,title,body,state,author,labels,assignees,url,comments\n"
     );
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -11503,5 +11503,116 @@ fn a_webhook_is_signed_and_its_key_and_hook_go_only_once_agreed(cx: &mut TestApp
     press("delete-hook-0", cx);
     press("delete-hook-both", cx);
     assert_eq!(automations.automations().expect("read"), []);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const EDIT_ANSWERS: &str = r#"
+"pr view 7 "*) printf '%s' '{"id":"PR_1","title":"Fix it","body":"why","state":"OPEN","url":"https://github.com/o/n/pull/7","headRefOid":"abc","author":{"login":"a"},"labels":[{"name":"old"}],"reviewRequests":[{"login":"r"}],"comments":[{"id":"IC_1","author":{"login":"c"},"createdAt":"2026-01-02T00:00:00Z","body":"hello"}]}';;
+"pr diff 7 --repo github.com/o/n") printf 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two\n';;
+"label list --repo github.com/o/n "*) printf '%s' '[{"name":"bug"},{"name":"old"}]';;
+"api --hostname github.com repos/o/n/assignees?per_page=100") printf '%s' '[{"login":"a"},{"login":"b"}]';;
+"repo view github.com/o/n "*) printf '%s' '{"viewerDefaultMergeMethod":"SQUASH","mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":false}';;
+"api --hostname github.com graphql -f query=query"*) printf '%s' '{"data":{"nodes":[{"id":"IC_1","reactionGroups":[{"content":"HEART","viewerHasReacted":true,"reactors":{"totalCount":1}}]}]}}';;
+"api --hostname github.com graphql -f query=mutation"*) ;;
+"api --hostname github.com --method "*) cat >> given;;
+"#;
+
+fn click_on(cx: &mut VisualTestContext, name: &'static str) {
+    let at = cx.debug_bounds(name).expect(name).center();
+    cx.simulate_click(at, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+}
+
+/// Refuse the question that is open, then ask it again with `ask` and agree. Nothing that writes runs before that.
+fn refuse_then_agree(
+    view: &Entity<Workbench>,
+    root: &Path,
+    written: &str,
+    cx: &mut VisualTestContext,
+    ask: impl Fn(&mut VisualTestContext),
+) -> String {
+    ask(cx);
+    let said = asked(view, cx).expect("a question");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!calls(root).contains(written), "{}", calls(root));
+    ask(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(calls(root).contains(written), "{}", calls(root));
+    said
+}
+
+#[gpui_kit::test]
+fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let root = stand_in(&view, "edit-pull", EDIT_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target.clone(), root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    let read = view.read_with(cx, |this, _| {
+        let open = this.review.open.as_ref().expect("shown");
+        open.detail.clone().expect("read")
+    });
+    assert_eq!(read.labels_offered, ["bug", "old"]);
+    assert_eq!(read.people, ["a", "b"]);
+    assert_eq!(read.reviewers, ["r"]);
+    assert_eq!(read.merge_methods, ["SQUASH", "MERGE"]);
+
+    // The reaction of the user is taken back.
+    let said = refuse_then_agree(&view, &root, "removeReaction", cx, |cx| {
+        click_on(cx, "reaction-1-0");
+    });
+    assert!(said.contains("Remove your reaction?"), "{said}");
+    assert!(calls(&root).contains("subjectId=IC_1"));
+
+    // The first label that is offered is not on it, so choosing it puts it on.
+    let said = refuse_then_agree(&view, &root, "pr edit 7", cx, |cx| {
+        click_on(cx, "item-labels");
+        cx.simulate_keystrokes("down enter");
+        cx.run_until_parked();
+    });
+    assert!(said.contains("Labels added: bug"), "{said}");
+    assert!(calls(&root).contains("--add-label=bug"));
+
+    click_on(cx, "item-edit");
+    let key = Field::EditBody(target.clone());
+    assert_eq!(typed(&view, &key, cx), "why");
+    type_into(&view, key, "because", cx);
+    let said = refuse_then_agree(&view, &root, "--method PATCH repos/o/n/pulls/7", cx, |cx| {
+        click_on(cx, "item-save");
+    });
+    assert!(said.contains("What it says now is replaced:"), "{said}");
+    assert!(said.contains("why") && said.contains("because"), "{said}");
+
+    // A comment on the line that the change adds.
+    view.update(cx, |this, cx| {
+        this.review.open.as_mut().expect("shown").tab = review::Tab::Files;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let added = read.files[0]
+        .1
+        .iter()
+        .position(|line| line.new == Some(1))
+        .expect("an added line");
+    let added: &'static str = Box::leak(format!("item-line-{added}").into_boxed_str());
+    click_on(cx, added);
+    type_into(&view, Field::LineComment(target), "rename this", cx);
+    let posted = "--method POST repos/o/n/pulls/7/comments";
+    let said = refuse_then_agree(&view, &root, posted, cx, |cx| click_on(cx, "line-send"));
+    assert!(
+        said.contains("a:1") && said.contains("rename this"),
+        "{said}"
+    );
+    let given = std::fs::read_to_string(root.join("given")).expect("given");
+    assert!(
+        given.contains(r#""path":"a","line":1,"side":"RIGHT""#),
+        "{given}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }

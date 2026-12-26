@@ -3671,5 +3671,15 @@
   "Remove link": "Bağlantıyı kaldır",
   "Push & Create PR": "Gönder ve PR oluştur",
   "Push & Create MR": "Gönder ve MR oluştur",
-  "The branch is pushed first. It is not forced.": "Önce dal gönderilir. Zorlanmaz."
+  "The branch is pushed first. It is not forced.": "Önce dal gönderilir. Zorlanmaz.",
+  "Review requested from {}": "{} kişisinden inceleme istendi",
+  "Reviewers": "İnceleyenler",
+  "Assignees": "Atananlar",
+  "Comment on {}": "{} üzerine yorum",
+  "Add this reaction?": "Bu tepki eklensin mi?",
+  "Remove your reaction?": "Tepkiniz kaldırılsın mı?",
+  "Assignees added: {}": "Eklenen atananlar: {}",
+  "Assignees removed: {}": "Kaldırılan atananlar: {}",
+  "Reviewers added: {}": "Eklenen inceleyenler: {}",
+  "Reviewers removed: {}": "Kaldırılan inceleyenler: {}"
 }
