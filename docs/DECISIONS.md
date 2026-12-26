@@ -492,12 +492,20 @@ Writing: comments, replies to a thread on a line, closing and reopening (an issu
 ready and draft, approving, requesting changes, merging, and new issues and pull requests. Each is made first and asked
 about with the repository, the number, the whole text and the `gh` command that would run; Cancel is chosen at the
 start. This replaces the two presses of Approve and Merge in the list. A merge is held to the commit that was shown
-(`--match-head-commit`), with the method the repository has as its default; choosing another method is not built.
-One thing is sent at a time, and the field a text was typed in keeps it until it was sent, also over another item or
-another page, but not over closing the window. A new pull request is of the branch of the workspace; the window does
-not push it, and says when it is not pushed. Its description starts with the template of the repository, unless that
-is a link that leads out of it. Not built: editing titles, texts, labels, assignees and reviewers, reactions, resolving
-threads, closing as a duplicate, comments on a line of the change, and a pull request from a fork.
+(`--match-head-commit`), with the method the repository has as its default unless another is chosen. One thing is sent
+at a time, and the field a text was typed in keeps it until it was sent, also over another item or another page, but not
+over closing the window. A new pull request is of the branch of the workspace, which is pushed first, without force,
+when it has not been (#642); the question says so. Its description starts with the template of the repository, unless
+that is a link that leads out of it. Not built: resolving threads, closing as a duplicate, and a pull request from a
+fork.
+
+The page of an item also changes it (#642): the title and the description, its labels, assignees and reviewers, the
+reactions to the description, comments and reviews, a comment on a line of the change, and the way it is merged (one
+the repository allows). Each is asked about like the rest; what is replaced is shown whole in the question. Labels,
+assignees and reviewers are chosen from menus and given one at a time with `gh pr edit` or `gh issue edit`; reactions
+and comments on lines go through `gh api`. A menu offers only what GitHub told: the labels (at most 200) and those who
+can be assigned (the first 100), who are also offered as reviewers; teams cannot be asked. A comment is on one line,
+chosen by a click; a range of lines and reactions to the comments on lines are not built.
 
 Filtering: pull requests and issues or one of them; open, closed, merged or any state; anyone's, created by or
 assigned to the user, or waiting for their review; and a text for the search of GitHub, sent with Enter. `gh` is asked
