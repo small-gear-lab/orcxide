@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{Reader, SkillRoots};
+use orcxide_core::{Reader, SkillRoots, skills};
 use serde_json::{Value, json};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
@@ -300,6 +300,120 @@ fn install(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
     })
 }
 
+const fn reader_name(reader: Reader) -> &'static str {
+    match reader {
+        Reader::Claude => "claude",
+        Reader::Codex => "codex",
+        Reader::Shared => "universal",
+    }
+}
+
+/// The skills that are there for the agents, of the user and of the project at `project`.
+fn installed(roots: &SkillRoots, project: Option<&Path>) -> Reply {
+    let found = skills(roots, project);
+    let rows: Vec<Value> = found
+        .iter()
+        .map(|skill| {
+            json!({"id": skill.path, "name": skill.name, "description": skill.description,
+                "providers": [reader_name(skill.reader)],
+                "sourceKind": if skill.of_project { "repo" } else { "home" }})
+        })
+        .collect();
+    let text = if found.is_empty() {
+        "No installed skills found.".to_owned()
+    } else {
+        found
+            .iter()
+            .map(|skill| {
+                let description = match skill.description.as_str() {
+                    "" => "No description",
+                    said => said,
+                };
+                let place = if skill.of_project { "Project" } else { "Home" };
+                format!(
+                    "{} ({})\n  {description}\n  {place} ({})",
+                    skill.name,
+                    skill.path.display(),
+                    reader_name(skill.reader)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Reply {
+        result: json!({"skills": rows}),
+        text,
+    }
+}
+
+/// Bring the skills of orcxide that are installed to what this program brings; none is added.
+fn update(roots: &SkillRoots, call: &Call) -> Result<Reply, Failure> {
+    let asked = call.all("skill");
+    if call.has("all") && !asked.is_empty() {
+        return Err(Failure::argument("Use either --all or --skill, not both."));
+    }
+    let mut wanted: Vec<&Bundled> = Vec::new();
+    for name in &asked {
+        wanted.push(named(name)?);
+    }
+    if call.has("all") {
+        wanted = BUNDLED.iter().collect();
+    }
+    if wanted.is_empty() {
+        let mut lines = vec!["Choose one or more skills to update:".to_owned()];
+        lines.extend(BUNDLED.iter().map(|skill| format!("  {}", skill.name)));
+        lines.push(String::new());
+        lines.push("Usage: orcxide skills update --skill <name> [--skill <name> ...]".to_owned());
+        lines.push("   or: orcxide skills update --all".to_owned());
+        return Ok(Reply {
+            text: lines.join("\n"),
+            ..names()
+        });
+    }
+    let places: Vec<Place> = plan(&wanted, &directories(roots, call)?)
+        .into_iter()
+        .filter(|place| place.action != Action::Install)
+        .collect();
+    let dry = call.has("dry-run");
+    let force = call.has("force");
+    let replaced =
+        |place: &Place| place.action == Action::Update || force && place.action == Action::Modified;
+    if !dry {
+        for place in places.iter().filter(|place| replaced(place)) {
+            write(place).map_err(|error| {
+                Failure::runtime(format!("{}: {error}", place.directory.display()))
+            })?;
+        }
+    }
+    let mut lines: Vec<String> = places
+        .iter()
+        .map(|p| format!("{}  {}  {}", p.action.name(), p.name, p.directory.display()))
+        .collect();
+    let missing: Vec<&str> = wanted
+        .iter()
+        .map(|skill| skill.name)
+        .filter(|name| !call.has("all") && !places.iter().any(|place| place.name == *name))
+        .collect();
+    lines.extend(missing.iter().map(|name| {
+        format!("{name}: not installed, so skipped. Install it with: orcxide skills install --skill {name}")
+    }));
+    if lines.is_empty() {
+        lines.push(
+            "No orcxide skills are installed here, so there is nothing to update.".to_owned(),
+        );
+    }
+    if !force && places.iter().any(|place| place.action == Action::Modified) {
+        lines.push(String::new());
+        lines
+            .push("Rerun with --force to replace the copies that were changed by hand.".to_owned());
+    }
+    Ok(Reply {
+        result: json!({"dryRun": dry, "skills": places.iter().map(row).collect::<Vec<_>>(),
+            "notInstalled": missing}),
+        text: lines.join("\n"),
+    })
+}
+
 fn of_user() -> Result<SkillRoots, Failure> {
     SkillRoots::of_user().ok_or_else(|| Failure::runtime("there is no home directory"))
 }
@@ -341,6 +455,30 @@ pub const SPECS: &[Spec] = &[
         run: |call| install(&of_user()?, call),
         ..SPEC
     },
+    Spec {
+        path: "skills update",
+        summary: "Update the installed skills of orcxide to the version this program brings",
+        usage: "skills update [--skill <name>]... [--all] [--agent <claude|codex|universal>] [--local] [--force] [--dry-run] [--json]",
+        flags: "skill all agent local force dry-run",
+        switches: "all local force dry-run",
+        notes: &[
+            "Only where a skill is already; it never adds one. Use `orcxide skills install` for that.",
+            "A skill that was changed by hand is left as it is without --force.",
+        ],
+        examples: &[
+            "orcxide skills update --all",
+            "orcxide skills update --skill orcxide-cli --dry-run",
+        ],
+        run: |call| update(&of_user()?, call),
+        ..SPEC
+    },
+    Spec {
+        path: "skills installed",
+        summary: "List the skills that are installed for the agents",
+        usage: "skills installed [--json]",
+        run: |call| Ok(installed(&of_user()?, Some(call.here))),
+        ..SPEC
+    },
 ];
 
 #[cfg(test)]
@@ -364,6 +502,7 @@ mod tests {
         let call = test_call(command, &here, words);
         match command {
             "skills get" => get(&call),
+            "skills update" => update(roots, &call),
             _ => install(roots, &call),
         }
     }
@@ -416,6 +555,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn update_touches_only_what_is_installed_and_installed_lists_it() {
+        let roots = roots("update");
+        let none = run(&roots, "skills update", &["--all"]).expect("nothing");
+        assert!(
+            none.text
+                .starts_with("No orcxide skills are installed here")
+        );
+        assert!(!roots.claude.exists(), "nothing was added");
+        let two = [
+            "--skill",
+            "orchestration",
+            "--skill",
+            "jira-tickets",
+            "--agent",
+            "claude",
+        ];
+        run(&roots, "skills install", &two).expect("both of two --skill");
+        let file = roots.claude.join("orchestration/SKILL.md");
+        assert!(roots.claude.join("jira-tickets/SKILL.md").is_file());
+        std::fs::write(&file, "mine").expect("write");
+        let kept = run(&roots, "skills update", &["--all"]).expect("kept");
+        assert!(kept.text.contains("--force"), "{}", kept.text);
+        assert_eq!(std::fs::read_to_string(&file).expect("read"), "mine");
+        run(&roots, "skills update", &["--all", "--force"]).expect("forced");
+        assert_eq!(
+            std::fs::read_to_string(&file).expect("read"),
+            BUNDLED[1].installed
+        );
+        let listed = installed(&roots, None);
+        assert_eq!(listed.result["skills"].as_array().expect("rows").len(), 2);
     }
 
     #[test]

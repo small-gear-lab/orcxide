@@ -48,7 +48,8 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 36] = [
+pub const COMMANDS: [&str; 37] = [
+    "agent-context",
     "jira",
     "linear",
     "tracker",
@@ -149,6 +150,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide file open|diff PATH      a file, or what changed in it, as a tab of its worktree
   orcxide chat list                past sessions of the agents, newest first
   orcxide chat read AGENT ID       what was said in one of Claude Code or Codex
+  orcxide agent-context             every command and its flags, for agents to read
+  orcxide skills installed|update  the skills that are there, and newer copies of those of orcxide
   orcxide account add              sign in to another account of Claude Code or Codex
   orcxide account list             the accounts of the configuration
   orcxide account rm               remove one, with what orcxide keeps of it

@@ -3405,3 +3405,13 @@ and Codex with `codex login --device-auth`. `account list --agent` and `account 
 folder added by hand stays on disk, and the agent's own sign-in is never removed. The former
 `account add AGENT NAME DIRECTORY` and `account remove AGENT NAME` still work and delete nothing. OpenCode and Devin
 accounts are not built: orcxide has no accounts for them.
+
+## Commands for discovering orcxide (#658)
+
+`orcxide agent-context` prints the commands of the registry in the shape of Orca's schema. `skills installed` lists
+what the agents can read, and `skills update` brings only the installed skills of orcxide to this version; a copy
+changed by hand stays without `--force`. A repeated `--skill` now keeps every name, for `skills install` too.
+
+Not built, because orcxide lacks what they act on: `skills share` (there is no publishing of skill bundles),
+`vm recipe doctor` (there are no per-workspace environment recipes), `mcp env` (it serves Orca's WSL terminals) and
+`profile state` (there is no profile database to recover).

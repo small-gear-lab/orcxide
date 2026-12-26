@@ -21,6 +21,7 @@ use crate::i18n::trf;
 use crate::integrations::Stored;
 
 mod browser;
+mod context;
 mod jira;
 mod linear;
 pub mod older;
@@ -69,6 +70,7 @@ pub const SPEC: Spec = Spec {
 };
 
 const GROUPS: &[&[Spec]] = &[
+    context::SPECS,
     crate::cli::accounts::SPECS,
     browser::SPECS,
     crate::cli::agent::SPECS,
@@ -337,7 +339,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
         // A flag that is given more than once, as --label, keeps all of its values.
         let value = match (flags.remove(flag), value) {
             (Some(Some(before)), Some(value))
-                if ["label", "url", "key", "chat"].contains(&flag) =>
+                if ["label", "url", "key", "chat", "skill"].contains(&flag) =>
             {
                 Some(format!("{before}{REPEATED}{value}"))
             }
