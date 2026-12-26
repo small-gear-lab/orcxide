@@ -24,8 +24,8 @@ use super::hosts::{hooks, on_host};
 use super::presence::speaking;
 use super::side::Side;
 use super::{Id, Overlay, Tab, Workbench, bots, presence};
-use crate::config::disabled_agent;
 use crate::config::{AgentsConfig, Surface};
+use crate::config::{disabled_agent, history_places};
 use crate::launch::{
     Launch, for_bot, for_new_session, grant_secrets, launches_of, terminal_command,
 };
@@ -408,18 +408,7 @@ impl Workbench {
 
     /// Where sessions are read: the usual places, and the directory of each account.
     pub(super) fn session_places(&self) -> Vec<(Option<String>, Roots)> {
-        let usual = self.session_roots.clone().map(|roots| (None, roots));
-        let accounts = self.agents.accounts.iter().map(|account| {
-            // Only the directory of its agent is looked in; the others are a path without sessions.
-            let mut roots = Roots::under(&account.directory.join("none"));
-            if account.agent == "codex" {
-                roots.codex.clone_from(&account.directory);
-            } else {
-                roots.claude.clone_from(&account.directory);
-            }
-            (Some(account.name.clone()), roots)
-        });
-        usual.into_iter().chain(accounts).collect()
+        history_places(self.session_roots.clone(), &self.agents.accounts)
     }
 
     pub(super) fn start_agent(

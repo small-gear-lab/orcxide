@@ -25,9 +25,14 @@ pub use subagents::{Subagent, SubagentState, chat_modified};
 mod tasks;
 pub use pictures::Picture;
 pub use tasks::{Background, Plan, Task, TaskStatus};
+mod search;
 #[cfg(test)]
 mod testing;
 mod within;
+pub use search::{
+    CONVERSATION_HITS_MOST, CONVERSATION_HITS_PAGE, ConversationHit, ConversationOrder,
+    ConversationSought, conversations, search_conversations,
+};
 pub use within::{ChatWithin, chats_within, delete_chat};
 
 pub use others::{add_resume_arguments, resume_arguments};
@@ -827,6 +832,32 @@ pub fn sessions_where(
     cache: Option<&Path>,
     wanted: impl Fn(&Session) -> bool,
 ) -> Vec<Session> {
+    let (mut files, databases) = candidates(roots);
+    files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
+    let workers = thread::available_parallelism().map_or(4, NonZero::get);
+    let mut known = cache.map_or_default(Cache::read);
+    known.forget_rows(&databases, files.iter().map(|c| c.file.as_path()));
+    let mut found = Vec::new();
+    // In batches, newest first, until there are enough: some files hold nothing the user said.
+    for batch in files.chunks(limit.max(1)) {
+        found.extend(
+            listed(batch, &mut known, workers)
+                .into_iter()
+                .filter(&wanted),
+        );
+        if found.len() >= limit {
+            break;
+        }
+    }
+    found.truncate(limit);
+    if let Some(cache) = cache {
+        known.write(cache);
+    }
+    found
+}
+
+/// The conversations under `roots`, not yet read, and the databases some of them are rows of.
+fn candidates(roots: &Roots) -> (Vec<Candidate>, Vec<PathBuf>) {
     let mut files = Vec::new();
     // One directory for each project; deeper are the files of subagents.
     add(&mut files, "claude", &roots.claude.join("projects"), 1);
@@ -853,27 +884,7 @@ pub fn sessions_where(
     opencode::find(roots, &mut files, &mut databases);
     devin::find(&roots.devin, &mut files, &mut databases);
     hermes::find(&roots.hermes, &mut files, &mut databases);
-    files.sort_by(|a, b| (b.modified, b.agent, &b.file).cmp(&(a.modified, a.agent, &a.file)));
-    let workers = thread::available_parallelism().map_or(4, NonZero::get);
-    let mut known = cache.map_or_default(Cache::read);
-    known.forget_rows(&databases, files.iter().map(|c| c.file.as_path()));
-    let mut found = Vec::new();
-    // In batches, newest first, until there are enough: some files hold nothing the user said.
-    for batch in files.chunks(limit.max(1)) {
-        found.extend(
-            listed(batch, &mut known, workers)
-                .into_iter()
-                .filter(&wanted),
-        );
-        if found.len() >= limit {
-            break;
-        }
-    }
-    found.truncate(limit);
-    if let Some(cache) = cache {
-        known.write(cache);
-    }
-    found
+    (files, databases)
 }
 
 /// One conversation that was found, before it is read.

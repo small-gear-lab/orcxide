@@ -20,6 +20,7 @@ mod orca;
 mod orchestration;
 mod plugin;
 mod remote;
+mod session_search;
 mod skill;
 mod teams;
 mod terminal;
@@ -40,12 +41,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use orcxide_core::{
-    NewWorktree, Places, Projects, Query, Removal, Status, find_command, running, search,
+    NewWorktree, Places, Projects, Query, Removal, Roots, Status, find_command, running, search,
 };
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::json;
 
 use crate::backend::{Backend, Change, Client, Repositories};
+use crate::config::{Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
 pub const COMMANDS: [&str; 37] = [
@@ -122,6 +124,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide diagnostics memory       what orcxide and each worktree take
   orcxide ports                    what listens and runs in each worktree
   orcxide search TEXT              lines of the files here that hold TEXT
+  orcxide search --query TEXT      conversations that say the words of TEXT: --scope, --limit, --cursor, --agent,
+                                   --path, --since, --sort relevance|newest, --index-status, as `orca search`
 
   orcxide terminal list|show|read|send|wait|create|close
                                                as Orca has them; `orcxide help terminal`
@@ -282,6 +286,10 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
         Some("repo") => repo(&repositories()?, here, &words[1..], json, out),
         Some("worktree") => worktree(&repositories()?, here, &words[1..], json, out),
         Some("ports") => ports(&repositories()?, json, out),
+        Some("search") if session_search::asked(&words[1..]) => {
+            let places = places_of_user()?;
+            session_search::run(&places, &words[1..], json, out)
+        }
         Some("search") => found(here, &words[1..], json, out),
         Some("terminal") => terminal::run(&Backend::daemon()?, here, &words[1..], json, out),
         Some("agent") => agent::run(&agent::Context::of_user()?, here, &words[1..], json, out),
@@ -305,6 +313,14 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
             .write_all(HELP.as_bytes())
             .map_err(|error| error.to_string()),
     }
+}
+
+/// Where the conversations are, of the user and of each account of the settings.
+fn places_of_user() -> Result<Vec<Roots>, String> {
+    let usual = Roots::of_user().ok_or("there is no home directory")?;
+    let accounts = Config::load().map_or_default(|config| config.agents.accounts);
+    let places = history_places(Some(usual), &accounts);
+    Ok(places.into_iter().map(|(_, roots)| roots).collect())
 }
 
 fn usage() -> String {

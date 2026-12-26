@@ -6,6 +6,7 @@ mod codex_server;
 mod command_line;
 mod dashboard;
 mod editing;
+mod history;
 mod sidebar;
 mod tabs;
 mod windows;

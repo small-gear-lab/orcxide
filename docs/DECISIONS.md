@@ -3490,3 +3490,11 @@ stop`. Both change what Codex does outside orcxide, so it is asked first.
 Off by default, as in Orca (`tabAutoGenerateTitle`). The name is made from the prompt the hooks told of, by rules
 and without a model. It is made once, is not saved (the prompt is kept beside the status file, so it is made again),
 and never covers a name the user gave. It is shown on the tab; the lists of agents go on naming the agent.
+
+## Searching the whole history (#657)
+
+Orca keeps a full-text index that a person turns on. orcxide reads the conversations anew at each search, on all
+cores: there is nothing to turn on, to fall behind or to hold a second copy of what was said. It costs time in a
+large history; an index can be added behind the same flags. All words must be said in one conversation; what tools
+printed is not searched. `orcxide search TEXT` was already the search of the files here and stays so: the history is
+searched when a flag of `orca search` is given (`orcxide search --query TEXT`).

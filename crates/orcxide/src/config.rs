@@ -13,6 +13,7 @@ use crate::mcp::McpServer;
 use crate::remotes::Remote;
 use crate::ssh_target::SshTarget;
 pub use editor::{AUTOSAVE_DELAYS, EditorConfig, Ligatures, MarkdownView};
+use orcxide_core::Roots;
 use orcxide_core::{AGENTS, BranchPrefix, NewWorktree, Permissions, QuickCommand};
 use orcxide_terminal::{COLORS, Palette, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
@@ -918,6 +919,22 @@ impl AgentsConfig {
 pub fn disabled_agent(key: &str) -> String {
     let id = key.split(':').next().unwrap_or(key);
     trf("Agent {} is disabled. Choose an enabled agent.", &[id])
+}
+
+/// Where the conversations are: the usual places, and the directory of each account, with its name.
+pub fn history_places(usual: Option<Roots>, accounts: &[Account]) -> Vec<(Option<String>, Roots)> {
+    let usual = usual.map(|roots| (None, roots));
+    let accounts = accounts.iter().map(|account| {
+        // Only the directory of its agent is looked in; the others are a path without sessions.
+        let mut roots = Roots::under(&account.directory.join("none"));
+        if account.agent == "codex" {
+            roots.codex.clone_from(&account.directory);
+        } else {
+            roots.claude.clone_from(&account.directory);
+        }
+        (Some(account.name.clone()), roots)
+    });
+    usual.into_iter().chain(accounts).collect()
 }
 
 /// How the agents are started.

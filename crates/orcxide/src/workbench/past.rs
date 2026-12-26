@@ -2,6 +2,9 @@
 
 use std::path::PathBuf;
 
+use std::collections::HashSet;
+use std::time::Duration;
+
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::tooltip::Tooltip;
@@ -10,12 +13,17 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Session, session_cache, sessions};
+use orcxide_core::{
+    ConversationSought, Roots, Session, search_conversations, session_cache, sessions,
+};
 
 use super::Workbench;
 use super::palette::SESSIONS;
 use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
+
+/// How long the filter rests before the conversations are read for it.
+const RESTS: Duration = Duration::from_millis(300);
 
 /// How many rows are listed.
 const LISTED: usize = 100;
@@ -32,6 +40,8 @@ pub(super) struct Past {
     agent: Option<&'static str>,
     /// Those of every directory, not only of the workspace.
     everywhere: bool,
+    /// What the filter was last searched for in the whole of the conversations, and which of them say it.
+    pub(super) full: (String, HashSet<String>),
     _events: Subscription,
 }
 
@@ -83,8 +93,9 @@ impl Workbench {
         if self.past.is_none() {
             let filter =
                 cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter sessions")));
-            let events = cx.subscribe(&filter, |_, _, event, cx| {
+            let events = cx.subscribe(&filter, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
+                    this.search_past(cx);
                     cx.notify();
                 }
             });
@@ -93,6 +104,7 @@ impl Workbench {
                 filter,
                 agent: None,
                 everywhere: false,
+                full: <(String, HashSet<String>)>::default(),
                 _events: events,
             });
         }
@@ -108,6 +120,44 @@ impl Workbench {
         })
         .detach();
         cx.notify();
+    }
+
+    /// Search the whole of the conversations for the filter, when the typing rests.
+    pub(super) fn search_past(&self, cx: &Context<Self>) {
+        let Some(past) = &self.past else {
+            return;
+        };
+        let query = past.filter.read(cx).value().to_string();
+        if query.trim().is_empty() {
+            return;
+        }
+        let places: Vec<Roots> = self.session_places().into_iter().map(|(_, r)| r).collect();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESTS).await;
+            let same = |this: &Self, cx: &App| {
+                let past = this.past.as_ref();
+                past.is_some_and(|past| *past.filter.read(cx).value() == query)
+            };
+            if !this.update(cx, |this, cx| same(this, cx)).unwrap_or(false) {
+                return;
+            }
+            let sought = ConversationSought {
+                query: query.clone(),
+                ..ConversationSought::default()
+            };
+            let found = cx
+                .background_spawn(async move { search_conversations(&places, &sought) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if same(this, cx)
+                    && let Some(past) = &mut this.past
+                {
+                    past.full = (query.clone(), found.into_iter().map(|hit| hit.id).collect());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// The sessions of the usual places and of each account, the latest first.
@@ -172,7 +222,10 @@ impl Workbench {
         agents.dedup();
         let shown = in_scope
             .filter(|(_, session)| past.agent.is_none_or(|agent| agent == session.agent))
-            .filter(|(_, session)| matches(session, &query))
+            .filter(|(_, session)| {
+                matches(session, &query)
+                    || (past.full.0 == query && past.full.1.contains(&session.id))
+            })
             .take(LISTED)
             .enumerate()
             .map(|(at, (account, session))| Self::past_row(at, account.clone(), session, cx))
