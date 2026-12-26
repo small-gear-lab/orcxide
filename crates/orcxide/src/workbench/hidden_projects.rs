@@ -18,7 +18,8 @@ use orcxide_core::{Project, Repository};
 
 use super::Workbench;
 use super::dialog::button;
-use super::sidebar::{project_badge, small};
+use super::project_icon::project_badge;
+use super::sidebar::small;
 use crate::backend::Change;
 use crate::i18n::{tr, trf};
 

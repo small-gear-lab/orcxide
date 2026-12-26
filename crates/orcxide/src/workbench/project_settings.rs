@@ -20,11 +20,12 @@ use std::path::PathBuf;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
-use orcxide_core::{Project, RepositorySettings, SetupRun};
+use orcxide_core::{Project, ProjectIcon, RepositorySettings, SetupRun};
 
 use super::Workbench;
 use super::dialog::button;
 use super::project_env::EnvRows;
+use super::project_icon::IconPicker;
 use super::project_secrets::Secrets;
 use super::settings::Section;
 use crate::backend::Change;
@@ -40,6 +41,8 @@ pub(super) struct Form {
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
     pub(super) color: Option<String>,
+    pub(super) icon: Option<ProjectIcon>,
+    pub(super) picker: IconPicker,
     pub(super) hidden: bool,
     pub(super) env: EnvRows,
     pub(super) secrets: Secrets,
@@ -109,6 +112,10 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
         ),
         ("Color", settings.color.clone()),
         (
+            "Project icon",
+            settings.icon.as_ref().map(|_| tr("Yes").to_owned()),
+        ),
+        (
             "Hide from sidebar",
             settings.hidden.then(|| tr("Yes").to_owned()),
         ),
@@ -169,6 +176,7 @@ impl Workbench {
                 }
             })
         });
+        let picker = IconPicker::new(settings.icon.as_ref(), window, cx);
         self.project_form = Some(Form {
             repository,
             name,
@@ -178,6 +186,8 @@ impl Workbench {
             archive,
             setup_run: settings.setup_run,
             color: settings.color,
+            icon: settings.icon,
+            picker,
             hidden: settings.hidden,
             env,
             secrets: Secrets::default(),
@@ -245,6 +255,7 @@ impl Workbench {
             sparse_presets: form_presets,
             secrets,
             agents_ask: form.agents_ask,
+            icon: form.icon,
             color: form.color,
             hidden: form.hidden,
             hidden_at: if form.hidden { hidden_at } else { 0 },
@@ -394,7 +405,7 @@ impl Workbench {
     }
 
     /// The color of its mark, and whether the sidebar leaves it out.
-    fn appearance_choices(form: &Form, cx: &Context<Self>) -> Div {
+    fn appearance_choices(&self, form: &Form, name: &str, cx: &Context<Self>) -> Div {
         let swatches = COLORS.iter().enumerate().map(|(at, &(value, hex))| {
             let color = (at > 0).then(|| hex.to_owned());
             let chosen = form.color == color;
@@ -434,6 +445,13 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
+            .child(self.icon_choices(
+                name,
+                &form.picker,
+                form.icon.as_ref(),
+                form.color.as_deref(),
+                cx,
+            ))
             .child(heading("Color"))
             .child(div().flex().gap_1().children(swatches))
             .child(heading("Hide from sidebar"))
@@ -492,7 +510,7 @@ impl Workbench {
                 "Project-specific display details for the sidebar and tabs.",
             ))
             .child(Input::new(&form.name))
-            .child(Self::appearance_choices(form, cx))
+            .child(self.appearance_choices(form, &project.repository.name, cx))
             .children(worktrees)
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))

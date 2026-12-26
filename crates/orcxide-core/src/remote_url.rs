@@ -79,7 +79,7 @@ fn repository(path: &str) -> Option<String> {
 }
 
 /// The host and the path of the address of a remote, in any of the forms of git.
-fn parts(remote: &str) -> Option<(&str, &str)> {
+pub fn parts(remote: &str) -> Option<(&str, &str)> {
     let remote = remote.trim();
     let remote = remote.strip_prefix("git+").unwrap_or(remote);
     let Some((scheme, rest)) = remote.split_once("://") else {

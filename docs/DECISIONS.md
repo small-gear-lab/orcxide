@@ -2566,13 +2566,19 @@ A project can be given one of Orca's colors, which paints the badge before its n
 the sidebar. Both are kept with its settings. A hidden project and its workspaces are not in the list; it stays in
 Settings, where it is shown again, and what runs in it keeps running.
 
-Not as in Orca yet: icons and emoji of a project, hiding it from the pickers too, its GitHub account, following a
+Not as in Orca yet: hiding it from the pickers too, its GitHub account, following a
 fork, the command for a GitHub issue, the default Jira project, the trust of agents, and its browser profile.
 
 As in Orca, the menu of a project hides it, a notice at the foot of the sidebar offers to undo that, and the folded list
 "Hidden projects" under the sidebar brings each back, also into a filter of projects (#633). There are no toasts, so the
 notice stays until it is closed. "Open Project in New Window" moves the workspaces this window has open of the project,
 or its primary checkout: a window holds workspaces here, not projects, so a worktree made later stays in the main one.
+
+A project has Orca's icons (#633): letters, a symbol of its twenty, an emoji, or a picture from an uploaded PNG (256KB at
+most), the GitHub avatar or the favicon of a website, picked in its settings and kept with them on Save ("Change Project
+Icon" of the menu opens them). Orca keeps the address of an avatar or favicon; here it is asked for once with `curl` and
+the picture itself is kept, so the sidebar asks nothing of the network. Not as in Orca: the avatar is not taken without
+being asked for, only github.com has one, and the letters are not suggested.
 
 ## A workspace references several issues and reviews (#578)
 

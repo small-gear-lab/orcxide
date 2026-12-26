@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
-use orcxide_core::{Places, Projects};
+use orcxide_core::{Places, ProjectIcon, Projects};
 
 use super::super::Workbench;
+use super::super::settings::SettingsFiles;
 use super::{click_selector, git, workbench};
 use crate::backend::Backend;
 
@@ -189,4 +190,51 @@ fn a_project_is_opened_in_a_window_of_its_own(cx: &mut TestAppContext) {
         assert_eq!(others.len(), 1);
         assert!(others[0].workbench.read(cx).holds(Some(&topic)));
     });
+}
+
+#[gpui_kit::test]
+fn the_icon_of_a_project_is_picked_in_its_settings(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("project-icon", &[]);
+    let (view, cx) = scratch.window(cx);
+    let files = SettingsFiles {
+        user: scratch.root.join("config.toml"),
+        managed: scratch.root.join("managed.toml"),
+    };
+    cx.update(|_, cx| view.update(cx, |this, _| this.set_settings_files(Some(files))));
+    let edit = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.open_project_settings(scratch.repository.clone(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let save = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.save_project(window, cx)));
+        cx.run_until_parked();
+    };
+    let kept = || scratch.projects.list().remove(0).repository.settings.icon;
+    edit(cx);
+    click_selector("icon-tab-symbol", cx);
+    cx.run_until_parked();
+    click_selector("icon-symbol-Rocket", cx);
+    cx.run_until_parked();
+    save(cx);
+    assert_eq!(kept(), Some(ProjectIcon::Symbol("Rocket".to_owned())));
+
+    // A repository without a remote on GitHub has no avatar, and the icon stays.
+    edit(cx);
+    click_selector("icon-tab-avatar", cx);
+    cx.run_until_parked();
+    click_selector("icon-github", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("icon-problem").is_some());
+    save(cx);
+    assert_eq!(kept(), Some(ProjectIcon::Symbol("Rocket".to_owned())));
+
+    edit(cx);
+    click_selector("icon-reset", cx);
+    cx.run_until_parked();
+    save(cx);
+    assert_eq!(kept(), None);
 }

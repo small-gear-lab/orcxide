@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::details::Details;
 use crate::env_vars::env_name_is_valid;
 use crate::git::Error;
+use crate::project_icon::ProjectIcon;
 use crate::secrets::{ProjectSecret, secret_name_is_allowed};
 use crate::sparse::SparsePreset;
 use crate::worktree;
@@ -60,6 +61,8 @@ pub struct RepositorySettings {
     pub agents_ask: bool,
     /// The color of its mark in the sidebar, as `#rrggbb`.
     pub color: Option<String>,
+    /// In place of the first letter of its name.
+    pub icon: Option<ProjectIcon>,
     /// Left out of the sidebar; what runs in it keeps running.
     pub hidden: bool,
     /// When it was hidden, in seconds since 1970: the last hidden one is listed first among the hidden.
@@ -93,6 +96,7 @@ impl RepositorySettings {
                 let digits = color.strip_prefix('#');
                 digits.is_some_and(|d| d.len() == 6 && d.chars().all(|c| c.is_ascii_hexdigit()))
             }),
+            icon: self.icon.and_then(ProjectIcon::tidied),
             hidden: self.hidden,
             hidden_at: if self.hidden { self.hidden_at } else { 0 },
         }

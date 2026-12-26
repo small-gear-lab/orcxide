@@ -1444,7 +1444,10 @@ impl Workbench {
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key.clone(), cx)))
                     .when(closed, |heading| heading.child(fold_mark(true)))
-                    .child(project_badge(number, &project.repository))
+                    .child(super::project_icon::project_badge(
+                        number,
+                        &project.repository,
+                    ))
                     .child(
                         div()
                             .flex_1()
@@ -1530,6 +1533,11 @@ pub(super) fn small(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
 /// The first two letters of a repository or a bot on a color of its own.
 pub(super) fn badge(name: &str) -> Div {
     let letters: String = name.chars().take(2).flat_map(char::to_uppercase).collect();
+    badge_of(name, letters)
+}
+
+/// The badge with `letters` on the color that `name` gives.
+pub(super) fn badge_of(name: &str, letters: String) -> Div {
     let hue = name
         .bytes()
         .fold(0_u8, |sum, byte| sum.wrapping_mul(31) ^ byte);
@@ -1546,18 +1554,6 @@ pub(super) fn badge(name: &str) -> Div {
         .bg(hsla(hue, 0.6, 0.88, 1.))
         .text_color(hsla(hue, 0.6, 0.28, 1.))
         .child(letters)
-}
-
-/// The badge of a project, in the color that it was given.
-pub(super) fn project_badge(number: usize, repository: &orcxide_core::Repository) -> Div {
-    let color = repository.settings.color.as_deref();
-    let color = color.and_then(|color| u32::from_str_radix(color.strip_prefix('#')?, 16).ok());
-    badge(&repository.name).when_some(color, |badge, color| {
-        badge
-            .bg(rgb(color))
-            .text_color(white())
-            .debug_selector(move || format!("project-color-mark-{number}"))
-    })
 }
 
 /// The picture of a bot, or else the badge of its name.
