@@ -357,7 +357,7 @@ impl Workbench {
             let detail = bot_tools::detail(tool);
             let detail = checked.map_or_else(
                 || detail.clone(),
-                |found| format!("{detail} · {}", status(tool, *found)),
+                |found| format!("{} · {detail}", status(tool, *found)),
             );
             row(
                 ("remove-tool", at),
