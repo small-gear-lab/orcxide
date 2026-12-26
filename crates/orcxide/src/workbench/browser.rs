@@ -32,6 +32,7 @@ use crate::browser::context::Under;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
 use crate::browser::downloads::Download;
 use crate::browser::links::opens_in_app;
+use crate::browser::owner;
 use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
@@ -988,6 +989,7 @@ impl Workbench {
                     zoom: usual,
                     home: &config.home_page,
                 };
+                owner::held_by_this_process(&profile)?;
                 ask(asked, &at, config.program.as_deref(), &into, &mut came)
             });
             (done, came.copied)

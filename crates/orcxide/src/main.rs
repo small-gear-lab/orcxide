@@ -399,6 +399,13 @@ fn main() -> ExitCode {
     if let Some(refused) = unknown(&std::env::args().skip(1).collect::<Vec<_>>()) {
         return refused;
     }
+    // What orcxide runs a browser without a window with, to end it.
+    if arguments
+        .next_if(|first| first == browser::owner::COMMAND)
+        .is_some()
+    {
+        return browser::owner::guard(arguments);
+    }
     if arguments.peek().is_some_and(|first| first == "daemon") {
         arguments.next();
         return daemon::command(arguments.next().as_deref());

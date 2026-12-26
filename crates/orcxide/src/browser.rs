@@ -2,8 +2,8 @@
 //! browser view of the window. The browser of the user and its profile are not touched.
 
 use std::fs;
+use std::io::Read as _;
 use std::net::TcpStream;
-use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -23,6 +23,7 @@ pub mod dialogs;
 pub mod downloads;
 pub mod history;
 pub mod links;
+pub mod owner;
 pub mod zoom;
 
 /// How long the browser is waited for, to start or to load a page.
@@ -126,6 +127,18 @@ impl Session {
     /// Wait for the answers of the page as long as one of the `open` dialogs may hold it.
     pub fn wait_behind(&mut self, open: Arc<AtomicUsize>) {
         self.open = open;
+    }
+
+    /// Do `then` with `patience` for each answer.
+    fn within<T>(
+        &mut self,
+        patience: Duration,
+        then: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<T, String> {
+        self.timeout(patience)?;
+        let done = then(self);
+        self.timeout(PATIENCE)?;
+        done
     }
 
     fn timeout(&self, patience: Duration) -> Result<(), String> {
@@ -429,30 +442,47 @@ pub fn start(profile: &Path, program: Option<&str>) -> Result<(), String> {
                 .find_map(|name| orcxide_core::find_command(name, &search))
         })
         .ok_or_else(|| tr("no Chromium is installed: set browser.program"))?;
-    let mut command = Command::new(&program);
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    let headless = !set("WAYLAND_DISPLAY") && !set("DISPLAY");
+    // Orca's browser ends with its app: a guard of this program ends ours with what it was started for.
+    // This program as it runs, also when its file has been replaced.
+    let mut command = Command::new("/proc/self/exe");
     command
+        .arg(owner::COMMAND)
+        .arg(profile)
+        .arg(&program)
         .arg(format!("--user-data-dir={}", profile.display()))
         // A port of the browser that only this machine reaches; it chooses the number.
-        .args(["--remote-debugging-port=0", "--no-first-run"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0);
-    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
-    if !set("WAYLAND_DISPLAY") && !set("DISPLAY") {
+        .args(["--remote-debugging-port=0", "--no-first-run"]);
+    if headless {
         command.arg("--headless=new");
     }
-    command
+    let mut child = owner::quiet(&mut command)
+        // What kept the guard from starting the browser.
+        .stderr(Stdio::piped())
         .arg("about:blank")
         .spawn()
         .map_err(|error| format!("{}: {error}", program.display()))?;
     let deadline = Instant::now() + PATIENCE;
     while !fs::read_to_string(&said).is_ok_and(|text| text.trim().contains('\n')) {
+        let failed = child
+            .try_wait()
+            .is_ok_and(|ended| ended.is_some_and(|how| !how.success()));
+        if failed {
+            let mut why = String::new();
+            if let Some(mut stderr) = child.stderr.take() {
+                // Without its words the failure is still told.
+                let _ = stderr.read_to_string(&mut why);
+            }
+            return Err(format!("{}: {}", program.display(), why.trim()));
+        }
         if Instant::now() > deadline {
             return Err(tr("the browser did not say where it listens").to_owned());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+    // A window goes on after the browser has ended, and reads how it did so that nothing of it is left.
+    std::thread::spawn(move || child.wait());
     Ok(())
 }
 

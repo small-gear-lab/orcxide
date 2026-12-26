@@ -9,12 +9,14 @@ use serde_json::json;
 
 use super::{orca, usage};
 use crate::browser::address::address;
+use crate::browser::owner;
 use crate::browser::{SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
 pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), String> {
     let config = Config::load()?.browser;
     let profile = profile_directory(config.profile.as_deref())?;
+    owner::held_by_command_line(&profile)?;
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let said = |error: std::io::Error| error.to_string();
     // The last word, where it confirms that something is lost.

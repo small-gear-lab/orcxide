@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use crate::browser::address::address;
+use crate::browser::owner;
 use crate::browser::{Key, SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
@@ -277,6 +278,7 @@ fn failed(error: String) -> Failure {
 fn places() -> Result<(PathBuf, Option<String>), Failure> {
     let config = Config::load().map_err(failed)?.browser;
     let profile = profile_directory(config.profile.as_deref()).map_err(failed)?;
+    owner::held_by_command_line(&profile).map_err(failed)?;
     Ok((profile, config.program))
 }
 

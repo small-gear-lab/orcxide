@@ -275,6 +275,13 @@ its translation is taken; the others were written by a coding agent and no speak
 that only this machine reaches; the browser and profile of the user are not touched. What can be pressed or filled
 is numbered by a script in the page, and `click` and `fill` take that number.
 
+A Chromium that orcxide starts, with a window or without, is the child of `orcxide __browser-guard`, which closes it
+once nobody holds it (#641): Orca's browser ends with its app. A window holds it while it runs. Orca's commands need
+its app; `orcxide browser` needs none, and terminals outlive the window, so a command holds the browser too: for the
+leader of the terminal session it came from, found by walking up the processes to the first with a terminal, so that the
+browser stays between the commands of an agent and ends with the terminal. A command with no terminal above it holds it
+for ten minutes after the last one. The guard is told apart by `/proc`, so it is for Linux.
+
 ## Remote server (#141, #143)
 
 orcxide opens no port. Other machines are reached over SSH. A server that devices pair with, and a web client, wait
