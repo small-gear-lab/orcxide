@@ -108,8 +108,93 @@ fn one(trigger: Trigger, item: &Value, askers: Askers) -> Vec<Event> {
         Trigger::Review => reviews(item, askers),
         Trigger::ChecksPassed => passed_checks(item, askers),
         Trigger::Labeled => labeled(item, askers),
+        Trigger::Mentioned => mentioned(item, askers),
+        Trigger::ReviewRequested | Trigger::Assigned | Trigger::PrReady => {
+            asked_of(trigger, item, askers)
+        }
+        Trigger::Conflicted => conflicted(item, askers),
+        Trigger::ChecksFinished => finished_checks(item, askers),
         _ => Vec::new(),
     }
+}
+
+/// Whether `body` names `login` with an `@`, as a whole name.
+fn names(body: &str, login: &str) -> bool {
+    let body = body.to_ascii_lowercase();
+    let at = format!("@{}", login.to_ascii_lowercase());
+    body.match_indices(&at).any(|(from, _)| {
+        let after = body[from + at.len()..].chars().next();
+        after.is_none_or(|c| !c.is_ascii_alphanumeric() && c != '-')
+    })
+}
+
+fn mentioned(item: &Value, askers: Askers) -> Vec<Event> {
+    let (Some(url), Some(own)) = (item["html_url"].as_str(), askers.own) else {
+        return Vec::new();
+    };
+    let body = item["body"].as_str().unwrap_or_default();
+    let counts = askers.counts(
+        item["user"]["login"].as_str(),
+        trusted(&item["author_association"]),
+    );
+    (counts && names(body, own) && !body.contains(orcxide_core::GITHUB_REPLY_MARK))
+        .then(|| event(url.to_owned(), url, body.to_owned()))
+        .into_iter()
+        .collect()
+}
+
+/// A review requested of the owner, an issue or pull request assigned to them, or one that was marked ready, out of
+/// the events of the issues. Only who can triage the repository, and the author, can do these.
+fn asked_of(trigger: Trigger, item: &Value, askers: Askers) -> Vec<Event> {
+    let (kind, by, of) = match trigger {
+        Trigger::ReviewRequested => ("review_requested", "review_requester", "requested_reviewer"),
+        Trigger::Assigned => ("assigned", "assigner", "assignee"),
+        _ => ("ready_for_review", "actor", ""),
+    };
+    let (Some(url), Some(id)) = (item["issue"]["html_url"].as_str(), item["id"].as_u64()) else {
+        return Vec::new();
+    };
+    let of_owner = of.is_empty()
+        || askers.own.is_some_and(|own| {
+            item[of]["login"]
+                .as_str()
+                .is_some_and(|login| login.eq_ignore_ascii_case(own))
+        });
+    let counts = askers.counts(item[by]["login"].as_str(), true);
+    (item["event"] == kind && of_owner && counts)
+        .then(|| event(format!("{kind}@{id}"), url, text_of(&item["issue"])))
+        .into_iter()
+        .collect()
+}
+
+/// The state of a pull request that cannot be merged, once for each head.
+fn conflicted(item: &Value, askers: Askers) -> Vec<Event> {
+    state_of(item, askers, item["mergeable"] == "CONFLICTING", "conflict")
+}
+
+fn finished_checks(item: &Value, askers: Askers) -> Vec<Event> {
+    let checks = item["statusCheckRollup"].as_array();
+    let finished = |check: &Value| {
+        check["status"].as_str().is_none_or(|s| s == "COMPLETED")
+            && !matches!(check["state"].as_str(), Some("PENDING" | "EXPECTED"))
+    };
+    let done = checks.is_some_and(|checks| !checks.is_empty() && checks.iter().all(finished));
+    state_of(item, askers, done, "finished")
+}
+
+/// Nobody does a pull request's state: it counts for one of this repository, whoever opened it.
+fn state_of(item: &Value, askers: Askers, holds: bool, what: &str) -> Vec<Event> {
+    let (Some(url), Some(head)) = (item["url"].as_str(), item["headRefOid"].as_str()) else {
+        return Vec::new();
+    };
+    let counts = askers.counts(
+        item["author"]["login"].as_str(),
+        item["isCrossRepository"] == false,
+    );
+    (holds && counts)
+        .then(|| event(format!("{url}@{head}@{what}"), url, text_of(item)))
+        .into_iter()
+        .collect()
 }
 
 fn reviews(item: &Value, askers: Askers) -> Vec<Event> {
@@ -288,6 +373,56 @@ mod tests {
             {"state":"PENDING","authorAssociation":"MEMBER","author":{"login":"al"},"submittedAt":null}
         ]}]"#;
         assert_eq!(keys(Trigger::Review, reviews, Some("me")), ["p/1@kim@t1"]);
+    }
+
+    #[test]
+    fn what_is_asked_of_the_owner_is_told_apart_from_what_is_asked_of_others() {
+        let comments = r#"[
+            {"html_url":"c/1","author_association":"MEMBER","user":{"login":"kim"},"body":"see @Me."},
+            {"html_url":"c/2","author_association":"MEMBER","user":{"login":"kim"},"body":"@mee and @me-too"},
+            {"html_url":"c/3","author_association":"NONE","user":{"login":"eve"},"body":"@me"},
+            {"html_url":"c/4","author_association":"OWNER","user":{"login":"me"},"body":"@me"}
+        ]"#;
+        assert_eq!(keys(Trigger::Mentioned, comments, Some("me")), ["c/1"]);
+        assert_eq!(
+            keys(Trigger::Mentioned, comments, None),
+            Vec::<String>::new()
+        );
+        let events = r#"[
+            {"id":1,"event":"review_requested","review_requester":{"login":"kim"},
+             "requested_reviewer":{"login":"Me"},"issue":{"html_url":"p/1"}},
+            {"id":2,"event":"review_requested","review_requester":{"login":"kim"},
+             "requested_reviewer":{"login":"al"},"issue":{"html_url":"p/2"}},
+            {"id":3,"event":"assigned","assigner":{"login":"kim"},"assignee":{"login":"me"},
+             "issue":{"html_url":"i/3"}},
+            {"id":4,"event":"assigned","assigner":{"login":"me"},"assignee":{"login":"me"},
+             "issue":{"html_url":"i/4"}},
+            {"id":5,"event":"ready_for_review","actor":{"login":"kim"},"issue":{"html_url":"p/5"}}
+        ]"#;
+        let of = |trigger| keys(trigger, events, Some("me"));
+        assert_eq!(of(Trigger::ReviewRequested), ["review_requested@1"]);
+        assert_eq!(of(Trigger::Assigned), ["assigned@3"]);
+        assert_eq!(of(Trigger::PrReady), ["ready_for_review@5"]);
+    }
+
+    #[test]
+    fn conflicts_and_finished_checks_are_told_once_for_each_head() {
+        let pulls = r#"[
+            {"url":"p/1","headRefOid":"a","isCrossRepository":false,"mergeable":"CONFLICTING",
+             "statusCheckRollup":[{"status":"COMPLETED","conclusion":"FAILURE"},{"state":"SUCCESS"}]},
+            {"url":"p/2","headRefOid":"b","isCrossRepository":false,"mergeable":"MERGEABLE",
+             "statusCheckRollup":[{"status":"IN_PROGRESS","conclusion":""}]},
+            {"url":"p/3","headRefOid":"c","isCrossRepository":false,"mergeable":"UNKNOWN",
+             "statusCheckRollup":[{"state":"PENDING"}]}
+        ]"#;
+        assert_eq!(
+            keys(Trigger::Conflicted, pulls, Some("me")),
+            ["p/1@a@conflict"]
+        );
+        assert_eq!(
+            keys(Trigger::ChecksFinished, pulls, None),
+            ["p/1@a@finished"]
+        );
     }
 
     #[test]

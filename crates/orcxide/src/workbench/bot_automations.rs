@@ -88,7 +88,7 @@ impl Cadence {
 const FIRST: usize = 5;
 
 /// What starts an automation, as the form offers it; none is a schedule.
-const STARTS: [Option<Trigger>; 18] = [
+const STARTS: [Option<Trigger>; 24] = [
     None,
     Some(Trigger::Issue),
     Some(Trigger::PullRequest),
@@ -107,6 +107,12 @@ const STARTS: [Option<Trigger>; 18] = [
     Some(Trigger::LinearAssigned),
     Some(Trigger::LinearCreated),
     Some(Trigger::LinearMoved),
+    Some(Trigger::Mentioned),
+    Some(Trigger::ReviewRequested),
+    Some(Trigger::Assigned),
+    Some(Trigger::PrReady),
+    Some(Trigger::Conflicted),
+    Some(Trigger::ChecksFinished),
 ];
 
 /// The cadence, day, time and minute that say these five fields; anything else is written as it is.

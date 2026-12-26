@@ -3880,5 +3880,11 @@
   "This group": "이 그룹",
   "Also from {}: {}": "{}에서 추가: {}",
   "Check again": "다시 확인",
-  "From {}: {}": "{}에서: {}"
+  "From {}: {}": "{}에서: {}",
+  "When CI finishes": "CI가 끝나면",
+  "When a pull request has conflicts": "풀 리퀘스트에 충돌이 있으면",
+  "When a pull request is ready for review": "풀 리퀘스트가 리뷰 준비되면",
+  "When you are assigned on GitHub": "GitHub에서 담당자로 지정되면",
+  "When you are mentioned on GitHub": "GitHub에서 멘션되면",
+  "When your review is requested": "리뷰 요청을 받으면"
 }

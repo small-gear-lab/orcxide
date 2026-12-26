@@ -3880,5 +3880,11 @@
   "This group": "本群組",
   "Also from {}: {}": "另外來自 {}：{}",
   "Check again": "重新檢查",
-  "From {}: {}": "來自 {}：{}"
+  "From {}: {}": "來自 {}：{}",
+  "When CI finishes": "CI 結束時",
+  "When a pull request has conflicts": "拉取請求有衝突時",
+  "When a pull request is ready for review": "拉取請求可審查時",
+  "When you are assigned on GitHub": "在 GitHub 上指派給你時",
+  "When you are mentioned on GitHub": "在 GitHub 上提及你時",
+  "When your review is requested": "請求你審查時"
 }

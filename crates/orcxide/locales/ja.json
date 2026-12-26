@@ -3879,5 +3879,11 @@
   "This group": "このグループ",
   "Also from {}: {}": "{} からも: {}",
   "Check again": "再確認",
-  "From {}: {}": "{} から: {}"
+  "From {}: {}": "{} から: {}",
+  "When CI finishes": "CIが完了したとき",
+  "When a pull request has conflicts": "プルリクエストにコンフリクトがあるとき",
+  "When a pull request is ready for review": "プルリクエストがレビュー可能になったとき",
+  "When you are assigned on GitHub": "GitHubで担当に割り当てられたとき",
+  "When you are mentioned on GitHub": "GitHubでメンションされたとき",
+  "When your review is requested": "レビューを依頼されたとき"
 }

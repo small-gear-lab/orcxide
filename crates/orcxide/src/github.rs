@@ -119,6 +119,13 @@ pub enum Trigger {
     Comment,
     ChecksPassed,
     Labeled,
+    /// The owner is named in a comment.
+    Mentioned,
+    ReviewRequested,
+    Assigned,
+    PrReady,
+    Conflicted,
+    ChecksFinished,
     DeployFinished,
     SecurityAlert,
     /// Not of GitHub: of the Linear that `ORCXIDE_LINEAR_API_KEY` opens.
@@ -129,7 +136,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Every one, with orcxide's name, Orca's name, and Orca's words for it.
-    pub const ALL: [(Self, &'static str, &'static str, &'static str); 18] = [
+    pub const ALL: [(Self, &'static str, &'static str, &'static str); 24] = [
         (
             Self::Issue,
             "github:issue",
@@ -195,6 +202,42 @@ impl Trigger {
             "github:labeled",
             "github.labeled",
             "When a label is added",
+        ),
+        (
+            Self::Mentioned,
+            "github:mentioned",
+            "github.mentioned",
+            "When you are mentioned on GitHub",
+        ),
+        (
+            Self::ReviewRequested,
+            "github:review-requested",
+            "github.review_requested",
+            "When your review is requested",
+        ),
+        (
+            Self::Assigned,
+            "github:assigned",
+            "github.assigned",
+            "When you are assigned on GitHub",
+        ),
+        (
+            Self::PrReady,
+            "github:pr-ready",
+            "github.pr_ready",
+            "When a pull request is ready for review",
+        ),
+        (
+            Self::Conflicted,
+            "github:pr-conflicted",
+            "github.pr_conflicted",
+            "When a pull request has conflicts",
+        ),
+        (
+            Self::ChecksFinished,
+            "github:checks-finished",
+            "github.ci_finished",
+            "When CI finishes",
         ),
         (
             Self::DeployFinished,
@@ -284,7 +327,21 @@ impl Trigger {
     pub const fn leaves_own_out(self) -> bool {
         matches!(
             self,
-            Self::Comment | Self::ReviewComment | Self::Review | Self::Labeled
+            Self::Comment
+                | Self::ReviewComment
+                | Self::Review
+                | Self::Labeled
+                | Self::ReviewRequested
+                | Self::Assigned
+                | Self::PrReady
+        ) || self.is_about_the_owner()
+    }
+
+    /// Of what is asked of the owner, whom `gh` is signed in as.
+    pub const fn is_about_the_owner(self) -> bool {
+        matches!(
+            self,
+            Self::Mentioned | Self::ReviewRequested | Self::Assigned
         )
     }
 
@@ -311,7 +368,7 @@ impl Trigger {
                 "api",
                 "repos/{owner}/{repo}/issues?state=closed&sort=updated&direction=desc&per_page=50",
             ],
-            Self::Comment => &[
+            Self::Mentioned | Self::Comment => &[
                 "api",
                 "repos/{owner}/{repo}/issues/comments?sort=created&direction=desc&per_page=50",
             ],
@@ -319,7 +376,9 @@ impl Trigger {
                 "api",
                 "repos/{owner}/{repo}/pulls/comments?sort=created&direction=desc&per_page=50",
             ],
-            Self::Labeled => &["api", "repos/{owner}/{repo}/issues/events?per_page=100"],
+            Self::Labeled | Self::ReviewRequested | Self::Assigned | Self::PrReady => {
+                &["api", "repos/{owner}/{repo}/issues/events?per_page=100"]
+            }
             Self::DeployFinished => &[
                 "api",
                 "graphql",
@@ -340,7 +399,17 @@ impl Trigger {
                 "--json",
                 "url,title,latestReviews",
             ],
-            Self::ChecksFailed | Self::ChecksPassed => &[
+            Self::Conflicted => &[
+                "pr",
+                "list",
+                "--state",
+                "open",
+                "--limit",
+                "50",
+                "--json",
+                "url,title,headRefOid,isCrossRepository,mergeable,author",
+            ],
+            Self::ChecksFailed | Self::ChecksPassed | Self::ChecksFinished => &[
                 "pr",
                 "list",
                 "--state",

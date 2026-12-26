@@ -3421,9 +3421,12 @@ window calls this "Only when". Text is read only to filter: the prompt still get
   and the mark. It is not the default, unlike in Orca: it publishes what an agent wrote under the owner's name, so it
   is chosen. What cannot be posted goes to the Home Chat with why.
 
-Not built: "mentioned", "review requested", "assigned" and "pushed" on GitHub, "pull request ready", conflicts and
-finished CI as events of their own (a wait on one pull request has the last two), workflow runs, `linear.mentioned`,
-`in=` and `project=`, results to the owner or a channel (orcxide has no connector that reaches them), and Gmail and
+"Mentioned", "review requested" and "assigned" on GitHub are of whoever `gh` is signed in as: a mention is looked for in
+the comments on issues and pull requests (not in their descriptions or in review comments), the other two and "pull
+request ready" in the repository's issue events. Conflicts and finished CI start once for each head of an open pull
+request of the repository; unlike in Orca they need no `subject=`.
+
+Not built: "pushed" on GitHub, workflow runs, `linear.mentioned`, `in=` and `project=`, results to the owner or a channel (orcxide has no connector that reaches them), and Gmail and
 Calendar events.
 
 ## Bots: the webhooks card (#655)

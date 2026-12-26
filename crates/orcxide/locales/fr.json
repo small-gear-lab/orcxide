@@ -3880,5 +3880,11 @@
   "This group": "Ce groupe",
   "Also from {}: {}": "Aussi de {} : {}",
   "Check again": "Vérifier à nouveau",
-  "From {}: {}": "De {} : {}"
+  "From {}: {}": "De {} : {}",
+  "When CI finishes": "Quand la CI se termine",
+  "When a pull request has conflicts": "Quand une pull request a des conflits",
+  "When a pull request is ready for review": "Quand une pull request est prête à être relue",
+  "When you are assigned on GitHub": "Quand on vous assigne sur GitHub",
+  "When you are mentioned on GitHub": "Quand on vous mentionne sur GitHub",
+  "When your review is requested": "Quand on demande votre relecture"
 }

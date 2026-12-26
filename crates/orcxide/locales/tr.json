@@ -3880,5 +3880,11 @@
   "This group": "Bu grup",
   "Also from {}: {}": "Ayrıca {} kaynağından: {}",
   "Check again": "Yeniden denetle",
-  "From {}: {}": "{} kaynağından: {}"
+  "From {}: {}": "{} kaynağından: {}",
+  "When CI finishes": "CI bittiğinde",
+  "When a pull request has conflicts": "Bir çekme isteğinde çakışma olduğunda",
+  "When a pull request is ready for review": "Bir çekme isteği incelemeye hazır olduğunda",
+  "When you are assigned on GitHub": "GitHub'da size atandığında",
+  "When you are mentioned on GitHub": "GitHub'da sizden bahsedildiğinde",
+  "When your review is requested": "İncelemeniz istendiğinde"
 }

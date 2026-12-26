@@ -3880,5 +3880,11 @@
   "This group": "Эта группа",
   "Also from {}: {}": "Также из {}: {}",
   "Check again": "Проверить снова",
-  "From {}: {}": "Из {}: {}"
+  "From {}: {}": "Из {}: {}",
+  "When CI finishes": "Когда CI завершается",
+  "When a pull request has conflicts": "Когда у pull request есть конфликты",
+  "When a pull request is ready for review": "Когда pull request готов к ревью",
+  "When you are assigned on GitHub": "Когда вас назначают на GitHub",
+  "When you are mentioned on GitHub": "Когда вас упоминают на GitHub",
+  "When your review is requested": "Когда запрашивают ваше ревью"
 }

@@ -6462,6 +6462,8 @@ fn a_linear_automation_that_runs_once_is_made_from_the_form(cx: &mut TestAppCont
     press("start-more", cx);
     // Linear needs no project of the bot.
     press("start-16", cx);
+    // With every event offered the switch is below the window as it opens.
+    cx.simulate_resize(size(px(1200.), px(2000.)));
     press("run-once", cx);
     // The form is longer than the window: the key makes it, from the field of the name.
     cx.simulate_keystrokes("enter");
