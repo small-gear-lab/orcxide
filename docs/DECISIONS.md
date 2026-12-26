@@ -2026,9 +2026,21 @@ everywhere else.
   status that is only a link opens in the browser.
 - Of the conversations, the first 100 threads with their first 100 comments are read.
 
-Not built from Orca: merging and the other actions on the pull request from here (the page of the pull request has
-them), re-running checks, sending comments to an agent, reactions, editing the title, linking another pull request,
-pushing before creating, and GitLab and the other hosts.
+The panel also acts on a pull request of GitHub (#642), each time asked first with the commands:
+
+- Merge, with one of the ways the repository allows (the default first), auto-merge, ready or draft, close and reopen.
+  A merge is held to the commit the panel shows.
+- "Rerun unsuccessful" and "Rerun all checks" start the runs of Actions, and the check runs that belong to none, again,
+  as Orca does. These cannot be taken back, so a refusal says how many were already started.
+- "Edit title" replaces the title and shows the old one in the question.
+- "Link another PR" keeps a pull request of the same repository with the workspace, as `reference add` does, and the
+  panel reads it in place of the one of the branch until it is unlinked. Only this computer changes; replacing and
+  unlinking are asked about.
+- A new pull request of a branch with commits that are not pushed is "Push & Create": the branch is pushed (never
+  forced) and then the pull request is made. The same holds for the form of the tasks and of the other forges.
+
+Not built from Orca: sending comments to an agent, reactions from the panel, and these actions for GitLab and the other
+hosts in the panel (a merge request of GitLab has them on its page).
 
 ## Words that are not understood
 

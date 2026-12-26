@@ -5,6 +5,7 @@
 
 //! The pull request of the branch of the workspace: its checks, the conversations on it, and making one.
 
+mod actions;
 mod form;
 #[cfg(test)]
 mod tests;
@@ -37,7 +38,7 @@ pub(super) struct Opened {
 
 #[derive(Default)]
 pub(super) struct Checks {
-    directory: PathBuf,
+    pub(super) directory: PathBuf,
     /// The forge of the repository, as it was found when the panel was last read.
     provider: Provider,
     /// Nothing until it was first read; no pull request when the branch has none.
@@ -50,6 +51,10 @@ pub(super) struct Checks {
     replying: Option<String>,
     /// The pull request that is being written.
     form: Option<Form>,
+    /// The title is being changed.
+    renaming: bool,
+    /// The number or address of a pull request to link is being typed.
+    linking: bool,
     /// Tells the last question about it from those before.
     asked: u64,
     /// Asks again for as long as this is of the same directory.
@@ -103,10 +108,11 @@ impl Workbench {
         let gh = self.gh_at(self.checks.directory.clone());
         let glab = self.glab_at(self.checks.directory.clone());
         let vars = self.forge_vars.clone();
+        let linked = self.linked_pull();
         let reading = cx.background_spawn(async move {
             match hosted::place(&glab, &vars) {
                 Some(place) => (place.provider, hosted::read(&place)),
-                None => (Provider::GitHub, branch::read(&gh)),
+                None => (Provider::GitHub, branch::read(&gh, linked.as_deref())),
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -155,6 +161,17 @@ impl Workbench {
             self.read_check(job, state, window, cx);
         }
         cx.notify();
+    }
+
+    /// The commit of the pull request `target` that the panel shows.
+    pub(super) fn panel_head(&self, target: &crate::github::item::Target) -> Option<String> {
+        let pull = self.shown_pull().filter(|pull| pull.target == *target)?;
+        Some(pull.head_commit.clone()).filter(|head| !head.is_empty())
+    }
+
+    #[cfg(test)]
+    pub(super) fn panel_target(&self) -> Option<crate::github::item::Target> {
+        self.shown_pull().map(|pull| pull.target.clone())
     }
 
     fn shown_pull(&self) -> Option<&Pull> {
@@ -270,12 +287,21 @@ impl Workbench {
         let target = match write {
             Write::Comment { target, .. }
             | Write::Reply { target, .. }
-            | Write::ResolveThread { target, .. } => Some(target),
+            | Write::ResolveThread { target, .. }
+            | Write::Close { target, .. }
+            | Write::Reopen { target }
+            | Write::Ready { target, .. }
+            | Write::Merge { target, .. }
+            | Write::Rerun { target, .. }
+            | Write::Edit { target, .. } => Some(target),
             _ => None,
         };
         let here = target.is_some() && target == self.shown_pull().map(|pull| &pull.target);
         if new {
             self.checks.form = None;
+        }
+        if matches!(write, Write::Edit { .. }) && here {
+            self.checks.renaming = false;
         }
         if matches!(write, Write::Reply { .. }) && here {
             self.checks.replying = None;

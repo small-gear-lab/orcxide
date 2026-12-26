@@ -185,6 +185,7 @@ fn check(name: String, state: &Value, url: &Value) -> Check {
         state: state_of(state.as_str().unwrap_or_default()),
         url: web(&line(url)),
         job: None,
+        run: None,
     }
 }
 

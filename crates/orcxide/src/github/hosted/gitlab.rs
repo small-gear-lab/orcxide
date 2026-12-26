@@ -103,6 +103,7 @@ pub(super) fn checks(place: &Place, number: u64) -> Result<Vec<Check>, String> {
         state: state_of(status),
         url: web(&line(&pipeline["web_url"])),
         job: None,
+        run: None,
     }];
     checks.extend(jobs.as_array().into_iter().flatten().map(|job| {
         let (stage, name) = (line(&job["stage"]), line(&job["name"]));
@@ -122,6 +123,7 @@ pub(super) fn checks(place: &Place, number: u64) -> Result<Vec<Check>, String> {
             },
             url: web(&line(&job["web_url"])),
             job: job["id"].as_u64(),
+            run: None,
         }
     }));
     Ok(checks)

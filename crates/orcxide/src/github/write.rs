@@ -2,7 +2,7 @@
 //!
 //! The ways to write follow Orca (<https://github.com/stablyai/orca>, commit 5958ef38fc61):
 //! src/main/github/issues/issue-comment.ts, issue-create.ts and issue-update.ts, and src/main/github/client/update/
-//! and create/.
+//! and create/. Running checks again follows src/main/github/client/check/rerun-pr-checks.ts (commit 9e2ada721b08).
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
 use serde_json::json;
@@ -10,6 +10,7 @@ use serde_json::json;
 use super::Gh;
 use super::hosted::{self, NewReview, Provider};
 use super::item::Target;
+use crate::i18n::trf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
@@ -68,6 +69,20 @@ pub enum Write {
         /// The commit that was seen: nothing that was pushed since is merged.
         head: String,
     },
+    /// Run checks of a pull request again: runs of Actions, and check runs that are of no run.
+    Rerun {
+        target: Target,
+        runs: Vec<u64>,
+        checks: Vec<u64>,
+        /// Only what did not pass.
+        failed: bool,
+    },
+    /// Put a new title or description in the place of the old; each is what was there and what is to be.
+    Edit {
+        target: Target,
+        title: Option<(String, String)>,
+        body: Option<(String, String)>,
+    },
     NewIssue {
         repository: String,
         title: String,
@@ -82,6 +97,8 @@ pub enum Write {
         title: String,
         body: String,
         draft: bool,
+        /// Push the branch first.
+        push: bool,
     },
 }
 
@@ -144,6 +161,72 @@ fn resolving(target: &Target, thread: &str, resolve: bool) -> Vec<String> {
     .into()
 }
 
+fn api(target: &Target, method: &str, path: &str) -> Vec<String> {
+    let path = target.api(path);
+    ["api", "--hostname", &target.host, "--method", method, &path]
+        .map(str::to_owned)
+        .into()
+}
+
+/// The words that run checks again, one command for each run and check run.
+fn rerunning(target: &Target, runs: &[u64], checks: &[u64], failed: bool) -> Vec<Vec<String>> {
+    let what = if failed { "rerun-failed-jobs" } else { "rerun" };
+    runs.iter()
+        .map(|run| api(target, "POST", &format!("actions/runs/{run}/{what}")))
+        .chain(
+            checks
+                .iter()
+                .map(|check| api(target, "POST", &format!("check-runs/{check}/rerequest"))),
+        )
+        .collect()
+}
+
+/// The words of `gh pr` or `gh issue` about one item.
+fn on(target: &Target, words: &[&str], rest: &[&str]) -> Vec<String> {
+    let number = target.number.to_string();
+    let repository = target.repository();
+    let kind = if target.pull { "pr" } else { "issue" };
+    std::iter::once(kind)
+        .chain(words.iter().copied())
+        .chain([number.as_str(), "--repo", &repository])
+        .chain(rest.iter().copied())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The words that merge.
+fn merging(target: &Target, method: &str, auto: bool, head: &str) -> Vec<String> {
+    let method = match method {
+        "SQUASH" => "--squash",
+        "REBASE" => "--rebase",
+        _ => "--merge",
+    };
+    let matched = format!("--match-head-commit={head}");
+    let mut rest = vec![method];
+    if !head.is_empty() {
+        rest.push(&matched);
+    }
+    if auto {
+        rest.push("--auto");
+    }
+    on(target, &["merge"], &rest)
+}
+
+/// A word as a shell would have it.
+fn quoted(word: String) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_./=:?".contains(c);
+    if word.chars().all(plain) {
+        word
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    }
+}
+
+fn shell(program: &str, words: Vec<String>) -> String {
+    let words: Vec<String> = words.into_iter().map(quoted).collect();
+    format!("{program} {}", words.join(" "))
+}
+
 /// The words that make a pull or merge request; the forges that are asked over HTTP are told none.
 fn proposing(provider: Provider, repository: &str, new: NewReview) -> Vec<String> {
     match provider {
@@ -165,17 +248,6 @@ fn proposing(provider: Provider, repository: &str, new: NewReview) -> Vec<String
 impl Write {
     /// What `gh` is told. Texts that may be long go on its standard input, see [`Self::input`].
     pub fn arguments(&self) -> Vec<String> {
-        let on = |target: &Target, words: &[&str], rest: &[&str]| {
-            let number = target.number.to_string();
-            let repository = target.repository();
-            let kind = if target.pull { "pr" } else { "issue" };
-            std::iter::once(kind)
-                .chain(words.iter().copied())
-                .chain([number.as_str(), "--repo", &repository])
-                .chain(rest.iter().copied())
-                .map(str::to_owned)
-                .collect::<Vec<_>>()
-        };
         match self {
             Self::Comment { target, .. } => on(target, &["comment"], &["--body-file", "-"]),
             Self::Reply { target, thread, .. } => replying(target, *thread),
@@ -216,21 +288,21 @@ impl Write {
                 method,
                 auto,
                 head,
-            } => {
-                let method = match method.as_str() {
-                    "SQUASH" => "--squash",
-                    "REBASE" => "--rebase",
-                    _ => "--merge",
-                };
-                let held = format!("--match-head-commit={head}");
-                let mut rest = vec![method];
-                if !head.is_empty() {
-                    rest.push(&held);
-                }
-                if *auto {
-                    rest.push("--auto");
-                }
-                on(target, &["merge"], &rest)
+            } => merging(target, method, *auto, head),
+            Self::Rerun {
+                target,
+                runs,
+                checks,
+                failed,
+            } => rerunning(target, runs, checks, *failed)
+                .into_iter()
+                .next()
+                .unwrap_or_default(),
+            Self::Edit { target, .. } => {
+                let kind = if target.pull { "pulls" } else { "issues" };
+                let mut words = api(target, "PATCH", &format!("{kind}/{}", target.number));
+                words.extend(["--input".to_owned(), "-".to_owned()]);
+                words
             }
             Self::NewIssue {
                 repository, title, ..
@@ -243,6 +315,7 @@ impl Write {
                 title,
                 body,
                 draft,
+                ..
             } => proposing(
                 *provider,
                 repository,
@@ -265,10 +338,20 @@ impl Write {
             | Self::NewPull { body, .. } => Some(body.clone()),
             Self::Review { body, .. } => (!body.is_empty()).then(|| body.clone()),
             Self::Reply { body, .. } => Some(json!({ "body": body }).to_string()),
+            Self::Edit { title, body, .. } => {
+                let mut changed = serde_json::Map::new();
+                for (key, value) in [("title", title), ("body", body)] {
+                    if let Some((_, now)) = value {
+                        changed.insert(key.to_owned(), json!(now));
+                    }
+                }
+                Some(serde_json::Value::Object(changed).to_string())
+            }
             Self::Close { .. }
             | Self::Reopen { .. }
             | Self::Ready { .. }
             | Self::Merge { .. }
+            | Self::Rerun { .. }
             | Self::ResolveThread { .. } => None,
         }
     }
@@ -295,6 +378,19 @@ impl Write {
             Self::NewPull { provider, .. } if *provider != Provider::GitHub => {
                 return format!("{} API: POST pull request", provider.name());
             }
+            Self::Rerun {
+                target,
+                runs,
+                checks,
+                failed,
+            } => {
+                let commands = rerunning(target, runs, checks, *failed);
+                let commands: Vec<String> = commands
+                    .into_iter()
+                    .map(|words| shell("gh", words))
+                    .collect();
+                return commands.join("\n");
+            }
             _ => "gh",
         };
         let mut arguments = self.arguments();
@@ -304,29 +400,74 @@ impl Write {
                 "--description=…".clone_into(word);
             }
         }
-        let words = arguments.into_iter().map(|word| {
-            let plain = |c: char| c.is_ascii_alphanumeric() || "-_./=:?".contains(c);
-            if word.chars().all(plain) {
-                word
-            } else {
-                format!("'{}'", word.replace('\'', "'\\''"))
-            }
-        });
-        format!("{program} {}", words.collect::<Vec<_>>().join(" "))
+        shell(program, arguments)
     }
 
     /// Send it. What `gh` answers is given back: for something new, its address.
     pub fn send(&self, gh: &Gh) -> Result<String, String> {
-        let arguments = self.arguments();
-        let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-        let answer = gh.run(&arguments, self.input().as_deref())?;
-        Ok(String::from_utf8_lossy(&answer).trim().to_owned())
+        let run = |arguments: Vec<String>, input: Option<String>| {
+            let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+            let answer = gh.run(&arguments, input.as_deref())?;
+            Ok::<_, String>(String::from_utf8_lossy(&answer).trim().to_owned())
+        };
+        let Self::Rerun {
+            target,
+            runs,
+            checks,
+            failed,
+        } = self
+        else {
+            return run(self.arguments(), self.input());
+        };
+        // Running again cannot be taken back, so what was started is said when a later one is refused.
+        for (started, words) in rerunning(target, runs, checks, *failed)
+            .into_iter()
+            .enumerate()
+        {
+            if let Err(error) = run(words, None) {
+                return Err(if started == 0 {
+                    error
+                } else {
+                    trf(
+                        "{} ({} reruns already started)",
+                        &[&error, &started.to_string()],
+                    )
+                });
+            }
+        }
+        Ok(String::new())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_are_run_again_and_texts_replaced() {
+        let pull = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+        let rerun = Write::Rerun {
+            target: pull.clone(),
+            runs: vec![1],
+            checks: vec![9],
+            failed: true,
+        };
+        assert_eq!(
+            rerun.command(),
+            "gh api --hostname github.com --method POST repos/o/n/actions/runs/1/rerun-failed-jobs\n\
+             gh api --hostname github.com --method POST repos/o/n/check-runs/9/rerequest"
+        );
+        let edit = Write::Edit {
+            target: pull,
+            title: Some(("old".to_owned(), "new".to_owned())),
+            body: None,
+        };
+        assert_eq!(
+            edit.command(),
+            "gh api --hostname github.com --method PATCH repos/o/n/pulls/7 --input -"
+        );
+        assert_eq!(edit.input().as_deref(), Some(r#"{"title":"new"}"#));
+    }
 
     #[test]
     fn what_is_written_names_its_repository_and_keeps_texts_off_the_command_line() {
@@ -387,6 +528,7 @@ mod tests {
             title: "it's --draft".to_owned(),
             body: "b".to_owned(),
             draft: false,
+            push: false,
         };
         assert!(new.command().contains("'--title=it'\\''s --draft'"));
     }

@@ -2858,7 +2858,7 @@ fn a_pull_request_is_merged_only_once_agreed(cx: &mut TestAppContext) {
     let target = Target::of("https://github.com/o/n/pull/3").expect("a pull request");
     let ask = |cx: &mut VisualTestContext| {
         view.update_in(cx, |this, window, cx| {
-            let merge = crate::github::items::Act::Merge;
+            let merge = crate::github::items::Act::Merge(None);
             this.act_on_pull(&target, merge, root.clone(), window, cx);
         });
         cx.run_until_parked();

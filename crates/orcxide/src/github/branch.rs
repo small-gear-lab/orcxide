@@ -37,6 +37,8 @@ pub struct Check {
     pub url: String,
     /// The job of Actions, or the check run, that there is more to read about.
     pub job: Option<u64>,
+    /// The run of Actions that the job is of, which is run again as a whole.
+    pub run: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +63,10 @@ pub struct Pull {
     pub state: String,
     pub draft: bool,
     pub url: String,
+    /// The commit that was read, which a merge is held to.
+    pub head_commit: String,
+    /// The ways the repository allows to merge, as `gh` names them; empty when that is not known.
+    pub merge_methods: Vec<&'static str>,
     /// The worst first.
     pub checks: Vec<Check>,
     pub threads: Vec<Thread>,
@@ -100,6 +106,13 @@ fn job_of(url: &str, target: &Target) -> Option<u64> {
     }
 }
 
+/// The run of Actions in the address of a job of this repository.
+fn run_of(url: &str, target: &Target) -> Option<u64> {
+    let home = format!("https://{}/{}/{}/", target.host, target.owner, target.name);
+    let rest = url.strip_prefix(&home)?.strip_prefix("actions/runs/")?;
+    rest.split(['/', '?', '#']).next()?.parse().ok()
+}
+
 fn check(value: &Value, target: &Target) -> Check {
     let named = |one: &str, other: &str| {
         line(if value[one].is_string() {
@@ -125,6 +138,7 @@ fn check(value: &Value, target: &Target) -> Check {
         name: named("name", "context"),
         state,
         job: job_of(&url, target),
+        run: run_of(&url, target),
         url,
     }
 }
@@ -159,10 +173,14 @@ fn threads(answer: &Value) -> (Vec<Thread>, bool) {
     (list(&found["nodes"]).filter_map(thread).collect(), cut)
 }
 
-/// The pull request of the branch that is checked out; none when there is none.
-pub fn read(gh: &Gh) -> Result<Option<Pull>, String> {
-    let fields = "title,body,state,isDraft,url,author,comments,reviews,statusCheckRollup";
-    let view = match gh.json(&["pr", "view", "--json", fields]) {
+/// The pull request at `linked`, or else of the branch that is checked out; none when there is none.
+pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
+    let fields =
+        "title,body,state,isDraft,url,author,comments,reviews,statusCheckRollup,headRefOid";
+    let mut arguments = vec!["pr", "view"];
+    arguments.extend(linked);
+    arguments.extend(["--json", fields]);
+    let view = match gh.json(&arguments) {
         Ok(view) => view,
         Err(error) if error.contains("no pull requests found") => return Ok(None),
         Err(error) => return Err(clean(&error)),
@@ -181,12 +199,17 @@ pub fn read(gh: &Gh) -> Result<Option<Pull>, String> {
         state: detail.state,
         draft: detail.draft,
         url: detail.url,
+        head_commit: detail.head_commit,
+        merge_methods: Vec::new(),
         checks,
         threads: Vec::new(),
         comments: detail.entries,
         problems: Vec::new(),
         target,
     };
+    if pull.state == "OPEN" {
+        pull.merge_methods = item::merge_methods(gh, &pull.target);
+    }
     pull.comments.retain(|said| !said.body.trim().is_empty());
     pull.comments.sort_by(|a, b| a.when.cmp(&b.when));
     let target = &pull.target;

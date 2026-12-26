@@ -49,7 +49,7 @@ pub fn run(
         }
         ["merge", number, ref options @ ..] => {
             let how = match options {
-                [] => Act::Merge,
+                [] => Act::Merge(None),
                 ["--auto"] => Act::AutoMerge,
                 _ => return Err(usage()),
             };

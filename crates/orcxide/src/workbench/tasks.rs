@@ -898,7 +898,7 @@ impl Workbench {
         let pull = item.kind == Kind::Pull;
         let acts = [
             (("task-approve", index), Act::Approve, tr("Approve")),
-            (("task-merge", index), Act::Merge, tr("Merge")),
+            (("task-merge", index), Act::Merge(None), tr("Merge")),
             (("task-auto", index), Act::AutoMerge, tr("Auto-merge")),
         ];
         let acting = (pull && item.done.is_empty())

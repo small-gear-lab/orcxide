@@ -8,7 +8,7 @@ use crate::github::hosted::Provider;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
-use crate::workbench::write::Form;
+use crate::workbench::write::{Form, create_label};
 
 impl Workbench {
     pub(super) fn checks_form(&self, form: &Form, cx: &Context<Self>) -> Div {
@@ -16,7 +16,7 @@ impl Workbench {
             return div();
         };
         let unpushed = match pull.unpushed {
-            None => Some(tr("This branch is not pushed: push it first").to_owned()),
+            None => Some(tr("The branch is pushed first. It is not forced.").to_owned()),
             Some(0) => None,
             Some(count) => Some(trf("Commits not yet pushed: {}", &[&count.to_string()])),
         };
@@ -48,7 +48,7 @@ impl Workbench {
                 cx.notify();
             },
         ));
-        let create = button("checks-create", tr("Create"), true, cx)
+        let create = button("checks-create", create_label(form), true, cx)
             .debug_selector(|| "checks-create".to_owned())
             .on_click(cx.listener(|this, _, window, cx| {
                 if let Some(form) = this.checks.form.clone() {

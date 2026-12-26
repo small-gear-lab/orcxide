@@ -279,6 +279,8 @@ pub fn read(place: &Place) -> Result<Option<Pull>, String> {
         state: found.state.to_owned(),
         draft: found.draft,
         url: found.url.clone(),
+        head_commit: String::new(),
+        merge_methods: Vec::new(),
         checks: Vec::new(),
         threads: Vec::new(),
         comments: Vec::new(),

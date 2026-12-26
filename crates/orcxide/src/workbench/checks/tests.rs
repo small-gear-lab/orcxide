@@ -8,7 +8,9 @@ use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::{FontConfig, SourceControlConfig};
+use crate::github::items::Act;
 use crate::workbench::side::Side;
+use crate::workbench::write::Field;
 use crate::workbench::{Workbench, bind_keys};
 
 /// Answers as `gh` would, and notes what it was asked. It has a pull request once `made` is there.
@@ -36,6 +38,9 @@ END
   *actions/jobs/22) echo '{"id":22,"conclusion":"failure","steps":[{"name":"test","conclusion":"failure"}]}' ;;
   *check-runs/22) echo '{"conclusion":"failure","output":{"annotations_count":0}}' ;;
   *resolveReviewThread*) echo '{}' ;;
+  *"--method POST"*) echo '{}' ;;
+  *"--method PATCH"*) cat >> "$here/given"; echo '{}' ;;
+  "pr merge"*) ;;
   "repo view"*) echo '{"url":"https://github.com/o/n","defaultBranchRef":{"name":"main"}}' ;;
   "pr create"*) : > "$here/made"; echo 'https://github.com/o/n/pull/7' ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
@@ -101,6 +106,13 @@ fn scratch(name: &str) -> PathBuf {
         &root.join("repository"),
         &["commit", "-q", "--allow-empty", "-m", "Greet the world"],
     );
+    // What a new pull request is pushed to, in place of the server.
+    git(&root, &["init", "-q", "--bare", "pushed.git"]);
+    let bare = root.join("pushed.git").to_string_lossy().into_owned();
+    git(
+        &root.join("repository"),
+        &["remote", "add", "origin", &bare],
+    );
     root
 }
 
@@ -148,8 +160,11 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     click("checks-draft", cx);
     click("checks-create", cx);
     assert!(!asked(&root).contains("pr create"));
+    // Nothing is pushed before that is agreed to either.
+    assert!(!root.join("pushed.git/refs/heads/topic").exists());
     confirm(&view, cx);
     wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
+    assert!(root.join("pushed.git/refs/heads/topic").exists());
     let said = asked(&root);
     assert!(said.contains("pr create --repo=github.com/o/n --title=Greet the world"));
     assert!(said.contains("--base=main --head=topic --draft"), "{said}");
@@ -172,6 +187,75 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     let before = views();
     cx.executor().advance_clock(super::AGAIN);
     wait(cx, "asked again", |_| views() > before);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_pull_request_is_run_again_renamed_and_merged_from_the_panel_once_agreed(
+    cx: &mut TestAppContext,
+) {
+    let root = scratch("actions");
+    std::fs::write(root.join("made"), "").expect("write");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
+    let script = root.join("gh").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    wait(cx, "shown", |cx| cx.debug_bounds("checks-rerun").is_some());
+    let question = |cx: &mut VisualTestContext| {
+        wait(cx, "a question", |cx| {
+            view.read_with(cx, |this, _| this.asked().is_some())
+        });
+        view.read_with(cx, |this, _| this.asked().unwrap_or_default())
+    };
+    view.update_in(cx, |this, window, cx| this.ask_rerun(true, window, cx));
+    let said = question(cx);
+    let command = "--method POST repos/o/n/actions/runs/1/rerun-failed-jobs";
+    assert!(said.contains(command), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!asked(&root).contains("--method POST"));
+    view.update_in(cx, |this, window, cx| this.ask_rerun(false, window, cx));
+    confirm(&view, cx);
+    wait(cx, "run again", |_| {
+        asked(&root).contains("--method POST repos/o/n/actions/runs/1/rerun\n")
+    });
+
+    click("checks-rename", cx);
+    cx.update(|window, cx| {
+        let field = view.update(cx, |this, cx| {
+            let target = this.panel_target().expect("a pull request");
+            this.line_field(Field::PullTitle(target), window, cx)
+        });
+        field.update(cx, |input, cx| input.set_value("Better", window, cx));
+    });
+    click("checks-rename-save", cx);
+    let said = question(cx);
+    assert!(
+        said.contains("Greet the world") && said.contains("Better"),
+        "{said}"
+    );
+    assert!(!asked(&root).contains("--method PATCH"));
+    click("send", cx);
+    wait(cx, "renamed", |_| {
+        root.join("repository/given").exists() || root.join("given").exists()
+    });
+
+    view.update_in(cx, |this, window, cx| {
+        let target = this.panel_target().expect("a pull request");
+        let directory = this.checks.directory.clone();
+        this.act_on_pull(&target, Act::Merge(Some("REBASE")), directory, window, cx);
+    });
+    let said = question(cx);
+    assert!(said.contains("Rebase and merge PR #7?"), "{said}");
+    assert!(said.contains("--rebase"), "{said}");
+    assert!(!asked(&root).contains("pr merge"));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!asked(&root).contains("pr merge"));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -201,7 +285,12 @@ fn a_merge_request_is_made_from_the_panel_and_its_pipeline_read(cx: &mut TestApp
     let repository = root.join("repository");
     git(
         &repository,
-        &["remote", "add", "origin", "git@gitlab.test:g/n.git"],
+        &["remote", "set-url", "origin", "git@gitlab.test:g/n.git"],
+    );
+    let bare = root.join("pushed.git").to_string_lossy().into_owned();
+    git(
+        &repository,
+        &["remote", "set-url", "--push", "origin", &bare],
     );
     let (view, cx) = shown_at(cx, &repository);
     let script = root.join("glab").to_string_lossy().into_owned();

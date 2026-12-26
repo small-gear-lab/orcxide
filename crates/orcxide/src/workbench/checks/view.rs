@@ -7,12 +7,16 @@
 //! What the Checks panel shows.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::Textarea;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::*;
 
 use crate::github::branch::{Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
+use crate::github::items::Act;
+use crate::github::write::Write;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
@@ -190,8 +194,191 @@ impl Workbench {
                     .flex_wrap()
                     .gap_2()
                     .child(create)
-                    .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
+                    .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx))
+                    .child(Self::link_button(tr("Link a PR"), cx)),
             )
+            .children(self.link_row(cx))
+    }
+
+    fn link_button(label: &'static str, cx: &Context<Self>) -> Stateful<Div> {
+        button("checks-link", label, false, cx)
+            .debug_selector(|| "checks-link".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.show_link(window, cx)))
+    }
+
+    /// The field for the pull request to link, while one is being typed.
+    fn link_row(&self, cx: &Context<Self>) -> Option<Div> {
+        let field = self.review.lines.get(&Field::LinkPull);
+        let field = field.filter(|_| self.checks.linking)?;
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(div().child(tr("PR number or URL")))
+                .child(Input::new(field))
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            button("checks-link-cancel", tr("Cancel"), false, cx).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.checks.linking = false;
+                                    cx.notify();
+                                }),
+                            ),
+                        )
+                        .child(
+                            button("checks-link-do", tr("Link"), true, cx)
+                                .debug_selector(|| "checks-link-do".to_owned())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.link_pull(window, cx);
+                                })),
+                        ),
+                ),
+        )
+    }
+
+    /// The title, or the field that changes it.
+    fn panel_title(&self, pull: &Pull, cx: &Context<Self>) -> Div {
+        let mark = if pull.provider == Provider::GitLab {
+            '!'
+        } else {
+            '#'
+        };
+        let title = format!("{mark}{} {}", pull.target.number, pull.title);
+        let field = self
+            .review
+            .lines
+            .get(&Field::PullTitle(pull.target.clone()));
+        let Some(field) = field.filter(|_| self.checks.renaming) else {
+            return div()
+                .debug_selector(|| "checks-title".to_owned())
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title);
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(Input::new(field))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        button("checks-rename-cancel", tr("Cancel"), false, cx).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.checks.renaming = false;
+                                cx.notify();
+                            }),
+                        ),
+                    )
+                    .child(
+                        button("checks-rename-save", tr("Save"), true, cx)
+                            .debug_selector(|| "checks-rename-save".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask_rename(window, cx);
+                            })),
+                    ),
+            )
+    }
+
+    /// What can be done with a pull request of GitHub.
+    fn pull_actions(&self, pull: &Pull, cx: &Context<Self>) -> Div {
+        let target = pull.target.clone();
+        let asks = |id: &'static str, label: &'static str, write: Write| {
+            button(id, label, false, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let directory = this.checks.directory.clone();
+                    this.ask_write(write.clone(), directory, window, cx);
+                }))
+        };
+        let close = Write::Close {
+            target: target.clone(),
+            reason: None,
+        };
+        let reopen = Write::Reopen {
+            target: target.clone(),
+        };
+        let ready = Write::Ready {
+            target: target.clone(),
+            draft: !pull.draft,
+        };
+        let open = pull.state == "OPEN";
+        let merging = (open && !pull.draft).then(|| {
+            let auto = button("checks-auto", tr("Auto-merge"), false, cx)
+                .debug_selector(|| "checks-auto".to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let directory = this.checks.directory.clone();
+                    this.act_on_pull(&target, Act::AutoMerge, directory, window, cx);
+                }));
+            [
+                Self::merge_menu(
+                    "checks-merge",
+                    pull.target.clone(),
+                    None,
+                    &pull.merge_methods,
+                    cx,
+                ),
+                div().child(auto),
+            ]
+        });
+        let rename = button("checks-rename", tr("Edit title"), false, cx)
+            .debug_selector(|| "checks-rename".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.rename_pull(window, cx)));
+        let linked = self.linked_pull().is_some().then(|| {
+            button("checks-unlink", tr("Unlink PR"), false, cx)
+                .debug_selector(|| "checks-unlink".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| this.ask_unlink(window, cx)))
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .children(merging.into_iter().flatten())
+            .children(open.then(|| {
+                let label = if pull.draft {
+                    tr("Ready for review")
+                } else {
+                    tr("Convert to draft")
+                };
+                asks("checks-ready", label, ready)
+            }))
+            .children(open.then(|| asks("checks-close", tr("Close pull request"), close)))
+            .children((pull.state == "CLOSED").then(|| asks("checks-reopen", tr("Reopen"), reopen)))
+            .child(rename)
+            .child(Self::link_button(tr("Link another PR"), cx))
+            .children(linked)
+    }
+
+    /// The menu that runs checks again.
+    fn rerun_menu(cx: &Context<Self>) -> Div {
+        let workbench = cx.weak_entity();
+        let menu = Button::new("checks-rerun")
+            .debug_selector(|| "checks-rerun".to_owned())
+            .label(tr("Rerun"))
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                [
+                    (tr("Rerun unsuccessful"), true),
+                    (tr("Rerun all checks"), false),
+                ]
+                .into_iter()
+                .fold(menu, |menu, (label, failed)| {
+                    let workbench = workbench.clone();
+                    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.ask_rerun(failed, window, cx);
+                        });
+                    }))
+                })
+            });
+        div().flex().child(menu)
     }
 
     fn pull_shown(&self, pull: &Pull, cx: &Context<Self>) -> Div {
@@ -204,21 +391,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                div()
-                    .debug_selector(|| "checks-title".to_owned())
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!(
-                        "{}{} {}",
-                        if pull.provider == Provider::GitLab {
-                            '!'
-                        } else {
-                            '#'
-                        },
-                        pull.target.number,
-                        pull.title
-                    )),
-            )
+            .child(self.panel_title(pull, cx))
             .child(div().text_color(muted).child(state_of(pull)))
             .child(
                 div()
@@ -227,7 +400,9 @@ impl Workbench {
                     .gap_2()
                     .child(open)
                     .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
-            );
+            )
+            .children((pull.provider == Provider::GitHub).then(|| self.pull_actions(pull, cx)))
+            .children(self.link_row(cx));
         let checks = pull.checks.iter().enumerate();
         let checks = checks.map(|(index, check)| self.pull_check_row(index, check, cx));
         div()
@@ -242,6 +417,10 @@ impl Workbench {
             )
             .child(heading("Checks"))
             .child(div().text_color(muted).child(summary(&pull.checks)))
+            .children(
+                (pull.provider == Provider::GitHub && !pull.checks.is_empty())
+                    .then(|| Self::rerun_menu(cx)),
+            )
             .children(
                 pull.checks
                     .is_empty()

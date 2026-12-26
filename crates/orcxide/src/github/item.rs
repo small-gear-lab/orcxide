@@ -224,6 +224,32 @@ fn on_lines(answer: &Value) -> impl Iterator<Item = Entry> {
     })
 }
 
+/// The ways to merge that the repository allows, the default first; empty when GitHub does not say.
+pub fn merge_methods(gh: &Gh, target: &Target) -> Vec<&'static str> {
+    let repository = target.repository();
+    let fields =
+        "viewerDefaultMergeMethod,mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed";
+    let Ok(view) = gh.json(&["repo", "view", &repository, "--json", fields]) else {
+        return Vec::new();
+    };
+    methods_of(&view)
+}
+
+fn methods_of(view: &Value) -> Vec<&'static str> {
+    let mut allowed: Vec<&'static str> = [
+        ("MERGE", "mergeCommitAllowed"),
+        ("SQUASH", "squashMergeAllowed"),
+        ("REBASE", "rebaseMergeAllowed"),
+    ]
+    .into_iter()
+    .filter(|(_, key)| view[*key] == true)
+    .map(|(method, _)| method)
+    .collect();
+    let default = view["viewerDefaultMergeMethod"].as_str();
+    allowed.sort_by_key(|method| Some(*method) != default);
+    allowed
+}
+
 /// Ask GitHub about it. What can be read is given even when a part of it cannot.
 pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
     let number = target.number.to_string();
@@ -306,6 +332,14 @@ mod tests {
         ] {
             assert_eq!(Target::of(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn the_allowed_ways_to_merge_are_read_the_default_first() {
+        let view = json!({"viewerDefaultMergeMethod": "SQUASH", "mergeCommitAllowed": true,
+                          "squashMergeAllowed": true, "rebaseMergeAllowed": false});
+        assert_eq!(methods_of(&view), ["SQUASH", "MERGE"]);
+        assert_eq!(methods_of(&json!({})), [] as [&str; 0]);
     }
 
     #[test]

@@ -244,7 +244,8 @@ fn parse_runs(list: &Value) -> Vec<Item> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {
     Approve,
-    Merge,
+    /// With a method, as `SQUASH`, or the one the repository has as its default.
+    Merge(Option<&'static str>),
     /// Merge as soon as what the repository asks for is met.
     AutoMerge,
 }
@@ -260,7 +261,7 @@ impl Act {
         };
         let words: &[&str] = match self {
             Self::Approve => &["pr", "review", &number, "--approve"],
-            Self::Merge => &["pr", "merge", &number, method],
+            Self::Merge(_) => &["pr", "merge", &number, method],
             Self::AutoMerge => &["pr", "merge", &number, method, "--auto"],
         };
         words.iter().map(|&w| w.to_owned()).collect()

@@ -9,12 +9,16 @@ use crate::config::SourceControlConfig;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::review::Open;
+use super::side::Side;
 use super::{Overlay, Workbench};
 use crate::github::Gh;
 use crate::github::hosted::item::{Change, Reference};
@@ -32,6 +36,10 @@ const TEMPLATE: u64 = 64 * 1024;
 pub(super) enum Field {
     Comment(Target),
     Reply(Target, u64),
+    /// The title of an issue or pull request, which is being changed.
+    PullTitle(Target),
+    /// The number or address of a pull request to link to the workspace.
+    LinkPull,
     /// Of a new issue, or of a new pull request of a branch, in a repository.
     Title(String, Option<String>),
     Body(String, Option<String>),
@@ -96,6 +104,7 @@ fn fields_of(write: &Write) -> Vec<Field> {
         Write::Review { target, body, .. } if !body.is_empty() => {
             vec![Field::Comment(target.clone())]
         }
+        Write::Edit { target, .. } => vec![Field::PullTitle(target.clone())],
         Write::NewIssue { repository, .. } => vec![
             Field::Title(repository.clone(), None),
             Field::Body(repository.clone(), None),
@@ -112,6 +121,26 @@ fn fields_of(write: &Write) -> Vec<Field> {
         }
         _ => Vec::new(),
     }
+}
+
+/// What the button that makes it says.
+pub(super) fn create_label(form: &Form) -> &'static str {
+    match &form.pull {
+        Some(pull) if pull.unpushed != Some(0) && pull.provider == Provider::GitLab => {
+            tr("Push & Create MR")
+        }
+        Some(pull) if pull.unpushed != Some(0) => tr("Push & Create PR"),
+        _ => tr("Create"),
+    }
+}
+
+/// Push the branch that a new pull request is of, which is still to be the one that is checked out.
+fn push_head(directory: &Path, head: &str) -> Result<(), String> {
+    let now = git(directory, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    if now.as_deref() != Some(head) {
+        return Err(tr("Check out a branch first").to_owned());
+    }
+    orcxide_core::push(directory).map_err(|error| error.to_string())
 }
 
 fn git(directory: &Path, arguments: &[&str]) -> Option<String> {
@@ -223,20 +252,30 @@ pub(super) fn prepare_at(
     Ok(prepared)
 }
 
-/// The method the repository merges with unless told otherwise, and the commit of the pull request unless `seen`.
-fn ask_merge(gh: &Gh, target: &Target, seen: Option<String>) -> Result<(String, String), String> {
+/// The method to merge with, `wanted` or else the one the repository has as its default, and the commit of the pull
+/// request unless `seen`.
+fn ask_merge(
+    gh: &Gh,
+    target: &Target,
+    seen: Option<String>,
+    wanted: Option<&'static str>,
+) -> Result<(String, String), String> {
     let repository = target.repository();
-    let view = gh.json(&[
-        "repo",
-        "view",
-        &repository,
-        "--json",
-        "viewerDefaultMergeMethod",
-    ])?;
-    let method = view["viewerDefaultMergeMethod"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
+    let method = if let Some(wanted) = wanted {
+        wanted.to_owned()
+    } else {
+        let view = gh.json(&[
+            "repo",
+            "view",
+            &repository,
+            "--json",
+            "viewerDefaultMergeMethod",
+        ])?;
+        view["viewerDefaultMergeMethod"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
     let head = if let Some(seen) = seen {
         seen
     } else {
@@ -259,8 +298,13 @@ fn ask_merge(gh: &Gh, target: &Target, seen: Option<String>) -> Result<(String, 
     Ok((method, head))
 }
 
-/// The question for `write`: where it goes, what runs, and the text that goes with it.
-fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
+// The questions of the three ways to merge, which are translated once the number is known.
+const MERGE_TITLE: &str = "Merge PR #{} with a merge commit?";
+const SQUASH_TITLE: &str = "Squash and merge PR #{}?";
+const REBASE_TITLE: &str = "Rebase and merge PR #{}?";
+
+/// What the question for `write` is called, what its button says and whether something is lost.
+fn headline(write: &Write) -> (String, &'static str, bool) {
     let (title, confirm, destructive) = match write {
         Write::Comment { .. } | Write::Reply { .. } => (tr("Send this comment?"), "Send", false),
         Write::Close { .. } => (tr("Close it on GitHub?"), "Close it", true),
@@ -274,7 +318,15 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             ..
         } => (tr("Approve this pull request?"), "Approve", false),
         Write::Review { .. } => (tr("Request changes?"), "Request changes", false),
-        Write::Merge { auto: false, .. } => (tr("Merge this pull request?"), "Merge", true),
+        Write::Merge {
+            auto: false,
+            method,
+            ..
+        } => match method.as_str() {
+            "SQUASH" => (SQUASH_TITLE, "Squash and merge", true),
+            "REBASE" => (REBASE_TITLE, "Rebase and merge", true),
+            _ => (MERGE_TITLE, "Create merge commit", true),
+        },
         Write::Merge { .. } => (
             tr("Merge this pull request when it can be?"),
             "Auto-merge",
@@ -286,6 +338,8 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             ..
         } => (tr("Create this merge request?"), "Create", false),
         Write::NewPull { .. } => (tr("Create this pull request?"), "Create", false),
+        Write::Rerun { .. } => (tr("Run these checks again?"), "Rerun", false),
+        Write::Edit { .. } => (tr("Change this on GitHub?"), "Change", true),
         Write::ResolveThread { resolve: true, .. } => {
             (tr("Resolve this conversation?"), "Resolve", false)
         }
@@ -293,6 +347,20 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             (tr("Reopen this conversation?"), "Unresolve", false)
         }
     };
+    let title = match write {
+        // These name the number; the others are translated already.
+        Write::Merge {
+            auto: false,
+            target,
+            ..
+        } => trf(title, &[&target.number.to_string()]),
+        _ => title.to_owned(),
+    };
+    (title, confirm, destructive)
+}
+
+/// What the question for `write` says: where it goes, what runs, and the text that goes with it.
+fn explanation(write: &Write) -> Vec<Line> {
     let mut lines = Vec::new();
     match write {
         Write::NewIssue {
@@ -307,6 +375,7 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             base,
             head,
             draft,
+            push,
             ..
         } => {
             lines.push(Line::Text(repository.clone()));
@@ -314,6 +383,11 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             lines.push(Line::Text(format!("{base} ← {head}")));
             if *draft {
                 lines.push(Line::Text(tr("As a draft").to_owned()));
+            }
+            if *push {
+                lines.push(Line::Text(
+                    tr("The branch is pushed first. It is not forced.").to_owned(),
+                ));
             }
         }
         Write::Comment { target, .. }
@@ -323,7 +397,9 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
         | Write::ResolveThread { target, .. }
         | Write::Ready { target, .. }
         | Write::Review { target, .. }
-        | Write::Merge { target, .. } => {
+        | Write::Merge { target, .. }
+        | Write::Rerun { target, .. }
+        | Write::Edit { target, .. } => {
             lines.push(Line::Text(format!(
                 "{} #{}",
                 target.repository(),
@@ -331,11 +407,41 @@ fn question(write: &Write) -> (String, Vec<Line>, &'static str, bool) {
             )));
         }
     }
+    match write {
+        Write::Rerun { .. } => {
+            lines.push(Line::Warning(
+                tr("Their results so far are replaced.").to_owned(),
+            ));
+        }
+        Write::Edit { title, body, .. } => {
+            if let Some((was, now)) = title {
+                lines.push(Line::Text(trf("New title: {}", &[now])));
+                lines.push(Line::Warning(
+                    tr("What it says now is replaced:").to_owned(),
+                ));
+                lines.push(Line::Item(was.clone()));
+            }
+            if let Some((was, now)) = body {
+                lines.push(Line::Text(tr("New description:").to_owned()));
+                lines.push(Line::Item(now.clone()));
+                lines.push(Line::Warning(
+                    tr("What it says now is replaced:").to_owned(),
+                ));
+                lines.push(Line::Item(was.clone()));
+            }
+        }
+        _ => {}
+    }
     if let Some(text) = write.text().filter(|text| !text.is_empty()) {
         lines.push(Line::Item(text.to_owned()));
     }
-    lines.push(Line::Text(write.command()));
-    (title.to_owned(), lines, confirm, destructive)
+    lines.extend(
+        write
+            .command()
+            .lines()
+            .map(|line| Line::Text(line.to_owned())),
+    );
+    lines
 }
 
 impl Workbench {
@@ -397,7 +503,8 @@ impl Workbench {
             return;
         }
         self.review.said = None;
-        let (title, lines, confirm, destructive) = question(&write);
+        let (title, confirm, destructive) = headline(&write);
+        let lines = explanation(&write);
         let send = Choice::new("send", confirm, destructive, move |this, window, cx| {
             this.send_write(write.clone(), directory.clone(), window, cx);
         });
@@ -423,10 +530,17 @@ impl Workbench {
         };
         self.tell(trf("Telling {}…", &[provider.name()]), cx);
         let gh = self.gh_at(directory.clone());
-        let glab = self.glab_at(directory);
+        let glab = self.glab_at(directory.clone());
         let vars = self.forge_vars.clone();
         let sent = write.clone();
+        let pushed_from = directory;
         let sending = cx.background_spawn(async move {
+            if let Write::NewPull {
+                push: true, head, ..
+            } = &sent
+            {
+                push_head(&pushed_from, head)?;
+            }
             match &sent {
                 Write::NewPull {
                     provider,
@@ -482,6 +596,8 @@ impl Workbench {
                 }
                 Field::Title(..)
                 | Field::Base(..)
+                | Field::PullTitle(_)
+                | Field::LinkPull
                 | Field::TicketTitle(_)
                 | Field::TicketLabels(_)
                 | Field::TicketComment(_)
@@ -549,6 +665,47 @@ impl Workbench {
         }
     }
 
+    /// The button whose menu merges with one of the ways the repository allows.
+    pub(super) fn merge_menu(
+        id: &'static str,
+        target: Target,
+        directory: Option<PathBuf>,
+        methods: &[&'static str],
+        cx: &Context<Self>,
+    ) -> Div {
+        let methods = if methods.is_empty() {
+            vec!["MERGE", "SQUASH", "REBASE"]
+        } else {
+            methods.to_vec()
+        };
+        let workbench = cx.weak_entity();
+        let menu = Button::new(id)
+            .debug_selector(move || id.to_owned())
+            .label(tr("Merge"))
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                methods.iter().fold(menu, |menu, &method| {
+                    let label = match method {
+                        "SQUASH" => tr("Squash and merge"),
+                        "REBASE" => tr("Rebase and merge"),
+                        _ => tr("Create merge commit"),
+                    };
+                    let (workbench, target) = (workbench.clone(), target.clone());
+                    let directory = directory.clone();
+                    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            let directory = directory
+                                .clone()
+                                .unwrap_or_else(|| this.checks.directory.clone());
+                            let how = Act::Merge(Some(method));
+                            this.act_on_pull(&target, how, directory, window, cx);
+                        });
+                    }))
+                })
+            });
+        div().child(menu)
+    }
+
     /// Approve or merge a pull request of the list or the one that is shown, once that is agreed to.
     pub(super) fn act_on_pull(
         &mut self,
@@ -558,7 +715,7 @@ impl Workbench {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let seen = self
+        let shown = self
             .review
             .open
             .as_ref()
@@ -567,7 +724,9 @@ impl Workbench {
             .map(|detail| detail.head_commit.clone());
         let body = self.written(&Field::Comment(target.clone()), cx);
         // The text in the field goes with a review of the item that is shown.
-        let body = if seen.is_some() { body } else { String::new() };
+        let body = if shown.is_some() { body } else { String::new() };
+        // What was shown in the panel is what is merged from it.
+        let seen = shown.or_else(|| self.panel_head(target));
         self.tell(tr("Asking…"), cx);
         let gh = self.gh_at(directory.clone());
         let asked = target.clone();
@@ -578,8 +737,12 @@ impl Workbench {
                     verdict: Verdict::Approve,
                     body: body.trim().to_owned(),
                 }),
-                Act::Merge | Act::AutoMerge => {
-                    let (method, head) = ask_merge(&gh, &asked, seen)?;
+                Act::Merge(_) | Act::AutoMerge => {
+                    let wanted = match how {
+                        Act::Merge(wanted) => wanted,
+                        _ => None,
+                    };
+                    let (method, head) = ask_merge(&gh, &asked, seen, wanted)?;
                     Ok(Write::Merge {
                         target: asked,
                         method,
@@ -593,7 +756,9 @@ impl Workbench {
             let made: Result<Write, String> = asking.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 // Whoever has left the page, or is asked something else, is not asked now.
-                if this.overlay != Some(Overlay::Tasks) || this.confirmation.is_some() {
+                let there = this.overlay == Some(Overlay::Tasks)
+                    || (this.overlay.is_none() && this.side == Some(Side::Checks));
+                if !there || this.confirmation.is_some() {
                     this.review.said = None;
                     return;
                 }
@@ -758,7 +923,7 @@ impl Workbench {
                 ];
                 // A draft is not merged.
                 if !detail.draft {
-                    buttons.push(acts("item-merge", tr("Merge"), Act::Merge));
+                    buttons.push(acts("item-merge", tr("Merge"), Act::Merge(None)));
                     buttons.push(acts("item-auto", tr("Auto-merge"), Act::AutoMerge));
                 }
                 buttons
@@ -918,6 +1083,7 @@ impl Workbench {
                     title,
                     body,
                     draft: pull.draft,
+                    push: pull.unpushed != Some(0),
                 }
             }
         };
@@ -940,7 +1106,7 @@ impl Workbench {
         let pull =
             form.pull.as_ref().map(|pull| {
                 let unpushed = match pull.unpushed {
-                    None => Some(tr("This branch is not pushed: push it first").to_owned()),
+                    None => Some(tr("The branch is pushed first. It is not forced.").to_owned()),
                     Some(0) => None,
                     Some(count) => Some(trf("Commits not yet pushed: {}", &[&count.to_string()])),
                 };
@@ -997,7 +1163,7 @@ impl Workbench {
             .children(self.review.texts.get(&form.body_field()).map(Textarea::new))
             .child(
                 div().flex().justify_end().child(
-                    button("form-create", tr("Create"), true, cx)
+                    button("form-create", create_label(form), true, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.ask_create(window, cx))),
                 ),
             )
