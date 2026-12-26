@@ -1791,8 +1791,6 @@ fn shell_in_the_root() -> SpawnOptions {
 
 #[gpui_kit::test]
 fn a_bell_nobody_looks_at_is_told_when_wanted(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt as _;
-
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -1806,8 +1804,7 @@ fn a_bell_nobody_looks_at_is_told_when_wanted(cx: &mut TestAppContext) {
     let notify = root.join("notify");
     let said = root.join("said");
     let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
-    std::fs::write(&notify, script).expect("write");
-    std::fs::set_permissions(&notify, std::fs::Permissions::from_mode(0o755)).expect("mode");
+    crate::stand_in::write(&notify, &script);
     let options = shell_in_the_root();
     let (view, cx) = cx.add_window_view(|window, cx| {
         Workbench::new(
@@ -3067,9 +3064,7 @@ fn the_steps_of_the_first_start_are_written_to_the_settings(cx: &mut TestAppCont
     let programs = root.join("bin");
     std::fs::create_dir_all(&programs).expect("bin");
     // An agent, and no `gh`, so that the step of GitHub is there.
-    std::fs::write(programs.join("codex"), "#!/bin/sh\n").expect("codex");
-    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-    std::fs::set_permissions(programs.join("codex"), mode).expect("mode");
+    crate::stand_in::write(programs.join("codex"), "#!/bin/sh\n");
     let user = root.join("config.toml");
     let (view, cx) = workbench(cx);
     let kept = root.join("state/welcomed");

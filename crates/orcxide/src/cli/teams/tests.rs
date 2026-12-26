@@ -191,8 +191,7 @@ fn claude_is_run_with_the_stand_in_first_and_the_arguments_it_was_given() {
     let root = world.root.clone();
     let program = |name: &str, script: &str| {
         let path = root.join(name);
-        fs::write(&path, script).expect("write");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).expect("mode");
+        crate::stand_in::write(&path, script);
         path
     };
     // Stands for this program: says what the stand-in passed to it.

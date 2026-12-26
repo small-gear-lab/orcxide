@@ -329,15 +329,13 @@ mod tests {
 
     #[test]
     fn a_printed_file_replaces_only_as_a_whole() {
-        use std::os::unix::fs::PermissionsExt as _;
         let root = std::env::temp_dir().join(format!("orcxide-print-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("directory");
         let program = root.join("browser");
         let script = "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --print-to-pdf=*) out=${a#*=};; esac; done\n\
                       grep -q broken \"$a\" || printf PDF > \"$out\"\n";
-        fs::write(&program, script).expect("write");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("mode");
+        crate::stand_in::write(&program, script);
         let to = root.join("to.pdf");
         fs::write(&to, "old").expect("write");
         let failed = print(&program, "broken", &root.join("one"), &to);

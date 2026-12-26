@@ -160,13 +160,14 @@ fn outputs_of_a_run_are_joined_rewritten_and_cleared() {
     assert_eq!(kinds, ["stream", "stream", "error"]);
 }
 
+#[path = "../../../orcxide/src/stand_in.rs"]
+mod stand_in_program;
+
 /// A program in the place of Python that answers as the bridge does.
 fn stand_in(folder: &std::path::Path, script: &str) -> String {
     let program = folder.join(".venv").join(VENV_PYTHON);
     std::fs::create_dir_all(program.parent().expect("a folder")).expect("folders");
-    std::fs::write(&program, format!("#!/bin/sh\n{script}\n")).expect("a script");
-    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-    std::fs::set_permissions(&program, mode).expect("a mode");
+    stand_in_program::write(&program, &format!("#!/bin/sh\n{script}\n"));
     program.to_string_lossy().into_owned()
 }
 
