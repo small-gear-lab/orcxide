@@ -3960,5 +3960,16 @@
   "Outfit": "Outfit",
   "That image is under 128 pixels on a side.": "Dieses Bild hat auf einer Seite weniger als 128 Pixel.",
   "Letters or an emoji": "Buchstaben oder ein Emoji",
-  "Upload a picture": "Bild hochladen"
+  "Upload a picture": "Bild hochladen",
+  "{} isn't signed in. Sign in to it, then try again.": "{} ist nicht angemeldet. Melde dich an und versuche es erneut.",
+  "{} hit its usage limit. Try again later.": "{} hat sein Nutzungslimit erreicht. Versuche es später erneut.",
+  "{} didn't make an image. Try rewording your description.": "{} hat kein Bild erstellt. Formuliere deine Beschreibung anders.",
+  "{} took too long. Try again.": "{} hat zu lange gebraucht. Versuche es erneut.",
+  "{} couldn't make an image. Try again.": "{} konnte kein Bild erstellen. Versuche es erneut.",
+  "Generating…": "Wird erstellt…",
+  "Generate": "Erstellen",
+  "Describe a look…": "Beschreibe ein Aussehen…",
+  "Use this picture": "Dieses Bild verwenden",
+  "Throw away the generated picture?": "Erstelltes Bild verwerfen?",
+  "The picture that was made is lost.": "Das erstellte Bild geht verloren."
 }

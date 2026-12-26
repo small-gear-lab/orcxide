@@ -3960,5 +3960,16 @@
   "Outfit": "Наряд",
   "That image is under 128 pixels on a side.": "Сторона этого изображения меньше 128 пикселей.",
   "Letters or an emoji": "Буквы или эмодзи",
-  "Upload a picture": "Загрузить изображение"
+  "Upload a picture": "Загрузить изображение",
+  "{} isn't signed in. Sign in to it, then try again.": "В {} не выполнен вход. Войдите и повторите попытку.",
+  "{} hit its usage limit. Try again later.": "{} достиг лимита использования. Повторите позже.",
+  "{} didn't make an image. Try rewording your description.": "{} не создал изображение. Переформулируйте описание.",
+  "{} took too long. Try again.": "{} работал слишком долго. Повторите попытку.",
+  "{} couldn't make an image. Try again.": "{} не смог создать изображение. Повторите попытку.",
+  "Generating…": "Создание…",
+  "Generate": "Создать",
+  "Describe a look…": "Опишите внешний вид…",
+  "Use this picture": "Использовать это изображение",
+  "Throw away the generated picture?": "Удалить созданное изображение?",
+  "The picture that was made is lost.": "Созданное изображение будет потеряно."
 }

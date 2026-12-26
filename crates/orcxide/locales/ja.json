@@ -3959,5 +3959,16 @@
   "Outfit": "衣装",
   "That image is under 128 pixels on a side.": "この画像は辺が 128 ピクセル未満です。",
   "Letters or an emoji": "文字または絵文字",
-  "Upload a picture": "画像をアップロード"
+  "Upload a picture": "画像をアップロード",
+  "{} isn't signed in. Sign in to it, then try again.": "{} はサインインしていません。サインインしてから、もう一度お試しください。",
+  "{} hit its usage limit. Try again later.": "{} が使用量の上限に達しました。しばらくしてからお試しください。",
+  "{} didn't make an image. Try rewording your description.": "{} は画像を作りませんでした。説明を言い換えてお試しください。",
+  "{} took too long. Try again.": "{} の応答に時間がかかりすぎました。もう一度お試しください。",
+  "{} couldn't make an image. Try again.": "{} は画像を作れませんでした。もう一度お試しください。",
+  "Generating…": "生成中…",
+  "Generate": "生成",
+  "Describe a look…": "見た目を説明…",
+  "Use this picture": "この画像を使う",
+  "Throw away the generated picture?": "生成した画像を破棄しますか？",
+  "The picture that was made is lost.": "作った画像は失われます。"
 }

@@ -294,7 +294,8 @@ mod tests {
     fn what_the_window_says_has_a_translation() {
         // The hooks of the agents say what goes wrong on standard error only, and and their titles match what agents write.
         // What the bridge of a tool says, it says to the agent.
-        const ELSEWHERE: [&str; 12] = [
+        const ELSEWHERE: [&str; 13] = [
+            "avatar_generation.rs",
             "google.rs",
             "http.rs",
             "mcp_bridge.rs",

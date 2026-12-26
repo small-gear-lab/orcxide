@@ -51,6 +51,7 @@ mod bot_cards;
 mod bot_chats;
 mod bot_extras;
 mod bot_folders;
+mod bot_generate;
 mod bot_github;
 mod bot_group_items;
 mod bot_group_window;

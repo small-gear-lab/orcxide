@@ -3478,7 +3478,14 @@ A mascot can wear one of Orca's nine outfits. The art is Orca's large sheets; th
 and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is up to about 400 KB). The face
 an outfit redraws (eyes looking down) is drawn as Orca draws it.
 
-Missing: generated pictures.
+A picture can be generated from a description of at most 500 characters, as Orca does with the user's own Codex: one
+separate run in an empty temporary folder, read-only, with Orca's instructions around the description; the picture is
+taken from where the image tool saved it under `CODEX_HOME`, and that folder of the run is removed. The field shows only
+when Codex has its image tool; what was made is shown first and becomes the bot's picture only when taken, and throwing
+it away asks. Verified with a stand-in for Codex only, so what real Codex answers, its features list and where it saves
+are Orca's reading of them.
+
+Missing: Orca's Grok and Antigravity, its choice between agents, and keeping a generated picture across a restart.
 
 ## `automations`, as Orca names it (#658)
 

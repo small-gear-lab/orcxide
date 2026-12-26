@@ -3960,5 +3960,16 @@
   "Outfit": "Kıyafet",
   "That image is under 128 pixels on a side.": "Bu görselin bir kenarı 128 pikselden kısa.",
   "Letters or an emoji": "Harfler veya bir emoji",
-  "Upload a picture": "Görsel yükle"
+  "Upload a picture": "Görsel yükle",
+  "{} isn't signed in. Sign in to it, then try again.": "{} oturumu açık değil. Oturum açıp tekrar deneyin.",
+  "{} hit its usage limit. Try again later.": "{} kullanım sınırına ulaştı. Daha sonra tekrar deneyin.",
+  "{} didn't make an image. Try rewording your description.": "{} görsel oluşturmadı. Açıklamanızı farklı ifade edin.",
+  "{} took too long. Try again.": "{} çok uzun sürdü. Tekrar deneyin.",
+  "{} couldn't make an image. Try again.": "{} görsel oluşturamadı. Tekrar deneyin.",
+  "Generating…": "Oluşturuluyor…",
+  "Generate": "Oluştur",
+  "Describe a look…": "Bir görünüm tarif edin…",
+  "Use this picture": "Bu görseli kullan",
+  "Throw away the generated picture?": "Oluşturulan görsel atılsın mı?",
+  "The picture that was made is lost.": "Oluşturulan görsel kaybolur."
 }

@@ -5605,6 +5605,70 @@ fn square_png() -> Vec<u8> {
 }
 
 #[gpui_kit::test]
+fn a_picture_is_generated_and_taken_or_thrown_away_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-generate", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
+    let codex = crate::avatar_generation::tests::codex(&root);
+    std::fs::write(codex.home.join("made.png"), square_png()).expect("written");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.bots.generation.codex = codex;
+            workbench.open_bot_settings("scout", window, cx);
+            workbench.toggle_mascots(cx);
+        });
+    });
+    cx.executor().allow_parking();
+    let wait = |cx: &mut VisualTestContext, selector: &'static str| {
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if cx.debug_bounds(selector).is_some() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("{selector} was never shown");
+    };
+    wait(cx, "generate");
+    let generate = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.generate_picture("scout".to_owned(), "an owl".to_owned(), cx);
+            });
+        });
+        wait(cx, "generate-use");
+    };
+    let picture = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.bots.list[0].picture.clone())
+    };
+    generate(cx);
+    press("generate-discard", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("generate-use").is_some());
+    press("generate-discard", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("generate-use").is_none());
+    assert_eq!(picture(cx), None);
+    generate(cx);
+    press("generate-use", cx);
+    let taken = picture(cx).expect("a picture");
+    assert!(cx.debug_bounds("generate-use").is_none());
+    // Over a picture that was brought, the generated one stays until the replacing is agreed to.
+    generate(cx);
+    press("generate-use", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(picture(cx).as_ref(), Some(&taken));
+    press("generate-use", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_ne!(picture(cx).as_ref(), Some(&taken));
+    assert!(cx.debug_bounds("generate-use").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agreed(
     cx: &mut TestAppContext,
 ) {

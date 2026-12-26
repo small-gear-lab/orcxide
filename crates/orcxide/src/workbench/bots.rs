@@ -105,6 +105,7 @@ pub(super) struct Roster {
     /// The icon and the color that the dialog of a folder has chosen.
     pub(super) appearance: (String, Option<String>),
     pub(super) folder_fields: Option<super::bot_folders::FolderFields>,
+    pub(super) generation: super::bot_generate::Generation,
     /// Who replies, as the dialog of a group has it.
     pub(super) reply: orcxide_core::ReplyMode,
     pub(super) room: Room,
@@ -169,6 +170,7 @@ impl Default for Roster {
             picked: Vec::new(),
             appearance: (orcxide_core::FOLDER_ICON.to_owned(), None),
             folder_fields: None,
+            generation: super::bot_generate::Generation::new(),
             reply: orcxide_core::ReplyMode::default(),
             room: Room::default(),
         }

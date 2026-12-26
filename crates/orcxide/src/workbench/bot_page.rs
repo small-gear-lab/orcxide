@@ -90,6 +90,8 @@ pub(super) struct BotPage {
     pub(super) mascots: bool,
     /// Any color behind the mascot, apart from those offered.
     pub(super) mascot_color: Entity<ColorPickerState>,
+    /// What a picture to be made shows.
+    pub(super) description_of_look: Entity<InputState>,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -236,6 +238,8 @@ impl Workbench {
             channels: Vec::new(),
             mascots: false,
             mascot_color,
+            description_of_look: cx
+                .new(|cx| InputState::new(window, cx).placeholder(tr("Describe a look…"))),
             item_open: None,
             item_input,
             all_suggestions: false,

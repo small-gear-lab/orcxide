@@ -491,10 +491,20 @@ impl Workbench {
 
     fn settings_root(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let card = Self::picture_card(bot, page, cx);
-        let card = div().flex().flex_col().gap_2().child(card).children(
-            page.mascots
-                .then(|| Self::mascot_picker(bot, &page.mascot_color, cx)),
-        );
+        let card = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(card)
+            .children(
+                page.mascots
+                    .then(|| Self::mascot_picker(bot, &page.mascot_color, cx)),
+            )
+            .children(
+                page.mascots
+                    .then(|| self.generate_row(bot, &page.description_of_look, cx))
+                    .flatten(),
+            );
         let agent = group(Some("Agent"), cx)
             .child(
                 row(
@@ -740,7 +750,11 @@ impl Workbench {
     pub(super) fn toggle_mascots(&mut self, cx: &mut Context<Self>) {
         if let Some(page) = self.page_mut() {
             page.mascots = !page.mascots;
+            let shown = page.mascots;
             cx.notify();
+            if shown {
+                self.check_generation(cx);
+            }
         }
     }
 
@@ -804,10 +818,21 @@ impl Workbench {
         );
     }
 
-    /// Change the picture as `change` does, after a confirmation when that deletes a picture that was brought.
     fn replace_picture(
         &mut self,
         change: impl FnOnce(&Bots, &str) -> Result<Bot, BotError> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.replace_picture_then(change, |_| {}, window, cx);
+    }
+
+    /// Change the picture as `change` does, after a confirmation when that deletes a picture that was brought;
+    /// `then` runs once it was done.
+    pub(super) fn replace_picture_then(
+        &mut self,
+        change: impl FnOnce(&Bots, &str) -> Result<Bot, BotError> + 'static,
+        then: impl FnOnce(&mut Self) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -822,6 +847,9 @@ impl Workbench {
         let apply = move |this: &mut Self, cx: &mut Context<Self>| {
             if let Some(store) = this.bots.store.clone() {
                 let changed = change(&store, &folder);
+                if changed.is_ok() {
+                    then(this);
+                }
                 this.bot_changed(changed, cx);
             }
         };

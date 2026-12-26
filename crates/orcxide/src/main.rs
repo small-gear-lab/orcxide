@@ -5,6 +5,7 @@ mod agent_hooks;
 mod artifacts;
 mod askpass;
 mod automations;
+mod avatar_generation;
 mod backend;
 mod bot_hook;
 mod bot_package;

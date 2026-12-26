@@ -3960,5 +3960,16 @@
   "Outfit": "裝扮",
   "That image is under 128 pixels on a side.": "該圖片有一邊小於 128 像素。",
   "Letters or an emoji": "字母或表情符號",
-  "Upload a picture": "上傳圖片"
+  "Upload a picture": "上傳圖片",
+  "{} isn't signed in. Sign in to it, then try again.": "{} 尚未登入。請登入後再試一次。",
+  "{} hit its usage limit. Try again later.": "{} 已達使用上限。請稍後再試。",
+  "{} didn't make an image. Try rewording your description.": "{} 沒有產生圖片。請換個描述方式。",
+  "{} took too long. Try again.": "{} 花費時間過長。請再試一次。",
+  "{} couldn't make an image. Try again.": "{} 無法產生圖片。請再試一次。",
+  "Generating…": "產生中…",
+  "Generate": "產生",
+  "Describe a look…": "描述外觀…",
+  "Use this picture": "使用此圖片",
+  "Throw away the generated picture?": "要捨棄產生的圖片嗎？",
+  "The picture that was made is lost.": "產生的圖片將會遺失。"
 }
