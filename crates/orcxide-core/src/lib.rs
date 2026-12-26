@@ -157,7 +157,7 @@ pub use diff::{
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,
     old_text, patch_files, patch_lines, top_of,
 };
-pub use discard::{Discard, discard, discard_plan};
+pub use discard::{Discard, discard, discard_plan, discard_unstaged_plan};
 pub use disk::disk_space;
 pub use env_vars::{Dotenv, env_name_is_valid, parse_dotenv};
 pub use files::{empty_directories, files, files_apart, follow_links};

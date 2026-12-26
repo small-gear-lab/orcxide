@@ -3448,5 +3448,6 @@
   "Untracked Files": "未追跡ファイル",
   "Unstage all": "すべてステージを解除",
   "Open in File Explorer": "ファイルエクスプローラーで開く",
-  "Staged changes of these files are lost too: {}": "これらのファイルのステージ済みの変更も失われます: {}"
+  "Staged changes of these files are lost too: {}": "これらのファイルのステージ済みの変更も失われます: {}",
+  "Staged changes are kept.": "ステージ済みの変更は残ります。"
 }

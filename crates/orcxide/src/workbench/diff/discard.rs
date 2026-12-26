@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::*;
-use orcxide_core::{Discard, discard, discard_plan};
+use orcxide_core::{Discard, discard, discard_plan, discard_unstaged_plan};
 
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -22,10 +22,35 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
+        self.ask_discard_of(only, false, window, cx);
+    }
+
+    /// The same for the rows of `only` under "Changes": what is staged stays.
+    pub(in crate::workbench) fn ask_discard_unstaged(
+        &self,
+        only: Vec<String>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.ask_discard_of(Some(only), true, window, cx);
+    }
+
+    fn ask_discard_of(
+        &self,
+        only: Option<Vec<String>>,
+        keeps_staged: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let directory = self.diff.directory.clone();
         let looking = cx.background_spawn({
             let (directory, only) = (directory.clone(), only.clone());
-            async move { discard_plan(&directory, only.as_deref()) }
+            async move {
+                match only {
+                    Some(only) if keeps_staged => discard_unstaged_plan(&directory, &only),
+                    only => discard_plan(&directory, only.as_deref()),
+                }
+            }
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = looking.await;
@@ -71,12 +96,16 @@ impl Workbench {
         let source = &self.diff.source;
         let partly: Vec<String> = (plan.paths())
             .filter(|path| source.staged.contains(path) && source.unstaged.contains(path))
+            .filter(|_| !plan.keeps_staged)
             .cloned()
             .collect();
         lines.extend(listed(
             "Staged changes of these files are lost too: {}",
             &partly,
         ));
+        if plan.keeps_staged && plan.paths().any(|path| source.staged.contains(path)) {
+            lines.push(Line::Text(tr("Staged changes are kept.").to_owned()));
+        }
         let paths: Vec<PathBuf> = plan.paths().map(|path| plan.top.join(path)).collect();
         lines.extend(self.unsaved_among(&paths, cx));
         if !plan.kept.is_empty() {

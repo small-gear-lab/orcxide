@@ -3449,5 +3449,6 @@
   "Untracked Files": "Fichiers non suivis",
   "Unstage all": "Déstager tout",
   "Open in File Explorer": "Ouvrir dans l'explorateur de fichiers",
-  "Staged changes of these files are lost too: {}": "Les modifications indexées de ces fichiers seront aussi perdues : {}"
+  "Staged changes of these files are lost too: {}": "Les modifications indexées de ces fichiers seront aussi perdues : {}",
+  "Staged changes are kept.": "Les modifications indexées sont conservées."
 }

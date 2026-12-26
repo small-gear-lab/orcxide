@@ -3449,5 +3449,6 @@
   "Untracked Files": "Неотслеживаемые файлы",
   "Unstage all": "Убрать всё из индекса",
   "Open in File Explorer": "Открыть в проводнике",
-  "Staged changes of these files are lost too: {}": "Подготовленные изменения этих файлов тоже будут потеряны: {}"
+  "Staged changes of these files are lost too: {}": "Подготовленные изменения этих файлов тоже будут потеряны: {}",
+  "Staged changes are kept.": "Подготовленные изменения сохранятся."
 }

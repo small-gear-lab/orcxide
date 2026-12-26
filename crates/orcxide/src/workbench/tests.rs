@@ -8558,6 +8558,20 @@ fn the_groups_of_changes_are_staged_and_unstaged_at_once(cx: &mut TestAppContext
         "{asked}"
     );
     cx.simulate_keystrokes("escape");
+    // A row under "Changes" loses only what is not staged.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_discard_unstaged(vec!["a".to_owned()], window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let asked = view.read_with(cx, |workbench, _| workbench.asked());
+    let asked = asked.expect("asked");
+    assert!(
+        asked.contains("Staged changes are kept.") && !asked.contains("lost too"),
+        "{asked}"
+    );
+    cx.simulate_keystrokes("escape");
     press("unstage-group-Staged Changes", cx);
     assert_eq!(staged(), [] as [String; 0]);
     press("stage-group-Untracked Files", cx);

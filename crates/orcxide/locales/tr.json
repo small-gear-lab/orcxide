@@ -3449,5 +3449,6 @@
   "Untracked Files": "İzlenmeyen Dosyalar",
   "Unstage all": "Tümünü stage'den çıkar",
   "Open in File Explorer": "Dosya Gezgini'nde Aç",
-  "Staged changes of these files are lost too: {}": "Bu dosyaların hazırlanan değişiklikleri de kaybolacak: {}"
+  "Staged changes of these files are lost too: {}": "Bu dosyaların hazırlanan değişiklikleri de kaybolacak: {}",
+  "Staged changes are kept.": "Hazırlanan değişiklikler korunur."
 }

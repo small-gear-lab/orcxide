@@ -547,7 +547,13 @@ impl Workbench {
     }
 
     /// The button that throws the changes of one file away; not for a conflict, which is to be solved.
-    fn discard_icon(&self, index: usize, path: &str, cx: &Context<Self>) -> Option<AnyElement> {
+    fn discard_icon(
+        &self,
+        index: usize,
+        path: &str,
+        keeps_staged: bool,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
         let offered = self.diff.scope == Scope::Uncommitted
             && !self.diff.source.conflicts.iter().any(|c| c.path == path);
         let path = path.to_owned();
@@ -564,7 +570,11 @@ impl Workbench {
                 .child(Icon::new(IconName::Undo2).size_3p5())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
-                    this.ask_discard(Some(vec![path.clone()]), window, cx);
+                    if keeps_staged {
+                        this.ask_discard_unstaged(vec![path.clone()], window, cx);
+                    } else {
+                        this.ask_discard(Some(vec![path.clone()]), window, cx);
+                    }
                 }))
                 .into_any_element()
         })

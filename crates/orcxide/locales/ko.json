@@ -3449,5 +3449,6 @@
   "Untracked Files": "추적되지 않는 파일",
   "Unstage all": "모두 언스테이징",
   "Open in File Explorer": "파일 탐색기에서 열기",
-  "Staged changes of these files are lost too: {}": "이 파일들의 스테이지된 변경 사항도 사라집니다: {}"
+  "Staged changes of these files are lost too: {}": "이 파일들의 스테이지된 변경 사항도 사라집니다: {}",
+  "Staged changes are kept.": "스테이징된 변경 사항은 유지됩니다."
 }

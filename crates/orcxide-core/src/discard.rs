@@ -21,7 +21,9 @@ const AT_ONCE: usize = 500;
 pub struct Discard {
     /// The top of the workspace.
     pub top: PathBuf,
-    /// Brought back to the last commit, staged and unstaged changes alike.
+    /// Whether what is staged stays: then only what is not staged is thrown away.
+    pub keeps_staged: bool,
+    /// Brought back to the last commit, staged and unstaged changes alike, or to what is staged.
     pub restored: Vec<String>,
     /// Added since the last commit: deleted, and taken out of what is staged.
     pub added: Vec<String>,
@@ -52,8 +54,11 @@ fn top(directory: &Path) -> Result<PathBuf, Error> {
     Ok(PathBuf::from(top.trim_end_matches('\n')))
 }
 
-fn read(status: &str, only: Option<&[String]>) -> Discard {
-    let mut found = Discard::default();
+fn read(status: &str, only: Option<&[String]>, keeps_staged: bool) -> Discard {
+    let mut found = Discard {
+        keeps_staged,
+        ..Discard::default()
+    };
     for record in status.split('\0') {
         let Some((kind, rest)) = record.split_once(' ') else {
             continue;
@@ -64,9 +69,13 @@ fn read(status: &str, only: Option<&[String]>) -> Discard {
                 let mut words = rest.split(' ');
                 let change = words.next().unwrap_or_default();
                 let submodule = words.next().is_some_and(|sub| sub.starts_with('S'));
+                if keeps_staged && change.ends_with('.') {
+                    continue;
+                }
+                let added = change.ends_with('A') || change.starts_with('A') && !keeps_staged;
                 let list = if submodule {
                     &mut found.kept
-                } else if change.starts_with('A') || change.ends_with('A') {
+                } else if added {
                     // `.A` is a file that was added with `git add -N`.
                     &mut found.added
                 } else {
@@ -94,6 +103,19 @@ fn read(status: &str, only: Option<&[String]>) -> Discard {
 ///
 /// When `git` fails.
 pub fn discard_plan(directory: &Path, only: Option<&[String]>) -> Result<Discard, Error> {
+    plan(directory, only, false)
+}
+
+/// The same for what is not staged alone, which is what a row under "Changes" shows.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn discard_unstaged_plan(directory: &Path, only: &[String]) -> Result<Discard, Error> {
+    plan(directory, Some(only), true)
+}
+
+fn plan(directory: &Path, only: Option<&[String]>, keeps_staged: bool) -> Result<Discard, Error> {
     let status = git::run(
         directory,
         &[
@@ -104,7 +126,7 @@ pub fn discard_plan(directory: &Path, only: Option<&[String]>) -> Result<Discard
             "--untracked-files=all",
         ],
     )?;
-    let mut plan = read(&status, only);
+    let mut plan = read(&status, only, keeps_staged);
     plan.top = top(directory)?;
     Ok(plan)
 }
@@ -170,8 +192,12 @@ pub fn discard(plan: &Discard) -> Result<(), Error> {
     for path in &plan.restored {
         blocked(top, path)?;
     }
-    let restore = ["restore", "--source=HEAD", "--staged", "--worktree"];
-    with_paths(top, &restore, &plan.restored)
+    let restore: &[&str] = if plan.keeps_staged {
+        &["restore", "--worktree"]
+    } else {
+        &["restore", "--source=HEAD", "--staged", "--worktree"]
+    };
+    with_paths(top, restore, &plan.restored)
 }
 
 #[cfg(test)]
@@ -286,6 +312,32 @@ mod tests {
             discard(&plan).expect("discard");
         }
         assert_eq!(status(&root), " M b\n?? d/c\n");
+        let _ = fs::remove_dir_all(top);
+    }
+
+    #[test]
+    fn what_is_staged_stays_when_only_the_rest_is_thrown_away() {
+        let (top, root) = repository("unstaged");
+        write(&root, "a", "1\n");
+        write(&root, "b", "1\n");
+        run(&root, &["add", "-A"]);
+        run(&root, &["commit", "-qm", "one"]);
+        write(&root, "a", "2\n");
+        write(&root, "b", "2\n");
+        write(&root, "new", "1\n");
+        run(&root, &["add", "a", "b", "new"]);
+        write(&root, "a", "3\n");
+        write(&root, "new", "2\n");
+        write(&root, "intended", "1\n");
+        run(&root, &["add", "-N", "intended"]);
+        let only = ["a", "b", "new", "intended"].map(str::to_owned);
+        let plan = discard_unstaged_plan(&root, &only).expect("plan");
+        // `b` has nothing that is not staged.
+        assert_eq!(plan.paths().collect::<Vec<_>>(), ["a", "new", "intended"]);
+        discard(&plan).expect("discard");
+        assert_eq!(status(&root), "M  a\nM  b\nA  new\n");
+        assert_eq!(fs::read_to_string(root.join("a")).expect("read"), "2\n");
+        assert_eq!(fs::read_to_string(root.join("new")).expect("read"), "1\n");
         let _ = fs::remove_dir_all(top);
     }
 

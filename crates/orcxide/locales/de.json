@@ -3449,5 +3449,6 @@
   "Untracked Files": "Nicht verfolgte Dateien",
   "Unstage all": "Alle Vormerkungen aufheben",
   "Open in File Explorer": "In File Explorer öffnen",
-  "Staged changes of these files are lost too: {}": "Auch die vorgemerkten Änderungen dieser Dateien gehen verloren: {}"
+  "Staged changes of these files are lost too: {}": "Auch die vorgemerkten Änderungen dieser Dateien gehen verloren: {}",
+  "Staged changes are kept.": "Vorgemerkte Änderungen bleiben erhalten."
 }

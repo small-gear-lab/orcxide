@@ -3449,5 +3449,6 @@
   "Untracked Files": "未跟踪文件",
   "Unstage all": "全部取消暂存",
   "Open in File Explorer": "在文件资源管理器中打开",
-  "Staged changes of these files are lost too: {}": "这些文件已暂存的更改也会丢失：{}"
+  "Staged changes of these files are lost too: {}": "这些文件已暂存的更改也会丢失：{}",
+  "Staged changes are kept.": "已暂存的更改会保留。"
 }

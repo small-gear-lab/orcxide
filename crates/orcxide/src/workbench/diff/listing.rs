@@ -271,7 +271,7 @@ impl Workbench {
 
     fn change_menu(
         workbench: &WeakEntity<Self>,
-        path: &str,
+        (path, keeps_staged): (&str, bool),
         menu: PopupMenu,
         cx: &App,
     ) -> PopupMenu {
@@ -342,7 +342,11 @@ impl Workbench {
             .item(item(
                 "Discard Changes",
                 Box::new(move |this, window, cx| {
-                    this.ask_discard(Some(discard.clone()), window, cx);
+                    if keeps_staged && !several {
+                        this.ask_discard_unstaged(discard.clone(), window, cx);
+                    } else {
+                        this.ask_discard(Some(discard.clone()), window, cx);
+                    }
                 }),
             ))
             .separator()
@@ -496,6 +500,8 @@ impl Workbench {
             });
         let workbench = cx.weak_entity();
         let of_menu = path.clone();
+        // As in Orca, discarding from a row under "Changes" leaves what is staged.
+        let keeps_staged = row.group == Some(Group::Changes);
         div()
             .id(("changed", at))
             .debug_selector(move || format!("changed-{index}"))
@@ -526,7 +532,7 @@ impl Workbench {
             )
             .children(conflict.map_or_default(|c| Self::resolution_buttons(index, c, cx)))
             .child(Self::open_icon(index, path.clone(), cx))
-            .children(self.discard_icon(index, &file.path, cx))
+            .children(self.discard_icon(index, &file.path, keeps_staged, cx))
             .child(div().text_xs().text_color(muted).child(counts))
             .child(
                 div()
@@ -537,7 +543,9 @@ impl Workbench {
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 this.press_change(&path, event.modifiers(), window, cx);
             }))
-            .context_menu(move |menu, _, cx| Self::change_menu(&workbench, &of_menu, menu, cx))
+            .context_menu(move |menu, _, cx| {
+                Self::change_menu(&workbench, (&of_menu, keeps_staged), menu, cx)
+            })
             .into_any_element()
     }
 
