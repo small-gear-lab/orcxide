@@ -3620,5 +3620,10 @@
   "Standard Webhooks": "Standard Webhooks",
   "Allow this bot to use this project secret during owner-approved runs.": "Autoriser ce bot à utiliser ce secret du projet lors des exécutions approuvées par le propriétaire du bot.",
   "Bot instructions file": "Fichier d’instructions pour les bots",
-  "A file of this project that the bots bound to it are told. A path from the project root.": "Un fichier de ce projet transmis aux bots qui lui sont liés. Un chemin depuis la racine du projet."
+  "A file of this project that the bots bound to it are told. A path from the project root.": "Un fichier de ce projet transmis aux bots qui lui sont liés. Un chemin depuis la racine du projet.",
+  "Use {}": "Utiliser « {} »",
+  "We found a bot in {}.": "Nous avons trouvé un bot dans {}.",
+  "We found {} bots in {}.": "Nous avons trouvé {} bots dans {}.",
+  "Bring it over": "Le faire venir",
+  "Bring one over": "En faire venir un"
 }

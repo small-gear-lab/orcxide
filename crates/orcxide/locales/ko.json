@@ -3620,5 +3620,10 @@
   "Standard Webhooks": "Standard Webhooks",
   "Allow this bot to use this project secret during owner-approved runs.": "봇 소유자가 승인한 실행에서 이 봇이 이 프로젝트 시크릿을 사용할 수 있게 합니다.",
   "Bot instructions file": "봇 지침 파일",
-  "A file of this project that the bots bound to it are told. A path from the project root.": "이 프로젝트에 연결된 봇에게 알려 주는 파일입니다. 프로젝트 루트 기준 경로입니다."
+  "A file of this project that the bots bound to it are told. A path from the project root.": "이 프로젝트에 연결된 봇에게 알려 주는 파일입니다. 프로젝트 루트 기준 경로입니다.",
+  "Use {}": "‘{}’ 사용",
+  "We found a bot in {}.": "{}에서 봇 1개를 찾았습니다.",
+  "We found {} bots in {}.": "{}개의 봇을 {}에서 찾았습니다.",
+  "Bring it over": "가져오기",
+  "Bring one over": "하나 가져오기"
 }

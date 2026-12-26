@@ -115,6 +115,8 @@ pub(super) enum Target {
     Settings(Section),
     NewTab,
     NewPage,
+    /// The dialog of a new bot with the list of templates open.
+    Templates,
     /// A page that was typed.
     GoTo(String),
     Do(Do),

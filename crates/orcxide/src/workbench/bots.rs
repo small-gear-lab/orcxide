@@ -22,8 +22,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotSettings, Bots, Permissions,
-    Template, bot_kickoff,
+    BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotSettings, Bots, ImportApp,
+    Permissions, Template, bot_kickoff,
 };
 
 use super::Workbench;
@@ -65,6 +65,8 @@ pub(super) struct Roster {
     pub(super) browser: Option<super::bot_templates::Browser>,
     /// The home under which other apps keep their bots; `None` under test.
     pub(super) apps_home: Option<std::path::PathBuf>,
+    /// The app whose bots the dialog of a first bot offers to bring over, and how many.
+    pub(super) nudge: Option<(ImportApp, usize)>,
     /// What the dialog of an import has chosen.
     pub(super) import: Option<super::bot_import::ImportAsk>,
     /// What the dialog of a bot lets it do.
@@ -142,6 +144,7 @@ impl Default for Roster {
             browser: None,
             apps_home: std::env::home_dir().filter(|_| !cfg!(test)),
             import: None,
+            nudge: None,
             permissions: None,
             facts: HashMap::new(),
             selected: std::collections::BTreeSet::new(),
@@ -380,11 +383,26 @@ impl Workbench {
         self.bots.permissions = None;
         self.bots.template = None;
         self.bots.skills_off.clear();
+        self.bots.nudge = self.import_nudge();
         self.bots.purpose = Some(cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 6)
                 .placeholder(tr("Who it is and what it does"))
         }));
+    }
+
+    /// `name` with the first number that no bot holds, when a bot holds `name`.
+    pub(super) fn free_bot_name(&self, name: &str) -> Option<String> {
+        let taken = |name: &str| {
+            let name = name.to_lowercase();
+            self.bots.list.iter().any(|b| b.name.to_lowercase() == name)
+        };
+        if !taken(name) {
+            return None;
+        }
+        (2..=self.bots.list.len() + 2)
+            .map(|n| format!("{name} {n}"))
+            .find(|name| !taken(name))
     }
 
     /// Fill the dialog with what `template` proposes: a name no bot has, and what the bot is for.
@@ -398,13 +416,7 @@ impl Workbench {
         self.bots.skills_off.clear();
         let name = template.map_or_default(|template| {
             let shown = tr(template.name);
-            let taken = |name: &str| {
-                let name = name.to_lowercase();
-                self.bots.list.iter().any(|b| b.name.to_lowercase() == name)
-            };
-            std::iter::once(shown.to_owned())
-                .chain((2..=self.bots.list.len() + 1).map(|n| format!("{shown} {n}")))
-                .find(|name| !taken(name))
+            self.free_bot_name(shown)
                 .unwrap_or_else(|| shown.to_owned())
         });
         let purpose = template.map_or("", |template| tr(template.line));

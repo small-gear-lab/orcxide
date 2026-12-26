@@ -356,6 +356,14 @@ impl Workbench {
                 Target::NewPage,
             ),
         ];
+        // As in Orca, the way to the templates while there is no bot.
+        if self.bots.shown().is_some() && self.bots.list.is_empty() {
+            entries.push(action(
+                "Browse templates",
+                &["new", "bot"],
+                Target::Templates,
+            ));
+        }
         let path = self.workspace().path.as_ref();
         if let Some(repository) = self.sidebar.repository_of(path) {
             let create = Target::AskWorktree(repository.clone());
@@ -408,6 +416,10 @@ impl Workbench {
         match target {
             Target::NewTab => self.open_shell_tab(window, cx),
             Target::NewPage => self.open_browser_tab(window, cx),
+            Target::Templates => {
+                self.ask_new_bot(window, cx);
+                self.browse_templates(window, cx);
+            }
             Target::GoTo(url) => self.open_in_browser(url, window, cx),
             Target::Do(action) => self.do_from_palette(action, window, cx),
             Target::Task(link) => self.work_on_link(link, window, cx),

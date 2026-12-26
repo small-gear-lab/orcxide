@@ -512,6 +512,24 @@ impl Bots {
         }
     }
 
+    /// Whether the line that offers to bring another app's bot over was put away.
+    #[must_use]
+    pub fn import_nudge_dismissed(&self) -> bool {
+        self.root.with_extension("no-import-nudge").exists()
+    }
+
+    /// Not to offer that again.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written down.
+    pub fn dismiss_import_nudge(&self) -> std::io::Result<()> {
+        if let Some(parent) = self.root.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(self.root.with_extension("no-import-nudge"), b"")
+    }
+
     /// Read the settings of the projects from the registry at `file`.
     #[must_use]
     pub fn with_registry(mut self, file: PathBuf) -> Self {

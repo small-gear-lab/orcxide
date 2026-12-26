@@ -3620,5 +3620,10 @@
   "Standard Webhooks": "Standard Webhooks",
   "Allow this bot to use this project secret during owner-approved runs.": "允許此 bot 在擁有者核准的執行期間使用此專案機密。",
   "Bot instructions file": "機器人指示檔案",
-  "A file of this project that the bots bound to it are told. A path from the project root.": "告知綁定到此專案的機器人的專案檔案。相對專案根目錄的路徑。"
+  "A file of this project that the bots bound to it are told. A path from the project root.": "告知綁定到此專案的機器人的專案檔案。相對專案根目錄的路徑。",
+  "Use {}": "使用「{}」",
+  "We found a bot in {}.": "在 {} 中找到 1 個機器人。",
+  "We found {} bots in {}.": "找到 {} 個機器人（位於 {}）。",
+  "Bring it over": "移轉過來",
+  "Bring one over": "移轉一個過來"
 }

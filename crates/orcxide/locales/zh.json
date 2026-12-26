@@ -3620,5 +3620,10 @@
   "Standard Webhooks": "Standard Webhooks",
   "Allow this bot to use this project secret during owner-approved runs.": "允许此 bot 在所有者批准的运行中使用此项目密钥。",
   "Bot instructions file": "机器人指示文件",
-  "A file of this project that the bots bound to it are told. A path from the project root.": "告知绑定到此项目的机器人的项目文件。相对项目根目录的路径。"
+  "A file of this project that the bots bound to it are told. A path from the project root.": "告知绑定到此项目的机器人的项目文件。相对项目根目录的路径。",
+  "Use {}": "使用“{}”",
+  "We found a bot in {}.": "在 {} 中找到 1 个机器人。",
+  "We found {} bots in {}.": "找到 {} 个机器人（位于 {}）。",
+  "Bring it over": "迁移过来",
+  "Bring one over": "迁移一个过来"
 }

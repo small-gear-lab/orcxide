@@ -6820,6 +6820,74 @@ fn the_templates_are_searched_and_one_makes_a_bot_without_the_skill_left_out(
 }
 
 #[gpui_kit::test]
+fn a_first_bot_is_offered_the_bots_of_another_app_until_that_is_put_away(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("first-nudge", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.)));
+    let old = root.join("apps/.openclaw/workspace");
+    std::fs::create_dir_all(&old).expect("directory");
+    std::fs::write(old.join("IDENTITY.md"), "- **Name:** Molty\n").expect("written");
+    let apps = root.join("apps");
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.close_field(window, cx);
+                workbench.ask_new_bot(window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    view.update(cx, |workbench, _| workbench.bots.apps_home = Some(apps));
+    ask(cx);
+    assert!(cx.debug_bounds("bot-nudge-import").is_some());
+    press("bot-nudge-dismiss", cx);
+    assert!(cx.debug_bounds("bot-nudge-import").is_none());
+    ask(cx);
+    assert!(cx.debug_bounds("bot-nudge-import").is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
+fn a_name_that_a_bot_holds_is_offered_with_a_number(cx: &mut TestAppContext) {
+    let (view, cx, root) = with_bots("first-name", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let store = workbench.bots.store.clone().expect("store");
+            let settings = orcxide_core::BotSettings {
+                agent: "claude".to_owned(),
+                model: None,
+                directory: None,
+                permissions: None,
+                project: None,
+                paused: false,
+                muted: false,
+                notifications: orcxide_core::BotNotifications::default(),
+                secret_grants: Vec::new(),
+                items_stale: None,
+            };
+            store.create("Scout", settings).expect("made");
+            workbench.read_bots();
+            // The way to the templates that the search offers opens the dialog with their list.
+            workbench.jump_action(super::palette::Target::Templates, window, cx);
+            assert!(workbench.bots.browser.is_some());
+            workbench.ask_new_bot(window, cx);
+            let field = workbench.sidebar.field.as_ref().expect("asked");
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value("scout", window, cx));
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    press("bot-free-name", cx);
+    view.update(cx, |workbench, cx| {
+        let field = workbench.sidebar.field.as_ref().expect("asked");
+        assert_eq!(field.input.read(cx).value().as_ref(), "scout 2");
+    });
+    assert!(cx.debug_bounds("bot-free-name").is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[gpui_kit::test]
 fn a_bot_is_taken_over_from_another_app_without_changing_its_folder(cx: &mut TestAppContext) {
     let (view, cx, root) = with_bots("bot-import", cx);
     let old = root.join("apps/.openclaw/workspace");

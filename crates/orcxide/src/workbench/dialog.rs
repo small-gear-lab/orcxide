@@ -11,7 +11,7 @@ use super::bot_folders::FolderAsk;
 use super::sidebar::{Field, Question};
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use orcxide_core::{Permissions, models, names_a_model};
 
 /// A button of a dialog; the one that does what was asked for is filled.
@@ -431,6 +431,22 @@ impl Workbench {
             .children(self.template_parts(cx))
     }
 
+    /// Under a name that another bot holds, one that is free.
+    fn free_name_offer(&self, cx: &Context<Self>) -> Option<Div> {
+        let field = self.sidebar.field.as_ref()?;
+        let typed = field.input.read(cx).value().trim().to_owned();
+        let free = self.free_bot_name(&typed)?;
+        let input = field.input.clone();
+        let taken = free.clone();
+        let offer = button("bot-free-name", trf("Use {}", &[&free]), false, cx)
+            .debug_selector(|| "bot-free-name".to_owned())
+            .on_click(cx.listener(move |_, _, window, cx| {
+                input.update(cx, |input, cx| input.set_value(taken.clone(), window, cx));
+                cx.notify();
+            }));
+        Some(div().flex().child(offer))
+    }
+
     /// What a new bot may do, and what it is for.
     fn bot_choice(&self, question: &Question, cx: &Context<Self>) -> Option<Div> {
         if !matches!(question, Question::Bot) {
@@ -475,6 +491,8 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap_1()
+                .children(self.nudge_line(cx))
+                .children(self.free_name_offer(cx))
                 .child(self.template_choice(cx))
                 .child(
                     div().flex().child(

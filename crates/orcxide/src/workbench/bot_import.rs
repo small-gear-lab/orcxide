@@ -113,6 +113,76 @@ fn path_chip(index: usize, path: &Path, cx: &Context<Workbench>) -> Div {
 }
 
 impl Workbench {
+    /// What another app's bots are offered to a first bot: `OpenClaw`'s first, else Hermes's, as in Orca.
+    pub(super) fn import_nudge(&self) -> Option<(ImportApp, usize)> {
+        let store = self.bots.shown()?;
+        if !self.bots.list.is_empty() || store.import_nudge_dismissed() {
+            return None;
+        }
+        let home = self.bots.apps_home.as_ref()?;
+        let found = import_sources(home, &|name| {
+            std::env::var(name).ok().filter(|_| !cfg!(test))
+        });
+        [ImportApp::Openclaw, ImportApp::Hermes]
+            .into_iter()
+            .find_map(|app| {
+                let count = found.iter().filter(|one| one.app == app).count();
+                (count > 0).then_some((app, count))
+            })
+    }
+
+    /// The line of the dialog of a first bot about the bots of another app.
+    pub(super) fn nudge_line(&self, cx: &Context<Self>) -> Option<Div> {
+        let (app, count) = self.bots.nudge?;
+        let (found, bring) = if count == 1 {
+            (
+                trf("We found a bot in {}.", &[app.label()]),
+                tr("Bring it over"),
+            )
+        } else {
+            (
+                trf(
+                    "We found {} bots in {}.",
+                    &[&count.to_string(), app.label()],
+                ),
+                tr("Bring one over"),
+            )
+        };
+        let bring = button("bot-nudge-import", bring, false, cx)
+            .debug_selector(|| "bot-nudge-import".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.ask_import(window, cx)));
+        let dismiss = button("bot-nudge-dismiss", tr("Don't show again"), false, cx)
+            .debug_selector(|| "bot-nudge-dismiss".to_owned())
+            .on_click(cx.listener(|this, _, _, cx| this.dismiss_import_nudge(cx)));
+        Some(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().border)
+                .child(div().flex_1().child(found))
+                .child(bring)
+                .child(dismiss),
+        )
+    }
+
+    fn dismiss_import_nudge(&mut self, cx: &mut Context<Self>) {
+        self.bots.nudge = None;
+        if let Some(Err(error)) = self
+            .bots
+            .shown()
+            .map(orcxide_core::Bots::dismiss_import_nudge)
+        {
+            self.sidebar.report(error.to_string());
+        }
+        cx.notify();
+    }
+
     pub(super) fn ask_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let home = self.bots.apps_home.clone();
         let found = home.map_or_default(|home| {

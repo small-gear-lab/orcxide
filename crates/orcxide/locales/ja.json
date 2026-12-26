@@ -3619,5 +3619,10 @@
   "Standard Webhooks": "Standard Webhooks",
   "Allow this bot to use this project secret during owner-approved runs.": "ボットのオーナーが承認した実行で、このボットがこのプロジェクトシークレットを使用できるようにします。",
   "Bot instructions file": "ボット向け指示ファイル",
-  "A file of this project that the bots bound to it are told. A path from the project root.": "このプロジェクトに紐づくボットに伝えるファイル。プロジェクトのルートからのパス。"
+  "A file of this project that the bots bound to it are told. A path from the project root.": "このプロジェクトに紐づくボットに伝えるファイル。プロジェクトのルートからのパス。",
+  "Use {}": "「{}」を使う",
+  "We found a bot in {}.": "{}にボットが1つ見つかりました。",
+  "We found {} bots in {}.": "{}個のボットが{}に見つかりました。",
+  "Bring it over": "取り込む",
+  "Bring one over": "1つ取り込む"
 }

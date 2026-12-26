@@ -3340,3 +3340,10 @@ secret from being handed over by mistake, not from an agent that runs as the use
 The project's instructions file (Orca's `instructionsPath`) is a setting of the project, "Bot instructions file", which
 Orca has no field for on a screen. As in Orca it is a path from the project root, at most 32,768 bytes of it are told,
 and nothing is told when it is a link, leads out of the project or is not a plain file.
+
+## Bots: the first bot (#655)
+
+As in Orca, New bot says how many bots OpenClaw or Hermes keep on the computer while there is no bot, until that is put
+away, and offers a free name under one that is taken ("Use Scout 2"). The search offers "Browse templates" while there
+is no bot. That it was put away is a file beside the folder of the bots, where Orca keeps it in the window's storage.
+Not built: installing an agent that is missing, as Orca downloads its own copies of the agents, which orcxide does not do.
