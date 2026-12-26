@@ -3890,5 +3890,16 @@
   "Successful · 24h: {}": "Başarılı · 24 sa: {}",
   "Failed · 24h: {}": "Başarısız · 24 sa: {}",
   "Successful · 7d: {}": "Başarılı · 7 gün: {}",
-  "Failed · 7d: {}": "Başarısız · 7 gün: {}"
+  "Failed · 7d: {}": "Başarısız · 7 gün: {}",
+  "Agent launch settings require a fresh session for every run.": "Aracı başlatma ayarları her çalıştırmada yeni bir oturum gerektirir.",
+  "Extra arguments must be 4 KB or less.": "Ek argümanlar en fazla 4 KB olmalıdır.",
+  "Extra arguments cannot contain control characters or line breaks.": "Ek argümanlar kontrol karakteri veya satır sonu içeremez.",
+  "A branch does not start with a dash.": "Dal adı tire ile başlamaz.",
+  "Extra arguments are invalid: {}": "Ek argümanlar geçersiz: {}",
+  "“{}” isn't allowed in extra arguments. Allowed: {}.": "\"{}\" ek argümanlarda kullanılamaz. İzin verilenler: {}.",
+  "“{}” needs a value.": "\"{}\" için bir değer gerekiyor.",
+  "{} is not a time zone": "{} bir saat dilimi değil",
+  "{} is not an effort level": "{} bir çaba düzeyi değil",
+  "--workspace-mode must be existing or new_per_run": "--workspace-mode existing veya new_per_run olmalı",
+  "--setup must be run or skip": "--setup run veya skip olmalı"
 }

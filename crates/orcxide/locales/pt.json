@@ -3890,5 +3890,16 @@
   "Successful · 24h: {}": "Bem-sucedidas · 24 h: {}",
   "Failed · 24h: {}": "Com falha · 24 h: {}",
   "Successful · 7d: {}": "Bem-sucedidas · 7 d: {}",
-  "Failed · 7d: {}": "Com falha · 7 d: {}"
+  "Failed · 7d: {}": "Com falha · 7 d: {}",
+  "Agent launch settings require a fresh session for every run.": "As configurações de inicialização do agente exigem uma nova sessão a cada execução.",
+  "Extra arguments must be 4 KB or less.": "Os argumentos extras devem ter no máximo 4 KB.",
+  "Extra arguments cannot contain control characters or line breaks.": "Os argumentos extras não podem conter caracteres de controle nem quebras de linha.",
+  "A branch does not start with a dash.": "Um branch não começa com hífen.",
+  "Extra arguments are invalid: {}": "Argumentos extras inválidos: {}",
+  "“{}” isn't allowed in extra arguments. Allowed: {}.": "\"{}\" não é permitido nos argumentos extras. Permitidos: {}.",
+  "“{}” needs a value.": "\"{}\" precisa de um valor.",
+  "{} is not a time zone": "{} não é um fuso horário",
+  "{} is not an effort level": "{} não é um nível de esforço",
+  "--workspace-mode must be existing or new_per_run": "--workspace-mode deve ser existing ou new_per_run",
+  "--setup must be run or skip": "--setup deve ser run ou skip"
 }

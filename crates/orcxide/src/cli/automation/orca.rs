@@ -712,7 +712,8 @@ fn run_record(automation: &str, run: &Run) -> Value {
 
 fn run_now(store: &Store, context: &Context, automation: &Automation) -> Result<Reply, Failure> {
     let name = automation.name.clone();
-    let outcome = super::start(context, store, automation).map_err(Failure::runtime)?;
+    let mut made = None;
+    let outcome = super::start(context, store, automation, &mut made).map_err(Failure::runtime)?;
     super::record(
         store,
         Some(context),
@@ -720,6 +721,7 @@ fn run_now(store: &Store, context: &Context, automation: &Automation) -> Result<
         outcome,
         Cause::Manual,
         None,
+        made,
     )
     .map_err(Failure::runtime)?;
     let mut history = store.history().map_err(Failure::runtime)?;

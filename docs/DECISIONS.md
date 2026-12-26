@@ -3618,3 +3618,23 @@ one session. Arguments of the user that name a model or an effort stand, and the
   theme, and puts that back when turned off. Turning it on in the window asks first, naming the file. Unlike Orca, only
   the usual configuration directory (`CLAUDE_CONFIG_DIR` or `~/.claude`) is synced, not those of accounts, and the
   version of Claude Code is not asked for whether it loads custom themes.
+
+## Automations: a worktree for each run, and how a run is started (#659)
+
+As in Orca, an automation says either to work in its directory or to make a new worktree for each run
+(`--workspace-mode new_per_run`), from a base branch (`--base-branch`, else that of the project), named
+`auto-<name>-<time>`. Its directory has to be in a project of orcxide. The worktree stays after the run; the cleanup of
+workspaces is where it goes.
+
+- `--setup run` runs the setup of the project before the agent, in the same terminal, so that its output is in what is
+  kept of the run and a long one holds up no other automation. Only commands that were accepted run; a branch that
+  changed the `orca.yaml` runs none. The agent starts also when the setup fails. Orca runs the setup beside the agent,
+  and the default tabs of `orca.yaml` are not opened.
+- `--model`, `--effort` and `--extra-agent-args` are for the agent. The extra arguments are those that Orca allows: the
+  model, the effort and, of Claude Code, more directories. None of the three goes with a session that is used again,
+  nor does a new worktree.
+- `--timezone` is the zone the schedule is read in; `--precheck-timeout` is at most 600 seconds, 60 by default.
+- A bot's automation runs in its home with its bot's agent and model: it takes the zone and the time limit only.
+- `automation edit` keeps these and cannot change them; the page of the automations can.
+- Not built: Orca's SSH target (an automation runs on this computer), waits of automations that are of no bot, the
+  approval of a setup from the editor, and the launch surface (chat or terminal).

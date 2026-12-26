@@ -59,6 +59,7 @@ fn furnish(
             all.push(Automation {
                 runs_in: RunsIn::New,
                 results_to: ResultsTo::Chat,
+                options: crate::automations::RunOptions::default(),
                 name,
                 schedule: schedule.cron.to_owned(),
                 agent: bot.settings.agent.clone(),

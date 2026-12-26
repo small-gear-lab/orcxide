@@ -3889,5 +3889,16 @@
   "Successful · 24h: {}": "成功 · 24時間: {}",
   "Failed · 24h: {}": "失敗 · 24時間: {}",
   "Successful · 7d: {}": "成功 · 7日間: {}",
-  "Failed · 7d: {}": "失敗 · 7日間: {}"
+  "Failed · 7d: {}": "失敗 · 7日間: {}",
+  "Agent launch settings require a fresh session for every run.": "Agent の起動設定を使うには、実行ごとに新しいセッションが必要です。",
+  "Extra arguments must be 4 KB or less.": "追加の引数は 4 KB 以下にしてください。",
+  "Extra arguments cannot contain control characters or line breaks.": "追加の引数に制御文字や改行は使用できません。",
+  "A branch does not start with a dash.": "ブランチ名はハイフンで始められません。",
+  "Extra arguments are invalid: {}": "追加の引数が正しくありません: {}",
+  "“{}” isn't allowed in extra arguments. Allowed: {}.": "「{}」は追加の引数に使えません。使えるもの: {}。",
+  "“{}” needs a value.": "「{}」には値が必要です。",
+  "{} is not a time zone": "{} はタイムゾーンではありません",
+  "{} is not an effort level": "{} はエフォートレベルではありません",
+  "--workspace-mode must be existing or new_per_run": "--workspace-mode は existing か new_per_run にしてください",
+  "--setup must be run or skip": "--setup は run か skip にしてください"
 }

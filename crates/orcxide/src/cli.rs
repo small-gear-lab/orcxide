@@ -173,6 +173,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
                                    as Orca has them; `orcxide help automations`
   orcxide automation add NAME --schedule \"M H D M W\" --prompt TEXT
           [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse] [--disabled]
+           [--workspace-mode existing|new_per_run] [--base-branch B] [--setup run|skip] [--model M]
+           [--effort E] [--extra-agent-args ARGS] [--timezone ZONE] [--precheck-timeout SECONDS]
   orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
   orcxide automation add NAME --on webhook --prompt TEXT   prints how to call it
   orcxide automation add NAME --once [--by TIME] [--on EVENT] --prompt TEXT    a wait of a bot, which wakes it once

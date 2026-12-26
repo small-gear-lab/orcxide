@@ -5,6 +5,7 @@ pub mod orca;
 mod report;
 mod results;
 mod watch;
+mod workspace;
 pub use results::RUN_KEY;
 
 use std::io::Write;
@@ -21,8 +22,8 @@ use serde_json::json;
 use super::agent::{self, Context};
 use super::{bot, terminal, usage};
 use crate::automations::{
-    Automation, CallState, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunsIn, Schedule,
-    Store, WAIT_MAX, passes,
+    Automation, CallState, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunOptions, RunsIn,
+    Schedule, Store, WAIT_MAX, passes,
 };
 use crate::github::{self, Gh, Trigger, trackers};
 use crate::launch::bots_of_user;
@@ -195,10 +196,11 @@ fn run_now(
         return wake(store, &bots, automation, cause);
     }
     let context = Context::of_user();
+    let mut workspace = None;
     let outcome = context
         .as_ref()
         .map_err(Clone::clone)
-        .and_then(|context| start(context, store, automation))
+        .and_then(|context| start(context, store, automation, &mut workspace))
         .unwrap_or_else(Outcome::Failed);
     if let Outcome::Failed(why) = &outcome
         && let Some(bots) = bots_of_user()
@@ -206,13 +208,15 @@ fn run_now(
         let ended = results::How::CouldNotStart(why);
         results::deliver(&bots, automation, &Run::id(), ended);
     }
+    let context = context.ok();
     record(
         store,
-        context.ok().as_ref(),
+        context.as_ref(),
         automation,
         outcome,
         cause,
         url,
+        workspace,
     )
 }
 
@@ -224,6 +228,7 @@ fn record(
     outcome: Outcome,
     cause: Cause,
     url: Option<&str>,
+    workspace: Option<PathBuf>,
 ) -> Result<(), String> {
     let at = Timestamp::now().as_second();
     let mut run = Run::new(at, outcome, cause);
@@ -232,6 +237,8 @@ fn record(
         run.daemon = context.map(|context| context.daemon().to_string());
         run.workspace = Some(automation.directory.clone());
     }
+    // A worktree that was made is told of also when its agent could not be started.
+    run.workspace = workspace.or(run.workspace);
     // An event is part of what was given, and a later "Rerun" needs it.
     let kept = |a: &&Automation| a.name == automation.name && a.prompt != automation.prompt;
     if store.automations()?.iter().any(|a| kept(&a)) {
@@ -446,8 +453,13 @@ pub fn rerun(store: &Store, name: &str, id: &str) -> Result<(), String> {
     run_now(store, &again, Cause::Manual, run.event.as_deref())
 }
 
-/// Run one now.
-fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Outcome, String> {
+/// Run one now; `made` is set to the worktree that was made for it.
+fn start(
+    context: &Context,
+    store: &Store,
+    automation: &Automation,
+    made: &mut Option<PathBuf>,
+) -> Result<Outcome, String> {
     let directory = &automation.directory;
     // One that runs in the home of a bot is the bot's.
     let owner = bots_of_user().and_then(|bots| Some((bots.of_home(directory)?, bots)));
@@ -456,7 +468,8 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
         return Ok(Outcome::Skipped);
     }
     let precheck = automation.precheck.as_deref();
-    if precheck.is_some_and(|check| !passes(check, &automation.directory)) {
+    let seconds = automation.options.precheck_seconds();
+    if precheck.is_some_and(|check| !passes(check, &automation.directory, seconds)) {
         return Ok(Outcome::Skipped);
     }
     // The window types it into the Home Chat.
@@ -491,8 +504,7 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
         let task = Some(automation.prompt.clone());
         bot::start_as(context, &bots, &owner, directory, task, &mut out)?;
     } else {
-        let words = [automation.agent.as_str(), "--", automation.prompt.as_str()];
-        agent::start_in(context, directory, &words, |_| Ok(()), &mut out)?;
+        workspace::start_agent(context, automation, made, &mut out)?;
     }
     let id = String::from_utf8_lossy(&out);
     id.trim()
@@ -531,6 +543,7 @@ pub fn change(
         grace_minutes: was.grace_minutes,
         reuse: was.reuse,
         paused: was.paused,
+        options: was.options,
         ..new
     };
     store.replace(old, new)
@@ -582,6 +595,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         old_key: None,
         runs_in: RunsIn::New,
         results_to: ResultsTo::Chat,
+        options: RunOptions::default(),
     };
     let mut react = false;
     let (mut once, mut by) = (false, None);
@@ -631,6 +645,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                     "--prompt" => automation.prompt = value,
                     "--precheck" => automation.precheck = Some(value),
                     "--grace" => automation.grace_minutes = value.parse().map_err(|_| usage())?,
+                    _ if automation.options.take(option, &value)? => {}
                     _ => return Err(usage()),
                 }
             }
@@ -771,6 +786,13 @@ fn add_for_bot(
         .filter(|_| options.contains(&"--once"));
     let here = own.as_ref().map_or(here, |bot| bot.home.as_path());
     let automation = checked(here, name, options)?;
+    // A bot runs in its home, with its own model.
+    if automation.options != RunOptions::default()
+        && let Some(bot) = bots.and_then(|b| b.of_home(&automation.directory))
+    {
+        workspace::not_of_a_bot(&automation.options)
+            .map_err(|why| format!("{why} ({})", bot.name))?;
+    }
     if automation.once.is_some()
         && bots
             .and_then(|b| b.of_home(&automation.directory))
@@ -901,6 +923,8 @@ fn checked(here: &Path, name: &str, options: &[&str]) -> Result<Automation, Stri
     if automation.prompt.trim().is_empty() || automation.prompt.starts_with('-') {
         return Err("give --prompt, a text that does not start with `-`".to_owned());
     }
+    let kind = automation.agent.split(':').next().unwrap_or_default();
+    automation.options.checked(kind, automation.reuse)?;
     // Other agents do not take a prompt as an argument.
     let agent = automation.agent.split(':').next();
     if !matches!(agent, Some("claude" | "codex")) {
@@ -1016,7 +1040,8 @@ fn act(
         ["run", name] => {
             let automation = find(name)?;
             let context = context()?;
-            let outcome = start(&context, store, &automation)?;
+            let mut made = None;
+            let outcome = start(&context, store, &automation, &mut made)?;
             writeln!(out, "{}", json!(outcome)).map_err(|error| error.to_string())?;
             record(
                 store,
@@ -1025,6 +1050,7 @@ fn act(
                 outcome,
                 Cause::Manual,
                 None,
+                made,
             )
         }
         ["runs", name] => {
@@ -1506,6 +1532,7 @@ mod tests {
             &automation,
             Outcome::Started(id),
             Cause::Manual,
+            None,
             None,
         )
         .expect("recorded");

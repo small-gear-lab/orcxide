@@ -3890,5 +3890,16 @@
   "Successful · 24h: {}": "成功 · 24 小时：{}",
   "Failed · 24h: {}": "失败 · 24 小时：{}",
   "Successful · 7d: {}": "成功 · 7 天：{}",
-  "Failed · 7d: {}": "失败 · 7 天：{}"
+  "Failed · 7d: {}": "失败 · 7 天：{}",
+  "Agent launch settings require a fresh session for every run.": "智能体启动设置要求每次运行都使用新会话",
+  "Extra arguments must be 4 KB or less.": "额外参数不得超过 4 KB",
+  "Extra arguments cannot contain control characters or line breaks.": "额外参数不能包含控制字符或换行符",
+  "A branch does not start with a dash.": "分支名不能以连字符开头。",
+  "Extra arguments are invalid: {}": "额外参数无效：{}",
+  "“{}” isn't allowed in extra arguments. Allowed: {}.": "额外参数中不允许使用“{}”。允许：{}。",
+  "“{}” needs a value.": "“{}”需要一个值。",
+  "{} is not a time zone": "{} 不是时区",
+  "{} is not an effort level": "{} 不是推理强度级别",
+  "--workspace-mode must be existing or new_per_run": "--workspace-mode 必须是 existing 或 new_per_run",
+  "--setup must be run or skip": "--setup 必须是 run 或 skip"
 }

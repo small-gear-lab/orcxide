@@ -4,8 +4,10 @@
 //! command line when asked. Each has a file of its own, and so has what each run printed.
 
 mod calls;
+mod options;
 mod runs;
 pub use calls::{CallState, Line};
+pub use options::{RunOptions, workspace_name};
 pub use runs::{Cause, Ended, Run, RunUsage};
 
 use crate::i18n::trf;
@@ -26,8 +28,6 @@ use serde::{Deserialize, Serialize};
 use crate::github::{Event, Trigger};
 use crate::webhook::{self, Signature, Where};
 
-/// How long a check before a run may take.
-const PRECHECK: Duration = Duration::from_secs(60);
 /// How late a run may start unless said otherwise, in minutes.
 pub const GRACE: u32 = 60;
 
@@ -248,6 +248,8 @@ pub struct Automation {
     pub runs_in: RunsIn,
     #[serde(default)]
     pub results_to: ResultsTo,
+    #[serde(default)]
+    pub options: RunOptions,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -485,6 +487,10 @@ impl Store {
         {
             let checked = history.checked.get(&automation.name);
             let after = checked.copied().unwrap_or(0).max(automation.since);
+            // One whose own zone this computer does not know goes by that of the computer.
+            let own = automation.options.timezone.as_ref();
+            let own = own.and_then(|_| automation.options.zone().ok());
+            let zone = own.as_ref().unwrap_or(zone);
             let Some(at) = Schedule::parse(&automation.schedule)?.due(after, now, zone) else {
                 continue;
             };
@@ -505,7 +511,7 @@ impl Store {
 }
 
 /// Whether the check lets the run go on.
-pub fn passes(precheck: &str, directory: &Path) -> bool {
+pub fn passes(precheck: &str, directory: &Path, seconds: u32) -> bool {
     let child = Command::new("sh")
         .args(["-c", precheck])
         .current_dir(directory)
@@ -516,7 +522,7 @@ pub fn passes(precheck: &str, directory: &Path) -> bool {
     let Ok(mut child) = child else {
         return false;
     };
-    let deadline = Instant::now() + PRECHECK;
+    let deadline = Instant::now() + Duration::from_secs(seconds.into());
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return status.success(),
@@ -612,6 +618,7 @@ mod tests {
             except_from: Vec::new(),
             token: None,
             since: MONDAY - 3600,
+            options: RunOptions::default(),
         };
         store
             .change(|all| {
@@ -653,8 +660,9 @@ mod tests {
             })
             .expect("removed");
         assert_eq!(elsewhere(vec![event("e")]), []);
-        assert!(passes("true", Path::new("/")));
-        assert!(!passes("false", Path::new("/")));
+        assert!(passes("true", Path::new("/"), 60));
+        assert!(!passes("false", Path::new("/"), 60));
+        assert!(!passes("sleep 5", Path::new("/"), 1));
         let _ = fs::remove_dir_all(&root);
     }
 

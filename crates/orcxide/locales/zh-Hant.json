@@ -3890,5 +3890,16 @@
   "Successful · 24h: {}": "成功 · 24 小時：{}",
   "Failed · 24h: {}": "失敗 · 24 小時：{}",
   "Successful · 7d: {}": "成功 · 7 天：{}",
-  "Failed · 7d: {}": "失敗 · 7 天：{}"
+  "Failed · 7d: {}": "失敗 · 7 天：{}",
+  "Agent launch settings require a fresh session for every run.": "代理程式啟動設定要求每次執行都使用新工作階段。",
+  "Extra arguments must be 4 KB or less.": "額外引數不得超過 4 KB。",
+  "Extra arguments cannot contain control characters or line breaks.": "額外引數不可包含控制字元或換行字元。",
+  "A branch does not start with a dash.": "分支名稱不能以連字號開頭。",
+  "Extra arguments are invalid: {}": "額外引數無效：{}",
+  "“{}” isn't allowed in extra arguments. Allowed: {}.": "額外引數中不允許使用「{}」。允許：{}。",
+  "“{}” needs a value.": "「{}」需要一個值。",
+  "{} is not a time zone": "{} 不是時區",
+  "{} is not an effort level": "{} 不是推理強度等級",
+  "--workspace-mode must be existing or new_per_run": "--workspace-mode 必須是 existing 或 new_per_run",
+  "--setup must be run or skip": "--setup 必須是 run 或 skip"
 }

@@ -3890,5 +3890,16 @@
   "Successful · 24h: {}": "Успешно · 24 ч: {}",
   "Failed · 24h: {}": "Ошибки · 24 ч: {}",
   "Successful · 7d: {}": "Успешно · 7 дн: {}",
-  "Failed · 7d: {}": "Ошибки · 7 дн: {}"
+  "Failed · 7d: {}": "Ошибки · 7 дн: {}",
+  "Agent launch settings require a fresh session for every run.": "Настройки запуска агента требуют нового сеанса для каждого запуска.",
+  "Extra arguments must be 4 KB or less.": "Размер дополнительных аргументов не должен превышать 4 КБ.",
+  "Extra arguments cannot contain control characters or line breaks.": "Дополнительные аргументы не могут содержать управляющие символы или переносы строк.",
+  "A branch does not start with a dash.": "Имя ветки не начинается с дефиса.",
+  "Extra arguments are invalid: {}": "Недопустимые дополнительные аргументы: {}",
+  "“{}” isn't allowed in extra arguments. Allowed: {}.": "«{}» нельзя использовать в дополнительных аргументах. Разрешены: {}.",
+  "“{}” needs a value.": "Для «{}» нужно значение.",
+  "{} is not a time zone": "{} — не часовой пояс",
+  "{} is not an effort level": "{} — не уровень усилий",
+  "--workspace-mode must be existing or new_per_run": "--workspace-mode должен быть existing или new_per_run",
+  "--setup must be run or skip": "--setup должен быть run или skip"
 }

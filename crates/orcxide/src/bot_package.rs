@@ -489,6 +489,7 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 label: packed.label.clone(),
                 since: now,
                 runs_in: packed.runs_in,
+                options: crate::automations::RunOptions::default(),
                 // Nothing that arrived from elsewhere starts turns by itself.
                 results_to: match packed.results_to {
                     ResultsTo::React | ResultsTo::Thread => ResultsTo::Chat,

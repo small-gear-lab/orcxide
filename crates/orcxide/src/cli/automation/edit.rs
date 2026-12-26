@@ -201,8 +201,12 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let new = checked(here, wanted.name.unwrap_or(&was.name), &options)?;
     let new = super::kept_hook(was, new);
+    let reuse = wanted.reuse.unwrap_or(was.reuse);
+    let kind = new.agent.split(':').next().unwrap_or_default();
+    was.options.checked(kind, reuse)?;
     Ok(Automation {
-        reuse: wanted.reuse.unwrap_or(was.reuse),
+        options: was.options.clone(),
+        reuse,
         paused: wanted.paused.unwrap_or(was.paused),
         // The past is not run when the schedule changes.
         since: if new.schedule == was.schedule {
