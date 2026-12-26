@@ -1371,8 +1371,13 @@ that asks its owner, and one that does not run it has not replied. `@Name` in a 
 hand-offs without a post of the owner the group pauses (Orca's local groups have no such limit, its remote ones pause).
 With two windows open each may give a member a turn in a chat of its own.
 
-Missing: threads, images and files, Stop, permission questions answered in the room, the transcript of a turn, peer
-mail between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
+As in Orca, a group has threads: further rooms with the same bots, each on a new chat of its own, named after their
+first post (80 characters) until renamed by a second click on their button. A member's reply names its thread
+(`bot group reply ID --thread N`). As in Orca a thread cannot be deleted; asking for a new one while one is empty
+shows that one.
+
+Missing: images and files, Stop, permission questions answered in the room, the transcript of a turn, peer mail
+between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
 
 ## Bots: the tidy-up and the editor of the soul (#328)
 

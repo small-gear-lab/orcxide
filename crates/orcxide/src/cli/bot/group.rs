@@ -40,21 +40,33 @@ pub fn run(
                 .try_for_each(|g| writeln!(out, "{}\t{}", g.id, g.name))
                 .map_err(failed)
         }
-        ["show", id] => {
+        ["show", id, room @ ..] => {
+            let thread = match room {
+                [] => None,
+                ["--thread", thread] => Some(thread.parse().map_err(|_| usage())?),
+                _ => return Err(usage()),
+            };
             let group = find(id)?;
             if caller.is_some_and(|bot| group.member(&bot.folder).is_none()) {
                 return Err(format!("this bot is not a member of group {id}"));
             }
             if as_json {
-                return writeln!(out, "{}", json!(group.messages)).map_err(failed);
+                let said: Vec<_> = group.said_in(thread).collect();
+                return writeln!(out, "{}", json!(said)).map_err(failed);
             }
             group
-                .messages
-                .iter()
+                .said_in(thread)
                 .try_for_each(|m| writeln!(out, "{}: {}", m.name, m.text))
                 .map_err(failed)
         }
-        ["reply", id, option, value] => {
+        ["reply", id, options @ ..] => {
+            let (thread, option, value) = match options {
+                [option, value] => (None, option, value),
+                ["--thread", thread, option, value] => {
+                    (Some(thread.parse().map_err(|_| usage())?), option, value)
+                }
+                _ => return Err(usage()),
+            };
             let bot = caller.ok_or("Only a chat of a bot replies to its group.")?;
             let text = match *option {
                 "--body" => (*value).to_owned(),
@@ -63,7 +75,7 @@ pub fn run(
             };
             let group = find(id)?;
             let now = jiff::Timestamp::now().as_second();
-            groups.reply(group.id, bot, &text, &bots.list(), now)?;
+            groups.reply(group.id, thread, bot, &text, &bots.list(), now)?;
             writeln!(out, "Posted to {}.", group.name).map_err(failed)
         }
         _ => Err(usage()),

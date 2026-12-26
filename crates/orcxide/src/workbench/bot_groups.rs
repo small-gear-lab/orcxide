@@ -4,6 +4,7 @@
 //   src/renderer/src/components/bots/BotGroupChatStart.tsx
 //   src/renderer/src/components/bots/BotGroupMembersDialog.tsx
 //   src/renderer/src/components/bots/use-bot-group-delete.ts
+// Threads follow commit 9e2ada721: src/renderer/src/components/bots/groups/BotGroupNewThreadMenuItems.tsx.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A room of several bots: its row beside them, what is said in it, and giving each member its turn in a chat of
@@ -38,6 +39,8 @@ const TURNS: &str = ".groups";
 #[derive(Default)]
 pub(super) struct Room {
     pub(super) id: u64,
+    /// The thread of the group that is shown; none for its first room.
+    pub(super) thread: Option<u64>,
     pub(super) input: Option<Entity<InputState>>,
     /// Why the last post was not sent, or that no bot was asked.
     said: Option<SharedString>,
@@ -147,25 +150,28 @@ impl Workbench {
             self.bots.room.scroll.scroll_to_bottom();
             cx.notify();
         }
-        let owed: Vec<(u64, String)> = self
+        let owed: Vec<(u64, Option<u64>, String)> = self
             .bots
             .groups
             .iter()
             .flat_map(|g| {
-                let owed = g.members.iter().filter(|m| !m.owed.is_empty());
-                owed.map(|m| (g.id, m.bot.clone()))
+                g.rooms().flat_map(move |thread| {
+                    let owed = g.members_in(thread).iter();
+                    let owed = owed.filter(|m| !m.owed.is_empty());
+                    owed.map(move |m| (g.id, thread, m.bot.clone()))
+                })
             })
             .collect();
-        for (group, bot) in owed {
-            self.give_turn(group, &bot, window, cx);
+        for (group, thread, bot) in owed {
+            self.give_turn(group, thread, &bot, window, cx);
         }
         // What is looked at is seen.
-        let shown = self.bots.room.id;
+        let (shown, thread) = (self.bots.room.id, self.bots.room.thread);
         if self.overlay == Some(Overlay::Group)
             && window.is_window_active()
-            && self.group(shown).is_some_and(Group::unread)
+            && self.group(shown).is_some_and(|g| g.unread_in(thread))
             && let Some(store) = self.bots.shown()
-            && store.groups().see(shown).is_ok()
+            && store.groups().see(shown, thread).is_ok()
         {
             self.read_groups();
             cx.notify();
@@ -173,12 +179,19 @@ impl Workbench {
     }
 
     /// Give a member its turn: typed into its chat of the group, or into a new one in its home.
-    fn give_turn(&mut self, id: u64, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn give_turn(
+        &mut self,
+        id: u64,
+        thread: Option<u64>,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(group) = self.group(id) else {
             return;
         };
         let name = group.name.clone();
-        let Some(member) = group.member(folder) else {
+        let Some(member) = group.members_in(thread).iter().find(|m| m.bot == folder) else {
             return;
         };
         let post = member.owed.iter().copied().max().unwrap_or_default();
@@ -200,7 +213,7 @@ impl Workbench {
             return;
         };
         let groups = store.groups();
-        let file = match groups.take_turn(id, &bot) {
+        let file = match groups.take_turn(id, thread, &bot) {
             Ok(Some(turn)) => write_turn(&bot.home, id, post, &turn),
             Ok(None) => return,
             Err(error) => {
@@ -222,7 +235,7 @@ impl Workbench {
         } else {
             let chat = self.start_behind(&bot, &said, window, cx);
             if let Some(store) = self.bots.shown()
-                && let Err(error) = store.groups().set_chat(id, &bot.folder, chat)
+                && let Err(error) = store.groups().set_chat(id, thread, &bot.folder, chat)
             {
                 self.sidebar.report(error);
             }
@@ -288,11 +301,12 @@ impl Workbench {
 
     /// Show the room of a group.
     pub(super) fn open_group(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(group) = self.group(id) else {
+        if self.group(id).is_none() {
             return;
-        };
+        }
         let placeholder = tr("Message the group, @ to mention a bot");
         if self.bots.room.id != id || self.bots.room.input.is_none() {
+            let thread = None;
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
                 InputEvent::PressEnter { .. } => this.post_to_group(window, cx),
@@ -304,7 +318,8 @@ impl Workbench {
             })
             .detach();
             self.bots.room = Room {
-                id: group.id,
+                id,
+                thread,
                 input: Some(input),
                 said: None,
                 scroll: ScrollHandle::new(),
@@ -333,9 +348,10 @@ impl Workbench {
             return;
         };
         let now = jiff::Timestamp::now().as_second();
+        let room = &self.bots.room;
         match store
             .groups()
-            .post(self.bots.room.id, &text, &self.bots.list, now)
+            .post(room.id, room.thread, &text, &self.bots.list, now)
         {
             Ok(reached) => {
                 input.update(cx, |input, cx| input.set_value("", window, cx));
@@ -622,10 +638,144 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Show a thread of the shown group, or its first room.
+    pub(super) fn open_thread(
+        &mut self,
+        thread: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.bots.room.thread = thread;
+        self.bots.room.said = None;
+        self.bots.room.scroll.scroll_to_bottom();
+        if let Some(input) = self.bots.room.input.clone() {
+            input.update(cx, |input, cx| input.focus(window, cx));
+        }
+        self.follow_groups(window, cx);
+        cx.notify();
+    }
+
+    fn start_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        match store.groups().new_thread(self.bots.room.id) {
+            Ok(thread) => {
+                self.read_groups();
+                self.open_thread(Some(thread), window, cx);
+            }
+            Err(error) => {
+                self.bots.room.said = Some(error.into());
+                cx.notify();
+            }
+        }
+    }
+
+    /// Ask for another name of a thread.
+    fn ask_thread_name(
+        &mut self,
+        id: u64,
+        thread: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = self
+            .group(id)
+            .and_then(|g| g.thread(thread))
+            .map_or_default(|t| t.title.clone());
+        self.ask(
+            Question::ThreadName(id, thread),
+            tr("Rename thread"),
+            window,
+            cx,
+        );
+        if let Some(field) = &self.sidebar.field {
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value(title, window, cx));
+        }
+    }
+
+    pub(super) fn answer_thread_name(
+        &mut self,
+        id: u64,
+        thread: u64,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        match store.groups().rename_thread(id, thread, name) {
+            Ok(()) => {
+                self.close_field(window, cx);
+                self.read_groups();
+            }
+            Err(error) => {
+                if let Some(field) = &mut self.sidebar.field {
+                    field.error = Some(error.into());
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The first room and the threads of a group, and the button that starts another.
+    fn thread_strip(&self, group: &Group, cx: &Context<Self>) -> Stateful<Div> {
+        let id = group.id;
+        let chips = group.rooms().enumerate().map(|(index, thread)| {
+            let title = match thread.and_then(|t| group.thread(t)) {
+                None => tr("Chat").to_owned(),
+                Some(t) if t.title.is_empty() => tr("New thread").to_owned(),
+                Some(t) => t.title.clone(),
+            };
+            let shown = self.bots.room.thread == thread;
+            button(("thread", index), title, shown, cx)
+                .debug_selector(move || format!("thread-{index}"))
+                .max_w(px(220.))
+                .truncate()
+                .when(group.unread_in(thread), |chip| {
+                    chip.font_weight(FontWeight::BOLD)
+                })
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    match thread {
+                        // A second click names it, as a double click on its tab does.
+                        Some(thread) if event.click_count() == 2 => {
+                            this.ask_thread_name(id, thread, window, cx);
+                        }
+                        _ => this.open_thread(thread, window, cx),
+                    }
+                }))
+        });
+        div()
+            .id("group-threads")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1()
+            .px_3()
+            .py_1()
+            .overflow_x_scroll()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .children(chips)
+            .child(
+                Button::new("thread-new")
+                    .debug_selector(|| "thread-new".to_owned())
+                    .icon(IconName::Plus)
+                    .label(tr("New thread"))
+                    .ghost()
+                    .xsmall()
+                    .tooltip(tr("starts fresh"))
+                    .on_click(cx.listener(|this, _, window, cx| this.start_thread(window, cx))),
+            )
+    }
+
     /// Who has been asked and has not replied, with how its chat is.
     fn waiting_rows(&self, group: &Group, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         let muted = cx.theme().muted_foreground;
-        let asked = group.members.iter().filter(|m| m.asked).enumerate();
+        let members = group.members_in(self.bots.room.thread).iter();
+        let asked = members.filter(|m| m.asked).enumerate();
         asked
             .filter_map(|(index, member)| {
                 let bot = self.bot_in(&member.bot)?;
@@ -660,11 +810,10 @@ impl Workbench {
             .collect()
     }
 
-    fn message_rows(group: &Group, cx: &Context<Self>) -> Vec<Div> {
+    fn message_rows(group: &Group, thread: Option<u64>, cx: &Context<Self>) -> Vec<Div> {
         let muted = cx.theme().muted_foreground;
         group
-            .messages
-            .iter()
+            .said_in(thread)
             .map(|message| {
                 let who = if message.from.is_some() {
                     message.name.clone()
@@ -800,15 +949,19 @@ impl Workbench {
         };
         let muted = cx.theme().muted_foreground;
         let header = self.group_header(group, cx);
-        let paused = group.paused.then(|| {
+        let thread = self.bots.room.thread;
+        let strip = self.thread_strip(group, cx);
+        let (handoffs, paused) = group.handed(thread);
+        let paused = paused.then(|| {
             div().text_xs().text_color(muted).child(trf(
                 "Paused after {} hand-offs. Reply to continue.",
-                &[&group.handoffs.to_string()],
+                &[&handoffs.to_string()],
             ))
         });
         let empty = group
-            .messages
-            .is_empty()
+            .said_in(thread)
+            .next()
+            .is_none()
             .then(|| self.group_start(group, cx));
         let messages = div()
             .id("group-messages")
@@ -821,7 +974,7 @@ impl Workbench {
             .gap_3()
             .p_3()
             .children(empty)
-            .children(Self::message_rows(group, cx))
+            .children(Self::message_rows(group, thread, cx))
             .children(paused)
             .children(self.waiting_rows(group, cx));
         let composer = div()
@@ -846,6 +999,7 @@ impl Workbench {
             .text_color(cx.theme().foreground)
             .text_sm()
             .child(header)
+            .child(strip)
             .child(messages)
             .child(composer)
             .into_any_element()

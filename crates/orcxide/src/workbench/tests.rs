@@ -7844,7 +7844,7 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
 
     let rex = store.get("rex").expect("rex");
     groups
-        .reply(1, &rex, "Looked.", &store.list(), 2)
+        .reply(1, None, &rex, "Looked.", &store.list(), 2)
         .expect("replied");
     cx.update(|window, cx| view.update(cx, |this, cx| this.follow_groups(window, cx)));
     cx.run_until_parked();
@@ -7863,6 +7863,41 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     assert_eq!(groups.list().expect("read"), []);
     assert!(!root.join("bots/rex/.groups/1-1.md").exists());
     assert_eq!(bot_names(&view, cx), ["Scout", "Rex"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_new_thread_of_a_group_starts_the_members_on_chats_of_their_own(cx: &mut TestAppContext) {
+    let (_view, cx, root) = two_bots("bot-group-thread", cx);
+    let groups = orcxide_core::Bots::new(root.join("bots")).groups();
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("@Rex in the room");
+    cx.simulate_keystrokes("enter");
+    told(&root, "answer in the group chat", cx);
+
+    press("thread-new", cx);
+    assert!(cx.debug_bounds("thread-1").is_some(), "the thread");
+    assert!(cx.debug_bounds("mention-0").is_some(), "nothing said in it");
+    cx.simulate_input("@Rex about the release");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let group = groups.list().expect("read").remove(0);
+    assert_eq!(group.threads[0].title, "@Rex about the release");
+    let turn = std::fs::read_to_string(root.join("bots/rex/.groups/1-2.md")).expect("turn");
+    assert!(!turn.contains("in the room"), "{turn}");
+    assert!(turn.contains("reply 1 --thread 1 --body"), "{turn}");
+    let chats = |members: &[orcxide_core::Member]| {
+        members
+            .iter()
+            .find(|m| m.bot == "rex")
+            .and_then(|m| m.chat.clone())
+    };
+    let (first, second) = (chats(&group.members), chats(group.members_in(Some(1))));
+    assert!(first.is_some() && second.is_some() && first != second);
     let _ = std::fs::remove_dir_all(&root);
 }
 
