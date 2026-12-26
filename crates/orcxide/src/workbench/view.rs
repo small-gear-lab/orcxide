@@ -6,6 +6,7 @@
 
 //! How the user arranged the window, which is no setting: kept in `view.json` beside the registry.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
@@ -16,6 +17,7 @@ use super::Workbench;
 use super::card::Cards;
 use super::file_view::Drafts;
 use super::listing::{Arrangement, Facts, Group, arrange};
+use super::sections::Section;
 use crate::status::Status;
 
 /// The narrowest a sidebar can be dragged to, in pixels.
@@ -42,6 +44,8 @@ pub(super) struct View {
     pub(super) diff_wrap: bool,
     /// The sidebar at the right was closed. It is open on the first start, as in Orca.
     pub(super) side_closed: bool,
+    /// Sections of the sidebar that were hidden.
+    pub(super) hidden_sections: BTreeSet<Section>,
 }
 
 impl Default for View {
@@ -54,6 +58,7 @@ impl Default for View {
             no_wrap: false,
             diff_wrap: false,
             side_closed: false,
+            hidden_sections: BTreeSet::new(),
         }
     }
 }

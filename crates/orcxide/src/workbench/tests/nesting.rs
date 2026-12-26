@@ -6,6 +6,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use orcxide_core::{Details, Removal};
 
 use super::super::Workbench;
+use super::super::sections::Section;
 use super::sidebar::Scratch;
 use super::{active_path, click_selector};
 
@@ -177,4 +178,32 @@ fn a_new_child_workspace_is_made_under_its_parent(cx: &mut TestAppContext) {
         .expect("made");
     let parent = listed[0].details[&made.path].parent.clone();
     assert_eq!(parent, Some(scratch.worktree("top")));
+}
+
+#[gpui_kit::test]
+fn a_hidden_section_is_not_drawn_and_the_only_one_stays(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("sections", &[]);
+    let (view, cx) = scratch.window(cx);
+    let hide = |section, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, |this, cx| this.show_section(section, false, cx)));
+        cx.run_until_parked();
+    };
+    // With no bots, the projects are all there is.
+    hide(Section::Projects, cx);
+    assert!(cx.debug_bounds("projects-heading").is_some());
+    let bots = orcxide_core::Bots::new(scratch.root().join("bots"));
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.bots.store = Some(bots);
+            this.read_bots();
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    hide(Section::Projects, cx);
+    assert!(cx.debug_bounds("projects-heading").is_none());
+    assert!(cx.debug_bounds("workspace-0-0").is_none());
+    assert!(cx.debug_bounds("bots-heading").is_some());
+    hide(Section::Bots, cx);
+    assert!(cx.debug_bounds("bots-heading").is_some());
 }

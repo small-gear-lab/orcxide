@@ -173,7 +173,7 @@ impl Workbench {
                 },
             ));
         }
-        menu
+        Self::section_entries(workbench, menu, window, cx)
     }
 
     /// What the cards say.

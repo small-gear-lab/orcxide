@@ -157,6 +157,7 @@ mod restore;
 mod reveal;
 mod review;
 mod search;
+mod sections;
 mod settings;
 mod setup_choice;
 mod setup_guide;

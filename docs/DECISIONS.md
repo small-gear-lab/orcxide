@@ -658,6 +658,14 @@ variables, the calling terminal and the task of an orchestration; orcxide goes b
 Not ported: nesting by dragging a row onto another, parents on other machines, the "Nest under" picker of the dialog of
 a new workspace (the menu entry names the parent, and the dialog can only take it back), and a toggle by key.
 
+## Sections of the sidebar (#634)
+
+As in Orca, "Hide this section" on a right click of a heading and "Customize sidebar" in the menus of the sections hide
+or show Projects and Bots; the only one listed cannot be hidden, and Projects is listed when bots are turned off. The
+choice is kept with the arrangement of the window, and a window beside the main one ignores it. Other than Orca, the
+workspaces of bots are not listed under Projects while Bots is hidden (orcxide keeps their homes apart from projects),
+and there are no "Sidebar settings", no order of the sections and no dragging of them.
+
 ## Adding a folder (#310)
 
 A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories

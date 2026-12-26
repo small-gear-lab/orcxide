@@ -25,6 +25,7 @@ use super::listing::{Entry, Head, lineage_key, pruned, unfolded};
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
+use super::sections::Section;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
 use super::tours::TourTarget;
@@ -1218,7 +1219,12 @@ impl Workbench {
         if self.sidebar.hidden {
             return None;
         }
-        let (rows, shown_at) = self.rows(cx);
+        let projects = self.sections().projects;
+        let (rows, shown_at) = if projects {
+            self.rows(cx)
+        } else {
+            (Vec::new(), None)
+        };
         self.sidebar
             .follow(self.workspace().path.as_ref(), shown_at);
         Some(
@@ -1244,7 +1250,7 @@ impl Workbench {
                 .children(self.dashboard_entry(cx))
                 .children(self.checklist_entry(cx))
                 .children(self.bots_section(cx))
-                .child(self.projects_heading(cx))
+                .children(projects.then(|| self.projects_heading(cx)))
                 // Only the list scrolls: what is above it and below it stays in place.
                 .child(
                     self.worktree_list_keys(
@@ -1269,8 +1275,8 @@ impl Workbench {
                         cx,
                     ),
                 )
-                .children(self.hidden_notice(cx))
-                .children(self.hidden_projects(cx))
+                .children(projects.then(|| self.hidden_notice(cx)).flatten())
+                .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(
                     self.sidebar
                         .busy
@@ -1355,7 +1361,10 @@ impl Workbench {
     }
 
     fn projects_heading(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let workbench = cx.weak_entity();
         div()
+            .id("projects-heading")
+            .debug_selector(|| "projects-heading".to_owned())
             .flex()
             .flex_none()
             .items_center()
@@ -1379,6 +1388,9 @@ impl Workbench {
                 small("add-repository", IconName::Plus)
                     .on_click(cx.listener(|this, _, window, cx| this.ask_repository(window, cx))),
             )
+            .context_menu(move |menu, window, cx| {
+                Self::heading_menu(&workbench, Section::Projects, menu, window, cx)
+            })
     }
 
     pub(super) fn prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {

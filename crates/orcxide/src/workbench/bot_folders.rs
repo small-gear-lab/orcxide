@@ -491,7 +491,7 @@ impl Workbench {
             .xsmall()
             .tooltip(tip)
             .when(filters > 0, ButtonVariants::primary)
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu(move |menu, window, cx| {
                 let menu = menu.label(tr("Sort by"));
                 let menu = SORTS.iter().fold(menu, |menu, &(value, label)| {
                     let item = entry(&workbench, label, move |this, _, cx| {
@@ -534,18 +534,20 @@ impl Workbench {
                     .item(entry(&workbench, "Expand all bots", |this, _, cx| {
                         this.fold_all_bots(false, cx);
                     }));
-                if filters == 0 {
-                    return menu;
-                }
-                menu.item(entry(&workbench, "Clear filters", |this, _, cx| {
-                    this.change_folders(
-                        |layout| {
-                            layout.hidden = HiddenBots::default();
-                            layout.hide_sleeping_workers = false;
-                        },
-                        cx,
-                    );
-                }))
+                let menu = if filters == 0 {
+                    menu
+                } else {
+                    menu.item(entry(&workbench, "Clear filters", |this, _, cx| {
+                        this.change_folders(
+                            |layout| {
+                                layout.hidden = HiddenBots::default();
+                                layout.hide_sleeping_workers = false;
+                            },
+                            cx,
+                        );
+                    }))
+                };
+                Self::section_entries(&workbench, menu, window, cx)
             })
     }
 

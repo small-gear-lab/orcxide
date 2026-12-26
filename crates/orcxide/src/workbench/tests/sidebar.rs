@@ -50,6 +50,10 @@ impl Scratch {
         }
     }
 
+    pub(super) fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub(super) fn projects(&self) -> &Projects {
         &self.projects
     }

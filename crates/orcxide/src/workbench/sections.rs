@@ -1,0 +1,178 @@
+//! Which sections of the sidebar are shown.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit 544803b9c3fb:
+//! `src/renderer/src/components/sidebar/sidebar-section-visibility.ts`,
+//! `src/renderer/src/components/sidebar/sidebar-section-controls.ts` and
+//! `src/renderer/src/components/sidebar/SidebarSectionMenus.tsx`.
+//! Copyright (c) 2026 Lovecast Inc. MIT License: see `licenses/orca-MIT.txt`.
+
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::*;
+use serde::{Deserialize, Serialize};
+
+use super::Workbench;
+use crate::i18n::tr;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Section {
+    Projects,
+    Bots,
+}
+
+impl Section {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Projects => "Projects",
+            Self::Bots => "Bots",
+        }
+    }
+}
+
+/// Which sections are listed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Listed {
+    pub(super) projects: bool,
+    pub(super) bots: bool,
+}
+
+/// Projects stays when there is nothing else to show, as when the bots are turned off.
+const fn listed(hide_projects: bool, hide_bots: bool, bots_enabled: bool) -> Listed {
+    let bots = bots_enabled && !hide_bots;
+    Listed {
+        projects: !hide_projects || !bots,
+        bots,
+    }
+}
+
+impl Workbench {
+    /// A window beside the main one lists what it has, whatever was chosen.
+    pub(super) fn sections(&self) -> Listed {
+        let enabled = self.bots.shown().is_some();
+        if self.is_secondary() {
+            return listed(false, false, enabled);
+        }
+        let hidden = &self.kept.view.hidden_sections;
+        listed(
+            hidden.contains(&Section::Projects),
+            hidden.contains(&Section::Bots),
+            enabled,
+        )
+    }
+
+    /// Show or hide a section. The only one that is listed stays.
+    pub(super) fn show_section(&mut self, section: Section, shown: bool, cx: &mut Context<Self>) {
+        if !shown && !self.hideable(section) {
+            return;
+        }
+        self.arrange_window(
+            |view| {
+                if shown {
+                    view.hidden_sections.remove(&section);
+                } else {
+                    view.hidden_sections.insert(section);
+                }
+            },
+            cx,
+        );
+    }
+
+    fn hideable(&self, section: Section) -> bool {
+        let listed = self.sections();
+        match section {
+            Section::Projects => listed.bots,
+            Section::Bots => listed.projects,
+        }
+    }
+
+    /// The checkbox of a section: ticked when it is listed, and disabled when it cannot be changed.
+    fn section_item(&self, workbench: &WeakEntity<Self>, section: Section) -> PopupMenuItem {
+        let listed = self.sections();
+        let (shown, disabled) = match section {
+            Section::Projects => (listed.projects, listed.projects && !listed.bots),
+            Section::Bots => (
+                listed.bots,
+                self.bots.shown().is_none() || (listed.bots && !listed.projects),
+            ),
+        };
+        let label = if section == Section::Bots && self.bots.shown().is_none() {
+            tr("Bots are turned off.")
+        } else {
+            tr(section.name())
+        };
+        let workbench = workbench.clone();
+        PopupMenuItem::new(label)
+            .checked(shown)
+            .disabled(disabled)
+            .on_click(move |_, _, cx| {
+                let _ = workbench.update(cx, |this, cx| this.show_section(section, !shown, cx));
+            })
+    }
+
+    /// "Customize sidebar", at the end of the menus of the sections. Only the main window has it.
+    pub(super) fn section_entries(
+        workbench: &WeakEntity<Self>,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        if workbench
+            .upgrade()
+            .is_none_or(|this| this.read(cx).is_secondary())
+        {
+            return menu;
+        }
+        let of = workbench.clone();
+        menu.separator()
+            .submenu(tr("Customize sidebar"), window, cx, move |menu, _, cx| {
+                let Some(this) = of.upgrade() else {
+                    return menu;
+                };
+                let this = this.read(cx);
+                menu.label(tr("Sidebar sections"))
+                    .item(this.section_item(&of, Section::Projects))
+                    .item(this.section_item(&of, Section::Bots))
+            })
+    }
+
+    /// What a right click on the heading of a section offers.
+    pub(super) fn heading_menu(
+        workbench: &WeakEntity<Self>,
+        section: Section,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        if this.is_secondary() {
+            return menu;
+        }
+        let hideable = this.hideable(section);
+        let of = workbench.clone();
+        let hide = PopupMenuItem::new(tr("Hide this section"))
+            .disabled(!hideable)
+            .on_click(move |_, _, cx| {
+                let _ = of.update(cx, |this, cx| this.show_section(section, false, cx));
+            });
+        Self::section_entries(workbench, menu.item(hide), window, cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not all of `super`, which has the `test` macro of GPUI.
+    use super::{Listed, listed};
+
+    #[test]
+    fn projects_stays_when_nothing_else_is_listed() {
+        let both = |projects, bots| Listed { projects, bots };
+        assert_eq!(listed(false, false, true), both(true, true));
+        assert_eq!(listed(true, false, true), both(false, true));
+        assert_eq!(listed(false, true, true), both(true, false));
+        assert_eq!(listed(true, true, true), both(true, false));
+        assert_eq!(listed(true, false, false), both(true, false));
+    }
+}

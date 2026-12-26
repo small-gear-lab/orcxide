@@ -31,6 +31,7 @@ use super::bot_groups::Room;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
+use super::sections::Section;
 use super::sidebar::{Question, avatar, small};
 use super::sidebar_menu::entry;
 use crate::automations::Store;
@@ -793,7 +794,9 @@ impl Workbench {
 
     /// The bots above the projects.
     pub(super) fn bots_section(&self, cx: &Context<Self>) -> Option<Div> {
-        self.bots.shown()?;
+        if !self.sections().bots {
+            return None;
+        }
         let muted = cx.theme().muted_foreground;
         // A search shows its results although the section is folded.
         let folded = self.bots.folded && self.bots.search.is_none();
@@ -803,7 +806,10 @@ impl Workbench {
                 .tooltip(|window, cx| Tooltip::new(tr("Search bots")).build(window, cx))
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_bot_search(window, cx)))
         });
+        let workbench = cx.weak_entity();
         let heading = div()
+            .id("bots-heading")
+            .debug_selector(|| "bots-heading".to_owned())
             .flex()
             .flex_none()
             .items_center()
@@ -838,7 +844,10 @@ impl Workbench {
             )
             .children(search)
             .child(self.bot_options_menu(cx))
-            .child(self.new_bot_menu(cx));
+            .child(self.new_bot_menu(cx))
+            .context_menu(move |menu, window, cx| {
+                Self::heading_menu(&workbench, Section::Bots, menu, window, cx)
+            });
         // Until it is dragged, the projects keep most of the height.
         let section = div().flex().flex_col().flex_none();
         let section = match self.bots.height {
