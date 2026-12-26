@@ -35,6 +35,7 @@ use crate::browser::display::{self, Display, Scheme};
 use crate::browser::downloads::Download;
 use crate::browser::links::opens_in_app;
 use crate::browser::owner;
+use crate::browser::view::{self, View};
 use crate::browser::viewport::{self, Preset};
 use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
@@ -794,6 +795,16 @@ fn ask(
     let mut viewports = at.viewports.borrow().clone();
     viewports.retain(|id, _| tabs.iter().any(|tab| tab.id == *id));
     let screen = viewports.get(&page.shown()).copied();
+    let kept = View {
+        size: at.size,
+        scheme: at.scheme,
+        zoom: at.zoom,
+        viewports: viewports
+            .iter()
+            .map(|(tab, screen)| (tab.clone(), screen.id.to_owned()))
+            .collect(),
+    };
+    view::keep(at.profile, &kept)?;
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
     std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;

@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use crate::browser::address::address;
 use crate::browser::owner;
+use crate::browser::view;
 use crate::browser::{Key, SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
@@ -293,6 +294,7 @@ fn browser(call: &Call) -> Result<Session, Failure> {
         None => session.attach(),
     }
     .map_err(failed)?;
+    view::apply(&mut session, &profile).map_err(failed)?;
     Ok(session)
 }
 

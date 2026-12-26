@@ -27,6 +27,7 @@ pub mod downloads;
 pub mod history;
 pub mod links;
 pub mod owner;
+pub mod view;
 pub mod viewport;
 pub mod zoom;
 

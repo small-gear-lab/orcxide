@@ -10,6 +10,7 @@ use serde_json::json;
 use super::{orca, usage};
 use crate::browser::address::address;
 use crate::browser::owner;
+use crate::browser::view;
 use crate::browser::{SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
@@ -44,6 +45,7 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
         return session.call("Browser.close", &json!({})).map(drop);
     }
     session.attach()?;
+    view::apply(&mut session, &profile)?;
     match *words {
         ["snapshot"] => {
             let listed = session.evaluate(SNAPSHOT)?;
