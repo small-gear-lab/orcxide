@@ -174,27 +174,7 @@ impl Workbench {
     /// The path of a repository, or the name and the agent of a new workspace.
     fn question(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
         let field = self.sidebar.field.as_ref()?;
-        let (title, confirm, project) = match &field.question {
-            Question::Repository => {
-                let (confirm, _) = Self::project_words(field);
-                (tr("Add a project"), confirm, None)
-            }
-            Question::Bot => (tr("New bot"), tr("Create"), None),
-            Question::Import => (tr("Import from another app"), tr("Import"), None),
-            Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
-            Question::Folder(ask) => {
-                let (title, confirm) = Self::folder_words(ask);
-                (title, confirm, None)
-            }
-            Question::Group(None) => (tr("New group"), tr("Create"), None),
-            Question::Group(Some(_)) => (tr("Manage members"), tr("Save"), None),
-            Question::HandOver(_) => (tr("Hand to bot"), tr("Hand over"), None),
-            Question::Worktree(repository) => (
-                tr("Create a workspace"),
-                tr("Create"),
-                repository.file_name().map(Path::new),
-            ),
-        };
+        let (title, confirm, project) = Self::titles(field);
         let agents = (project.is_some()
             || matches!(field.question, Question::Bot | Question::Import))
         .then(|| self.agent_choice(cx));
@@ -278,11 +258,41 @@ impl Workbench {
         Some((title, content.into_any_element()))
     }
 
+    /// The title of the dialog, what its button says, and the project it is about.
+    fn titles(field: &Field) -> (&'static str, &'static str, Option<&Path>) {
+        match &field.question {
+            Question::ProjectGroup(naming) => {
+                let (title, _, confirm) = naming.title();
+                (tr(title), tr(confirm), None)
+            }
+            Question::Repository => {
+                let (confirm, _) = Self::project_words(field);
+                (tr("Add a project"), confirm, None)
+            }
+            Question::Bot => (tr("New bot"), tr("Create"), None),
+            Question::Import => (tr("Import from another app"), tr("Import"), None),
+            Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
+            Question::Folder(ask) => {
+                let (title, confirm) = Self::folder_words(ask);
+                (title, confirm, None)
+            }
+            Question::Group(None) => (tr("New group"), tr("Create"), None),
+            Question::Group(Some(_)) => (tr("Manage members"), tr("Save"), None),
+            Question::HandOver(_) => (tr("Hand to bot"), tr("Hand over"), None),
+            Question::Worktree(repository) => (
+                tr("Create a workspace"),
+                tr("Create"),
+                repository.file_name().map(Path::new),
+            ),
+        }
+    }
+
     /// What is chosen above the field: the kind of a new project, or the bot that takes a workspace.
     fn above_field(&self, field: &Field, cx: &Context<Self>) -> Option<Div> {
         match &field.question {
             Question::HandOver(path) => Some(self.hand_over_choice(path, cx)),
             Question::Worktree(_) => self.nest_under(cx),
+            Question::ProjectGroup(naming) => Some(div().child(tr(naming.title().1))),
             _ => field.project.as_ref().map(|p| Self::project_kinds(p, cx)),
         }
     }

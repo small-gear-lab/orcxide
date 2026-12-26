@@ -324,7 +324,20 @@ impl Workbench {
             });
             menu.item(copy_path).item(copy_name)
         });
-        Self::lineage_entries(workbench, path, menu, window, cx)
+        let menu = Self::lineage_entries(workbench, path, menu, window, cx);
+        let repository = workbench.upgrade().and_then(|this| {
+            let projects = &this.read(cx).sidebar.projects;
+            let of = projects
+                .iter()
+                .find(|p| p.worktrees.iter().any(|w| w.path == path));
+            of.map(|p| p.repository.path.clone())
+        });
+        match repository {
+            Some(repository) => {
+                Self::project_group_entries(workbench, &repository, menu, window, cx)
+            }
+            None => menu,
+        }
     }
 
     pub(super) fn project_menu(
@@ -372,6 +385,7 @@ impl Workbench {
         });
         let menu = menu.item(settings).item(icon).item(manager).item(copy);
         let menu = Self::project_window_entries(workbench, repository, menu, window, cx);
+        let menu = Self::project_group_entries(workbench, repository, menu, window, cx);
         menu.separator().item(hide).item(remove)
     }
 

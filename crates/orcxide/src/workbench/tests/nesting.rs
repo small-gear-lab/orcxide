@@ -6,6 +6,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use orcxide_core::{Details, Removal};
 
 use super::super::Workbench;
+use super::super::project_groups::Naming;
 use super::super::sections::Section;
 use super::sidebar::Scratch;
 use super::{active_path, click_selector};
@@ -206,4 +207,58 @@ fn a_hidden_section_is_not_drawn_and_the_only_one_stays(cx: &mut TestAppContext)
     assert!(cx.debug_bounds("bots-heading").is_some());
     hide(Section::Bots, cx);
     assert!(cx.debug_bounds("bots-heading").is_some());
+}
+
+#[gpui_kit::test]
+fn projects_are_grouped_renamed_and_let_go_of_after_a_question(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("groups", &[]);
+    let (view, cx) = scratch.window(cx);
+    let repository = scratch.repository().to_owned();
+    let group = |scratch: &Scratch| {
+        let listed = scratch.projects().list();
+        listed[0].repository.settings.group.clone()
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.ask_group_name(Naming::New(repository.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("web");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let made = group(&scratch).expect("grouped");
+    assert_eq!(made.name, "web");
+    cx.refresh().expect("drawn");
+    let heading: &'static str = format!("project-group:{}", made.id).leak();
+    assert!(cx.debug_bounds(heading).is_some());
+    // Folding the group folds its projects away.
+    click_selector(heading, cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("project-0").is_none());
+    click_selector(heading, cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("project-0").is_some());
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.ask_project_group_deletion(made.id.clone(), window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        let said = cx.read_entity(&view, |this, _| this.asked());
+        said.expect("asked")
+    };
+    let said = ask(cx);
+    assert!(said.contains("Delete “web”?"), "{said}");
+    assert!(said.contains("repo"), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(group(&scratch).is_some());
+    ask(cx);
+    click_selector("delete-project-group", cx);
+    cx.run_until_parked();
+    assert_eq!(group(&scratch), None);
+    assert_eq!(scratch.projects().list().len(), 1);
 }

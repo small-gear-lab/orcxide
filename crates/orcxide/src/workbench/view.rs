@@ -16,7 +16,9 @@ use serde::{Deserialize, Serialize};
 use super::Workbench;
 use super::card::Cards;
 use super::file_view::Drafts;
+use super::listing::Head;
 use super::listing::{Arrangement, Facts, Group, arrange};
+use super::project_groups::clustered;
 use super::sections::Section;
 use crate::status::Status;
 
@@ -178,8 +180,13 @@ impl Workbench {
 
     /// The groups of the list of workspaces, as the sidebar shows them.
     pub(super) fn groups(&self, cx: &App) -> Vec<Group> {
-        arrange(&self.sidebar.projects, &self.kept.view.list, &|path| {
+        let groups = arrange(&self.sidebar.projects, &self.kept.view.list, &|path| {
             self.facts(path, cx)
+        });
+        // The projects of a group of projects stand together.
+        clustered(groups, |group| match group.head {
+            Head::Project(number) => self.group_of_project(number).map(|g| g.id.clone()),
+            _ => None,
         })
     }
 

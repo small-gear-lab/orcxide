@@ -193,7 +193,7 @@ pub use quick_commands::{COMMAND_LIMIT, LABEL_LIMIT, QuickAction, QuickCommand};
 pub use rank::rank;
 pub use redaction::redact_secrets;
 pub use references::{ReferenceQuery, is_issue_key, parse_reference, reference_identity};
-pub use registry::{Registry, Repository, RepositorySettings, SetupRun};
+pub use registry::{ProjectGroup, Registry, Repository, RepositorySettings, SetupRun};
 pub use remote_url::commit_url;
 pub use reply::{Quoted, quoted_reply, reply_excerpt, with_reply};
 pub use repository::{clone_repository, clone_repository_asking, create_repository, folder_of_url};

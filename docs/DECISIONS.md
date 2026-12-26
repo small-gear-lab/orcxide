@@ -658,6 +658,15 @@ variables, the calling terminal and the task of an orchestration; orcxide goes b
 Not ported: nesting by dragging a row onto another, parents on other machines, the "Nest under" picker of the dialog of
 a new workspace (the menu entry names the parent, and the dialog can only take it back), and a toggle by key.
 
+## Groups of projects (#634)
+
+As in Orca, "Project Group" in the menu of a project or workspace makes a group of it, moves it to another or takes it
+out. Grouped by project, the sidebar lists the projects of a group together under its name, which folds them away and
+has "Rename group" and "Delete group"; deleting asks first, and the projects stay. A group is kept as what its projects
+say (`group` in their settings in the registry), so one without projects is gone. Missing: groups within groups, "Remove
+contained projects" when a group is deleted, "Refresh projects", dragging groups and projects into them, and groups
+for projects of hosts. An older daemon forgets the group.
+
 ## Sections of the sidebar (#634)
 
 As in Orca, "Hide this section" on a right click of a heading and "Customize sidebar" in the menus of the sections hide
@@ -671,7 +680,8 @@ and there are no "Sidebar settings", no order of the sections and no dragging of
 A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories
 under it (three directories deep, at most 100, with what `.gitignore` and the usual build directories leave out) are
 offered to be added separately; any other folder is added after it was said that it has no Git features. The list is
-not grouped under the folder, as orcxide has no project groups, so Orca's "Create Multi-Repo Project" is missing.
+not grouped under the folder: Orca's "Create Multi-Repo Project" and "Group in sidebar when importing separately"
+are missing.
 Choosing several folders at once in the file dialog is missing too. The `.gitignore` files are read by the `ignore`
 crate, which was already in the build.
 

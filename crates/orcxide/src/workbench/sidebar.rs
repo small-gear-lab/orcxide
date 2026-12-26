@@ -25,6 +25,7 @@ use super::listing::{Entry, Head, lineage_key, pruned, unfolded};
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
+use super::project_groups::{Naming as GroupNaming, fold_key};
 use super::sections::Section;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
@@ -37,6 +38,8 @@ use crate::launch::Launch;
 #[derive(Clone)]
 pub(super) enum Question {
     Repository,
+    /// The name of a group of projects.
+    ProjectGroup(GroupNaming),
     Worktree(PathBuf),
     Bot,
     /// A bot that takes one over from another app.
@@ -639,6 +642,7 @@ impl Workbench {
         if matches!(
             field.question,
             Question::Bot
+                | Question::ProjectGroup(_)
                 | Question::RenameBot(_)
                 | Question::RenameChat(_)
                 | Question::Folder(_)
@@ -649,6 +653,9 @@ impl Workbench {
             // After what the field still tells of the key: a change of its text would take the error away.
             let (name, question) = (answer.to_owned(), field.question.clone());
             cx.defer_in(window, move |this, window, cx| match question {
+                Question::ProjectGroup(naming) => {
+                    this.answer_group_name(&naming, &name, window, cx);
+                }
                 Question::RenameChat(id) => this.rename_chat(&id, &name, window, cx),
                 Question::RenameBot(folder) => {
                     this.change_bot(&folder, &name, window, cx);
@@ -663,6 +670,7 @@ impl Workbench {
         }
         let change = match &field.question {
             Question::Bot
+            | Question::ProjectGroup(_)
             | Question::RenameBot(_)
             | Question::RenameChat(_)
             | Question::Folder(_)
@@ -1104,6 +1112,8 @@ impl Workbench {
         let folded = &self.kept.view.list.folded;
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut shown_at = None;
+        // The group of projects whose heading was drawn last.
+        let mut heading: Option<String> = None;
         for mut group in self.groups(cx) {
             // A window beside the main one lists what is in it.
             if self.is_secondary() {
@@ -1111,6 +1121,18 @@ impl Workbench {
                     self.holds(Some(&projects[e.project].worktrees[e.place].path))
                 });
                 if group.entries.is_empty() {
+                    continue;
+                }
+            }
+            if let Head::Project(number) = group.head
+                && let Some(of) = self.group_of_project(number)
+            {
+                let folded_away = folded.contains(&fold_key(&of.id));
+                if heading.as_ref() != Some(&of.id) {
+                    rows.push(self.project_group_row(of, folded_away, cx));
+                    heading = Some(of.id.clone());
+                }
+                if folded_away {
                     continue;
                 }
             }
@@ -1487,6 +1509,8 @@ impl Workbench {
             .flex_none()
             .px_4()
             .pt_2()
+            // Indented under the heading of its group.
+            .when(self.group_of_project(number).is_some(), Styled::pl_6)
             .child(
                 div()
                     .flex()
@@ -1520,7 +1544,7 @@ impl Workbench {
 }
 
 /// The mark of a group that is folded or open.
-fn fold_mark(closed: bool) -> Icon {
+pub(super) fn fold_mark(closed: bool) -> Icon {
     let mark = if closed {
         IconName::ChevronRight
     } else {

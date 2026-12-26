@@ -69,6 +69,16 @@ pub struct RepositorySettings {
     pub hidden: bool,
     /// When it was hidden, in seconds since 1970: the last hidden one is listed first among the hidden.
     pub hidden_at: u64,
+    /// The group of projects it is listed in. The projects of a group have the same one.
+    pub group: Option<ProjectGroup>,
+}
+
+/// A name under which several projects are listed together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectGroup {
+    /// Two groups may have the same name.
+    pub id: String,
+    pub name: String,
 }
 
 impl RepositorySettings {
@@ -102,6 +112,7 @@ impl RepositorySettings {
             icon: self.icon.and_then(ProjectIcon::tidied),
             hidden: self.hidden,
             hidden_at: if self.hidden { self.hidden_at } else { 0 },
+            group: self.group,
         }
     }
 }

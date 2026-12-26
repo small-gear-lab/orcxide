@@ -141,6 +141,7 @@ mod ports;
 mod preferences;
 mod presence;
 mod project_env;
+mod project_groups;
 mod project_icon;
 mod project_removal;
 mod project_secrets;
