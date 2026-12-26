@@ -3681,5 +3681,15 @@
   "Assignees removed: {}": "外す担当者: {}",
   "Reviewers added: {}": "追加するレビュアー: {}",
   "Reviewers removed: {}": "外すレビュアー: {}",
-  "Squash and merge this merge request?": "このマージリクエストをスカッシュしてマージしますか？"
+  "Squash and merge this merge request?": "このマージリクエストをスカッシュしてマージしますか？",
+  "Author: {}": "作成者: {}",
+  "Label: {}": "ラベル: {}",
+  "Set as default view": "デフォルトのビューにする",
+  "Default view saved": "デフォルトのビューを保存しました",
+  "This repository": "このリポジトリ",
+  "All repositories": "すべてのリポジトリ",
+  "{} repositories": "{} 個のリポジトリ",
+  "Assigned": "担当",
+  "Reported": "報告",
+  "All Open": "すべての未完了"
 }

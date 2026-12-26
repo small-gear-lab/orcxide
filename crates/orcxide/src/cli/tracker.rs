@@ -16,7 +16,7 @@ pub fn run(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), 
     let failed = |error: std::io::Error| error.to_string();
     match words[..] {
         ["list"] => {
-            let (tickets, errors) = list(&environment);
+            let (tickets, errors) = list(&environment, crate::github::trackers::Preset::Assigned);
             if as_json {
                 let found: Vec<_> = tickets
                     .iter()

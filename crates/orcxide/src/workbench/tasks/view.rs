@@ -1,0 +1,385 @@
+// The filters of the tasks and what they keep follow Orca (https://github.com/stablyai/orca), commit 9e2ada721b08:
+//   src/renderer/src/components/github/PRFilterDropdowns.tsx
+//   src/renderer/src/components/task-page/RepositoryScope.tsx
+//   src/renderer/src/components/task-page/PaginationBar.tsx
+//   src/renderer/src/components/task-page/task-page-localized-options.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! What the list of the tasks can be narrowed by beyond its states: authors, labels, repositories, the presets of the
+//! trackers, and the view it starts with.
+
+use std::fs;
+use std::path::PathBuf;
+
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde::{Deserialize, Serialize};
+
+use super::folder_name;
+use crate::github::query::{Filter, Kinds, State, Whose};
+use crate::github::trackers::Preset;
+use crate::i18n::{tr, trf};
+use crate::workbench::Workbench;
+use crate::workbench::dialog::button;
+
+/// What the file of the view holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Kept {
+    repositories: Vec<PathBuf>,
+    /// The filter that the list starts with.
+    kinds: Kinds,
+    state: State,
+    whose: Whose,
+    author: Option<String>,
+    labels: Vec<String>,
+}
+
+impl Workbench {
+    /// Start with the repositories and the view that `file` keeps.
+    pub fn set_task_view_file(&mut self, file: PathBuf) {
+        let kept = read(&file);
+        self.review.repositories = kept.repositories;
+        let filter = &mut self.review.filter;
+        (filter.kinds, filter.state, filter.whose) = (kept.kinds, kept.state, kept.whose);
+        (filter.author, filter.labels) = (kept.author, kept.labels);
+        self.review.view_file = Some(file);
+    }
+
+    /// Change what the file keeps, and say when it cannot be written.
+    fn keep_view(&mut self, change: impl FnOnce(&mut Kept), cx: &mut Context<Self>) -> bool {
+        let Some(file) = &self.review.view_file else {
+            return false;
+        };
+        let mut kept = read(file);
+        change(&mut kept);
+        let written = serde_json::to_string(&kept)
+            .map_err(std::io::Error::other)
+            .and_then(|text| fs::write(file, text));
+        if let Err(error) = written {
+            self.tell(error.to_string(), cx);
+            return false;
+        }
+        true
+    }
+
+    fn keep_default_view(&mut self, cx: &mut Context<Self>) {
+        let filter = self.review.filter.clone();
+        let kept = self.keep_view(
+            |kept| {
+                (kept.kinds, kept.state, kept.whose) = (filter.kinds, filter.state, filter.whose);
+                (kept.author, kept.labels) = (filter.author, filter.labels);
+            },
+            cx,
+        );
+        if kept {
+            self.tell(tr("Default view saved"), cx);
+        }
+    }
+
+    /// List these repositories; none lists that of the workspace.
+    pub(in crate::workbench) fn choose_repositories(
+        &mut self,
+        repositories: Vec<PathBuf>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.review.repositories.clone_from(&repositories);
+        self.keep_view(|kept| kept.repositories = repositories, cx);
+        self.filter_tasks(|_| {}, window, cx);
+    }
+
+    fn choose_tracker_preset(&mut self, preset: Preset, window: &Window, cx: &mut Context<Self>) {
+        self.review.preset = preset;
+        self.tasks.tickets.clear();
+        self.ask_trackers(window, cx);
+        cx.notify();
+    }
+
+    /// The menus of the filter beside its states, and the button that keeps it.
+    pub(super) fn narrowing(&self, cx: &Context<Self>) -> Div {
+        let filter = &self.review.filter;
+        let workbench = cx.weak_entity();
+
+        let mut authors = vec!["@me".to_owned()];
+        authors.extend(self.tasks.authors.iter().cloned());
+        if let Some(author) = filter.author.clone().filter(|a| !authors.contains(a)) {
+            authors.push(author);
+        }
+        let chosen = filter.author.clone();
+        let of = workbench.clone();
+        let label = chosen.as_ref().map_or_else(
+            || tr("Author").to_owned(),
+            |author| trf("Author: {}", &[author]),
+        );
+        let author = Button::new("filter-author")
+            .debug_selector(|| "filter-author".to_owned())
+            .label(label)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let menu = menu.scrollable(true).max_h(px(320.));
+                authors.iter().fold(menu, |menu, author| {
+                    let (of, author) = (of.clone(), author.clone());
+                    let on = chosen.as_ref() == Some(&author);
+                    let item = PopupMenuItem::new(author.clone()).checked(on);
+                    menu.item(item.on_click(move |_, window, cx| {
+                        let author = (!on).then(|| author.clone());
+                        let _ = of.update(cx, |this, cx| {
+                            this.filter_tasks(|filter| set_author(filter, author), window, cx);
+                        });
+                    }))
+                })
+            });
+
+        let mut labels = self.tasks.labels.clone();
+        let missing: Vec<String> = filter
+            .labels
+            .iter()
+            .filter(|label| !labels.contains(label))
+            .cloned()
+            .collect();
+        labels.extend(missing);
+        let chosen = filter.labels.clone();
+        let of = workbench;
+        let label = if chosen.is_empty() {
+            tr("Label").to_owned()
+        } else {
+            trf("Label: {}", &[&chosen.join(", ")])
+        };
+        let label = Button::new("filter-label")
+            .debug_selector(|| "filter-label".to_owned())
+            .label(label)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let menu = menu.scrollable(true).max_h(px(320.));
+                labels.iter().fold(menu, |menu, label| {
+                    let (of, label) = (of.clone(), label.clone());
+                    let on = chosen.contains(&label);
+                    let item = PopupMenuItem::new(label.clone()).checked(on);
+                    menu.item(item.on_click(move |_, window, cx| {
+                        let label = label.clone();
+                        let _ = of.update(cx, |this, cx| {
+                            this.filter_tasks(
+                                |filter| toggle(&mut filter.labels, label),
+                                window,
+                                cx,
+                            );
+                        });
+                    }))
+                })
+            });
+
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .child(div().child(author))
+            .child(div().child(label))
+            .children(self.repository_menu(cx))
+            .when(self.review.view_file.is_some(), |row| {
+                row.child(
+                    button("filter-default", tr("Set as default view"), false, cx)
+                        .debug_selector(|| "filter-default".to_owned())
+                        .on_click(cx.listener(|this, _, _, cx| this.keep_default_view(cx))),
+                )
+            })
+    }
+
+    /// The menu of the repositories that are listed, when there is more than one to choose.
+    fn repository_menu(&self, cx: &Context<Self>) -> Option<Div> {
+        let all: Vec<PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .filter(|project| !project.repository.folder)
+            .map(|project| project.repository.path.clone())
+            .collect();
+        let chosen = self.review.repositories.clone();
+        if all.len() < 2 && chosen.is_empty() {
+            return None;
+        }
+        let label = match chosen.as_slice() {
+            [] => tr("This repository").to_owned(),
+            [one] => folder_name(one),
+            several => trf("{} repositories", &[&several.len().to_string()]),
+        };
+        let workbench = cx.weak_entity();
+        let menu = Button::new("filter-repositories")
+            .debug_selector(|| "filter-repositories".to_owned())
+            .label(label)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let choice = |name: String, on: bool, to: Vec<PathBuf>| {
+                    let workbench = workbench.clone();
+                    PopupMenuItem::new(name)
+                        .checked(on)
+                        .on_click(move |_, window, cx| {
+                            let _ = workbench.update(cx, |this, cx| {
+                                this.choose_repositories(to.clone(), window, cx);
+                            });
+                        })
+                };
+                let menu = menu
+                    .scrollable(true)
+                    .max_h(px(320.))
+                    .item(choice(
+                        tr("This repository").to_owned(),
+                        chosen.is_empty(),
+                        Vec::new(),
+                    ))
+                    .item(choice(
+                        tr("All repositories").to_owned(),
+                        chosen.len() == all.len(),
+                        all.clone(),
+                    ));
+                all.iter().fold(menu, |menu, repository| {
+                    let mut to = chosen.clone();
+                    toggle(&mut to, repository.clone());
+                    let on = chosen.contains(repository);
+                    menu.item(choice(folder_name(repository), on, to))
+                })
+            });
+        Some(div().child(menu))
+    }
+
+    /// The presets of the trackers, when one of them is set up.
+    pub(super) fn tracker_presets(&self, cx: &Context<Self>) -> Option<Div> {
+        let offered = !self.tasks.tickets.is_empty()
+            || self.tasks.tickets_said.is_some()
+            || self.review.preset != Preset::default();
+        let presets = [
+            ("preset-assigned", tr("Assigned"), Preset::Assigned),
+            ("preset-reported", tr("Reported"), Preset::Reported),
+            ("preset-all", tr("All Open"), Preset::All),
+            ("preset-done", tr("Done"), Preset::Done),
+        ];
+        let chosen = self.review.preset;
+        offered.then(|| {
+            div()
+                .flex()
+                .flex_wrap()
+                .flex_none()
+                .gap_1()
+                .child("Linear / Jira")
+                .children(presets.map(|(id, label, preset)| {
+                    button(id, label, preset == chosen, cx)
+                        .debug_selector(move || id.to_owned())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.choose_tracker_preset(preset, window, cx);
+                        }))
+                }))
+        })
+    }
+
+    /// A button for each page that is near, the first and the last.
+    pub(super) fn numbered_pages(&self, pages: usize, cx: &Context<Self>) -> Div {
+        let page = self.review.filter.page;
+        let go = |id: SharedString, label: String, to: usize, chosen: bool| {
+            let selector = id.clone();
+            button(id, label, chosen, cx)
+                .debug_selector(move || selector.to_string())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.review.filter.page = to;
+                    this.ask_page(window, cx);
+                }))
+        };
+        let mut row = div()
+            .flex()
+            .flex_none()
+            .flex_wrap()
+            .justify_center()
+            .items_center()
+            .gap_1();
+        let last = pages.saturating_sub(1);
+        if page > 0 {
+            row = row.child(go(
+                "page-before".into(),
+                tr("Previous").to_owned(),
+                page - 1,
+                false,
+            ));
+        }
+        for (at, number) in shown_pages(page, pages).into_iter().enumerate() {
+            row = match number {
+                Some(number) => row.child(go(
+                    format!("page-{}", number + 1).into(),
+                    (number + 1).to_string(),
+                    number,
+                    number == page,
+                )),
+                None => row.child(div().id(("page-gap", at)).child("…")),
+            };
+        }
+        if page < last {
+            row = row.child(go(
+                "page-after".into(),
+                tr("Next").to_owned(),
+                page + 1,
+                false,
+            ));
+        }
+        row
+    }
+}
+
+fn read(file: &std::path::Path) -> Kept {
+    let text = fs::read_to_string(file).unwrap_or_default();
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+/// Choose whose are listed by name, in place of the choice of the user's own.
+fn set_author(filter: &mut Filter, author: Option<String>) {
+    if author.is_some() && filter.whose == Whose::Mine {
+        filter.whose = Whose::Anyone;
+    }
+    filter.author = author;
+}
+
+fn toggle<T: PartialEq>(list: &mut Vec<T>, one: T) {
+    if let Some(at) = list.iter().position(|held| *held == one) {
+        list.remove(at);
+    } else {
+        list.push(one);
+    }
+}
+
+/// The pages that have a button: the first, the last and two on each side of the one that is shown. None stands for
+/// those that are left out.
+fn shown_pages(page: usize, pages: usize) -> Vec<Option<usize>> {
+    let mut shown = Vec::new();
+    for number in 0..pages {
+        if number == 0 || number + 1 == pages || number.abs_diff(page) <= 2 {
+            shown.push(Some(number));
+        } else if shown.last() != Some(&None) {
+            shown.push(None);
+        }
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_pages;
+
+    #[::core::prelude::v1::test]
+    fn the_pages_near_the_shown_one_and_both_ends_have_buttons() {
+        assert_eq!(shown_pages(0, 2), [Some(0), Some(1)]);
+        assert_eq!(
+            shown_pages(5, 10),
+            [
+                Some(0),
+                None,
+                Some(3),
+                Some(4),
+                Some(5),
+                Some(6),
+                Some(7),
+                None,
+                Some(9)
+            ]
+        );
+    }
+}

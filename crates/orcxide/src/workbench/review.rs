@@ -24,6 +24,7 @@ use super::write::{Field, Form};
 use crate::github::Gh;
 use crate::github::item::{Detail, Entry, EntryKind, Target, read};
 use crate::github::query::Filter;
+use crate::github::trackers::Preset;
 use crate::i18n::{tr, trf};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,6 +57,12 @@ pub(super) struct Open {
 
 #[derive(Default)]
 pub(super) struct Review {
+    /// The repositories whose pull requests and issues are listed; none is that of the workspace.
+    pub(super) repositories: Vec<PathBuf>,
+    /// Which issues of the trackers are listed.
+    pub(super) preset: Preset,
+    /// The file that keeps the chosen repositories and the default view.
+    pub(super) view_file: Option<PathBuf>,
     pub(super) open: Option<Open>,
     /// The merge request or issue of GitLab that is shown.
     pub(super) gitlab: Option<super::gitlab_page::Page>,
@@ -557,7 +564,7 @@ impl Workbench {
     /// Where the item of a row of the list is, when it can be shown in the window.
     pub(super) fn shown_target(&self, index: usize) -> Option<(Target, PathBuf)> {
         let item = self.tasks.items.get(index)?;
-        let directory = self.tasks.repository.clone()?;
+        let directory = self.item_home(index)?;
         Some((Target::of(&item.url)?, directory))
     }
 }

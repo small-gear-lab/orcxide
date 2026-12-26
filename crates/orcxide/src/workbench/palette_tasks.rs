@@ -254,7 +254,7 @@ impl Workbench {
                             || (!sources.jira && name == "ORCXIDE_JIRA_API_TOKEN");
                         (!hidden).then(|| variables(name)).flatten()
                     };
-                    let (tickets, errors) = trackers::list(&env);
+                    let (tickets, errors) = trackers::list(&env, trackers::Preset::Assigned);
                     let sought = query.to_lowercase();
                     let has = |text: &str| text.to_lowercase().contains(&sought);
                     rows.extend(

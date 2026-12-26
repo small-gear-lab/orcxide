@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "移除指派：{}",
   "Reviewers added: {}": "新增審查者：{}",
   "Reviewers removed: {}": "移除審查者：{}",
-  "Squash and merge this merge request?": "要壓縮並合併這個合併請求嗎？"
+  "Squash and merge this merge request?": "要壓縮並合併這個合併請求嗎？",
+  "Author: {}": "作者：{}",
+  "Label: {}": "標籤：{}",
+  "Set as default view": "設為預設檢視",
+  "Default view saved": "已儲存預設檢視",
+  "This repository": "這個儲存庫",
+  "All repositories": "所有儲存庫",
+  "{} repositories": "{} 個儲存庫",
+  "Assigned": "已指派",
+  "Reported": "已回報",
+  "All Open": "所有未完成"
 }

@@ -515,6 +515,17 @@ page only. The filter is kept while the window lives. Lists of GitLab and the ot
 are not filtered. Not built: filters by label and author as menus (their qualifiers can be typed), a default view that
 is saved, and a list over several repositories.
 
+The list is also narrowed by author and labels (#642): `author:` and `label:` of the search of GitHub,
+`author_username` and `labels` of GitLab. The menus offer the labels of the repository (at most 200), those who can be
+assigned, who opened what is listed and `@me`. "Set as default view" keeps kind, state, whose, author and labels, and
+the chosen repositories are kept as they are chosen, both in `tasks-view.json` in the data directory. Unlike Orca, the
+list starts with the repository of the workspace, not with all of them. Several repositories are listed one after the
+other, a page of each, with the name of the repository on each row; what is not about one item (new issue, to-dos) is
+done for the first. Where a list of GitHub has more than one page, GitHub is asked to count what matches (the search
+gives at most 1000) and the pages are numbered; with several repositories the longest counts. GitLab keeps Previous
+and Next. Linear and Jira are listed by the presets of Orca: assigned, reported, all open and done; their searches and
+the filters of status, team and project are not built.
+
 ## Buttons for agents and the notification that leads to its tab (#292)
 
 As in Orca, the button for a new tab opens a menu: a terminal, the installed agents, and the list that also updates

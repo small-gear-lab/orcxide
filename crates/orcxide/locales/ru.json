@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "Убираемые исполнители: {}",
   "Reviewers added: {}": "Добавляемые рецензенты: {}",
   "Reviewers removed: {}": "Убираемые рецензенты: {}",
-  "Squash and merge this merge request?": "Сжать и слить этот merge request?"
+  "Squash and merge this merge request?": "Сжать и слить этот merge request?",
+  "Author: {}": "Автор: {}",
+  "Label: {}": "Метка: {}",
+  "Set as default view": "Сделать видом по умолчанию",
+  "Default view saved": "Вид по умолчанию сохранён",
+  "This repository": "Этот репозиторий",
+  "All repositories": "Все репозитории",
+  "{} repositories": "Репозиториев: {}",
+  "Assigned": "Назначенные",
+  "Reported": "Созданные мной",
+  "All Open": "Все открытые"
 }

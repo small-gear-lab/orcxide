@@ -1,5 +1,6 @@
 //! Issues and pull requests of a repository, and what is said against a pull request.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
@@ -91,6 +92,12 @@ pub struct Listing {
     pub filtered: bool,
     /// Whether it is of GitLab.
     pub gitlab: bool,
+    /// How many pages there are, when the service was asked to count.
+    pub pages: Option<usize>,
+    /// Who opened what is listed, and who can be chosen beside them.
+    pub authors: Vec<String>,
+    /// The labels that can be chosen.
+    pub labels: Vec<String>,
 }
 
 impl Item {
@@ -190,24 +197,33 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
     if let Some(reviews) = forges::list(origin.trim(), &env) {
         return reviews.map(elsewhere);
     }
-    let asked = |pull: bool, fields: &str, kind: Kind| -> Result<(Vec<Item>, bool), String> {
+    let mut authors = BTreeSet::new();
+    let mut asked = |pull: bool, fields: &str, kind: Kind| -> Result<(Vec<Item>, bool), String> {
         let arguments = filter.arguments(pull, fields);
         let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-        Ok(filter.page_of(parse(&gh.json(&arguments)?, kind)))
+        let found = gh.json(&arguments)?;
+        let opened = found.as_array().into_iter().flatten();
+        authors.extend(
+            opened
+                .filter_map(|one| one["author"]["login"].as_str())
+                .map(str::to_owned),
+        );
+        Ok(filter.page_of(parse(&found, kind)))
     };
     let mut listing = Listing {
         filtered: true,
         ..Listing::default()
     };
     if filter.pulls() {
-        let fields = "number,title,url,state,statusCheckRollup";
+        let fields = "number,title,url,state,author,statusCheckRollup";
         (listing.items, listing.more) = asked(true, fields, Kind::Pull)?;
     }
     if filter.issues() {
-        let (issues, more) = asked(false, "number,title,url,state", Kind::Issue)?;
+        let (issues, more) = asked(false, "number,title,url,state,author", Kind::Issue)?;
         listing.items.extend(issues);
         listing.more |= more;
     }
+    offered(gh, filter, &mut listing, authors);
     let fields = "databaseId,displayTitle,status,conclusion,url";
     // Runs are not filtered, so they come with the whole list only. A repository without Actions has none; that is no
     // reason to show nothing at all.
@@ -218,6 +234,57 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
         listing.items.extend(parse_runs(&runs));
     }
     Ok(listing)
+}
+
+/// Read what the filter can be chosen from, and count the pages. What is not told is only not offered.
+fn offered(gh: &Gh, filter: &Filter, listing: &mut Listing, mut authors: BTreeSet<String>) {
+    let labels = ["label", "list", "--limit", "200", "--json", "name"];
+    if let Ok(found) = gh.json(&labels) {
+        let found = found.as_array().into_iter().flatten();
+        listing.labels = found
+            .filter_map(|one| one["name"].as_str().map(str::to_owned))
+            .collect();
+    }
+    let people = ["api", "repos/{owner}/{repo}/assignees?per_page=100"];
+    if let Ok(found) = gh.json(&people) {
+        let found = found.as_array().into_iter().flatten();
+        authors.extend(found.filter_map(|one| one["login"].as_str().map(str::to_owned)));
+    }
+    listing.authors = authors.into_iter().collect();
+    if listing.more || filter.page > 0 {
+        listing.pages = pages(gh, filter);
+    }
+}
+
+/// How many pages the filter lets through: GitHub is asked to count what matches each kind, and the longer one counts.
+fn pages(gh: &Gh, filter: &Filter) -> Option<usize> {
+    let repository = gh.json(&["repo", "view", "--json", "url"]).ok()?;
+    let address = repository["url"].as_str()?;
+    let (host, name) = address.strip_prefix("https://")?.split_once('/')?;
+    let kinds = [(filter.pulls(), true), (filter.issues(), false)];
+    let mut most = 0;
+    for (_, pull) in kinds.into_iter().filter(|(wanted, _)| *wanted) {
+        let kind = if pull { "is:pr" } else { "is:issue" };
+        let mut terms = vec![format!("repo:{name}"), kind.to_owned()];
+        terms.extend(filter.terms(pull));
+        let query = format!("q={}", terms.join(" "));
+        let asked = [
+            "api",
+            "--hostname",
+            host,
+            "-X",
+            "GET",
+            "search/issues",
+            "-f",
+            &query,
+            "-F",
+            "per_page=1",
+        ];
+        let count = gh.json(&asked).ok()?["total_count"].as_u64()?;
+        // The search gives no more than the first thousand.
+        most = most.max(usize::try_from(count).ok()?.min(1000));
+    }
+    Some(most.div_ceil(filter.per_page))
 }
 
 fn parse_runs(list: &Value) -> Vec<Item> {

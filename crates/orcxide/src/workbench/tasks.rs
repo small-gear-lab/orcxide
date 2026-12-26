@@ -17,11 +17,14 @@ use orcxide_core::{Details, Link, LinkSource, NewWorktree};
 
 use super::{Overlay, Workbench};
 use crate::backend::Change;
+use crate::github::Gh;
 use crate::github::hosted::item::{self, Reference, Todo};
 use crate::github::hosted::{self, Provider};
 use crate::github::item::clean;
 use crate::github::items::{Act, Item, Kind, Listing, feedback, fetch_pull, list};
 use crate::github::trackers::{self, Ticket, Tracker};
+
+mod view;
 
 /// The list that is shown.
 #[derive(Default)]
@@ -33,6 +36,13 @@ pub(super) struct Tasks {
     pub(super) filtered: bool,
     /// Whether the list is of GitLab.
     pub(super) gitlab: bool,
+    /// The repository of each item and whether it is of GitLab, in the order of the items.
+    homes: Vec<(PathBuf, bool)>,
+    /// How many pages there are, when that was counted.
+    pages: Option<usize>,
+    /// Who and which labels the filter can be given.
+    authors: Vec<String>,
+    labels: Vec<String>,
     /// The to-dos of GitLab, when they are shown in place of the list.
     todos: Option<Result<Vec<Todo>, SharedString>>,
     /// Tells the last question about the list from those before.
@@ -43,6 +53,98 @@ pub(super) struct Tasks {
     pub(super) tickets_said: Option<SharedString>,
     /// The issue that is being moved, and the states it can be moved to.
     pub(super) moving: Option<(usize, Vec<String>)>,
+}
+
+/// What the repository at one place lists with `filter`.
+fn listed_at(
+    gh: &Gh,
+    glab: &Gh,
+    filter: &Filter,
+    (github, gitlab_listed): (bool, bool),
+    vars: &hosted::Vars,
+) -> Result<Listing, String> {
+    let place = hosted::place(glab, vars);
+    let gitlab = place
+        .as_ref()
+        .is_some_and(|place| place.provider == Provider::GitLab);
+    if !(if gitlab { gitlab_listed } else { github }) {
+        return Ok(Listing {
+            gitlab,
+            ..Listing::default()
+        });
+    }
+    let Some(place) = place.filter(|_| gitlab) else {
+        return list(gh, filter);
+    };
+    let (items, more) = item::listing(&place, filter).map_err(|error| clean(&error))?;
+    let names = |asked: &str, key: &str| -> Vec<String> {
+        let found = hosted::gitlab::get(&place, asked).unwrap_or_default();
+        let found = found.as_array().into_iter().flatten();
+        found
+            .filter_map(|one| one[key].as_str().map(clean))
+            .collect()
+    };
+    Ok(Listing {
+        items,
+        more,
+        filtered: true,
+        gitlab: true,
+        pages: None,
+        authors: names("/members/all?per_page=100", "username"),
+        labels: names("/labels?per_page=100", "name"),
+    })
+}
+
+/// What all the repositories list, one after the other: the items with the repository of each, and what went wrong.
+fn gathered(
+    asked: Vec<(PathBuf, Gh, Gh)>,
+    filter: &Filter,
+    sources: (bool, bool),
+    vars: &hosted::Vars,
+) -> (Listing, Vec<(PathBuf, bool)>, Vec<String>) {
+    let several = asked.len() > 1;
+    let mut all = Listing::default();
+    let mut homes = Vec::new();
+    let mut problems = Vec::new();
+    for (at, (directory, gh, glab)) in asked.into_iter().enumerate() {
+        let listing = match listed_at(&gh, &glab, filter, sources, vars) {
+            Ok(listing) => listing,
+            Err(error) if several => {
+                problems.push(format!("{}: {error}", folder_name(&directory)));
+                continue;
+            }
+            Err(error) => {
+                problems.push(error);
+                continue;
+            }
+        };
+        // What can be done that is not about one item is done for the first.
+        if at == 0 {
+            all.gitlab = listing.gitlab;
+        }
+        homes.extend(
+            listing
+                .items
+                .iter()
+                .map(|_| (directory.clone(), listing.gitlab)),
+        );
+        all.items.extend(listing.items);
+        all.more |= listing.more;
+        all.filtered |= listing.filtered;
+        all.pages = all.pages.max(listing.pages);
+        all.authors.extend(listing.authors);
+        all.labels.extend(listing.labels);
+    }
+    for names in [&mut all.authors, &mut all.labels] {
+        names.sort();
+        names.dedup();
+    }
+    (all, homes, problems)
+}
+
+pub(super) fn folder_name(directory: &std::path::Path) -> String {
+    let name = directory.file_name().unwrap_or(directory.as_os_str());
+    name.to_string_lossy().into_owned()
 }
 
 impl Workbench {
@@ -114,40 +216,21 @@ impl Workbench {
         };
         let ticket = self.next_id();
         self.tasks.ticket = ticket;
-        let gh = self.gh_at(directory.clone());
-        let glab = self.glab_at(directory);
+        let chosen = if self.review.repositories.is_empty() {
+            vec![directory]
+        } else {
+            self.review.repositories.clone()
+        };
+        let asked: Vec<(PathBuf, Gh, Gh)> = chosen
+            .into_iter()
+            .map(|at| (at.clone(), self.gh_at(at.clone()), self.glab_at(at)))
+            .collect();
         let vars = self.forge_vars.clone();
         let filter = self.review.filter.clone();
         let plain = filter.is_plain() && filter.page == 0;
         let sources = self.settings.integrations.sources;
         let asking = cx.background_spawn(async move {
-            let place = hosted::place(&glab, &vars);
-            let gitlab = place
-                .as_ref()
-                .is_some_and(|place| place.provider == Provider::GitLab);
-            if !(if gitlab {
-                sources.gitlab
-            } else {
-                sources.github
-            }) {
-                return Ok(Listing {
-                    gitlab,
-                    ..Listing::default()
-                });
-            }
-            place.filter(|_| gitlab).map_or_else(
-                || list(&gh, &filter),
-                |place| {
-                    item::listing(&place, &filter)
-                        .map(|(items, more)| Listing {
-                            items,
-                            more,
-                            filtered: true,
-                            gitlab: true,
-                        })
-                        .map_err(|error| clean(&error))
-                },
-            )
+            gathered(asked, &filter, (sources.github, sources.gitlab), &vars)
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
@@ -156,30 +239,43 @@ impl Workbench {
                 if this.tasks.ticket != ticket {
                     return;
                 }
-                match found {
-                    Ok(listing) => {
-                        this.tasks.said = listing.items.is_empty().then(|| {
-                            if plain {
-                                tr("Nothing is open").into()
-                            } else {
-                                tr("Nothing matches").into()
-                            }
-                        });
-                        this.tasks.items = listing.items;
-                        this.tasks.more = listing.more;
-                        this.tasks.filtered = listing.filtered;
-                        this.tasks.gitlab = listing.gitlab;
-                    }
-                    Err(error) => {
-                        this.tasks.said = Some(error.into());
-                        // Another choice can still be made.
-                        this.tasks.filtered = !plain;
-                    }
-                }
+                let (listing, homes, problems) = found;
+                this.tasks.said = if !problems.is_empty() {
+                    Some(problems.join("\n").into())
+                } else if listing.items.is_empty() {
+                    Some(if plain {
+                        tr("Nothing is open").into()
+                    } else {
+                        tr("Nothing matches").into()
+                    })
+                } else {
+                    None
+                };
+                // After a failure another choice can still be made.
+                this.tasks.filtered = listing.filtered || (!problems.is_empty() && !plain);
+                this.tasks.items = listing.items;
+                this.tasks.homes = homes;
+                this.tasks.more = listing.more;
+                this.tasks.gitlab = listing.gitlab;
+                this.tasks.pages = listing.pages;
+                this.tasks.authors = listing.authors;
+                this.tasks.labels = listing.labels;
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// The repository of the item at `index`.
+    pub(super) fn item_home(&self, index: usize) -> Option<PathBuf> {
+        let home = self.tasks.homes.get(index).map(|(home, _)| home.clone());
+        home.or_else(|| self.tasks.repository.clone())
+    }
+
+    /// Whether the item at `index` is of GitLab.
+    fn gitlab_item(&self, index: usize) -> bool {
+        let home = self.tasks.homes.get(index);
+        home.map_or(self.tasks.gitlab, |(_, gitlab)| *gitlab)
     }
 
     /// Make the field that the list is searched with, when it is not there yet.
@@ -267,6 +363,7 @@ impl Workbench {
                         .child(states)
                         .child(whose),
                 )
+                .child(self.narrowing(cx))
                 .children(
                     self.review
                         .search
@@ -302,6 +399,9 @@ impl Workbench {
     fn pages(&self, cx: &Context<Self>) -> Option<Div> {
         let page = self.review.filter.page;
         let shown = self.tasks.filtered && (page > 0 || self.tasks.more);
+        if let Some(pages) = self.tasks.pages.filter(|pages| shown && *pages > 1) {
+            return Some(self.numbered_pages(pages, cx));
+        }
         let step = |id: &'static str, label: &'static str, to: Option<usize>| {
             button(id, label, false, cx)
                 .when(to.is_none(), |button| button.opacity(0.4))
@@ -331,6 +431,7 @@ impl Workbench {
 
     pub(super) fn ask_trackers(&self, window: &Window, cx: &Context<Self>) {
         let env = self.tracker_variables();
+        let preset = self.review.preset;
         let sources = self.settings.integrations.sources;
         // A source that is not to be listed is asked nothing: it looks as if it had no token.
         let shown = move |name: &str| {
@@ -338,7 +439,7 @@ impl Workbench {
                 || (!sources.jira && name == "ORCXIDE_JIRA_API_TOKEN");
             (!hidden).then(|| env(name)).flatten()
         };
-        let asking = cx.background_spawn(async move { trackers::list(&shown) });
+        let asking = cx.background_spawn(async move { trackers::list(&shown, preset) });
         cx.spawn_in(window, async move |this, cx| {
             let (tickets, errors) = asking.await;
             let _ = this.update(cx, |this, cx| {
@@ -512,7 +613,7 @@ impl Workbench {
         let Some(item) = self.tasks.items.get(index).cloned() else {
             return;
         };
-        let Some(directory) = self.tasks.repository.clone() else {
+        let Some(directory) = self.item_home(index) else {
             return;
         };
         let Some(repository) = self.sidebar.repository_of(Some(&directory)) else {
@@ -572,8 +673,11 @@ impl Workbench {
     }
 
     /// Ask what stands against a pull request, and tell the agent of the tab where to read it.
-    fn send_feedback(&mut self, number: u64, window: &Window, cx: &mut Context<Self>) {
-        let Some(directory) = self.tasks.repository.clone() else {
+    fn send_feedback(&mut self, index: usize, window: &Window, cx: &mut Context<Self>) {
+        let Some(number) = self.tasks.items.get(index).map(|item| item.number) else {
+            return;
+        };
+        let Some(directory) = self.item_home(index) else {
             return;
         };
         self.tasks.said = Some(tr("Asking…").into());
@@ -788,6 +892,10 @@ impl Workbench {
             ))
             .child(self.task_modes(cx))
             .children(self.filter_bar(cx).filter(|_| self.tasks.todos.is_none()))
+            .children(
+                self.tracker_presets(cx)
+                    .filter(|_| self.tasks.todos.is_none()),
+            )
             .child(self.new_buttons(cx))
             .children(self.review.said.clone())
             .children(self.tasks.said.clone().map(|said| {
@@ -862,14 +970,14 @@ impl Workbench {
     fn gitlab_show(&self, index: usize, item: &Item, cx: &Context<Self>) -> Option<Stateful<Div>> {
         let merge_request = match item.kind {
             Kind::MergeRequest => true,
-            Kind::Issue if self.tasks.gitlab => false,
+            Kind::Issue if self.gitlab_item(index) => false,
             _ => return None,
         };
         let at = Reference {
             merge_request,
             number: item.number,
         };
-        let directory = self.tasks.repository.clone()?;
+        let directory = self.item_home(index)?;
         Some(
             div()
                 .id(("task-show", index))
@@ -908,6 +1016,12 @@ impl Workbench {
             .flex()
             .gap_3()
             .whitespace_nowrap()
+            .children(
+                (!self.review.repositories.is_empty())
+                    .then(|| self.item_home(index))
+                    .flatten()
+                    .map(|home| div().opacity(0.6).child(folder_name(&home))),
+            )
             .child(div().opacity(0.6).child(format!("{kind} #{number}")))
             .child(
                 div()
@@ -922,7 +1036,7 @@ impl Workbench {
             }))
             .child(item.checks.name())
             .children(
-                (item.kind == Kind::Pull || (item.kind == Kind::Issue && !self.tasks.gitlab))
+                (item.kind == Kind::Pull || (item.kind == Kind::Issue && !self.gitlab_item(index)))
                     .then(|| self.shown_target(index))
                     .flatten()
                     .map(|(target, directory)| {
@@ -948,7 +1062,7 @@ impl Workbench {
             }))
             .children(pull.then(|| {
                 button(("task-feedback", index), tr("Send feedback")).on_click(
-                    cx.listener(move |this, _, window, cx| this.send_feedback(number, window, cx)),
+                    cx.listener(move |this, _, window, cx| this.send_feedback(index, window, cx)),
                 )
             }))
             .children(acting.into_iter().flat_map(|(target, directory)| {

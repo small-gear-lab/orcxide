@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "Asignados quitados: {}",
   "Reviewers added: {}": "Revisores añadidos: {}",
   "Reviewers removed: {}": "Revisores quitados: {}",
-  "Squash and merge this merge request?": "¿Hacer squash y fusionar esta merge request?"
+  "Squash and merge this merge request?": "¿Hacer squash y fusionar esta merge request?",
+  "Author: {}": "Autor: {}",
+  "Label: {}": "Etiqueta: {}",
+  "Set as default view": "Establecer como vista predeterminada",
+  "Default view saved": "Vista predeterminada guardada",
+  "This repository": "Este repositorio",
+  "All repositories": "Todos los repositorios",
+  "{} repositories": "{} repositorios",
+  "Assigned": "Asignadas",
+  "Reported": "Reportadas",
+  "All Open": "Todas las abiertas"
 }

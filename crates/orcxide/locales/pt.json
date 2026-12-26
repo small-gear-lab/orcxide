@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "Responsáveis removidos: {}",
   "Reviewers added: {}": "Revisores adicionados: {}",
   "Reviewers removed: {}": "Revisores removidos: {}",
-  "Squash and merge this merge request?": "Fazer squash e merge deste merge request?"
+  "Squash and merge this merge request?": "Fazer squash e merge deste merge request?",
+  "Author: {}": "Autor: {}",
+  "Label: {}": "Rótulo: {}",
+  "Set as default view": "Definir como visualização padrão",
+  "Default view saved": "Visualização padrão salva",
+  "This repository": "Este repositório",
+  "All repositories": "Todos os repositórios",
+  "{} repositories": "{} repositórios",
+  "Assigned": "Atribuídas",
+  "Reported": "Relatadas",
+  "All Open": "Todas abertas"
 }

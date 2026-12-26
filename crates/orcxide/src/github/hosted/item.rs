@@ -627,6 +627,19 @@ fn asked(filter: &Filter, merge_requests: bool, viewer: u64) -> String {
             asked.push_str(&viewer.to_string());
         }
     }
+    if let Some(author) = &filter.author {
+        // GitLab has no `@me`; what the user created is asked for by scope.
+        if author == "@me" {
+            asked.push_str("&scope=created_by_me");
+        } else {
+            asked.push_str("&author_username=");
+            asked.push_str(&encoded(author));
+        }
+    }
+    if !filter.labels.is_empty() {
+        asked.push_str("&labels=");
+        asked.push_str(&encoded(&filter.labels.join(",")));
+    }
     if !filter.text.trim().is_empty() {
         asked.push_str("&search=");
         asked.push_str(&encoded(filter.text.trim()));

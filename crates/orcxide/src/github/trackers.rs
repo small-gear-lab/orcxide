@@ -246,20 +246,66 @@ fn text<'a>(value: &'a Value, what: &str) -> Result<&'a str, String> {
 }
 
 /// The open issues of the user in one tracker.
-fn open(tracker: Tracker, service: &Service) -> Result<Vec<Ticket>, String> {
+/// Which issues of the trackers are listed, as the presets of Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Preset {
+    /// Open and assigned to the user.
+    #[default]
+    Assigned,
+    /// Open and reported by the user.
+    Reported,
+    /// Every open one.
+    All,
+    /// Done and assigned to the user.
+    Done,
+}
+
+impl Preset {
+    /// What Linear is asked, and where in the answer the issues are.
+    fn linear(self) -> (String, &'static [&'static str]) {
+        let states = if self == Self::Done { "in" } else { "nin" };
+        let of = format!(
+            "(first: 50, filter: {{state: {{type: {{{states}: [\"completed\", \"canceled\"]}}}}}}) \
+             {{ nodes {{ identifier title url state {{ name }} }} }}"
+        );
+        match self {
+            Self::Assigned | Self::Done => (
+                format!("query {{ viewer {{ assignedIssues{of} }} }}"),
+                &["viewer", "assignedIssues", "nodes"],
+            ),
+            Self::Reported => (
+                format!("query {{ viewer {{ createdIssues{of} }} }}"),
+                &["viewer", "createdIssues", "nodes"],
+            ),
+            Self::All => (format!("query {{ issues{of} }}"), &["issues", "nodes"]),
+        }
+    }
+
+    /// The JQL of Jira, as it goes into an address. Ported from Orca's `buildJiraPresetJql`.
+    const fn jira(self) -> &'static str {
+        match self {
+            Self::Assigned => "assignee%3DcurrentUser()%20AND%20statusCategory!%3DDone",
+            Self::Reported => "reporter%3DcurrentUser()%20AND%20statusCategory!%3DDone",
+            Self::All => "statusCategory!%3DDone",
+            Self::Done => "assignee%3DcurrentUser()%20AND%20statusCategory%3DDone",
+        }
+    }
+}
+
+fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticket>, String> {
     let found = match tracker {
-        Tracker::Linear => graphql(
-            service,
-            "query { viewer { assignedIssues(first: 50, filter: {state: {type: {nin: [\"completed\", \"canceled\"]}}}) \
-             { nodes { identifier title url state { name } } } } }",
-            &json!({}),
-        )?["viewer"]["assignedIssues"]["nodes"]
-            .take(),
+        Tracker::Linear => {
+            let (query, path) = preset.linear();
+            let mut answer = graphql(service, &query, &json!({}))?;
+            path.iter()
+                .fold(&mut answer, |at, key| &mut at[*key])
+                .take()
+        }
         Tracker::Jira => {
             let url = format!(
-                "{}/rest/api/3/search/jql?jql=assignee%3DcurrentUser()%20AND%20statusCategory!%3DDone\
-                 &fields=summary,status&maxResults=50",
-                service.base
+                "{}/rest/api/3/search/jql?jql={}%20ORDER%20BY%20updated%20DESC&fields=summary,status&maxResults=50",
+                service.base,
+                preset.jira()
             );
             ask(service, "GET", &url, None)?["issues"].take()
         }
@@ -299,15 +345,15 @@ fn open(tracker: Tracker, service: &Service) -> Result<Vec<Ticket>, String> {
         .collect())
 }
 
-/// The open issues of the user in the trackers that are configured, and what went wrong with the others.
-pub fn list(env: Env) -> (Vec<Ticket>, Vec<String>) {
+/// The issues of `preset` in the trackers that are configured, and what went wrong with the others.
+pub fn list(env: Env, preset: Preset) -> (Vec<Ticket>, Vec<String>) {
     let mut tickets = Vec::new();
     let mut errors = Vec::new();
     for tracker in [Tracker::Linear, Tracker::Jira] {
         let Some(service) = service(tracker, env) else {
             continue;
         };
-        match service.and_then(|service| open(tracker, &service)) {
+        match service.and_then(|service| open(tracker, &service, preset)) {
             Ok(found) => tickets.extend(found),
             Err(error) => errors.push(error),
         }
@@ -492,7 +538,7 @@ pub mod tests {
             ("ORCXIDE_JIRA_API_TOKEN", "t"),
         ];
         let env = env(&pairs);
-        let (tickets, errors) = list(&env);
+        let (tickets, errors) = list(&env, Preset::Assigned);
         assert_eq!(errors, Vec::<String>::new());
         assert_eq!(tickets.len(), 1);
         assert_eq!(tickets[0].url, format!("{url}/browse/AB-1"));
@@ -570,7 +616,7 @@ pub mod tests {
             ("ORCXIDE_LINEAR_API_URL", url.as_str()),
         ];
         let env = env(&pairs);
-        let (tickets, _) = list(&env);
+        let (tickets, _) = list(&env, Preset::Assigned);
         assert_eq!(
             tickets.iter().map(|t| t.key.as_str()).collect::<Vec<_>>(),
             ["EN-2"]
@@ -591,9 +637,9 @@ pub mod tests {
 
     #[test]
     fn nothing_is_asked_without_a_token() {
-        assert_eq!(list(&env(&[])), (Vec::new(), Vec::new()));
+        assert_eq!(list(&env(&[]), Preset::Assigned), (Vec::new(), Vec::new()));
         assert!(states(Tracker::Linear, "A-1", &env(&[])).is_err());
-        let (_, errors) = list(&env(&[("ORCXIDE_JIRA_API_TOKEN", "t")]));
+        let (_, errors) = list(&env(&[("ORCXIDE_JIRA_API_TOKEN", "t")]), Preset::Assigned);
         assert!(errors[0].contains("ORCXIDE_JIRA_URL"), "{errors:?}");
     }
 }

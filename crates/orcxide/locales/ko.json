@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "제거할 담당자: {}",
   "Reviewers added: {}": "추가할 리뷰어: {}",
   "Reviewers removed: {}": "제거할 리뷰어: {}",
-  "Squash and merge this merge request?": "이 머지 리퀘스트를 스쿼시하고 병합할까요?"
+  "Squash and merge this merge request?": "이 머지 리퀘스트를 스쿼시하고 병합할까요?",
+  "Author: {}": "작성자: {}",
+  "Label: {}": "라벨: {}",
+  "Set as default view": "기본 보기로 설정",
+  "Default view saved": "기본 보기를 저장했습니다",
+  "This repository": "이 저장소",
+  "All repositories": "모든 저장소",
+  "{} repositories": "저장소 {}개",
+  "Assigned": "할당됨",
+  "Reported": "보고함",
+  "All Open": "열린 항목 전체"
 }

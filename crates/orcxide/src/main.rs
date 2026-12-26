@@ -238,6 +238,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
+        workbench.set_task_view_file(places.registry.with_file_name("tasks-view.json"));
         workbench.set_speech_models(places.registry.with_file_name("speech-models"));
         workbench.set_artifact_records(places.registry.with_file_name("artifact-shares.json"));
         workbench.set_tray_notice_file(places.registry.with_file_name("tray-notice"));

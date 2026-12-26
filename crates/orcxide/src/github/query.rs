@@ -5,12 +5,15 @@
 //! src/shared/work-items/work-item-pagination.ts and src/main/github/client/list/work-item-list-request.ts.
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
+use serde::{Deserialize, Serialize};
+
 /// How many of each kind a page of the window holds, as in Orca.
 pub const PER_PAGE: usize = 36;
 /// The most a search of GitHub gives.
 const MOST: usize = 1000;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Kinds {
     #[default]
     All,
@@ -18,7 +21,8 @@ pub enum Kinds {
     Issues,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum State {
     #[default]
     Open,
@@ -28,7 +32,8 @@ pub enum State {
     Any,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Whose {
     #[default]
     Anyone,
@@ -45,6 +50,10 @@ pub struct Filter {
     pub whose: Whose,
     /// What is searched for, as the search of GitHub reads it.
     pub text: String,
+    /// Who opened them; `@me` for the user.
+    pub author: Option<String>,
+    /// The labels that each has all of.
+    pub labels: Vec<String>,
     /// Counted from 0.
     pub page: usize,
     pub per_page: usize,
@@ -57,6 +66,8 @@ impl Default for Filter {
             state: State::default(),
             whose: Whose::default(),
             text: String::new(),
+            author: None,
+            labels: Vec::new(),
             page: 0,
             per_page: PER_PAGE,
         }
@@ -68,6 +79,8 @@ impl Filter {
     pub fn is_plain(&self) -> bool {
         (self.kinds, self.state, self.whose) == (Kinds::All, State::Open, Whose::Anyone)
             && self.text.trim().is_empty()
+            && self.author.is_none()
+            && self.labels.is_empty()
     }
 
     pub const fn pulls(&self) -> bool {
@@ -98,6 +111,16 @@ impl Filter {
         if self.is_plain() {
             return words;
         }
+        let mut search = self.terms(pull);
+        search.push("sort:created-desc".to_owned());
+        words.extend(["--state".to_owned(), "all".to_owned()]);
+        // Joined to its option, so that no text is taken for one.
+        words.push(format!("--search={}", search.join(" ")));
+        words
+    }
+
+    /// What the search of GitHub is told to let through.
+    pub fn terms(&self, pull: bool) -> Vec<String> {
         let mut search = Vec::new();
         match self.state {
             State::Open => search.push("is:open"),
@@ -116,14 +139,18 @@ impl Filter {
             Whose::AssignedToMe => search.push("assignee:@me"),
             Whose::ReviewRequested => search.push("review-requested:@me"),
         }
-        if !self.text.trim().is_empty() {
-            search.push(self.text.trim());
+        let mut search: Vec<String> = search.into_iter().map(str::to_owned).collect();
+        // A name is one word of the search, so that it adds no other term.
+        let word = |name: &str| name.replace(['"', ' '], "");
+        if let Some(author) = &self.author {
+            search.push(format!("author:{}", word(author)));
         }
-        search.push("sort:created-desc");
-        words.extend(["--state".to_owned(), "all".to_owned()]);
-        // Joined to its option, so that no text is taken for one.
-        words.push(format!("--search={}", search.join(" ")));
-        words
+        let labels = self.labels.iter();
+        search.extend(labels.map(|label| format!("label:\"{}\"", label.replace('"', ""))));
+        if !self.text.trim().is_empty() {
+            search.push(self.text.trim().to_owned());
+        }
+        search
     }
 
     /// Cut what `gh` listed to the page, and say whether more follow.
@@ -138,6 +165,25 @@ impl Filter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_author_and_labels_are_told_to_the_search() {
+        let filter = Filter {
+            author: Some("ann".to_owned()),
+            labels: vec!["good first issue".to_owned(), "a\"b".to_owned()],
+            ..Filter::default()
+        };
+        assert!(!filter.is_plain());
+        assert_eq!(
+            filter.terms(false),
+            [
+                "is:open",
+                "author:ann",
+                "label:\"good first issue\"",
+                "label:\"ab\""
+            ]
+        );
+    }
 
     #[test]
     fn a_filter_is_told_to_gh_and_cut_into_pages() {

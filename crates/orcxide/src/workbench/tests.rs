@@ -4537,10 +4537,13 @@ fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
     // The first page again, and issues are never merged.
     assert_eq!(listed(cx), (36, Some(1), true));
     let calls = calls(&root);
-    let last = calls.lines().last().unwrap_or_default();
+    let last = calls
+        .lines()
+        .rfind(|line| line.starts_with("pr list"))
+        .unwrap_or_default();
     assert_eq!(
         last,
-        "pr list --limit 37 --json number,title,url,state,statusCheckRollup --state all --search=is:merged sort:created-desc"
+        "pr list --limit 37 --json number,title,url,state,author,statusCheckRollup --state all --search=is:merged sort:created-desc"
     );
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -11613,6 +11616,74 @@ fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) 
     assert!(
         given.contains(r#""path":"a","line":1,"side":"RIGHT""#),
         "{given}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const FILTER_ANSWERS: &str = r#"
+"pr list "*) printf '%s' '[{"number":3,"title":"Fix","url":"https://github.com/o/n/pull/3","state":"OPEN","author":{"login":"zed"}}]';;
+"issue list "*) printf '%s' '[]';;
+"run list "*) printf '%s' '[]';;
+"label list "*) printf '%s' '[{"name":"bug"}]';;
+"api repos/{owner}/{repo}/assignees?per_page=100") printf '%s' '[{"login":"ann"}]';;
+"repo view --json url") printf '%s' '{"url":"https://github.com/o/n"}';;
+"api --hostname github.com -X GET search/issues "*) printf '%s' '{"total_count":100}';;
+"#;
+
+#[gpui_kit::test]
+fn the_tasks_are_narrowed_paged_and_listed_of_several_repositories(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.run_until_parked();
+    let root = stand_in(&view, "narrow", FILTER_ANSWERS, cx);
+    let file = root.join("tasks-view.json");
+    view.update_in(cx, |this, window, cx| {
+        this.set_task_view_file(file.clone());
+        this.tasks.repository = Some(root.clone());
+        this.filter_tasks(|filter| filter.labels = vec!["bug".to_owned()], window, cx);
+    });
+    cx.run_until_parked();
+    assert!(
+        calls(&root).contains("--search=is:open label:\"bug\" sort:created-desc"),
+        "{}",
+        calls(&root)
+    );
+    // One page: nothing is counted.
+    assert!(!calls(&root).contains("search/issues"));
+
+    // The view is kept, and a window that starts with the file has it.
+    click_on(cx, "filter-default");
+    let kept = std::fs::read_to_string(&file).expect("kept");
+    assert!(kept.contains(r#""labels":["bug"]"#), "{kept}");
+
+    view.update_in(cx, |this, window, cx| {
+        this.filter_tasks(|filter| filter.labels.clear(), window, cx);
+        this.review.filter.page = 1;
+        this.ask_page(window, cx);
+    });
+    cx.run_until_parked();
+    // A hundred of each match, in pages of 36.
+    assert!(cx.debug_bounds("page-3").is_some() && cx.debug_bounds("page-4").is_none());
+    click_on(cx, "page-3");
+    view.read_with(cx, |this, _| assert_eq!(this.review.filter.page, 2));
+
+    let repositories = vec![root.join("one"), root.join("two")];
+    for one in &repositories {
+        std::fs::create_dir_all(one).expect("directory");
+    }
+    view.update_in(cx, |this, window, cx| {
+        this.review.filter.page = 0;
+        this.choose_repositories(repositories.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        assert_eq!(this.tasks.items.len(), 2);
+        assert_eq!(this.shown_target(1).expect("a target").1, repositories[1]);
+    });
+    let kept = std::fs::read_to_string(&file).expect("kept");
+    assert!(
+        kept.contains("two") && kept.contains(r#""labels":["bug"]"#),
+        "{kept}"
     );
     let _ = std::fs::remove_dir_all(&root);
 }

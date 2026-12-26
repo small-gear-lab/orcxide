@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "Kaldırılan atananlar: {}",
   "Reviewers added: {}": "Eklenen inceleyenler: {}",
   "Reviewers removed: {}": "Kaldırılan inceleyenler: {}",
-  "Squash and merge this merge request?": "Bu birleştirme isteği squash edilip birleştirilsin mi?"
+  "Squash and merge this merge request?": "Bu birleştirme isteği squash edilip birleştirilsin mi?",
+  "Author: {}": "Yazar: {}",
+  "Label: {}": "Etiket: {}",
+  "Set as default view": "Varsayılan görünüm yap",
+  "Default view saved": "Varsayılan görünüm kaydedildi",
+  "This repository": "Bu depo",
+  "All repositories": "Tüm depolar",
+  "{} repositories": "{} depo",
+  "Assigned": "Atanan",
+  "Reported": "Bildirilen",
+  "All Open": "Tüm açıklar"
 }

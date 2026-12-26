@@ -3682,5 +3682,15 @@
   "Assignees removed: {}": "移除受理人：{}",
   "Reviewers added: {}": "新增审查者：{}",
   "Reviewers removed: {}": "移除审查者：{}",
-  "Squash and merge this merge request?": "要压缩并合并这个合并请求吗？"
+  "Squash and merge this merge request?": "要压缩并合并这个合并请求吗？",
+  "Author: {}": "作者：{}",
+  "Label: {}": "标签：{}",
+  "Set as default view": "设为默认视图",
+  "Default view saved": "已保存默认视图",
+  "This repository": "此仓库",
+  "All repositories": "所有仓库",
+  "{} repositories": "{} 个仓库",
+  "Assigned": "已分配",
+  "Reported": "已报告",
+  "All Open": "全部未完成"
 }
