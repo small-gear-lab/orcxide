@@ -650,6 +650,11 @@ removes only the one asked about; those right under it become top ones. It is no
 inside the parent's. Orca has a checkbox for this, and lets one review each row folded; here both are buttons and the
 rows are all listed. "Sleep" of a parent offers "This Workspace" and "With Descendants (N)".
 
+The command line has Orca's `--parent-worktree` and `--no-parent`, of `worktree create` and `worktree set`, and
+reports `parentWorktreeId` and `childWorktreeIds`. A worktree made inside another is nested under it, so `worker-start
+--worktree new-child` makes a child and `new-top-level` does not. Orca also infers the parent from its environment
+variables, the calling terminal and the task of an orchestration; orcxide goes by the directory alone.
+
 Not ported: nesting by dragging a row onto another, parents on other machines, the "Nest under" picker of the dialog of
 a new workspace (the menu entry names the parent, and the dialog can only take it back), and a toggle by key.
 

@@ -3,14 +3,17 @@
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c: `src/cli/specs/core.ts`,
 //! `src/cli/specs/worktree-create.ts`, `src/cli/specs/worktree-set.ts`, `src/cli/workspaces/worktree.ts`,
 //! `src/cli/workspaces/workspace-format.ts`, `src/cli/workspaces/worktree-removal-current-refusal.ts` and
-//! `src/cli/workspaces/worktree-removal-warnings.ts`.
+//! `src/cli/workspaces/worktree-removal-warnings.ts`; how a parent is named and inferred, at commit 544803b9c3fb, from
+//! `src/cli/workspaces/worktree-create-parent-selector.ts` and
+//! `src/main/runtime/workspaces/lineage/runtime-worktree-lineage-resolution.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use orcxide_core::{Details, NewWorktree, Project, Removal, Status, Worktree};
+use orcxide_core::{Details, NewWorktree, Project, Removal, Status, Worktree, resolved_parents};
 use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, repo};
@@ -72,11 +75,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree create",
         summary: "Create a new orcxide-managed worktree",
-        usage: "worktree create --name <name> [--repo <selector>] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--json]",
-        flags: "name repo base-branch branch comment",
+        usage: "worktree create --name <name> [--repo <selector>] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--json]",
+        flags: "name repo base-branch branch comment parent-worktree no-parent",
+        switches: "no-parent",
         notes: &[
             "If --repo is omitted, orcxide infers the repo from the current worktree.",
             "Pass --branch to name the Git branch; --base-branch selects the starting ref instead.",
+            "Run inside a worktree, the new one is nested under it. Pass --no-parent for unrelated work, or --parent-worktree <selector> to name another parent.",
+            "--no-parent only affects the nesting, not the starting ref.",
         ],
         run: create,
         ..SPEC
@@ -84,9 +90,9 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree set",
         summary: "Update orcxide metadata for a worktree",
-        usage: "worktree set --worktree <selector> [--display-name <name>] [--comment <text>] [--workspace-status <id>] [--force] [--json]",
-        flags: "worktree display-name comment workspace-status force",
-        switches: "force",
+        usage: "worktree set --worktree <selector> [--display-name <name>] [--comment <text>] [--workspace-status <id>] [--parent-worktree <selector>] [--no-parent] [--force] [--json]",
+        flags: "worktree display-name comment workspace-status parent-worktree no-parent force",
+        switches: "force no-parent",
         notes: &[
             "Workspace status ids match the board columns: todo, in-progress, in-review, completed.",
             "Pass --comment \"\" (or --comment=) to clear the comment.",
@@ -139,6 +145,9 @@ struct Found {
     worktree: Worktree,
     details: Details,
     main: bool,
+    /// The ids of the workspace it is nested under and of those nested under it.
+    parent: Option<String>,
+    children: Vec<String>,
 }
 
 impl Found {
@@ -181,8 +190,8 @@ impl Found {
             "workspaceStatus": status_id(self.details.status),
             "isPinned": self.details.pinned,
             "linkedIssue": null,
-            "parentWorktreeId": null,
-            "childWorktreeIds": [],
+            "parentWorktreeId": self.parent,
+            "childWorktreeIds": self.children,
             "hostId": "local",
         })
     }
@@ -200,7 +209,53 @@ fn of(project: Project) -> impl Iterator<Item = Found> {
             details: details.get(&worktree.path).cloned().unwrap_or_default(),
             main: at == 0,
             worktree,
+            parent: None,
+            children: Vec::new(),
         })
+}
+
+/// Every worktree of every project, with how they are nested.
+fn listed(repositories: &Repositories) -> Vec<Found> {
+    let mut found: Vec<Found> = repositories.list().into_iter().flat_map(of).collect();
+    let said = found
+        .iter()
+        .filter_map(|f| Some((f.worktree.path.clone(), f.details.parent.clone()?)))
+        .collect();
+    let paths = found.iter().map(|f| f.worktree.path.clone()).collect();
+    let parents = resolved_parents(&said, &paths);
+    let ids: BTreeMap<PathBuf, String> = found
+        .iter()
+        .map(|f| (f.worktree.path.clone(), f.id()))
+        .collect();
+    for one in &mut found {
+        let path = &one.worktree.path;
+        one.parent = parents.get(path).and_then(|p| ids.get(p)).cloned();
+        let children = parents.iter().filter(|(_, parent)| *parent == path);
+        one.children = children
+            .filter_map(|(child, _)| ids.get(child))
+            .cloned()
+            .collect();
+    }
+    found
+}
+
+/// The parent that `--parent-worktree` names. `None` when it is not given.
+fn named_parent(repositories: &Repositories, call: &Call) -> Result<Option<PathBuf>, Failure> {
+    if !call.has("parent-worktree") {
+        return Ok(None);
+    }
+    let selector = call.allowing_empty("parent-worktree").unwrap_or_default();
+    if call.has("no-parent") {
+        return Err(Failure::argument(
+            "Choose either one parent selector or --no-parent.",
+        ));
+    }
+    if selector.is_empty() {
+        return Err(Failure::argument("Missing required --parent-worktree"));
+    }
+    let found = select(repositories, call.here, selector)
+        .map_err(|failure| failure.next("Retry with --no-parent for no parent."))?;
+    Ok(Some(found.worktree.path))
 }
 
 /// The worktree that `here` is in, the innermost one.
@@ -212,7 +267,7 @@ fn around(found: impl Iterator<Item = Found>, here: &Path) -> Option<Found> {
 }
 
 fn select(repositories: &Repositories, here: &Path, selector: &str) -> Result<Found, Failure> {
-    let all = repositories.list().into_iter().flat_map(of);
+    let all = listed(repositories).into_iter();
     let missing = || {
         Failure::new(
             "selector_not_found",
@@ -286,7 +341,13 @@ fn list(call: &Call) -> Result<Reply, Failure> {
         Some(selector) => vec![repo::selected(&repositories, call.here, selector)?],
         None => repositories.list(),
     };
-    let mut found: Vec<Found> = projects.into_iter().flat_map(of).collect();
+    // Nesting crosses projects, so it is worked out before the other projects are left out.
+    let of_these: Vec<String> = projects
+        .iter()
+        .map(|p| repo::id(&p.repository.path))
+        .collect();
+    let mut found = listed(&repositories);
+    found.retain(|f| of_these.contains(&repo::id(&f.repository)));
     let total = found.len();
     if let Some(limit) = call.positive("limit")? {
         found.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
@@ -298,11 +359,13 @@ fn list(call: &Call) -> Result<Reply, Failure> {
         .map(|r| {
             let field = |name: &str| r[name].as_str().unwrap_or("null").to_owned();
             format!(
-                "{}  {}  host=local  {}\ndisplayName: {}\nparentWorktreeId: null\nchildWorktreeIds: []\nlinkedIssue: null\ncomment: {}",
+                "{}  {}  host=local  {}\ndisplayName: {}\nparentWorktreeId: {}\nchildWorktreeIds: {}\nlinkedIssue: null\ncomment: {}",
                 field("id"),
                 field("branch"),
                 field("path"),
                 field("displayName"),
+                field("parentWorktreeId"),
+                r["childWorktreeIds"],
                 field("comment"),
             )
         })
@@ -434,6 +497,18 @@ fn summary(repositories: &Repositories, call: &Call, open: &[Open]) -> Result<Re
     })
 }
 
+/// The parent of a worktree that is being made: the named one, or else the one the command is run in.
+fn parent_of_new(repositories: &Repositories, call: &Call) -> Result<Option<PathBuf>, Failure> {
+    if let Some(parent) = named_parent(repositories, call)? {
+        return Ok(Some(parent));
+    }
+    if call.has("no-parent") {
+        return Ok(None);
+    }
+    let here = select(repositories, call.here, "current").ok();
+    Ok(here.map(|here| here.worktree.path))
+}
+
 fn create(call: &Call) -> Result<Reply, Failure> {
     let name = call.required("name")?;
     let repositories = repositories().map_err(Failure::runtime)?;
@@ -451,6 +526,8 @@ fn create(call: &Call) -> Result<Reply, Failure> {
             &format!("id:{}", repo::id(&here.repository)),
         )?
     };
+    // Settled before the worktree is made: a wrong selector makes nothing.
+    let parent = parent_of_new(&repositories, call)?;
     let mut wanted = NewWorktree {
         name: name.to_owned(),
         start: call.optional("base-branch").map(str::to_owned),
@@ -469,6 +546,7 @@ fn create(call: &Call) -> Result<Reply, Failure> {
         name: Some(name.to_owned()),
         comment: call.optional("comment").map(str::to_owned),
         from_cli: true,
+        parent,
         ..Details::default()
     };
     repositories
@@ -507,6 +585,11 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
         details.comment = text(comment);
     }
     details.status = status.unwrap_or(details.status);
+    if let Some(parent) = named_parent(repositories, call)? {
+        details.parent = Some(parent);
+    } else if call.has("no-parent") {
+        details.parent = None;
+    }
     let replaced = replaced(&found.details, &details);
     if !replaced.is_empty() {
         confirmed(call, &replaced.join(", "))?;
@@ -761,6 +844,70 @@ mod tests {
             crate::requests::take(&listener),
             [Asked::Activate(repository)]
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_parent_is_inferred_named_shown_and_taken_away() {
+        let root = std::env::temp_dir().join(format!("orcxide-cli-nest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repository = root.join("repo");
+        std::fs::create_dir_all(&repository).expect("directory");
+        git(&repository, &["init", "-q", "-b", "main"]);
+        git(
+            &repository,
+            &["commit", "-q", "--allow-empty", "-m", "start"],
+        );
+        let other = root.join("other");
+        let target = other.to_string_lossy().into_owned();
+        git(&repository, &["worktree", "add", "-q", &target]);
+        let places = Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("worktrees"),
+        };
+        let projects = Arc::new(Projects::open(places).expect("projects"));
+        projects.add(&repository).expect("add");
+        let repositories = Repositories::Local(Some(projects));
+        let repository = repository.canonicalize().expect("path");
+        let other = other.canonicalize().expect("path");
+
+        let inferred = |here: &Path, words: &[&str]| {
+            let call = test_call("worktree create", here, words);
+            parent_of_new(&repositories, &call).map_err(|f| f.message)
+        };
+        assert_eq!(inferred(&repository, &[]), Ok(Some(repository.clone())));
+        assert_eq!(inferred(&root, &[]), Ok(None));
+        assert_eq!(inferred(&repository, &["--no-parent"]), Ok(None));
+        let named = format!("path:{}", other.display());
+        assert_eq!(
+            inferred(&repository, &["--parent-worktree", &named]),
+            Ok(Some(other))
+        );
+        assert!(inferred(&repository, &["--parent-worktree", "path:/nowhere"]).is_err());
+        assert!(inferred(&repository, &["--parent-worktree"]).is_err());
+        assert!(inferred(&repository, &["--parent-worktree", &named, "--no-parent"]).is_err());
+
+        let main = format!("path:{}", repository.display());
+        let set = |of: &str, words: &[&str]| {
+            let words = [&["--worktree", of], words].concat();
+            let call = test_call("worktree set", &root, &words);
+            set_in(&repositories, &call).map_err(|f| f.message)
+        };
+        let nested = set(&named, &["--parent-worktree", &main]).expect("nested");
+        let record = &nested.result["worktree"];
+        let parent = record["parentWorktreeId"].as_str().expect("a parent");
+        assert!(
+            parent.ends_with(&repository.display().to_string()),
+            "{parent}"
+        );
+        let looped = set(&main, &["--parent-worktree", &named]).map(|r| r.text);
+        assert!(looped.is_err(), "{looped:?}");
+        let call = test_call("worktree show", &root, &["--worktree", &main]);
+        let shown = shown(&select(&repositories, call.here, &main).expect("found"));
+        let children = &shown.result["worktree"]["childWorktreeIds"];
+        assert_eq!(children.as_array().map(Vec::len), Some(1), "{children}");
+        let apart = set(&named, &["--no-parent"]).expect("apart");
+        assert!(apart.result["worktree"]["parentWorktreeId"].is_null());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

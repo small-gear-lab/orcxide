@@ -246,6 +246,10 @@ fn created(call: &Call) -> Result<PathBuf, Failure> {
         .into_iter()
         .map(str::to_owned)
         .collect::<Vec<_>>();
+    // A child is nested under the worktree this is run in, as `worktree create` infers.
+    if call.optional("worktree") == Some("new-top-level") {
+        words.push("--no-parent".to_owned());
+    }
     for flag in ["repo", "base-branch", "comment"] {
         if let Some(value) = call.optional(flag) {
             words.push(format!("--{flag}={value}"));
