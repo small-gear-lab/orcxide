@@ -5166,6 +5166,25 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
     wait_for_rows(&view, cx, 1);
     press("past-0", cx);
     wait_for(&view, "resumed here-1", cx);
+    // One that is open in a tab is deleted too, and its tab is closed.
+    let terminals = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let tabs = this.workspaces.iter().flat_map(|w| &w.tabs);
+            tabs.flat_map(|tab| tab.layout.panes()).collect::<Vec<_>>()
+        })
+    };
+    let told = root.join("told");
+    std::fs::write(crate::status::session_file(&told), "here-1").expect("write");
+    view.update(cx, |this, _| {
+        let tab = this.workspaces[this.active].tabs.last_mut().expect("tab");
+        tab.status_file = Some(told.clone());
+    });
+    let resumed = *terminals(cx).last().expect("pane");
+    menu_of("past-0", "down down enter", cx);
+    press("delete-session", cx);
+    wait_for_rows(&view, cx, 0);
+    assert!(!project.join("here-1.jsonl").exists());
+    assert!(!terminals(cx).contains(&resumed));
     let _ = std::fs::remove_dir_all(&root);
 }
 

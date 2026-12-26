@@ -1274,7 +1274,6 @@
   "Model": "Модель",
   "Multiple locations": "Несколько расположений",
   "Mixed models": "Разные модели",
-  "Unknown": "Неизвестно",
   "Recent sessions": "Последние сессии",
   "Input tokens": "Токены ввода",
   "Output tokens": "Токены вывода",
@@ -3958,7 +3957,10 @@
   "Latest turns": "Последние сообщения",
   "Session deleted": "Сессия удалена",
   "Couldn't delete the session": "Не удалось удалить сессию",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "«{}» будет удалён. После удаления его нельзя будет продолжить даже из командной строки {}.",
-  "Delete session": "Удалить сессию",
-  "This session is open in a tab. Close the tab first.": "Эта сессия открыта во вкладке. Сначала закройте вкладку."
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "«{}» будет удалён. После удаления его нельзя будет продолжить даже из командной строки {}.",
+  "{} sessions can't be deleted from orcxide.": "Сессии {} нельзя удалить из orcxide.",
+  "This session can't be deleted from orcxide.": "Эту сессию нельзя удалить из orcxide.",
+  "No conversation preview available": "Предпросмотр чата недоступен",
+  "Its open tabs are closed.": "Открытые вкладки будут закрыты.",
+  "Unknown": "Неизвестно"
 }

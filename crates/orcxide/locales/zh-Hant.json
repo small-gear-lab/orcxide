@@ -1274,7 +1274,6 @@
   "Model": "模型",
   "Multiple locations": "多個位置",
   "Mixed models": "多個模型",
-  "Unknown": "未知",
   "Recent sessions": "最近的工作階段",
   "Input tokens": "輸入 token",
   "Output tokens": "輸出 token",
@@ -3958,7 +3957,10 @@
   "Latest turns": "最近輪次",
   "Session deleted": "工作階段已刪除",
   "Couldn't delete the session": "無法刪除工作階段",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "「{}」將被刪除。刪除後，也將無法透過 {} 自身的命令列恢復。",
-  "Delete session": "刪除工作階段",
-  "This session is open in a tab. Close the tab first.": "此工作階段已在分頁中開啟。請先關閉分頁。"
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "「{}」將被刪除。刪除後，也將無法透過 {} 自身的命令列恢復。",
+  "{} sessions can't be deleted from orcxide.": "{} 工作階段無法在 orcxide 中刪除。",
+  "This session can't be deleted from orcxide.": "此工作階段無法在 orcxide 中刪除。",
+  "No conversation preview available": "沒有可用的對話預覽",
+  "Its open tabs are closed.": "已開啟的分頁將被關閉。",
+  "Unknown": "未知"
 }

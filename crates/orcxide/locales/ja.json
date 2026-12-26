@@ -1285,7 +1285,6 @@
   "Model": "モデル",
   "Multiple locations": "複数の場所",
   "Mixed models": "複数のモデル",
-  "Unknown": "不明",
   "Recent sessions": "最近のセッション",
   "Input tokens": "入力トークン",
   "Output tokens": "出力トークン",
@@ -3957,7 +3956,10 @@
   "Latest turns": "最新のやり取り",
   "Session deleted": "セッションを削除しました",
   "Couldn't delete the session": "セッションを削除できませんでした",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "「{}」を削除します。削除すると、{} 自体のコマンドラインからも再開できなくなります。",
-  "Delete session": "セッションを削除",
-  "This session is open in a tab. Close the tab first.": "このセッションはタブで開かれています。先にタブを閉じてください。"
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "「{}」を削除します。削除すると、{} 自体のコマンドラインからも再開できなくなります。",
+  "{} sessions can't be deleted from orcxide.": "{} のセッションは orcxide では削除できません。",
+  "This session can't be deleted from orcxide.": "このセッションは orcxide では削除できません。",
+  "No conversation preview available": "会話プレビューはありません",
+  "Its open tabs are closed.": "開いているタブは閉じられます。",
+  "Unknown": "不明"
 }

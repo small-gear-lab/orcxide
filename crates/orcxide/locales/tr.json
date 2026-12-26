@@ -1274,7 +1274,6 @@
   "Model": "Model",
   "Multiple locations": "Birden çok konum",
   "Mixed models": "Karışık modeller",
-  "Unknown": "Bilinmiyor",
   "Recent sessions": "Son oturumlar",
   "Input tokens": "Girdi token'ları",
   "Output tokens": "Çıktı token'ları",
@@ -3958,7 +3957,10 @@
   "Latest turns": "Son turlar",
   "Session deleted": "Oturum silindi",
   "Couldn't delete the session": "Oturum silinemedi",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\" silinecek. Silindikten sonra artık {} aracının kendi komut satırından da devam ettirilemez.",
-  "Delete session": "Oturumu sil",
-  "This session is open in a tab. Close the tab first.": "Bu oturum bir sekmede açık. Önce sekmeyi kapatın."
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\" silinecek. Silindikten sonra artık {} aracının kendi komut satırından da devam ettirilemez.",
+  "{} sessions can't be deleted from orcxide.": "{} oturumları orcxide'dan silinemez.",
+  "This session can't be deleted from orcxide.": "Bu oturum orcxide'dan silinemez.",
+  "No conversation preview available": "Konuşma önizlemesi yok",
+  "Its open tabs are closed.": "Açık sekmeleri kapatılır.",
+  "Unknown": "Bilinmiyor"
 }

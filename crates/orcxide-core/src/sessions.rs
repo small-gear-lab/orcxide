@@ -8,7 +8,7 @@ pub use calls::{Call, Change, FileEdit, Line};
 mod chats;
 mod databases;
 mod deletion;
-pub use deletion::{delete_session, session_is_deletable};
+pub use deletion::{Deleters, Undeletable, delete_session, undeletable};
 mod devin;
 mod documents;
 mod graphs;

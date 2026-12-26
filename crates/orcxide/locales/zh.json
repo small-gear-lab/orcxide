@@ -1274,7 +1274,6 @@
   "Model": "模型",
   "Multiple locations": "多个位置",
   "Mixed models": "多个模型",
-  "Unknown": "未知",
   "Recent sessions": "最近的会话",
   "Input tokens": "输入 Token",
   "Output tokens": "输出 Token",
@@ -3958,7 +3957,10 @@
   "Latest turns": "最近轮次",
   "Session deleted": "会话已删除",
   "Couldn't delete the session": "无法删除会话",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "“{}”将被删除，删除后，也将无法通过 {} 自身的命令行恢复",
-  "Delete session": "删除会话",
-  "This session is open in a tab. Close the tab first.": "此会话已在标签页中打开。请先关闭该标签页。"
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "“{}”将被删除，删除后，也将无法通过 {} 自身的命令行恢复",
+  "{} sessions can't be deleted from orcxide.": "{} 会话无法在 orcxide 中删除，",
+  "This session can't be deleted from orcxide.": "此会话无法在 orcxide 中删除",
+  "No conversation preview available": "没有可用的对话预览",
+  "Its open tabs are closed.": "已打开的标签页将被关闭。",
+  "Unknown": "未知"
 }

@@ -3658,15 +3658,19 @@ kept over a restart. Not built: the marks of bot items, which are not in this li
 
 ## The session history: groups, order, latest turns and deletion (#643)
 
-As in Orca, the sessions are under their project (else the last two parts of their directory), folder or agent, ordered
-by when they were changed last or made; `repo:` in the filter looks at that project, `path:` at the directory and the
-file, and every word has to fit. "Latest turns" shows the last six things said. "Delete" in the menu of a row asks, and
-is not to be turned off: it cannot be undone.
+As in Orca, the sessions are under their project (else their folder), folder or agent, each group with its count, ordered
+by when they were changed last or made. In the filter `repo:` looks at the project, `path:` at the directory and the
+file, quotes keep words together, and a query of more than 2 KB finds nothing. "Latest turns" shows the last three
+things said, without a prompt that repeats the title. Agents are named as Orca names them.
 
-- Deleted are the sessions of one file: of Claude Code (with its directory of subagents and its `session-env`), Gemini
-  CLI, Copilot, Droid, Pi, OMP, OpenClaw and CodeBuddy. Codex deletes its own (`codex delete --force`). A link, and
-  anything not really inside the place of its agent, is refused.
-- A session that is open in a tab is not deleted; Orca closes the tab instead.
-- Not deleted here: those of agents that keep a directory or a database for each (Cursor, Grok, Cline, Rovo,
-  Antigravity, Devin, OpenCode, Hermes and the others).
+"Delete" asks with Orca's words and cannot be turned off; on a session that cannot be deleted it is greyed out and says
+why. What is a file or a directory goes to the trash of the desktop, as in Orca.
+
+- Deleted are what Orca deletes: the transcript of Claude Code (with its directory of subagents and its `session-env`),
+  Gemini CLI, Cursor, Devin, Copilot, Droid, Pi, OMP, OpenClaw and CodeBuddy; the directory of the session of Rovo Dev,
+  Cline and Grok; an Antigravity conversation with what is kept beside it. Codex and OpenCode 2 delete their own
+  (`codex delete`, `opencode session delete`). A link, and anything not really inside the place of its agent, is refused.
+- The tabs and panes of a deleted session are closed. When Codex refuses because one is open, they are closed and it is
+  asked again for up to five seconds; Orca first looks for Codex's lock on the session, orcxide does not.
+- A session of Devin that is a row of its database is not deleted.
 - The time a session was made is that of its file, where the file system says it.

@@ -1274,7 +1274,6 @@
   "Model": "Modèle",
   "Multiple locations": "Plusieurs emplacements",
   "Mixed models": "Modèles variés",
-  "Unknown": "Inconnu",
   "Recent sessions": "Sessions récentes",
   "Input tokens": "Tokens d'entrée",
   "Output tokens": "Tokens de sortie",
@@ -3958,7 +3957,10 @@
   "Latest turns": "Derniers échanges",
   "Session deleted": "Session supprimée",
   "Couldn't delete the session": "Impossible de supprimer la session",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "« {} » sera supprimée. Une fois supprimée, elle ne pourra plus être reprise depuis la ligne de commande de {} non plus.",
-  "Delete session": "Supprimer la session",
-  "This session is open in a tab. Close the tab first.": "Cette session est ouverte dans un onglet. Fermez d’abord l’onglet."
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "« {} » sera supprimée. Une fois supprimée, elle ne pourra plus être reprise depuis la ligne de commande de {} non plus.",
+  "{} sessions can't be deleted from orcxide.": "{} sessions ne peuvent pas être supprimées depuis orcxide.",
+  "This session can't be deleted from orcxide.": "Cette session ne peut pas être supprimée depuis orcxide.",
+  "No conversation preview available": "Aucun aperçu de conversation disponible",
+  "Its open tabs are closed.": "Ses onglets ouverts seront fermés.",
+  "Unknown": "Inconnu"
 }

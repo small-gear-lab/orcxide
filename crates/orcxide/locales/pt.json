@@ -1274,7 +1274,6 @@
   "Model": "Modelo",
   "Multiple locations": "Vários locais",
   "Mixed models": "Modelos variados",
-  "Unknown": "Desconhecido",
   "Recent sessions": "Sessões recentes",
   "Input tokens": "Tokens de entrada",
   "Output tokens": "Tokens de saída",
@@ -3958,7 +3957,10 @@
   "Latest turns": "Últimos turnos",
   "Session deleted": "Sessão excluída",
   "Couldn't delete the session": "Não foi possível excluir a sessão",
-  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\" será excluída. Depois de excluída, ela também não poderá mais ser retomada pela própria linha de comando de {}.",
-  "Delete session": "Excluir sessão",
-  "This session is open in a tab. Close the tab first.": "Esta sessão está aberta em uma aba. Feche a aba primeiro."
+  "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\" será excluída. Depois de excluída, ela também não poderá mais ser retomada pela própria linha de comando de {}.",
+  "{} sessions can't be deleted from orcxide.": "Sessões de {} não podem ser excluídas do orcxide.",
+  "This session can't be deleted from orcxide.": "Esta sessão não pode ser excluída do orcxide.",
+  "No conversation preview available": "Nenhuma pré-visualização de conversa disponível",
+  "Its open tabs are closed.": "As abas abertas serão fechadas.",
+  "Unknown": "Desconhecido"
 }

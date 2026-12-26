@@ -1,6 +1,12 @@
 // Grouping, order, the `repo:` and `path:` filters, the latest turns and deletion follow Orca
 // (https://github.com/stablyai/orca), commit 544803b9c3fb:
 //   src/shared/ai-vault/session-display/ai-vault-session-filters.ts
+//   src/shared/ai-vault/session-display/ai-vault-session-display.ts
+//   src/shared/ai-vault/search/ai-vault-search-query-operators.ts
+//   src/shared/ai-vault/contracts/ai-vault-types.ts
+//   src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionDetails.tsx
+//   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-deletability.ts
+//   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-tabs.ts
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-action.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -9,12 +15,12 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-
-use std::collections::HashSet;
 use std::time::Duration;
 
+use std::collections::HashSet;
+
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,8 +28,8 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    ConversationSought, Message, Roots, Session, conversation, delete_session,
-    search_conversations, session_cache, session_is_deletable, sessions,
+    AGENTS, ConversationSought, Deleters, Message, Roots, Session, Undeletable, conversation,
+    delete_session, find_command, search_conversations, session_cache, sessions, undeletable,
 };
 
 use super::Workbench;
@@ -31,6 +37,7 @@ use super::confirm::{Choice, Confirmation, Line};
 use super::palette::SESSIONS;
 use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
+use crate::layout::Id;
 use crate::status::session_file;
 
 /// How long the filter rests before the conversations are read for it.
@@ -40,7 +47,53 @@ const RESTS: Duration = Duration::from_millis(300);
 const LISTED: usize = 100;
 
 /// How many of the last things said are shown of one.
-const TURNS: usize = 6;
+const TURNS: usize = 3;
+
+/// The longest query that is looked for, in bytes; a longer one finds nothing.
+const QUERY: usize = 2 * 1024;
+
+/// How often a tab of a session is waited for to let go of it, and for how long each time.
+const RELEASE: (usize, u64) = (10, 500);
+
+/// Orca's warning before a session is deleted.
+const WARNING: &str = "\"{}\" will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.";
+
+/// The name of an agent as the session history says it: that of the catalog, but for the one Orca shortens here.
+fn agent_label(agent: &str) -> &str {
+    let named = || AGENTS.iter().find(|one| one.id == agent);
+    match agent {
+        "qoder" => "Qoder",
+        _ => named().map_or(agent, |one| one.name),
+    }
+}
+
+/// What takes a file or a directory of a session away: the trash of the desktop, as in Orca. The tests leave that of
+/// whoever runs them alone.
+fn remover() -> fn(&Path) -> Result<(), String> {
+    if cfg!(test) {
+        |path| {
+            let done = if path.is_dir() {
+                fs::remove_dir_all(path)
+            } else {
+                fs::remove_file(path)
+            };
+            done.map_err(|error| error.to_string())
+        }
+    } else {
+        |path| trash::delete(path).map_err(|error| error.to_string())
+    }
+}
+
+/// Delete a session aside.
+fn deletion(
+    executor: &BackgroundExecutor,
+    roots: &Roots,
+    session: &Session,
+    programs: &Deleters,
+) -> Task<Result<(), String>> {
+    let (roots, session, programs) = (roots.clone(), session.clone(), programs.clone());
+    executor.spawn(async move { delete_session(&roots, &session, &programs, &remover()) })
+}
 
 /// The last things said: by the user or not, and what.
 type Turns = Vec<(bool, String)>;
@@ -117,7 +170,7 @@ fn date(then: u64) -> String {
 /// The last two parts of a directory, which stand for a project that is not listed.
 fn folder_label(directory: Option<&Path>) -> String {
     let Some(directory) = directory else {
-        return tr("Unknown").to_owned();
+        return tr("Unknown location").to_owned();
     };
     let parts: Vec<_> = directory
         .components()
@@ -134,46 +187,100 @@ fn folder_label(directory: Option<&Path>) -> String {
     }
 }
 
-/// Whether `session` of the project `project` fits `query`: every `repo:` word in the name of its project, every
-/// `path:` word in its directory or file, and every other word as [`matches`] says.
-fn fits(session: &Session, project: Option<&str>, query: &str) -> bool {
-    let mut words = Vec::new();
-    for word in query.split_whitespace() {
-        let lower = word.to_lowercase();
-        if let Some(wanted) = lower.strip_prefix("repo:") {
-            let label =
-                project.map_or_else(|| folder_label(session.directory.as_deref()), str::to_owned);
-            if !label.to_lowercase().contains(wanted) {
-                return false;
-            }
-        } else if let Some(wanted) = lower.strip_prefix("path:") {
-            let directory = session.directory.as_ref();
-            let directory = directory.map_or_default(|d| d.display().to_string());
-            let both = format!("{directory} {}", session.file.display());
-            if !both.to_lowercase().contains(wanted) {
-                return false;
-            }
-        } else {
-            words.push(word);
+/// The words of a query. What is between quotes is one word, and so is what follows `repo:` or `path:`.
+fn words(query: &str) -> Vec<(Option<&'static str>, String)> {
+    let mut found = Vec::new();
+    let mut rest = query.trim_start();
+    while !rest.is_empty() {
+        let operator = ["repo:", "path:"].into_iter().find(|operator| {
+            rest.get(..operator.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(operator))
+        });
+        rest = &rest[operator.map_or(0, str::len)..];
+        let quoted = rest
+            .strip_prefix(['"', '\''])
+            .zip(rest.chars().next())
+            .and_then(|(inner, quote)| inner.split_once(quote));
+        let (word, after) = quoted.unwrap_or_else(|| {
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            rest.split_at(end)
+        });
+        let word = word.trim().to_lowercase();
+        if !word.is_empty() {
+            found.push((operator, word));
         }
+        rest = after.trim_start();
     }
-    matches(session, &words.join(" "))
+    found
 }
 
-/// The last things said by the user and the agent, the oldest first.
-fn latest(messages: Vec<Message>) -> Vec<(bool, String)> {
-    let mut turns: Vec<_> = messages
+/// Whether `session` of the project `project` fits `query`: every `repo:` word in the name of its project, every
+/// `path:` word in its directory or file, and every other word in its title, id, agent, places or what was said.
+fn fits(session: &Session, project: Option<&str>, query: &str) -> bool {
+    if query.len() > QUERY {
+        return false;
+    }
+    let directory = session.directory.as_ref();
+    let directory = directory.map_or_default(|d| d.display().to_string().to_lowercase());
+    let file = session.file.display().to_string().to_lowercase();
+    words(query)
         .into_iter()
-        .rev()
-        .filter(|message| !message.tool && message.aside.is_none() && !message.text.is_empty())
-        .take(TURNS)
+        .all(|(operator, word)| match operator {
+            Some("repo:") => project
+                .map_or_else(|| folder_label(session.directory.as_deref()), str::to_owned)
+                .to_lowercase()
+                .contains(&word),
+            Some(_) => directory.contains(&word) || file.contains(&word),
+            None => {
+                [
+                    session.title.as_str(),
+                    &session.id,
+                    session.agent,
+                    agent_label(session.agent),
+                    &session.preview,
+                    &session.text,
+                ]
+                .into_iter()
+                .any(|text| text.to_lowercase().contains(&word))
+                    || directory.contains(&word)
+                    || file.contains(&word)
+            }
+        })
+}
+
+/// The text of a turn or a title as two of them are compared.
+fn compared(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Whether what the user said only says the title again.
+fn repeats_title(title: &str, said: &str) -> bool {
+    let (title, said) = (compared(title), compared(said));
+    if title.is_empty() || said.is_empty() {
+        return false;
+    }
+    let long = title.chars().count() >= 24 && said.chars().count() >= 24;
+    title == said || long && (title.starts_with(&said) || said.starts_with(&title))
+}
+
+/// The last things said by the user and the agent, the oldest first; without a prompt that repeats the title, and
+/// without one said twice in a row.
+fn latest(messages: Vec<Message>, title: &str) -> Turns {
+    let mut turns: Turns = messages
+        .into_iter()
+        .filter(|message| !message.tool && message.aside.is_none())
+        .filter(|message| !message.text.trim().is_empty())
+        .filter(|message| !message.from_user || !repeats_title(title, &message.text))
         .map(|message| {
             let text = message.text.chars().take(600).collect();
             (message.from_user, text)
         })
         .collect();
-    turns.reverse();
-    turns
+    turns.dedup_by(|a, b| a.0 == b.0 && compared(&a.1) == compared(&b.1));
+    turns.split_off(turns.len().saturating_sub(TURNS))
 }
 
 /// Whether every word of `query` is in the title, the directory or what was said.
@@ -187,6 +294,71 @@ pub(super) fn matches(session: &Session, query: &str) -> bool {
         .to_lowercase()
         .split_whitespace()
         .all(|word| title.contains(word) || place.contains(word) || session.text.contains(word))
+}
+
+/// Those of one group together, the groups in the order of their first; each with its heading.
+fn grouped<'a>(
+    wanted: Vec<(Option<&str>, &'a Found)>,
+    group: Group,
+) -> Vec<(String, Vec<&'a Found>)> {
+    let mut groups: Vec<(String, String, Vec<&Found>)> = Vec::new();
+    for (project, found) in wanted {
+        let session = &found.1;
+        let folder = || {
+            let directory = session.directory.as_ref();
+            let key = directory.map_or_default(|d| format!("folder:{}", d.display()));
+            (key, folder_label(session.directory.as_deref()))
+        };
+        let (key, label) = match group {
+            Group::Agent => (
+                session.agent.to_owned(),
+                agent_label(session.agent).to_owned(),
+            ),
+            Group::Folder => folder(),
+            Group::Project => {
+                project.map_or_else(folder, |name| (format!("project:{name}"), name.to_owned()))
+            }
+        };
+        match groups.iter_mut().find(|(one, ..)| *one == key) {
+            Some((.., sessions)) => sessions.push(found),
+            None => groups.push((key, label, vec![found])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(_, label, sessions)| (label, sessions))
+        .collect()
+}
+
+/// The menu of a session; `refused` is why it cannot be deleted.
+fn row_menu(
+    menu: PopupMenu,
+    handed: &(Option<String>, Session, WeakEntity<Workbench>),
+    refused: Option<String>,
+) -> PopupMenu {
+    let (account, session, workbench) = handed.clone();
+    let gone = (account.clone(), session.clone());
+    let menu = menu.item(entry(
+        &workbench,
+        "Hand off to agent",
+        move |this, window, cx| {
+            this.hand_off_session(account.as_deref(), &session, window, cx);
+        },
+    ));
+    if let Some(why) = refused {
+        let why = SharedString::from(why);
+        let item = PopupMenuItem::element(move |_, _| {
+            let why = why.clone();
+            div()
+                .id("delete-refused")
+                .child(tr("Delete"))
+                .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
+        });
+        return menu.item(item.disabled(true));
+    }
+    menu.item(entry(&workbench, "Delete", move |this, window, cx| {
+        this.ask_session_deletion(gone.0.clone(), gone.1.clone(), window, cx);
+    }))
 }
 
 impl Workbench {
@@ -341,32 +513,26 @@ impl Workbench {
             })
         });
         wanted.truncate(LISTED);
-        // Those of one group together, the groups in the order of their first.
-        let mut groups: Vec<(String, Vec<&Found>)> = Vec::new();
-        for (project, found) in wanted {
-            let session = &found.1;
-            let label = match past.group {
-                Group::Agent => session.agent.to_owned(),
-                Group::Folder => folder_label(session.directory.as_deref()),
-                Group::Project => project
-                    .map_or_else(|| folder_label(session.directory.as_deref()), str::to_owned),
-            };
-            match groups.iter_mut().find(|(one, _)| *one == label) {
-                Some((_, sessions)) => sessions.push(found),
-                None => groups.push((label, vec![found])),
-            }
-        }
+        let groups = grouped(wanted, past.group);
         let mut shown: Vec<AnyElement> = Vec::new();
         let mut at = 0;
         for (number, (label, sessions)) in groups.into_iter().enumerate() {
             shown.push(
                 div()
                     .debug_selector(move || format!("past-group-{number}"))
+                    .flex()
+                    .justify_between()
+                    .gap_2()
                     .px_3()
                     .pt_2()
                     .text_xs()
                     .font_weight(FontWeight::BOLD)
-                    .child(label)
+                    .child(div().truncate().child(label))
+                    .child(
+                        div()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(sessions.len().to_string()),
+                    )
                     .into_any_element(),
             );
             for (account, session) in sessions {
@@ -433,7 +599,7 @@ impl Workbench {
         let agents = agents.iter().filter(|_| agents.len() > 1).map(|&agent| {
             chip(
                 ElementId::Name(format!("agent-{agent}").into()),
-                agent.into(),
+                agent_label(agent).to_owned().into(),
                 past.agent == Some(agent),
             )
             .debug_selector(move || format!("agent-{agent}"))
@@ -532,8 +698,9 @@ impl Workbench {
             return;
         }
         past.opened = Some((file.clone(), None));
-        let (agent, read_from) = (session.agent, file.clone());
-        let reading = cx.background_spawn(async move { latest(conversation(agent, &read_from)) });
+        let (agent, read_from, title) = (session.agent, file.clone(), session.title.clone());
+        let reading =
+            cx.background_spawn(async move { latest(conversation(agent, &read_from), &title) });
         cx.spawn(async move |this, cx| {
             let turns = reading.await;
             let _ = this.update(cx, |this, cx| {
@@ -550,15 +717,53 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Whether a tab here goes on with this session.
-    fn session_is_open(&self, session: &Session) -> bool {
+    /// The panes whose agent goes on with this session.
+    fn panes_of_session(&self, session: &Session) -> Vec<Id> {
+        let holds = |file: Option<&PathBuf>| {
+            file.and_then(|file| fs::read_to_string(session_file(file)).ok())
+                .is_some_and(|id| id.trim() == session.id)
+        };
         let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
-        tabs.filter_map(|tab| tab.status_file.as_deref())
-            .filter_map(|file| fs::read_to_string(session_file(file)).ok())
-            .any(|id| id.trim() == session.id)
+        tabs.flat_map(|tab| {
+            let panes = tab.layout.panes();
+            let only = panes.len() == 1;
+            let whole = only && holds(tab.status_file.as_ref());
+            panes.into_iter().filter(move |pane| {
+                whole
+                    || holds(
+                        self.panes
+                            .get(pane)
+                            .and_then(|pane| pane.status_file.as_ref()),
+                    )
+            })
+        })
+        .collect()
     }
 
-    /// Ask before a session is deleted: it cannot be got back.
+    /// Close the tabs and panes of a session; how many there were. With the last terminals the window would go, so a
+    /// shell is opened first.
+    fn close_session_panes(
+        &mut self,
+        session: &Session,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> usize {
+        let panes = self.panes_of_session(session);
+        if panes.is_empty() {
+            return 0;
+        }
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let last = tabs
+            .flat_map(|tab| tab.layout.panes())
+            .all(|pane| panes.contains(&pane));
+        if last {
+            self.open_shell_tab(window, cx);
+        }
+        self.close_panes(&panes, window, cx);
+        panes.len()
+    }
+
+    /// Ask before a session is deleted: it cannot be gone on with again.
     pub(super) fn ask_session_deletion(
         &mut self,
         account: Option<String>,
@@ -566,37 +771,62 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.session_is_open(&session) {
-            if let Some(past) = &mut self.past {
-                past.said = Some("This session is open in a tab. Close the tab first.");
-            }
-            cx.notify();
-            return;
-        }
-        let lines = vec![Line::Warning(trf(
-            "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.",
-            &[&session.title, session.agent],
+        let mut lines = vec![Line::Warning(trf(
+            WARNING,
+            &[&session.title, agent_label(session.agent)],
         ))];
-        let delete = Choice::new("delete-session", "Delete", true, move |this, _, cx| {
-            this.delete_past(account.clone(), session.clone(), cx);
+        if !self.panes_of_session(&session).is_empty() {
+            lines.push(Line::Warning(tr("Its open tabs are closed.").to_owned()));
+        }
+        let delete = Choice::new("delete-session", "Delete", true, move |this, window, cx| {
+            this.delete_past(account.clone(), session.clone(), window, cx);
         });
         let ticket = self.next_id();
-        let title = tr("Delete session").to_owned();
+        let title = tr("Delete").to_owned();
         let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    fn delete_past(&self, account: Option<String>, session: Session, cx: &Context<Self>) {
+    fn delete_past(
+        &self,
+        account: Option<String>,
+        session: Session,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let places = self.session_places();
         let Some((_, roots)) = places.into_iter().find(|(of, _)| *of == account) else {
             return;
         };
+        let search = std::env::var_os("PATH").unwrap_or_default();
+        let programs = Deleters {
+            codex: PathBuf::from("codex"),
+            opencode: find_command("opencode2", &search).unwrap_or_else(|| "opencode".into()),
+        };
         let file = session.file.clone();
-        let deleting = cx
-            .background_spawn(async move { delete_session(&roots, &session, Path::new("codex")) });
-        cx.spawn(async move |this, cx| {
-            let done = deleting.await;
-            let _ = this.update(cx, |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
+            let executor = cx.background_executor().clone();
+            let mut done = deletion(&executor, &roots, &session, &programs).await;
+            // Codex keeps a session that is open: its tab is closed, and it is waited for to let go of it.
+            let mut closed = false;
+            for _ in 0..RELEASE.0 {
+                if done.is_ok() || session.agent != "codex" {
+                    break;
+                }
+                let shut = this.update_in(cx, |this, window, cx| {
+                    this.close_session_panes(&session, window, cx)
+                });
+                closed |= shut.is_ok_and(|count| count > 0);
+                if !closed {
+                    break;
+                }
+                executor.timer(Duration::from_millis(RELEASE.1)).await;
+                done = deletion(&executor, &roots, &session, &programs).await;
+            }
+            let _ = this.update_in(cx, |this, window, cx| {
+                if done.is_ok() {
+                    this.close_session_panes(&session, window, cx);
+                }
                 let Some(past) = &mut this.past else {
                     return;
                 };
@@ -633,9 +863,19 @@ impl Workbench {
         let resumed = session.clone();
         let handed = (account.clone(), session.clone(), cx.weak_entity());
         let places = self.session_places();
-        let deletable = places
-            .iter()
-            .any(|(of, roots)| *of == account && session_is_deletable(roots, session));
+        let of_account = places.iter().find(|(of, _)| *of == account);
+        // Why it cannot be deleted, said at the item that is greyed out.
+        let refused = of_account
+            .and_then(|(_, roots)| undeletable(roots, session))
+            .map(|why| match why {
+                Undeletable::Agent => trf(
+                    "{} sessions can't be deleted from orcxide.",
+                    &[agent_label(session.agent)],
+                ),
+                Undeletable::Session => {
+                    tr("This session can't be deleted from orcxide.").to_owned()
+                }
+            });
         let opened = past.opened.as_ref().filter(|(one, _)| *one == session.file);
         let turns = opened.map(|(_, turns)| Self::turns(turns.as_deref(), cx));
         let shown = session.clone();
@@ -687,7 +927,7 @@ impl Workbench {
                 div()
                     .truncate()
                     .text_color(muted)
-                    .child(format!("{}{of}{place}", session.agent)),
+                    .child(format!("{}{of}{place}", agent_label(session.agent))),
             )
             .child(
                 div()
@@ -700,23 +940,7 @@ impl Workbench {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.resume_session(account.as_deref(), &resumed, window, cx);
             }))
-            .context_menu(move |menu, _, _| {
-                let (account, session, workbench) = handed.clone();
-                let gone = (account.clone(), session.clone());
-                let menu = menu.item(entry(
-                    &workbench,
-                    "Hand off to agent",
-                    move |this, window, cx| {
-                        this.hand_off_session(account.as_deref(), &session, window, cx);
-                    },
-                ));
-                if !deletable {
-                    return menu;
-                }
-                menu.item(entry(&workbench, "Delete", move |this, window, cx| {
-                    this.ask_session_deletion(gone.0.clone(), gone.1.clone(), window, cx);
-                }))
-            })
+            .context_menu(move |menu, _, _| row_menu(menu, &handed, refused.clone()))
             .into_any_element()
     }
 
@@ -733,13 +957,17 @@ impl Workbench {
         let Some(turns) = turns else {
             return list.child(div().text_color(muted).child(tr("Reading sessions…")));
         };
+        if turns.is_empty() {
+            let none = tr("No conversation preview available");
+            return list.child(div().text_color(muted).child(none));
+        }
         list.children(turns.iter().map(|(from_user, text)| {
             let who = if *from_user { "You" } else { "Agent" };
             div()
                 .flex()
                 .flex_col()
                 .child(div().text_color(muted).child(tr(who)))
-                .child(text.clone())
+                .child(div().line_clamp(4).child(text.clone()))
         }))
     }
 }
@@ -773,6 +1001,13 @@ mod tests {
         assert!(!fits(&session, Some("Store"), "repo:work"));
         assert!(fits(&session, None, "repo:work/sh path:projects/p"));
         assert!(!fits(&session, None, "repo:shop path:elsewhere"));
+        assert!(fits(
+            &session,
+            None,
+            "\"the cart\" path:'projects/p' claude"
+        ));
+        assert!(!fits(&session, None, "\"cart the\""));
+        assert!(!fits(&session, None, &"a".repeat(3000)));
     }
 
     #[test]
