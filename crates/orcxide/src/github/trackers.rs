@@ -175,14 +175,18 @@ pub fn events(trigger: Trigger, env: Env) -> Result<Vec<Event>, String> {
     let query = match trigger {
         Trigger::LinearAssigned => {
             "query { viewer { assignedIssues(first: 50, orderBy: updatedAt) \
-             { nodes { identifier url title } } } }"
+             { nodes { identifier url title project { id name } } } } }"
+        }
+        Trigger::LinearMentioned => {
+            "query { notifications(first: 50) { nodes { id type ... on IssueNotification { \
+             issue { identifier url title project { id name } } comment { body } } } } }"
         }
         Trigger::LinearCreated => {
             "query { viewer { id } issues(first: 50, orderBy: createdAt) \
-             { nodes { identifier url title creator { id } } } }"
+             { nodes { identifier url title project { id name } creator { id } } } }"
         }
         _ => {
-            "query { viewer { id } issues(first: 50, orderBy: updatedAt) { nodes { identifier url title \
+            "query { viewer { id } issues(first: 50, orderBy: updatedAt) { nodes { identifier url title project { id name } \
              history(first: 10) { nodes { id actorId fromState { id } toState { id } } } } } }"
         }
     };
@@ -190,7 +194,43 @@ pub fn events(trigger: Trigger, env: Env) -> Result<Vec<Event>, String> {
     Ok(linear_events(trigger, &answer))
 }
 
+fn projects_of(issue: &Value) -> Vec<String> {
+    ["name", "id"]
+        .iter()
+        .filter_map(|part| issue["project"][part].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The comments that name the owner, out of their notifications: nobody is told of naming themselves.
+fn mentions(answer: &Value) -> Vec<Event> {
+    let nodes = answer["notifications"]["nodes"].as_array();
+    let mention = |one: &Value| {
+        if !matches!(
+            one["type"].as_str(),
+            Some("issueMention" | "issueCommentMention")
+        ) {
+            return None;
+        }
+        let issue = &one["issue"];
+        let said = one["comment"]["body"].as_str();
+        Some(Event {
+            key: one["id"].as_str()?.to_owned(),
+            url: issue["url"].as_str()?.to_owned(),
+            text: said
+                .or_else(|| issue["title"].as_str())
+                .unwrap_or_default()
+                .to_owned(),
+            label: None,
+            projects: projects_of(issue),
+        })
+    };
+    nodes.into_iter().flatten().filter_map(mention).collect()
+}
+
 fn linear_events(trigger: Trigger, answer: &Value) -> Vec<Event> {
+    if trigger == Trigger::LinearMentioned {
+        return mentions(answer);
+    }
     let owner = answer["viewer"]["id"].as_str();
     let nodes = if trigger == Trigger::LinearAssigned {
         &answer["viewer"]["assignedIssues"]["nodes"]
@@ -208,6 +248,7 @@ fn linear_events(trigger: Trigger, answer: &Value) -> Vec<Event> {
                 url: url.to_owned(),
                 text: issue["title"].as_str().unwrap_or_default().to_owned(),
                 label: None,
+                projects: projects_of(issue),
             });
         };
         match trigger {
@@ -641,5 +682,19 @@ pub mod tests {
         assert!(states(Tracker::Linear, "A-1", &env(&[])).is_err());
         let (_, errors) = list(&env(&[("ORCXIDE_JIRA_API_TOKEN", "t")]), Preset::Assigned);
         assert!(errors[0].contains("ORCXIDE_JIRA_URL"), "{errors:?}");
+    }
+
+    #[test]
+    fn a_mention_in_linear_is_a_notification_of_it() {
+        let answer = serde_json::json!({"notifications": {"nodes": [
+            {"id": "n1", "type": "issueCommentMention", "comment": {"body": "@me look"},
+             "issue": {"identifier": "EN-1", "url": "https://linear.app/a/issue/EN-1/t", "title": "T",
+                 "project": {"id": "p1", "name": "Apollo"}}},
+            {"id": "n2", "type": "issueAssignedToYou", "issue": {"url": "u", "identifier": "EN-2"}}]}});
+        let found = linear_events(Trigger::LinearMentioned, &answer);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].key, "n1");
+        assert_eq!(found[0].text, "@me look");
+        assert_eq!(found[0].projects, ["Apollo", "p1"]);
     }
 }

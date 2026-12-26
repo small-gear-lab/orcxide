@@ -189,6 +189,23 @@ pub enum ResultsTo {
     Thread,
 }
 
+/// Where the events of an automation are listened for, when that is not where it runs.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListenedIn {
+    /// Repositories as `owner/repo`, or the keys of Linear teams.
+    #[serde(default, rename = "in")]
+    pub within: Vec<String>,
+    /// Names or ids of Linear projects.
+    #[serde(default)]
+    pub projects: Vec<String>,
+}
+
+impl ListenedIn {
+    pub const fn is_empty(&self) -> bool {
+        self.within.is_empty() && self.projects.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Automation {
     pub name: String,
@@ -227,6 +244,9 @@ pub struct Automation {
     /// Only events whose text has this, in any case.
     #[serde(default)]
     pub contains: Option<String>,
+    /// Where its events are listened for.
+    #[serde(default, flatten)]
+    pub places: ListenedIn,
     /// Only this label, of `github:labeled`.
     #[serde(default)]
     pub label: Option<String>,
@@ -587,6 +607,7 @@ mod tests {
             results_to: ResultsTo::Chat,
             once: None,
             subject: None,
+            places: ListenedIn::default(),
             contains: None,
             label: None,
             filters: Vec::new(),

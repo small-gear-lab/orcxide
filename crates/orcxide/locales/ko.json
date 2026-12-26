@@ -3917,5 +3917,12 @@
   "{} can’t use it until you sign in again.": "다시 로그인할 때까지 {}은(는) 사용할 수 없습니다.",
   "Its sign-in is ended.": "로그인이 종료됩니다.",
   "Its tools are signed out: {}": "다음 도구가 로그아웃됩니다: {}",
-  "{} is not given these tools.": "{}에는 이 도구가 제공되지 않습니다."
+  "{} is not given these tools.": "{}에는 이 도구가 제공되지 않습니다.",
+  "When a pull request gets new commits": "풀 리퀘스트에 새 커밋이 올라올 때",
+  "When a workflow run finishes": "워크플로 실행이 끝날 때",
+  "When mentioned in Linear": "Linear에서 멘션될 때",
+  "In these teams (keys)": "이 팀에서 (키)",
+  "In these repositories, not only the project’s": "이 저장소에서 (프로젝트 저장소 외에도)",
+  "In these projects": "이 프로젝트에서",
+  "Named places · not shared": "지정한 위치 · 공유 안 함"
 }

@@ -30,6 +30,8 @@ pub struct Gh {
     /// The program and what comes before the arguments; tests put a script in its place.
     program: Vec<String>,
     pub directory: PathBuf,
+    /// `owner/repo` asked about in place of the one of the directory.
+    pub repository: Option<String>,
 }
 
 impl Gh {
@@ -37,6 +39,7 @@ impl Gh {
         Self {
             program: program.to_vec(),
             directory,
+            repository: None,
         }
     }
 
@@ -64,6 +67,7 @@ impl Gh {
             .args(before)
             .args(arguments)
             .current_dir(&self.directory)
+            .envs(self.repository.iter().map(|named| ("GH_REPO", named)))
             .stdin(if input.is_some() {
                 Stdio::piped()
             } else {
@@ -132,11 +136,17 @@ pub enum Trigger {
     LinearAssigned,
     LinearCreated,
     LinearMoved,
+    /// New commits on an open pull request.
+    PrPushed,
+    /// A run of GitHub Actions is over.
+    WorkflowFinished,
+    /// The owner is named in a comment or a description in Linear.
+    LinearMentioned,
 }
 
 impl Trigger {
     /// Every one, with orcxide's name, Orca's name, and Orca's words for it.
-    pub const ALL: [(Self, &'static str, &'static str, &'static str); 24] = [
+    pub const ALL: [(Self, &'static str, &'static str, &'static str); 27] = [
         (
             Self::Issue,
             "github:issue",
@@ -270,6 +280,24 @@ impl Trigger {
             "When a Linear issue moves",
         ),
         (
+            Self::PrPushed,
+            "github:pr-pushed",
+            "github.pr_pushed",
+            "When a pull request gets new commits",
+        ),
+        (
+            Self::WorkflowFinished,
+            "github:workflow-finished",
+            "github.workflow_finished",
+            "When a workflow run finishes",
+        ),
+        (
+            Self::LinearMentioned,
+            "linear:mentioned",
+            "linear.mentioned",
+            "When mentioned in Linear",
+        ),
+        (
             Self::Webhook,
             "webhook",
             "webhook.call",
@@ -309,7 +337,7 @@ impl Trigger {
     pub const fn is_linear(self) -> bool {
         matches!(
             self,
-            Self::LinearAssigned | Self::LinearCreated | Self::LinearMoved
+            Self::LinearAssigned | Self::LinearCreated | Self::LinearMoved | Self::LinearMentioned
         )
     }
 
@@ -320,7 +348,11 @@ impl Trigger {
 
     /// Whether its events happen on an issue or pull request that can be answered on.
     pub const fn has_thread(self) -> bool {
-        self.is_github() && !matches!(self, Self::DeployFinished | Self::SecurityAlert | Self::Pr)
+        self.is_github()
+            && !matches!(
+                self,
+                Self::DeployFinished | Self::SecurityAlert | Self::WorkflowFinished | Self::Pr
+            )
     }
 
     /// Whether what the owner's own account does is left out: the bot and its workers act as the owner.
@@ -334,6 +366,7 @@ impl Trigger {
                 | Self::ReviewRequested
                 | Self::Assigned
                 | Self::PrReady
+                | Self::PrPushed
         ) || self.is_about_the_owner()
     }
 
@@ -354,7 +387,22 @@ impl Trigger {
             | Self::LinearAssigned
             | Self::LinearCreated
             | Self::LinearMoved
+            | Self::LinearMentioned
             | Self::SecurityAlert => &[],
+            Self::PrPushed => &[
+                "api",
+                "graphql",
+                "-F",
+                "owner={owner}",
+                "-F",
+                "name={repo}",
+                "-f",
+                events::PUSHES,
+            ],
+            Self::WorkflowFinished => &[
+                "api",
+                "repos/{owner}/{repo}/actions/runs?status=completed&per_page=50",
+            ],
             // Pull requests are among the issues here, and each says who its author is to the repository.
             Self::Issue | Self::PullRequest => &[
                 "api",
@@ -432,6 +480,8 @@ pub struct Event {
     pub text: String,
     /// The label that was added.
     pub label: Option<String>,
+    /// The project of a Linear issue: its name and its id.
+    pub projects: Vec<String>,
 }
 
 /// What an event has to have to start anything.
@@ -539,6 +589,7 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
                     url: url.to_owned(),
                     text: events::text_of(item),
                     label: None,
+                    projects: Vec::new(),
                 })
             } else {
                 let is_pull = !item["pull_request"].is_null();
@@ -554,6 +605,7 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
                     url: url.to_owned(),
                     text: events::text_of(item),
                     label: None,
+                    projects: Vec::new(),
                 })
             }
         })
@@ -561,19 +613,34 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
 }
 
 /// Ask `gh`, run as `program`, about the repository at `directory`.
+/// What happened in the repository of `directory`, or in the repositories of `places` when there are any.
 pub fn ask(
     program: &[String],
     trigger: Trigger,
     directory: &Path,
+    places: &[String],
     askers: Askers,
 ) -> Result<Vec<Event>, String> {
+    let mut gh = Gh::new(program, directory.to_path_buf());
+    if places.is_empty() {
+        return asked(&gh, trigger, askers);
+    }
+    let mut found = Vec::new();
+    for place in places {
+        gh.repository = Some(place.clone());
+        // Part of an answer would make what is missing new the next time.
+        found.extend(asked(&gh, trigger, askers).map_err(|error| format!("{place}: {error}"))?);
+    }
+    Ok(found)
+}
+
+fn asked(gh: &Gh, trigger: Trigger, askers: Askers) -> Result<Vec<Event>, String> {
     if trigger == Trigger::SecurityAlert {
-        return events::alerts(&Gh::new(program, directory.to_path_buf()));
+        return events::alerts(gh);
     }
     if trigger.question().is_empty() {
         return Ok(Vec::new());
     }
-    let gh = Gh::new(program, directory.to_path_buf());
     let answer = gh.run(trigger.question(), None)?;
     events(trigger, &String::from_utf8_lossy(&answer), askers)
 }
@@ -635,5 +702,18 @@ mod tests {
         assert_eq!(urls(&["kim"], &[]), ["u/2"]);
         assert_eq!(urls(&[], &["bot"]), ["u/1"]);
         assert_eq!(urls(&["kim", "bot"], &["kim"]), ["u/3"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn each_named_repository_is_asked_about() {
+        let script = r#"printf '[{"html_url":"%s/1","author_association":"OWNER"}]' "$GH_REPO""#;
+        let program = ["sh", "-c", script, "gh"].map(str::to_owned);
+        let places = ["o/a".to_owned(), "o/b".to_owned()];
+        let here = std::env::temp_dir();
+        let found =
+            ask(&program, Trigger::Issue, &here, &places, Askers::default()).expect("asked");
+        let urls: Vec<&str> = found.iter().map(|event| event.url.as_str()).collect();
+        assert_eq!(urls, ["o/a/1", "o/b/1"]);
     }
 }

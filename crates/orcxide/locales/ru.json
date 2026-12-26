@@ -3917,5 +3917,12 @@
   "{} can’t use it until you sign in again.": "{} не сможет пользоваться им, пока вы не войдёте снова.",
   "Its sign-in is ended.": "Вход в него будет завершён.",
   "Its tools are signed out: {}": "Из его инструментов будет выполнен выход: {}",
-  "{} is not given these tools.": "{} не получает эти инструменты."
+  "{} is not given these tools.": "{} не получает эти инструменты.",
+  "When a pull request gets new commits": "Когда в пул-реквесте появляются новые коммиты",
+  "When a workflow run finishes": "Когда завершается запуск workflow",
+  "When mentioned in Linear": "Когда вас упоминают в Linear",
+  "In these teams (keys)": "В этих командах (ключи)",
+  "In these repositories, not only the project’s": "В этих репозиториях, не только в репозитории проекта",
+  "In these projects": "В этих проектах",
+  "Named places · not shared": "Названные места · не передаётся"
 }

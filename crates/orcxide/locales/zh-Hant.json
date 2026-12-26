@@ -3917,5 +3917,12 @@
   "{} can’t use it until you sign in again.": "在你重新登入之前，{} 無法使用它。",
   "Its sign-in is ended.": "其登入將結束。",
   "Its tools are signed out: {}": "以下工具將登出：{}",
-  "{} is not given these tools.": "{} 不會取得這些工具。"
+  "{} is not given these tools.": "{} 不會取得這些工具。",
+  "When a pull request gets new commits": "當拉取請求有新提交時",
+  "When a workflow run finishes": "當工作流程執行結束時",
+  "When mentioned in Linear": "在 Linear 中被提及時",
+  "In these teams (keys)": "限這些團隊（代號）",
+  "In these repositories, not only the project’s": "限這些儲存庫（不限於專案的儲存庫）",
+  "In these projects": "限這些專案",
+  "Named places · not shared": "指定了位置 · 不分享"
 }

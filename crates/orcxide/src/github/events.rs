@@ -17,6 +17,11 @@ use crate::i18n::trf;
 pub const DEPLOYMENTS: &str = "query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){url \
      deployments(last:30){nodes{id environment latestStatus{state}}}}}";
 
+/// The open pull requests and their last commit.
+pub const PUSHES: &str = "query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){\
+     pullRequests(states:OPEN,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{url title body createdAt \
+     headRefOid isCrossRepository author{login} commits(last:1){nodes{commit{committedDate author{user{login}}}}}}}}}";
+
 /// The kinds of alerts of GitHub. What each holds is not read, only its address: one of a leaked secret holds it.
 const ALERTS: [&str; 3] = [
     "repos/{owner}/{repo}/dependabot/alerts?state=open&per_page=50",
@@ -43,6 +48,7 @@ fn event(key: String, url: &str, text: String) -> Event {
         url: url.to_owned(),
         text,
         label: None,
+        projects: Vec::new(),
     }
 }
 
@@ -50,6 +56,12 @@ pub(super) fn of(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<E
     let answer: Value = serde_json::from_str(answer).map_err(|error| error.to_string())?;
     if trigger == Trigger::DeployFinished {
         return Ok(deployments(&answer));
+    }
+    if trigger == Trigger::PrPushed {
+        return Ok(pushes(&answer, askers));
+    }
+    if trigger == Trigger::WorkflowFinished {
+        return Ok(workflow_runs(&answer, askers));
     }
     let list = answer.as_array();
     let list = list.ok_or_else(|| trf("the answer has no {}", &["list"]))?;
@@ -289,6 +301,46 @@ fn deployments(answer: &Value) -> Vec<Event> {
         .collect()
 }
 
+/// The pull requests whose head was committed after they were opened, by who committed it.
+fn pushes(answer: &Value, askers: Askers) -> Vec<Event> {
+    let nodes = answer["data"]["repository"]["pullRequests"]["nodes"].as_array();
+    let pushed = |item: &Value| {
+        let (url, head) = (item["url"].as_str()?, item["headRefOid"].as_str()?);
+        let commit = &item["commits"]["nodes"][0]["commit"];
+        // Both are written the same way, so they compare as text.
+        if commit["committedDate"].as_str()? <= item["createdAt"].as_str()? {
+            return None;
+        }
+        let by = commit["author"]["user"]["login"].as_str();
+        let by = by.or_else(|| item["author"]["login"].as_str());
+        askers
+            .counts(by, item["isCrossRepository"] == false)
+            .then(|| event(format!("{url}@{head}@pushed"), url, text_of(item)))
+    };
+    nodes.into_iter().flatten().filter_map(pushed).collect()
+}
+
+/// The runs of GitHub Actions that are over, each attempt once.
+fn workflow_runs(answer: &Value, askers: Askers) -> Vec<Event> {
+    let runs = answer["workflow_runs"].as_array();
+    let run = |item: &Value| {
+        let (url, id) = (item["html_url"].as_str()?, item["id"].as_u64()?);
+        let ours = item["head_repository"]["full_name"] == item["repository"]["full_name"];
+        let part = |name: &str| item[name].as_str().unwrap_or_default();
+        let text = format!(
+            "{}\n{}\n{}",
+            part("name"),
+            part("display_title"),
+            part("conclusion")
+        );
+        let attempt = item["run_attempt"].as_u64().unwrap_or(1);
+        askers
+            .counts(item["actor"]["login"].as_str(), ours)
+            .then(|| event(format!("run@{id}@{attempt}"), url, text))
+    };
+    runs.into_iter().flatten().filter_map(run).collect()
+}
+
 /// The open alerts of every kind that the repository has turned on.
 pub(super) fn alerts(gh: &Gh) -> Result<Vec<Event>, String> {
     let mut found = Vec::new();
@@ -467,5 +519,36 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].url, "https://github.com/o/r/deployments");
         assert_eq!(found[0].key, "deploy@a@SUCCESS");
+    }
+
+    #[test]
+    fn a_push_is_a_commit_after_the_pull_request_was_opened() {
+        let node = |url: &str, committed: &str, by: &str| {
+            format!(
+                r#"{{"url":"{url}","headRefOid":"h","createdAt":"2026-05-02T00:00:00Z","isCrossRepository":false,
+                "author":{{"login":"kim"}},"commits":{{"nodes":[{{"commit":{{"committedDate":"{committed}",
+                "author":{{"user":{{"login":"{by}"}}}}}}}}]}}}}"#
+            )
+        };
+        let answer = format!(
+            r#"{{"data":{{"repository":{{"pullRequests":{{"nodes":[{},{},{}]}}}}}}}}"#,
+            node("p/1", "2026-05-03T00:00:00Z", "kim"),
+            node("p/2", "2026-05-01T00:00:00Z", "kim"),
+            node("p/3", "2026-05-03T00:00:00Z", "me"),
+        );
+        assert_eq!(
+            keys(Trigger::PrPushed, &answer, Some("me")),
+            ["p/1@h@pushed"]
+        );
+    }
+
+    #[test]
+    fn each_attempt_of_a_workflow_run_is_one_event() {
+        let answer = r#"{"workflow_runs":[
+            {"id":7,"run_attempt":2,"html_url":"r/7","actor":{"login":"me"},"conclusion":"failure",
+             "head_repository":{"full_name":"o/r"},"repository":{"full_name":"o/r"}},
+            {"id":8,"html_url":"r/8","actor":{"login":"kim"},
+             "head_repository":{"full_name":"fork/r"},"repository":{"full_name":"o/r"}}]}"#;
+        assert_eq!(keys(Trigger::WorkflowFinished, answer, None), ["run@7@2"]);
     }
 }

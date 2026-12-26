@@ -88,7 +88,7 @@ impl Cadence {
 const FIRST: usize = 5;
 
 /// What starts an automation, as the form offers it; none is a schedule.
-const STARTS: [Option<Trigger>; 24] = [
+const STARTS: [Option<Trigger>; 27] = [
     None,
     Some(Trigger::Issue),
     Some(Trigger::PullRequest),
@@ -113,6 +113,9 @@ const STARTS: [Option<Trigger>; 24] = [
     Some(Trigger::PrReady),
     Some(Trigger::Conflicted),
     Some(Trigger::ChecksFinished),
+    Some(Trigger::PrPushed),
+    Some(Trigger::WorkflowFinished),
+    Some(Trigger::LinearMentioned),
 ];
 
 /// The cadence, day, time and minute that say these five fields; anything else is written as it is.
@@ -155,6 +158,9 @@ pub(super) struct Form {
     contains: Entity<InputState>,
     label: Entity<InputState>,
     subject: Entity<InputState>,
+    /// Where it listens: repositories or Linear teams, and Linear projects.
+    within: Entity<InputState>,
+    projects: Entity<InputState>,
     /// It runs a single time, on the first event.
     once: bool,
     /// All that can start it are shown, not only the first ones.
@@ -269,6 +275,8 @@ struct OnlyWhen<'a> {
     contains: &'a str,
     label: &'a str,
     subject: &'a str,
+    within: &'a str,
+    projects: &'a str,
 }
 
 impl<'a> OnlyWhen<'a> {
@@ -287,6 +295,28 @@ impl<'a> OnlyWhen<'a> {
         if filtered && !self.subject.is_empty() {
             options.extend(["--subject", self.subject]);
         }
+        if filtered && !self.within.is_empty() {
+            options.extend(["--in", self.within]);
+        }
+        if start.is_some_and(Trigger::is_linear) && !self.projects.is_empty() {
+            options.extend(["--project", self.projects]);
+        }
+    }
+}
+
+/// The options that say where the results go.
+fn results_options(
+    results_to: ResultsTo,
+    runs_in: RunsIn,
+    start: Option<Trigger>,
+) -> &'static [&'static str] {
+    match results_to {
+        ResultsTo::Thread if runs_in == RunsIn::New && start.is_some_and(Trigger::has_thread) => {
+            &["--results-to", "thread"]
+        }
+        ResultsTo::None => &["--results-to", "none"],
+        ResultsTo::React => &["--let-react"],
+        ResultsTo::Chat | ResultsTo::Thread => &[],
     }
 }
 
@@ -302,6 +332,8 @@ struct Written {
     contains: String,
     label: String,
     subject: String,
+    within: String,
+    projects: String,
     once: bool,
     schedule: Option<String>,
     runs_in: RunsIn,
@@ -322,6 +354,8 @@ impl Written {
             contains,
             label,
             subject,
+            within,
+            projects,
             once,
             schedule,
             runs_in,
@@ -378,6 +412,8 @@ impl Written {
             contains: &contains,
             label: &label,
             subject: &subject,
+            within: &within,
+            projects: &projects,
         };
         only.options(start, once, &mut options);
         let once = once && start.is_some();
@@ -386,18 +422,7 @@ impl Written {
         if runs_in == RunsIn::Chat {
             options.extend(["--runs-in", "chat"]);
         }
-        if results_to == ResultsTo::Thread
-            && runs_in == RunsIn::New
-            && start.is_some_and(Trigger::has_thread)
-        {
-            options.extend(["--results-to", "thread"]);
-        }
-        if results_to == ResultsTo::None {
-            options.extend(["--results-to", "none"]);
-        }
-        if results_to == ResultsTo::React {
-            options.push("--let-react");
-        }
+        options.extend(results_options(results_to, runs_in, start));
         if anyone && from_github {
             options.push("--anyone");
         }
@@ -465,6 +490,11 @@ impl Workbench {
         let contains = field(of(|a| a.contains.as_ref()), "");
         let label = field(of(|a| a.label.as_ref()), "");
         let subject = field(of(|a| a.subject.as_ref()), "owner/repo#1");
+        let within = field(
+            listed(was.as_ref().map(|a| &a.places.within)),
+            "owner/repo, ENG",
+        );
+        let projects = field(listed(was.as_ref().map(|a| &a.places.projects)), "");
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 8)
@@ -483,6 +513,8 @@ impl Workbench {
             contains,
             label,
             subject,
+            within,
+            projects,
             once: false,
             more: was
                 .as_ref()
@@ -541,6 +573,8 @@ impl Workbench {
             contains: value(&form.contains),
             label: value(&form.label),
             subject: value(&form.subject),
+            within: value(&form.within),
+            projects: value(&form.projects),
             once: form.once,
             schedule,
             runs_in: form.runs_in,
@@ -902,7 +936,19 @@ impl Workbench {
             } else {
                 "It is about this issue or pull request"
             }))
-            .child(Input::new(&form.subject).small());
+            .child(Input::new(&form.subject).small())
+            .child(note(if trigger.is_linear() {
+                "In these teams (keys)"
+            } else {
+                "In these repositories, not only the project’s"
+            }))
+            .child(Input::new(&form.within).small())
+            .children(trigger.is_linear().then(|| note("In these projects")))
+            .children(
+                trigger
+                    .is_linear()
+                    .then(|| Input::new(&form.projects).small()),
+            );
         let events = div().flex().flex_col().gap_1().children(once);
         if trigger.is_linear() {
             return events

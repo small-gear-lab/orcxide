@@ -3421,8 +3421,12 @@ the comments on issues and pull requests (not in their descriptions or in review
 request ready" in the repository's issue events. Conflicts and finished CI start once for each head of an open pull
 request of the repository; unlike in Orca they need no `subject=`.
 
-Not built: "pushed" on GitHub, workflow runs, `linear.mentioned`, `in=` and `project=`, results to the owner or a channel (orcxide has no connector that reaches them), and Gmail and
-Calendar events.
+Later added: `github.pr_pushed` (a head committed after the pull request was opened, by who committed it; asked with
+GraphQL), `github.workflow_finished` (each attempt of a finished run, those of this repository's own heads), and
+`linear.mentioned` (the owner's mention notifications). `in=` names other repositories (`gh` is asked once for each,
+with `GH_REPO`) or Linear team keys, `project=` Linear projects by name or id. An automation with them is left out of
+a shared bot. Not as Orca: `run=` for one workflow run is not there, and `from=` is still of GitHub only. Not verified
+against a real GitHub or Linear: the tests give the answers.
 
 ## Bots: the webhooks card (#655)
 

@@ -3917,5 +3917,12 @@
   "{} can’t use it until you sign in again.": "Yeniden oturum açana kadar {} bunu kullanamaz.",
   "Its sign-in is ended.": "Oturumu sonlandırılır.",
   "Its tools are signed out: {}": "Araçlarının oturumu kapatılır: {}",
-  "{} is not given these tools.": "Bu araçlar {} aracına verilmez."
+  "{} is not given these tools.": "Bu araçlar {} aracına verilmez.",
+  "When a pull request gets new commits": "Bir çekme isteğine yeni commit'ler geldiğinde",
+  "When a workflow run finishes": "Bir iş akışı çalışması bittiğinde",
+  "When mentioned in Linear": "Linear'da sizden bahsedildiğinde",
+  "In these teams (keys)": "Bu ekiplerde (anahtarlar)",
+  "In these repositories, not only the project’s": "Yalnızca projeninkinde değil, bu depolarda",
+  "In these projects": "Bu projelerde",
+  "Named places · not shared": "Adlı yerler · paylaşılmaz"
 }

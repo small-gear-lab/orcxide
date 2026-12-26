@@ -3917,5 +3917,12 @@
   "{} can’t use it until you sign in again.": "{} no podrá usarlo hasta que vuelvas a iniciar sesión.",
   "Its sign-in is ended.": "Se termina su inicio de sesión.",
   "Its tools are signed out: {}": "Se cierra la sesión de sus herramientas: {}",
-  "{} is not given these tools.": "{} no recibe estas herramientas."
+  "{} is not given these tools.": "{} no recibe estas herramientas.",
+  "When a pull request gets new commits": "Cuando una pull request recibe commits nuevos",
+  "When a workflow run finishes": "Cuando termina una ejecución de workflow",
+  "When mentioned in Linear": "Cuando te mencionan en Linear",
+  "In these teams (keys)": "En estos equipos (claves)",
+  "In these repositories, not only the project’s": "En estos repositorios, no solo el del proyecto",
+  "In these projects": "En estos proyectos",
+  "Named places · not shared": "Lugares nombrados · no se comparte"
 }
