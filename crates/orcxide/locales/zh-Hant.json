@@ -277,6 +277,7 @@
   "Start workspace": "啟動工作區",
   "Status": "狀態",
   "Stop editing": "停止編輯",
+  "Stop {}": "停止 {}",
   "Suggestions": "建議",
   "Team": "團隊",
   "Terminals on the host": "主機上的終端機",

@@ -24,6 +24,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Bot, Group, GroupError, ReplyMode};
 
+use super::chat::approval;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::sidebar::{Question, avatar};
@@ -47,6 +48,8 @@ pub(super) struct Room {
     scroll: ScrollHandle,
     /// The files and pictures to post with what is typed.
     attached: Vec<PathBuf>,
+    /// The permission requests that were answered here, so that no key is sent twice.
+    answered: Vec<(PathBuf, String)>,
 }
 
 /// What a member's chat is told to do: the turn itself is in the file, as others' words are no command.
@@ -326,6 +329,7 @@ impl Workbench {
                 said: None,
                 scroll: ScrollHandle::new(),
                 attached: Vec::new(),
+                answered: Vec::new(),
             };
         }
         self.overlay = Some(Overlay::Group);
@@ -914,6 +918,97 @@ impl Workbench {
             )
     }
 
+    /// Stop the turn of one member of the shown room, or of all: what is owed is not given, and an agent that works
+    /// on it or asks to be allowed something is interrupted with Escape, as its own Stop does.
+    fn stop_group(&mut self, bot: Option<&str>, cx: &mut Context<Self>) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let (id, thread) = (self.bots.room.id, self.bots.room.thread);
+        match store.groups().stop(id, thread, bot) {
+            Ok(chats) => {
+                for chat in chats {
+                    let busy =
+                        matches!(Status::read(&chat), Some(Status::Working | Status::Waiting));
+                    if let super::bot_items::To::Pane(view) = self.chat_of(Some(&chat)) {
+                        if busy {
+                            view.read(cx).send_key(b"\x1b");
+                        }
+                    } else if busy && let Some(pane) = self.pane_of(&chat) {
+                        // One that asks is told to nothing but its keys.
+                        pane.read(cx).send_key(b"\x1b");
+                    }
+                }
+                self.read_groups();
+            }
+            Err(error) => self.sidebar.report(error),
+        }
+        cx.notify();
+    }
+
+    /// The terminal of the chat that reports in this file.
+    fn pane_of(&self, chat: &Path) -> Option<Entity<crate::terminal_view::TerminalView>> {
+        let mut panes = self.panes.values();
+        let pane = panes.find(|pane| pane.status_file.as_deref() == Some(chat));
+        pane.map(|pane| pane.view.clone())
+    }
+
+    /// Answer the permission prompt of a member's chat, unless it asks for something else by now.
+    fn answer_member(
+        &mut self,
+        chat: &Path,
+        told: &str,
+        choice: approval::Choice,
+        cx: &mut Context<Self>,
+    ) {
+        if approval::waiting(chat).as_deref() == Some(told)
+            && let Some(view) = self.pane_of(chat)
+        {
+            view.read(cx).send_key(choice.keys());
+            let answered = (chat.to_owned(), told.to_owned());
+            self.bots.room.answered.push(answered);
+        }
+        cx.notify();
+    }
+
+    /// What the chats of the members of the shown room ask to be allowed.
+    fn member_requests(&self, group: &Group, cx: &Context<Self>) -> Vec<Div> {
+        let members = group.members_in(self.bots.room.thread).iter();
+        let asking = members.filter_map(|member| {
+            let chat = member.chat.clone()?;
+            let told = approval::waiting(&chat)?;
+            let bot = self.bot_in(&member.bot)?;
+            let answered = &self.bots.room.answered;
+            (!answered.iter().any(|(c, t)| *c == chat && *t == told)).then_some((bot, chat, told))
+        });
+        asking
+            .enumerate()
+            .filter_map(|(index, (bot, chat, told))| {
+                let request = approval::read(told.clone())?;
+                let folder = bot.folder.clone();
+                let answer: approval::Answer =
+                    std::rc::Rc::new(move |this, choice, window, cx| match choice {
+                        Some(choice) => this.answer_member(&chat, &told, choice, cx),
+                        None => this.open_member_chat(&folder, Some(&chat), window, cx),
+                    });
+                let card = Self::approval_card(Some(&request), &format!("-{index}"), &answer, cx);
+                Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(format!("{} · {}", bot.name, tr("Needs you"))),
+                        )
+                        .child(card),
+                )
+            })
+            .collect()
+    }
+
     /// Who has been asked and has not replied, with how its chat is.
     fn waiting_rows(&self, group: &Group, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         let muted = cx.theme().muted_foreground;
@@ -933,6 +1028,16 @@ impl Workbench {
                     _ => trf("Asking {}…", &[&bot.name]),
                 };
                 let (folder, chat) = (member.bot.clone(), member.chat.clone());
+                let stopped = member.bot.clone();
+                let stop = Button::new(("group-stop", index))
+                    .debug_selector(move || format!("group-stop-{index}"))
+                    .label(trf("Stop {}", &[&bot.name]))
+                    .ghost()
+                    .xsmall()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.stop_group(Some(&stopped), cx);
+                    }));
                 Some(
                     div()
                         .id(("asked", index))
@@ -945,6 +1050,7 @@ impl Workbench {
                         .cursor_pointer()
                         .child(Icon::new(IconName::LoaderCircle).size_3())
                         .child(said)
+                        .child(stop)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_member_chat(&folder, chat.as_ref(), window, cx);
                         })),
@@ -1120,7 +1226,8 @@ impl Workbench {
             .children(empty)
             .children(Self::message_rows(group, thread, cx))
             .children(paused)
-            .children(self.waiting_rows(group, cx));
+            .children(self.waiting_rows(group, cx))
+            .children(self.member_requests(group, cx));
         div()
             .size_full()
             .flex()

@@ -277,6 +277,7 @@
   "Start workspace": "Çalışma alanı başlat",
   "Status": "Durum",
   "Stop editing": "Düzenlemeyi bitir",
+  "Stop {}": "{} botunu durdur",
   "Suggestions": "Öneriler",
   "Team": "Ekip",
   "Terminals on the host": "Ana makinedeki terminaller",

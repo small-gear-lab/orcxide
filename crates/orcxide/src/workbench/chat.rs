@@ -5,7 +5,7 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
-mod approval;
+pub(super) mod approval;
 mod asides;
 mod branching;
 mod find;

@@ -277,6 +277,7 @@
   "Start workspace": "启动工作区",
   "Status": "状态",
   "Stop editing": "停止编辑",
+  "Stop {}": "停止 {}",
   "Suggestions": "建议",
   "Team": "团队",
   "Terminals on the host": "主机上的终端",

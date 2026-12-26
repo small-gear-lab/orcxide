@@ -277,6 +277,7 @@
   "Start workspace": "Démarrer un espace de travail",
   "Status": "Statut",
   "Stop editing": "Arrêter la modification",
+  "Stop {}": "Arrêter {}",
   "Suggestions": "Suggestions",
   "Team": "Équipe",
   "Terminals on the host": "Terminaux sur l’hôte",

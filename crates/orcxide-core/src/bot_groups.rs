@@ -53,6 +53,9 @@ pub struct Member {
     /// The last message it was told of.
     #[serde(default)]
     pub told: u64,
+    /// The owner stopped its turn: nothing it posts is taken until it is asked again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -651,6 +654,7 @@ impl Groups {
                 if let Some(member) = talk.member_mut(bot) {
                     member.owed.push(message);
                     member.asked = true;
+                    member.stopped = false;
                 }
             }
             Ok(reached)
@@ -682,6 +686,9 @@ impl Groups {
             let quiet = is_quiet_bot_reply(text);
             let mut talk = group.talk(thread)?;
             let member = talk.member_mut(&bot.folder).ok_or_else(not_member)?;
+            if member.stopped {
+                return Err("Your owner stopped this turn. Post nothing.".to_owned());
+            }
             member.asked = !member.owed.is_empty();
             if quiet {
                 return Ok(());
@@ -719,6 +726,7 @@ impl Groups {
                 if let Some(member) = talk.member_mut(&key) {
                     member.owed.push(message);
                     member.asked = true;
+                    member.stopped = false;
                 }
             }
             Ok(())
@@ -746,6 +754,35 @@ impl Groups {
                 member.told = last;
             }
             Ok(turn)
+        })
+    }
+
+    /// Stop the turns of a room, or the one of `bot`: what is owed is not given, and what a stopped member still
+    /// posts is not taken. The chats of those who were asked.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such room, or the file cannot be written.
+    pub fn stop(
+        &self,
+        id: u64,
+        thread: Option<u64>,
+        bot: Option<&str>,
+    ) -> Result<Vec<PathBuf>, String> {
+        self.one(id, |group| {
+            let talk = group.talk(thread)?;
+            let mut chats = Vec::new();
+            for member in talk.members.iter_mut() {
+                if !member.asked || bot.is_some_and(|bot| bot != member.bot) {
+                    continue;
+                }
+                // One that was not told yet has nothing to interrupt.
+                chats.extend(member.chat.clone().filter(|_| member.owed.is_empty()));
+                member.owed.clear();
+                member.asked = false;
+                member.stopped = true;
+            }
+            Ok(chats)
         })
     }
 
@@ -1004,6 +1041,31 @@ mod tests {
         assert!(turn.contains(&kept.display().to_string()), "{turn}");
         groups.delete(id).expect("deleted");
         assert!(!kept.exists() && shot.exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_stopped_turn_is_not_given_and_takes_no_reply() {
+        let (store, root, groups, bots, id) = room("group-stop");
+        groups.post(id, None, "go", &[], &bots, 1).expect("posted");
+        let sage = store.get("sage").expect("sage");
+        groups
+            .set_chat(id, None, "sage", Some("/sage".into()))
+            .expect("kept");
+        groups.take_turn(id, None, &sage).expect("taken");
+        assert_eq!(
+            groups.stop(id, None, None),
+            Ok(vec![PathBuf::from("/sage")])
+        );
+        let group = groups.list().expect("read").remove(0);
+        assert!(group.members.iter().all(|m| !m.asked && m.owed.is_empty()));
+        assert!(groups.reply(id, None, &sage, "late", &bots, 2).is_err());
+        groups
+            .post(id, None, "again", &[], &bots, 3)
+            .expect("posted");
+        groups
+            .reply(id, None, &sage, "now", &bots, 4)
+            .expect("taken");
         let _ = std::fs::remove_dir_all(root);
     }
 }

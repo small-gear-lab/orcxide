@@ -415,6 +415,7 @@
   "Status: {}": "状態: {}",
   "Stop all background terminals": "すべてのバックグラウンドのターミナルを停止",
   "Stop editing": "編集を終了",
+  "Stop {}": "{}を停止",
   "Submit": "送信",
   "Suggestions": "提案",
   "Summarize and compact the conversation": "会話を要約して圧縮",

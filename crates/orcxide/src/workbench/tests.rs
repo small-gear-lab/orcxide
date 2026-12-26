@@ -7924,6 +7924,41 @@ fn a_new_thread_of_a_group_starts_the_members_on_chats_of_their_own(cx: &mut Tes
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn a_member_that_asks_is_answered_in_the_room_and_can_be_stopped(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-group-stop", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let groups = store.groups();
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("@Rex look");
+    cx.simulate_keystrokes("enter");
+    told(&root, "answer in the group chat", cx);
+    let chat = groups.list().expect("read")[0].members[1].chat.clone();
+    let chat = chat.expect("a chat");
+    let request = r#"{"tool_name":"Bash","tool_input":{"command":"npm test"}}"#;
+    std::fs::write(crate::status::permission_file(&chat), request).expect("request");
+    std::fs::write(&chat, "waiting").expect("status");
+    cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    press("allow-0", cx);
+    // It is answered once: the card goes until the agent asks for something else.
+    assert!(cx.debug_bounds("allow-0").is_none());
+
+    press("group-stop-0", cx);
+    assert!(cx.debug_bounds("asked-0").is_none());
+    let rex = store.get("rex").expect("rex");
+    assert!(
+        groups
+            .reply(1, None, &rex, "late", &store.list(), 2)
+            .is_err()
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The soul of Scout, in its editor in the settings.
 fn in_the_soul_of_scout<'a>(
     name: &str,

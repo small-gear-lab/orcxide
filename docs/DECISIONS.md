@@ -1380,7 +1380,12 @@ Pictures and files are posted by dropping them on the room, pasting them or "Att
 the limits of an item's comment. They are copied beside the groups, readable by the owner only, and each turn names
 the copies. Deleting a group says how many copies go. Not as Orca: a bot posts no files back.
 
-Missing: Stop, permission questions answered in the room, the transcript of a turn, peer mail
+A permission request of a member's chat is shown in the room with the card of the chat, and answered with the same
+keys. "Stop" beside who was asked, as in Orca, gives nothing that is still owed, presses Escape in a chat that works
+or asks, and refuses what a stopped member still posts until it is asked again. Questions with choices are answered
+in the member's chat.
+
+Missing: the transcript of a turn, peer mail
 between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
 
 ## Bots: the tidy-up and the editor of the soul (#328)

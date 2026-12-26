@@ -277,6 +277,7 @@
   "Start workspace": "Создать рабочую область",
   "Status": "Статус",
   "Stop editing": "Закончить редактирование",
+  "Stop {}": "Остановить {}",
   "Suggestions": "Предложения",
   "Team": "Команда",
   "Terminals on the host": "Терминалы на хосте",

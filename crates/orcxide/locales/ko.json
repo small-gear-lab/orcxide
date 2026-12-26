@@ -277,6 +277,7 @@
   "Start workspace": "워크스페이스 시작",
   "Status": "상태",
   "Stop editing": "편집 마치기",
+  "Stop {}": "{} 중지",
   "Suggestions": "제안",
   "Team": "팀",
   "Terminals on the host": "호스트의 터미널",
