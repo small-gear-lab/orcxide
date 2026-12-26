@@ -46,7 +46,7 @@ use serde_json::json;
 use crate::backend::{Backend, Change, Client, Repositories};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 35] = [
+pub const COMMANDS: [&str; 36] = [
     "jira",
     "linear",
     "tracker",
@@ -65,6 +65,7 @@ pub const COMMANDS: [&str; 35] = [
     "skills",
     "mcp",
     "automation",
+    "automations",
     "orchestration",
     "github",
     "app",
@@ -157,6 +158,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide skill install-cli [--for ...]        teach the agents these commands
   orcxide mcp list                 MCP servers of orcxide, of the agents and of the repository here
   orcxide mcp import NAME          print one of an agent as configuration of orcxide
+  orcxide automations list|show|create|watch-pr|edit|trigger-options|remove|run|cancel-run|runs
+                                   as Orca has them; `orcxide help automations`
   orcxide automation add NAME --schedule \"M H D M W\" --prompt TEXT
           [--agent claude|codex] [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse] [--disabled]
   orcxide automation add NAME --on github:issue|github:pr|github:checks-failed --prompt TEXT [--anyone]
@@ -688,9 +691,9 @@ mod tests {
             let words: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
             refusal(&words, Path::new("/"), &search)
         };
-        let unknown = Some("Unknown command: automations".to_owned());
-        assert_eq!(said("automations --help"), unknown);
-        assert_eq!(said("automations"), unknown);
+        let unknown = Some("Unknown command: automatons".to_owned());
+        assert_eq!(said("automatons --help"), unknown);
+        assert_eq!(said("automatons"), unknown);
         assert_eq!(said("--bogus sh"), Some("Unknown flag: --bogus".to_owned()));
         assert_eq!(said("-v"), Some("Unknown flag: -v".to_owned()));
         assert!(said("./no-such-program").is_some());

@@ -1,6 +1,7 @@
 //! `orcxide automation ...`, and the starting of what is due.
 
 mod edit;
+pub mod orca;
 mod results;
 mod watch;
 pub use results::RUN_KEY;

@@ -3357,3 +3357,18 @@ file name says which mascot and color it is; so everything that shows a bot's pi
 as its copy is deleted; replacing a mascot does not. Bots made by the command line keep the badge of their name.
 Missing: outfits, generated pictures, any color of one's own, the crop of a brought picture to a square file, and the
 icons of folders.
+
+## `automations`, as Orca names it (#658)
+
+`orcxide automations` has Orca's commands and flags over the same automations as the older `automation`, which still
+works. The id of an automation is its name. `--trigger` takes Orca's presets, a cron expression or the RRULE forms that
+Orca takes, and is kept as cron. `--on` takes `github.issue_opened`, `github.pr_opened`, `github.ci_failed` and
+`webhook`, one for each automation, narrowed by `from=` and `except=` only.
+
+As elsewhere, what deletes or writes over something asks for `--force`: `remove`, which Orca does not ask for, `edit`
+over a value and `cancel-run`. `watch-pr` and `--once` need `--bot`.
+
+Not taken, as orcxide has nothing behind them: `--repo`, `--project`, `--host`, `--setup`, `--base-branch`,
+`--workspace-mode` and `--source-context` (no new worktree for each run), `--timezone`, `--precheck-timeout` (60
+seconds), `--extra-agent-args`, `--agent`/`--model`/`--effort` of a bot's automation, `--item`, `--runs-in chat:<id>` and
+the other places of `--results-to`.
