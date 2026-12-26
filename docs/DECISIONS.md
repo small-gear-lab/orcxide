@@ -3465,3 +3465,13 @@ exit codes (2 invalid, 3 approval needed). A new version asks again, as in the w
 ask for `--force`. Install takes the id of a catalog entry; Git URLs and folders are not taken, as the window takes
 none. Not built: `create`, `types`, `test`, `check`, `release-entry`, `logs`, `system`, `restart`, `dev`, `open` and
 `shot`, which serve Orca's plugin runtime and authoring.
+
+## Disabled agents, launch commands and default models (#646)
+
+- As in Orca, `agents.disabled` takes an agent out of every list and refuses to start or continue it; its status hooks
+  are taken out too. Its conversations stay where they are.
+- `agents.settings.<id>.command` takes the place of the program. Orca gives it to a shell; here it is split into words
+  and run without one, so a line that needs a shell is refused when the settings are read. An agent that is not found
+  on `PATH` is offered when its command can be run.
+- `model` and `effort` are given to a new session only, and not to one whose arguments name their own, as Orca yields
+  to them. An effort is chosen for a model: without a default model it is not used.

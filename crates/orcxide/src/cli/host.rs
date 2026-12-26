@@ -338,7 +338,10 @@ fn switch_hooks(
     configure(file, |agents| {
         agents.insert("status_hooks", value(on));
     })?;
-    let failed = agent_hooks::install(places, search, on);
+    let managed = Path::new(crate::config::MANAGED);
+    let disabled =
+        Config::load_from(Some(file), managed).map_or_default(|config| config.agents.disabled);
+    let failed = agent_hooks::install(places, search, on, &disabled);
     Ok(hooks_said(on, &failed))
 }
 

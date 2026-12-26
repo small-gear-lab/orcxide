@@ -870,8 +870,8 @@ fn installed(search: &OsStr) -> impl Iterator<Item = &'static str> {
 }
 
 /// Make the files of the agents as the setting says: with the hooks for each that is installed when `on`, and
-/// without them otherwise. Gives what could not be done.
-pub fn install(places: &Places, search: &OsStr, on: bool) -> Vec<String> {
+/// without them otherwise. Those of an agent in `disabled` are taken out too. Gives what could not be done.
+pub fn install(places: &Places, search: &OsStr, on: bool, disabled: &[String]) -> Vec<String> {
     let mut failed = Vec::new();
     if on {
         let script = places.script();
@@ -882,8 +882,9 @@ pub fn install(places: &Places, search: &OsStr, on: bool) -> Vec<String> {
     }
     let here: Vec<&str> = installed(search).collect();
     for agent in AGENTS_WITH_FILES {
-        if (!on || here.contains(&agent))
-            && let Err(error) = apply(places, agent, on)
+        let wanted = on && !disabled.iter().any(|id| id == agent);
+        if (!wanted || here.contains(&agent))
+            && let Err(error) = apply(places, agent, wanted)
         {
             failed.push(error);
         }

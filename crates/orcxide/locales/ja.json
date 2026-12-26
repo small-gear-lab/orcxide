@@ -3700,5 +3700,7 @@
   "No issue or pull request is at that address": "そのアドレスに Issue もプルリクエストもありません",
   "Columns": "列",
   "Add item": "アイテムを追加",
-  "Browse all": "すべて表示"
+  "Browse all": "すべて表示",
+  "Agent {} is disabled. Choose an enabled agent.": "エージェント {} は無効です。有効なエージェントを選んでください。",
+  "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does": "agents.settings.{}.command: プログラムとその引数を書いてください。シェルにしかできない書き方は使えません"
 }

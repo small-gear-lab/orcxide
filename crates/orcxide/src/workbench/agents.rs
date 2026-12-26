@@ -21,9 +21,10 @@ use super::hosts::{hooks, on_host};
 use super::presence::speaking;
 use super::side::Side;
 use super::{Overlay, Workbench, bots, presence};
+use crate::config::disabled_agent;
 use crate::config::{AgentsConfig, Surface};
 use crate::launch::{
-    Launch, for_bot, grant_secrets, launches_of, select_account, terminal_command,
+    Launch, for_bot, for_new_session, grant_secrets, launches_of, terminal_command,
 };
 use crate::said::Said;
 use crate::saved::Asleep;
@@ -103,6 +104,8 @@ impl AgentsConfig {
         self.default.clone_from(&config.default);
         self.default_surface = config.default_surface;
         self.trust_folders = config.trust_folders;
+        self.disabled.clone_from(&config.disabled);
+        self.settings.clone_from(&config.settings);
     }
 }
 
@@ -153,8 +156,9 @@ impl Workbench {
             .or_else(|| std::env::var_os("PATH"))
             .unwrap_or_default();
         let on = self.agents.status_hooks;
+        let disabled = self.agents.disabled.clone();
         std::thread::spawn(move || {
-            for error in crate::agent_hooks::install(&places, &search, on) {
+            for error in crate::agent_hooks::install(&places, &search, on, &disabled) {
                 eprintln!("orcxide: hooks: {error}");
             }
         });
@@ -185,12 +189,14 @@ impl Workbench {
             name,
             program,
             arguments,
+            head: 0,
             environment: Vec::new(),
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
         };
-        let updates = AGENTS.iter().filter_map(|agent| {
+        let enabled = || AGENTS.iter().filter(|a| self.agents.enabled(a.id));
+        let updates = enabled().filter_map(|agent| {
             let program = agent.installed(&search)?;
             let arguments = agent.update_arguments()?.iter().map(ToString::to_string);
             Some(chore(
@@ -199,7 +205,7 @@ impl Workbench {
                 arguments.collect(),
             ))
         });
-        let installs = AGENTS.iter().filter_map(|agent| {
+        let installs = enabled().filter_map(|agent| {
             if agent.installed(&search).is_some() {
                 return None;
             }
@@ -281,7 +287,12 @@ impl Workbench {
             keyed("opencode").filter(|l| agent == "opencode2" && crate::opencode::is_2(&l.program))
         });
         let Some(mut launch) = found.cloned() else {
-            self.sidebar.report(trf("{} is not installed", &[agent]));
+            let why = if self.agents.enabled(agent) {
+                trf("{} is not installed", &[agent])
+            } else {
+                disabled_agent(agent)
+            };
+            self.sidebar.report(why);
             cx.notify();
             return false;
         };
@@ -413,7 +424,7 @@ impl Workbench {
         self.told_by_bot(&mut launch, bot.as_ref(), resumed);
         // After the bot has seen which agent it is.
         if !resumed {
-            select_account(&mut launch, &self.agents);
+            for_new_session(&mut launch, &self.agents);
         }
         self.keep_on_host(&mut launch, None);
         let directory = self.workspace().path.clone();

@@ -906,9 +906,25 @@ pub enum Surface {
     Chat,
 }
 
+impl AgentsConfig {
+    /// Whether the agent of this key (its id, with an account after a `:`) is offered and may be started.
+    pub fn enabled(&self, key: &str) -> bool {
+        let id = key.split(':').next().unwrap_or(key);
+        !self.disabled.iter().any(|disabled| disabled == id)
+    }
+}
+
+/// What is said of an agent that was turned off and is asked for.
+pub fn disabled_agent(key: &str) -> String {
+    let id = key.split(':').next().unwrap_or(key);
+    trf("Agent {} is disabled. Choose an enabled agent.", &[id])
+}
+
 /// How the agents are started.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Switches of the file, each of its own.
+#[allow(clippy::struct_excessive_bools)]
 pub struct AgentsConfig {
     /// What agents may do without asking, unless said otherwise for one.
     pub permissions: Permissions,
@@ -917,6 +933,8 @@ pub struct AgentsConfig {
     pub default_surface: Surface,
     /// Stop an agent that was done and not looked at for this long, to continue it when asked; never when 0.
     pub hibernate_after_minutes: u32,
+    /// Agents that are not offered and cannot be started, by their ids.
+    pub disabled: Vec<String>,
     /// What differs for one agent, by its id.
     pub settings: BTreeMap<String, AgentSettings>,
     /// Accounts kept apart, each in a configuration directory of its own.
@@ -942,6 +960,7 @@ impl Default for AgentsConfig {
             default: String::new(),
             default_surface: Surface::Terminal,
             hibernate_after_minutes: 0,
+            disabled: Vec::new(),
             settings: BTreeMap::new(),
             accounts: Vec::new(),
             selected: BTreeMap::new(),
@@ -957,6 +976,12 @@ impl Default for AgentsConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct AgentSettings {
     pub permissions: Option<Permissions>,
+    /// Takes the place of the program that starts it, with words of its own.
+    pub command: Option<String>,
+    /// The model a new session is started with; the agent's own choice without one.
+    pub model: Option<String>,
+    /// How much effort that model is started with.
+    pub effort: Option<String>,
     /// Added to the arguments.
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
@@ -1552,6 +1577,16 @@ impl Config {
             return Err(trf(
                 "agents.accounts {}: the agent is claude or codex, and the directory is an absolute path",
                 &[&format!("{:?}", bad.name)],
+            ));
+        }
+        if let Some((id, _)) = config.agents.settings.iter().find(|(_, own)| {
+            own.command
+                .as_deref()
+                .is_some_and(|line| crate::bot_tools::words(line).is_none_or(|w| w.is_empty()))
+        }) {
+            return Err(trf(
+                "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does",
+                &[id],
             ));
         }
         if config.agents.custom.iter().any(|a| a.command.is_empty()) {

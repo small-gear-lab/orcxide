@@ -67,6 +67,7 @@ pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launc
         name,
         program: "sh".into(),
         arguments: all,
+        head: 0,
         environment: Vec::new(),
         mcp_servers: Vec::new(),
         prompt: None,

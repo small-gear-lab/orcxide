@@ -178,7 +178,10 @@ pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, hist
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use mascots::{MASCOT_COLORS, MASCOT_SKY, mascot_of, mascot_svg, pickable_mascots};
-pub use models::{Model, model_arguments, models, names_a_model};
+pub use models::{
+    Model, effort_arguments, effort_name, efforts, model_arguments, models, names_a_model,
+    names_an_effort,
+};
 pub use navigation::{Location, Signature, declares, definitions, name_at, references, signature};
 pub use nested::{Folder, scan_folder};
 pub use project_icon::{MAX_PICTURE_BYTES, ProjectIcon, favicon_url, github_avatar_url, monogram};

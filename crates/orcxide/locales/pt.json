@@ -3701,5 +3701,7 @@
   "No issue or pull request is at that address": "Não há issue nem pull request nesse endereço",
   "Columns": "Colunas",
   "Add item": "Adicionar item",
-  "Browse all": "Ver todos"
+  "Browse all": "Ver todos",
+  "Agent {} is disabled. Choose an enabled agent.": "O agente {} está desativado. Escolha um agente ativado.",
+  "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does": "agents.settings.{}.command: um programa e seus argumentos, sem nada que só um shell faça"
 }

@@ -1425,6 +1425,7 @@ mod tests {
                 name: "talker".to_owned(),
                 program: PathBuf::from("sh"),
                 arguments: vec!["-c".to_owned(), "echo said this; sleep 60".to_owned()],
+                head: 0,
                 environment: Vec::new(),
                 mcp_servers: Vec::new(),
                 prompt: None,

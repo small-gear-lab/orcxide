@@ -3701,5 +3701,7 @@
   "No issue or pull request is at that address": "По этому адресу нет ни задачи, ни PR",
   "Columns": "Столбцы",
   "Add item": "Добавить элемент",
-  "Browse all": "Все проекты"
+  "Browse all": "Все проекты",
+  "Agent {} is disabled. Choose an enabled agent.": "Агент {} отключён. Выберите включённый агент.",
+  "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does": "agents.settings.{}.command: программа и её аргументы без конструкций, доступных только оболочке"
 }

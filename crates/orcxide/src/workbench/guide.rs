@@ -219,7 +219,7 @@ impl Workbench {
         let search = self.search_path();
         AGENTS
             .iter()
-            .filter(|agent| agent.installed(&search).is_some())
+            .filter(|agent| agent.installed(&search).is_some() && self.agents.enabled(agent.id))
             .map(|agent| agent.id)
             .collect()
     }

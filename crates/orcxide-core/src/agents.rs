@@ -3,6 +3,9 @@
 //   src/shared/agent-launch/catalog/tui-agent-display-names.ts
 //   src/shared/agent-launch/permissions/tui-agent-permissions.ts
 //   src/shared/agent-session/lifecycle/launch/agent-session-setup-commands.ts (the install commands)
+// The home pages are from these files at commit 9e2ada721b08:
+//   src/renderer/src/lib/agent-catalog/agent-catalog-entries-primary.ts
+//   src/renderer/src/lib/agent-catalog/agent-catalog-entries-secondary.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The command line agents that can be started in a terminal.
@@ -95,6 +98,62 @@ impl Agent {
             "dsh" => "npm install -g @deepseek-ai/dsh",
             "qoder-cn" => "curl -fsSL https://qoder.com.cn/install | bash",
             "antigravity" => "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+            _ => return None,
+        })
+    }
+
+    /// Where Orca sends one who wants to read about it.
+    #[must_use]
+    pub fn homepage(&self) -> Option<&'static str> {
+        Some(match self.id {
+            "claude" => "https://code.claude.com/docs",
+            "codex" => "https://github.com/openai/codex",
+            "copilot" => "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
+            "opencode" => "https://opencode.ai/docs/cli/",
+            "opencode2" => "https://opencode.ai/v2/docs/",
+            "gemini" => "https://github.com/google-gemini/gemini-cli",
+            "antigravity" => "https://antigravity.google/docs/getting-started?tab=cli",
+            "cursor" => "https://cursor.com/cli",
+            "grok" => "https://x.ai/cli",
+            "droid" => "https://docs.factory.ai/cli/getting-started/quickstart",
+            "amp" => "https://ampcode.com/manual#install",
+            "aider" => "https://aider.chat/docs/",
+            "goose" => "https://goose-docs.ai/docs/quickstart/",
+            "openclaude" => "https://openclaude.gitlawb.com/",
+            "codebuddy" => "https://www.codebuddy.ai/cli",
+            "devin" => "https://devin.ai/cli",
+            "ante" => "https://github.com/AntigmaLabs/ante-preview",
+            "trae" => "https://docs.trae.cn/cli_get-started-with-trae-cli",
+            "muse" => "https://dev.meta.ai/docs/muse-code",
+            "dsh" => "https://deepseek-harness.github.io/deepseek-harness/",
+            "reasonix" => "https://github.com/esengine/DeepSeek-Reasonix",
+            "zcode" => "https://zcode.z.ai/en/docs",
+            "autohand" => "https://github.com/autohandai/code-cli",
+            "mimo-code" => "https://mimo.xiaomi.com/coder",
+            "minimax-code" => "https://agent.minimax.io/download",
+            "pi" => "https://pi.dev",
+            "omp" => "https://omp.sh",
+            "prime-agent" => "https://github.com/PrimeIntellect-ai/prime-agent",
+            "qoder" => "https://docs.qoder.com/cli/overview",
+            "qoder-cn" => "https://docs.qoder.cn/cli/overview",
+            "kilo" => "https://kilo.ai/docs/cli",
+            "kiro" => "https://kiro.dev/docs/cli/",
+            "crush" => "https://github.com/charmbracelet/crush",
+            "aug" => "https://docs.augmentcode.com/cli/overview",
+            "cline" => "https://docs.cline.bot/cline-cli/overview",
+            "codebuff" => "https://www.codebuff.com/docs/help/quick-start",
+            "freebuff" => "https://freebuff.com/cli",
+            "command-code" => "https://commandcode.ai/docs/quickstart",
+            "continue" => "https://docs.continue.dev/cli/quickstart",
+            "kimi" => "https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started.html",
+            "mistral-vibe" => "https://github.com/mistralai/mistral-vibe",
+            "qwen-code" => "https://github.com/QwenLM/qwen-code",
+            "rovo" => {
+                "https://support.atlassian.com/rovo/docs/install-and-run-rovo-dev-cli-on-your-device/"
+            }
+            "hermes" => "https://hermes-agent.nousresearch.com/docs/",
+            "openclaw" => "https://github.com/openclaw/openclaw",
+            "jcode" => "https://github.com/1jehuang/jcode",
             _ => return None,
         })
     }
@@ -230,6 +289,11 @@ mod tests {
         assert_eq!(claude.installed(search), Some(directory.join("claude")));
         assert_eq!(claude.installed(OsStr::new(".")), None);
         let _ = fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn every_agent_has_a_home_page() {
+        assert!(AGENTS.iter().all(|a| a.homepage().is_some()));
     }
 
     #[test]

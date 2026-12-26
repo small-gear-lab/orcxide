@@ -3701,5 +3701,7 @@
   "No issue or pull request is at that address": "該網址沒有議題或提取請求",
   "Columns": "欄位",
   "Add item": "新增項目",
-  "Browse all": "瀏覽全部"
+  "Browse all": "瀏覽全部",
+  "Agent {} is disabled. Choose an enabled agent.": "代理程式 {} 已停用。請選擇已啟用的代理程式。",
+  "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does": "agents.settings.{}.command：一個程式及其引數，不含只有 shell 才能處理的內容"
 }

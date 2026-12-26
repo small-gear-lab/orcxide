@@ -4,9 +4,9 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use orcxide_core::{
-    AGENTS, BOUND_PROJECT_VARIABLE, Bot, BotError, Bots, Permissions, Roots,
-    SECRET_GRANTS_VARIABLE, add_prompt, bot_first_prompt, bot_instructions, find_command,
-    model_arguments, names_a_model,
+    AGENTS, Agent, BOUND_PROJECT_VARIABLE, Bot, BotError, Bots, Permissions, Roots,
+    SECRET_GRANTS_VARIABLE, add_prompt, bot_first_prompt, bot_instructions, effort_arguments,
+    efforts, find_command, model_arguments, names_a_model, names_an_effort,
 };
 use orcxide_terminal::SpawnOptions;
 
@@ -37,6 +37,8 @@ pub struct Launch {
     pub name: String,
     pub program: PathBuf,
     pub arguments: Vec<String>,
+    /// How many of the first arguments are part of the command, before which nothing is put.
+    pub head: usize,
     pub environment: Vec<(String, String)>,
     /// The MCP servers for this agent, of which its workspace decides.
     pub mcp_servers: Vec<McpServer>,
@@ -46,15 +48,40 @@ pub struct Launch {
     pub host: Option<OnHost>,
 }
 
+/// The program and first words that start `agent`: those of the command the user gave in its place, when that
+/// can be run, and else the installed one.
+pub fn command_of(
+    agent: &Agent,
+    own: Option<&str>,
+    search: &OsStr,
+) -> Option<(PathBuf, Vec<String>)> {
+    let Some(line) = own.filter(|line| !line.trim().is_empty()) else {
+        return Some((agent.installed(search)?, Vec::new()));
+    };
+    let mut words = crate::bot_tools::words(line)?.into_iter();
+    let command = words.next()?;
+    let program = if command.contains('/') {
+        Some(PathBuf::from(&command)).filter(|program| program.is_file())
+    } else {
+        find_command(&command, search)
+    };
+    Some((program?, words.collect()))
+}
+
 /// The installed agents and the commands of the user.
 pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
-    let known = AGENTS.iter().filter_map(|agent| {
-        let program = agent.installed(search)?;
+    let enabled = AGENTS.iter().filter(|agent| agents.enabled(agent.id));
+    let known = enabled.filter_map(|agent| {
         let own = agents.settings.get(agent.id);
+        let (program, mut head) =
+            command_of(agent, own.and_then(|s| s.command.as_deref()), search)?;
         let permissions = own
             .and_then(|s| s.permissions)
             .unwrap_or(agents.permissions);
-        let (mut arguments, mut environment) = agent.launch(permissions);
+        let (added, mut environment) = agent.launch(permissions);
+        let words = head.len() + agent.launch(Permissions::Manual).0.len();
+        let mut arguments = std::mem::take(&mut head);
+        arguments.extend(added);
         if let Some(own) = own {
             arguments.extend(own.args.iter().cloned());
             environment.extend(own.env.iter().map(|(n, v)| (n.clone(), v.clone())));
@@ -66,6 +93,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             name: agent.name.to_owned(),
             program,
             arguments,
+            head: words,
             environment,
             mcp_servers: agents.mcp_servers.clone(),
             prompt: None,
@@ -81,6 +109,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             name: custom.name.clone(),
             program: find_command(command, search).unwrap_or_else(|| command.into()),
             arguments: arguments.to_vec(),
+            head: 0,
             environment: Vec::new(),
             mcp_servers: Vec::new(),
             prompt: None,
@@ -111,9 +140,39 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
     launches.into_iter().chain(custom).collect()
 }
 
+/// Give a new session what the settings start one with: the account that is chosen for its agent, and the model
+/// and effort of the agent, unless its arguments name their own.
+pub fn for_new_session(launch: &mut Launch, agents: &AgentsConfig) {
+    select_account(launch, agents);
+    let Some(id) = launch.id else {
+        return;
+    };
+    let Some(own) = agents.settings.get(id) else {
+        return;
+    };
+    // An effort is chosen for a model; with another one it may not be offered.
+    let Some(model) = own.model.as_deref().filter(|m| !m.is_empty()) else {
+        return;
+    };
+    // After a `--` there are words for the agent, not options.
+    let end = launch.arguments.iter().position(|a| a == "--");
+    let at = end.unwrap_or(launch.arguments.len());
+    if names_a_model(id, &launch.arguments[..at]) {
+        return;
+    }
+    let mut chosen = model_arguments(id, model).to_vec();
+    if let Some(effort) = own.effort.as_deref()
+        && efforts(id, model).contains(&effort)
+        && !names_an_effort(id, &launch.arguments[..at])
+    {
+        chosen.extend(effort_arguments(id, effort));
+    }
+    launch.arguments.splice(at..at, chosen);
+}
+
 /// Give a new session of a plain agent the account that is chosen for it. A conversation that goes on stays with the
 /// one it was had with.
-pub fn select_account(launch: &mut Launch, agents: &AgentsConfig) {
+fn select_account(launch: &mut Launch, agents: &AgentsConfig) {
     // The directory of an account is of this computer.
     let plain = launch.id.filter(|id| launch.key.as_deref() == Some(*id));
     let Some(id) = plain.filter(|_| launch.host.is_none()) else {
@@ -287,9 +346,10 @@ fn allow(launch: &mut Launch, id: &str, permissions: Permissions) {
     }
     let (arguments, environment) = agent.launch(permissions);
     // Before what is appended to the agent's own, as at any start.
+    let at = launch.head.min(launch.arguments.len());
     launch
         .arguments
-        .splice(0..0, arguments[base..].iter().cloned());
+        .splice(at..at, arguments[base..].iter().cloned());
     launch.environment.extend(environment);
 }
 
@@ -437,6 +497,7 @@ mod tests {
             name: "Claude".to_owned(),
             program: "claude".into(),
             arguments: with(Permissions::Yolo),
+            head: 0,
             environment: Vec::new(),
             mcp_servers: Vec::new(),
             prompt: None,
@@ -482,6 +543,7 @@ mod tests {
             name: "Claude".to_owned(),
             program: "claude".into(),
             arguments: Vec::new(),
+            head: 0,
             environment: Vec::new(),
             mcp_servers: vec![server("app", "/srv/app"), server("other", "/srv/other")],
             prompt: None,
@@ -502,5 +564,92 @@ mod tests {
         let grants = value(&launch, orcxide_core::SECRET_GRANTS_VARIABLE);
         assert_eq!(grants.as_deref(), Some("A,B"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The agents of a search path that has `names`.
+    fn launches(config: &str, names: &[&str]) -> Vec<super::Launch> {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let directory =
+            std::env::temp_dir().join(format!("orcxide-launch-{}-{next}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("directory");
+        for name in names {
+            crate::stand_in::write(directory.join(name), "#!/bin/sh\n");
+        }
+        let config = crate::config::Config::parse(config).expect("settings");
+        let found = super::launches_of(&config.agents, directory.as_os_str());
+        let _ = std::fs::remove_dir_all(&directory);
+        found
+    }
+
+    #[test]
+    fn a_disabled_agent_is_not_offered() {
+        let both = launches("", &["claude", "codex"]);
+        assert_eq!(both.len(), 2);
+        let one = launches("[agents]\ndisabled = [\"codex\"]", &["claude", "codex"]);
+        assert_eq!(
+            one.iter().map(|l| l.id).collect::<Vec<_>>(),
+            [Some("claude")]
+        );
+    }
+
+    #[test]
+    fn a_command_of_the_user_takes_the_place_of_the_program() {
+        let config =
+            "[agents.settings.kiro]\ncommand = \"wrap 'kiro cli'\"\npermissions = \"yolo\"";
+        let found = launches(config, &["wrap"]);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].program.ends_with("wrap"));
+        assert_eq!(
+            found[0].arguments,
+            ["kiro cli", "chat", "--tui", "--trust-all-tools"]
+        );
+        let mut launch = found[0].clone();
+        super::allow(&mut launch, "kiro", Permissions::Manual);
+        assert_eq!(launch.arguments, ["kiro cli", "chat", "--tui"]);
+        super::allow(&mut launch, "kiro", Permissions::Yolo);
+        assert_eq!(launch.arguments[3], "--trust-all-tools");
+        // Where it cannot be run, there is nothing to offer.
+        assert_eq!(launches(config, &["kiro-cli"]), Vec::new());
+    }
+
+    #[test]
+    fn a_new_session_gets_the_model_and_effort_of_its_agent() {
+        let config = "[agents.settings.codex]\nmodel = \"gpt-5.5\"\neffort = \"high\"";
+        let agents = crate::config::Config::parse(config)
+            .expect("settings")
+            .agents;
+        let plain = launches(config, &["codex"]).remove(0);
+        let started = |arguments: &[&str]| {
+            let mut launch = plain.clone();
+            launch.arguments = arguments.iter().map(|&a| a.to_owned()).collect();
+            super::for_new_session(&mut launch, &agents);
+            launch.arguments
+        };
+        assert_eq!(
+            started(&[]),
+            ["-m", "gpt-5.5", "-c", "model_reasoning_effort=high"]
+        );
+        // What is named already stays, and nothing goes after a `--`.
+        assert_eq!(started(&["-m", "other"]), ["-m", "other"]);
+        assert_eq!(
+            started(&["--", "-m"]),
+            [
+                "-m",
+                "gpt-5.5",
+                "-c",
+                "model_reasoning_effort=high",
+                "--",
+                "-m"
+            ]
+        );
+        let too_much = config.replace("high", "ultra");
+        let agents = crate::config::Config::parse(&too_much)
+            .expect("settings")
+            .agents;
+        let mut launch = plain.clone();
+        launch.arguments.clear();
+        super::for_new_session(&mut launch, &agents);
+        assert_eq!(launch.arguments, ["-m", "gpt-5.5"]);
     }
 }

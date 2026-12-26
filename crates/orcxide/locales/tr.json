@@ -3701,5 +3701,7 @@
   "No issue or pull request is at that address": "Bu adreste issue veya PR yok",
   "Columns": "Sütunlar",
   "Add item": "Öğe ekle",
-  "Browse all": "Tümüne göz at"
+  "Browse all": "Tümüne göz at",
+  "Agent {} is disabled. Choose an enabled agent.": "{} ajanı devre dışı. Etkin bir ajan seçin.",
+  "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does": "agents.settings.{}.command: yalnızca kabuğun yapabileceği bir şey içermeyen bir program ve argümanları"
 }

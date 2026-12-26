@@ -242,7 +242,10 @@ fn the_command_runs_the_script_and_does_nothing_when_it_is_gone() {
     let command = home.0.command("gemini", "BeforeAgent");
     assert!(json::is_ours(&command));
     assert_eq!(run(&command), "{}\n");
-    assert_eq!(install(&home.0, OsStr::new(""), true), Vec::<String>::new());
+    assert_eq!(
+        install(&home.0, OsStr::new(""), true, &[]),
+        Vec::<String>::new()
+    );
     assert_eq!(run(&command), "{}\n");
 }
 
@@ -253,13 +256,19 @@ fn only_the_files_of_installed_agents_are_made() {
     let program = home.write("bin/gemini", "");
     crate::stand_in::write(&program, "#!/bin/sh\n");
     assert_eq!(
-        install(&home.0, bin.as_os_str(), true),
+        install(&home.0, bin.as_os_str(), true, &[]),
         Vec::<String>::new()
     );
     assert!(home.0.home.join(".gemini/settings.json").exists());
     assert!(!home.0.home.join(".claude").exists());
+    // One that is disabled has its hooks taken out, though they are on for the others.
     assert_eq!(
-        install(&home.0, bin.as_os_str(), false),
+        install(&home.0, bin.as_os_str(), true, &["gemini".to_owned()]),
+        Vec::<String>::new()
+    );
+    assert_eq!(value(&home.0.home.join(".gemini/settings.json")), json!({}));
+    assert_eq!(
+        install(&home.0, bin.as_os_str(), false, &[]),
         Vec::<String>::new()
     );
     assert_eq!(value(&home.0.home.join(".gemini/settings.json")), json!({}));

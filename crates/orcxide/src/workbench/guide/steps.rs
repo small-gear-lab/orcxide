@@ -168,7 +168,8 @@ impl Workbench {
     fn agent_step(&self, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let installed = self.detected_agents();
-        let (mut first, mut rest): (Vec<&Agent>, Vec<&Agent>) = AGENTS.iter().partition(|agent| {
+        let enabled = AGENTS.iter().filter(|agent| self.agents.enabled(agent.id));
+        let (mut first, mut rest): (Vec<&Agent>, Vec<&Agent>) = enabled.partition(|agent| {
             if installed.is_empty() {
                 FEATURED.contains(&agent.id)
             } else {

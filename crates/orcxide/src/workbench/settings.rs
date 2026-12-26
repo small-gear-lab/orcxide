@@ -1616,6 +1616,7 @@ const VALUES: &[&str] = &[
     "ssh_hosts",
     "remotes",
     "agents.permissions",
+    "agents.disabled",
     "agents.hibernate_after_minutes",
     "agents.settings",
     "agents.accounts",

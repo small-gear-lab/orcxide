@@ -18,9 +18,10 @@ use super::orchestration::model_arguments;
 use super::terminal::{self, SIZE};
 use super::usage;
 use crate::backend::{Backend, Client};
+use crate::config::disabled_agent;
 use crate::config::{AgentsConfig, Config};
 use crate::folder_trust::{self, ClaudeHome};
-use crate::launch::{Launch, launches_of, select_account, terminal_command};
+use crate::launch::{Launch, for_new_session, launches_of, terminal_command};
 
 /// What the commands act on; tests give their own.
 pub struct Context {
@@ -183,10 +184,16 @@ pub(super) fn start_in(
         .iter()
         .find(|l| l.key.as_deref() == Some(name) || l.name == name)
         .cloned()
-        .ok_or_else(|| format!("{name:?} is not installed: see `orcxide agent installed`"))?;
+        .ok_or_else(|| {
+            if context.agents.enabled(name) {
+                format!("{name:?} is not installed: see `orcxide agent installed`")
+            } else {
+                disabled_agent(name)
+            }
+        })?;
     // A conversation that goes on stays with the sign-in it was had with.
     if !added.iter().any(|a| ["--resume", "resume"].contains(a)) {
-        select_account(&mut launch, &context.agents);
+        for_new_session(&mut launch, &context.agents);
     }
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
     adjust(&mut launch)?;
@@ -408,6 +415,7 @@ mod tests {
                 name: "echoer".to_owned(),
                 program: PathBuf::from("echo"),
                 arguments: vec!["heard".to_owned()],
+                head: 0,
                 environment: Vec::new(),
                 mcp_servers: Vec::new(),
                 prompt: None,

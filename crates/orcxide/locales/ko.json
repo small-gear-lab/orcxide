@@ -3701,5 +3701,7 @@
   "No issue or pull request is at that address": "그 주소에는 이슈나 풀 리퀘스트가 없습니다",
   "Columns": "열",
   "Add item": "항목 추가",
-  "Browse all": "전체 보기"
+  "Browse all": "전체 보기",
+  "Agent {} is disabled. Choose an enabled agent.": "에이전트 {}이(가) 비활성화되어 있습니다. 활성화된 에이전트를 선택하세요.",
+  "agents.settings.{}.command: a program and its arguments, with nothing that only a shell does": "agents.settings.{}.command: 셸만 처리할 수 있는 구문 없이 프로그램과 인수를 적으세요"
 }
