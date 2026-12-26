@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::Workbench;
+use super::agent_menu::AgentRow;
 use super::details::name_of;
 use super::listing::{Entry, GroupBy, Head, PrGroup};
 use super::sidebar::small;
@@ -572,12 +573,13 @@ impl Workbench {
             let has = tab.agent.is_some()
                 || tab.status.is_some()
                 || self.sidebar.children.contains_key(&tab.id);
-            has && !self.is_worker(tab, &workers)
+            has && !self.is_worker(tab, &workers) && !self.sidebar.dismissed.contains(&tab.id)
         })
         .flat_map(|(index, tab)| {
             let id = (entry.project * 1000 + entry.place) * 100 + index;
             let below = self.child_lines(tab, id, path, cx);
             let path = path.to_owned();
+            let (workbench, at, agent) = (cx.weak_entity(), path.clone(), tab.id);
             let row = div()
                 .id(("card-agent", id))
                 .debug_selector(move || format!("card-agent-{id}"))
@@ -601,6 +603,10 @@ impl Workbench {
                     this.show_workspace(Some(path.clone()), window, cx);
                     this.show_tab(index, window, cx);
                 }))
+                .context_menu(move |menu, window, cx| {
+                    let row = AgentRow::Tab(agent);
+                    Self::agent_menu(&workbench, &at, row, menu, window, cx)
+                })
                 .into_any_element();
             std::iter::once(row).chain(below)
         })

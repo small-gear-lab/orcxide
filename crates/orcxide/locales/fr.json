@@ -3485,5 +3485,7 @@
   "Metrics": "Métriques",
   "AI": "IA",
   "Shapes": "Formes",
-  "Box": "Boîte"
+  "Box": "Boîte",
+  "Copy ID": "Copier l’ID",
+  "Dismiss agent": "Ignorer l’agent"
 }

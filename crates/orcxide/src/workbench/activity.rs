@@ -274,7 +274,7 @@ impl Workbench {
     }
 
     /// Mark a tab read or not.
-    fn mark(&mut self, id: Id, unread: bool, cx: &mut Context<Self>) {
+    pub(super) fn mark(&mut self, id: Id, unread: bool, cx: &mut Context<Self>) {
         for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
             if tab.id == id {
                 tab.unread = unread;

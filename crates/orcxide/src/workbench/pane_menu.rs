@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::*;
+use orcxide_protocol::SessionId;
 
 use super::tabs::Named;
 use super::{ClearPaneTitle, CopySessionId, EqualizePanes, Overlay, SetPaneTitle, Workbench};
@@ -96,9 +97,14 @@ impl Workbench {
     }
 
     /// The handle of the terminal, which the command line takes.
-    fn copy_terminal_id(&mut self, id: Id, cx: &mut Context<Self>) {
+    pub(super) fn copy_terminal_id(&mut self, id: Id, cx: &mut Context<Self>) {
         // Without a daemon the command line knows no terminals.
         let session = self.panes.get(&id).and_then(|pane| pane.session);
+        self.copy_session_id(session, cx);
+    }
+
+    /// Copy the handle of the terminal of `session`, by which the command line names it.
+    pub(super) fn copy_session_id(&mut self, session: Option<SessionId>, cx: &mut Context<Self>) {
         let said = session.map_or("Unable to copy terminal ID", |session| {
             let handle = format!("term_{session}");
             cx.write_to_clipboard(ClipboardItem::new_string(handle));

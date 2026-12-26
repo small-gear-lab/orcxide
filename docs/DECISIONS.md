@@ -593,6 +593,12 @@ Project" is asked about with Orca's wording (#633). As in Orca, its terminals ar
 terminal and agent and each file with unsaved changes, and one that was opened after the question was asked brings the
 question up again. The files of the project stay on disk.
 
+A right click on the row of an agent offers Orca's "Open", "Mark Read" or "Mark Unread" once a turn is over or asks
+something, "Copy ID", "Dismiss agent" and, one step further, the menu of the workspace without what removes it (#633).
+"Copy ID" copies the handle that the command line names the terminal by (`term_N`), not Orca's block of tab and kind; a
+subagent has none. A dismissed row comes back when the state of its agent changes; the dashboard and the activity page
+still show the agent. The row of a subagent or a worker has no "Dismiss agent".
+
 ## Adding a folder (#310)
 
 A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories

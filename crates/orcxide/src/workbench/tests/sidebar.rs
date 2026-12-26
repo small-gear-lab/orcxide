@@ -12,14 +12,14 @@ use super::{click_selector, git, workbench};
 use crate::backend::Backend;
 
 /// A repository with its primary checkout and the named worktrees, in a scratch directory of its own.
-struct Scratch {
+pub(super) struct Scratch {
     root: PathBuf,
     projects: Arc<Projects>,
     repository: PathBuf,
 }
 
 impl Scratch {
-    fn new(name: &str, worktrees: &[&str]) -> Self {
+    pub(super) fn new(name: &str, worktrees: &[&str]) -> Self {
         let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("repo")).expect("directory");
@@ -48,12 +48,12 @@ impl Scratch {
         }
     }
 
-    fn worktree(&self, name: &str) -> PathBuf {
+    pub(super) fn worktree(&self, name: &str) -> PathBuf {
         self.root.join("workspaces").join(name)
     }
 
     /// A window that lists the project.
-    fn window<'a>(
+    pub(super) fn window<'a>(
         &self,
         cx: &'a mut TestAppContext,
     ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
@@ -77,7 +77,7 @@ impl Drop for Scratch {
 }
 
 /// Show the workspace, which starts a shell there.
-fn show(view: &Entity<Workbench>, path: &Path, cx: &mut VisualTestContext) {
+pub(super) fn show(view: &Entity<Workbench>, path: &Path, cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
         view.update(cx, |this, cx| {
             this.show_workspace(Some(path.to_owned()), window, cx);

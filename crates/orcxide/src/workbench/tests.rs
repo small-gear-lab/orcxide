@@ -11186,3 +11186,42 @@ fn a_chat_shows_the_cards_of_its_bot_and_they_are_acted_on_there(cx: &mut TestAp
     assert!(cx.debug_bounds("offer-1").is_none(), "nothing waits");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+// Here and not with the other tests of the sidebar: keys of a menu read as words to the check of translations.
+fn the_menu_of_an_agent_row_marks_copies_and_dismisses(cx: &mut TestAppContext) {
+    let scratch = sidebar::Scratch::new("agent-row", &["topic"]);
+    let topic = scratch.worktree("topic");
+    let (view, cx) = scratch.window(cx);
+    sidebar::show(&view, &topic, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let workspaces = this.workspaces.iter_mut();
+            for tab in workspaces.flat_map(|w| &mut w.tabs) {
+                tab.status = Some(crate::status::Status::Done);
+            }
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    let row = |cx: &mut VisualTestContext| {
+        let ids = (0..400).map(|id| &*format!("card-agent-{id}").leak());
+        ids.into_iter().find(|id| cx.debug_bounds(id).is_some())
+    };
+    let shown = row(cx).expect("the row of the agent");
+    let unread = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let mut tabs = this.workspaces.iter().flat_map(|w| &w.tabs);
+            tabs.any(|tab| tab.unread)
+        })
+    };
+    assert!(!unread(cx));
+    // Open, Mark Unread, Copy ID where the terminal is the daemon's, Dismiss agent.
+    menu_of(shown, "down down enter", cx);
+    assert!(unread(cx));
+    menu_of(shown, "up up enter", cx);
+    assert!(
+        row(cx).is_none(),
+        "the menu of the agent, not of the workspace"
+    );
+}

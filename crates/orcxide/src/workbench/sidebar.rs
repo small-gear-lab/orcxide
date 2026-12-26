@@ -111,6 +111,8 @@ pub(super) struct Sidebar {
     pub(super) hid: Option<super::hidden_projects::Hid>,
     /// The list of hidden projects is unfolded.
     pub(super) hidden_open: bool,
+    /// The tabs whose agent rows were dismissed, until their state changes.
+    pub(super) dismissed: std::collections::HashSet<super::Id>,
     /// What the right sidebar showed before it was hidden.
     pub(super) side_was: Option<super::side::Side>,
     /// What waits in the field of a chat that is not shown, by the pane of its agent.
@@ -1174,7 +1176,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
         let workbench = cx.weak_entity();
-        move |menu, window, cx| Self::workspace_menu(&workbench, &path, menu, window, cx)
+        move |menu, window, cx| Self::workspace_menu(&workbench, &path, true, menu, window, cx)
     }
 
     pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {

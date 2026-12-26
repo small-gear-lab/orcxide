@@ -9,9 +9,11 @@ use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
 use orcxide_protocol::SessionId;
 
+use super::agent_menu::AgentRow;
 use super::{Tab, Workbench};
 use crate::backend::Backend;
 use crate::cli::Started;
@@ -168,6 +170,10 @@ impl Workbench {
             .map(|(at, child)| {
                 let terminal = child.terminal.clone();
                 let path = path.to_owned();
+                let stands_for = terminal
+                    .as_ref()
+                    .map_or(AgentRow::Subagent(parent), |t| AgentRow::Worker(t.session));
+                let (workbench, at_path) = (cx.weak_entity(), path.clone());
                 div()
                     .id(("card-child", row * 100 + at))
                     .debug_selector(move || format!("card-child-{row}-{at}"))
@@ -189,13 +195,23 @@ impl Workbench {
                             None => this.go_to_parent(&path, parent, window, cx),
                         }
                     }))
+                    .context_menu(move |menu, window, cx| {
+                        let row = stands_for;
+                        Self::agent_menu(&workbench, &at_path, row, menu, window, cx)
+                    })
                     .into_any_element()
             })
             .collect()
     }
 
     /// A subagent has no terminal of its own: show that of its agent.
-    fn go_to_parent(&mut self, path: &Path, tab: Id, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go_to_parent(
+        &mut self,
+        path: &Path,
+        tab: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.show_workspace(Some(path.to_owned()), window, cx);
         let at = self.workspace().tabs.iter().position(|t| t.id == tab);
         if let Some(index) = at {

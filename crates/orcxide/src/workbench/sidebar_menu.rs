@@ -87,6 +87,7 @@ impl Workbench {
     pub(super) fn workspace_menu(
         workbench: &WeakEntity<Self>,
         path: &Path,
+        deletes: bool,
         menu: PopupMenu,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
@@ -98,7 +99,11 @@ impl Workbench {
             return menu;
         };
         let menu = Self::state_entries(workbench, path, &shown, menu);
-        let menu = Self::delete_entries(workbench, path, &shown, menu);
+        let menu = if deletes {
+            Self::delete_entries(workbench, path, &shown, menu)
+        } else {
+            menu
+        };
         let menu = Self::details_entries(workbench, path, &shown, menu, window, cx);
         // Only a git checkout can be handed over, as in Orca.
         let menu = match workbench.upgrade() {

@@ -3484,5 +3484,7 @@
   "Metrics": "メトリクス",
   "AI": "AI",
   "Shapes": "図形",
-  "Box": "ボックス"
+  "Box": "ボックス",
+  "Copy ID": "ID をコピー",
+  "Dismiss agent": "エージェントを消す"
 }
