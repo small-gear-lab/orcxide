@@ -12,7 +12,13 @@ case ${1##*/} in
 esac
 
 root=$(mktemp -d "${TMPDIR:-/tmp}/orcxide-test.XXXXXX") || exit 1
-trap 'rm -rf "$root"' EXIT
+# A browser that a test started stays running after it: it is meant to be found again. Stop what still names the
+# directory, or each run leaves one behind.
+sweep() {
+    pkill -KILL -f -- "$root/"
+    rm -rf "$root"
+}
+trap sweep EXIT
 trap 'exit 130' HUP INT TERM
 mkdir -m 700 "$root/home" "$root/run" || exit 1
 
