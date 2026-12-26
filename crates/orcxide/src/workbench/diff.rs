@@ -59,6 +59,10 @@ pub(super) struct Review {
     pub(super) view: Option<Entity<DiffState>>,
     /// Shown in place of the diff, for a picture.
     pictures: Option<picture::Pictures>,
+    /// The pictures of the files among the diffs of all.
+    among: std::rc::Rc<picture::Among>,
+    /// The sizes that were chosen for the two sides of a picture.
+    pub(super) zooms: [super::file_view::Zoom; 2],
     pub(super) problem: Option<SharedString>,
     /// Why the changes could not be read the last time.
     pub(super) unreadable: Option<SharedString>,

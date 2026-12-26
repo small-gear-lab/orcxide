@@ -454,3 +454,48 @@ fn a_changed_picture_is_shown_as_it_was_and_as_it_is(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("picture-after").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn png(path: &std::path::Path, side: u32) {
+    image::RgbaImage::new(side, side)
+        .save(path)
+        .expect("picture");
+}
+
+#[gpui_kit::test]
+fn each_side_of_a_picture_is_zoomed_and_the_pictures_are_among_all_diffs(cx: &mut TestAppContext) {
+    let root = scratch("picture-zoom");
+    repository(&root);
+    png(&root.join("p.png"), 20);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "a picture"]);
+    png(&root.join("p.png"), 30);
+    let (view, cx) = window(&root, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_file("p.png".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let zooms = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            [0, 1].map(|side| workbench.diff.zooms[side].scale.is_some())
+        })
+    };
+    assert_eq!(zooms(cx), [false, false]);
+    let after = cx.debug_bounds("picture-after").expect("the new one");
+    cx.simulate_event(gpui_kit::ScrollEvent {
+        position: after.center(),
+        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(40.))),
+        modifiers: gpui_kit::Modifiers::control(),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(zooms(cx), [false, true]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.show_all(window, cx));
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("among-picture-before").is_some());
+    assert!(cx.debug_bounds("among-picture-after").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

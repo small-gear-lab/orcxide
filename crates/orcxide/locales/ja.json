@@ -3498,5 +3498,7 @@
   "Open {} Workspaces in New Window": "{} 件のワークスペースを新しいウィンドウで開く",
   "Open {} Workspace in New Window": "{} 件のワークスペースを新しいウィンドウで開く",
   "Hide popped-out workspaces": "別ウィンドウのワークスペースを隠す",
-  "Reveal current": "現在の項目を表示"
+  "Reveal current": "現在の項目を表示",
+  "Expand image": "画像を拡大",
+  "Failed to load PDF preview": "PDF プレビューを読み込めませんでした"
 }

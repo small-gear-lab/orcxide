@@ -3499,5 +3499,7 @@
   "Open {} Workspaces in New Window": "在新視窗中開啟 {} 個工作區",
   "Open {} Workspace in New Window": "在新視窗中開啟 {} 個工作區",
   "Hide popped-out workspaces": "隱藏已彈出的工作區",
-  "Reveal current": "定位目前項目"
+  "Reveal current": "定位目前項目",
+  "Expand image": "放大圖片",
+  "Failed to load PDF preview": "無法載入 PDF 預覽"
 }

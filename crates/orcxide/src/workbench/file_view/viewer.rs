@@ -22,7 +22,6 @@ use gpui_kit::*;
 use super::super::Workbench;
 use super::find::{self, Find};
 use crate::i18n::{tr, trf};
-use crate::layout::Id;
 
 const STEP: f32 = 1.25;
 const PADDING: f32 = 16.0;
@@ -32,9 +31,9 @@ const PAGE: (f32, f32) = (0.25, 5.0);
 
 /// The size that was chosen for the pictures of a tab.
 #[derive(Default)]
-pub(super) struct Zoom {
+pub(in crate::workbench) struct Zoom {
     /// None fits them to their place.
-    pub(super) scale: Option<f32>,
+    pub(in crate::workbench) scale: Option<f32>,
     /// The width and height of the place, as it was drawn last.
     room: Rc<Cell<(f32, f32)>>,
     /// Where the place is scrolled to.
@@ -61,6 +60,15 @@ impl Zoom {
     pub(super) fn scale_of(&self, widths: &[f32]) -> f32 {
         self.scale.unwrap_or_else(|| self.fitted_to_width(widths))
     }
+}
+
+/// Which pictures a size is chosen for.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::workbench) enum ZoomOf {
+    /// The file of the tab that is shown.
+    File,
+    /// One side of the diff of a picture.
+    Side(usize),
 }
 
 /// A pixel count as a length. Pictures are far smaller than what this cannot hold.
@@ -109,7 +117,7 @@ fn pixels(value: &str) -> Option<f32> {
 }
 
 /// The size that an SVG draws at: its `width` and `height`, what is missing from the `viewBox`.
-pub(super) fn svg_size(markup: &str) -> Option<(f32, f32)> {
+pub(in crate::workbench) fn svg_size(markup: &str) -> Option<(f32, f32)> {
     let after = markup.split_once("<svg")?.1;
     let tag = after.split_once('>')?.0;
     let width = attribute(tag, "width").and_then(pixels);
@@ -196,7 +204,7 @@ fn button(
     id: &'static str,
     icon: IconName,
     name: &'static str,
-    to: Option<f32>,
+    (of, to): (ZoomOf, Option<f32>),
     enabled: bool,
     cx: &Context<Workbench>,
 ) -> Button {
@@ -206,12 +214,12 @@ fn button(
         .icon(icon)
         .tooltip(name)
         .disabled(!enabled)
-        .on_click(cx.listener(move |this, _, _, cx| this.zoom_to(to, cx)))
+        .on_click(cx.listener(move |this, _, _, cx| this.zoom_to(of, to, cx)))
 }
 
 /// A place for `content` that scrolls, notes its size, and zooms under the wheel with control held.
 fn stage(
-    id: Id,
+    (id, of): (ElementId, ZoomOf),
     zoom: &Zoom,
     scale: f32,
     fitted: f32,
@@ -224,7 +232,8 @@ fn stage(
     let content = content.on_scroll(cx.listener(move |this, event: &ScrollEvent, window, cx| {
         let turned = f32::from(event.delta.pixel_delta(window.line_height()).y);
         if event.modifiers.control && turned != 0.0 {
-            this.zoom_to(Some(stepped(scale, turned > 0.0, fitted, bounds)), cx);
+            let next = stepped(scale, turned > 0.0, fitted, bounds);
+            this.zoom_to(of, Some(next), cx);
             cx.stop_propagation();
         }
     }));
@@ -242,7 +251,7 @@ fn stage(
         })
         .child(
             div()
-                .id(("file-body", id))
+                .id(id)
                 .size_full()
                 .overflow_scroll()
                 .track_scroll(&zoom.scroll)
@@ -251,16 +260,20 @@ fn stage(
 }
 
 impl Workbench {
-    fn zoom_to(&mut self, scale: Option<f32>, cx: &mut Context<Self>) {
-        if let Some(file) = self.file_mut() {
-            file.zoom.scale = scale;
+    fn zoom_to(&mut self, of: ZoomOf, scale: Option<f32>, cx: &mut Context<Self>) {
+        let zoom = match of {
+            ZoomOf::File => self.file_mut().map(|file| &mut file.zoom),
+            ZoomOf::Side(side) => self.diff.zooms.get_mut(side),
+        };
+        if let Some(zoom) = zoom {
+            zoom.scale = scale;
         }
         cx.notify();
     }
 
     /// One picture with what it is: its name, its width and height, and its size.
-    pub(super) fn picture_view(
-        id: Id,
+    pub(in crate::workbench) fn picture_view(
+        (id, of): (ElementId, ZoomOf),
         zoom: &Zoom,
         source: ImageSource,
         natural: (f32, f32),
@@ -285,6 +298,7 @@ impl Workbench {
         let bar = div()
             .flex()
             .items_center()
+            .flex_wrap()
             .gap_3()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
@@ -297,7 +311,7 @@ impl Workbench {
                         "zoom-out",
                         IconName::ZoomOut,
                         tr("Zoom out"),
-                        Some(smaller),
+                        (of, Some(smaller)),
                         smaller < scale,
                         cx,
                     ))
@@ -305,7 +319,7 @@ impl Workbench {
                         "zoom-fit",
                         IconName::RotateCcw,
                         fit_name,
-                        None,
+                        (of, None),
                         zoom.scale.is_some(),
                         cx,
                     ))
@@ -313,7 +327,7 @@ impl Workbench {
                         "zoom-in",
                         IconName::ZoomIn,
                         tr("Zoom in"),
-                        Some(larger),
+                        (of, Some(larger)),
                         larger > scale,
                         cx,
                     ))
@@ -323,7 +337,9 @@ impl Workbench {
                             .xsmall()
                             .label(format!("{:.0}%", scale * 100.0))
                             .tooltip(tr("Actual size"))
-                            .on_click(cx.listener(|this, _, _, cx| this.zoom_to(Some(1.0), cx))),
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.zoom_to(of, Some(1.0), cx);
+                            })),
                     ),
             )
             .child(div().min_w_0().truncate().child(about.0))
@@ -334,14 +350,25 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(stage(id, zoom, scale, fitted, PICTURE, picture, cx))
+            .child(stage((id, of), zoom, scale, fitted, PICTURE, picture, cx))
             .child(bar)
             .into_any_element()
     }
 
+    /// The pages of one side of a PDF that was changed.
+    pub(in crate::workbench) fn side_pages(
+        place: (ElementId, ZoomOf),
+        zoom: &Zoom,
+        pages: &[(PathBuf, (f32, f32))],
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let about = (tr("PDF preview").to_owned(), None);
+        Self::pages_view(place, zoom, None, pages, None, about, cx)
+    }
+
     /// The pictures of the pages of a file, one under the other, fitted to the width.
     pub(super) fn pages_view(
-        id: Id,
+        (id, of): (ElementId, ZoomOf),
         zoom: &Zoom,
         find: Option<&Find>,
         pages: &[(PathBuf, (f32, f32))],
@@ -383,7 +410,7 @@ impl Workbench {
                         "zoom-out",
                         IconName::ZoomOut,
                         tr("Zoom out"),
-                        Some(smaller),
+                        (of, Some(smaller)),
                         smaller < scale,
                         cx,
                     ))
@@ -391,7 +418,7 @@ impl Workbench {
                         "zoom-fit",
                         IconName::RotateCcw,
                         tr("Fit to width"),
-                        None,
+                        (of, None),
                         zoom.scale.is_some(),
                         cx,
                     ))
@@ -399,7 +426,7 @@ impl Workbench {
                         "zoom-in",
                         IconName::ZoomIn,
                         tr("Zoom in"),
-                        Some(larger),
+                        (of, Some(larger)),
                         larger > scale,
                         cx,
                     )),
@@ -426,7 +453,7 @@ impl Workbench {
                     .min_h_0()
                     .flex()
                     .flex_col()
-                    .child(stage(id, zoom, scale, fitted, PAGE, column, cx))
+                    .child(stage((id, of), zoom, scale, fitted, PAGE, column, cx))
                     .children(Self::pdf_find_bar(find, cx)),
             )
             .child(bar)

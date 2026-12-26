@@ -1990,8 +1990,13 @@ A changed picture is shown as it was and as it is, as in Orca: side by side, or 
 one column. The kinds are those the file viewer shows. A side is read up to 10 MiB, Orca's cap for a diff, and a link
 is not followed. An SVG that is text keeps the diff of its lines.
 
-Not built from Orca: the zoom in each side, pictures among the diffs of all files, the preview of a changed PDF, and
-pictures kept by Git LFS.
+Each side is zoomed on its own, as a picture in a tab is. A changed PDF shows the pages of both sides, made by
+`pdftoppm` as for a file, and kept by the hash of the PDF in the runtime directory, so that reading the changes again
+makes nothing anew. Among the diffs of all files both sides stand where the diff of lines would, a PDF by its first
+page; they are read up to 64 MiB together. "Expand image" there shows that file alone, where it is zoomed; Orca opens
+a dialog for it.
+
+Not built from Orca: pictures kept by Git LFS, search and forms in a PDF, and pages after the twentieth.
 
 ## The runs of an automation (#494)
 

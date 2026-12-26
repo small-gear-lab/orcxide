@@ -3499,5 +3499,7 @@
   "Open {} Workspaces in New Window": "새 창에서 워크스페이스 {}개 열기",
   "Open {} Workspace in New Window": "새 창에서 워크스페이스 {}개 열기",
   "Hide popped-out workspaces": "분리된 워크스페이스 숨기기",
-  "Reveal current": "현재 항목 표시"
+  "Reveal current": "현재 항목 표시",
+  "Expand image": "이미지 확대",
+  "Failed to load PDF preview": "PDF 미리보기를 로드하지 못했습니다"
 }

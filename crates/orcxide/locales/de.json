@@ -3499,5 +3499,7 @@
   "Open {} Workspaces in New Window": "{} Arbeitsbereiche in neuem Fenster öffnen",
   "Open {} Workspace in New Window": "{} Arbeitsbereich in neuem Fenster öffnen",
   "Hide popped-out workspaces": "Ausgelagerte Arbeitsbereiche ausblenden",
-  "Reveal current": "Aktuellen anzeigen"
+  "Reveal current": "Aktuellen anzeigen",
+  "Expand image": "Bild vergrößern",
+  "Failed to load PDF preview": "Die PDF-Vorschau konnte nicht geladen werden"
 }

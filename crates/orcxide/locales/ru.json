@@ -3499,5 +3499,7 @@
   "Open {} Workspaces in New Window": "Открыть рабочие области в новом окне: {}",
   "Open {} Workspace in New Window": "Открыть рабочие области в новом окне: {}",
   "Hide popped-out workspaces": "Скрывать вынесенные рабочие области",
-  "Reveal current": "Показать текущую"
+  "Reveal current": "Показать текущую",
+  "Expand image": "Развернуть изображение",
+  "Failed to load PDF preview": "Не удалось загрузить предпросмотр PDF"
 }

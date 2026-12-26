@@ -3499,5 +3499,7 @@
   "Open {} Workspaces in New Window": "Ouvrir {} espaces de travail dans une nouvelle fenêtre",
   "Open {} Workspace in New Window": "Ouvrir {} espace de travail dans une nouvelle fenêtre",
   "Hide popped-out workspaces": "Masquer les espaces de travail détachés",
-  "Reveal current": "Afficher l’élément courant"
+  "Reveal current": "Afficher l’élément courant",
+  "Expand image": "Développer l'image",
+  "Failed to load PDF preview": "Impossible de charger l'aperçu du PDF"
 }

@@ -3499,5 +3499,7 @@
   "Open {} Workspaces in New Window": "{} çalışma alanını yeni pencerede aç",
   "Open {} Workspace in New Window": "{} çalışma alanını yeni pencerede aç",
   "Hide popped-out workspaces": "Ayrı penceredeki çalışma alanlarını gizle",
-  "Reveal current": "Geçerli olanı göster"
+  "Reveal current": "Geçerli olanı göster",
+  "Expand image": "Görseli genişlet",
+  "Failed to load PDF preview": "PDF önizlemesi yüklenemedi"
 }

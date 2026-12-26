@@ -3,6 +3,7 @@
 use crate::workbench::keybound::{AddReviewNote, ToggleChangesView};
 use crate::workbench::{NextChange, PreviousChange};
 use std::path::Path;
+use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffMode, DiffParseOptions, DiffState};
@@ -11,7 +12,7 @@ use gpui_kit::*;
 use orcxide_core::text_encoding::Reading;
 use orcxide_core::{ChangedFile, DiffLine, Scope, file_patches, patch_lines};
 
-use super::picture::{self, Pictures};
+use super::picture::{self, Among, Pictures};
 use crate::i18n::{tr, trf};
 use crate::workbench::{Overlay, Workbench};
 
@@ -26,6 +27,8 @@ pub(in crate::workbench) struct Shown {
 pub(super) struct Read {
     /// The sides of the one file that is shown, when it is a picture.
     pictures: Option<Pictures>,
+    /// Those of the files among all.
+    among: Among,
     shown: Vec<Shown>,
     files: Vec<DiffFile>,
     left_out: usize,
@@ -69,8 +72,14 @@ pub(super) fn read(
         }
         _ => None,
     };
+    let among = if all {
+        picture::read_among(directory, scope, &wanted[..shown.len()])?
+    } else {
+        Among::new()
+    };
     Ok(Read {
         pictures,
+        among,
         shown,
         files,
         left_out,
@@ -92,7 +101,13 @@ impl Workbench {
             && (self.diff.shown.iter().zip(&read.shown))
                 .all(|(old, new)| old.path == new.path && old.patch == new.patch);
         self.diff.left_out = read.left_out;
+        // Another file starts fitted to its place.
+        let path = |pictures: &Option<Pictures>| pictures.as_ref().map(|p| p.path.clone());
+        if path(&self.diff.pictures) != path(&read.pictures) {
+            self.diff.zooms = Default::default();
+        }
         self.diff.pictures = read.pictures;
+        self.diff.among = Rc::new(read.among);
         // What did not change keeps its place and what is selected in it.
         if same {
             let lines = self.diff_context();
@@ -187,7 +202,12 @@ impl Workbench {
     ) -> impl IntoElement + use<> {
         let this = cx.weak_entity();
         let diff = self.diff.view.as_ref().map(|view| {
+            let (among, workbench) = (self.diff.among.clone(), this.clone());
+            let side_by_side = self.side_by_side;
             self.styled_diff(Diff::new(view))
+                .notice(move |file, _, cx| {
+                    picture::among(&among, file.path(), side_by_side, &workbench, cx)
+                })
                 .size_full()
                 .soft_wrap(self.kept.view.diff_wrap)
                 .on_line_click(move |position, click, window, cx| {

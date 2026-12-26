@@ -24,7 +24,7 @@ mod preview_search;
 mod reading;
 mod table;
 mod viewer;
-pub(super) use viewer::size_text;
+pub(in crate::workbench) use viewer::{Zoom, ZoomOf, svg_size};
 
 pub(super) use drafts::Drafts;
 pub(super) use editing::bind_keys;
@@ -184,7 +184,7 @@ fn picture(path: &Path) -> Content {
 }
 
 /// The pictures of the pages with their sizes. A page of a PDF is made finer than it is shown.
-fn sized(what: What, pages: Vec<PathBuf>) -> Vec<(PathBuf, (f32, f32))> {
+pub(in crate::workbench) fn sized(what: What, pages: Vec<PathBuf>) -> Vec<(PathBuf, (f32, f32))> {
     let part = if what == What::Pdf {
         96.0 / pages::FINENESS
     } else {
@@ -1083,7 +1083,15 @@ impl Workbench {
                     (What::of(&kind(&file.path)) == Some(What::Pdf)).then(|| tr("PDF preview"));
                 let about = (name(&file.path), more);
                 let find = file.find.as_ref();
-                Self::pages_view(file.id, &file.zoom, find, pages, pdf, about, cx)
+                Self::pages_view(
+                    (("file-body", file.id).into(), ZoomOf::File),
+                    &file.zoom,
+                    find,
+                    pages,
+                    pdf,
+                    about,
+                    cx,
+                )
             }
             (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
             (Content::Text { editor, .. }, Look::Source) => div()
@@ -1210,7 +1218,8 @@ impl Workbench {
                     return scrolled.child(img(source).max_w_full()).into_any_element();
                 };
                 let about = (name(&file.path), bytes);
-                return Self::picture_view(file.id, &file.zoom, source, size, true, about, cx);
+                let of = (("file-body", file.id).into(), ZoomOf::File);
+                return Self::picture_view(of, &file.zoom, source, size, true, about, cx);
             }
             Some(Preview::Mermaid) => return Self::diagram(file),
             Some(Preview::Html) => TextView::html(id, text),
@@ -1230,7 +1239,8 @@ impl Workbench {
         let source = ImageSource::from(file.path.clone());
         if let Some(size) = size {
             let about = (name(&file.path), bytes);
-            return Self::picture_view(file.id, &file.zoom, source, size, false, about, cx);
+            let of = (("file-body", file.id).into(), ZoomOf::File);
+            return Self::picture_view(of, &file.zoom, source, size, false, about, cx);
         }
         let shown = div()
             .id(("file-body", file.id))
