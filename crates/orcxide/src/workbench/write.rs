@@ -927,6 +927,7 @@ impl Workbench {
                 div()
                     .flex()
                     .flex_wrap()
+                    .items_center()
                     .justify_end()
                     .gap_2()
                     .children(Self::state_buttons(open, detail, cx))

@@ -175,6 +175,7 @@ impl Workbench {
         div()
             .flex()
             .flex_wrap()
+            .items_center()
             .gap_2()
             .child(div().child(author))
             .child(div().child(label))

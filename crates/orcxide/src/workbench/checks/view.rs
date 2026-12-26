@@ -339,6 +339,7 @@ impl Workbench {
         div()
             .flex()
             .flex_wrap()
+            .items_center()
             .gap_2()
             .children(merging.into_iter().flatten())
             .children(open.then(|| {

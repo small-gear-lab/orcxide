@@ -530,6 +530,7 @@ impl Workbench {
                 .id(("project", at))
                 .debug_selector(move || format!("project-{at}"))
                 .flex()
+                .items_center()
                 .gap_3()
                 .px_2()
                 .py_1()
