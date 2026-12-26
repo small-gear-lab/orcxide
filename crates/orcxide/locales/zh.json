@@ -3974,5 +3974,14 @@
   "The picture that was made is lost.": "生成的图片将丢失。",
   "Hard Reload": "硬刷新",
   "Open in default browser": "在默认浏览器中打开",
-  "Browser Settings…": "浏览器设置..."
+  "Browser Settings…": "浏览器设置...",
+  "Viewport Size": "视口尺寸",
+  "Reset viewport size": "重置视口尺寸",
+  "Mobile S — 320 × 568": "小屏手机 — 320 × 568",
+  "Mobile M — 375 × 667": "中屏手机 — 375 × 667",
+  "Mobile L — 425 × 812": "大屏手机 — 425 × 812",
+  "Tablet — 768 × 1024": "平板电脑 — 768 × 1024",
+  "Laptop — 1024 × 768": "笔记本电脑 — 1024 × 768",
+  "Laptop L — 1440 × 900": "大屏笔记本电脑 — 1440 × 900",
+  "Desktop — 1920 × 1080": "桌面电脑 — 1920 × 1080"
 }

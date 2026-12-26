@@ -3974,5 +3974,14 @@
   "The picture that was made is lost.": "產生的圖片將會遺失。",
   "Hard Reload": "強制重新載入",
   "Open in default browser": "在預設瀏覽器中開啟",
-  "Browser Settings…": "瀏覽器設定…"
+  "Browser Settings…": "瀏覽器設定…",
+  "Viewport Size": "檢視區大小",
+  "Reset viewport size": "重設檢視區大小",
+  "Mobile S — 320 × 568": "行動裝置 S — 320 × 568",
+  "Mobile M — 375 × 667": "行動裝置 M — 375 × 667",
+  "Mobile L — 425 × 812": "行動裝置 L — 425 × 812",
+  "Tablet — 768 × 1024": "平板電腦 — 768 × 1024",
+  "Laptop — 1024 × 768": "筆記型電腦 — 1024 × 768",
+  "Laptop L — 1440 × 900": "筆記型電腦 L — 1440 × 900",
+  "Desktop — 1920 × 1080": "桌上型電腦 — 1920 × 1080"
 }

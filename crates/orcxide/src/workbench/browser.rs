@@ -1,7 +1,7 @@
 //! The browser view: pictures of the page that the Chromium of orcxide shows. A press on the picture is a press on
 //! the page; in picking or annotating, it takes the element there for the agent of the workspace.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -33,6 +34,7 @@ use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
 use crate::browser::downloads::Download;
 use crate::browser::links::opens_in_app;
 use crate::browser::owner;
+use crate::browser::viewport::{self, Preset};
 use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
@@ -167,6 +169,12 @@ pub(super) struct Browser {
     picture: Option<(PathBuf, (u32, u32))>,
     /// The zoom of that picture, in percent; 0 before there is one.
     zoom: u16,
+    /// The "Viewport Size" of the tabs that have one.
+    viewports: Viewports,
+    /// The picture is of a screen of a size of its own, not of the room.
+    fixed: bool,
+    /// How far the pane is moved over such a screen.
+    pan: viewport::Pan,
     find: Find,
     visits: Visits,
     /// What is asked of the page and not done yet, in order.
@@ -195,11 +203,60 @@ pub(super) struct Browser {
     dialogs: BTreeMap<String, Dialog>,
 }
 
+/// A number of pixels of a page as a length of the window.
+fn length(pixels: u32) -> f32 {
+    f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
+}
+
 impl Browser {
+    /// The sizes of the picture and of its room, when it is of a screen of its own.
+    fn screen(&self) -> Option<((f32, f32), (f32, f32))> {
+        let room = self.area.get().size;
+        let room = (f32::from(room.width), f32::from(room.height));
+        let (_, size) = self.picture.as_ref()?;
+        (self.fixed && room.0 > 0. && room.1 > 0.).then(|| ((length(size.0), length(size.1)), room))
+    }
+
+    /// Where the picture is drawn, from the top left of its room.
+    fn placed(&self) -> (f32, f32) {
+        self.screen().map_or((0., 0.), |(size, room)| {
+            viewport::placed(size, room, self.pan)
+        })
+    }
+
+    /// Move the pane over a screen that does not fit; false where the turn of the wheel is the page's.
+    fn pan_by(&mut self, by: (f32, f32)) -> bool {
+        let moved = self
+            .screen()
+            .and_then(|(size, room)| viewport::panned(size, room, self.pan, by));
+        self.pan = moved.unwrap_or(self.pan);
+        moved.is_some()
+    }
+
+    fn picture_element(&self) -> Option<Img> {
+        let (left, top) = self.placed();
+        self.picture.clone().map(|(picture, size)| {
+            let pixels = |size: u32| px(length(size));
+            img(picture)
+                .absolute()
+                .top(px(top))
+                .left(px(left))
+                .w(pixels(size.0))
+                .h(pixels(size.1))
+        })
+    }
+
+    /// The "Viewport Size" of the tab that is shown.
+    pub(super) fn viewport(&self) -> Option<&'static Preset> {
+        self.viewports.get(&self.shown).copied()
+    }
+
     const fn zoom_percent(&self) -> u16 {
         if self.zoom == 0 { 100 } else { self.zoom }
     }
 }
+
+type Viewports = BTreeMap<String, &'static Preset>;
 
 /// The connections that listen for the dialogs of the tabs that were looked at.
 #[derive(Clone)]
@@ -286,6 +343,8 @@ enum Ask {
     HardReload,
     Back,
     Forward,
+    /// Show the page as a screen of this size, or of that of its room.
+    Viewport(Option<&'static Preset>),
     NewTab,
     ShowTab(String),
     /// Close a tab; `next` is shown if it was the one shown.
@@ -362,7 +421,19 @@ impl Browser {
             }
         };
         let shown = self.tabs.iter().position(|tab| tab.id == self.shown);
+        let mut viewports: Vec<Option<String>> = self
+            .tabs
+            .iter()
+            .map(|tab| {
+                let screen = self.viewports.get(&tab.id);
+                screen.map(|screen| screen.id.to_owned())
+            })
+            .collect();
+        if viewports.iter().all(Option::is_none) {
+            viewports.clear();
+        }
         Some(SavedBrowser {
+            viewports,
             pages: self.tabs.iter().map(address).collect(),
             shown: shown.unwrap_or_default(),
         })
@@ -391,6 +462,8 @@ struct Shown {
     tabs: Vec<BrowserTab>,
     current: String,
     zoom: u16,
+    viewports: Viewports,
+    fixed: bool,
     found: Option<(u64, u64)>,
     menu: Option<Under>,
     image: Option<Vec<u8>>,
@@ -405,6 +478,8 @@ struct At<'a> {
     zoom: u16,
     /// What a new tab opens; empty for an empty page.
     home: &'a str,
+    /// The screens of the tabs, as they are and as what is asked leaves them.
+    viewports: &'a RefCell<Viewports>,
 }
 
 /// What comes back besides the picture.
@@ -427,7 +502,8 @@ fn fit(page: &mut Session, at: &At<'_>) -> Result<u16, String> {
         .place()
         .map_or_else(|_| String::new(), |place| place.url);
     let percent = zoom::of(at.profile, &url, at.zoom);
-    page.resize(at.size.0, at.size.1, percent)?;
+    let screen = at.viewports.borrow().get(&page.shown()).copied();
+    page.resize(at.size.0, at.size.1, percent, screen)?;
     Ok(percent)
 }
 
@@ -441,7 +517,19 @@ fn make_ready(page: &mut Session, at: &At<'_>) -> Result<(), String> {
 /// Open the pages of before in a browser that has none but empty ones: one that still runs keeps its own. Gives the
 /// tabs in their order.
 fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<String>, String> {
-    if page.pages()?.iter().any(|tab| tab.url != "about:blank") {
+    let pages = page.pages()?;
+    if pages.iter().any(|tab| tab.url != "about:blank") {
+        // The pages are told apart by their addresses: their numbers were not kept.
+        let mut viewports = at.viewports.borrow_mut();
+        for (url, screen) in kept.pages.iter().zip(&kept.viewports) {
+            let screen = screen.as_deref().and_then(viewport::preset);
+            let tab = pages
+                .iter()
+                .find(|tab| tab.url == *url && !viewports.contains_key(&tab.id));
+            if let (Some(tab), Some(screen)) = (tab, screen) {
+                viewports.insert(tab.id.clone(), screen);
+            }
+        }
         return Ok(Vec::new());
     }
     let mut tabs = Vec::new();
@@ -452,6 +540,11 @@ fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<St
             at.listening.to(page, at.profile);
         }
         tabs.push(page.shown());
+        let screen = kept.viewports.get(nth).and_then(Option::as_deref);
+        if let Some(screen) = screen.and_then(viewport::preset) {
+            at.viewports.borrow_mut().insert(page.shown(), screen);
+            fit(page, at)?;
+        }
         // A page that cannot be reached now keeps its tab, which says so.
         if url != "about:blank" {
             let _ = page.navigate(url);
@@ -485,6 +578,17 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
         }
         Ask::Reload => page.reload()?,
         Ask::HardReload => page.hard_reload()?,
+        Ask::Viewport(screen) => {
+            let shown = page.shown();
+            if let Some(screen) = screen {
+                at.viewports.borrow_mut().insert(shown, screen);
+            } else {
+                at.viewports.borrow_mut().remove(&shown);
+                page.touch(false)?;
+                page.identity(false)?;
+            }
+            fit(page, at)?;
+        }
         Ask::Back => page.go(-1)?,
         Ask::Forward => page.go(1)?,
         Ask::NewTab => {
@@ -620,6 +724,9 @@ fn ask(
     });
     // What was done may have led to a site with a zoom of its own.
     let zoom = fit(&mut page, at)?;
+    let mut viewports = at.viewports.borrow().clone();
+    viewports.retain(|id, _| tabs.iter().any(|tab| tab.id == *id));
+    let screen = viewports.get(&page.shown()).copied();
     std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let file = into.join("page.png");
     std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
@@ -630,7 +737,9 @@ fn ask(
         image: came.image.take(),
         zoom,
         picture: file,
-        size: at.size,
+        size: screen.map_or(at.size, |screen| (screen.width, screen.height)),
+        fixed: screen.is_some(),
+        viewports,
         place: page.place()?,
         current: page.shown(),
         tabs,
@@ -979,6 +1088,7 @@ impl Workbench {
         let asked = self.browser.waiting.drain(..).collect();
         let listening = self.browser.listening.clone();
         let usual = zoom::preset(config.default_zoom);
+        let viewports = self.browser.viewports.clone();
         let doing = cx.background_spawn(async move {
             let mut came = Came::default();
             let done = profile_directory(config.profile.as_deref()).and_then(|profile| {
@@ -988,6 +1098,7 @@ impl Workbench {
                     listening: &listening,
                     zoom: usual,
                     home: &config.home_page,
+                    viewports: &RefCell::new(viewports),
                 };
                 owner::held_by_this_process(&profile)?;
                 ask(asked, &at, config.program.as_deref(), &into, &mut came)
@@ -1006,7 +1117,16 @@ impl Workbench {
                     Ok(shown) => {
                         this.browser.kept = None;
                         this.browser.picture = Some((shown.picture, shown.size));
+                        // Another screen, or another tab, is looked at from its top left.
+                        let screen = shown.viewports.get(&shown.current);
+                        if this.browser.viewport() != screen.copied()
+                            || this.browser.shown != shown.current
+                        {
+                            this.browser.pan = (0., 0.);
+                        }
                         this.browser.zoom = shown.zoom;
+                        this.browser.fixed = shown.fixed;
+                        this.browser.viewports = shown.viewports;
                         if this.browser.find.open && shown.found.is_some() {
                             this.browser.find.found = shown.found;
                         }
@@ -1308,8 +1428,12 @@ impl Workbench {
     /// Where on the page a point of the window is.
     fn on_page(&self, at: Point<Pixels>) -> (f32, f32) {
         let at = at - self.browser.area.get().origin;
+        let (left, top) = self.browser.placed();
         let zoom = f32::from(self.browser.zoom_percent()) / 100.;
-        (f32::from(at.x) / zoom, f32::from(at.y) / zoom)
+        (
+            (f32::from(at.x) - left) / zoom,
+            (f32::from(at.y) - top) / zoom,
+        )
     }
 
     fn browser_page(
@@ -1327,15 +1451,7 @@ impl Workbench {
             stroke
         };
         let area = self.browser.area.clone();
-        let page = self.browser.picture.clone().map(|(picture, size)| {
-            let pixels = |size: u32| px(f32::from(u16::try_from(size).unwrap_or(u16::MAX)));
-            img(picture)
-                .absolute()
-                .top_0()
-                .left_0()
-                .w(pixels(size.0))
-                .h(pixels(size.1))
-        });
+        let page = self.browser.picture_element();
         div()
             .id("browser-page")
             .debug_selector(|| "browser-page".to_owned())
@@ -1411,12 +1527,14 @@ impl Workbench {
                 }
                 // The window says where the content goes; the page is told where the view goes.
                 let delta = event.delta.pixel_delta(LINE);
+                let by = (-f32::from(delta.x), -f32::from(delta.y));
+                if this.browser.pan_by(by) {
+                    return cx.notify();
+                }
+                let zoom = f32::from(this.browser.zoom_percent()) / 100.;
                 let what = Ask::Scroll {
                     at: this.on_page(event.position),
-                    by: {
-                        let zoom = f32::from(this.browser.zoom_percent()) / 100.;
-                        (-f32::from(delta.x) / zoom, -f32::from(delta.y) / zoom)
-                    },
+                    by: (by.0 / zoom, by.1 / zoom),
                 };
                 this.browse(what, window, cx);
             }))
@@ -1534,6 +1652,19 @@ impl Workbench {
                         })),
                 )
             })
+            .children(self.browser.viewport().map(|screen| {
+                div()
+                    .id("browser-viewport")
+                    .debug_selector(|| "browser-viewport".to_owned())
+                    .flex_none()
+                    .px_2()
+                    .cursor_pointer()
+                    .tooltip(|window, cx| Tooltip::new(tr("Reset viewport size")).build(window, cx))
+                    .child(format!("{} \u{d7} {}", screen.width, screen.height))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.browse(Ask::Viewport(None), window, cx);
+                    }))
+            }))
             .child(
                 button("browser-pick", tr("Pick an element"), self.browser.picking)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_picking(cx))),
@@ -1553,8 +1684,13 @@ mod tests {
 
     use gpui_kit::Keystroke;
 
-    use super::{Ask, heading, in_order, page_key, queue, tab_title};
-    use crate::browser::{BrowserTab, Key};
+    use super::{
+        Ask, At, Browser, Came, Listening, RefCell, carry_out, heading, in_order, page_key, queue,
+        tab_title,
+    };
+    use crate::browser::tests::stand_in;
+    use crate::browser::viewport::preset;
+    use crate::browser::{BrowserTab, Key, Session};
 
     #[test]
     fn turns_of_a_wheel_that_wait_are_one_and_keep_their_place() {
@@ -1640,5 +1776,83 @@ mod tests {
         assert_eq!(tab_title(&tab("a", "")), "New tab");
         let long = format!("a\n{}", "x".repeat(100));
         assert_eq!(tab_title(&tab("a", &long)), format!("a{}", "x".repeat(39)));
+    }
+
+    #[test]
+    fn a_viewport_size_is_given_to_the_page_shown_and_taken_from_it() {
+        let history =
+            serde_json::json!({ "currentIndex": 0, "entries": [{ "url": "about:blank" }] });
+        let none = serde_json::json!({});
+        let (profile, browser) = stand_in(
+            "viewport",
+            vec![
+                history.clone(),
+                none.clone(),
+                none.clone(),
+                serde_json::json!({ "product": "Chrome/153.0.1.2" }),
+                none.clone(),
+                none.clone(),
+                none.clone(),
+                none.clone(),
+                history,
+                none.clone(),
+                none,
+            ],
+        );
+        let listening = Listening::default();
+        let viewports = RefCell::default();
+        let at = At {
+            size: (900, 600),
+            profile: &profile,
+            listening: &listening,
+            zoom: 100,
+            home: "",
+            viewports: &viewports,
+        };
+        let mut page = Session::connect(&profile).expect("connect");
+        let mut came = Came::default();
+        let tablet = preset("tablet");
+        carry_out(&mut page, Ask::Viewport(tablet), &at, &mut came).expect("set");
+        assert_eq!(viewports.borrow().get(&page.shown()).copied(), tablet);
+        carry_out(&mut page, Ask::Viewport(None), &at, &mut came).expect("reset");
+        assert_eq!(viewports.borrow().len(), 0);
+
+        let asked = browser.join().expect("asked");
+        let screen = &asked[1]["params"];
+        assert_eq!(
+            (
+                &screen["width"],
+                &screen["deviceScaleFactor"],
+                &screen["mobile"]
+            ),
+            (&768.0.into(), &2.0.into(), &true.into())
+        );
+        assert_eq!(asked[2]["params"]["maxTouchPoints"], 5);
+        assert_eq!(asked[4]["params"]["userAgentMetadata"]["mobile"], true);
+        assert_eq!(asked[6]["params"]["enabled"], false);
+        assert_eq!(asked[7]["params"]["userAgent"], "");
+        assert_eq!(asked[9]["params"]["width"], 900.0);
+        std::fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn the_viewport_sizes_of_the_tabs_are_kept() {
+        let tab = |id: &str| BrowserTab {
+            id: id.to_owned(),
+            title: String::new(),
+            url: format!("https://{id}.example/"),
+            opener: None,
+        };
+        let mut browser = Browser {
+            tabs: vec![tab("a"), tab("b")],
+            ..Browser::default()
+        };
+        let none = browser.pages_to_keep(100).expect("pages");
+        assert_eq!(none.viewports, Vec::<Option<String>>::new());
+        browser
+            .viewports
+            .insert("b".to_owned(), preset("laptop").expect("preset"));
+        let kept = browser.pages_to_keep(100).expect("pages");
+        assert_eq!(kept.viewports, [None, Some("laptop".to_owned())]);
     }
 }

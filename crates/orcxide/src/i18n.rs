@@ -347,6 +347,9 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What a page is told of a phone.
+        "Google Chrome",
+        "Mozilla/5.0",
         // Why a `where=` of the command line is refused.
         "where= takes",
         "{path:?} isn't a path.",

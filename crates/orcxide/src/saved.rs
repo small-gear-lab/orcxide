@@ -111,6 +111,9 @@ pub struct SavedBrowser {
     pub pages: Vec<String>,
     /// The place of the page that was shown.
     pub shown: usize,
+    /// The "Viewport Size" of each page; none for the pages of a file that says none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewports: Vec<Option<String>>,
 }
 
 /// Tab groups that stand side by side.

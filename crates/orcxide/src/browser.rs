@@ -16,6 +16,7 @@ use tungstenite::{Message, WebSocket};
 
 use crate::design::{self, Picked};
 use crate::i18n::{tr, trf};
+use viewport::Preset;
 
 pub mod address;
 pub mod context;
@@ -24,6 +25,7 @@ pub mod downloads;
 pub mod history;
 pub mod links;
 pub mod owner;
+pub mod viewport;
 pub mod zoom;
 
 /// How long the browser is waited for, to start or to load a page.
@@ -527,21 +529,69 @@ impl Session {
             .map_err(|error| error.to_string())
     }
 
-    /// Give the page the size it is shown at, one pixel of the picture for one of the window. At a zoom of `percent`
-    /// the page has that much less room in its own pixels, and each of them is drawn that much larger.
-    pub fn resize(&mut self, width: u32, height: u32, percent: u16) -> Result<(), String> {
+    /// Give the page the size it is shown at, one pixel of the picture for one of the window, or that of the `screen`
+    /// it is to be shown as. At a zoom of `percent` the page has that much less room in its own pixels, and each of
+    /// them is drawn that much larger.
+    pub fn resize(
+        &mut self,
+        width: u32,
+        height: u32,
+        percent: u16,
+        screen: Option<&Preset>,
+    ) -> Result<(), String> {
         let zoom = f64::from(percent) / 100.;
+        let (width, height, scale, mobile) = screen.map_or((width, height, 1, false), |screen| {
+            (screen.width, screen.height, screen.scale, screen.mobile)
+        });
         let own = |length: u32| (f64::from(length) / zoom).round();
         self.call(
             "Emulation.setDeviceMetricsOverride",
-            &json!({ "width": own(width), "height": own(height), "deviceScaleFactor": zoom, "mobile": false }),
+            &json!({ "width": own(width), "height": own(height),
+                "deviceScaleFactor": zoom * f64::from(scale), "mobile": mobile }),
         )?;
+        if screen.is_some() {
+            self.touch(mobile)?;
+            self.identity(mobile)?;
+        }
         // The page is typed into while another window has the keyboard of the desktop.
         self.call(
             "Emulation.setFocusEmulationEnabled",
             &json!({ "enabled": true }),
         )
         .map(drop)
+    }
+
+    /// Have the page take the mouse for a finger, or no longer.
+    pub fn touch(&mut self, on: bool) -> Result<(), String> {
+        let params = if on {
+            json!({ "enabled": true, "maxTouchPoints": viewport::TOUCH_POINTS })
+        } else {
+            // Chromium refuses a number of pointers of 0.
+            json!({ "enabled": false })
+        };
+        self.call("Emulation.setTouchEmulationEnabled", &params)
+            .map(drop)
+    }
+
+    /// Have the page told it is shown on a phone, or by the browser as it is.
+    pub fn identity(&mut self, mobile: bool) -> Result<(), String> {
+        let params = if mobile {
+            // It is the browser that is asked, not a page.
+            let page = self.page.take();
+            let version = self.call("Browser.getVersion", &json!({}));
+            self.page = page;
+            let version = version?;
+            let major = version["product"]
+                .as_str()
+                .and_then(|product| product.split_once('/'))
+                .and_then(|(_, version)| version.split('.').next())
+                .unwrap_or("134");
+            viewport::mobile_identity(major)
+        } else {
+            json!({ "userAgent": "" })
+        };
+        self.call("Emulation.setUserAgentOverride", &params)
+            .map(drop)
     }
 
     fn mouse(&mut self, kind: &str, (x, y): (f32, f32), count: usize) -> Result<(), String> {
@@ -822,7 +872,7 @@ pub mod tests {
         let found = json!({ "result": { "value": { "active": 2, "total": 3 } } });
         let (profile, browser) = stand_in("zoom", vec![json!({}), json!({}), found]);
         let mut session = Session::connect(&profile).expect("connect");
-        session.resize(900, 600, 150).expect("resize");
+        session.resize(900, 600, 150, None).expect("resize");
         assert_eq!(session.find("a \"b\"", -1), Ok((2, 3)));
         let asked = browser.join().expect("the stand-in");
         assert_eq!(asked[0]["params"]["width"], 600.);

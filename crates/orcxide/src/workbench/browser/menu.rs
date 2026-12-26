@@ -9,6 +9,7 @@ use gpui_kit::*;
 use super::Ask;
 use super::context::Wanted;
 use crate::browser::links::web;
+use crate::browser::viewport::{PRESETS, Preset};
 use crate::browser::zoom::Step;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -40,6 +41,7 @@ impl Workbench {
         let percent = self.browser.zoom_percent();
         // A page without a host, such as an empty one, has nothing to keep a zoom for.
         let fixed = !self.browser.place.url.contains("://");
+        let screen = self.browser.viewport();
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
         let outside = web(&self.browser.place.url);
         Button::new("browser-menu")
@@ -48,7 +50,7 @@ impl Workbench {
             .ghost()
             .xsmall()
             .tooltip(tr("Browser menu"))
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu(move |menu, window, cx| {
                 let zoom = |label: &'static str, step: Step| {
                     entry(&workbench, tr(label), move |this, window, cx| {
                         this.browse(Ask::Zoom(step), window, cx);
@@ -56,38 +58,52 @@ impl Workbench {
                     .disabled(fixed)
                 };
                 let history = entry(&workbench, tr("History"), Self::show_history);
-                menu.item(entry(&workbench, tr("Find on page"), Self::open_find))
+                let screens = workbench.clone();
+                let menu = menu
+                    .item(entry(&workbench, tr("Find on page"), Self::open_find))
                     .separator()
                     .label(trf("Zoom {}%", &[&percent.to_string()]))
                     .item(zoom("Zoom In", Step::In))
                     .item(zoom("Zoom Out", Step::Out))
-                    .item(zoom("Reset zoom", Step::Reset))
-                    .separator()
-                    .item(entry(&workbench, tr("Hard Reload"), |this, window, cx| {
-                        this.browse(Ask::HardReload, window, cx);
-                    }))
-                    .item(entry(
-                        &workbench,
-                        tr("Open browser devtools"),
-                        |this, window, cx| {
-                            this.browse(Ask::Context(Wanted::Inspect), window, cx);
-                        },
-                    ))
-                    .item(
-                        entry(&workbench, tr("Open in default browser"), |this, _, cx| {
-                            this.open_page_outside(cx);
+                    .item(zoom("Reset zoom", Step::Reset));
+                menu.submenu(tr("Viewport Size"), window, cx, move |menu, _, _| {
+                    let choice = |label: &'static str, to: Option<&'static Preset>| {
+                        entry(&screens, tr(label), move |this, window, cx| {
+                            this.browse(Ask::Viewport(to), window, cx);
                         })
-                        .disabled(!outside),
+                        .checked(screen == to)
+                    };
+                    PRESETS.iter().fold(
+                        menu.item(choice("Default", None)).separator(),
+                        |menu, to| menu.item(choice(to.label, Some(to))),
                     )
-                    .separator()
-                    .item(history)
-                    .item(entry(
-                        &workbench,
-                        tr("Browser Settings…"),
-                        |this, window, cx| {
-                            this.open_settings_at(Section::Browser, window, cx);
-                        },
-                    ))
+                })
+                .separator()
+                .item(entry(&workbench, tr("Hard Reload"), |this, window, cx| {
+                    this.browse(Ask::HardReload, window, cx);
+                }))
+                .item(entry(
+                    &workbench,
+                    tr("Open browser devtools"),
+                    |this, window, cx| {
+                        this.browse(Ask::Context(Wanted::Inspect), window, cx);
+                    },
+                ))
+                .item(
+                    entry(&workbench, tr("Open in default browser"), |this, _, cx| {
+                        this.open_page_outside(cx);
+                    })
+                    .disabled(!outside),
+                )
+                .separator()
+                .item(history)
+                .item(entry(
+                    &workbench,
+                    tr("Browser Settings…"),
+                    |this, window, cx| {
+                        this.open_settings_at(Section::Browser, window, cx);
+                    },
+                ))
             })
     }
 }

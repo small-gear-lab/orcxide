@@ -3973,5 +3973,14 @@
   "The picture that was made is lost.": "作った画像は失われます。",
   "Hard Reload": "ハードリロード",
   "Open in default browser": "デフォルトのブラウザで開く",
-  "Browser Settings…": "ブラウザ設定…"
+  "Browser Settings…": "ブラウザ設定…",
+  "Viewport Size": "ビューポートのサイズ",
+  "Reset viewport size": "ビューポートのサイズをリセット",
+  "Mobile S — 320 × 568": "モバイル S — 320 × 568",
+  "Mobile M — 375 × 667": "モバイル M — 375 × 667",
+  "Mobile L — 425 × 812": "モバイル L — 425 × 812",
+  "Tablet — 768 × 1024": "タブレット — 768 × 1024",
+  "Laptop — 1024 × 768": "ノートパソコン — 1024 × 768",
+  "Laptop L — 1440 × 900": "ノートパソコン L — 1440 × 900",
+  "Desktop — 1920 × 1080": "デスクトップ — 1920 × 1080"
 }

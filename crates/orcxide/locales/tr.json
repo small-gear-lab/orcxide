@@ -3974,5 +3974,14 @@
   "The picture that was made is lost.": "Oluşturulan görsel kaybolur.",
   "Hard Reload": "Zorla Yeniden Yükle",
   "Open in default browser": "Varsayılan tarayıcıda aç",
-  "Browser Settings…": "Tarayıcı Ayarları…"
+  "Browser Settings…": "Tarayıcı Ayarları…",
+  "Viewport Size": "Görüntü Alanı Boyutu",
+  "Reset viewport size": "Görüntü alanı boyutunu sıfırla",
+  "Mobile S — 320 × 568": "Mobil S — 320 × 568",
+  "Mobile M — 375 × 667": "Mobil M — 375 × 667",
+  "Mobile L — 425 × 812": "Mobil L — 425 × 812",
+  "Tablet — 768 × 1024": "Tablet — 768 × 1024",
+  "Laptop — 1024 × 768": "Dizüstü — 1024 × 768",
+  "Laptop L — 1440 × 900": "Dizüstü L — 1440 × 900",
+  "Desktop — 1920 × 1080": "Masaüstü — 1920 × 1080"
 }

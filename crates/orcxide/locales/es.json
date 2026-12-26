@@ -3974,5 +3974,14 @@
   "The picture that was made is lost.": "La imagen creada se pierde.",
   "Hard Reload": "Recarga forzada",
   "Open in default browser": "Abrir en el navegador predeterminado",
-  "Browser Settings…": "Configuración del navegador…"
+  "Browser Settings…": "Configuración del navegador…",
+  "Viewport Size": "Tamaño de la ventana gráfica",
+  "Reset viewport size": "Restablecer el tamaño de la ventana gráfica",
+  "Mobile S — 320 × 568": "Móvil S — 320 × 568",
+  "Mobile M — 375 × 667": "Móvil M — 375 × 667",
+  "Mobile L — 425 × 812": "Móvil L — 425 × 812",
+  "Tablet — 768 × 1024": "Tableta — 768 × 1024",
+  "Laptop — 1024 × 768": "Portátil — 1024 × 768",
+  "Laptop L — 1440 × 900": "Portátil L — 1440 × 900",
+  "Desktop — 1920 × 1080": "Escritorio — 1920 × 1080"
 }

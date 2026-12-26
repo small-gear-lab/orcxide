@@ -412,6 +412,7 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
     let pages = SavedBrowser {
         pages: vec!["https://example.com/".to_owned(), "about:blank".to_owned()],
         shown: 1,
+        viewports: Vec::new(),
     };
     let strips_then = ["0! clean!* 1", ">edited!* 2 3 web diff"];
     {

@@ -3974,5 +3974,14 @@
   "The picture that was made is lost.": "만든 사진은 사라집니다.",
   "Hard Reload": "강제 새로고침",
   "Open in default browser": "기본 브라우저에서 열기",
-  "Browser Settings…": "브라우저 설정…"
+  "Browser Settings…": "브라우저 설정…",
+  "Viewport Size": "뷰포트 크기",
+  "Reset viewport size": "뷰포트 크기 초기화",
+  "Mobile S — 320 × 568": "소형 모바일 — 320 × 568",
+  "Mobile M — 375 × 667": "중형 모바일 — 375 × 667",
+  "Mobile L — 425 × 812": "대형 모바일 — 425 × 812",
+  "Tablet — 768 × 1024": "태블릿 — 768 × 1024",
+  "Laptop — 1024 × 768": "노트북 — 1024 × 768",
+  "Laptop L — 1440 × 900": "대형 노트북 — 1440 × 900",
+  "Desktop — 1920 × 1080": "데스크톱 — 1920 × 1080"
 }
