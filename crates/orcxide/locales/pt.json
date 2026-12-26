@@ -3720,5 +3720,22 @@
   "{} detected": "{} detectados",
   "No agents detected. If one is installed, the probe may have timed out.": "Nenhum agente detectado. Se houver um instalado, a verificação pode ter expirado.",
   "{} agents": "{} agentes",
-  "Available to install": "Disponíveis para instalar"
+  "Available to install": "Disponíveis para instalar",
+  "Separate server per Codex terminal": "Um servidor por terminal do Codex",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "Novos terminais acompanham o status e fecham de forma independente. Desative para a visão de agentes do Codex.",
+  "Warn about shared Codex servers": "Avisar sobre servidores do Codex compartilhados",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "Sessões do Codex iniciadas manualmente podem mostrar status errado em um servidor compartilhado.",
+  "This Codex is sharing a server with your other Codex tabs": "Este Codex compartilha um servidor com suas outras abas do Codex",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "As sessões podem terminar de repente e o status do agente pode estar errado.",
+  "Fix": "Corrigir",
+  "Don’t show again": "Não mostrar novamente",
+  "Give each Codex tab its own server?": "Dar a cada aba do Codex seu próprio servidor?",
+  "Turns off Codex server sharing, also outside orcxide.": "Desativa o compartilhamento do servidor do Codex, também fora do orcxide.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "Parar o servidor em execução fecha todas as sessões do Codex que o usam, inclusive fora do orcxide.",
+  "To turn sharing back on, run:": "Para reativar o compartilhamento, execute:",
+  "Turn off sharing": "Desativar compartilhamento",
+  "Turn off and stop server": "Desativar e parar servidor",
+  "Couldn’t turn off sharing.": "Não foi possível desativar o compartilhamento.",
+  "Sharing is off, but the server didn’t stop.": "O compartilhamento está desativado, mas o servidor não parou.",
+  "{} Run: {}": "{} Execute: {}"
 }

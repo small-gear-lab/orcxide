@@ -951,6 +951,10 @@ pub struct AgentsConfig {
     /// Tell Claude Code that the workspaces of the projects are trusted before it starts there; a project can say
     /// otherwise.
     pub trust_folders: bool,
+    /// Start Codex with a server of its own, so that what it says is told to the terminal it runs in.
+    pub codex_own_server: bool,
+    /// Say when a Codex in a terminal shares the server of another.
+    pub codex_shared_server_warning: bool,
 }
 
 impl Default for AgentsConfig {
@@ -968,6 +972,8 @@ impl Default for AgentsConfig {
             mcp_servers: Vec::new(),
             status_hooks: true,
             trust_folders: true,
+            codex_own_server: true,
+            codex_shared_server_warning: true,
         }
     }
 }

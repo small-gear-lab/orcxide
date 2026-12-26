@@ -3720,5 +3720,22 @@
   "{} detected": "{} detectados",
   "No agents detected. If one is installed, the probe may have timed out.": "No se detectó ningún agente. Si hay alguno instalado, puede que la comprobación haya agotado el tiempo.",
   "{} agents": "{} agentes",
-  "Available to install": "Disponibles para instalar"
+  "Available to install": "Disponibles para instalar",
+  "Separate server per Codex terminal": "Un servidor por terminal de Codex",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "Las nuevas terminales siguen el estado y se cierran por separado. Desactívalo para la vista de agentes de Codex.",
+  "Warn about shared Codex servers": "Avisar de servidores de Codex compartidos",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "Las sesiones de Codex iniciadas a mano pueden mostrar un estado erróneo en un servidor compartido.",
+  "This Codex is sharing a server with your other Codex tabs": "Este Codex comparte servidor con tus otras pestañas de Codex",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "Las sesiones pueden terminar de forma inesperada y el estado del agente puede ser erróneo.",
+  "Fix": "Corregir",
+  "Don’t show again": "No volver a mostrar",
+  "Give each Codex tab its own server?": "¿Dar a cada pestaña de Codex su propio servidor?",
+  "Turns off Codex server sharing, also outside orcxide.": "Desactiva el uso compartido del servidor de Codex, también fuera de orcxide.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "Detener el servidor en ejecución cierra todas las sesiones de Codex que lo usan, también fuera de orcxide.",
+  "To turn sharing back on, run:": "Para volver a activar el uso compartido, ejecuta:",
+  "Turn off sharing": "Desactivar uso compartido",
+  "Turn off and stop server": "Desactivar y detener servidor",
+  "Couldn’t turn off sharing.": "No se pudo desactivar el uso compartido.",
+  "Sharing is off, but the server didn’t stop.": "El uso compartido está desactivado, pero el servidor no se detuvo.",
+  "{} Run: {}": "{} Ejecuta: {}"
 }

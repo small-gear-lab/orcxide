@@ -3719,5 +3719,22 @@
   "{} detected": "{}件を検出",
   "No agents detected. If one is installed, the probe may have timed out.": "エージェントが検出されませんでした。インストール済みの場合は、検出がタイムアウトした可能性があります。",
   "{} agents": "{}件",
-  "Available to install": "インストールできるもの"
+  "Available to install": "インストールできるもの",
+  "Separate server per Codex terminal": "Codex ターミナルごとに別のサーバー",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "新しいターミナルは状態を個別に追跡し、個別に閉じます。Codex のエージェント一覧を使う場合はオフにしてください。",
+  "Warn about shared Codex servers": "共有 Codex サーバーを警告",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "手動で起動した Codex セッションは、共有サーバーでは状態が誤って表示されることがあります。",
+  "This Codex is sharing a server with your other Codex tabs": "この Codex は他の Codex タブとサーバーを共有しています",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "セッションが突然終了したり、エージェントの状態が誤って表示されたりすることがあります。",
+  "Fix": "修正",
+  "Don’t show again": "今後表示しない",
+  "Give each Codex tab its own server?": "Codex タブごとに別のサーバーを使いますか?",
+  "Turns off Codex server sharing, also outside orcxide.": "orcxide の外も含めて、Codex のサーバー共有をオフにします。",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "実行中のサーバーを停止すると、orcxide の外も含め、それを使うすべての Codex セッションが終了します。",
+  "To turn sharing back on, run:": "共有を元に戻すには、次を実行します:",
+  "Turn off sharing": "共有をオフ",
+  "Turn off and stop server": "オフにしてサーバーを停止",
+  "Couldn’t turn off sharing.": "共有をオフにできませんでした。",
+  "Sharing is off, but the server didn’t stop.": "共有はオフになりましたが、サーバーは停止しませんでした。",
+  "{} Run: {}": "{} 実行してください: {}"
 }

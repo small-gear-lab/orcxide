@@ -3720,5 +3720,22 @@
   "{} detected": "{}개 감지됨",
   "No agents detected. If one is installed, the probe may have timed out.": "감지된 에이전트가 없습니다. 설치되어 있다면 감지 시간이 초과되었을 수 있습니다.",
   "{} agents": "{}개 에이전트",
-  "Available to install": "설치 가능"
+  "Available to install": "설치 가능",
+  "Separate server per Codex terminal": "Codex 터미널마다 별도 서버",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "새 터미널은 상태를 각각 추적하고 따로 닫힙니다. Codex의 에이전트 개요를 쓰려면 끄세요.",
+  "Warn about shared Codex servers": "공유 Codex 서버 경고",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "직접 시작한 Codex 세션은 공유 서버에서 상태가 잘못 표시될 수 있습니다.",
+  "This Codex is sharing a server with your other Codex tabs": "이 Codex는 다른 Codex 탭과 서버를 공유하고 있습니다",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "세션이 갑자기 끝나거나 에이전트 상태가 잘못될 수 있습니다.",
+  "Fix": "해결",
+  "Don’t show again": "다시 표시하지 않기",
+  "Give each Codex tab its own server?": "Codex 탭마다 자체 서버를 사용할까요?",
+  "Turns off Codex server sharing, also outside orcxide.": "orcxide 밖에서도 Codex 서버 공유를 끕니다.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "실행 중인 서버를 중지하면 orcxide 밖의 것을 포함해 이를 사용하는 모든 Codex 세션이 닫힙니다.",
+  "To turn sharing back on, run:": "공유를 다시 켜려면 실행하세요:",
+  "Turn off sharing": "공유 끄기",
+  "Turn off and stop server": "끄고 서버 중지",
+  "Couldn’t turn off sharing.": "공유를 끌 수 없습니다.",
+  "Sharing is off, but the server didn’t stop.": "공유는 껐지만 서버가 중지되지 않았습니다.",
+  "{} Run: {}": "{} 실행: {}"
 }

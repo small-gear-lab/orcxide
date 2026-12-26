@@ -10,6 +10,7 @@ use orcxide_core::{
 };
 use orcxide_terminal::SpawnOptions;
 
+use crate::codex_server::{ISOLATE_SCRIPT, ISOLATE_VARIABLE};
 use crate::config::{Account, AgentsConfig};
 use crate::mcp::{self, McpServer};
 use crate::opencode;
@@ -85,6 +86,9 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
         if let Some(own) = own {
             arguments.extend(own.args.iter().cloned());
             environment.extend(own.env.iter().map(|(n, v)| (n.clone(), v.clone())));
+        }
+        if agent.id == "codex" && agents.codex_own_server {
+            environment.push((ISOLATE_VARIABLE.to_owned(), "1".to_owned()));
         }
         Some(Launch {
             directory: None,
@@ -424,6 +428,13 @@ pub fn terminal_command(
     arguments.extend(["sh", "-c", THEN_A_SHELL, "orcxide"].map(str::to_owned));
     arguments.push(shell);
     arguments.push(program.to_owned());
+    let isolated = launch
+        .environment
+        .iter()
+        .any(|(name, value)| name == ISOLATE_VARIABLE && value == "1");
+    if isolated {
+        arguments.extend(["sh", "-c", ISOLATE_SCRIPT, "sh"].map(str::to_owned));
+    }
     arguments.push(launch.program.to_string_lossy().into_owned());
     arguments.extend(launch.arguments.iter().cloned());
     if opencode_2 && !launch.arguments.iter().any(|a| a == "--standalone") {

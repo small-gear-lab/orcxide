@@ -2,6 +2,7 @@
 
 mod agent_settings;
 mod code;
+mod codex_server;
 mod command_line;
 mod dashboard;
 mod editing;

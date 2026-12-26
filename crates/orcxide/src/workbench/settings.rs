@@ -542,6 +542,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.agents.trust_folders),
     },
     Setting {
+        key: "agents.codex_own_server",
+        section: Section::Agents,
+        title: "Separate server per Codex terminal",
+        said: "New terminals track status and close independently. Turn off for Codex’s agents overview.",
+        control: Control::Switch(|c| c.agents.codex_own_server),
+    },
+    Setting {
+        key: "agents.codex_shared_server_warning",
+        section: Section::Agents,
+        title: "Warn about shared Codex servers",
+        said: "Manually started Codex sessions may show the wrong status on a shared server.",
+        control: Control::Switch(|c| c.agents.codex_shared_server_warning),
+    },
+    Setting {
         key: "drafts.auto_rename_branch",
         section: Section::General,
         title: "Automatically rename branches and worktrees",

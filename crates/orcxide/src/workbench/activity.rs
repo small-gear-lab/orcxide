@@ -11,7 +11,7 @@
 use super::dialog::button;
 use super::page::nothing;
 use crate::i18n::{tr, trf};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -59,6 +59,8 @@ impl Filter {
 /// What is chosen in the inbox, and what the agents told of their limits.
 #[derive(Default)]
 pub(super) struct Inbox {
+    /// The panes with a Codex that was typed into them, and whether it shares a server.
+    pub(super) codex: HashMap<Id, super::codex_server::Watched>,
     /// By agent and account.
     pub(super) limits: BTreeMap<String, Vec<Limit>>,
     /// The tab of the agent whose detail is shown.

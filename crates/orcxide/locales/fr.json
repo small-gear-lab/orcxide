@@ -3720,5 +3720,22 @@
   "{} detected": "{} détectés",
   "No agents detected. If one is installed, the probe may have timed out.": "Aucun agent détecté. S’il y en a un d’installé, la détection a peut-être expiré.",
   "{} agents": "{} agents",
-  "Available to install": "Disponibles à l’installation"
+  "Available to install": "Disponibles à l’installation",
+  "Separate server per Codex terminal": "Un serveur par terminal Codex",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "Les nouveaux terminaux suivent leur état et se ferment indépendamment. Désactivez pour la vue des agents de Codex.",
+  "Warn about shared Codex servers": "Signaler les serveurs Codex partagés",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "Les sessions Codex lancées à la main peuvent afficher un état erroné sur un serveur partagé.",
+  "This Codex is sharing a server with your other Codex tabs": "Ce Codex partage un serveur avec vos autres onglets Codex",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "Les sessions peuvent se terminer de façon inattendue et l’état de l’agent peut être erroné.",
+  "Fix": "Corriger",
+  "Don’t show again": "Ne plus afficher",
+  "Give each Codex tab its own server?": "Donner à chaque onglet Codex son propre serveur ?",
+  "Turns off Codex server sharing, also outside orcxide.": "Désactive le partage du serveur Codex, y compris hors d’orcxide.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "Arrêter le serveur en cours ferme toutes les sessions Codex qui l’utilisent, y compris hors d’orcxide.",
+  "To turn sharing back on, run:": "Pour réactiver le partage, exécutez :",
+  "Turn off sharing": "Désactiver le partage",
+  "Turn off and stop server": "Désactiver et arrêter le serveur",
+  "Couldn’t turn off sharing.": "Impossible de désactiver le partage.",
+  "Sharing is off, but the server didn’t stop.": "Le partage est désactivé, mais le serveur ne s’est pas arrêté.",
+  "{} Run: {}": "{} Exécutez : {}"
 }

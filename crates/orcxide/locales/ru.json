@@ -3720,5 +3720,22 @@
   "{} detected": "Найдено: {}",
   "No agents detected. If one is installed, the probe may have timed out.": "Агенты не найдены. Если агент установлен, возможно, истекло время проверки.",
   "{} agents": "Агентов: {}",
-  "Available to install": "Можно установить"
+  "Available to install": "Можно установить",
+  "Separate server per Codex terminal": "Отдельный сервер для каждого терминала Codex",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "Новые терминалы отслеживают статус и закрываются независимо. Отключите для обзора агентов Codex.",
+  "Warn about shared Codex servers": "Предупреждать об общих серверах Codex",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "Запущенные вручную сеансы Codex на общем сервере могут показывать неверный статус.",
+  "This Codex is sharing a server with your other Codex tabs": "Этот Codex использует общий сервер с другими вкладками Codex",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "Сеансы могут неожиданно завершаться, а статус агента — быть неверным.",
+  "Fix": "Исправить",
+  "Don’t show again": "Больше не показывать",
+  "Give each Codex tab its own server?": "Дать каждой вкладке Codex свой сервер?",
+  "Turns off Codex server sharing, also outside orcxide.": "Отключает общий сервер Codex, в том числе вне orcxide.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "Остановка сервера закроет все сеансы Codex, которые его используют, в том числе вне orcxide.",
+  "To turn sharing back on, run:": "Чтобы снова включить общий доступ, выполните:",
+  "Turn off sharing": "Отключить общий доступ",
+  "Turn off and stop server": "Отключить и остановить сервер",
+  "Couldn’t turn off sharing.": "Не удалось отключить общий доступ.",
+  "Sharing is off, but the server didn’t stop.": "Общий доступ отключён, но сервер не остановился.",
+  "{} Run: {}": "{} Выполните: {}"
 }

@@ -3720,5 +3720,22 @@
   "{} detected": "{} algılandı",
   "No agents detected. If one is installed, the probe may have timed out.": "Hiç ajan algılanmadı. Biri kuruluysa denetim zaman aşımına uğramış olabilir.",
   "{} agents": "{} ajan",
-  "Available to install": "Kurulabilir"
+  "Available to install": "Kurulabilir",
+  "Separate server per Codex terminal": "Her Codex terminali için ayrı sunucu",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "Yeni terminaller durumu ayrı izler ve ayrı kapanır. Codex’in ajan görünümü için kapatın.",
+  "Warn about shared Codex servers": "Paylaşılan Codex sunucuları için uyar",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "Elle başlatılan Codex oturumları paylaşılan sunucuda yanlış durum gösterebilir.",
+  "This Codex is sharing a server with your other Codex tabs": "Bu Codex, diğer Codex sekmelerinizle sunucu paylaşıyor",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "Oturumlar beklenmedik şekilde sonlanabilir ve ajan durumu yanlış olabilir.",
+  "Fix": "Düzelt",
+  "Don’t show again": "Bir daha gösterme",
+  "Give each Codex tab its own server?": "Her Codex sekmesine kendi sunucusu verilsin mi?",
+  "Turns off Codex server sharing, also outside orcxide.": "Codex sunucu paylaşımını orcxide dışında da kapatır.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "Çalışan sunucuyu durdurmak, orcxide dışındakiler dahil onu kullanan tüm Codex oturumlarını kapatır.",
+  "To turn sharing back on, run:": "Paylaşımı yeniden açmak için çalıştırın:",
+  "Turn off sharing": "Paylaşımı kapat",
+  "Turn off and stop server": "Kapat ve sunucuyu durdur",
+  "Couldn’t turn off sharing.": "Paylaşım kapatılamadı.",
+  "Sharing is off, but the server didn’t stop.": "Paylaşım kapalı ama sunucu durmadı.",
+  "{} Run: {}": "{} Çalıştırın: {}"
 }

@@ -3720,5 +3720,22 @@
   "{} detected": "{} gefunden",
   "No agents detected. If one is installed, the probe may have timed out.": "Keine Agenten gefunden. Falls einer installiert ist, hat die Suche vielleicht zu lange gedauert.",
   "{} agents": "{} Agenten",
-  "Available to install": "Zur Installation verfügbar"
+  "Available to install": "Zur Installation verfügbar",
+  "Separate server per Codex terminal": "Eigener Server je Codex-Terminal",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "Neue Terminals verfolgen den Status und schließen unabhängig. Für die Agentenübersicht von Codex ausschalten.",
+  "Warn about shared Codex servers": "Vor gemeinsamen Codex-Servern warnen",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "Von Hand gestartete Codex-Sitzungen können auf einem gemeinsamen Server den falschen Status zeigen.",
+  "This Codex is sharing a server with your other Codex tabs": "Dieser Codex teilt sich einen Server mit deinen anderen Codex-Tabs",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "Sitzungen können unerwartet enden und der Agentenstatus kann falsch sein.",
+  "Fix": "Beheben",
+  "Don’t show again": "Nicht mehr anzeigen",
+  "Give each Codex tab its own server?": "Jedem Codex-Tab einen eigenen Server geben?",
+  "Turns off Codex server sharing, also outside orcxide.": "Schaltet die Serverfreigabe von Codex aus, auch außerhalb von orcxide.",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "Das Beenden des laufenden Servers schließt alle Codex-Sitzungen, die ihn nutzen, auch außerhalb von orcxide.",
+  "To turn sharing back on, run:": "Um die Freigabe wieder einzuschalten:",
+  "Turn off sharing": "Freigabe ausschalten",
+  "Turn off and stop server": "Ausschalten und Server beenden",
+  "Couldn’t turn off sharing.": "Die Freigabe konnte nicht ausgeschaltet werden.",
+  "Sharing is off, but the server didn’t stop.": "Die Freigabe ist aus, aber der Server wurde nicht beendet.",
+  "{} Run: {}": "{} Ausführen: {}"
 }

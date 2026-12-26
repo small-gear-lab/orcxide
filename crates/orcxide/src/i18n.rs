@@ -344,6 +344,9 @@ mod tests {
         // Why a `where=` of the command line is refused.
         "where= takes",
         "{path:?} isn't a path.",
+        // A command of Codex, shown as it is typed, and what its stand-in in the tests writes down.
+        "codex features enable daemon_auto_start",
+        "features disable daemon_auto_start",
         // Why the screen is held on, as the reason of `systemd-inhibit` beside it.
         "Agents are working",
         // Words that find an action of the list to jump with, and why a manifest is not read.

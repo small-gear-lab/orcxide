@@ -104,6 +104,8 @@ impl AgentsConfig {
         self.default.clone_from(&config.default);
         self.default_surface = config.default_surface;
         self.trust_folders = config.trust_folders;
+        self.codex_own_server = config.codex_own_server;
+        self.codex_shared_server_warning = config.codex_shared_server_warning;
         self.disabled.clone_from(&config.disabled);
         self.settings.clone_from(&config.settings);
     }
@@ -667,6 +669,7 @@ impl Workbench {
             let came = (status, said.as_ref());
             self.call_for(tab, &agent, path.as_deref(), came, window, cx);
         }
+        self.watch_codex_servers(Instant::now(), cx);
         self.hibernate(window, cx);
         self.read_question(window, cx);
         self.read_chat(window, cx);

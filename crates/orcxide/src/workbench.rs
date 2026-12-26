@@ -83,6 +83,7 @@ mod children;
 mod cleanup;
 mod closing;
 mod code;
+mod codex_server;
 mod commands;
 mod composer;
 mod confirm;

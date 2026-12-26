@@ -14,6 +14,7 @@ mod bot_tools;
 mod browser;
 mod cleanup_rules;
 mod cli;
+mod codex_server;
 mod config;
 mod connections;
 mod daemon;

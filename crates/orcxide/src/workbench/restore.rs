@@ -349,7 +349,11 @@ impl Workbench {
 
     /// The frame of a pane, with the banner of one that was brought back: it goes at the first key or press.
     pub(super) fn pane_frame(&self, id: Id, cx: &Context<Self>) -> Div {
-        let frame = div().size_full().flex().flex_col();
+        let frame = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .children(self.codex_server_banner(id, cx));
         let Some(banner) = self.panes.get(&id).and_then(|pane| pane.banner) else {
             return frame;
         };

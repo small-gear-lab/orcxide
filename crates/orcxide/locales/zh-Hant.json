@@ -3720,5 +3720,22 @@
   "{} detected": "偵測到 {} 個",
   "No agents detected. If one is installed, the probe may have timed out.": "未偵測到代理程式。如果已安裝，可能是偵測逾時了。",
   "{} agents": "{} 個代理程式",
-  "Available to install": "可安裝"
+  "Available to install": "可安裝",
+  "Separate server per Codex terminal": "每個 Codex 終端機使用獨立伺服器",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "新終端機會獨立追蹤狀態並獨立關閉。要使用 Codex 的代理程式總覽請關閉。",
+  "Warn about shared Codex servers": "共用 Codex 伺服器時發出警告",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "手動啟動的 Codex 工作階段在共用伺服器上可能顯示錯誤狀態。",
+  "This Codex is sharing a server with your other Codex tabs": "此 Codex 正與其他 Codex 分頁共用伺服器",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "工作階段可能意外結束，代理程式狀態可能有誤。",
+  "Fix": "修正",
+  "Don’t show again": "不再顯示",
+  "Give each Codex tab its own server?": "讓每個 Codex 分頁使用自己的伺服器？",
+  "Turns off Codex server sharing, also outside orcxide.": "關閉 Codex 伺服器共用，在 orcxide 之外也生效。",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "停止執行中的伺服器會關閉所有使用它的 Codex 工作階段，包括 orcxide 之外的。",
+  "To turn sharing back on, run:": "要重新開啟共用，請執行：",
+  "Turn off sharing": "關閉共用",
+  "Turn off and stop server": "關閉並停止伺服器",
+  "Couldn’t turn off sharing.": "無法關閉共用。",
+  "Sharing is off, but the server didn’t stop.": "共用已關閉，但伺服器未停止。",
+  "{} Run: {}": "{} 請執行：{}"
 }

@@ -3475,3 +3475,12 @@ none. Not built: `create`, `types`, `test`, `check`, `release-entry`, `logs`, `s
   on `PATH` is offered when its command can be run.
 - `model` and `effort` are given to a new session only, and not to one whose arguments name their own, as Orca yields
   to them. An effort is chosen for a model: without a default model it is not used.
+
+## A server of its own for each Codex in a terminal (#646)
+
+Codex since 0.157 runs its terminals as clients of one server for each `CODEX_HOME`, which keeps the hooks and the
+life of whichever started it. As Orca does, orcxide starts its Codex with `--no-daemon`, where `codex --help` names
+it, asked at every start so that an older Codex is not broken. A Codex that was typed into a shell is not wrapped:
+orcxide adds nothing to the startup files of a shell, where Orca defines a `codex` function. For that one there is
+the warning, whose fix runs `codex features disable daemon_auto_start` and, only if chosen, `codex app-server daemon
+stop`. Both change what Codex does outside orcxide, so it is asked first.

@@ -3720,5 +3720,22 @@
   "{} detected": "检测到 {} 个",
   "No agents detected. If one is installed, the probe may have timed out.": "未检测到智能体。如果已安装，可能是检测超时了。",
   "{} agents": "{} 个智能体",
-  "Available to install": "可安装"
+  "Available to install": "可安装",
+  "Separate server per Codex terminal": "每个 Codex 终端使用独立服务器",
+  "New terminals track status and close independently. Turn off for Codex’s agents overview.": "新终端独立跟踪状态并独立关闭。要使用 Codex 的智能体总览请关闭。",
+  "Warn about shared Codex servers": "共享 Codex 服务器时发出警告",
+  "Manually started Codex sessions may show the wrong status on a shared server.": "手动启动的 Codex 会话在共享服务器上可能显示错误状态。",
+  "This Codex is sharing a server with your other Codex tabs": "此 Codex 正与其他 Codex 标签页共享服务器",
+  "Sessions may end unexpectedly, and agent status may be wrong.": "会话可能意外结束，智能体状态可能有误。",
+  "Fix": "修复",
+  "Don’t show again": "不再显示",
+  "Give each Codex tab its own server?": "让每个 Codex 标签页使用自己的服务器？",
+  "Turns off Codex server sharing, also outside orcxide.": "关闭 Codex 服务器共享，在 orcxide 之外也生效。",
+  "Stopping the running server closes all Codex sessions using it, including outside orcxide.": "停止正在运行的服务器会关闭所有使用它的 Codex 会话，包括 orcxide 之外的。",
+  "To turn sharing back on, run:": "要重新开启共享，请运行：",
+  "Turn off sharing": "关闭共享",
+  "Turn off and stop server": "关闭并停止服务器",
+  "Couldn’t turn off sharing.": "无法关闭共享。",
+  "Sharing is off, but the server didn’t stop.": "共享已关闭，但服务器未停止。",
+  "{} Run: {}": "{} 请运行：{}"
 }
