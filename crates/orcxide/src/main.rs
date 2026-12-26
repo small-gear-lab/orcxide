@@ -177,7 +177,8 @@ fn command(words: &[String]) -> ExitCode {
             if !error.is_empty() {
                 eprintln!("orcxide: {error}");
             }
-            ExitCode::FAILURE
+            // A command may have said with which code its failure ends.
+            ExitCode::from(cli::exit_code().max(1))
         }
     }
 }

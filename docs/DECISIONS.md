@@ -3415,3 +3415,14 @@ changed by hand stays without `--force`. A repeated `--skill` now keeps every na
 Not built, because orcxide lacks what they act on: `skills share` (there is no publishing of skill bundles),
 `vm recipe doctor` (there are no per-workspace environment recipes), `mcp env` (it serves Orca's WSL terminals) and
 `profile state` (there is no profile database to recover).
+
+## Plugins from the command line (#658)
+
+Orca's plugins run JavaScript in a sandbox; those of orcxide are a `plugin.toml` of commands, panels, themes and
+icons, so only the commands that mean something for that are there: `plugin install|update|uninstall`,
+`plugin catalog list|add|rm`, `plugin validate|inspect`, beside `list|show|enable|disable`. A catalog is added, and a
+plugin with commands or panels installed or updated, only with `--approve <fingerprint>` of what is asked, with Orca's
+exit codes (2 invalid, 3 approval needed). A new version asks again, as in the window. `uninstall` and `catalog rm`
+ask for `--force`. Install takes the id of a catalog entry; Git URLs and folders are not taken, as the window takes
+none. Not built: `create`, `types`, `test`, `check`, `release-entry`, `logs`, `system`, `restart`, `dev`, `open` and
+`shot`, which serve Orca's plugin runtime and authoring.
