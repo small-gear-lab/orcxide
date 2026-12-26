@@ -3585,3 +3585,6 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - `browser.open_links_in_background` opens a link in the view of the browser without turning to it. Orca's "split or
   tab" placement has nothing to apply to while the browser is a view of its own. Labels for localhost per worktree are
   not built.
+- The chat has Orca's code text size (12), line height (1.5) and contrast (100, where the text is 88% of its color over
+  the background, so it is a little softer than before), "Match terminal interface" (the terminal's font, size and
+  colors for the messages; buttons keep the colors of the app) and "Scroll to latest when sending".

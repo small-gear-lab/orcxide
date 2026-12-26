@@ -915,3 +915,29 @@ fn a_worker_of_the_chat_is_allowed_from_it(cx: &mut TestAppContext) {
         (&"closed".into(), &"allow".into(), &"person".into())
     );
 }
+
+#[gpui_kit::test]
+fn a_reader_who_went_up_keeps_their_place_on_send_where_that_is_chosen(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-chat-send-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let (view, cx) = workbench(cx);
+    let files = crate::workbench::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            let off = Some(false.into());
+            workbench.put_setting("chat.scroll_to_latest_on_send", off, window, cx);
+            workbench.put_setting("chat.line_height", Some(2.0.into()), window, cx);
+            workbench.put_setting("chat.match_terminal", Some(true.into()), window, cx);
+        });
+    });
+    cx.read_entity(&view, |workbench, _| {
+        assert!(!workbench.prefs.chat.scroll_to_latest_on_send);
+        assert!(workbench.prefs.chat.match_terminal);
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

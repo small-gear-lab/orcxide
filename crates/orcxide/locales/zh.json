@@ -3847,5 +3847,14 @@
   "Choose what a mouse-wheel click does on a detected terminal URL.": "选择鼠标滚轮单击检测到的终端网址时执行的操作",
   "Use default behavior": "使用默认行为",
   "Open links in the background": "在后台打开链接",
-  "Open links in the orcxide browser without leaving the terminal.": "在 orcxide 浏览器中打开链接而不离开终端。"
+  "Open links in the orcxide browser without leaving the terminal.": "在 orcxide 浏览器中打开链接而不离开终端。",
+  "Code text size": "代码文字大小",
+  "Code blocks, commands and tool output.": "代码块、命令和工具输出",
+  "Line spacing for message paragraphs and lists.": "消息段落和列表的行间距。",
+  "Contrast": "对比度",
+  "Adjust text brightness against the chat background.": "调整文字相对于聊天背景的亮度。",
+  "Match terminal interface": "匹配终端外观",
+  "Keep chat fonts and colors in sync with your terminal.": "让聊天字体和颜色与终端保持同步。",
+  "Scroll to latest when sending": "发送时滚动到最新消息",
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "发送消息时跟随回复，即使你已向上滚动。"
 }

@@ -196,6 +196,30 @@ pub fn tinted(tint: orcxide_terminal::Rgb, strength: f32, cx: &App) -> Hsla {
     mix(rgb(tint.to_u32()), strength, under).into()
 }
 
+/// The color of the text of a chat: the more contrast, the more of `text` over `under`.
+// Ported from Orca (https://github.com/stablyai/orca), commit 544803b9c:
+//   src/renderer/src/components/native-chat/appearance/native-chat-appearance-style.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+pub fn contrasted(contrast: u16, light: bool, text: Hsla, under: Hsla) -> Hsla {
+    mix(
+        Rgba::from(text),
+        contrast_mix(contrast, light) / 100.0,
+        Rgba::from(under),
+    )
+    .into()
+}
+
+/// The percentage of the text's color in that of the chat: 88 at a contrast of 100.
+fn contrast_mix(contrast: u16, light: bool) -> f32 {
+    let value = f32::from(contrast.clamp(50, 150));
+    let lowest = if light { 64.0 } else { 56.0 };
+    if value < 100.0 {
+        88.0 - (100.0 - value) * (88.0 - lowest) / 50.0
+    } else {
+        88.0 + (value - 100.0) * 12.0 / 50.0
+    }
+}
+
 /// `over` of one color and the rest of another, as `color-mix(in srgb, …)` does.
 fn mix(color: Rgba, over: f32, under: Rgba) -> Rgba {
     let part = |a: f32, b: f32| a.mul_add(over, b * (1.0 - over));
@@ -238,6 +262,16 @@ pub fn status_icon(status: Status, cx: &App) -> Icon {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn contrast_moves_the_text_between_the_background_and_its_own_color() {
+        let of = |contrast, light| super::contrast_mix(contrast, light).to_bits();
+        assert_eq!(of(100, false), 88_f32.to_bits());
+        assert_eq!(of(150, false), 100_f32.to_bits());
+        assert_eq!(of(50, false), 56_f32.to_bits());
+        assert_eq!(of(50, true), 64_f32.to_bits());
+        assert_eq!(of(20, true), 64_f32.to_bits());
+    }
+
     use gpui_kit::TestAppContext;
     use gpui_kit::component::{Theme, ThemeMode};
 

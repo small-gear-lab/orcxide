@@ -3847,5 +3847,14 @@
   "Choose what a mouse-wheel click does on a detected terminal URL.": "Tespit edilen bir terminal URL'sinde fare tekerleği tıklamasının ne yapacağını seçin.",
   "Use default behavior": "Varsayılan davranışı kullan",
   "Open links in the background": "Bağlantıları arka planda aç",
-  "Open links in the orcxide browser without leaving the terminal.": "Terminalden ayrılmadan bağlantıları orcxide tarayıcısında açar."
+  "Open links in the orcxide browser without leaving the terminal.": "Terminalden ayrılmadan bağlantıları orcxide tarayıcısında açar.",
+  "Code text size": "Kod metni boyutu",
+  "Code blocks, commands and tool output.": "Kod blokları, komutlar ve araç çıktısı.",
+  "Line spacing for message paragraphs and lists.": "Mesaj paragrafları ve listeleri için satır aralığı.",
+  "Contrast": "Kontrast",
+  "Adjust text brightness against the chat background.": "Sohbet arka planına göre metin parlaklığını ayarlayın.",
+  "Match terminal interface": "Terminal arayüzüyle eşleştir",
+  "Keep chat fonts and colors in sync with your terminal.": "Sohbet yazı tiplerini ve renklerini terminalinizle eşit tutun.",
+  "Scroll to latest when sending": "Gönderirken en son mesaja kaydır",
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "Yukarı kaydırmış olsanız bile mesaj gönderdiğinizde yanıtı takip edin."
 }

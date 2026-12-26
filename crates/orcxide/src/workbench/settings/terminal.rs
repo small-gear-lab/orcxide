@@ -154,6 +154,12 @@ impl Number {
         (0.0, crate::config::SIDEBAR_TINT_MAX as f64),
         "0-0.35",
     );
+    pub(super) const CHAT_CODE_SIZE: Self =
+        Self::of(|c| f64::from(c.chat.code_size), (10.0, 24.0), "px");
+    pub(super) const CHAT_LINE_HEIGHT: Self =
+        Self::of(|c| f64::from(c.chat.line_height), (1.2, 2.2), "x");
+    pub(super) const CHAT_CONTRAST: Self =
+        Self::of(|c| f64::from(c.chat.contrast), (50.0, 150.0), "%");
     pub(super) const LINE_HEIGHT: Self =
         Self::of(|c| f64::from(c.font.line_height), (0.8, 3.0), "x");
     pub(super) const FONT_WEIGHT: Self = Self::of(|c| f64::from(c.font.weight), (100.0, 900.0), "");

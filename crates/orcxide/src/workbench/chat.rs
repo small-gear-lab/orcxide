@@ -428,10 +428,7 @@ impl Workbench {
             .flex_col()
             .p_2()
             .gap_2()
-            .text_size(px(self.prefs.chat.text_size))
-            .when(!self.prefs.chat.font_family.is_empty(), |chat| {
-                chat.font_family(SharedString::from(self.prefs.chat.font_family.clone()))
-            })
+            .map(|chat| self.chat_look(chat, cx))
             .items_center()
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
@@ -503,6 +500,44 @@ impl Workbench {
             .relative()
             .children(Self::enlarged_view(chat, cx))
             .into_any_element()
+    }
+
+    /// Note the size of the text of code in the chat, after the settings changed.
+    pub fn note_chat_code_size(&self, cx: &mut Context<Self>) {
+        let size = if self.prefs.chat.match_terminal {
+            self.font.size
+        } else {
+            self.prefs.chat.code_size
+        };
+        cx.set_global(rows::CodeSize(size));
+    }
+
+    /// The font, size, spacing and colors of the chat: its own, or those of the terminal.
+    fn chat_look<E: Styled>(&self, chat: E, cx: &Context<Self>) -> E {
+        let settings = &self.prefs.chat;
+        let chat = chat.line_height(relative(settings.line_height));
+        if settings.match_terminal {
+            let palette = crate::terminal_view::shown_palette(&self.terminal, cx);
+            let family = self.font.family.clone().map(SharedString::from);
+            return chat
+                .text_size(px(self.font.size))
+                .font_family(family.unwrap_or_else(|| cx.theme().mono_font_family.clone()))
+                .bg(rgb(palette.background().to_u32()))
+                .text_color(rgb(palette.foreground().to_u32()));
+        }
+        let theme = cx.theme();
+        let text = crate::look::contrasted(
+            settings.contrast,
+            !theme.mode.is_dark(),
+            theme.foreground,
+            theme.background,
+        );
+        let chat = chat.text_size(px(settings.text_size)).text_color(text);
+        if settings.font_family.is_empty() {
+            chat
+        } else {
+            chat.font_family(SharedString::from(settings.font_family.clone()))
+        }
     }
 
     fn show_terminal_row(&self, chat: &Chat, cx: &Context<Self>) -> Div {

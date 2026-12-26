@@ -97,7 +97,7 @@ impl Workbench {
             });
             return div()
                 .text_color(color)
-                .child(rows::words(number, &step.text))
+                .child(rows::words(number, &step.text, cx))
                 .into_any_element();
         }
         let call = step.call.as_deref();

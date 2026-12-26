@@ -68,7 +68,7 @@ impl Workbench {
                         .overflow_y_scroll()
                         .pl_4()
                         .text_color(cx.theme().muted_foreground)
-                        .child(rows::words(index, &message.text))
+                        .child(rows::words(index, &message.text, cx))
                 });
                 div()
                     .flex()

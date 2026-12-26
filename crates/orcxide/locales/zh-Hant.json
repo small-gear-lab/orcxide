@@ -3847,5 +3847,14 @@
   "Choose what a mouse-wheel click does on a detected terminal URL.": "選擇以滑鼠滾輪點選終端機中偵測到的 URL 時要執行的操作。",
   "Use default behavior": "使用預設行為",
   "Open links in the background": "在背景開啟連結",
-  "Open links in the orcxide browser without leaving the terminal.": "在 orcxide 瀏覽器中開啟連結而不離開終端機。"
+  "Open links in the orcxide browser without leaving the terminal.": "在 orcxide 瀏覽器中開啟連結而不離開終端機。",
+  "Code text size": "程式碼文字大小",
+  "Code blocks, commands and tool output.": "程式碼區塊、命令和工具輸出。",
+  "Line spacing for message paragraphs and lists.": "訊息段落與清單的行距。",
+  "Contrast": "對比度",
+  "Adjust text brightness against the chat background.": "調整文字相對於聊天背景的亮度。",
+  "Match terminal interface": "與終端機介面一致",
+  "Keep chat fonts and colors in sync with your terminal.": "讓聊天字型與配色和終端機同步。",
+  "Scroll to latest when sending": "傳送時捲動到最新訊息",
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "傳送訊息時跟隨回覆，即使你已向上捲動。"
 }

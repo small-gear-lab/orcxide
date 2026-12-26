@@ -15,11 +15,12 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use gpui_kit::Global;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::clipboard::Clipboard;
-use gpui_kit::component::text::TextView;
+use gpui_kit::component::text::{TextView, TextViewStyle};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
@@ -99,9 +100,17 @@ fn time(index: usize, at: i64) -> Option<impl IntoElement> {
     )
 }
 
+/// The size of the text of the code blocks of the chat, as the settings say.
+pub(in crate::workbench) struct CodeSize(pub(in crate::workbench) f32);
+
+impl Global for CodeSize {}
+
 /// The words of a message as Markdown that can be selected, with a button to copy each block of code.
-pub(super) fn words(index: usize, text: &str) -> TextView {
+pub(super) fn words(index: usize, text: &str, cx: &App) -> TextView {
+    let size = cx.try_global::<CodeSize>().map_or(12.0, |size| size.0);
+    let code = StyleRefinement::default().text_size(px(size));
     TextView::markdown(("said", index), text.to_owned())
+        .style(TextViewStyle::default().code_block(code))
         .selectable(true)
         .code_block_actions(move |block, _, _| {
             let start = block.span.map_or(0, |span| span.start);
@@ -198,7 +207,7 @@ pub(super) fn said_row(
         .when(!said.words.is_empty(), |row| {
             let opens = said.opens;
             row.child(
-                words(index, said.words)
+                words(index, said.words, cx)
                     .on_link_click(move |address, click, window, cx| {
                         opens(address, click, window, cx);
                     })

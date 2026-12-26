@@ -627,6 +627,16 @@ pub struct ChatConfig {
     pub font_family: String,
     pub text_size: f32,
     pub width: ChatWidth,
+    /// The text of code blocks, commands and what tools print.
+    pub code_size: f32,
+    /// Of a line of a message, as a multiple of the text size.
+    pub line_height: f32,
+    /// How bright the text stands against the chat, from 50 to 150.
+    pub contrast: u16,
+    /// The font, the text size and the colors of the terminal in place of those of the chat.
+    pub match_terminal: bool,
+    /// A reader who has gone up is brought to the end by what they send.
+    pub scroll_to_latest_on_send: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
     pub delete_with_workspace: bool,
     /// Count down how long the prompt cache of an idle Claude is kept.
@@ -644,6 +654,11 @@ impl Default for ChatConfig {
             font_family: String::new(),
             text_size: 13.0,
             width: ChatWidth::default(),
+            code_size: 12.0,
+            line_height: 1.5,
+            contrast: 100,
+            match_terminal: false,
+            scroll_to_latest_on_send: true,
             delete_with_workspace: false,
             cache_timer: false,
             cache_duration: CacheDuration::default(),

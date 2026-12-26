@@ -3847,5 +3847,14 @@
   "Choose what a mouse-wheel click does on a detected terminal URL.": "Выберите действие нажатия колеса мыши по обнаруженному URL терминала.",
   "Use default behavior": "Поведение по умолчанию",
   "Open links in the background": "Открывать ссылки в фоне",
-  "Open links in the orcxide browser without leaving the terminal.": "Открывать ссылки в браузере orcxide, не уходя из терминала."
+  "Open links in the orcxide browser without leaving the terminal.": "Открывать ссылки в браузере orcxide, не уходя из терминала.",
+  "Code text size": "Размер текста кода",
+  "Code blocks, commands and tool output.": "Блоки кода, команды и вывод инструментов.",
+  "Line spacing for message paragraphs and lists.": "Межстрочный интервал для абзацев и списков в сообщениях.",
+  "Contrast": "Контрастность",
+  "Adjust text brightness against the chat background.": "Настройте яркость текста на фоне чата.",
+  "Match terminal interface": "Как в интерфейсе терминала",
+  "Keep chat fonts and colors in sync with your terminal.": "Синхронизировать шрифты и цвета чата с терминалом.",
+  "Scroll to latest when sending": "Прокручивать к последнему сообщению при отправке",
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "Следовать за ответом после отправки сообщения, даже если вы прокрутили вверх."
 }

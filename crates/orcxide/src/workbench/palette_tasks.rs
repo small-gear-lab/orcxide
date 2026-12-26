@@ -506,7 +506,7 @@ mod tests {
         std::fs::write(
             &gh,
             format!(
-                "echo \"$*\" >> {}/asked\necho '[{{\"number\":5,\"title\":\"Crash on start\",\
+                "echo \"$*\" >> {}/asked\necho '[{{\"number\":5,\"title\":\"Segfault on start\",\
                  \"url\":\"https://github.com/acme/web/issues/5\",\"state\":\"OPEN\"}}]'\n",
                 root.display()
             ),
@@ -530,17 +530,17 @@ mod tests {
             });
         });
         cx.simulate_keystrokes("ctrl-k");
-        cx.simulate_input("crash");
+        cx.simulate_input("segfault");
         cx.run_until_parked();
         assert!(!root.join("asked").exists());
         cx.executor().advance_clock(WAIT);
         let titles = until(&view, cx, |titles, _| {
-            titles.iter().any(|title| title == "Crash on start")
+            titles.iter().any(|title| title == "Segfault on start")
         });
         assert!(titles.len() == 1, "{titles:?}");
         let asked = std::fs::read_to_string(root.join("asked")).expect("asked");
         assert!(
-            asked.contains("--search is:issue is:open crash --limit 12"),
+            asked.contains("--search is:issue is:open segfault --limit 12"),
             "{asked}"
         );
 

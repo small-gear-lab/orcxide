@@ -3847,5 +3847,14 @@
   "Choose what a mouse-wheel click does on a detected terminal URL.": "Elija lo que hace un clic con la rueda del mouse en una URL de terminal detectada.",
   "Use default behavior": "Usar comportamiento predeterminado",
   "Open links in the background": "Abrir enlaces en segundo plano",
-  "Open links in the orcxide browser without leaving the terminal.": "Abre enlaces en el navegador de orcxide sin salir del terminal."
+  "Open links in the orcxide browser without leaving the terminal.": "Abre enlaces en el navegador de orcxide sin salir del terminal.",
+  "Code text size": "Tamaño del texto del código",
+  "Code blocks, commands and tool output.": "Bloques de código, comandos y salida de herramientas.",
+  "Line spacing for message paragraphs and lists.": "Interlineado para párrafos y listas de mensajes.",
+  "Contrast": "Contraste",
+  "Adjust text brightness against the chat background.": "Ajusta el brillo del texto sobre el fondo del chat.",
+  "Match terminal interface": "Usar la interfaz del terminal",
+  "Keep chat fonts and colors in sync with your terminal.": "Mantén las fuentes y los colores del chat sincronizados con el terminal.",
+  "Scroll to latest when sending": "Desplazar a lo último al enviar",
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "Sigue la respuesta al enviar un mensaje, incluso si te has desplazado hacia arriba."
 }

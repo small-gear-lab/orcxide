@@ -314,6 +314,41 @@ const SETTINGS: &[Setting] = &[
         ),
     },
     Setting {
+        key: "chat.code_size",
+        section: Section::Chat,
+        title: "Code text size",
+        said: "Code blocks, commands and tool output.",
+        control: Control::Number(terminal::Number::CHAT_CODE_SIZE),
+    },
+    Setting {
+        key: "chat.line_height",
+        section: Section::Chat,
+        title: "Line height",
+        said: "Line spacing for message paragraphs and lists.",
+        control: Control::Number(terminal::Number::CHAT_LINE_HEIGHT),
+    },
+    Setting {
+        key: "chat.contrast",
+        section: Section::Chat,
+        title: "Contrast",
+        said: "Adjust text brightness against the chat background.",
+        control: Control::Number(terminal::Number::CHAT_CONTRAST),
+    },
+    Setting {
+        key: "chat.match_terminal",
+        section: Section::Chat,
+        title: "Match terminal interface",
+        said: "Keep chat fonts and colors in sync with your terminal.",
+        control: Control::Switch(|c| c.chat.match_terminal),
+    },
+    Setting {
+        key: "chat.scroll_to_latest_on_send",
+        section: Section::Chat,
+        title: "Scroll to latest when sending",
+        said: "Follow the reply when you send a message, even if you’ve scrolled up.",
+        control: Control::Switch(|c| c.chat.scroll_to_latest_on_send),
+    },
+    Setting {
         key: "chat.delete_with_workspace",
         section: Section::Chat,
         title: "Delete chat history with workspaces",
@@ -2303,6 +2338,7 @@ impl Workbench {
         self.set_drafts(config.drafts.clone());
         self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
         self.set_app_icon(&config.appearance, cx);
+        self.note_chat_code_size(cx);
         self.set_bots_enabled(config.bots.enabled);
         self.set_external_editor(config.external_editor.clone());
         self.set_open_in(config.open_in_applications.0.clone());
