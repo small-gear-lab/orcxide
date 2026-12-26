@@ -1161,9 +1161,8 @@ chat of the bot gets it once its home is shown. Each question of one `--ask` set
 told once all are; a comment in the owner's own words closes what is still asked. The workers on the page are the
 orchestration tasks the bot dispatched. Deleting a bot cancels its open items, and the question names them.
 
-Missing: snooze, reassigning and items for other bots, attachments, `--expected-version`, the state of linked pull
-requests and workers (so `done` does not refuse while they run), stale items, the Items tab with its filters and
-history of closed ones (`bot item list --all` shows them), and notifications for what needs you.
+Missing: `--expected-version` and notifications for what needs you. The rest that was left out here is in "Bots: more
+about items" below.
 
 ## Bots: tools, skills and linked projects (#332)
 
@@ -1184,9 +1183,8 @@ Codex's; other agents' are not read). "Check" starts or reaches each of the bot'
 in its row what came of it. As with the settings' servers, nothing is started before it is asked; Orca checks when the
 page is shown.
 
-Missing: values of variables and headers, signing in to a tool (OAuth), editing a tool,
-checking whether it starts, the list of the tools a bot inherits, agents other than Claude Code and Codex getting
-tools, and `--add-dir` being the only live loading of linked skills (Codex reads them from the preamble's list).
+Missing: headers, signing in to a tool (OAuth), and agents other than Claude Code and Codex getting tools. Codex reads
+linked skills from the preamble's list only, as `--add-dir` is the only live loading of them.
 
 ## Bots: templates (#331)
 
@@ -1196,8 +1194,8 @@ as automations of its home that are turned off, and `import/shared-setup.json`, 
 A bot whose furnishing fails is removed again. Names and one-line descriptions are translated; what goes into the bot
 stays English, as in Orca. Unlike Orca, the schedules are named after the bot, as automation names are unique here.
 
-Missing: the template pages (search, categories, what a template comes with, choosing skills), mascots and generated
-faces, proposals a bot offers with a card, importing a bot from another app's folder, and sharing.
+Missing: mascots and generated faces of the templates. Their pages, importing a bot and a copy to give away have
+sections of their own below.
 
 ## The widths of the sidebars (#390)
 
@@ -1401,8 +1399,7 @@ As in Orca, a group opens in a window of its own. The room and the chats stay wi
 turns; the other window shows the room, and what needs a dialog (members, renaming, deleting) is done in the main
 one. It does not come back after a restart.
 
-Missing: peer mail
-between bots, and bots of other computers.
+Missing: bots of other computers. Messages between bots are in "Bots: naming a bot in a message" below.
 
 ## Bots: the tidy-up and the editor of the soul (#328)
 
@@ -1445,8 +1442,7 @@ posted with the owner's `gh`; a bot's own agent can run `gh` by itself, as far a
 Event automations of a bot take `--from` and `--except-from` (two fields in the window). With `from`, only those logins
 start a run, whether or not they can write to the repository; `except from` wins. Changing the lists looks anew.
 
-Missing: asking by a label, comments on lines of a pull request's change, issue descriptions, and Orca's defaults for
-the bot that takes a mention without a name.
+Missing: asking by a label. More places that ask are in "Bots: more places of GitHub that ask" below.
 
 ## Bots: a copy to give away (#334)
 
@@ -1624,8 +1620,7 @@ from the environment. `orcxide bot tools add`, which a bot types, keeps no value
 bot.
 
 Missing: headers (Orca keeps them sealed, outside the folder of the bot, and hands them over through a relay), signing
-in to a tool (OAuth), checking that a tool starts, the list of the tools a bot inherits, and agents other than Claude
-Code and Codex.
+in to a tool (OAuth), and agents other than Claude Code and Codex.
 
 ## Bots: more places of GitHub that ask (#333)
 
