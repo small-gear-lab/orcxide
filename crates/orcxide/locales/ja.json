@@ -3500,5 +3500,12 @@
   "Hide popped-out workspaces": "別ウィンドウのワークスペースを隠す",
   "Reveal current": "現在の項目を表示",
   "Expand image": "画像を拡大",
-  "Failed to load PDF preview": "PDF プレビューを読み込めませんでした"
+  "Failed to load PDF preview": "PDF プレビューを読み込めませんでした",
+  "Peek Definition": "定義をここに表示",
+  "Go to References": "参照へ移動",
+  "Trigger Parameter Hints": "パラメーター ヒントを表示",
+  "Definitions ({})": "定義 ({})",
+  "References ({})": "参照 ({})",
+  "No definition found for '{}'": "'{}' の定義が見つかりません",
+  "No references found for '{}'": "'{}' の参照が見つかりません"
 }

@@ -19,6 +19,7 @@ mod markdown_tests;
 mod math;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;
+mod navigate;
 mod preview;
 mod preview_search;
 mod reading;
@@ -28,6 +29,7 @@ pub(in crate::workbench) use viewer::{Zoom, ZoomOf, svg_size};
 
 pub(super) use drafts::Drafts;
 pub(super) use editing::bind_keys;
+pub(super) use navigate::{GoToReferences, PeekDefinition, TriggerParameterHints};
 
 use super::add_to_chat::context;
 use super::add_to_chat::reference;
@@ -127,6 +129,8 @@ pub(super) struct FileView {
     /// The bar that asks for a line, while it is open.
     goto: Option<editing::Goto>,
     cursors: editing::Cursors,
+    /// The list of places and the signature that are open over the code.
+    navigation: navigate::Navigation,
     /// The word that was selected to find more of it, which finds whole words only.
     word: Option<std::ops::Range<usize>>,
     blame: SharedString,
@@ -572,6 +576,10 @@ impl Workbench {
         if let Content::Text { editor, .. } = &content {
             cursors.note(editor.read(cx));
         }
+        let navigation = match &content {
+            Content::Text { editor, .. } => navigate::Navigation::of(&editor.read(cx).value()),
+            _ => navigate::Navigation::default(),
+        };
         FileView {
             id: self.next_id(),
             workspace: self.workspace().path.clone(),
@@ -585,6 +593,7 @@ impl Workbench {
             find: None,
             goto: None,
             cursors,
+            navigation,
             word: None,
             blame: SharedString::default(),
             said: None,
@@ -994,6 +1003,9 @@ impl Workbench {
                 let state = state.read(cx);
                 let nothing = state.selected_range().is_empty();
                 default_context_menu(menu, state.context_menu_capabilities())
+                    .separator()
+                    .menu(tr("Peek Definition"), Box::new(PeekDefinition))
+                    .menu(tr("Go to References"), Box::new(GoToReferences))
                     .separator()
                     .menu_with_disabled(tr("Add to chat"), nothing, Box::new(AddSelectionToChat))
             })
@@ -1473,6 +1485,7 @@ impl Workbench {
             .children(file.said.clone())
             .children(self.inline_blame(file.look == Look::Source));
         let view = Self::code_actions(Self::editing_actions(div().id("file"), cx), cx);
+        let view = Self::navigation_actions(view, id, cx);
         view.when(focused, |view| {
             view.key_context(CONTEXT).track_focus(&self.overlay_focus)
         })
@@ -1507,6 +1520,8 @@ impl Workbench {
                     .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
             ),
         )
+        .children(Self::signature_bar(file, cx))
+        .children(self.peek_panel(file, cx))
         .children(
             file.problems
                 .1

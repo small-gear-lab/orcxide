@@ -3501,5 +3501,12 @@
   "Hide popped-out workspaces": "隐藏已弹出的工作区",
   "Reveal current": "定位当前项",
   "Expand image": "放大图片",
-  "Failed to load PDF preview": "无法加载 PDF 预览"
+  "Failed to load PDF preview": "无法加载 PDF 预览",
+  "Peek Definition": "速览定义",
+  "Go to References": "转到引用",
+  "Trigger Parameter Hints": "触发参数提示",
+  "Definitions ({})": "定义 ({})",
+  "References ({})": "引用 ({})",
+  "No definition found for '{}'": "未找到“{}”的任何定义",
+  "No references found for '{}'": "未找到“{}”的任何引用"
 }

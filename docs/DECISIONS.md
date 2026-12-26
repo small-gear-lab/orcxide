@@ -2481,7 +2481,23 @@ than that of the repository (that of a to-do) can be read too.
   tree-sitter; here declarations are read line by line, so a few are missed and a few are taken for one.
 - Alt+Left and Alt+Right go back and forward between places of the editor, with Orca's history for each workspace.
   Places in diffs are not kept.
-- Orca's own navigation through imports without a language service, peek, references and signature help are not built.
+- Going through code is in "Going through code without a language server (#640)".
+
+## Going through code without a language server (#640)
+
+- With a server that answers, definitions, references and signatures are what it says. Without one, or when it knows
+  none, the text of the files is read, in Orca's order: the file that an import path names, the declarations in the
+  file, what its imports say (with re-exports and the `paths` of `tsconfig.json`), the files of the package, and the
+  likeliest of the other files of the same language.
+- Orca reads the syntax with tree-sitter; here lines are matched against its patterns of declarations and imports, with
+  comments and strings blanked first. Imports are followed for TypeScript, JavaScript, Python, Rust, Java, C and C++,
+  Ruby and PHP. Of Orca's resolvers, those of Composer autoloading, Go modules, Swift and Kotlin packages and other
+  build files are not ported; names of those are found by the search of the workspace.
+- Peek Definition (`Ctrl+Shift+F10`) and Go to References (`Shift+F12`) list the places under the editor, beside the
+  lines around the chosen one; Monaco draws this inside the text, between two lines, which gpui-component's editor
+  cannot. The preview cannot be edited. `F12` on a declaration lists what uses it, as in Orca.
+- The signature of a call comes up after `(` or `,`, or with `Ctrl+Shift+Space`, in a bar under the editor, not at the
+  cursor. Its overloads are not stepped through.
 
 ## Settings of the editor (#559, ported from Orca)
 

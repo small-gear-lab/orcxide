@@ -3501,5 +3501,12 @@
   "Hide popped-out workspaces": "Скрывать вынесенные рабочие области",
   "Reveal current": "Показать текущую",
   "Expand image": "Развернуть изображение",
-  "Failed to load PDF preview": "Не удалось загрузить предпросмотр PDF"
+  "Failed to load PDF preview": "Не удалось загрузить предпросмотр PDF",
+  "Peek Definition": "Показать определение",
+  "Go to References": "Перейти к ссылкам",
+  "Trigger Parameter Hints": "Показать подсказки параметров",
+  "Definitions ({})": "Определения ({})",
+  "References ({})": "Ссылки ({})",
+  "No definition found for '{}'": "Определение для \"{}\" не найдено",
+  "No references found for '{}'": "Ссылки для \"{}\" не найдены"
 }

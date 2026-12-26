@@ -15,6 +15,7 @@ use lsp_types::{
     CompletionContext, CompletionItem, CompletionResponse, CompletionTextEdit,
     GotoDefinitionResponse, Hover, LocationLink, Position, Range, TextEdit,
 };
+use orcxide_core::{Location, Signature, declares, definitions, references, signature};
 use serde_json::{Value, json};
 
 use super::Workbench;
@@ -65,10 +66,19 @@ impl Code {
     }
 }
 
+/// The file of an editor, under both of its names.
+#[derive(Clone)]
+struct Own {
+    uri: String,
+    path: PathBuf,
+}
+
 /// What the editor of one file asks.
 struct Help {
     client: Option<Arc<Client>>,
-    uri: String,
+    own: Own,
+    /// The directory in which names are searched without a server.
+    root: PathBuf,
     /// The links of the documents, in a Markdown file.
     links: Option<Rc<dyn CompletionProvider>>,
 }
@@ -84,7 +94,7 @@ pub(super) struct Document {
 impl Drop for Document {
     fn drop(&mut self) {
         if let Some(client) = &self.help.client {
-            client.close(&self.help.uri);
+            client.close(&self.help.own.uri);
         }
     }
 }
@@ -96,8 +106,8 @@ impl Document {
             return;
         };
         let text = editor.read(cx).value().to_string();
-        client.change(&self.help.uri, &text);
-        let Some((seen, wrong)) = client.wrong(&self.help.uri, self.seen.get()) else {
+        client.change(&self.help.own.uri, &text);
+        let Some((seen, wrong)) = client.wrong(&self.help.own.uri, self.seen.get()) else {
             return;
         };
         self.seen.set(seen);
@@ -271,9 +281,10 @@ impl Help {
         offset: usize,
     ) -> Option<async_channel::Receiver<Value>> {
         let client = self.client.as_ref().filter(|client| client.ready())?;
-        client.change(&self.uri, text);
+        client.change(&self.own.uri, text);
         let at = Rope::from(text).offset_to_position(offset);
-        let params = json!({ "textDocument": { "uri": self.uri }, "position": in_units(text, at) });
+        let params =
+            json!({ "textDocument": { "uri": self.own.uri }, "position": in_units(text, at) });
         Some(client.request(method, &params))
     }
 }
@@ -403,6 +414,74 @@ fn converted(mut link: LocationLink, uri: &str, text: &str) -> LocationLink {
     link
 }
 
+/// The address of the file at `path` as the protocol writes it.
+fn address_of(path: &Path) -> Option<lsp_types::Uri> {
+    crate::browser::address::address(&path.to_string_lossy())
+        .parse()
+        .ok()
+}
+
+impl Own {
+    /// A place that the text of the files gave, as the editor takes it.
+    fn link(&self, found: &Location) -> Option<LocationLink> {
+        let uri = if found.path == self.path {
+            self.uri.parse().ok()?
+        } else {
+            address_of(&found.path)?
+        };
+        let start = Position::new(found.line - 1, found.column - 1);
+        let end = Position::new(start.line, start.character + found.length);
+        let range = Range::new(start, end);
+        Some(LocationLink {
+            origin_selection_range: None,
+            target_uri: uri,
+            target_range: range,
+            target_selection_range: range,
+        })
+    }
+
+    /// The place that a link of a server names.
+    fn location(&self, uri: &str, range: Range) -> Option<Location> {
+        let path = if uri == self.uri {
+            self.path.clone()
+        } else {
+            file_of(uri)?
+        };
+        let same_line = range.start.line == range.end.line;
+        Some(Location {
+            path,
+            line: range.start.line + 1,
+            column: range.start.character + 1,
+            length: if same_line {
+                range.end.character.saturating_sub(range.start.character)
+            } else {
+                0
+            },
+        })
+    }
+}
+
+impl Help {
+    /// Where the name at `offset` is defined: what the server says, and without it what the files say.
+    fn defined(&self, text: String, offset: usize, cx: &App) -> Task<Vec<LocationLink>> {
+        let asked = self.ask("textDocument/definition", &text, offset);
+        let (own, root) = (self.own.clone(), self.root.clone());
+        cx.background_spawn(async move {
+            let served = answered::<Option<GotoDefinitionResponse>>(asked)
+                .await
+                .flatten()
+                .map(|found| links(found, &own.uri, &text))
+                .filter(|found| !found.is_empty());
+            served.unwrap_or_else(|| {
+                definitions(&root, &own.path, &text, offset)
+                    .iter()
+                    .filter_map(|found| own.link(found))
+                    .collect()
+            })
+        })
+    }
+}
+
 impl DefinitionProvider for Help {
     fn definitions(
         &self,
@@ -411,16 +490,131 @@ impl DefinitionProvider for Help {
         _: &mut Window,
         cx: &mut App,
     ) -> Task<Result<Vec<LocationLink>>> {
-        let text = text.to_string();
-        let asked = self.ask("textDocument/definition", &text, offset);
-        let uri = self.uri.clone();
+        let found = self.defined(text.to_string(), offset, cx);
+        cx.background_spawn(async move { Ok(found.await) })
+    }
+}
+
+impl Document {
+    /// Where the name at `offset` of `text` is defined.
+    pub(super) fn definitions(&self, text: String, offset: usize, cx: &App) -> Task<Vec<Location>> {
+        let found = self.help.defined(text, offset, cx);
+        let own = self.help.own.clone();
         cx.background_spawn(async move {
-            let found = answered::<Option<GotoDefinitionResponse>>(asked)
+            found
                 .await
-                .flatten();
-            Ok(found.map_or_else(Vec::new, |found| links(found, &uri, &text)))
+                .iter()
+                .filter_map(|link| {
+                    own.location(link.target_uri.as_str(), link.target_selection_range)
+                })
+                .collect()
         })
     }
+
+    /// The places that use the name at `offset` of `text`.
+    pub(super) fn references(&self, text: String, offset: usize, cx: &App) -> Task<Vec<Location>> {
+        let ready = self.help.client.as_ref().filter(|client| client.ready());
+        let asked = ready.map(|client| {
+            client.change(&self.help.own.uri, &text);
+            let at = Rope::from(text.as_str()).offset_to_position(offset);
+            let params = json!({
+                "textDocument": { "uri": self.help.own.uri },
+                "position": in_units(&text, at),
+                "context": { "includeDeclaration": true },
+            });
+            client.request("textDocument/references", &params)
+        });
+        let (own, root) = (self.help.own.clone(), self.help.root.clone());
+        cx.background_spawn(async move {
+            let served: Vec<Location> = answered::<Option<Vec<lsp_types::Location>>>(asked)
+                .await
+                .flatten()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|found| {
+                    let uri = found.uri.as_str();
+                    let range = if uri == own.uri {
+                        in_characters(&text, found.range)
+                    } else {
+                        let other = std::fs::read_to_string(file_of(uri)?).ok()?;
+                        in_characters(&other, found.range)
+                    };
+                    own.location(uri, range)
+                })
+                .collect();
+            if served.is_empty() {
+                references(&root, &own.path, &text, offset)
+            } else {
+                served
+            }
+        })
+    }
+
+    /// How the function that is being called at `offset` of `text` is declared.
+    pub(super) fn signature(
+        &self,
+        text: String,
+        offset: usize,
+        cx: &App,
+    ) -> Task<Option<Signature>> {
+        let asked = self.help.ask("textDocument/signatureHelp", &text, offset);
+        let (path, root) = (self.help.own.path.clone(), self.help.root.clone());
+        cx.background_spawn(async move {
+            match asked {
+                // A server that answers is believed, also when it says that there is no call.
+                Some(asked) => answered::<Option<lsp_types::SignatureHelp>>(Some(asked))
+                    .await
+                    .flatten()
+                    .and_then(of_server),
+                None => signature(&root, &path, &text, offset),
+            }
+        })
+    }
+
+    /// Whether the name at `offset` of `text` stands where it is declared.
+    pub(super) fn declares(&self, text: &str, offset: usize) -> bool {
+        declares(&self.help.own.path, text, offset)
+    }
+}
+
+/// The signature that a server says is meant, with its parameters as parts of the label.
+fn of_server(help: lsp_types::SignatureHelp) -> Option<Signature> {
+    let chosen = help.active_signature.unwrap_or(0) as usize;
+    let signature = help.signatures.into_iter().nth(chosen)?;
+    let label = signature.label;
+    // The protocol counts the offsets in UTF-16.
+    let byte = |units: u32| {
+        let mut counted = 0;
+        label
+            .char_indices()
+            .find(|(_, c)| {
+                let here = counted >= units as usize;
+                counted += c.len_utf16();
+                here
+            })
+            .map_or(label.len(), |(at, _)| at)
+    };
+    let mut from = 0;
+    let parameters = signature
+        .parameters
+        .unwrap_or_default()
+        .into_iter()
+        .map(|parameter| match parameter.label {
+            lsp_types::ParameterLabel::Simple(name) => {
+                let at = label[from..].find(&name).map_or(0, |at| from + at);
+                let end = (at + name.len()).min(label.len());
+                from = end;
+                at..end
+            }
+            lsp_types::ParameterLabel::LabelOffsets([start, end]) => byte(start)..byte(end),
+        })
+        .collect();
+    let active = signature.active_parameter.or(help.active_parameter);
+    Some(Signature {
+        parameters,
+        active: active.unwrap_or(0) as usize,
+        label,
+    })
 }
 
 impl Workbench {
@@ -447,11 +641,15 @@ impl Workbench {
         let links = editor.update(cx, |editor, _| editor.lsp_mut().completion_provider.clone());
         let help = Rc::new(Help {
             client: server.map(|(client, _)| client),
-            uri,
+            own: Own {
+                uri,
+                path: path.to_path_buf(),
+            },
+            root,
             links,
         });
         let workbench = cx.weak_entity();
-        let own = help.uri.clone();
+        let own = help.own.uri.clone();
         editor.update(cx, |editor, _| {
             let lsp = editor.lsp_mut();
             lsp.completion_provider = Some(help.clone());

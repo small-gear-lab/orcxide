@@ -45,6 +45,7 @@ mod hooks;
 mod kept;
 mod limits;
 mod models;
+mod navigation;
 mod nested;
 pub mod notebook;
 pub mod operations;
@@ -171,6 +172,7 @@ pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, hist
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use models::{Model, model_arguments, models, names_a_model};
+pub use navigation::{Location, Signature, declares, definitions, name_at, references, signature};
 pub use nested::{Folder, scan_folder};
 pub use project_icon::{MAX_PICTURE_BYTES, ProjectIcon, favicon_url, github_avatar_url, monogram};
 pub use projects::{Places, Project, Projects};

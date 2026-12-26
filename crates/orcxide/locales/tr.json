@@ -3501,5 +3501,12 @@
   "Hide popped-out workspaces": "Ayrı penceredeki çalışma alanlarını gizle",
   "Reveal current": "Geçerli olanı göster",
   "Expand image": "Görseli genişlet",
-  "Failed to load PDF preview": "PDF önizlemesi yüklenemedi"
+  "Failed to load PDF preview": "PDF önizlemesi yüklenemedi",
+  "Peek Definition": "Tanıma Göz At",
+  "Go to References": "Başvurulara Git",
+  "Trigger Parameter Hints": "Parametre İpuçlarını Tetikle",
+  "Definitions ({})": "Tanımlar ({})",
+  "References ({})": "Başvurular ({})",
+  "No definition found for '{}'": "'{}' için tanım bulunamadı",
+  "No references found for '{}'": "'{}' için başvuru bulunamadı"
 }

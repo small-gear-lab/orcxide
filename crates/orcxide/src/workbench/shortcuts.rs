@@ -131,6 +131,9 @@ const YIELDING: &[&str] = &[
     "NavigateForward",
     "GoToSymbol",
     "GoToDefinition",
+    "PeekDefinition",
+    "GoToReferences",
+    "TriggerParameterHints",
     "ShowCompletions",
     "OpenFile",
     "JumpTo",
@@ -246,6 +249,9 @@ mod shortcut_names {
     };
     pub(super) use super::super::code::{GoToSymbol, NavigateBack, NavigateForward};
     pub(super) use super::super::dashboard::ToggleDashboard;
+    pub(super) use super::super::file_view::{
+        GoToReferences, PeekDefinition, TriggerParameterHints,
+    };
     pub(super) use super::super::keybound::{
         AddReviewNote, AppZoomIn, AppZoomOut, AppZoomReset, CopyContext, FocusWorktreeList,
         MaximizeFloating, MinimizeFloating, MoveTabLeft, MoveTabRight, NewAgentTab,
@@ -371,6 +377,9 @@ shortcuts! {
         GoToSymbol, "Go to Symbol in Workspace", IN_EDITOR, ["ctrl-shift-s"];
         GoToDefinition, "Go to Definition", IN_EDITOR, ["f12"];
         ShowCompletions, "Trigger Suggest", IN_EDITOR, ["ctrl-space"];
+        PeekDefinition, "Peek Definition", IN_EDITOR, ["ctrl-shift-f10"];
+        GoToReferences, "Go to References", IN_EDITOR, ["shift-f12"];
+        TriggerParameterHints, "Trigger Parameter Hints", IN_EDITOR, ["ctrl-shift-space"];
     }
     "File Explorer" {
         ExplorerCopyPath, "Copy file path", operations::CONTEXT, ["alt-shift-c"];

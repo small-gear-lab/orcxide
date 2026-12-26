@@ -47,6 +47,7 @@ use keys::{
 const EDITOR: &str = "FileView > Input";
 
 pub fn bind_keys(cx: &mut App) {
+    super::navigate::bind_keys(cx);
     cx.bind_keys([
         KeyBinding::new("ctrl-g", GoToLine, Some(EDITOR)),
         KeyBinding::new("ctrl-d", AddNextOccurrence, Some(EDITOR)),

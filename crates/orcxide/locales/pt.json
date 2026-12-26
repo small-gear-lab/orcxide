@@ -3501,5 +3501,12 @@
   "Hide popped-out workspaces": "Ocultar espaços de trabalho destacados",
   "Reveal current": "Mostrar o atual",
   "Expand image": "Expandir imagem",
-  "Failed to load PDF preview": "Não foi possível carregar a prévia do PDF"
+  "Failed to load PDF preview": "Não foi possível carregar a prévia do PDF",
+  "Peek Definition": "Espiar definição",
+  "Go to References": "Ir para referências",
+  "Trigger Parameter Hints": "Acionar dicas de parâmetro",
+  "Definitions ({})": "Definições ({})",
+  "References ({})": "Referências ({})",
+  "No definition found for '{}'": "Nenhuma definição encontrada para '{}'",
+  "No references found for '{}'": "Nenhuma referência encontrada para '{}'"
 }

@@ -169,3 +169,46 @@ fn a_symbol_of_the_workspace_is_found_from_quick_open(cx: &mut TestAppContext) {
     assert_eq!(at(&view, cx), ("a.rs".to_owned(), 2, 4));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn without_a_server_definitions_are_peeked_uses_listed_and_the_signature_shown(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-navigate-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("created");
+    let file = root.join("a.ts");
+    let other = root.join("shapes.ts");
+    std::fs::write(&file, "import { area } from './shapes'\narea(2)\n").expect("written");
+    std::fs::write(
+        &other,
+        "// area\nexport function area(side: number) {\n  return side\n}\n",
+    )
+    .expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| super::super::bind_fixed_keys(cx));
+    open(&view, &file, 2, 2, cx);
+    // Through the import to the declaration.
+    cx.simulate_keystrokes("ctrl-shift-f10");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("peek-place-0").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(at(&view, cx), ("shapes.ts".to_owned(), 2, 17));
+    assert!(cx.debug_bounds("peek").is_none());
+    // On the declaration there is nowhere to go: what uses it is listed.
+    cx.simulate_keystrokes("f12");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("peek-place-0").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("peek").is_none());
+    // The parenthesis that is typed brings up how the function is declared, and escape takes it away.
+    open(&view, &file, 3, 1, cx);
+    cx.simulate_input("area(");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("signature").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("signature").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
