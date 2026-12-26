@@ -5,7 +5,7 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
-pub(super) mod approval;
+mod approval;
 mod asides;
 mod branching;
 mod find;
@@ -247,7 +247,7 @@ impl Workbench {
     }
 
     /// Where the sessions of the agent of the chat are.
-    pub(super) fn chat_roots(&self, agent: &str) -> Option<Roots> {
+    fn chat_roots(&self, agent: &str) -> Option<Roots> {
         let account = agent.split_once(':').map(|(_, name)| name);
         self.session_places()
             .into_iter()

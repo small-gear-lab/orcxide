@@ -16,7 +16,6 @@ use std::io::Read as _;
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::tooltip::Tooltip;
@@ -88,10 +87,6 @@ pub(super) struct BotPage {
     pub(super) share: SharePage,
     /// Whether the mascots are shown under its picture.
     pub(super) mascots: bool,
-    /// Any color behind the mascot, apart from those offered.
-    pub(super) mascot_color: Entity<ColorPickerState>,
-    /// What a picture to be made shows.
-    pub(super) description_of_look: Entity<InputState>,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -99,8 +94,6 @@ pub(super) struct BotPage {
     pub(super) edit: Option<Edit>,
     /// Those that run in its home, or why they cannot be read.
     pub(super) automations: Result<Vec<Row>, String>,
-    /// Where results can be sent beside the bot's Chat.
-    pub(super) channels: Vec<String>,
     /// The automation that is being written.
     pub(super) form: Option<Form>,
     /// The command that calls the webhook that was just made.
@@ -226,20 +219,8 @@ impl Workbench {
         });
         let name = Self::enter_input(Self::rename_from_settings, window, cx);
         let item_input = Self::enter_input(Self::send_item_words, window, cx);
-        let mascot_color = cx.new(|cx| ColorPickerState::new(window, cx));
-        cx.subscribe_in(&mascot_color, window, |this, _, event, window, cx| {
-            let ColorPickerEvent::Change(color) = event;
-            if let Some(color) = color {
-                this.color_mascot(*color, window, cx);
-            }
-        })
-        .detach();
         BotPage {
-            channels: Vec::new(),
             mascots: false,
-            mascot_color,
-            description_of_look: cx
-                .new(|cx| InputState::new(window, cx).placeholder(tr("Describe a look…"))),
             item_open: None,
             item_input,
             all_suggestions: false,
@@ -311,7 +292,6 @@ impl Workbench {
         page.description = described(&bot.home);
         page.agent = agent;
         page.automations = automations;
-        page.channels = crate::result_places::Channels::of_user(&bot.home).names();
         page.workers = workers;
         match ChatNotes::read(&bot.home) {
             Ok(notes) => page.notes = notes,

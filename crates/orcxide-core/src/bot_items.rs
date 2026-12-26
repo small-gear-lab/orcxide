@@ -10,7 +10,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -756,14 +756,63 @@ impl Items {
         })
     }
 
-    /// Copy files beside the items, where only the owner can read them.
+    /// Copy files into the folder of an item, all or none of them.
     ///
     /// # Errors
     ///
-    /// When they are too many or too large, or one cannot be read.
+    /// When there are too many, or one is not a file of a size that is taken.
     pub fn keep(&self, number: u64, files: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+        let images = files.iter().filter(|file| is_image(file)).count();
+        if images > IMAGES || files.len() - images > FILES {
+            return Err(format!(
+                "a comment holds up to {IMAGES} images and {FILES} other files"
+            ));
+        }
+        for file in files {
+            let found =
+                fs::metadata(file).map_err(|error| format!("{}: {error}", file.display()))?;
+            if !found.is_file() || found.len() > FILE_BYTES {
+                return Err(format!("{}: not a file of at most 50 MB", file.display()));
+            }
+        }
+        if files.is_empty() {
+            return Ok(Vec::new());
+        }
         let folder = self.file.with_extension("files").join(number.to_string());
-        keep_files(&folder, files, "a comment")
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&folder)
+            .map_err(|error| format!("{}: {error}", folder.display()))?;
+        let mut kept = Vec::new();
+        for file in files {
+            let name = file.file_name().ok_or("a file has a name")?;
+            let mut n = 1;
+            let target = loop {
+                let target = if n == 1 {
+                    folder.join(name)
+                } else {
+                    folder.join(format!("{n}-{}", name.to_string_lossy()))
+                };
+                let made = OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&target);
+                match made {
+                    Ok(mut into) => {
+                        File::open(file)
+                            .and_then(|mut from| io::copy(&mut from, &mut into))
+                            .map_err(|error| format!("{}: {error}", file.display()))?;
+                        break target;
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => n += 1,
+                    Err(error) => return Err(format!("{}: {error}", target.display())),
+                }
+            };
+            kept.push(target);
+        }
+        Ok(kept)
     }
 
     /// Put a comment of the bot with files on an item.
@@ -875,59 +924,6 @@ impl Items {
             Ok(())
         })
     }
-}
-
-/// Copy the files given with `what` into `folder`, which only the owner can read.
-pub fn keep_files(folder: &Path, files: &[PathBuf], what: &str) -> Result<Vec<PathBuf>, String> {
-    let images = files.iter().filter(|file| is_image(file)).count();
-    if images > IMAGES || files.len() - images > FILES {
-        return Err(format!(
-            "{what} holds up to {IMAGES} images and {FILES} other files"
-        ));
-    }
-    for file in files {
-        let found = fs::metadata(file).map_err(|error| format!("{}: {error}", file.display()))?;
-        if !found.is_file() || found.len() > FILE_BYTES {
-            return Err(format!("{}: not a file of at most 50 MB", file.display()));
-        }
-    }
-    if files.is_empty() {
-        return Ok(Vec::new());
-    }
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(folder)
-        .map_err(|error| format!("{}: {error}", folder.display()))?;
-    let mut kept = Vec::new();
-    for file in files {
-        let name = file.file_name().ok_or("a file has a name")?;
-        let mut n = 1;
-        let target = loop {
-            let target = if n == 1 {
-                folder.join(name)
-            } else {
-                folder.join(format!("{n}-{}", name.to_string_lossy()))
-            };
-            let made = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&target);
-            match made {
-                Ok(mut into) => {
-                    File::open(file)
-                        .and_then(|mut from| io::copy(&mut from, &mut into))
-                        .map_err(|error| format!("{}: {error}", file.display()))?;
-                    break target;
-                }
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => n += 1,
-                Err(error) => return Err(format!("{}: {error}", target.display())),
-            }
-        };
-        kept.push(target);
-    }
-    Ok(kept)
 }
 
 #[cfg(test)]

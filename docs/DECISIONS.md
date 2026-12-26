@@ -1168,8 +1168,9 @@ chat of the bot gets it once its home is shown. Each question of one `--ask` set
 told once all are; a comment in the owner's own words closes what is still asked. The workers on the page are the
 orchestration tasks the bot dispatched. Deleting a bot cancels its open items, and the question names them.
 
-Missing: `--expected-version` and notifications for what needs you. The rest that was left out here is in "Bots: more
-about items" below.
+Missing: snooze, reassigning and items for other bots, attachments, `--expected-version`, the state of linked pull
+requests and workers (so `done` does not refuse while they run), stale items, the Items tab with its filters and
+history of closed ones (`bot item list --all` shows them), and notifications for what needs you.
 
 ## Bots: tools, skills and linked projects (#332)
 
@@ -1185,13 +1186,9 @@ Orca. The projects it links are named in `.orcxide/skill-projects.json`; their s
 `.claude/skills`) are linked into a folder beside the homes that Claude Code gets with `--add-dir`, and the preamble
 lists them with their files for the other agents. Removing a tool, a skill or a link asks first.
 
-Below the bot's own tools are the names of those it gets from the owner's configuration of its agent (Claude Code's and
-Codex's; other agents' are not read). "Check" starts or reaches each of the bot's own tools as a chat would and says
-in its row what came of it. As with the settings' servers, nothing is started before it is asked; Orca checks when the
-page is shown.
-
-Headers, signing in and other agents came later (#655, below). Codex reads
-linked skills from the preamble's list only, as `--add-dir` is the only live loading of them.
+Missing: values of variables and headers, signing in to a tool (OAuth), editing a tool,
+checking whether it starts, the list of the tools a bot inherits, agents other than Claude Code and Codex getting
+tools, and `--add-dir` being the only live loading of linked skills (Codex reads them from the preamble's list).
 
 ## Bots: templates (#331)
 
@@ -1201,8 +1198,8 @@ as automations of its home that are turned off, and `import/shared-setup.json`, 
 A bot whose furnishing fails is removed again. Names and one-line descriptions are translated; what goes into the bot
 stays English, as in Orca. Unlike Orca, the schedules are named after the bot, as automation names are unique here.
 
-Missing: mascots and generated faces of the templates. Their pages, importing a bot and a copy to give away have
-sections of their own below.
+Missing: the template pages (search, categories, what a template comes with, choosing skills), mascots and generated
+faces, proposals a bot offers with a card, importing a bot from another app's folder, and sharing.
 
 ## The widths of the sidebars (#390)
 
@@ -1363,10 +1360,8 @@ an icon and a color; bots and group chats are moved into it from their menu, by 
 bots or group chats", and it is moved up, down or by dragging. Deleting one asks first; what was in it returns to the
 top level. The section is sorted by hand unless Agent Activity, Recent or Name is chosen in its options; by hand new
 bots are on top, and dropping a row beside another goes back to sorting by hand. Folders and order are one file beside
-the homes, `bots.folders.json`. Besides one of the icons, a folder can show up to two letters or an emoji, or a PNG or
-JPEG kept inside `bots.folders.json` at 64 px at most; the dialog says when saving deletes the picture it has (the file
-it came from stays). A color of one's own can be picked. Orca also has an emoji picker, suggests letters from the name,
-takes WebP and offers more icons, and filters that hide paused or sleeping bots.
+the homes, `bots.folders.json`. Orca also offers emoji and pictures as icons, a custom color and more icons, and
+filters that hide paused or sleeping bots.
 
 A group chat has at least two bots, a name ("A & B" when none is typed) and who replies to a post without a mention:
 all bots, only who is mentioned, or one of them. `@Name` and `@everyone` are read as Orca reads them; code and quotes
@@ -1383,32 +1378,8 @@ that asks its owner, and one that does not run it has not replied. `@Name` in a 
 hand-offs without a post of the owner the group pauses (Orca's local groups have no such limit, its remote ones pause).
 With two windows open each may give a member a turn in a chat of its own.
 
-As in Orca, a group has threads: further rooms with the same bots, each on a new chat of its own, named after their
-first post (80 characters) until renamed by a second click on their button. A member's reply names its thread
-(`bot group reply ID --thread N`). As in Orca a thread cannot be deleted; asking for a new one while one is empty
-shows that one.
-
-Pictures and files are posted by dropping them on the room, pasting them or "Attach", up to Orca's 20 pictures and
-the limits of an item's comment. They are copied beside the groups, readable by the owner only, and each turn names
-the copies. Deleting a group says how many copies go. Not as Orca: a bot posts no files back.
-
-A permission request of a member's chat is shown in the room with the card of the chat, and answered with the same
-keys. "Stop" beside who was asked, as in Orca, gives nothing that is still owed, presses Escape in a chat that works
-or asks, and refuses what a stopped member still posts until it is asked again. Questions with choices are answered
-in the member's chat.
-
-"Show work" under a reply, and beside a member that is still at it, lists what the member said and called in that
-turn, read from the conversation of its chat (the last 1000 messages of it). It is a plain list, not Orca's rows of
-tools, and a turn of an agent whose conversation cannot be read shows nothing.
-
-"Items" opens the open items of the members beside the room: those written in chats of this group, or everywhere,
-"Needs you only", and those of one member. A row leads to the item on its bot's page; Orca opens it inside the panel.
-
-As in Orca, a group opens in a window of its own. The room and the chats stay with the main window, which gives the
-turns; the other window shows the room, and what needs a dialog (members, renaming, deleting) is done in the main
-one. It does not come back after a restart.
-
-Missing: bots of other computers. Messages between bots are in "Bots: naming a bot in a message" below.
+Missing: threads, images and files, Stop, permission questions answered in the room, the transcript of a turn, peer
+mail between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
 
 ## Bots: the tidy-up and the editor of the soul (#328)
 
@@ -1451,7 +1422,8 @@ posted with the owner's `gh`; a bot's own agent can run `gh` by itself, as far a
 Event automations of a bot take `--from` and `--except-from` (two fields in the window). With `from`, only those logins
 start a run, whether or not they can write to the repository; `except from` wins. Changing the lists looks anew.
 
-Missing: asking by a label. More places that ask are in "Bots: more places of GitHub that ask" below.
+Missing: asking by a label, comments on lines of a pull request's change, issue descriptions, and Orca's defaults for
+the bot that takes a mention without a name.
 
 ## Bots: a copy to give away (#334)
 
@@ -1478,8 +1450,7 @@ pictures in a copy.
 
 As in Orca, the field of a bot's tools takes a URL, a start command (with `NAME=value` before it), an `mcpServers`
 block of JSON, and `claude mcp add`, `claude mcp add-json` and `codex mcp add` lines. Values of variables are dropped
-and their names told. Headers are kept by the window (see
-"Bots: the headers of a tool"), and one entry that
+and their names told. Unlike Orca, a paste with headers is refused, since orcxide keeps none, and one entry that
 cannot be carried refuses the whole paste rather than being left out without a word. A name that the paste chose and
 that is taken is refused; nothing is replaced. JSON with comments is not read.
 
@@ -1629,7 +1600,9 @@ value and none is put on a command line: a tool with kept values is configured a
 from the environment. `orcxide bot tools add`, which a bot types, keeps no values, and neither does a shared copy of a
 bot.
 
-Headers and signing in came later (#655, below).
+Missing: headers (Orca keeps them sealed, outside the folder of the bot, and hands them over through a relay), signing
+in to a tool (OAuth), checking that a tool starts, the list of the tools a bot inherits, and agents other than Claude
+Code and Codex.
 
 ## Bots: more places of GitHub that ask (#333)
 
@@ -3436,17 +3409,10 @@ window calls this "Only when". Text is read only to filter: the prompt still get
   and the mark. It is not the default, unlike in Orca: it publishes what an agent wrote under the owner's name, so it
   is chosen. What cannot be posted goes to the Home Chat with why.
 
-"Mentioned", "review requested" and "assigned" on GitHub are of whoever `gh` is signed in as: a mention is looked for in
-the comments on issues and pull requests (not in their descriptions or in review comments), the other two and "pull
-request ready" in the repository's issue events. Conflicts and finished CI start once for each head of an open pull
-request of the repository; unlike in Orca they need no `subject=`.
-
-Later added: `github.pr_pushed` (a head committed after the pull request was opened, by who committed it; asked with
-GraphQL), `github.workflow_finished` (each attempt of a finished run, those of this repository's own heads), and
-`linear.mentioned` (the owner's mention notifications). `in=` names other repositories (`gh` is asked once for each,
-with `GH_REPO`) or Linear team keys, `project=` Linear projects by name or id. An automation with them is left out of
-a shared bot. Not as Orca: `run=` for one workflow run is not there, and `from=` is still of GitHub only. Not verified
-against a real GitHub or Linear: the tests give the answers.
+Not built: "mentioned", "review requested", "assigned" and "pushed" on GitHub, "pull request ready", conflicts and
+finished CI as events of their own (a wait on one pull request has the last two), workflow runs, `linear.mentioned`,
+`in=` and `project=`, results to the owner or a channel (orcxide has no connector that reaches them), and Gmail and
+Calendar events.
 
 ## Bots: the webhooks card (#655)
 
@@ -3456,8 +3422,8 @@ or stopped, the recent calls, the sample call, the sender signatures (GitHub, St
 PagerDuty, Stripe) and `where=` follow Orca. A call without the right key or signature is counted and nothing of it is
 kept; a delivery that names itself again starts nothing; a hook starts at most 200 runs in an hour. A secret is kept in
 `automations.json` (mode 0600), since the daemon has to check signatures with it, and is left out of a shared bot, as
-keys are. The per-hook choice of where the results go, and what happens to a waiting call, are under "sending results to
-the owner, a channel or a Linear issue".
+keys are. Not built: Orca's per-hook choice of where the results go from the card (the form of the automation has it),
+and waiting calls, as a call starts its run at once.
 
 ## Bots: what a bound project gives (#655)
 
@@ -3483,27 +3449,13 @@ Not built: installing an agent that is missing, as Orca downloads its own copies
 
 ## Bots: mascots, colours and pasted pictures (#655)
 
-A new bot, made in the window or with `orcxide bot create`, has one of Orca's mascots. Its settings offer them with
-Orca's colours and any color of one's own. A mascot is written into the home of the bot as an SVG with its color filled
-in, as Orca fills it for its own pictures, and its file name says which mascot, color and outfit it is; so everything
-that shows a bot's picture shows it, and no field of `bot.json` is added. "Paste picture" takes a PNG or JPEG from the
-clipboard. What is brought, from a file or the clipboard, is turned as its camera says, cut square from its middle and
-kept as a 512 px PNG, and one under 128 px on its short side is refused, as in Orca; the file it came from is not
-touched. Pictures brought before are left as they are, and Orca's softening of a picture whose PNG is over 2 MB is not
-done. Replacing a picture that was brought asks, as its copy is deleted; replacing a mascot does not.
-
-A mascot can wear one of Orca's nine outfits. The art is Orca's large sheets; the picture holds its outfit's whole sheet
-and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is up to about 400 KB). The face
-an outfit redraws (eyes looking down) is drawn as Orca draws it.
-
-A picture can be generated from a description of at most 500 characters, as Orca does with the user's own Codex: one
-separate run in an empty temporary folder, read-only, with Orca's instructions around the description; the picture is
-taken from where the image tool saved it under `CODEX_HOME`, and that folder of the run is removed. The field shows only
-when Codex has its image tool; what was made is shown first and becomes the bot's picture only when taken, and throwing
-it away asks. Verified with a stand-in for Codex only, so what real Codex answers, its features list and where it saves
-are Orca's reading of them.
-
-Missing: Orca's Grok and Antigravity, its choice between agents, and keeping a generated picture across a restart.
+A new bot made in the window has one of Orca's mascots, and its settings offer them with Orca's colours. A mascot is
+written into the home of the bot as an SVG with its color filled in, as Orca fills it for its own pictures, and its
+file name says which mascot and color it is; so everything that shows a bot's picture shows it, and no field of
+`bot.json` is added. "Paste picture" takes a PNG or JPEG from the clipboard. Replacing a picture that was brought asks,
+as its copy is deleted; replacing a mascot does not. Bots made by the command line keep the badge of their name.
+Missing: outfits, generated pictures, any color of one's own, the crop of a brought picture to a square file, and the
+icons of folders.
 
 ## `automations`, as Orca names it (#658)
 
@@ -3659,84 +3611,3 @@ one session. Arguments of the user that name a model or an effort stand, and the
   theme, and puts that back when turned off. Turning it on in the window asks first, naming the file. Unlike Orca, only
   the usual configuration directory (`CLAUDE_CONFIG_DIR` or `~/.claude`) is synced, not those of accounts, and the
   version of Claude Code is not asked for whether it loads custom themes.
-
-## Bots: the headers of a tool (#332, #655)
-
-- Orca keeps the headers of a tool sealed by the app, outside the bot's folder, and the agent reaches the tool through
-  an HTTP relay of the app. orcxide keeps them where it keeps the values of variables, `.orcxide/bot-tools.json` of the
-  home, readable by the owner only. A bot can read its own home, so this keeps them off command lines, out of the
-  agents' configuration and out of copies of the bot, not away from the bot itself.
-- There is no process of orcxide that always runs, so the relay is one of the agent's own: a tool at a URL with headers
-  is handed to the agent as the command `orcxide bot tools serve`, which carries what is said over the streamable HTTP
-  transport with `curl`, the address and the headers on its input. Redirects are not followed. It does not open the
-  stream on which a server can speak outside an answer, so what such a server says on its own is not heard.
-- Headers come in by pasting in the window and by "Edit" of a tool; the command line, which a bot types too, refuses
-  them. A header whose value is read from the environment (`$NAME`, `${NAME}`, `<token>`) is refused.
-- When a tool is pointed at another scheme, host or port, the saved values are not sent there: they have to be typed
-  again, and the question before saving names them.
-
-## Bots: signing in to a tool (#332, #655)
-
-- As Orca, orcxide is the OAuth client of a tool at a URL: it looks at the metadata the app publishes (RFC 9728, RFC
-  8414 or OpenID), registers itself (RFC 7591), uses PKCE, a resource indicator and the check of `iss`, listens on a
-  port of 127.0.0.1 for the browser, renews and revokes. The agent never holds a token: it is added by the bridge of
-  `orcxide bot tools serve`.
-- The sign-in is in the keyring (`secret-tool`), one entry per bot and tool; without a keyring there is no sign-in, as
-  in Orca. `.orcxide/bot-tools.json` says only which tools sign in and how that stands.
-- Orca also names itself by a metadata document on its site. orcxide has no site, so an app that does not let a client
-  register cannot be signed in to; many large providers do not. Composio's connectors are not ported.
-- An app on a public address may not send orcxide to a sign-in server on a private one. Redirects of the metadata and
-  of the endpoints are not followed, where Orca follows five that it checks. Behind a proxy, only addresses that are
-  plainly private are refused.
-- A URL tool is asked whether it wants a sign-in when it is added without headers, and when "Check" is refused. Sign
-  out, removing the tool, pointing it elsewhere and deleting the bot end the sign-in, each after a question.
-  `orcxide bot remove` leaves it.
-- `orcxide bot tools connect --name X` signs in from a terminal of this computer. Signing in from another computer, by
-  pasting back the address, is not there.
-- Tested against a stand-in app and a stand-in keyring only: no real provider has been signed in to.
-
-## Bots: tools for more agents (#332, #655)
-
-As Orca does for its terminals, the tools of a bot also reach Copilot (`--additional-mcp-config`), Amp
-(`--mcp-config`), OpenCode 1 and 2 (`OPENCODE_CONFIG_CONTENT`) and Pi (an extension loaded with `--extension`), for one
-run and without changing a file of theirs. The servers of the settings still reach Claude Code and Codex only. Settings
-of a bot say when its agent gets none.
-
-- Copilot and Amp are asked for `--help` at each start, and one that does not name the flag is started without the
-  tools. Pi before 0.99 loads the extension and registers nothing.
-- An entry the user has of the same name in `OPENCODE_CONFIG_CONTENT` stays; content that is not plain JSON is left
-  alone and the run gets no tools.
-- Not as Orca: the extension of Pi is not written into Pi's own folder, the words are on the command line and not in a
-  file (no value is among them), and a skipped tool is not reported.
-- Not verified with any of these agents: the tests look at what is started.
-
-## Bots: sending results to the owner, a channel or a Linear issue (#655)
-
-Orca posts through the apps it installs in Slack, Feishu, Telegram and Linear. orcxide has no apps of its own, so a
-channel is the address of an incoming webhook that the owner gives: `orcxide bot channel add --bot X <name>` reads it
-from standard input and keeps it in the keyring; the home of the bot holds the names only. `owner` is the channel that
-is the owner. `--results-to owner`, `channel:<name>` or `linear:<issue>` (a comment, with the Linear key already set)
-sends the last message of a run, with secrets redacted; what cannot be sent goes to the Home Chat with why. Only the
-owner sets channels: a bot is refused. The automation's form and the webhook card choose among them.
-
-A call of a webhook that waits to be typed into the Home Chat is cancelled when its key is stopped or its hook is
-deleted, after the question says so.
-
-- **Not as Orca:** no channel is found by its name in a workspace, a run in the Home Chat is not sent elsewhere, and
-  channels are added from the command line only. `orcxide bot remove` leaves their addresses in the keyring.
-- Verified with stand-ins of the channel and the keyring; no Slack, Discord or Linear was posted to.
-
-## Bots: Gmail and Calendar events (#655)
-
-`gmail.new_email` and `calendar.starting_soon` follow Orca's rules: `from=` (only mail whose sender Gmail's DMARC check
-passed), `to=`, the subject (`contains=`), `label=`, and `minutes=` and the calendar (`in=`, the primary one by
-default). The prompt gets the address of the mail or meeting only (D11).
-
-orcxide has no OAuth client of Google, so the owner makes one (a "Desktop app" client in Google Cloud) and signs a bot
-in with `orcxide bot google connect --bot X --client <file>`. Only reading is asked for; the refresh token and the
-client are in the keyring. Only the owner can sign in; deleting the bot signs it out.
-
-- **Not as Orca:** nothing writes mail or meetings, there is one account for a bot, signing in is from the command line
-  only, and Gmail is asked for the last day's mail at each look (at most 25) rather than for its history.
-- Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
-

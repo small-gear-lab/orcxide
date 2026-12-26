@@ -187,38 +187,6 @@ pub enum ResultsTo {
     None,
     /// A comment on the issue or pull request of the event.
     Thread,
-    /// The owner, by the webhook that is kept as theirs.
-    Owner,
-    /// The channel that `send_to` names.
-    Channel,
-    /// A comment on the Linear issue that `send_to` names.
-    Linear,
-}
-
-/// Where the events of an automation are listened for, when that is not where it runs.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ListenedIn {
-    /// Repositories as `owner/repo`, or the keys of Linear teams.
-    #[serde(default, rename = "in")]
-    pub within: Vec<String>,
-    /// Names or ids of Linear projects.
-    #[serde(default)]
-    pub projects: Vec<String>,
-    /// Addresses that the mail went to.
-    #[serde(default)]
-    pub to: Vec<String>,
-    /// How many minutes before a meeting.
-    #[serde(default)]
-    pub minutes: Option<u32>,
-}
-
-impl ListenedIn {
-    pub const fn is_empty(&self) -> bool {
-        self.within.is_empty()
-            && self.projects.is_empty()
-            && self.to.is_empty()
-            && self.minutes.is_none()
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -259,9 +227,6 @@ pub struct Automation {
     /// Only events whose text has this, in any case.
     #[serde(default)]
     pub contains: Option<String>,
-    /// Where its events are listened for.
-    #[serde(default, flatten)]
-    pub places: ListenedIn,
     /// Only this label, of `github:labeled`.
     #[serde(default)]
     pub label: Option<String>,
@@ -283,9 +248,6 @@ pub struct Automation {
     pub runs_in: RunsIn,
     #[serde(default)]
     pub results_to: ResultsTo,
-    /// The channel or the Linear issue that the results go to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub send_to: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -623,10 +585,8 @@ mod tests {
         let one = |name: &str, grace_minutes| Automation {
             runs_in: RunsIn::New,
             results_to: ResultsTo::Chat,
-            send_to: None,
             once: None,
             subject: None,
-            places: ListenedIn::default(),
             contains: None,
             label: None,
             filters: Vec::new(),

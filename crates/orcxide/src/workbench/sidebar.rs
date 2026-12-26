@@ -52,8 +52,6 @@ pub(super) enum Question {
     Folder(super::bot_folders::FolderAsk),
     /// The members of a new group chat, or of the one of this id.
     Group(Option<u64>),
-    /// The name of a thread of a group chat, by the ids of both.
-    ThreadName(u64, u64),
     /// Which bot takes over the workspace at this path, and what it should do with it.
     HandOver(PathBuf),
 }
@@ -649,7 +647,6 @@ impl Workbench {
                 | Question::RenameChat(_)
                 | Question::Folder(_)
                 | Question::Group(_)
-                | Question::ThreadName(..)
                 | Question::HandOver(_)
                 | Question::Import
         ) {
@@ -665,9 +662,6 @@ impl Workbench {
                 }
                 Question::Folder(ask) => this.answer_folder(&ask, &name, window, cx),
                 Question::Group(id) => this.answer_group(id, &name, window, cx),
-                Question::ThreadName(id, thread) => {
-                    this.answer_thread_name(id, thread, &name, window, cx);
-                }
                 Question::HandOver(path) => this.answer_hand_over(&path, &name, window, cx),
                 Question::Import => this.create_import(&name, window, cx),
                 _ => this.create_bot(&name, window, cx),
@@ -681,7 +675,6 @@ impl Workbench {
             | Question::RenameChat(_)
             | Question::Folder(_)
             | Question::Group(_)
-            | Question::ThreadName(..)
             | Question::HandOver(_)
             | Question::Import => {
                 return;

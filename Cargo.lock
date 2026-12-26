@@ -5412,7 +5412,6 @@ dependencies = [
  "tungstenite",
  "two-face",
  "unicode-normalization",
- "unicode-segmentation",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
@@ -5425,12 +5424,10 @@ dependencies = [
 name = "orcxide-core"
 version = "0.1.0"
 dependencies = [
- "base64 0.23.1",
  "chardetng",
  "encoding_rs",
  "fancy-regex 0.16.2",
  "ignore",
- "image",
  "jiff 1.1.1",
  "rusqlite",
  "rustix",

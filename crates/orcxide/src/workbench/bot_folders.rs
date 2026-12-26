@@ -22,16 +22,6 @@ use orcxide_core::{
 };
 
 use super::Workbench;
-use std::path::Path;
-use std::sync::Arc;
-
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use gpui_kit::component::Colorize as _;
-use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use unicode_segmentation::UnicodeSegmentation as _;
-
 use super::confirm::{Choice, Confirmation, Line};
 use super::sidebar::Question;
 use super::sidebar_menu::entry;
@@ -122,48 +112,9 @@ fn icon_of(name: &str) -> IconName {
     found.map_or(IconName::Layers, |(_, icon)| *icon)
 }
 
-/// One of the colors offered, or one's own written as `#rrggbb`.
 fn color_of(color: Option<&str>) -> Option<Rgba> {
-    let digits = color?
-        .strip_prefix('#')
-        .filter(|digits| digits.len() == 6)?;
-    u32::from_str_radix(digits, 16).ok().map(rgb)
-}
-
-/// The most letters that stand for an icon, as in Orca.
-const LETTERS: usize = 2;
-
-/// The icon that the typed letters or emoji make; `None` for nothing typed.
-fn lettered(typed: &str) -> Option<String> {
-    let letters: String = typed.trim().graphemes(true).take(LETTERS).collect();
-    (!letters.is_empty()).then(|| format!("text:{letters}"))
-}
-
-/// What shows `icon`: letters or an emoji, a picture, or one of the icons offered.
-fn icon_shown(icon: &str) -> AnyElement {
-    if let Some(letters) = icon.strip_prefix("text:") {
-        let letters = letters.graphemes(true).take(LETTERS).collect::<String>();
-        return div().text_xs().child(letters).into_any_element();
-    }
-    let picture = icon
-        .strip_prefix("image:")
-        .and_then(|data| STANDARD.decode(data).ok());
-    picture.map_or_else(
-        || Icon::new(icon_of(icon)).size_3p5().into_any_element(),
-        |bytes| {
-            let image = Arc::new(Image::from_bytes(ImageFormat::Png, bytes));
-            img(image).size_5().rounded_sm().into_any_element()
-        },
-    )
-}
-
-/// What the dialog of a folder has beside its icons and colors.
-pub(super) struct FolderFields {
-    letters: Entity<InputState>,
-    color: Entity<ColorPickerState>,
-    /// The picture it has, which another icon deletes.
-    picture: Option<String>,
-    _events: [Subscription; 2],
+    let found = COLORS.iter().find(|(known, _)| Some(*known) == color);
+    found.map(|(_, value)| rgb(*value))
 }
 
 fn folder_glyph(icon: &str, color: Option<&str>, cx: &App) -> Div {
@@ -177,7 +128,7 @@ fn folder_glyph(icon: &str, color: Option<&str>, cx: &App) -> Div {
         .rounded_md()
         .bg(tint.opacity(0.15))
         .text_color(tint)
-        .child(icon_shown(icon))
+        .child(Icon::new(icon_of(icon)).size_3p5())
 }
 
 impl Workbench {
@@ -689,76 +640,11 @@ impl Workbench {
             |f| (f.icon.clone(), f.color.clone()),
         );
         let named = matches!(ask, FolderAsk::Rename(_));
-        self.bots.folder_fields = Some(self.folder_fields(window, cx));
         self.ask(Question::Folder(ask), placeholder, window, cx);
         if named && let (Some(folder), Some(field)) = (folder, &self.sidebar.field) {
             let input = field.input.clone();
             input.update(cx, |input, cx| input.set_value(folder.name, window, cx));
         }
-    }
-
-    fn folder_fields(&self, window: &mut Window, cx: &mut Context<Self>) -> FolderFields {
-        let icon = &self.bots.appearance.0;
-        let typed = icon.strip_prefix("text:").unwrap_or_default().to_owned();
-        let letters = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).placeholder(tr("Letters or an emoji"));
-            input.set_value(typed, window, cx);
-            input
-        });
-        let color = cx.new(|cx| ColorPickerState::new(window, cx));
-        let typed = cx.subscribe(&letters, |this, letters, event, cx| {
-            if matches!(event, InputEvent::Change) {
-                let typed = lettered(&letters.read(cx).value());
-                this.bots.appearance.0 = typed.unwrap_or_else(|| FOLDER_ICON.to_owned());
-                cx.notify();
-            }
-        });
-        let chose = cx.subscribe(&color, |this, _, event, cx| {
-            let ColorPickerEvent::Change(color) = event;
-            // Without the digits of the transparency.
-            this.bots.appearance.1 =
-                color.map(|color| color.to_hex().chars().take(7).collect::<String>());
-            cx.notify();
-        });
-        FolderFields {
-            letters,
-            color,
-            picture: Some(icon.clone()).filter(|icon| icon.starts_with("image:")),
-            _events: [typed, chose],
-        }
-    }
-
-    /// Ask for a picture to be the icon.
-    fn pick_folder_picture(window: &Window, cx: &Context<Self>) {
-        let picked = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some(tr("Upload").into()),
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
-            };
-            let _ = this.update(cx, |this, cx| {
-                if let Some(path) = paths.first() {
-                    this.folder_picture_picked(path, cx);
-                }
-            });
-        })
-        .detach();
-    }
-
-    pub(super) fn folder_picture_picked(&mut self, path: &Path, cx: &mut Context<Self>) {
-        match orcxide_core::folder_picture(path) {
-            Ok(icon) => self.bots.appearance.0 = icon,
-            Err(error) => {
-                if let Some(field) = &mut self.sidebar.field {
-                    field.error = Some(super::bots::said(&error).into());
-                }
-            }
-        }
-        cx.notify();
     }
 
     /// Do what the dialog of a folder asks for.
@@ -865,36 +751,12 @@ impl Workbench {
                     cx.notify();
                 }))
         });
-        let own = self.bots.folder_fields.as_ref().map(|fields| {
-            let lost = fields.picture.as_ref().is_some_and(|had| had != chosen);
-            let upload = Button::new("folder-picture")
-                .debug_selector(|| "folder-picture".to_owned())
-                .small()
-                .label(tr("Upload a picture"))
-                .on_click(cx.listener(|_, _, window, cx| Self::pick_folder_picture(window, cx)));
-            let row = div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(folder_glyph(chosen, color.as_deref(), cx))
-                .child(div().w_40().child(Input::new(&fields.letters).small()))
-                .child(upload)
-                .child(ColorPicker::new(&fields.color).small());
-            let warning = lost.then(|| {
-                div()
-                    .debug_selector(|| "folder-picture-lost".to_owned())
-                    .text_color(cx.theme().danger)
-                    .child(tr("The picture it has now is deleted."))
-            });
-            div().flex().flex_col().gap_1().child(row).children(warning)
-        });
         div()
             .flex()
             .flex_col()
             .gap_2()
             .child(div().flex().flex_wrap().gap_1().children(icons))
             .child(div().flex().gap_2().children(colors))
-            .children(own)
     }
 
     /// The bots and group chats that are not in the folder of `id`, to choose from.

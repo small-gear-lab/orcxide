@@ -97,15 +97,10 @@ pub(super) struct Roster {
     /// The folders, and how the bots are sorted.
     pub(super) layout: orcxide_core::FolderLayout,
     pub(super) groups: Vec<orcxide_core::Group>,
-    /// The rooms of groups that have a window of their own, and the main window while there are some.
-    pub(super) popped: super::bot_group_window::Popped,
-    pub(super) main_window: Option<gpui_kit::AnyWindowHandle>,
     /// What is picked in the dialog of a folder or of a group.
     pub(super) picked: Vec<String>,
     /// The icon and the color that the dialog of a folder has chosen.
     pub(super) appearance: (String, Option<String>),
-    pub(super) folder_fields: Option<super::bot_folders::FolderFields>,
-    pub(super) generation: super::bot_generate::Generation,
     /// Who replies, as the dialog of a group has it.
     pub(super) reply: orcxide_core::ReplyMode,
     pub(super) room: Room,
@@ -165,12 +160,8 @@ impl Default for Roster {
             reading_facts: false,
             layout: orcxide_core::FolderLayout::default(),
             groups: Vec::new(),
-            popped: super::bot_group_window::Popped::new(),
-            main_window: None,
             picked: Vec::new(),
             appearance: (orcxide_core::FOLDER_ICON.to_owned(), None),
-            folder_fields: None,
-            generation: super::bot_generate::Generation::new(),
             reply: orcxide_core::ReplyMode::default(),
             room: Room::default(),
         }
@@ -194,7 +185,6 @@ pub(super) fn said(error: &BotError) -> String {
         BotError::NameHasControls => tr("Bot names cannot contain control characters").to_owned(),
         BotError::NoSuchBot(name) => trf("There is no bot {}", &[name]),
         BotError::PictureTooBig => tr("That image is over 10 MB.").to_owned(),
-        BotError::PictureTooSmall => tr("That image is under 128 pixels on a side.").to_owned(),
         BotError::PictureUnreadable => tr("That image can’t be read. Try PNG or JPEG.").to_owned(),
         BotError::File(error) => error.clone(),
     }
@@ -419,7 +409,13 @@ impl Workbench {
 
     /// A new bot has one of the mascots for its picture, as in Orca.
     fn give_a_mascot(&mut self, folder: &str) {
-        let given = self.bots.shown().map(|store| store.give_a_mascot(folder));
+        let ids: Vec<&str> = orcxide_core::pickable_mascots().collect();
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap_or_default();
+        let id = ids[now.subsec_nanos() as usize % ids.len()];
+        let given = self
+            .bots
+            .shown()
+            .map(|store| store.set_mascot(folder, id, orcxide_core::MASCOT_SKY));
         if let Some(Err(error)) = given {
             self.sidebar.report(said(&error));
         }
@@ -702,13 +698,6 @@ impl Workbench {
             "It no longer holds these workspaces, which stay: {}",
             &handed,
         ));
-        let signed: Vec<String> = crate::bot_tools::sign_ins(&bot.home).into_keys().collect();
-        lines.extend(listed("Its tools are signed out: {}", &signed));
-        let channels = crate::result_places::Channels::of_user(&bot.home).names();
-        lines.extend(listed("Its channels are forgotten: {}", &channels));
-        let google = crate::google::Google::of_user(&bot.home).account();
-        let google: Vec<String> = google.into_iter().collect();
-        lines.extend(listed("It is signed out of Google: {}", &google));
         Some((bot, lines, automations))
     }
 
@@ -788,26 +777,7 @@ impl Workbench {
             return;
         };
         match removed {
-            Ok(home) => {
-                let signed = crate::bot_tools::sign_ins(&bot.home).into_keys().collect();
-                self.forget_sign_ins(bot, signed, cx);
-                for name in crate::bot_tools::sign_ins(&bot.home).keys() {
-                    let _ = crate::bot_tools::set_sign_in(&bot.home, name, None);
-                }
-                // The keyring can be slow.
-                let channels = crate::result_places::Channels::of_user(&bot.home);
-                cx.background_spawn(async move { channels.forget() })
-                    .detach();
-                let google = crate::google::Google::of_user(&bot.home);
-                let name = bot.name.clone();
-                cx.background_spawn(async move {
-                    if let Err(error) = google.disconnect() {
-                        eprintln!("orcxide: the Google sign-in of {name}: {error}");
-                    }
-                })
-                .detach();
-                self.drop_workspace(&home, window, cx);
-            }
+            Ok(home) => self.drop_workspace(&home, window, cx),
             Err(error) => self.sidebar.report(said(&error)),
         }
         self.read_bots();

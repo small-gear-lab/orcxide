@@ -51,10 +51,7 @@ mod bot_cards;
 mod bot_chats;
 mod bot_extras;
 mod bot_folders;
-mod bot_generate;
 mod bot_github;
-mod bot_group_items;
-mod bot_group_window;
 mod bot_groups;
 mod bot_hand;
 mod bot_home;
@@ -76,7 +73,6 @@ mod bot_soul;
 mod bot_templates;
 mod bot_tidy;
 mod bot_tool_edit;
-mod bot_tool_sign_in;
 mod bots;
 mod browser;
 mod cache_timer;
@@ -1655,7 +1651,7 @@ impl Workbench {
             Some(Overlay::Browser) => self.browser_view(true, cx),
             Some(Overlay::Panel) => self.panel_view(cx),
             Some(Overlay::Host) => self.host_view(cx),
-            Some(Overlay::Group) => self.group_view(self.bots.room.id, cx),
+            Some(Overlay::Group) => self.group_view(cx),
             Some(Overlay::File) if self.file().is_some() => self.file_view(cx),
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),

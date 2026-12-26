@@ -160,7 +160,6 @@ pub enum BotError {
     NameHasControls,
     NoSuchBot(String),
     PictureTooBig,
-    PictureTooSmall,
     /// Not a PNG or a JPEG file.
     PictureUnreadable,
     File(String),
@@ -174,7 +173,6 @@ impl std::fmt::Display for BotError {
             Self::NameHasControls => f.write_str("bot names cannot contain control characters"),
             Self::NoSuchBot(name) => write!(f, "{name:?}: there is no bot of that name"),
             Self::PictureTooBig => f.write_str("that image is over 10 MB"),
-            Self::PictureTooSmall => f.write_str("that image is under 128 pixels on a side"),
             Self::PictureUnreadable => f.write_str("that image cannot be read; try PNG or JPEG"),
             Self::File(error) => f.write_str(error),
         }
@@ -919,12 +917,11 @@ impl Bots {
         self.set_picture_bytes(folder, &kind, &bytes)
     }
 
-    /// Keep `bytes`, a picture of the `kind` "png", "jpg" or "jpeg", as the picture of a bot: the square in its
-    /// middle, at 512 px.
+    /// Keep `bytes`, a picture of the `kind` "png", "jpg" or "jpeg", as the picture of a bot.
     ///
     /// # Errors
     ///
-    /// When it is not a PNG or JPEG of at most 10 MB and at least 128 px, or cannot be written.
+    /// When it is not a PNG or JPEG of at most 10 MB, or cannot be written.
     pub fn set_picture_bytes(
         &self,
         folder: &str,
@@ -941,8 +938,8 @@ impl Bots {
             return Err(BotError::PictureUnreadable);
         }
         // A new name each time: what was shown before is kept by its name.
-        let name = format!("picture-{}.png", nanoseconds().unwrap_or_default());
-        self.write_picture(folder, name, &crate::bot_picture::squared(bytes)?)
+        let name = format!("picture-{}.{kind}", nanoseconds().unwrap_or_default());
+        self.write_picture(folder, name, bytes)
     }
 
     /// Give a bot the mascot `id` on `color` as its picture.
@@ -950,36 +947,15 @@ impl Bots {
     /// # Errors
     ///
     /// When there is no such mascot or color, or it cannot be written.
-    pub fn set_mascot(
-        &self,
-        folder: &str,
-        id: &str,
-        color: &str,
-        outfit: Option<&str>,
-    ) -> Result<Bot, BotError> {
-        let svg = crate::outfitted_svg(id, color, outfit).ok_or(BotError::PictureUnreadable)?;
+    pub fn set_mascot(&self, folder: &str, id: &str, color: &str) -> Result<Bot, BotError> {
+        let svg = crate::mascot_svg(id, color).ok_or(BotError::PictureUnreadable)?;
         let color = color.trim_start_matches('#');
-        let worn = crate::mascot_outfits().find(|(known, _)| Some(*known) == outfit);
-        let worn = worn.map_or_else(String::new, |(outfit, _)| format!("-{outfit}"));
         let made = nanoseconds().unwrap_or_default();
         self.write_picture(
             folder,
-            format!("mascot-{id}-{color}{worn}-{made}.svg"),
+            format!("mascot-{id}-{color}-{made}.svg"),
             svg.as_bytes(),
         )
-    }
-
-    /// A new bot has one of the mascots for its picture, as in Orca: one of them by chance.
-    ///
-    /// # Errors
-    ///
-    /// When it cannot be written.
-    pub fn give_a_mascot(&self, folder: &str) -> Result<Bot, BotError> {
-        let ids: Vec<&str> = crate::pickable_mascots().collect();
-        let now = nanoseconds().unwrap_or_default();
-        // The last digits of the time: chance enough for a picture.
-        let id = ids[usize::try_from(now % ids.len() as u64).unwrap_or_default()];
-        self.set_mascot(folder, id, crate::MASCOT_SKY, None)
     }
 
     fn write_picture(&self, folder: &str, name: String, bytes: &[u8]) -> Result<Bot, BotError> {
@@ -1405,11 +1381,10 @@ mod tests {
             bots.set_picture("scout", &text),
             Err(BotError::PictureUnreadable)
         );
-        fs::write(&source, crate::bot_picture::tests::wide(300, 200)).expect("written");
+        fs::write(&source, b"\x89PNG\r\n\x1a\nfirst").expect("written");
         let first = bots.set_picture("scout", &source).expect("kept");
         let first = first.picture.expect("a picture");
-        assert_eq!(first.extension().and_then(|e| e.to_str()), Some("png"));
-        assert_ne!(
+        assert_eq!(
             fs::read(&first).expect("copy"),
             fs::read(&source).expect("source")
         );

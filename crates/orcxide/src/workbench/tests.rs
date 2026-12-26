@@ -23,7 +23,6 @@ use orcxide_core::{Details, Naming, Places, Projects, Removal, RepositorySetting
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
-use super::bot_folders::FolderAsk;
 use super::design::Grabbed;
 use super::new_project::Kind;
 use super::review;
@@ -5566,7 +5565,7 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
     assert_eq!(bot_names(&view, cx), ["Ranger"]);
 
     let source = root.join("face.png");
-    std::fs::write(&source, square_png()).expect("written");
+    std::fs::write(&source, b"\x89PNG\r\n\x1a\n").expect("written");
     let pick = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             view.update(cx, |workbench, cx| {
@@ -5595,79 +5594,6 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A picture that can be brought for a bot.
-fn square_png() -> Vec<u8> {
-    let mut png = std::io::Cursor::new(Vec::new());
-    image::RgbImage::new(200, 200)
-        .write_to(&mut png, image::ImageFormat::Png)
-        .expect("encoded");
-    png.into_inner()
-}
-
-#[gpui_kit::test]
-fn a_picture_is_generated_and_taken_or_thrown_away_only_once_agreed(cx: &mut TestAppContext) {
-    let (view, cx, root) = in_the_home_of_scout("bot-generate", cx);
-    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
-    let codex = crate::avatar_generation::tests::codex(&root);
-    std::fs::write(codex.home.join("made.png"), square_png()).expect("written");
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.bots.generation.codex = codex;
-            workbench.open_bot_settings("scout", window, cx);
-            workbench.toggle_mascots(cx);
-        });
-    });
-    cx.executor().allow_parking();
-    let wait = |cx: &mut VisualTestContext, selector: &'static str| {
-        for _ in 0..200 {
-            cx.run_until_parked();
-            if cx.debug_bounds(selector).is_some() {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-        panic!("{selector} was never shown");
-    };
-    wait(cx, "generate");
-    let generate = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| {
-            view.update(cx, |workbench, cx| {
-                workbench.generate_picture("scout".to_owned(), "an owl".to_owned(), cx);
-            });
-        });
-        wait(cx, "generate-use");
-    };
-    let picture = |cx: &VisualTestContext| {
-        cx.read_entity(&view, |workbench, _| workbench.bots.list[0].picture.clone())
-    };
-    generate(cx);
-    press("generate-discard", cx);
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("generate-use").is_some());
-    press("generate-discard", cx);
-    cx.simulate_keystrokes("tab enter");
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("generate-use").is_none());
-    assert_eq!(picture(cx), None);
-    generate(cx);
-    press("generate-use", cx);
-    let taken = picture(cx).expect("a picture");
-    assert!(cx.debug_bounds("generate-use").is_none());
-    // Over a picture that was brought, the generated one stays until the replacing is agreed to.
-    generate(cx);
-    press("generate-use", cx);
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert_eq!(picture(cx).as_ref(), Some(&taken));
-    press("generate-use", cx);
-    cx.simulate_keystrokes("tab enter");
-    cx.run_until_parked();
-    assert_ne!(picture(cx).as_ref(), Some(&taken));
-    assert!(cx.debug_bounds("generate-use").is_none());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 #[gpui_kit::test]
 fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agreed(
     cx: &mut TestAppContext,
@@ -5686,31 +5612,16 @@ fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agree
     };
     let mascot = |cx: &VisualTestContext| {
         let picture = picture(cx)?;
-        let worn = orcxide_core::mascot_of(&picture)?;
-        let outfit = worn.outfit.map_or_default(|outfit| format!(" {outfit}"));
-        Some(format!("{} {}{outfit}", worn.id, worn.color))
+        let (id, color) = orcxide_core::mascot_of(&picture)?;
+        Some(format!("{id} {color}"))
     };
     press("mascot-B1", cx);
     assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4"));
     press("mascot-color-1", cx);
     assert_eq!(mascot(cx).as_deref(), Some("B1 #ffffff"));
-    // What it wears stays with another color, and comes off again.
-    press("mascot-outfit-tie", cx);
-    press("mascot-color-0", cx);
-    assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4 tie"));
-    press("mascot-outfit-none", cx);
-    assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4"));
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.color_mascot(gpui_kit::rgb(0x12_34_56).into(), window, cx);
-        });
-    });
-    cx.run_until_parked();
-    assert_eq!(mascot(cx).as_deref(), Some("B1 #123456"));
-    press("mascot-color-0", cx);
 
     // What the clipboard holds is taken over a mascot without a question.
-    let bytes = square_png();
+    let bytes = b"\x89PNG\r\n\x1a\n".to_vec();
     let image = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, bytes);
     cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&image));
     let paste = |cx: &mut VisualTestContext| {
@@ -6551,8 +6462,6 @@ fn a_linear_automation_that_runs_once_is_made_from_the_form(cx: &mut TestAppCont
     press("start-more", cx);
     // Linear needs no project of the bot.
     press("start-16", cx);
-    // With every event offered the switch is below the window as it opens.
-    cx.simulate_resize(size(px(1200.), px(2000.)));
     press("run-once", cx);
     // The form is longer than the window: the key makes it, from the field of the name.
     cx.simulate_keystrokes("enter");
@@ -7842,51 +7751,6 @@ fn two_bots<'a>(
 }
 
 #[gpui_kit::test]
-fn a_folder_shows_letters_or_a_picture_and_says_when_the_picture_goes(cx: &mut TestAppContext) {
-    let (view, cx, root) = two_bots("bot-folder-icons", cx);
-    let store = orcxide_core::Bots::new(root.join("bots")).folders();
-    let icon = || store.read().expect("read").folders[0].icon.clone();
-    menu_item("new-bot", "down down down enter", cx);
-    cx.simulate_input("Work");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    let change = |cx: &mut VisualTestContext| {
-        let id = store.read().expect("read").folders[0].id.clone();
-        cx.update(|window, cx| {
-            view.update(cx, |workbench, cx| {
-                workbench.ask_bot_folder(FolderAsk::Icon(id), window, cx);
-            });
-        });
-        cx.run_until_parked();
-    };
-    let file = root.join("face.png");
-    std::fs::write(&file, square_png()).expect("written");
-    change(cx);
-    cx.update(|_, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.folder_picture_picked(&file, cx);
-        });
-    });
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert!(icon().starts_with("image:"), "{}", icon());
-    // Another icon deletes the picture, which the dialog says; leaving it keeps it.
-    change(cx);
-    assert!(cx.debug_bounds("folder-picture-lost").is_none());
-    press("folder-icon-3", cx);
-    assert!(cx.debug_bounds("folder-picture-lost").is_some());
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert!(icon().starts_with("image:"));
-    change(cx);
-    press("folder-icon-3", cx);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert_eq!(icon(), "code");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
 fn bots_go_into_a_folder_by_dragging_and_stay_when_it_is_deleted(cx: &mut TestAppContext) {
     let (view, cx, root) = two_bots("bot-folders", cx);
     let store = orcxide_core::Bots::new(root.join("bots")).folders();
@@ -7980,39 +7844,16 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
 
     let rex = store.get("rex").expect("rex");
     groups
-        .reply(1, None, &rex, "Looked.", &store.list(), 2)
+        .reply(1, &rex, "Looked.", &store.list(), 2)
         .expect("replied");
     cx.update(|window, cx| view.update(cx, |this, cx| this.follow_groups(window, cx)));
     cx.run_until_parked();
     assert!(cx.debug_bounds("asked-0").is_none());
 
-    // A pasted picture is posted with what is typed, and deleting the group says that its copy goes.
-    let picture = gpui_kit::ClipboardItem::new_image(&gpui_kit::Image::from_bytes(
-        gpui_kit::ImageFormat::Png,
-        b"png".to_vec(),
-    ));
-    cx.update(|_, cx| {
-        view.update(cx, |this, cx| {
-            assert!(this.paste_into_group(1, &picture, cx));
-        });
-    });
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("group-attached-0").is_some());
-    press("group-detach-0", cx);
-    assert!(cx.debug_bounds("group-attached-0").is_none());
-    cx.update(|_, cx| {
-        view.update(cx, |this, cx| {
-            this.paste_into_group(1, &picture, cx);
-        });
-    });
-    cx.update(|window, cx| view.update(cx, |this, cx| this.post_to_group(1, window, cx)));
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("posted-3-0").is_some(), "shown");
     press("group-delete", cx);
     let said = asked(&view, cx).expect("asked");
     assert!(said.contains("Its bots are not deleted."), "{said}");
-    assert!(said.contains("Files: 1"), "{said}");
-    assert!(said.contains("Messages: 3"), "{said}");
+    assert!(said.contains("Messages: 2"), "{said}");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(groups.list().expect("read").len(), 1);
@@ -8022,202 +7863,6 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     assert_eq!(groups.list().expect("read"), []);
     assert!(!root.join("bots/rex/.groups/1-1.md").exists());
     assert_eq!(bot_names(&view, cx), ["Scout", "Rex"]);
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
-fn a_new_thread_of_a_group_starts_the_members_on_chats_of_their_own(cx: &mut TestAppContext) {
-    let (_view, cx, root) = two_bots("bot-group-thread", cx);
-    let groups = orcxide_core::Bots::new(root.join("bots")).groups();
-    menu_item("new-bot", "down down enter", cx);
-    press("pick-scout", cx);
-    press("pick-rex", cx);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    cx.simulate_input("@Rex in the room");
-    cx.simulate_keystrokes("enter");
-    told(&root, "answer in the group chat", cx);
-
-    press("thread-new", cx);
-    assert!(cx.debug_bounds("thread-1").is_some(), "the thread");
-    assert!(cx.debug_bounds("mention-0").is_some(), "nothing said in it");
-    cx.simulate_input("@Rex about the release");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    let group = groups.list().expect("read").remove(0);
-    assert_eq!(group.threads[0].title, "@Rex about the release");
-    let turn = std::fs::read_to_string(root.join("bots/rex/.groups/1-2.md")).expect("turn");
-    assert!(!turn.contains("in the room"), "{turn}");
-    assert!(turn.contains("reply 1 --thread 1 --body"), "{turn}");
-    let chats = |members: &[orcxide_core::Member]| {
-        members
-            .iter()
-            .find(|m| m.bot == "rex")
-            .and_then(|m| m.chat.clone())
-    };
-    let (first, second) = (chats(&group.members), chats(group.members_in(Some(1))));
-    assert!(first.is_some() && second.is_some() && first != second);
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
-fn a_member_that_asks_is_answered_in_the_room_and_can_be_stopped(cx: &mut TestAppContext) {
-    let (view, cx, root) = two_bots("bot-group-stop", cx);
-    let store = orcxide_core::Bots::new(root.join("bots"));
-    let groups = store.groups();
-    menu_item("new-bot", "down down enter", cx);
-    press("pick-scout", cx);
-    press("pick-rex", cx);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    cx.simulate_input("@Rex look");
-    cx.simulate_keystrokes("enter");
-    told(&root, "answer in the group chat", cx);
-    let chat = groups.list().expect("read")[0].members[1].chat.clone();
-    let chat = chat.expect("a chat");
-    let request = r#"{"tool_name":"Bash","tool_input":{"command":"npm test"}}"#;
-    std::fs::write(crate::status::permission_file(&chat), request).expect("request");
-    std::fs::write(&chat, "waiting").expect("status");
-    cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
-    cx.run_until_parked();
-    press("allow-0", cx);
-    // It is answered once: the card goes until the agent asks for something else.
-    assert!(cx.debug_bounds("allow-0").is_none());
-
-    press("group-stop-0", cx);
-    assert!(cx.debug_bounds("asked-0").is_none());
-    let rex = store.get("rex").expect("rex");
-    assert!(
-        groups
-            .reply(1, None, &rex, "late", &store.list(), 2)
-            .is_err()
-    );
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
-fn the_items_of_the_members_are_listed_beside_the_room_and_lead_to_their_bot(
-    cx: &mut TestAppContext,
-) {
-    let (view, cx, root) = two_bots("bot-group-items", cx);
-    let store = orcxide_core::Bots::new(root.join("bots"));
-    menu_item("new-bot", "down down enter", cx);
-    press("pick-scout", cx);
-    press("pick-rex", cx);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    let change = orcxide_core::ItemChange {
-        title: Some("Ship it".to_owned()),
-        ..orcxide_core::ItemChange::default()
-    };
-    let made = store.items().add("rex", change, None, 1);
-    assert_eq!(made, Ok(1));
-    cx.update(|_, cx| view.update(cx, |this, _| this.read_items()));
-    press("group-items-button", cx);
-    // It was not written in a chat of the group.
-    assert!(cx.debug_bounds("group-item-1").is_none());
-    press("items-offer", cx);
-    assert!(cx.debug_bounds("group-item-1").is_some());
-    press("items-of-0", cx);
-    assert!(cx.debug_bounds("group-item-1").is_none(), "of Scout only");
-    press("items-offer", cx);
-    press("items-everywhere", cx);
-    press("group-item-1", cx);
-    let open = cx.read_entity(&view, |this, _| {
-        this.bot_here().map(|bot| bot.folder.clone())
-    });
-    assert_eq!(open.as_deref(), Some("rex"));
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
-fn a_group_in_a_window_of_its_own_posts_there_and_leads_back(cx: &mut TestAppContext) {
-    let (view, cx, root) = two_bots("bot-group-window", cx);
-    let groups = orcxide_core::Bots::new(root.join("bots")).groups();
-    menu_item("new-bot", "down down enter", cx);
-    press("pick-scout", cx);
-    press("pick-rex", cx);
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    press("group-popout", cx);
-    assert!(
-        cx.debug_bounds("group-popout").is_none(),
-        "gone from the main window"
-    );
-    let popped = cx.read_entity(&view, |this, _| this.group_window(1));
-    let popped = popped.expect("a second window");
-    assert_eq!(cx.update(|_, cx| cx.windows().len()), 2);
-    {
-        let mut own = VisualTestContext::from_window(popped, cx);
-        own.run_until_parked();
-        // Nothing that asks in a dialog is offered there.
-        assert!(own.debug_bounds("group-delete").is_none());
-        own.simulate_input("@Rex from the window");
-        own.simulate_keystrokes("enter");
-        own.run_until_parked();
-    }
-    assert_eq!(groups.list().expect("read")[0].messages.len(), 1);
-    // The main window gives the turn, in the chats it has.
-    told(&root, "answer in the group chat", cx);
-    // Its row shows that window and not the room here.
-    press("group-1", cx);
-    assert!(cx.debug_bounds("group-popout").is_none());
-    cx.update(|_, cx| {
-        popped
-            .update(cx, |_, window, _| window.remove_window())
-            .expect("closed");
-    });
-    cx.run_until_parked();
-    press("group-1", cx);
-    assert!(cx.debug_bounds("group-popout").is_some(), "back");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
-fn the_tools_of_a_bot_are_checked_when_asked_and_inherited_ones_are_listed(
-    cx: &mut TestAppContext,
-) {
-    let (view, cx, root) = in_the_home_of_scout("bot-tool-check", cx);
-    let home = root.join("bots/scout");
-    let text = r#"{"mcpServers":{"notes":{"command":"notes-mcp"}}}"#;
-    std::fs::write(home.join(".mcp.json"), text).expect("written");
-    crate::bot_tool_paste::add(
-        &home,
-        "/orcxide/no-such-program serve",
-        Some("gone"),
-        &[],
-        true,
-    )
-    .expect("added");
-    cx.update(|_, cx| {
-        view.update(cx, |workbench, _| {
-            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
-        });
-    });
-    press("bot-banner", cx);
-    press("bot-gear", cx);
-    assert!(cx.debug_bounds("inherited-tools").is_some());
-    let checked = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| view.update(cx, |this, _| this.tool_checks()))
-    };
-    // Nothing is started before it is asked.
-    assert_eq!(checked(cx), Vec::new());
-    press("check-tools", cx);
-    let started = Instant::now();
-    let found = loop {
-        cx.run_until_parked();
-        let found = checked(cx);
-        if found.iter().all(|(_, found)| found.is_some()) {
-            break found;
-        }
-        assert!(started.elapsed() < Duration::from_secs(10), "no answer");
-        std::thread::sleep(Duration::from_millis(10));
-    };
-    let gone = (
-        "gone".to_owned(),
-        Some(crate::mcp::Connection::CommandNotFound),
-    );
-    assert_eq!(found, [gone]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -12468,53 +12113,5 @@ fn the_theme_of_claude_code_is_replaced_only_once_that_was_agreed_to(cx: &mut Te
         });
     });
     assert!(theme().contains("\"dark\""), "{}", theme());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[gpui_kit::test]
-fn a_tool_that_wants_a_sign_in_is_signed_in_to_and_out(cx: &mut TestAppContext) {
-    use crate::bot_tool_oauth::{Status, tests as app};
-
-    // The app answers on threads of its own, which the test waits for.
-    cx.executor().allow_parking();
-    let (view, cx, root) = in_the_home_of_scout("bot-sign-in", cx);
-    let keyring = app::keyring(&root);
-    cx.update(|window, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.prefs.keyring.0 = keyring;
-            workbench.open_bot_settings("scout", window, cx);
-        });
-    });
-    let (at, state, _) = app::app();
-    let field = cx.debug_bounds("add-tool").expect("shown");
-    let left = gpui_kit::point(field.left() - gpui_kit::px(60.), field.center().y);
-    cx.simulate_click(left, gpui_kit::Modifiers::default());
-    cx.simulate_input(&format!("{at}/mcp"));
-    press("add-tool", cx);
-    let home = root.join("bots/scout");
-    let name = crate::bot_tools::read(&home).expect("kept")[0].name.clone();
-    let status = || crate::bot_tools::sign_ins(&home).get(&name).copied();
-    until(cx, "offered", |_| status() == Some(Status::SignedOut));
-
-    press("sign-in-0", cx);
-    until(cx, "no page", |cx| cx.opened_url().is_some());
-    let page = cx.opened_url().expect("opened");
-    let back =
-        std::thread::spawn(move || app::browser(&page, "code=the-code&state=STATE&iss=ISSUER"));
-    until(cx, "not signed in", |_| status() == Some(Status::SignedIn));
-    assert!(back.join().expect("came back").contains("Signed in"));
-
-    until(cx, "no button", |cx| {
-        cx.debug_bounds("sign-out-0").is_some()
-    });
-    press("sign-out-0", cx);
-    let said = asked(&view, cx).expect("asks first");
-    assert!(said.contains("Sign out of"), "{said}");
-    assert_eq!(status(), Some(Status::SignedIn));
-    cx.simulate_keystrokes("tab enter");
-    until(cx, "not signed out", |_| {
-        status() == Some(Status::SignedOut) && state.lock().expect("app").revoked.len() == 2
-    });
-    assert_eq!(state.lock().expect("app").revoked, ["r1", "a1"]);
     let _ = std::fs::remove_dir_all(&root);
 }

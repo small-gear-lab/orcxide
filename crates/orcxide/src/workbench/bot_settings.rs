@@ -14,8 +14,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Colorize as _;
-use gpui_kit::component::color_picker::{ColorPicker, ColorPickerState};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
@@ -23,8 +21,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions, STALE_CHOICES, Worn,
-    mascot_outfits, models,
+    Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions, STALE_CHOICES, models,
 };
 
 use super::Workbench;
@@ -496,15 +493,7 @@ impl Workbench {
             .flex_col()
             .gap_2()
             .child(card)
-            .children(
-                page.mascots
-                    .then(|| Self::mascot_picker(bot, &page.mascot_color, cx)),
-            )
-            .children(
-                page.mascots
-                    .then(|| self.generate_row(bot, &page.description_of_look, cx))
-                    .flatten(),
-            );
+            .children(page.mascots.then(|| Self::mascot_picker(bot, cx)));
         let agent = group(Some("Agent"), cx)
             .child(
                 row(
@@ -648,17 +637,16 @@ impl Workbench {
     }
 
     /// The mascots to take as the picture, and the colors behind one.
-    fn mascot_picker(bot: &Bot, any: &Entity<ColorPickerState>, cx: &Context<Self>) -> Div {
+    fn mascot_picker(bot: &Bot, cx: &Context<Self>) -> Div {
         let shown = bot.picture.as_deref().and_then(orcxide_core::mascot_of);
         let color = shown
             .as_ref()
-            .map_or(MASCOT_SKY, |shown| shown.color.as_str())
+            .map_or(MASCOT_SKY, |(_, color)| color.as_str())
             .to_owned();
-        let outfit = shown.as_ref().and_then(|shown| shown.outfit);
         let border = cx.theme().primary;
         let tiles = orcxide_core::pickable_mascots().map(|id| {
-            let chosen = shown.as_ref().is_some_and(|shown| shown.id == id);
-            let svg = orcxide_core::outfitted_svg(id, &color, outfit).unwrap_or_default();
+            let chosen = shown.as_ref().is_some_and(|(shown, _)| *shown == id);
+            let svg = orcxide_core::mascot_svg(id, &color).unwrap_or_default();
             let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
             let color = color.clone();
             div()
@@ -673,11 +661,11 @@ impl Workbench {
                 .cursor_pointer()
                 .child(img(image).size_full())
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pick_mascot(id, &color, outfit, window, cx);
+                    this.pick_mascot(id, &color, window, cx);
                 }))
         });
-        let swatches = shown.as_ref().map(|shown| {
-            let (id, color) = (shown.id, shown.color.as_str());
+        let swatches = shown.as_ref().map(|(id, color)| {
+            let id = *id;
             let swatches = MASCOT_COLORS
                 .into_iter()
                 .enumerate()
@@ -695,14 +683,10 @@ impl Workbench {
                         .cursor_pointer()
                         .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.pick_mascot(id, hex, outfit, window, cx);
+                            this.pick_mascot(id, hex, window, cx);
                         }))
                 });
-            let any = div()
-                .debug_selector(|| "mascot-color-any".to_owned())
-                .child(ColorPicker::new(any).small());
-            let row = div().flex().flex_wrap().items_center().gap_1();
-            row.children(swatches).child(any)
+            div().flex().flex_wrap().gap_1().children(swatches)
         });
         div()
             .flex()
@@ -710,51 +694,12 @@ impl Workbench {
             .gap_2()
             .child(div().flex().flex_wrap().gap_1().children(tiles))
             .children(swatches)
-            .children(shown.as_ref().map(|shown| Self::outfit_picker(shown, cx)))
-    }
-
-    /// What the mascot wears: nothing, then each outfit, shown on the mascot itself.
-    fn outfit_picker(shown: &Worn, cx: &Context<Self>) -> Div {
-        let border = cx.theme().primary;
-        let (id, chosen) = (shown.id, shown.outfit);
-        let outfits = std::iter::once(None).chain(mascot_outfits().map(Some));
-        let tiles = outfits.enumerate().map(|(at, outfit)| {
-            let (outfit, name) = outfit.map_or((None, "No outfit"), |(id, name)| (Some(id), name));
-            let color = shown.color.clone();
-            let svg = orcxide_core::outfitted_svg(id, &color, outfit).unwrap_or_default();
-            let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
-            div()
-                .id(("mascot-outfit", at))
-                .debug_selector(move || format!("mascot-outfit-{}", outfit.unwrap_or("none")))
-                .size_10()
-                .rounded_md()
-                .overflow_hidden()
-                .border_2()
-                .border_color(transparent_black())
-                .when(chosen == outfit, |tile| tile.border_color(border))
-                .cursor_pointer()
-                .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
-                .child(img(image).size_full())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pick_mascot(id, &color, outfit, window, cx);
-                }))
-        });
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(div().text_xs().child(tr("Outfit")))
-            .child(div().flex().flex_wrap().gap_1().children(tiles))
     }
 
     pub(super) fn toggle_mascots(&mut self, cx: &mut Context<Self>) {
         if let Some(page) = self.page_mut() {
             page.mascots = !page.mascots;
-            let shown = page.mascots;
             cx.notify();
-            if shown {
-                self.check_generation(cx);
-            }
         }
     }
 
@@ -763,32 +708,15 @@ impl Workbench {
         &mut self,
         id: &'static str,
         color: &str,
-        outfit: Option<&'static str>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let color = color.to_owned();
         self.replace_picture(
-            move |store, folder| store.set_mascot(folder, id, &color, outfit),
+            move |store, folder| store.set_mascot(folder, id, &color),
             window,
             cx,
         );
-    }
-
-    /// Put `color` behind the mascot that is the picture.
-    pub(super) fn color_mascot(
-        &mut self,
-        color: Hsla,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let shown = self.bot_here().and_then(|bot| bot.picture.as_deref());
-        let Some(shown) = shown.and_then(orcxide_core::mascot_of) else {
-            return;
-        };
-        // Without the digits of the transparency, which a tile has not.
-        let color: String = color.to_hex().chars().take(7).collect();
-        self.pick_mascot(shown.id, &color.to_lowercase(), shown.outfit, window, cx);
     }
 
     /// Take the picture that the clipboard holds.
@@ -818,21 +746,10 @@ impl Workbench {
         );
     }
 
+    /// Change the picture as `change` does, after a confirmation when that deletes a picture that was brought.
     fn replace_picture(
         &mut self,
         change: impl FnOnce(&Bots, &str) -> Result<Bot, BotError> + 'static,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.replace_picture_then(change, |_| {}, window, cx);
-    }
-
-    /// Change the picture as `change` does, after a confirmation when that deletes a picture that was brought;
-    /// `then` runs once it was done.
-    pub(super) fn replace_picture_then(
-        &mut self,
-        change: impl FnOnce(&Bots, &str) -> Result<Bot, BotError> + 'static,
-        then: impl FnOnce(&mut Self) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -847,9 +764,6 @@ impl Workbench {
         let apply = move |this: &mut Self, cx: &mut Context<Self>| {
             if let Some(store) = this.bots.store.clone() {
                 let changed = change(&store, &folder);
-                if changed.is_ok() {
-                    then(this);
-                }
                 this.bot_changed(changed, cx);
             }
         };

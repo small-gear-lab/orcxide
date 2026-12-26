@@ -20,13 +20,11 @@ use serde_json::json;
 use super::agent::{self, Context};
 use super::{bot, terminal, usage};
 use crate::automations::{
-    Automation, CallState, Cause, Ended, GRACE, ListenedIn, Once, Outcome, ResultsTo, Run, RunsIn,
-    Schedule, Store, WAIT_MAX, passes,
+    Automation, CallState, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunsIn, Schedule,
+    Store, WAIT_MAX, passes,
 };
 use crate::github::{self, Gh, Trigger, trackers};
-use crate::google;
 use crate::launch::bots_of_user;
-use crate::result_places;
 use crate::webhook::{self, Call, Where};
 
 /// How often the daemon looks for what is due.
@@ -347,43 +345,6 @@ fn own_login(gh: &[String], repository: &Path) -> Result<String, String> {
     Ok(login.to_owned())
 }
 
-/// New mail or a coming meeting, of the account that the bot of `automation` is signed in to.
-fn google_events(trigger: Trigger, automation: &Automation) -> Result<Vec<github::Event>, String> {
-    let google = google::Google::of_user(&automation.directory);
-    if google.account().is_none() {
-        return Err("Google is not signed in: `orcxide bot google connect --bot <bot>`".to_owned());
-    }
-    let places = &automation.places;
-    if trigger == Trigger::MeetingSoon {
-        let calendar = places.within.first().map_or("primary", String::as_str);
-        let now = Timestamp::now().as_second();
-        return google.coming(calendar, places.minutes.unwrap_or(10), now);
-    }
-    google.mail(&google::Mail {
-        from: &automation.from,
-        to: &places.to,
-        label: automation.label.as_deref(),
-    })
-}
-
-/// Whether a Linear event is of a team and a project that are listened in. The repositories of GitHub are
-/// chosen by what is asked.
-fn placed(trigger: Trigger, places: &ListenedIn, event: &github::Event) -> bool {
-    let same = |a: &String, b: &str| a.eq_ignore_ascii_case(b);
-    let team = || {
-        // .../issue/ENG-12/a-title
-        let key = event.url.split("/issue/").nth(1).unwrap_or_default();
-        key.split('-').next().unwrap_or_default()
-    };
-    !trigger.is_linear()
-        || (places.within.is_empty() || places.within.iter().any(|one| same(one, team())))
-            && (places.projects.is_empty()
-                || places
-                    .projects
-                    .iter()
-                    .any(|one| event.projects.iter().any(|of| same(of, one))))
-}
-
 /// Ask `gh` what happened, and `run` each automation for what is new to it.
 fn run_events(
     store: &Store,
@@ -421,8 +382,7 @@ fn run_events(
         let asked_of = match (&automation.subject, trigger) {
             (Some(subject), Trigger::Pr) => watch::ask_pr(gh, subject, &repository),
             _ if trigger.is_linear() => trackers::events(trigger, &crate::cli::orca::environment),
-            _ if trigger.is_google() => google_events(trigger, &automation),
-            _ => github::ask(gh, trigger, &repository, &automation.places.within, askers),
+            _ => github::ask(gh, trigger, &repository, askers),
         };
         let events = match asked_of {
             Ok(events) => events,
@@ -446,10 +406,6 @@ fn run_events(
             let lists = format!(" {:?} {:?}", automation.from, automation.except_from);
             asked.push_str(&lists);
         }
-        if !automation.places.is_empty() {
-            let places = format!(" {:?}", automation.places);
-            asked.push_str(&places);
-        }
         let new = store.take_new(&automation.name, &asked, events)?;
         let only = github::Only {
             contains: automation.contains.as_deref(),
@@ -460,9 +416,7 @@ fn run_events(
                 .as_deref()
                 .filter(|_| trigger != Trigger::Pr),
         };
-        let wanted = new
-            .into_iter()
-            .filter(|event| only.passes(event) && placed(trigger, &automation.places, event));
+        let wanted = new.into_iter().filter(|event| only.passes(event));
         for event in wanted.filter(|_| !automation.paused) {
             let mut told = automation.clone();
             told.prompt = format!("{}\n\n{}", told.prompt, event.url);
@@ -581,12 +535,6 @@ pub fn logins(list: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
-/// The entries of a list with commas or spaces between them.
-fn split_list(list: &str) -> Vec<String> {
-    let entries = list.split([',', ' ']).filter(|word| !word.is_empty());
-    entries.map(str::to_owned).collect()
-}
-
 /// The automation that the options of `add` describe.
 fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, String> {
     let mut automation = Automation {
@@ -607,7 +555,6 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         token: None,
         once: None,
         subject: None,
-        places: ListenedIn::default(),
         contains: None,
         label: None,
         filters: Vec::new(),
@@ -615,7 +562,6 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         old_key: None,
         runs_in: RunsIn::New,
         results_to: ResultsTo::Chat,
-        send_to: None,
     };
     let mut react = false;
     let (mut once, mut by) = (false, None);
@@ -634,8 +580,8 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                     "--on" => on_spec(&mut automation, &value)?,
                     "--contains" => automation.contains = Some(value),
                     "--label" => automation.label = Some(value),
-                    "--from" => automation.from = split_list(&value),
-                    "--except-from" => automation.except_from = split_list(&value),
+                    "--from" => automation.from = logins(&value)?,
+                    "--except-from" => automation.except_from = logins(&value)?,
                     "--agent" => automation.agent = value,
                     "--runs-in" => {
                         automation.runs_in = match value.as_str() {
@@ -644,7 +590,16 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                             _ => return Err("--runs-in must be new or chat".to_owned()),
                         };
                     }
-                    "--results-to" => results_to(&mut automation, &value)?,
+                    "--results-to" => {
+                        automation.results_to = match value.as_str() {
+                            "chat" => ResultsTo::Chat,
+                            "none" => ResultsTo::None,
+                            "thread" => ResultsTo::Thread,
+                            _ => {
+                                return Err("--results-to must be chat, thread or none".to_owned());
+                            }
+                        };
+                    }
                     "--by" => {
                         let at: Timestamp = value.parse().map_err(|_| {
                             "--by takes a time with its offset, such as 2026-05-01T09:00:00+09:00"
@@ -652,10 +607,6 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                         by = Some(at.as_second());
                     }
                     "--subject" => automation.subject = Some(value),
-                    "--in" => automation.places.within = listed(&value),
-                    "--project" => automation.places.projects = listed(&value),
-                    "--to" => automation.places.to = listed(&value),
-                    "--minutes" => automation.places.minutes = Some(minutes(&value)?),
                     "--cwd" => automation.directory = here.join(value),
                     "--prompt" => automation.prompt = value,
                     "--precheck" => automation.precheck = Some(value),
@@ -664,11 +615,6 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                 }
             }
         }
-    }
-    // Those of Gmail are addresses; all others are logins of GitHub.
-    if automation.on != Some(Trigger::MailReceived) {
-        automation.from = logins(&automation.from.join(","))?;
-        automation.except_from = logins(&automation.except_from.join(","))?;
     }
     // Results that go nowhere start nothing.
     if react && automation.results_to == ResultsTo::Chat {
@@ -847,172 +793,15 @@ fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
             "contains" => automation.contains = Some(value.to_owned()),
             "label" => automation.label = Some(value.to_owned()),
             "subject" => automation.subject = Some(value.to_owned()),
-            "in" => automation.places.within = listed(value),
-            "project" => automation.places.projects = listed(value),
-            "to" => automation.places.to = listed(value),
-            "minutes" => automation.places.minutes = Some(minutes(value)?),
-            "from" => automation.from = split_list(value),
-            "except" => automation.except_from = split_list(value),
+            "from" => automation.from = logins(value)?,
+            "except" => automation.except_from = logins(value)?,
             _ => {
                 return Err(format!(
-                    "--on {spec:?}: use contains=, subject=, from=, except=, label=, in=, project=, to=, minutes= or where="
+                    "--on {spec:?}: use contains=, subject=, from=, except=, label= or where="
                 ));
             }
         }
         rest = left;
-    }
-}
-
-/// `--results-to`, with what it names after a colon.
-fn results_to(automation: &mut Automation, value: &str) -> Result<(), String> {
-    let (to, named) = value
-        .split_once(':')
-        .map_or((value, None), |(to, named)| (to, Some(named.trim())));
-    automation.results_to = match (to, named) {
-        ("chat", None) => ResultsTo::Chat,
-        ("none", None) => ResultsTo::None,
-        ("thread", None) => ResultsTo::Thread,
-        ("owner", None) => ResultsTo::Owner,
-        ("channel", Some(name)) if !name.is_empty() => ResultsTo::Channel,
-        ("linear", Some(key)) if !key.is_empty() => ResultsTo::Linear,
-        _ => {
-            return Err(
-                "--results-to must be chat, thread, owner, none, channel:<name> or linear:<issue>"
-                    .to_owned(),
-            );
-        }
-    };
-    automation.send_to = named.map(str::to_owned);
-    Ok(())
-}
-
-/// Whether what the results are to go to is there, and can be given them.
-fn fits_sending(automation: &Automation) -> Result<(), String> {
-    let name = match automation.results_to {
-        ResultsTo::Owner => Some(result_places::OWNER),
-        ResultsTo::Channel | ResultsTo::Linear => automation.send_to.as_deref(),
-        _ => None,
-    };
-    let Some(name) = name else {
-        return Ok(());
-    };
-    if automation.runs_in != RunsIn::New || automation.once.is_some() {
-        return Err("sending results elsewhere needs --runs-in new, and no --once".to_owned());
-    }
-    if automation.results_to == ResultsTo::Linear {
-        let issue = name.split_once('-').is_some_and(|(team, number)| {
-            !team.is_empty()
-                && team.chars().all(|c| c.is_ascii_alphanumeric())
-                && number.parse::<u64>().is_ok()
-        });
-        return issue
-            .then_some(())
-            .ok_or_else(|| format!("{name:?} is not a Linear issue, such as ENG-1"));
-    }
-    let kept = result_places::Channels::of_user(&automation.directory).names();
-    kept.iter()
-        .any(|one| one == name)
-        .then_some(())
-        .ok_or_else(|| {
-            format!(
-                "the bot has no channel {name:?}: add one with `orcxide bot channel add --bot <bot> {name}`"
-            )
-        })
-}
-
-fn minutes(value: &str) -> Result<u32, String> {
-    value
-        .parse()
-        .map_err(|_| "minutes= takes a number".to_owned())
-}
-
-/// The entries of a list written with commas.
-fn listed(value: &str) -> Vec<String> {
-    let entries = value.split(',').map(str::trim);
-    entries
-        .filter(|one| !one.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
-/// What the filters of Gmail and Calendar need of the event.
-fn fits_google(automation: &Automation) -> Result<(), String> {
-    let (on, places) = (automation.on, &automation.places);
-    let mail = on == Some(Trigger::MailReceived);
-    let meeting = on == Some(Trigger::MeetingSoon);
-    if !places.to.is_empty() && !mail {
-        return Err("to= is for gmail.new_email only".to_owned());
-    }
-    if places.minutes.is_some() && !meeting {
-        return Err("minutes= is for calendar.starting_soon only".to_owned());
-    }
-    if places
-        .minutes
-        .is_some_and(|minutes| minutes > google::MOST_MINUTES)
-    {
-        return Err("minutes= is at most a day".to_owned());
-    }
-    if meeting && places.within.len() > 1 {
-        return Err("calendar.starting_soon listens on one calendar".to_owned());
-    }
-    if meeting && !automation.from.is_empty()
-        || !automation.except_from.is_empty() && (mail || meeting)
-    {
-        return Err("from= is for Gmail and GitHub, except= for GitHub only".to_owned());
-    }
-    // Addresses go into what Gmail is searched with.
-    let address = |one: &String| {
-        !one.is_empty()
-            && one
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "@.-_+".contains(c))
-    };
-    if mail && !automation.from.iter().chain(&places.to).all(address) {
-        return Err("from= and to= name addresses or domains".to_owned());
-    }
-    if mail
-        && automation
-            .label
-            .as_deref()
-            .is_some_and(|label| label.contains('"'))
-    {
-        return Err("label= names a Gmail label".to_owned());
-    }
-    Ok(())
-}
-
-/// What `in=` and `project=` need of the event.
-fn fits_places(automation: &Automation) -> Result<(), String> {
-    let (on, places) = (automation.on, &automation.places);
-    if !places.projects.is_empty() && !on.is_some_and(Trigger::is_linear) {
-        return Err("project= is for Linear events only".to_owned());
-    }
-    // The one calendar of `calendar.starting_soon` is checked with what else it takes.
-    if places.within.is_empty() || on.is_some_and(Trigger::is_google) {
-        return Ok(());
-    }
-    let plain = |part: &str| {
-        !part.is_empty()
-            && !part.starts_with(['-', '.'])
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
-    };
-    match on {
-        Some(on) if on.is_linear() && places.within.iter().all(|key| plain(key)) => Ok(()),
-        Some(on) if on.is_github() && on != Trigger::Pr => {
-            let repository = |named: &String| {
-                named
-                    .split_once('/')
-                    .is_some_and(|(owner, repo)| plain(owner) && plain(repo))
-            };
-            if places.within.iter().all(repository) {
-                Ok(())
-            } else {
-                Err("in= names repositories, as owner/repo".to_owned())
-            }
-        }
-        _ => Err("in= is for events of GitHub (owner/repo) or Linear (team keys)".to_owned()),
     }
 }
 
@@ -1029,22 +818,15 @@ fn fits(automation: &Automation) -> Result<(), String> {
     if automation.filters.len() > webhook::MOST_WHERE {
         return Err("a webhook takes at most 8 where= clauses".to_owned());
     }
-    let labelled = matches!(on, Some(Trigger::Labeled | Trigger::MailReceived));
-    if automation.label.is_some() && !labelled {
-        return Err("label= is for github.labeled and gmail.new_email only".to_owned());
+    if automation.label.is_some() && on != Some(Trigger::Labeled) {
+        return Err("label= is for github.labeled only".to_owned());
     }
     if on.is_some_and(Trigger::is_linear)
         && !(automation.from.is_empty() && automation.except_from.is_empty())
     {
         return Err("from= and except= name GitHub logins: Linear events take none".to_owned());
     }
-    fits_google(automation)?;
-    fits_places(automation)?;
-    fits_sending(automation)?;
     if let Some(subject) = &automation.subject {
-        if on == Some(Trigger::WorkflowFinished) {
-            return Err("subject= is not for github.workflow_finished".to_owned());
-        }
         let fits = match on {
             Some(on) if on.is_linear() => !subject.contains(['#', '/', ' ']),
             Some(on) if on.is_github() => watch::pr_ref(subject).is_some(),
@@ -1797,69 +1579,6 @@ mod tests {
              gone.]"
         );
         assert_eq!(store.automations().expect("read"), []);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn an_event_is_listened_for_where_in_and_project_say() {
-        let root = std::env::temp_dir().join(format!("orcxide-places-{}", std::process::id()));
-        std::fs::create_dir_all(&root).expect("directory");
-        let made = |spec: &str| checked(&root, "a", &["--on", spec, "--prompt", "look"]);
-        let github = made("github.pr_pushed in=o/a,o/b").expect("repositories");
-        assert_eq!(github.places.within, ["o/a", "o/b"]);
-        let linear = made("linear.mentioned in=EN project=\"Apollo 2\"").expect("teams");
-        let event = |team: &str, project: &str| github::Event {
-            url: format!("https://linear.app/a/issue/{team}-1/t"),
-            projects: vec![project.to_owned()],
-            ..github::Event::default()
-        };
-        let passes = |team, project| {
-            placed(
-                Trigger::LinearMentioned,
-                &linear.places,
-                &event(team, project),
-            )
-        };
-        assert!(passes("en", "apollo 2"));
-        assert!(!passes("OPS", "Apollo 2"));
-        assert!(!passes("EN", "Gemini"));
-        for wrong in [
-            "github.pr_pushed in=EN",
-            "github.pr_pushed in=-o/r",
-            "github.pr_pushed project=Apollo",
-            "linear.mentioned in=o/r",
-            "webhook.call in=o/r",
-        ] {
-            assert!(made(wrong).is_err(), "{wrong}");
-        }
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_rule_of_gmail_or_calendar_takes_its_own_filters_only() {
-        let root = std::env::temp_dir().join(format!("orcxide-rules-{}", std::process::id()));
-        std::fs::create_dir_all(&root).expect("directory");
-        let made = |spec: &str| checked(&root, "a", &["--on", spec, "--prompt", "look"]);
-        let mail =
-            made("gmail.new_email from=a@example.com,example.org to=me@example.net label=Bills")
-                .expect("mail");
-        assert_eq!(mail.from, ["a@example.com", "example.org"]);
-        assert_eq!(mail.places.to, ["me@example.net"]);
-        let meeting =
-            made("calendar.starting_soon minutes=15 in=team@example.com").expect("meeting");
-        assert_eq!(meeting.places.minutes, Some(15));
-        for wrong in [
-            "gmail.new_email minutes=5",
-            "gmail.new_email from=a(b)",
-            "gmail.new_email except=a@example.com",
-            "calendar.starting_soon minutes=1441",
-            "calendar.starting_soon to=a@example.com",
-            "calendar.starting_soon in=a,b",
-            "github.pr_opened minutes=5",
-            "github.pr_opened from=a@example.com",
-        ] {
-            assert!(made(wrong).is_err(), "{wrong}");
-        }
         let _ = std::fs::remove_dir_all(&root);
     }
 }

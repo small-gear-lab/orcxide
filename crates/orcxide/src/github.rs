@@ -30,8 +30,6 @@ pub struct Gh {
     /// The program and what comes before the arguments; tests put a script in its place.
     program: Vec<String>,
     pub directory: PathBuf,
-    /// `owner/repo` asked about in place of the one of the directory.
-    pub repository: Option<String>,
 }
 
 impl Gh {
@@ -39,7 +37,6 @@ impl Gh {
         Self {
             program: program.to_vec(),
             directory,
-            repository: None,
         }
     }
 
@@ -67,7 +64,6 @@ impl Gh {
             .args(before)
             .args(arguments)
             .current_dir(&self.directory)
-            .envs(self.repository.iter().map(|named| ("GH_REPO", named)))
             .stdin(if input.is_some() {
                 Stdio::piped()
             } else {
@@ -123,33 +119,17 @@ pub enum Trigger {
     Comment,
     ChecksPassed,
     Labeled,
-    /// The owner is named in a comment.
-    Mentioned,
-    ReviewRequested,
-    Assigned,
-    PrReady,
-    Conflicted,
-    ChecksFinished,
     DeployFinished,
     SecurityAlert,
     /// Not of GitHub: of the Linear that `ORCXIDE_LINEAR_API_KEY` opens.
     LinearAssigned,
     LinearCreated,
     LinearMoved,
-    /// New commits on an open pull request.
-    PrPushed,
-    /// A run of GitHub Actions is over.
-    WorkflowFinished,
-    /// The owner is named in a comment or a description in Linear.
-    LinearMentioned,
-    /// Not of GitHub: of the Gmail and Calendar that the bot is signed in to.
-    MailReceived,
-    MeetingSoon,
 }
 
 impl Trigger {
     /// Every one, with orcxide's name, Orca's name, and Orca's words for it.
-    pub const ALL: [(Self, &'static str, &'static str, &'static str); 29] = [
+    pub const ALL: [(Self, &'static str, &'static str, &'static str); 18] = [
         (
             Self::Issue,
             "github:issue",
@@ -217,42 +197,6 @@ impl Trigger {
             "When a label is added",
         ),
         (
-            Self::Mentioned,
-            "github:mentioned",
-            "github.mentioned",
-            "When you are mentioned on GitHub",
-        ),
-        (
-            Self::ReviewRequested,
-            "github:review-requested",
-            "github.review_requested",
-            "When your review is requested",
-        ),
-        (
-            Self::Assigned,
-            "github:assigned",
-            "github.assigned",
-            "When you are assigned on GitHub",
-        ),
-        (
-            Self::PrReady,
-            "github:pr-ready",
-            "github.pr_ready",
-            "When a pull request is ready for review",
-        ),
-        (
-            Self::Conflicted,
-            "github:pr-conflicted",
-            "github.pr_conflicted",
-            "When a pull request has conflicts",
-        ),
-        (
-            Self::ChecksFinished,
-            "github:checks-finished",
-            "github.ci_finished",
-            "When CI finishes",
-        ),
-        (
             Self::DeployFinished,
             "github:deploy-finished",
             "github.deploy_finished",
@@ -281,36 +225,6 @@ impl Trigger {
             "linear:issue-moved",
             "linear.issue_moved",
             "When a Linear issue moves",
-        ),
-        (
-            Self::PrPushed,
-            "github:pr-pushed",
-            "github.pr_pushed",
-            "When a pull request gets new commits",
-        ),
-        (
-            Self::WorkflowFinished,
-            "github:workflow-finished",
-            "github.workflow_finished",
-            "When a workflow run finishes",
-        ),
-        (
-            Self::LinearMentioned,
-            "linear:mentioned",
-            "linear.mentioned",
-            "When mentioned in Linear",
-        ),
-        (
-            Self::MailReceived,
-            "gmail:new-email",
-            "gmail.new_email",
-            "When an email arrives",
-        ),
-        (
-            Self::MeetingSoon,
-            "calendar:starting-soon",
-            "calendar.starting_soon",
-            "Before a calendar event",
         ),
         (
             Self::Webhook,
@@ -352,48 +266,25 @@ impl Trigger {
     pub const fn is_linear(self) -> bool {
         matches!(
             self,
-            Self::LinearAssigned | Self::LinearCreated | Self::LinearMoved | Self::LinearMentioned
+            Self::LinearAssigned | Self::LinearCreated | Self::LinearMoved
         )
     }
 
     /// Of the repository of a project.
     pub const fn is_github(self) -> bool {
-        !self.is_linear() && !self.is_google() && !matches!(self, Self::Webhook)
-    }
-
-    pub const fn is_google(self) -> bool {
-        matches!(self, Self::MailReceived | Self::MeetingSoon)
+        !self.is_linear() && !matches!(self, Self::Webhook)
     }
 
     /// Whether its events happen on an issue or pull request that can be answered on.
     pub const fn has_thread(self) -> bool {
-        self.is_github()
-            && !matches!(
-                self,
-                Self::DeployFinished | Self::SecurityAlert | Self::WorkflowFinished | Self::Pr
-            )
+        self.is_github() && !matches!(self, Self::DeployFinished | Self::SecurityAlert | Self::Pr)
     }
 
     /// Whether what the owner's own account does is left out: the bot and its workers act as the owner.
     pub const fn leaves_own_out(self) -> bool {
         matches!(
             self,
-            Self::Comment
-                | Self::ReviewComment
-                | Self::Review
-                | Self::Labeled
-                | Self::ReviewRequested
-                | Self::Assigned
-                | Self::PrReady
-                | Self::PrPushed
-        ) || self.is_about_the_owner()
-    }
-
-    /// Of what is asked of the owner, whom `gh` is signed in as.
-    pub const fn is_about_the_owner(self) -> bool {
-        matches!(
-            self,
-            Self::Mentioned | Self::ReviewRequested | Self::Assigned
+            Self::Comment | Self::ReviewComment | Self::Review | Self::Labeled
         )
     }
 
@@ -406,24 +297,7 @@ impl Trigger {
             | Self::LinearAssigned
             | Self::LinearCreated
             | Self::LinearMoved
-            | Self::LinearMentioned
-            | Self::MailReceived
-            | Self::MeetingSoon
             | Self::SecurityAlert => &[],
-            Self::PrPushed => &[
-                "api",
-                "graphql",
-                "-F",
-                "owner={owner}",
-                "-F",
-                "name={repo}",
-                "-f",
-                events::PUSHES,
-            ],
-            Self::WorkflowFinished => &[
-                "api",
-                "repos/{owner}/{repo}/actions/runs?status=completed&per_page=50",
-            ],
             // Pull requests are among the issues here, and each says who its author is to the repository.
             Self::Issue | Self::PullRequest => &[
                 "api",
@@ -437,7 +311,7 @@ impl Trigger {
                 "api",
                 "repos/{owner}/{repo}/issues?state=closed&sort=updated&direction=desc&per_page=50",
             ],
-            Self::Mentioned | Self::Comment => &[
+            Self::Comment => &[
                 "api",
                 "repos/{owner}/{repo}/issues/comments?sort=created&direction=desc&per_page=50",
             ],
@@ -445,9 +319,7 @@ impl Trigger {
                 "api",
                 "repos/{owner}/{repo}/pulls/comments?sort=created&direction=desc&per_page=50",
             ],
-            Self::Labeled | Self::ReviewRequested | Self::Assigned | Self::PrReady => {
-                &["api", "repos/{owner}/{repo}/issues/events?per_page=100"]
-            }
+            Self::Labeled => &["api", "repos/{owner}/{repo}/issues/events?per_page=100"],
             Self::DeployFinished => &[
                 "api",
                 "graphql",
@@ -468,17 +340,7 @@ impl Trigger {
                 "--json",
                 "url,title,latestReviews",
             ],
-            Self::Conflicted => &[
-                "pr",
-                "list",
-                "--state",
-                "open",
-                "--limit",
-                "50",
-                "--json",
-                "url,title,headRefOid,isCrossRepository,mergeable,author",
-            ],
-            Self::ChecksFailed | Self::ChecksPassed | Self::ChecksFinished => &[
+            Self::ChecksFailed | Self::ChecksPassed => &[
                 "pr",
                 "list",
                 "--state",
@@ -501,8 +363,6 @@ pub struct Event {
     pub text: String,
     /// The label that was added.
     pub label: Option<String>,
-    /// The project of a Linear issue: its name and its id.
-    pub projects: Vec<String>,
 }
 
 /// What an event has to have to start anything.
@@ -610,7 +470,6 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
                     url: url.to_owned(),
                     text: events::text_of(item),
                     label: None,
-                    projects: Vec::new(),
                 })
             } else {
                 let is_pull = !item["pull_request"].is_null();
@@ -626,7 +485,6 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
                     url: url.to_owned(),
                     text: events::text_of(item),
                     label: None,
-                    projects: Vec::new(),
                 })
             }
         })
@@ -634,34 +492,19 @@ pub fn events(trigger: Trigger, answer: &str, askers: Askers) -> Result<Vec<Even
 }
 
 /// Ask `gh`, run as `program`, about the repository at `directory`.
-/// What happened in the repository of `directory`, or in the repositories of `places` when there are any.
 pub fn ask(
     program: &[String],
     trigger: Trigger,
     directory: &Path,
-    places: &[String],
     askers: Askers,
 ) -> Result<Vec<Event>, String> {
-    let mut gh = Gh::new(program, directory.to_path_buf());
-    if places.is_empty() {
-        return asked(&gh, trigger, askers);
-    }
-    let mut found = Vec::new();
-    for place in places {
-        gh.repository = Some(place.clone());
-        // Part of an answer would make what is missing new the next time.
-        found.extend(asked(&gh, trigger, askers).map_err(|error| format!("{place}: {error}"))?);
-    }
-    Ok(found)
-}
-
-fn asked(gh: &Gh, trigger: Trigger, askers: Askers) -> Result<Vec<Event>, String> {
     if trigger == Trigger::SecurityAlert {
-        return events::alerts(gh);
+        return events::alerts(&Gh::new(program, directory.to_path_buf()));
     }
     if trigger.question().is_empty() {
         return Ok(Vec::new());
     }
+    let gh = Gh::new(program, directory.to_path_buf());
     let answer = gh.run(trigger.question(), None)?;
     events(trigger, &String::from_utf8_lossy(&answer), askers)
 }
@@ -723,18 +566,5 @@ mod tests {
         assert_eq!(urls(&["kim"], &[]), ["u/2"]);
         assert_eq!(urls(&[], &["bot"]), ["u/1"]);
         assert_eq!(urls(&["kim", "bot"], &["kim"]), ["u/3"]);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn each_named_repository_is_asked_about() {
-        let script = r#"printf '[{"html_url":"%s/1","author_association":"OWNER"}]' "$GH_REPO""#;
-        let program = ["sh", "-c", script, "gh"].map(str::to_owned);
-        let places = ["o/a".to_owned(), "o/b".to_owned()];
-        let here = std::env::temp_dir();
-        let found =
-            ask(&program, Trigger::Issue, &here, &places, Askers::default()).expect("asked");
-        let urls: Vec<&str> = found.iter().map(|event| event.url.as_str()).collect();
-        assert_eq!(urls, ["o/a/1", "o/b/1"]);
     }
 }

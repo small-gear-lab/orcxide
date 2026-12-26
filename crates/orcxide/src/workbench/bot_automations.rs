@@ -88,7 +88,7 @@ impl Cadence {
 const FIRST: usize = 5;
 
 /// What starts an automation, as the form offers it; none is a schedule.
-const STARTS: [Option<Trigger>; 29] = [
+const STARTS: [Option<Trigger>; 18] = [
     None,
     Some(Trigger::Issue),
     Some(Trigger::PullRequest),
@@ -107,17 +107,6 @@ const STARTS: [Option<Trigger>; 29] = [
     Some(Trigger::LinearAssigned),
     Some(Trigger::LinearCreated),
     Some(Trigger::LinearMoved),
-    Some(Trigger::Mentioned),
-    Some(Trigger::ReviewRequested),
-    Some(Trigger::Assigned),
-    Some(Trigger::PrReady),
-    Some(Trigger::Conflicted),
-    Some(Trigger::ChecksFinished),
-    Some(Trigger::PrPushed),
-    Some(Trigger::WorkflowFinished),
-    Some(Trigger::LinearMentioned),
-    Some(Trigger::MailReceived),
-    Some(Trigger::MeetingSoon),
 ];
 
 /// The cadence, day, time and minute that say these five fields; anything else is written as it is.
@@ -160,12 +149,6 @@ pub(super) struct Form {
     contains: Entity<InputState>,
     label: Entity<InputState>,
     subject: Entity<InputState>,
-    /// Where it listens: repositories or Linear teams, and Linear projects.
-    within: Entity<InputState>,
-    projects: Entity<InputState>,
-    /// Of mail, the addresses it went to; of a meeting, the minutes before it.
-    to: Entity<InputState>,
-    minutes: Entity<InputState>,
     /// It runs a single time, on the first event.
     once: bool,
     /// All that can start it are shown, not only the first ones.
@@ -180,9 +163,6 @@ pub(super) struct Form {
     cron: Entity<InputState>,
     runs_in: RunsIn,
     results_to: ResultsTo,
-    /// The channel they go to, and the Linear issue as it is written.
-    channel: Option<String>,
-    issue: Entity<InputState>,
 }
 
 /// The five fields of cron for what the form says; `time` is `HH:MM`, `minute` that of an hourly one.
@@ -283,98 +263,24 @@ struct OnlyWhen<'a> {
     contains: &'a str,
     label: &'a str,
     subject: &'a str,
-    within: &'a str,
-    projects: &'a str,
-    to: &'a str,
-    minutes: &'a str,
 }
 
 impl<'a> OnlyWhen<'a> {
     /// The options of `--on` that say it.
     fn options(&self, start: Option<Trigger>, once: bool, options: &mut Vec<&'a str>) {
-        let filtered = start.is_some_and(|on| on != Trigger::Webhook);
-        let threads = start.is_some_and(|on| !on.is_google());
+        let filtered = start.is_some_and(|on| on.is_github() || on.is_linear());
         if once && start.is_some() {
             options.push("--once");
         }
         if filtered && !self.contains.is_empty() {
             options.extend(["--contains", self.contains]);
         }
-        if start == Some(Trigger::MailReceived) && !self.to.is_empty() {
-            options.extend(["--to", self.to]);
-        }
-        if start == Some(Trigger::MeetingSoon) && !self.minutes.is_empty() {
-            options.extend(["--minutes", self.minutes]);
-        }
-        let labelled = matches!(start, Some(Trigger::Labeled | Trigger::MailReceived));
-        if labelled && !self.label.is_empty() {
+        if start == Some(Trigger::Labeled) && !self.label.is_empty() {
             options.extend(["--label", self.label]);
         }
-        if filtered && threads && !self.subject.is_empty() {
+        if filtered && !self.subject.is_empty() {
             options.extend(["--subject", self.subject]);
         }
-        if filtered && start != Some(Trigger::MailReceived) && !self.within.is_empty() {
-            options.extend(["--in", self.within]);
-        }
-        if start.is_some_and(Trigger::is_linear) && !self.projects.is_empty() {
-            options.extend(["--project", self.projects]);
-        }
-    }
-}
-
-/// What stands in the empty sender field: of GitHub, who is then listened to; nothing for mail, where no one who can
-/// write is meant.
-fn senders_hint(start: Option<Trigger>) -> &'static str {
-    if start == Some(Trigger::MailReceived) {
-        ""
-    } else {
-        tr("Anyone who can write")
-    }
-}
-
-/// `--from` and `--except-from`: addresses for mail, logins for what is of GitHub.
-fn senders<'a>(
-    start: Option<Trigger>,
-    from: &'a str,
-    except_from: &'a str,
-    options: &mut Vec<&'a str>,
-) -> Result<(), String> {
-    if start == Some(Trigger::MailReceived) && !from.is_empty() {
-        options.extend(["--from", from]);
-    }
-    if start.is_some_and(Trigger::is_github) {
-        let wrong = |_| tr("That is not a GitHub username.").to_owned();
-        logins(from).map_err(wrong)?;
-        logins(except_from).map_err(wrong)?;
-        options.extend(["--from", from, "--except-from", except_from]);
-    }
-    Ok(())
-}
-
-/// The options that say where the results go.
-fn results_options(
-    results_to: ResultsTo,
-    runs_in: RunsIn,
-    start: Option<Trigger>,
-) -> &'static [&'static str] {
-    match results_to {
-        ResultsTo::Thread if runs_in == RunsIn::New && start.is_some_and(Trigger::has_thread) => {
-            &["--results-to", "thread"]
-        }
-        ResultsTo::None => &["--results-to", "none"],
-        ResultsTo::React => &["--let-react"],
-        _ => &[],
-    }
-}
-
-/// `--results-to` for a place outside this computer.
-fn sent_to(results_to: ResultsTo, named: Option<&str>) -> Option<String> {
-    let named = named.unwrap_or_default();
-    match results_to {
-        ResultsTo::Owner => Some("owner".to_owned()),
-        ResultsTo::Channel => Some(format!("channel:{named}")),
-        ResultsTo::Linear => Some(format!("linear:{named}")),
-        _ => None,
     }
 }
 
@@ -390,15 +296,10 @@ struct Written {
     contains: String,
     label: String,
     subject: String,
-    within: String,
-    projects: String,
-    to: String,
-    minutes: String,
     once: bool,
     schedule: Option<String>,
     runs_in: RunsIn,
     results_to: ResultsTo,
-    send_to: Option<String>,
 }
 
 impl Written {
@@ -415,15 +316,10 @@ impl Written {
             contains,
             label,
             subject,
-            within,
-            projects,
-            to,
-            minutes,
             once,
             schedule,
             runs_in,
             results_to,
-            send_to,
         } = self;
         if name.is_empty() {
             return Err(tr("Give it a name.").to_owned());
@@ -476,10 +372,6 @@ impl Written {
             contains: &contains,
             label: &label,
             subject: &subject,
-            within: &within,
-            projects: &projects,
-            to: &to,
-            minutes: &minutes,
         };
         only.options(start, once, &mut options);
         let once = once && start.is_some();
@@ -488,15 +380,27 @@ impl Written {
         if runs_in == RunsIn::Chat {
             options.extend(["--runs-in", "chat"]);
         }
-        options.extend(results_options(results_to, runs_in, start));
-        let sent = sent_to(results_to, send_to.as_deref()).filter(|_| runs_in == RunsIn::New);
-        if let Some(sent) = &sent {
-            options.extend(["--results-to", sent]);
+        if results_to == ResultsTo::Thread
+            && runs_in == RunsIn::New
+            && start.is_some_and(Trigger::has_thread)
+        {
+            options.extend(["--results-to", "thread"]);
+        }
+        if results_to == ResultsTo::None {
+            options.extend(["--results-to", "none"]);
+        }
+        if results_to == ResultsTo::React {
+            options.push("--let-react");
         }
         if anyone && from_github {
             options.push("--anyone");
         }
-        senders(start, &from, &except_from, &mut options)?;
+        if from_github {
+            let wrong = |_| tr("That is not a GitHub username.").to_owned();
+            logins(&from).map_err(wrong)?;
+            logins(&except_from).map_err(wrong)?;
+            options.extend(["--from", &from, "--except-from", &except_from]);
+        }
         match &editing {
             Some(old) => change(store, &bot.home, old, &name, &options)?,
             None => add(store, &bot.home, &name, &options)?,
@@ -544,8 +448,10 @@ impl Workbench {
         let (time, minute) = (field(at, "HH:MM"), field(past, "0–59"));
         let custom = field(custom, "0 9 * * 1-5");
         let listed = |list: Option<&Vec<String>>| list.map_or_default(|list| list.join(", "));
-        let on = was.as_ref().and_then(|a| a.on);
-        let from = field(listed(was.as_ref().map(|a| &a.from)), senders_hint(on));
+        let from = field(
+            listed(was.as_ref().map(|a| &a.from)),
+            tr("Anyone who can write"),
+        );
         let except_from = field(listed(was.as_ref().map(|a| &a.except_from)), tr("Nobody"));
         let of = |read: fn(&Automation) -> Option<&String>| {
             was.as_ref().and_then(read).cloned().unwrap_or_default()
@@ -553,19 +459,6 @@ impl Workbench {
         let contains = field(of(|a| a.contains.as_ref()), "");
         let label = field(of(|a| a.label.as_ref()), "");
         let subject = field(of(|a| a.subject.as_ref()), "owner/repo#1");
-        let within = field(
-            listed(was.as_ref().map(|a| &a.places.within)),
-            "owner/repo, ENG",
-        );
-        let projects = field(listed(was.as_ref().map(|a| &a.places.projects)), "");
-        let to = field(listed(was.as_ref().map(|a| &a.places.to)), "");
-        let before = was.as_ref().and_then(|a| a.places.minutes);
-        let minutes = field(before.map_or_default(|m| m.to_string()), "10");
-        let linear = was.as_ref().filter(|a| a.results_to == ResultsTo::Linear);
-        let issue = field(
-            linear.and_then(|a| a.send_to.clone()).unwrap_or_default(),
-            "ENG-123",
-        );
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 8)
@@ -579,20 +472,11 @@ impl Workbench {
         let form = Form {
             runs_in: was.as_ref().map_or_default(|a| a.runs_in),
             results_to: was.as_ref().map_or_default(|a| a.results_to),
-            channel: was
-                .as_ref()
-                .filter(|a| a.results_to == ResultsTo::Channel)
-                .and_then(|a| a.send_to.clone()),
-            issue,
             from,
             except_from,
             contains,
             label,
             subject,
-            within,
-            projects,
-            to,
-            minutes,
             once: false,
             more: was
                 .as_ref()
@@ -651,19 +535,10 @@ impl Workbench {
             contains: value(&form.contains),
             label: value(&form.label),
             subject: value(&form.subject),
-            within: value(&form.within),
-            projects: value(&form.projects),
-            to: value(&form.to),
-            minutes: value(&form.minutes),
             once: form.once,
             schedule,
             runs_in: form.runs_in,
             results_to: form.results_to,
-            send_to: if form.results_to == ResultsTo::Linear {
-                Some(value(&form.issue))
-            } else {
-                form.channel.clone()
-            },
         };
         let (bot, store) = (bot.clone(), self.bots.automations.as_ref());
         let had_hook = written.editing.as_ref().is_some_and(|old| {
@@ -952,21 +827,6 @@ impl Workbench {
         cx.notify();
     }
 
-    /// The sender field says what leaving it empty allows, which differs for mail.
-    fn hint_senders(
-        &mut self,
-        start: Option<Trigger>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(form) = self.page_mut().and_then(|page| page.form.as_mut()) {
-            let hint = senders_hint(start);
-            form.from.update(cx, |input, cx| {
-                input.set_placeholder(hint, window, cx);
-            });
-        }
-    }
-
     /// When a scheduled one runs.
     fn schedule_fields(form: &Form, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -1022,9 +882,6 @@ impl Workbench {
                 "Something on this computer calls it; what is sent along is not read.",
             ));
         }
-        if trigger.is_google() {
-            return Self::google_fields(trigger, once, form);
-        }
         let only = div()
             .flex()
             .flex_col()
@@ -1039,19 +896,7 @@ impl Workbench {
             } else {
                 "It is about this issue or pull request"
             }))
-            .child(Input::new(&form.subject).small())
-            .child(note(if trigger.is_linear() {
-                "In these teams (keys)"
-            } else {
-                "In these repositories, not only the project’s"
-            }))
-            .child(Input::new(&form.within).small())
-            .children(trigger.is_linear().then(|| note("In these projects")))
-            .children(
-                trigger
-                    .is_linear()
-                    .then(|| Input::new(&form.projects).small()),
-            );
+            .child(Input::new(&form.subject).small());
         let events = div().flex().flex_col().gap_1().children(once);
         if trigger.is_linear() {
             return events
@@ -1085,75 +930,8 @@ impl Workbench {
             .child(Input::new(&form.except_from).small())
     }
 
-    /// The places outside this computer that results can go to.
-    fn result_places(channels: &[String], form: &Form, cx: &Context<Self>) -> Vec<AnyElement> {
-        let linear = (ResultsTo::Linear, None, tr("A Linear issue").to_owned());
-        let places = channels.iter().map(|name| {
-            if name == crate::result_places::OWNER {
-                (ResultsTo::Owner, None, tr("Me").to_owned())
-            } else {
-                (ResultsTo::Channel, Some(name.clone()), name.clone())
-            }
-        });
-        let chips = places
-            .chain([linear])
-            .enumerate()
-            .map(|(at, (to, named, said))| {
-                let chosen =
-                    form.results_to == to && (to != ResultsTo::Channel || form.channel == named);
-                button(("results-to-place", at), said, chosen, cx)
-                    .debug_selector(move || format!("results-to-place-{at}"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let named = named.clone();
-                        this.set_form(
-                            |form| {
-                                form.results_to = to;
-                                form.channel = named;
-                            },
-                            cx,
-                        );
-                    }))
-                    .into_any_element()
-            });
-        chips.collect()
-    }
-
-    /// What a rule of Gmail or Calendar can be narrowed by.
-    fn google_fields(trigger: Trigger, once: Option<impl IntoElement>, form: &Form) -> Div {
-        let note = |text: &'static str| div().text_xs().child(tr(text));
-        let fields: &[(&'static str, &Entity<InputState>)] = if trigger == Trigger::MailReceived {
-            &[
-                ("From (addresses or domains)", &form.from),
-                ("To", &form.to),
-                ("The subject contains", &form.contains),
-                ("Label", &form.label),
-            ]
-        } else {
-            &[
-                ("Minutes before", &form.minutes),
-                ("Calendar", &form.within),
-                ("The title contains", &form.contains),
-            ]
-        };
-        let fields = fields.iter().flat_map(|(label, input)| {
-            [
-                note(label).into_any_element(),
-                Input::new(input).small().into_any_element(),
-            ]
-        });
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .children(once)
-            .child(note(
-                "The Google that this bot is signed in to with `orcxide bot google connect`.",
-            ))
-            .children(fields)
-    }
-
     /// Where its runs happen and where their results go.
-    fn target_fields(bot: &Bot, channels: &[String], form: &Form, cx: &Context<Self>) -> Div {
+    fn target_fields(bot: &Bot, form: &Form, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
         let chat = trf("{}'s Chat", &[&bot.name]);
@@ -1196,10 +974,6 @@ impl Workbench {
                     this.set_form(|form| form.results_to = ResultsTo::Thread, cx);
                 }))
             });
-        let elsewhere =
-            (form.runs_in == RunsIn::New).then(|| Self::result_places(channels, form, cx));
-        let issue = (form.results_to == ResultsTo::Linear && form.runs_in == RunsIn::New)
-            .then(|| Input::new(&form.issue).small());
         // A run in the Chat itself has left its result there for the bot.
         let react = (matches!(form.results_to, ResultsTo::Chat | ResultsTo::React)
             && form.runs_in == RunsIn::New)
@@ -1248,10 +1022,8 @@ impl Workbench {
                     .flex_wrap()
                     .gap_1()
                     .children(results)
-                    .children(thread)
-                    .children(elsewhere.into_iter().flatten()),
+                    .children(thread),
             )
-            .children(issue)
             .children(react)
     }
 
@@ -1275,12 +1047,9 @@ impl Workbench {
             .enumerate()
             .map(|(at, start)| {
                 let name = start.map_or("Schedule", Trigger::words);
-                Self::chip(("start", at), name, start == form.start, cx).on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        this.set_form(|form| form.start = start, cx);
-                        this.hint_senders(start, window, cx);
-                    },
-                ))
+                Self::chip(("start", at), name, start == form.start, cx).on_click(
+                    cx.listener(move |this, _, _, cx| this.set_form(|form| form.start = start, cx)),
+                )
             });
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
         let confirm = if form.editing.is_some() {
@@ -1328,8 +1097,7 @@ impl Workbench {
                 |trigger| Self::event_fields(form, trigger, cx),
             ))
             .children(
-                (!(form.once && form.start.is_some()))
-                    .then(|| Self::target_fields(bot, &page.channels, form, cx)),
+                (!(form.once && form.start.is_some())).then(|| Self::target_fields(bot, form, cx)),
             )
             .children(
                 page.problem

@@ -89,3 +89,91 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     assert!(cx.debug_bounds("automation-runs-0").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A window on the page of the automations kept in `root`.
+fn on_the_page<'a>(
+    root: &std::path::Path,
+    cx: &'a mut TestAppContext,
+) -> (gpui_kit::Entity<Workbench>, &'a mut VisualTestContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.to_owned()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let store = Store::new(root.to_owned());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_automations(store);
+            workbench.toggle_automations(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    (view, cx)
+}
+
+#[gpui_kit::test]
+fn an_automation_is_filtered_paused_and_deleted_only_when_confirmed(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-list-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let store = Store::new(root.clone());
+    let add = |name: &str| {
+        let options = ["--schedule", "0 3 * * *", "--prompt", "tidy"];
+        crate::cli::automation::add(&store, &root, name, &options).expect("added");
+    };
+    add("nightly");
+    add("weekly");
+    store
+        .record("weekly", Run::new(100, Outcome::Missed, Cause::Scheduled))
+        .expect("recorded");
+    let (view, cx) = on_the_page(&root, cx);
+    assert!(cx.debug_bounds("automation-row-1").is_some());
+    click("last-failed", cx);
+    assert!(cx.debug_bounds("automation-row-1").is_none());
+    click("last-all", cx);
+    click("status-paused", cx);
+    assert!(cx.debug_bounds("automation-row-0").is_none());
+    view.update(cx, |this, cx| this.pause_listed("weekly", true, cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("automation-row-0").is_some());
+
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.ask_listed_deletion("weekly".to_owned(), false, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    ask(cx);
+    click("cancel", cx);
+    assert_eq!(store.automations().expect("read").len(), 2);
+    ask(cx);
+    click("delete-automation", cx);
+    let left = store.automations().expect("read");
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].name, "nightly");
+    assert!(
+        !store
+            .history()
+            .expect("history")
+            .runs
+            .contains_key("weekly")
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
