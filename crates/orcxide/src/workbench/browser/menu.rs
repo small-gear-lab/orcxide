@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use super::Ask;
 use super::context::Wanted;
+use crate::browser::display::Scheme;
 use crate::browser::links::web;
 use crate::browser::viewport::{PRESETS, Preset};
 use crate::browser::zoom::Step;
@@ -42,6 +43,7 @@ impl Workbench {
         // A page without a host, such as an empty one, has nothing to keep a zoom for.
         let fixed = !self.browser.place.url.contains("://");
         let screen = self.browser.viewport();
+        let shown = self.browser.display;
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
         let outside = web(&self.browser.place.url);
         Button::new("browser-menu")
@@ -59,14 +61,23 @@ impl Workbench {
                 };
                 let history = entry(&workbench, tr("History"), Self::show_history);
                 let screens = workbench.clone();
+                let appearance = workbench.clone();
+                let fitted = shown.is_some_and(|shown| shown.fit_width);
                 let menu = menu
                     .item(entry(&workbench, tr("Find on page"), Self::open_find))
                     .separator()
                     .label(trf("Zoom {}%", &[&percent.to_string()]))
                     .item(zoom("Zoom In", Step::In))
                     .item(zoom("Zoom Out", Step::Out))
-                    .item(zoom("Reset zoom", Step::Reset));
-                menu.submenu(tr("Viewport Size"), window, cx, move |menu, _, _| {
+                    .item(zoom("Reset zoom", Step::Reset))
+                    .item(
+                        entry(&workbench, tr("Fit to Width"), move |this, window, cx| {
+                            this.browse(Ask::FitWidth(!fitted), window, cx);
+                        })
+                        .checked(fitted)
+                        .disabled(shown.is_none()),
+                    );
+                let menu = menu.submenu(tr("Viewport Size"), window, cx, move |menu, _, _| {
                     let choice = |label: &'static str, to: Option<&'static Preset>| {
                         entry(&screens, tr(label), move |this, window, cx| {
                             this.browse(Ask::Viewport(to), window, cx);
@@ -77,33 +88,50 @@ impl Workbench {
                         menu.item(choice("Default", None)).separator(),
                         |menu, to| menu.item(choice(to.label, Some(to))),
                     )
-                })
-                .separator()
-                .item(entry(&workbench, tr("Hard Reload"), |this, window, cx| {
-                    this.browse(Ask::HardReload, window, cx);
-                }))
-                .item(entry(
-                    &workbench,
-                    tr("Open browser devtools"),
-                    |this, window, cx| {
-                        this.browse(Ask::Context(Wanted::Inspect), window, cx);
-                    },
-                ))
-                .item(
-                    entry(&workbench, tr("Open in default browser"), |this, _, cx| {
-                        this.open_page_outside(cx);
+                });
+                // A page without a site has none to keep an appearance for.
+                let menu = if shown.is_none() {
+                    menu.item(PopupMenuItem::new(tr("Appearance")).disabled(true))
+                } else {
+                    menu.submenu(tr("Appearance"), window, cx, move |menu, _, _| {
+                        let choice = |label: &'static str, to: Option<Scheme>| {
+                            entry(&appearance, tr(label), move |this, window, cx| {
+                                this.browse(Ask::Appearance(to), window, cx);
+                            })
+                            .checked(shown.is_some_and(|shown| shown.color_scheme == to))
+                        };
+                        menu.item(choice("Match Orcxide", None))
+                            .separator()
+                            .item(choice("Light", Some(Scheme::Light)))
+                            .item(choice("Dark", Some(Scheme::Dark)))
                     })
-                    .disabled(!outside),
-                )
-                .separator()
-                .item(history)
-                .item(entry(
-                    &workbench,
-                    tr("Browser Settings…"),
-                    |this, window, cx| {
-                        this.open_settings_at(Section::Browser, window, cx);
-                    },
-                ))
+                };
+                menu.separator()
+                    .item(entry(&workbench, tr("Hard Reload"), |this, window, cx| {
+                        this.browse(Ask::HardReload, window, cx);
+                    }))
+                    .item(entry(
+                        &workbench,
+                        tr("Open browser devtools"),
+                        |this, window, cx| {
+                            this.browse(Ask::Context(Wanted::Inspect), window, cx);
+                        },
+                    ))
+                    .item(
+                        entry(&workbench, tr("Open in default browser"), |this, _, cx| {
+                            this.open_page_outside(cx);
+                        })
+                        .disabled(!outside),
+                    )
+                    .separator()
+                    .item(history)
+                    .item(entry(
+                        &workbench,
+                        tr("Browser Settings…"),
+                        |this, window, cx| {
+                            this.open_settings_at(Section::Browser, window, cx);
+                        },
+                    ))
             })
     }
 }

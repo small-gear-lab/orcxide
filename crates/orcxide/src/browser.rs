@@ -16,11 +16,13 @@ use tungstenite::{Message, WebSocket};
 
 use crate::design::{self, Picked};
 use crate::i18n::{tr, trf};
+use display::Scheme;
 use viewport::Preset;
 
 pub mod address;
 pub mod context;
 pub mod dialogs;
+pub mod display;
 pub mod downloads;
 pub mod history;
 pub mod links;
@@ -592,6 +594,22 @@ impl Session {
         };
         self.call("Emulation.setUserAgentOverride", &params)
             .map(drop)
+    }
+
+    /// Have the page take `scheme` for what the person prefers. It holds while this connection does.
+    pub fn color_scheme(&mut self, scheme: Scheme) -> Result<(), String> {
+        let features = json!([{ "name": "prefers-color-scheme", "value": scheme.name() }]);
+        self.call(
+            "Emulation.setEmulatedMedia",
+            &json!({ "features": features }),
+        )
+        .map(drop)
+    }
+
+    /// Scale the page of `site` to the width of its room, or give it back its own size.
+    pub fn fit_width(&mut self, fit: bool, site: &str) -> Result<(), String> {
+        let script = format!("({})({fit}, {})", display::FIT_WIDTH, json!(site));
+        self.evaluate(&script).map(drop)
     }
 
     fn mouse(&mut self, kind: &str, (x, y): (f32, f32), count: usize) -> Result<(), String> {

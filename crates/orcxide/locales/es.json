@@ -3983,5 +3983,8 @@
   "Tablet — 768 × 1024": "Tableta — 768 × 1024",
   "Laptop — 1024 × 768": "Portátil — 1024 × 768",
   "Laptop L — 1440 × 900": "Portátil L — 1440 × 900",
-  "Desktop — 1920 × 1080": "Escritorio — 1920 × 1080"
+  "Desktop — 1920 × 1080": "Escritorio — 1920 × 1080",
+  "Fit to Width": "Ajustar al ancho",
+  "Stop fitting to width": "Dejar de ajustar al ancho",
+  "Match Orcxide": "Coincidir con Orcxide"
 }

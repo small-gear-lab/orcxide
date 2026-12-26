@@ -31,6 +31,7 @@ use history::Visits;
 use crate::browser::address::{address, typed_address};
 use crate::browser::context::Under;
 use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
+use crate::browser::display::{self, Display, Scheme};
 use crate::browser::downloads::Download;
 use crate::browser::links::opens_in_app;
 use crate::browser::owner;
@@ -175,6 +176,8 @@ pub(super) struct Browser {
     fixed: bool,
     /// How far the pane is moved over such a screen.
     pan: viewport::Pan,
+    /// How the site of the page is shown; none for a page without one.
+    display: Option<Display>,
     find: Find,
     visits: Visits,
     /// What is asked of the page and not done yet, in order.
@@ -231,6 +234,13 @@ impl Browser {
             .and_then(|(size, room)| viewport::panned(size, room, self.pan, by));
         self.pan = moved.unwrap_or(self.pan);
         moved.is_some()
+    }
+
+    /// Another screen, or another tab, is looked at from its top left.
+    fn look_at(&mut self, tab: &str, viewports: &Viewports) {
+        if self.shown != tab || self.viewport() != viewports.get(tab).copied() {
+            self.pan = (0., 0.);
+        }
     }
 
     fn picture_element(&self) -> Option<Img> {
@@ -345,6 +355,10 @@ enum Ask {
     Forward,
     /// Show the page as a screen of this size, or of that of its room.
     Viewport(Option<&'static Preset>),
+    /// "Appearance" of the site: light, dark, or that of the window.
+    Appearance(Option<Scheme>),
+    /// "Fit to Width" of the site.
+    FitWidth(bool),
     NewTab,
     ShowTab(String),
     /// Close a tab; `next` is shown if it was the one shown.
@@ -464,6 +478,7 @@ struct Shown {
     zoom: u16,
     viewports: Viewports,
     fixed: bool,
+    display: Option<Display>,
     found: Option<(u64, u64)>,
     menu: Option<Under>,
     image: Option<Vec<u8>>,
@@ -478,6 +493,8 @@ struct At<'a> {
     zoom: u16,
     /// What a new tab opens; empty for an empty page.
     home: &'a str,
+    /// The appearance of the window, which pages without one of their own are told.
+    scheme: Scheme,
     /// The screens of the tabs, as they are and as what is asked leaves them.
     viewports: &'a RefCell<Viewports>,
 }
@@ -495,15 +512,60 @@ struct Came {
     image: Option<Vec<u8>>,
 }
 
-/// Give the page the size of its room at the zoom of its site, which is told.
+/// The appearance of the window.
+fn window_scheme(cx: &App) -> Scheme {
+    if cx.theme().mode.is_dark() {
+        Scheme::Dark
+    } else {
+        Scheme::Light
+    }
+}
+
+/// The address of the page; empty for one that is between two documents, which has none for a moment.
+fn url(page: &mut Session) -> String {
+    page.place()
+        .map_or_else(|_| String::new(), |place| place.url)
+}
+
+/// How the site of the page at `url` is shown, and the site.
+fn display_of(at: &At<'_>, url: &str) -> Option<(String, Display)> {
+    display::site(url).map(|site| {
+        let display = display::of(at.profile, &site);
+        (site, display)
+    })
+}
+
+/// Keep how the site of the page is shown with `change` done to it.
+fn show_site(
+    page: &mut Session,
+    at: &At<'_>,
+    change: impl FnOnce(&mut Display),
+) -> Result<(), String> {
+    if let Some((site, mut shown)) = display_of(at, &url(page)) {
+        let fitted = shown.fit_width;
+        change(&mut shown);
+        display::keep(at.profile, &site, shown)?;
+        if fitted && !shown.fit_width {
+            page.fit_width(false, &site)?;
+        }
+    }
+    fit(page, at).map(drop)
+}
+
+/// Give the page the size of its room, the zoom and the appearance of its site; the zoom is told.
 fn fit(page: &mut Session, at: &At<'_>) -> Result<u16, String> {
-    // A page that is between two documents has no address for a moment.
-    let url = page
-        .place()
-        .map_or_else(|_| String::new(), |place| place.url);
+    let url = url(page);
     let percent = zoom::of(at.profile, &url, at.zoom);
     let screen = at.viewports.borrow().get(&page.shown()).copied();
     page.resize(at.size.0, at.size.1, percent, screen)?;
+    let site = display_of(at, &url);
+    let scheme = site.as_ref().and_then(|(_, shown)| shown.color_scheme);
+    page.color_scheme(scheme.unwrap_or(at.scheme))?;
+    if let Some((site, shown)) = site
+        && shown.fit_width
+    {
+        page.fit_width(true, &site)?;
+    }
     Ok(percent)
 }
 
@@ -589,6 +651,8 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
             }
             fit(page, at)?;
         }
+        Ask::Appearance(scheme) => show_site(page, at, |shown| shown.color_scheme = scheme)?,
+        Ask::FitWidth(fit) => show_site(page, at, |shown| shown.fit_width = fit)?,
         Ask::Back => page.go(-1)?,
         Ask::Forward => page.go(1)?,
         Ask::NewTab => {
@@ -640,6 +704,8 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
         Ask::Context(what) => context::carry_out(page, what, at, came)?,
         Ask::Find(sought, by) => came.found = Some(page.find(&sought, by)?),
         Ask::Zoom(step) => {
+            // A step of the zoom is a size that is chosen: the page is no longer fitted, as in Orca.
+            show_site(page, at, |shown| shown.fit_width = false)?;
             let url = page.place()?.url;
             let percent = zoom::step(zoom::of(at.profile, &url, at.zoom), step, at.zoom);
             if zoom::keep(at.profile, &url, percent, at.zoom)? {
@@ -724,6 +790,7 @@ fn ask(
     });
     // What was done may have led to a site with a zoom of its own.
     let zoom = fit(&mut page, at)?;
+    let display = display_of(at, &url(&mut page)).map(|(_, shown)| shown);
     let mut viewports = at.viewports.borrow().clone();
     viewports.retain(|id, _| tabs.iter().any(|tab| tab.id == *id));
     let screen = viewports.get(&page.shown()).copied();
@@ -740,6 +807,7 @@ fn ask(
         size: screen.map_or(at.size, |screen| (screen.width, screen.height)),
         fixed: screen.is_some(),
         viewports,
+        display,
         place: page.place()?,
         current: page.shown(),
         tabs,
@@ -1089,6 +1157,7 @@ impl Workbench {
         let listening = self.browser.listening.clone();
         let usual = zoom::preset(config.default_zoom);
         let viewports = self.browser.viewports.clone();
+        let scheme = window_scheme(cx);
         let doing = cx.background_spawn(async move {
             let mut came = Came::default();
             let done = profile_directory(config.profile.as_deref()).and_then(|profile| {
@@ -1099,6 +1168,7 @@ impl Workbench {
                     zoom: usual,
                     home: &config.home_page,
                     viewports: &RefCell::new(viewports),
+                    scheme,
                 };
                 owner::held_by_this_process(&profile)?;
                 ask(asked, &at, config.program.as_deref(), &into, &mut came)
@@ -1117,16 +1187,11 @@ impl Workbench {
                     Ok(shown) => {
                         this.browser.kept = None;
                         this.browser.picture = Some((shown.picture, shown.size));
-                        // Another screen, or another tab, is looked at from its top left.
-                        let screen = shown.viewports.get(&shown.current);
-                        if this.browser.viewport() != screen.copied()
-                            || this.browser.shown != shown.current
-                        {
-                            this.browser.pan = (0., 0.);
-                        }
+                        this.browser.look_at(&shown.current, &shown.viewports);
                         this.browser.zoom = shown.zoom;
                         this.browser.fixed = shown.fixed;
                         this.browser.viewports = shown.viewports;
+                        this.browser.display = shown.display;
                         if this.browser.find.open && shown.found.is_some() {
                             this.browser.find.found = shown.found;
                         }
@@ -1581,6 +1646,43 @@ impl Workbench {
         .on_action(cx.listener(|this, _: &BrowserAnnotate, _, cx| this.toggle_annotating(cx)))
     }
 
+    /// What says that the page is not shown the usual way; a press gives the usual way back.
+    fn browser_chips(&self, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        let chip =
+            |id: &'static str, label: String, tooltip: Option<&'static str>, ask: fn() -> Ask| {
+                div()
+                    .id(id)
+                    .debug_selector(|| id.to_owned())
+                    .flex_none()
+                    .px_2()
+                    .cursor_pointer()
+                    .when_some(tooltip, |chip, tooltip| {
+                        chip.tooltip(move |window, cx| Tooltip::new(tr(tooltip)).build(window, cx))
+                    })
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.browse(ask(), window, cx);
+                    }))
+            };
+        let percent = self.browser.zoom_percent();
+        let zoomed = (percent != 100).then(|| {
+            let label = format!("{percent}%");
+            chip("browser-zoom", label, None, || Ask::Zoom(Step::Reset))
+        });
+        let screen = self.browser.viewport().map(|screen| {
+            let label = format!("{} \u{d7} {}", screen.width, screen.height);
+            let tooltip = Some("Reset viewport size");
+            chip("browser-viewport", label, tooltip, || Ask::Viewport(None))
+        });
+        let fitted = self.browser.display.is_some_and(|shown| shown.fit_width);
+        let fitted = fitted.then(|| {
+            let label = tr("Fit to Width").to_owned();
+            let tooltip = Some("Stop fitting to width");
+            chip("browser-fit-width", label, tooltip, || Ask::FitWidth(false))
+        });
+        [zoomed, fitted, screen].into_iter().flatten().collect()
+    }
+
     fn browser_bar(&self, fields: &Fields, cx: &Context<Self>) -> Div {
         let button = |id: &'static str, label: &'static str, on: bool| {
             let shown = div()
@@ -1638,33 +1740,7 @@ impl Workbench {
                     )
                     .child(self.tour_anchor(TourTarget::Annotate)),
             )
-            .when(self.browser.zoom_percent() != 100, |bar| {
-                bar.child(
-                    div()
-                        .id("browser-zoom")
-                        .debug_selector(|| "browser-zoom".to_owned())
-                        .flex_none()
-                        .px_2()
-                        .cursor_pointer()
-                        .child(format!("{}%", self.browser.zoom_percent()))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.browse(Ask::Zoom(Step::Reset), window, cx);
-                        })),
-                )
-            })
-            .children(self.browser.viewport().map(|screen| {
-                div()
-                    .id("browser-viewport")
-                    .debug_selector(|| "browser-viewport".to_owned())
-                    .flex_none()
-                    .px_2()
-                    .cursor_pointer()
-                    .tooltip(|window, cx| Tooltip::new(tr("Reset viewport size")).build(window, cx))
-                    .child(format!("{} \u{d7} {}", screen.width, screen.height))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.browse(Ask::Viewport(None), window, cx);
-                    }))
-            }))
+            .children(self.browser_chips(cx))
             .child(
                 button("browser-pick", tr("Pick an element"), self.browser.picking)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_picking(cx))),
@@ -1688,6 +1764,7 @@ mod tests {
         Ask, At, Browser, Came, Listening, RefCell, carry_out, heading, in_order, page_key, queue,
         tab_title,
     };
+    use super::{Display, Scheme, Step, display};
     use crate::browser::tests::stand_in;
     use crate::browser::viewport::preset;
     use crate::browser::{BrowserTab, Key, Session};
@@ -1794,7 +1871,9 @@ mod tests {
                 none.clone(),
                 none.clone(),
                 none.clone(),
+                none.clone(),
                 history,
+                none.clone(),
                 none.clone(),
                 none,
             ],
@@ -1807,6 +1886,7 @@ mod tests {
             listening: &listening,
             zoom: 100,
             home: "",
+            scheme: Scheme::Dark,
             viewports: &viewports,
         };
         let mut page = Session::connect(&profile).expect("connect");
@@ -1829,9 +1909,66 @@ mod tests {
         );
         assert_eq!(asked[2]["params"]["maxTouchPoints"], 5);
         assert_eq!(asked[4]["params"]["userAgentMetadata"]["mobile"], true);
-        assert_eq!(asked[6]["params"]["enabled"], false);
-        assert_eq!(asked[7]["params"]["userAgent"], "");
-        assert_eq!(asked[9]["params"]["width"], 900.0);
+        assert_eq!(asked[6]["params"]["features"][0]["value"], "dark");
+        assert_eq!(asked[7]["params"]["enabled"], false);
+        assert_eq!(asked[8]["params"]["userAgent"], "");
+        assert_eq!(asked[10]["params"]["width"], 900.0);
+        std::fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn a_site_is_shown_in_the_appearance_and_width_kept_for_it() {
+        let history = serde_json::json!({ "currentIndex": 0,
+            "entries": [{ "url": "http://localhost:8000/a" }] });
+        let none = serde_json::json!({});
+        let value = serde_json::json!({ "result": {} });
+        // Fitting on: the address, then the size, the appearance and the script.
+        let mut answers = vec![history.clone(), history.clone(), none.clone(), none.clone()];
+        answers.extend([none.clone(), value.clone()]);
+        // Zooming: the fitted page gets its own size back first, then is sized twice.
+        answers.extend([history.clone(), value, history.clone(), none.clone()]);
+        answers.extend([
+            none.clone(),
+            none.clone(),
+            history.clone(),
+            history,
+            none.clone(),
+        ]);
+        answers.extend([none.clone(), none]);
+        let (profile, browser) = stand_in("display", answers);
+        let listening = Listening::default();
+        let viewports = RefCell::default();
+        let at = At {
+            size: (900, 600),
+            profile: &profile,
+            listening: &listening,
+            zoom: 100,
+            home: "",
+            scheme: Scheme::Light,
+            viewports: &viewports,
+        };
+        let mut page = Session::connect(&profile).expect("connect");
+        let mut came = Came::default();
+        carry_out(&mut page, Ask::FitWidth(true), &at, &mut came).expect("fit");
+        assert!(display::of(&profile, "localhost").fit_width);
+        carry_out(&mut page, Ask::Zoom(Step::In), &at, &mut came).expect("zoom");
+        assert_eq!(display::of(&profile, "localhost"), Display::default());
+
+        let asked = browser.join().expect("asked");
+        let scripts: Vec<&str> = asked
+            .iter()
+            .filter_map(|request| request["params"]["expression"].as_str())
+            .collect();
+        assert!(
+            scripts[0].ends_with(r#"(true, "localhost")"#),
+            "{}",
+            scripts[0]
+        );
+        assert!(
+            scripts[1].ends_with(r#"(false, "localhost")"#),
+            "{}",
+            scripts[1]
+        );
         std::fs::remove_dir_all(&profile).expect("remove");
     }
 

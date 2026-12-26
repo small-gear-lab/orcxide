@@ -3983,5 +3983,8 @@
   "Tablet — 768 × 1024": "Tablet — 768 × 1024",
   "Laptop — 1024 × 768": "Notebook — 1024 × 768",
   "Laptop L — 1440 × 900": "Notebook G — 1440 × 900",
-  "Desktop — 1920 × 1080": "Desktop — 1920 × 1080"
+  "Desktop — 1920 × 1080": "Desktop — 1920 × 1080",
+  "Fit to Width": "Ajustar à largura",
+  "Stop fitting to width": "Parar de ajustar à largura",
+  "Match Orcxide": "Usar aparência do Orcxide"
 }

@@ -3983,5 +3983,8 @@
   "Tablet — 768 × 1024": "Tablet — 768 × 1024",
   "Laptop — 1024 × 768": "Dizüstü — 1024 × 768",
   "Laptop L — 1440 × 900": "Dizüstü L — 1440 × 900",
-  "Desktop — 1920 × 1080": "Masaüstü — 1920 × 1080"
+  "Desktop — 1920 × 1080": "Masaüstü — 1920 × 1080",
+  "Fit to Width": "Genişliğe sığdır",
+  "Stop fitting to width": "Genişliğe sığdırmayı durdur",
+  "Match Orcxide": "Orcxide ile eşleştir"
 }
