@@ -13,6 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::bot_items::keep_files;
 use crate::bot_mentions::{Addressed, mentions};
 use crate::{Bot, is_quiet_bot_reply, kept};
 
@@ -65,6 +66,9 @@ pub struct GroupMessage {
     /// The name of the writer then.
     pub name: String,
     pub text: String,
+    /// The copies of the files and pictures that were posted with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<PathBuf>,
     /// In seconds since 1970.
     pub at: i64,
 }
@@ -224,7 +228,12 @@ impl Group {
             ..message
         });
         let over = self.messages.len().saturating_sub(MESSAGES);
-        self.messages.drain(..over);
+        // The copies of what was posted with a message go with it.
+        for old in self.messages.drain(..over) {
+            if let Some(folder) = old.files.first().and_then(|file| file.parent()) {
+                let _ = std::fs::remove_dir_all(folder);
+            }
+        }
         self.last
     }
 
@@ -313,7 +322,15 @@ pub fn group_turn(group: &Group, thread: Option<u64>, bot: &Bot) -> Option<Strin
         .filter(|m| m.id > member.told && m.id != post && m.from.as_ref() != Some(&bot.folder))
         .map(|m| {
             let who = if m.from.is_some() { &m.name } else { "Owner" };
-            format!("{who}: {}", quoted(&m.text))
+            let with = m
+                .files
+                .iter()
+                .map(|file| format!(" [attached: {}]", file.display()));
+            format!(
+                "{who}: {}{}",
+                quoted(&m.text),
+                quoted(&with.collect::<String>())
+            )
         })
         .collect::<Vec<_>>()
         .join("\n");
@@ -332,6 +349,14 @@ pub fn group_turn(group: &Group, thread: Option<u64>, bot: &Bot) -> Option<Strin
     } else {
         asked.text.clone()
     };
+    let mut text = text;
+    if !asked.files.is_empty() {
+        text.push_str("\n\nAttached files, read them as the message asks:");
+        for file in &asked.files {
+            text.push('\n');
+            text.push_str(&quoted(&file.display().to_string()));
+        }
+    }
     let in_thread = thread.map_or_default(|id| format!(" --thread {id}"));
     Some(format!(
         "You are responding in the shared group {room:?} as {name:?}. Your Home transcript is separate. Room \
@@ -488,7 +513,16 @@ impl Groups {
         self.change(|rooms| {
             rooms.groups.retain(|g| g.id != id);
             Ok(())
-        })
+        })?;
+        match std::fs::remove_dir_all(self.files(id)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Where the copies of what was posted to a group are.
+    fn files(&self, id: u64) -> PathBuf {
+        self.file.with_extension("files").join(id.to_string())
     }
 
     /// Take a bot that is deleted out of every group.
@@ -572,11 +606,12 @@ impl Groups {
         id: u64,
         thread: Option<u64>,
         text: &str,
+        files: &[PathBuf],
         bots: &[Bot],
         at: i64,
     ) -> Result<Vec<String>, GroupError> {
         let text = text.trim();
-        if text.is_empty() || text.chars().count() > TEXT {
+        if (text.is_empty() && files.is_empty()) || text.chars().count() > TEXT {
             return Err(other("A message has at most 20000 characters."));
         }
         let mut refused = None;
@@ -590,12 +625,17 @@ impl Groups {
                 }
             };
             group.talk(thread)?;
+            let folder = self.files(id).join((group.last + 1).to_string());
+            let files = keep_files(&folder, files, "a message").inspect_err(|_| {
+                let _ = std::fs::remove_dir_all(&folder);
+            })?;
             let message = group.push(GroupMessage {
                 id: 0,
                 thread,
                 from: None,
                 name: "You".to_owned(),
                 text: text.to_owned(),
+                files,
                 at,
             });
             if let Some(thread) = group.threads.iter_mut().find(|t| Some(t.id) == thread)
@@ -659,6 +699,7 @@ impl Groups {
                 from: Some(bot.folder.clone()),
                 name: bot.name.clone(),
                 text: text.to_owned(),
+                files: Vec::new(),
                 at,
             });
             let mut talk = group.talk(thread)?;
@@ -797,15 +838,17 @@ mod tests {
     fn a_post_reaches_who_is_mentioned_or_else_who_replies() {
         let (_, root, groups, bots, id) = room("group-post");
         assert_eq!(
-            groups.post(id, None, "hi", &bots, 1).expect("all"),
+            groups.post(id, None, "hi", &[], &bots, 1).expect("all"),
             ["sage", "scout"]
         );
         assert_eq!(
-            groups.post(id, None, "@scout hi", &bots, 2).expect("one"),
+            groups
+                .post(id, None, "@scout hi", &[], &bots, 2)
+                .expect("one"),
             ["scout"]
         );
         assert_eq!(
-            groups.post(id, None, "@nobody hi", &bots, 3),
+            groups.post(id, None, "@nobody hi", &[], &bots, 3),
             Err(GroupError::Unavailable)
         );
         let members = ["sage".to_owned(), "scout".to_owned()];
@@ -813,7 +856,7 @@ mod tests {
             .update(id, "Duo", &members, ReplyMode::Mentions)
             .expect("changed");
         assert_eq!(
-            groups.post(id, None, "hi", &bots, 4).expect("none"),
+            groups.post(id, None, "hi", &[], &bots, 4).expect("none"),
             Vec::<String>::new()
         );
         assert_eq!((owed(&groups, "sage"), owed(&groups, "scout")), (1, 2));
@@ -824,7 +867,7 @@ mod tests {
     fn a_member_is_told_the_room_and_hands_off_by_name_a_few_times() {
         let (store, root, groups, bots, id) = room("group-turn");
         groups
-            .post(id, None, "@sage look", &bots, 1)
+            .post(id, None, "@sage look", &[], &bots, 1)
             .expect("posted");
         let sage = store.get("sage").expect("sage");
         let scout = store.get("scout").expect("scout");
@@ -896,7 +939,7 @@ mod tests {
     fn a_thread_has_chats_history_and_a_title_of_its_own() {
         let (store, root, groups, bots, id) = room("group-thread");
         groups
-            .post(id, None, "in the room", &bots, 1)
+            .post(id, None, "in the room", &[], &bots, 1)
             .expect("posted");
         let thread = groups.new_thread(id).expect("made");
         assert_eq!(groups.new_thread(id), Ok(thread), "an empty one is reused");
@@ -905,7 +948,7 @@ mod tests {
             .set_chat(id, None, "sage", Some("/a".into()))
             .expect("kept");
         groups
-            .post(id, at, "@Sage  about\nthe release", &bots, 2)
+            .post(id, at, "@Sage  about\nthe release", &[], &bots, 2)
             .expect("posted");
         let group = groups.list().expect("read").remove(0);
         assert_eq!(group.threads[0].title, "@Sage about the release");
@@ -932,7 +975,35 @@ mod tests {
         assert_eq!(group.threads[0].title, "Release");
         assert_eq!(group.members_in(at).len(), 1);
         assert!(!group.unread());
-        assert!(groups.post(id, Some(9), "x", &bots, 4).is_err());
+        assert!(groups.post(id, Some(9), "x", &[], &bots, 4).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn what_is_posted_with_a_message_is_copied_and_goes_with_the_group() {
+        let (store, root, groups, bots, id) = room("group-files");
+        let shot = root.join("shot.png");
+        std::fs::write(&shot, "png").expect("written");
+        let missing = root.join("missing");
+        assert!(
+            groups
+                .post(id, None, "", &[shot.clone(), missing], &bots, 1)
+                .is_err()
+        );
+        assert_eq!(groups.list().expect("read")[0].messages, []);
+        groups
+            .post(id, None, "", std::slice::from_ref(&shot), &bots, 1)
+            .expect("posted");
+        let kept = groups.list().expect("read")[0].messages[0].files[0].clone();
+        assert!(kept != shot && std::fs::read(&kept).expect("copy") == b"png");
+        let sage = store.get("sage").expect("sage");
+        let turn = groups
+            .take_turn(id, None, &sage)
+            .expect("taken")
+            .expect("a turn");
+        assert!(turn.contains(&kept.display().to_string()), "{turn}");
+        groups.delete(id).expect("deleted");
+        assert!(!kept.exists() && shot.exists());
         let _ = std::fs::remove_dir_all(root);
     }
 }

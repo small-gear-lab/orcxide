@@ -8,7 +8,7 @@
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A room of several bots: its row beside them, what is said in it, and giving each member its turn in a chat of
-//! its own, in its home.
+//! its own, in its home. Files and pictures can be posted with what is said.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
@@ -45,6 +45,8 @@ pub(super) struct Room {
     /// Why the last post was not sent, or that no bot was asked.
     said: Option<SharedString>,
     scroll: ScrollHandle,
+    /// The files and pictures to post with what is typed.
+    attached: Vec<PathBuf>,
 }
 
 /// What a member's chat is told to do: the turn itself is in the file, as others' words are no command.
@@ -323,6 +325,7 @@ impl Workbench {
                 input: Some(input),
                 said: None,
                 scroll: ScrollHandle::new(),
+                attached: Vec::new(),
             };
         }
         self.overlay = Some(Overlay::Group);
@@ -341,7 +344,8 @@ impl Workbench {
             return;
         };
         let text = input.read(cx).value().trim().to_owned();
-        if text.is_empty() {
+        let files = self.bots.room.attached.clone();
+        if text.is_empty() && files.is_empty() {
             return;
         }
         let Some(store) = self.bots.shown() else {
@@ -351,10 +355,11 @@ impl Workbench {
         let room = &self.bots.room;
         match store
             .groups()
-            .post(room.id, room.thread, &text, &self.bots.list, now)
+            .post(room.id, room.thread, &text, &files, &self.bots.list, now)
         {
             Ok(reached) => {
                 input.update(cx, |input, cx| input.set_value("", window, cx));
+                self.bots.room.attached.clear();
                 self.bots.room.said = reached.is_empty().then(|| {
                     tr("No bot was asked. Mention one with @Name or change Replies.").into()
                 });
@@ -363,6 +368,137 @@ impl Workbench {
             Err(error) => self.bots.room.said = Some(group_said(&error).into()),
         }
         cx.notify();
+    }
+
+    /// Keep these to be posted with the next message of the group.
+    pub(super) fn attach_to_group(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
+        for file in files {
+            if file.is_file() && !self.bots.room.attached.contains(file) {
+                self.bots.room.attached.push(file.clone());
+            }
+        }
+        cx.notify();
+    }
+
+    fn pick_group_files(window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some(tr("Attach").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(files))) = picked.await {
+                let _ = this.update(cx, |this, cx| this.attach_to_group(&files, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Attach the pictures and files of the clipboard to the message of the group; false when it holds none, so
+    /// that its text is pasted.
+    pub(super) fn paste_into_group(
+        &mut self,
+        item: &ClipboardItem,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let files = self.clipboard_files(item, cx);
+        if files.is_empty() {
+            return false;
+        }
+        self.attach_to_group(&files, cx);
+        true
+    }
+
+    /// What was posted with a message: a picture as a picture, a file by its name.
+    fn posted_files(message: &orcxide_core::GroupMessage, cx: &Context<Self>) -> Vec<AnyElement> {
+        let one = |(index, file): (usize, &PathBuf)| {
+            let selector = format!("posted-{}-{index}", message.id);
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            if orcxide_core::is_image(file) {
+                div()
+                    .debug_selector(move || selector)
+                    .child(img(file.clone()).max_w(px(256.)).max_h(px(192.)))
+                    .into_any_element()
+            } else {
+                div()
+                    .debug_selector(move || selector)
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Icon::new(IconName::File).size_3())
+                    .child(name.into_owned())
+                    .into_any_element()
+            }
+        };
+        message.files.iter().enumerate().map(one).collect()
+    }
+
+    /// The field of the group, with what is attached and why the last post was not sent.
+    fn group_composer(&self, cx: &Context<Self>) -> Div {
+        let attached = self
+            .bots
+            .room
+            .attached
+            .iter()
+            .enumerate()
+            .map(|(at, file)| {
+                let name = file.file_name().unwrap_or_default().to_string_lossy();
+                div()
+                    .debug_selector(move || format!("group-attached-{at}"))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_2()
+                    .rounded_md()
+                    .bg(cx.theme().muted)
+                    .child(name.into_owned())
+                    .child(
+                        div()
+                            .id(("group-detach", at))
+                            .debug_selector(move || format!("group-detach-{at}"))
+                            .cursor_pointer()
+                            .child(Icon::new(IconName::X).size_3())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.bots.room.attached.remove(at);
+                                cx.notify();
+                            })),
+                    )
+            });
+        let pasted = cx.weak_entity();
+        let input = self.bots.room.input.as_ref().map(|input| {
+            Input::new(input).on_paste(move |item, _, cx| {
+                pasted
+                    .update(cx, |this, cx| this.paste_into_group(item, cx))
+                    .unwrap_or(false)
+            })
+        });
+        let attach = Button::new("group-attach")
+            .debug_selector(|| "group-attach".to_owned())
+            .icon(IconName::Plus)
+            .ghost()
+            .small()
+            .tooltip(tr("Attach"))
+            .on_click(cx.listener(|_, _, window, cx| Self::pick_group_files(window, cx)));
+        let said = self.bots.room.said.clone();
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap_1()
+            .p_3()
+            .children(said.map(|said| div().text_xs().text_color(cx.theme().warning).child(said)))
+            .child(div().flex().flex_wrap().gap_1().children(attached))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(attach)
+                    .child(div().flex_1().min_w_0().children(input)),
+            )
     }
 
     pub(super) fn bot_group_row(&self, group: &Group, cx: &Context<Self>) -> AnyElement {
@@ -575,6 +711,13 @@ impl Workbench {
             return;
         };
         let mut lines = vec![Line::Text(tr("Its bots are not deleted.").to_owned())];
+        let files: usize = group.messages.iter().map(|m| m.files.len()).sum();
+        if files > 0 {
+            lines.push(Line::Warning(trf(
+                "The copies of the files posted to it are deleted. Files: {}",
+                &[&files.to_string()],
+            )));
+        }
         if !group.messages.is_empty() {
             let count = group.messages.len().to_string();
             lines.push(Line::Warning(trf(
@@ -838,6 +981,7 @@ impl Workbench {
                             )),
                     )
                     .child(div().whitespace_normal().child(message.text.clone()))
+                    .children(Self::posted_files(message, cx))
             })
             .collect()
     }
@@ -977,31 +1121,22 @@ impl Workbench {
             .children(Self::message_rows(group, thread, cx))
             .children(paused)
             .children(self.waiting_rows(group, cx));
-        let composer = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .gap_1()
-            .p_3()
-            .children(
-                self.bots
-                    .room
-                    .said
-                    .clone()
-                    .map(|said| div().text_xs().text_color(cx.theme().warning).child(said)),
-            )
-            .children(self.bots.room.input.as_ref().map(Input::new));
         div()
             .size_full()
             .flex()
             .flex_col()
+            .id("group-room")
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .text_sm()
             .child(header)
             .child(strip)
             .child(messages)
-            .child(composer)
+            .child(self.group_composer(cx))
+            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
+                this.attach_to_group(dropped.paths(), cx);
+            }))
             .into_any_element()
     }
 }

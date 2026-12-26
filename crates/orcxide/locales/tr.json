@@ -286,6 +286,7 @@
   "Test connection": "Bağlantıyı sına",
   "Testing…": "Sınanıyor…",
   "That suggestion is no longer listed.": "Bu öneri artık listede değil.",
+  "The copies of the files posted to it are deleted. Files: {}": "Buraya gönderilen dosyaların kopyaları silinir. Dosya sayısı: {}",
   "The file is deleted: git does not have it.": "Dosya silinir: git'te yok.",
   "The look couldn't start.": "Tarama başlatılamadı.",
   "The look failed.": "Tarama başarısız oldu.",

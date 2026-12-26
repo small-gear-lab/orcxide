@@ -286,6 +286,7 @@
   "Test connection": "Probar conexión",
   "Testing…": "Probando…",
   "That suggestion is no longer listed.": "Esa sugerencia ya no está en la lista.",
+  "The copies of the files posted to it are deleted. Files: {}": "Se eliminan las copias de los archivos publicados en él. Archivos: {}",
   "The file is deleted: git does not have it.": "El archivo se elimina: git no lo tiene.",
   "The look couldn't start.": "No se pudo iniciar la búsqueda.",
   "The look failed.": "La búsqueda falló.",

@@ -286,6 +286,7 @@
   "Test connection": "測試連線",
   "Testing…": "測試中…",
   "That suggestion is no longer listed.": "該建議已不在清單中。",
+  "The copies of the files posted to it are deleted. Files: {}": "發佈到此處的檔案副本將被刪除。檔案數：{}",
   "The file is deleted: git does not have it.": "該檔案將被刪除：git 中沒有它。",
   "The look couldn't start.": "無法開始查看。",
   "The look failed.": "查看失敗。",

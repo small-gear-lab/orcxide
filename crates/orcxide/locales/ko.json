@@ -286,6 +286,7 @@
   "Test connection": "연결 테스트",
   "Testing…": "테스트 중…",
   "That suggestion is no longer listed.": "해당 제안은 더 이상 목록에 없습니다.",
+  "The copies of the files posted to it are deleted. Files: {}": "게시된 파일의 사본이 삭제됩니다. 파일 수: {}",
   "The file is deleted: git does not have it.": "파일이 삭제됩니다. git에 없습니다.",
   "The look couldn't start.": "둘러보기를 시작하지 못했습니다.",
   "The look failed.": "둘러보기에 실패했습니다.",

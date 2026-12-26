@@ -436,6 +436,7 @@
   "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)": "エージェントが入力を待っています。ターミナルで答えてください (Ctrl+Shift+J)",
   "The agent asks for permission": "エージェントが許可を求めています",
   "The connection to the daemon is lost": "デーモンとの接続が切れました",
+  "The copies of the files posted to it are deleted. Files: {}": "投稿されたファイルのコピーは削除されます。ファイル数: {}",
   "The file is deleted: git does not have it.": "ファイルは削除されます。git に記録されていません。",
   "The language of the window": "画面の言語(system はシステムに合わせる)",
   "The look couldn't start.": "見回りを開始できませんでした。",

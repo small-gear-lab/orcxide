@@ -286,6 +286,7 @@
   "Test connection": "Проверить подключение",
   "Testing…": "Проверка…",
   "That suggestion is no longer listed.": "Это предложение больше не в списке.",
+  "The copies of the files posted to it are deleted. Files: {}": "Копии опубликованных в нём файлов удаляются. Файлов: {}",
   "The file is deleted: git does not have it.": "Файл будет удалён: в git его нет.",
   "The look couldn't start.": "Не удалось начать обзор.",
   "The look failed.": "Обзор не удался.",

@@ -7850,10 +7850,33 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     cx.run_until_parked();
     assert!(cx.debug_bounds("asked-0").is_none());
 
+    // A pasted picture is posted with what is typed, and deleting the group says that its copy goes.
+    let picture = gpui_kit::ClipboardItem::new_image(&gpui_kit::Image::from_bytes(
+        gpui_kit::ImageFormat::Png,
+        b"png".to_vec(),
+    ));
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            assert!(this.paste_into_group(&picture, cx));
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("group-attached-0").is_some());
+    press("group-detach-0", cx);
+    assert!(cx.debug_bounds("group-attached-0").is_none());
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.paste_into_group(&picture, cx);
+        });
+    });
+    cx.update(|window, cx| view.update(cx, |this, cx| this.post_to_group(window, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("posted-3-0").is_some(), "shown");
     press("group-delete", cx);
     let said = asked(&view, cx).expect("asked");
     assert!(said.contains("Its bots are not deleted."), "{said}");
-    assert!(said.contains("Messages: 2"), "{said}");
+    assert!(said.contains("Files: 1"), "{said}");
+    assert!(said.contains("Messages: 3"), "{said}");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(groups.list().expect("read").len(), 1);

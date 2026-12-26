@@ -1376,7 +1376,11 @@ first post (80 characters) until renamed by a second click on their button. A me
 (`bot group reply ID --thread N`). As in Orca a thread cannot be deleted; asking for a new one while one is empty
 shows that one.
 
-Missing: images and files, Stop, permission questions answered in the room, the transcript of a turn, peer mail
+Pictures and files are posted by dropping them on the room, pasting them or "Attach", up to Orca's 20 pictures and
+the limits of an item's comment. They are copied beside the groups, readable by the owner only, and each turn names
+the copies. Deleting a group says how many copies go. Not as Orca: a bot posts no files back.
+
+Missing: Stop, permission questions answered in the room, the transcript of a turn, peer mail
 between bots, the items panel of a group, bots of other computers, and popping a group out into a window.
 
 ## Bots: the tidy-up and the editor of the soul (#328)
