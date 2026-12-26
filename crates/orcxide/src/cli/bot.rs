@@ -4,6 +4,7 @@ pub mod github;
 mod group;
 mod import;
 mod item;
+pub mod look;
 pub mod orca;
 mod share;
 mod tools;
@@ -63,6 +64,28 @@ fn create(
 
 fn said(error: &BotError) -> String {
     error.to_string()
+}
+
+/// The bots by name, as `bot list` says them.
+fn list(bots: &Bots, as_json: bool, out: &mut impl Write) -> Result<(), String> {
+    let failed = |error: std::io::Error| error.to_string();
+    let mut found = bots.list();
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    if as_json {
+        let list: Vec<_> = found
+            .iter()
+            .map(|bot| {
+                let settings = &bot.settings;
+                json!({"name": bot.name, "agent": settings.agent, "model": settings.model,
+                            "directory": settings.directory, "home": bot.home})
+            })
+            .collect();
+        return writeln!(out, "{}", json!(list)).map_err(failed);
+    }
+    found
+        .iter()
+        .try_for_each(|bot| writeln!(out, "{}\t{}", bot.name, bot.settings.agent))
+        .map_err(failed)
 }
 
 fn start(
@@ -128,6 +151,13 @@ fn act(
     let failed = |error: std::io::Error| error.to_string();
     let find = |name| bots.find(name).map_err(|error| said(&error));
     match words[..] {
+        [
+            verb @ ("suggest" | "look-around" | "look-guard"),
+            ref rest @ ..,
+        ] => {
+            let caller = item::Caller::here(bots, here).bot;
+            look::run(bots, caller.as_ref(), verb, rest, out)
+        }
         ["item", ref rest @ ..] => item::run(
             bots,
             item::Caller::here(bots, here),
@@ -180,25 +210,7 @@ fn act(
             let bot = create(bots, automations.as_ref(), here, name, options)?;
             writeln!(out, "{}", bot.home.display()).map_err(failed)
         }
-        ["list"] => {
-            let mut found = bots.list();
-            found.sort_by(|a, b| a.name.cmp(&b.name));
-            if as_json {
-                let list: Vec<_> = found
-                    .iter()
-                    .map(|bot| {
-                        let settings = &bot.settings;
-                        json!({"name": bot.name, "agent": settings.agent, "model": settings.model,
-                            "directory": settings.directory, "home": bot.home})
-                    })
-                    .collect();
-                return writeln!(out, "{}", json!(list)).map_err(failed);
-            }
-            found
-                .iter()
-                .try_for_each(|bot| writeln!(out, "{}\t{}", bot.name, bot.settings.agent))
-                .map_err(failed)
-        }
+        ["list"] => list(bots, as_json, out),
         // Its files are edited with any editor.
         ["show", name] => {
             let bot = find(name)?;

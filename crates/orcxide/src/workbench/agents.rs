@@ -541,7 +541,9 @@ impl Workbench {
                         this.follow_groups(window, cx);
                         if tick % TIDY_EVERY_TICKS == 1 {
                             this.follow_tidies(window, cx);
+                            this.follow_looks(window, cx);
                         }
+                        this.give_unsent(window, cx);
                     }
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {

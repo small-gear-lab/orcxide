@@ -102,6 +102,20 @@ pub(super) struct Composer {
 }
 
 impl Composer {
+    /// Put `words` into the box, after what is typed there, unsent.
+    pub(super) fn draft(&self, words: &str, window: &mut Window, cx: &mut App) {
+        self.input.update(cx, |input, cx| {
+            let typed = input.value();
+            let words = if typed.trim().is_empty() {
+                words.to_owned()
+            } else {
+                format!("{typed}\n{words}")
+            };
+            input.set_value(words, window, cx);
+            input.focus(window, cx);
+        });
+    }
+
     /// The directory of the agent.
     pub(super) fn directory(&self) -> Option<&std::path::Path> {
         self.directory.as_deref()

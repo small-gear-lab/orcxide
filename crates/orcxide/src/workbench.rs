@@ -56,6 +56,7 @@ mod bot_home;
 mod bot_import;
 mod bot_item_list;
 mod bot_items;
+mod bot_look;
 mod bot_memory;
 mod bot_page;
 mod bot_results;

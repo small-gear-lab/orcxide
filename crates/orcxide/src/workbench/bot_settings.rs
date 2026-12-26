@@ -82,7 +82,7 @@ fn permissions_name(permissions: Option<Permissions>) -> &'static str {
         .map_or("As in Settings", |(_, name, _)| name)
 }
 
-fn group(title: Option<&'static str>, cx: &App) -> Div {
+pub(super) fn group(title: Option<&'static str>, cx: &App) -> Div {
     let muted = cx.theme().muted_foreground;
     div().flex().flex_col().children(title.map(|title| {
         div()
@@ -584,6 +584,7 @@ impl Workbench {
             .child(Self::bot_tools_group(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)
+            .child(self.look_group(bot, page, cx))
             .child(Self::items_group(bot, cx))
             .child(delete)
     }

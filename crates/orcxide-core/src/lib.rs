@@ -11,6 +11,8 @@ mod bot_history;
 mod bot_home_chat;
 mod bot_import;
 mod bot_items;
+mod bot_look;
+mod bot_look_policy;
 mod bot_memory;
 mod bot_mentions;
 mod bot_quiet;
@@ -103,6 +105,12 @@ pub use bot_items::{
     Item, ItemAnswer, ItemChange, ItemEvent, ItemQuestion, ItemReply, ItemStatus, Items,
     STALE_CHOICES, STALE_DAYS, link_dispatch, link_issue, link_pull, stale_reason,
 };
+pub use bot_look::{
+    LOOK_FAILURES_TO_TURN_OFF, LOOK_FOCUS_MAX, Look, LookEvery, LookRun, LookSetting, Looks,
+    NewSuggestion, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus, look_now,
+    suggestion_link_label,
+};
+pub use bot_look_policy::{look_command_refusal, look_tool_refusal};
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_home_file,

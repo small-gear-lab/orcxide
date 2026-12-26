@@ -105,6 +105,12 @@ pub(super) struct Roster {
     pub(super) tidies: HashMap<String, orcxide_core::Tidy>,
     /// The bot whose memory is being tidied.
     pub(super) tidying: Option<String>,
+    /// What the bots whose looks were read found, by folder.
+    pub(super) looks: HashMap<String, orcxide_core::Look>,
+    /// The bot that is looking around.
+    pub(super) looking: Option<String>,
+    /// What waits for the message box of a Home Chat.
+    pub(super) unsent: Option<super::bot_look::Unsent>,
 }
 
 impl Default for Roster {
@@ -119,6 +125,9 @@ impl Default for Roster {
             results: HashMap::new(),
             opened_results: std::collections::BTreeSet::new(),
             tidying: None,
+            looks: HashMap::new(),
+            looking: None,
+            unsent: None,
             folded: false,
             height: None,
             search: None,
@@ -725,6 +734,11 @@ impl Workbench {
                 && let Err(error) = store.tidies().remove(&bot.folder)
             {
                 eprintln!("orcxide: the tidy-up of {}: {error}", bot.name);
+            }
+            if removed.is_ok()
+                && let Err(error) = store.looks().remove(&bot.folder)
+            {
+                eprintln!("orcxide: the looks of {}: {error}", bot.name);
             }
             removed
         }) else {

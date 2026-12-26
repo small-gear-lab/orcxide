@@ -103,6 +103,10 @@ pub(super) struct BotPage {
     /// The item that is unfolded, what is typed to it and which options are picked, each with its question.
     pub(super) item_open: Option<u64>,
     pub(super) item_input: Entity<InputState>,
+    /// All suggestions are shown, not only the first ones.
+    pub(super) all_suggestions: bool,
+    /// What Look around is to look for.
+    pub(super) look_focus: Entity<InputState>,
     pub(super) picked: Vec<(usize, String)>,
     /// What is chosen about the list of its items.
     pub(super) list: ItemList,
@@ -214,6 +218,8 @@ impl Workbench {
         BotPage {
             item_open: None,
             item_input,
+            all_suggestions: false,
+            look_focus: cx.new(|cx| InputState::new(window, cx)),
             picked: Vec::new(),
             list: Self::new_item_list(window, cx),
             workers: Vec::new(),
@@ -270,6 +276,7 @@ impl Workbench {
         self.read_facts(cx);
         self.read_memory_record(&bot);
         self.read_tidy(&bot);
+        self.read_look(&bot.folder);
         self.read_github(&bot);
         self.read_share(&bot);
         self.read_extras(&bot);
@@ -435,6 +442,7 @@ impl Workbench {
                     .clone()
                     .map(|said| div().text_xs().text_color(cx.theme().danger).child(said)),
             )
+            .children(self.suggestion_rows(bot, page, cx))
             .child(self.item_rows(bot, page, cx))
             .child(Self::bot_automations_section(bot, page, cx))
             .children(page.webhook.as_deref().map(|c| Self::webhook_note(c, cx)))

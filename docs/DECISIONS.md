@@ -3097,3 +3097,20 @@ The kinds of tabs under it are a terminal, a browser tab, a new Markdown file an
 moves them up and down, hides them (not the terminal) and resets the order. It is kept as `new_tab_menu` in the
 settings, under the names Orca uses. Orca drags the entries and records their shortcuts there; neither is built.
 
+## Bots: Look around (#652)
+
+After Orca: a bot that runs Claude looks around a few times a day (every 4 hours from 8 to 20 on weekdays unless
+said otherwise), from one interval after its first conversation, and lists up to five next steps under
+"Suggestions". Start puts the request in the message box of its Home Chat without sending it; Dismiss keeps the step
+away for 30 days. "Look now", "How often", "Weekdays only" and "Look for" are there, and on the command line
+`bot look-around set`. Ten failed looks in a row turn it off.
+
+A look is `claude -p` in the bot's home that loads no settings of the owner (`--setting-sources ""`), no MCP server,
+and only Bash, Read, Grep and Glob. Every use of a tool is first asked to `orcxide bot look-guard`, a port of
+Orca's allow-list of read-only commands; what is not listed is refused. Should the guard not run at all, Claude's
+own permissions still refuse a command that writes, as nothing allows it.
+
+- **Not as Orca:** only Claude looks around (Orca also holds Codex to reads through its approvals); a look is not
+  kept as a chat, and what it says at its end is not posted; a usage limit does not hold looks back; a new
+  suggestion is not marked as new; one look runs at a time.
+- Not verified: a real Claude in a look, and with it the guard as a hook of Claude. The tests run a stand-in.

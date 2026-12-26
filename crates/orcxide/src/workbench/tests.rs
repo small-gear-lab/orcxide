@@ -10786,3 +10786,72 @@ fn a_bot_says_after_how_long_its_items_are_stale(cx: &mut TestAppContext) {
     assert_eq!(days(cx), Some(3));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mut TestAppContext) {
+    use orcxide_core::{LookEvery, NewSuggestion};
+    cx.executor().allow_parking();
+    let (view, cx, root) = in_the_home_of_scout("bot-look", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let looks = orcxide_core::Bots::new(root.join("bots")).looks();
+    let now = orcxide_core::look_now();
+    looks
+        .change("scout", |look| {
+            let run = look.begin(now);
+            for title in ["One", "Two", "Three", "Four"] {
+                let new = NewSuggestion {
+                    title: title.to_owned(),
+                    why: "Now.".to_owned(),
+                    ask: format!("Do {title}."),
+                    link: Some(format!("https://github.com/o/r/pull/{}", title.len())),
+                };
+                look.suggest(&run, new, now).ok();
+            }
+            look.end(&run, now, None);
+            Ok(())
+        })
+        .expect("seeded");
+    let read = || looks.get("scout").expect("read");
+    press("bot-banner", cx);
+    assert!(cx.debug_bounds("suggestion-2").is_some());
+    let first = read().open(now)[0].id;
+    press(
+        Box::leak(format!("look-dismiss-{first}").into_boxed_str()),
+        cx,
+    );
+    assert_eq!(read().open(now).len(), read().suggestions.len() - 1);
+    let started = read().open(now)[0].id;
+    let start: &'static str = Box::leak(format!("look-start-{started}").into_boxed_str());
+    press(start, cx);
+    assert!(read().open(now).iter().all(|s| s.id != started));
+    // The request is not sent: it waits until the chat takes a paste that stays unsent.
+    let typed = std::fs::read_to_string(root.join("typed")).unwrap_or_default();
+    assert!(!typed.contains("Do Two."), "{typed}");
+
+    let runs = read().runs.len();
+    press("look-now", cx);
+    let asked = told(&root, "bot look-guard", cx);
+    assert!(asked.contains("--setting-sources"), "{asked}");
+    let waited = Instant::now();
+    while read().runs.len() == runs || read().runs.last().is_some_and(|run| run.ended.is_none()) {
+        assert!(
+            waited.elapsed() < Duration::from_secs(20),
+            "the look did not end"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+        cx.run_until_parked();
+    }
+    assert_eq!(read().runs.last().expect("a run").error, None);
+    // A look that finished and found nothing clears the list.
+    assert_eq!(read().open(now), Vec::<&orcxide_core::Suggestion>::new());
+
+    press("bot-gear", cx);
+    press("look-every-3", cx);
+    assert_eq!(read().setting.every, LookEvery::Mornings);
+    press("look-weekdays", cx);
+    assert!(!read().setting.weekdays_only);
+    press("look-on", cx);
+    assert!(!read().setting.on);
+    drop(view);
+    let _ = std::fs::remove_dir_all(&root);
+}

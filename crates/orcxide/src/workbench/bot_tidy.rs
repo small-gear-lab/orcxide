@@ -9,7 +9,7 @@
 
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName;
@@ -65,24 +65,18 @@ fn command(bot: &Bot) -> Option<Vec<String>> {
     Some(command)
 }
 
-/// Hand the prompt to the program and give back what it wrote, or stop it after `limit`.
-fn ask(
-    program: &Path,
-    arguments: &[String],
-    directory: &Path,
+/// Run the command with `prompt` as its input and give back how it ended and what it wrote; nothing when it took
+/// longer than `limit` and was stopped.
+pub(super) fn run_to_end(
+    mut command: Command,
     prompt: String,
     limit: Duration,
-) -> Result<String, String> {
-    let failed = |_: std::io::Error| "The last tidy-up couldn't start.".to_owned();
-    std::fs::create_dir_all(directory).map_err(failed)?;
-    let mut child = Command::new(program)
-        .args(arguments)
-        .current_dir(directory)
+) -> std::io::Result<Option<(ExitStatus, String)>> {
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .spawn()
-        .map_err(failed)?;
+        .spawn()?;
     let stdin = child.stdin.take();
     let stdout = child.stdout.take();
     // Each on its own, so that neither side waits for the other and the limit holds.
@@ -96,17 +90,34 @@ fn ask(
     });
     let started = Instant::now();
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(failed)? {
+        if let Some(status) = child.try_wait()? {
             break status;
         }
         if started.elapsed() > limit {
             drop(child.kill());
             drop(child.wait());
-            return Err("The last tidy-up was stopped after 10 min.".to_owned());
+            return Ok(None);
         }
         std::thread::sleep(Duration::from_millis(50));
     };
-    let said = reader.join().unwrap_or_default();
+    Ok(Some((status, reader.join().unwrap_or_default())))
+}
+
+/// Hand the prompt to the program and give back what it wrote, or stop it after `limit`.
+fn ask(
+    program: &Path,
+    arguments: &[String],
+    directory: &Path,
+    prompt: String,
+    limit: Duration,
+) -> Result<String, String> {
+    let failed = |_: std::io::Error| "The last tidy-up couldn't start.".to_owned();
+    std::fs::create_dir_all(directory).map_err(failed)?;
+    let mut command = Command::new(program);
+    command.args(arguments).current_dir(directory);
+    let Some((status, said)) = run_to_end(command, prompt, limit).map_err(failed)? else {
+        return Err("The last tidy-up was stopped after 10 min.".to_owned());
+    };
     if status.success() && !said.trim().is_empty() {
         Ok(said)
     } else {

@@ -644,6 +644,12 @@ impl Bots {
         GitHubRecords::new(self.root.with_extension("github"))
     }
 
+    /// What each bot found by looking around, and whether it does.
+    #[must_use]
+    pub fn looks(&self) -> crate::Looks {
+        crate::Looks::new(self.root.with_extension("look"))
+    }
+
     /// When the memory of each bot is tidied, and what came of it.
     #[must_use]
     pub fn tidies(&self) -> Tidies {
