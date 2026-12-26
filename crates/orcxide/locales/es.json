@@ -3795,5 +3795,13 @@
   "Resource manager": "Administrador de recursos",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Abre el Administrador de recursos para ver CPU, memoria, sesiones, controles del daemon y análisis de disco.",
   "See workspace ports and external listeners.": "Consulta los puertos del espacio de trabajo y los puertos externos en escucha.",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "Orden de pestañas",
+  "Cycle through tabs by last use or by position.": "Recorre las pestañas por uso reciente o por posición.",
+  "Most recent": "Más reciente",
+  "Tab strip order": "Orden de la barra de pestañas",
+  "Preview tabs": "Pestañas de vista previa",
+  "Single-click to reuse a preview tab until you edit or pin it.": "Un solo clic reutiliza una pestaña de vista previa hasta que la editas o la fijas.",
+  "Middle-click paste from selection": "Pegar desde la selección con clic central",
+  "Paste the Linux selection clipboard with the middle button.": "Pegar el portapapeles de selección de Linux con el botón central."
 }

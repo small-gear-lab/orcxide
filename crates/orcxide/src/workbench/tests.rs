@@ -11865,3 +11865,52 @@ fn what_the_status_bar_shows_is_chosen_and_the_sidebar_is_tinted(cx: &mut TestAp
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn ctrl_tab_goes_along_the_strip_where_that_is_chosen(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.set_tabs(crate::config::TabsConfig {
+                ctrl_tab_order: crate::config::TabOrder::Sequential,
+                ..Default::default()
+            });
+        });
+    });
+    cx.simulate_keystrokes("ctrl-t ctrl-t alt-1");
+    assert_eq!(current_tab(&view, cx), 0);
+    // By use the third would come, as it was shown before the first.
+    cx.simulate_keystrokes("ctrl-tab");
+    cx.run_until_parked();
+    assert_eq!(current_tab(&view, cx), 1);
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    cx.run_until_parked();
+    assert_eq!(current_tab(&view, cx), 2);
+}
+
+#[gpui_kit::test]
+fn a_file_that_is_looked_at_keeps_its_tab_where_preview_tabs_are_off(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-no-preview-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let [a, b] = ["a", "b"].map(|name| {
+        let file = root.join(name);
+        std::fs::write(&file, "one\n").expect("written");
+        file
+    });
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_tabs(crate::config::TabsConfig {
+                preview_tabs: false,
+                ..Default::default()
+            });
+            workbench.preview_file(&a, window, cx);
+            workbench.preview_file(&b, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(file_tabs(&view, cx).len(), 2);
+    let _ = std::fs::remove_dir_all(&root);
+}

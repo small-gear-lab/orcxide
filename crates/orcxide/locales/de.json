@@ -3795,5 +3795,13 @@
   "Resource manager": "Ressourcenverwaltung",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Öffne die Ressourcenverwaltung für CPU, Arbeitsspeicher, Sitzungen, Daemon-Steuerung und Speicherplatzanalysen.",
   "See workspace ports and external listeners.": "Ports des Arbeitsbereichs und externe lauschende Dienste anzeigen.",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "Tab-Reihenfolge",
+  "Cycle through tabs by last use or by position.": "Tabs nach letzter Nutzung oder Position durchlaufen.",
+  "Most recent": "Zuletzt verwendet",
+  "Tab strip order": "Reihenfolge in der Tab-Leiste",
+  "Preview tabs": "Vorschau-Tabs",
+  "Single-click to reuse a preview tab until you edit or pin it.": "Mit einem Einfachklick einen Vorschau-Tab wiederverwenden, bis du ihn bearbeitest oder anheftest.",
+  "Middle-click paste from selection": "Auswahl mit Mittelklick einfügen",
+  "Paste the Linux selection clipboard with the middle button.": "Mit der mittleren Taste die Linux-Auswahlzwischenablage einfügen."
 }

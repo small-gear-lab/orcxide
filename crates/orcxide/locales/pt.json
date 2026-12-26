@@ -3795,5 +3795,13 @@
   "Resource manager": "Gerenciador de Recursos",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Abra o Gerenciador de Recursos para ver CPU, memória, sessões, controles do daemon e análises de disco.",
   "See workspace ports and external listeners.": "Veja portas do espaço de trabalho e serviços externos escutando.",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "Ordem das Abas",
+  "Cycle through tabs by last use or by position.": "Alterne entre abas por uso recente ou por posição.",
+  "Most recent": "Mais recente",
+  "Tab strip order": "Ordem da barra de abas",
+  "Preview tabs": "Abas de prévia",
+  "Single-click to reuse a preview tab until you edit or pin it.": "Use um clique para reutilizar uma aba de prévia até editá-la ou fixá-la.",
+  "Middle-click paste from selection": "Colar da Seleção com Clique do Meio",
+  "Paste the Linux selection clipboard with the middle button.": "Colar a área de transferência de seleção do Linux com o botão do meio."
 }

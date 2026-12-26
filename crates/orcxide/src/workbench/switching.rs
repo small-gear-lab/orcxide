@@ -74,6 +74,10 @@ pub(super) struct Switching {
     switcher: Option<Switcher>,
     /// A pinned tab is closed without a question.
     pub(super) close_pinned_unasked: bool,
+    /// No file has a tab that the next one takes over.
+    pub(super) no_preview: bool,
+    /// Ctrl+Tab goes as the tabs stand, not by their last use.
+    pub(super) sequential: bool,
 }
 
 impl Workbench {
@@ -187,7 +191,11 @@ impl Workbench {
         } else {
             let here = self.strip_items();
             let front = self.front_tab();
-            let mut tabs: Vec<Item> = front.into_iter().collect();
+            let mut tabs: Vec<Item> = if self.switching.sequential {
+                here.clone()
+            } else {
+                front.into_iter().collect()
+            };
             let recent = self.switching.recent.borrow().clone();
             let others = recent.iter().chain(&here);
             for &item in others {
@@ -198,7 +206,13 @@ impl Workbench {
             if tabs.len() < 2 {
                 return;
             }
-            let at = around(0, step, tabs.len());
+            // Where the one in front is: first by use, and at its place in the strip.
+            let shown = front.and_then(|front| tabs.iter().position(|&item| item == front));
+            let at = match shown {
+                Some(shown) => around(shown, step, tabs.len()),
+                None if back => tabs.len() - 1,
+                None => 0,
+            };
             self.switching.switcher = Some(Switcher { tabs, at });
         }
         // A key without a modifier has nothing whose release would choose.

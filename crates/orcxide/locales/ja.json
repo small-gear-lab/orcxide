@@ -3794,5 +3794,13 @@
   "Resource manager": "リソースマネージャー",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "リソースマネージャーを開き、CPU、メモリ、セッションの確認やデーモン操作、ディスクスキャンを行います。",
   "See workspace ports and external listeners.": "ワークスペースのポートと外部リスナーを確認します。",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "タブの順序",
+  "Cycle through tabs by last use or by position.": "タブを最近使った順または並び順に切り替えます。",
+  "Most recent": "最近使った順",
+  "Tab strip order": "タブストリップの順序",
+  "Preview tabs": "プレビュータブ",
+  "Single-click to reuse a preview tab until you edit or pin it.": "シングルクリックでプレビュータブを再利用します。編集またはピン留めすると固定されます。",
+  "Middle-click paste from selection": "中クリックして「選択範囲から貼り付け」",
+  "Paste the Linux selection clipboard with the middle button.": "中ボタンで Linux の選択クリップボードを貼り付けます。"
 }

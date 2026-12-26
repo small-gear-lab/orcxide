@@ -3795,5 +3795,13 @@
   "Resource manager": "资源管理器",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "打开资源管理器，查看 CPU、内存、会话、守护进程控制和磁盘扫描。",
   "See workspace ports and external listeners.": "查看工作区端口和外部监听器。",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "标签页顺序",
+  "Cycle through tabs by last use or by position.": "按最近使用顺序或位置切换标签页。",
+  "Most recent": "最近使用",
+  "Tab strip order": "标签条顺序",
+  "Preview tabs": "预览标签页",
+  "Single-click to reuse a preview tab until you edit or pin it.": "单击时复用预览标签页，直到你编辑或固定它。",
+  "Middle-click paste from selection": "单击鼠标中键从所选内容粘贴",
+  "Paste the Linux selection clipboard with the middle button.": "使用鼠标中键粘贴 Linux 选区剪贴板。"
 }

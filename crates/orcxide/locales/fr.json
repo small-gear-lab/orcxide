@@ -3795,5 +3795,13 @@
   "Resource manager": "Gestionnaire de ressources",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Ouvrez le gestionnaire de ressources pour le processeur, la mémoire, les sessions, les commandes du démon et les analyses disque.",
   "See workspace ports and external listeners.": "Consultez les ports de l’espace de travail et les services externes à l’écoute.",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "Ordre des onglets",
+  "Cycle through tabs by last use or by position.": "Parcourez les onglets selon leur dernière utilisation ou leur position.",
+  "Most recent": "Plus récents",
+  "Tab strip order": "Ordre de la barre d'onglets",
+  "Preview tabs": "Onglets d'aperçu",
+  "Single-click to reuse a preview tab until you edit or pin it.": "Un simple clic réutilise un onglet d’aperçu jusqu’à sa modification ou son épinglage.",
+  "Middle-click paste from selection": "Collage de la sélection au clic milieu",
+  "Paste the Linux selection clipboard with the middle button.": "Coller le presse-papiers de sélection de Linux avec le bouton du milieu."
 }

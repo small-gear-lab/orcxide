@@ -29,8 +29,8 @@ use super::{Overlay, Workbench};
 use crate::config::{
     CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DashboardMode,
     DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures, Percentage,
-    PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, Surface, ThemeChoice,
-    UnreadBadge,
+    PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, Surface, TabOrder,
+    ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -414,6 +414,26 @@ const SETTINGS: &[Setting] = &[
         title: "Show idle agents",
         said: "Include agents that have gone quiet for 30 minutes without reporting completion. Hidden by default.",
         control: Control::Switch(|c| c.dashboard.show_idle),
+    },
+    Setting {
+        key: "tabs.ctrl_tab_order",
+        section: Section::General,
+        title: "Tab order",
+        said: "Cycle through tabs by last use or by position.",
+        control: Control::Named(
+            &[("mru", "Most recent"), ("sequential", "Tab strip order")],
+            |c| match c.tabs.ctrl_tab_order {
+                TabOrder::Mru => "mru",
+                TabOrder::Sequential => "sequential",
+            },
+        ),
+    },
+    Setting {
+        key: "tabs.preview_tabs",
+        section: Section::General,
+        title: "Preview tabs",
+        said: "Single-click to reuse a preview tab until you edit or pin it.",
+        control: Control::Switch(|c| c.tabs.preview_tabs),
     },
     Setting {
         key: "floating.enabled",
@@ -1089,6 +1109,13 @@ const SETTINGS: &[Setting] = &[
         title: "Copy on select",
         said: "Copy selected text in terminals automatically.",
         control: Control::Switch(|c| c.terminal.copy_on_select),
+    },
+    Setting {
+        key: "terminal.middle_click_paste",
+        section: Section::Terminal,
+        title: "Middle-click paste from selection",
+        said: "Paste the Linux selection clipboard with the middle button.",
+        control: Control::Switch(|c| c.terminal.middle_click_paste),
     },
     Setting {
         key: "terminal.right_click_to_paste",

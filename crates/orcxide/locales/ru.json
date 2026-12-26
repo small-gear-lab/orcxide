@@ -3795,5 +3795,13 @@
   "Resource manager": "Диспетчер ресурсов",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Откройте диспетчер ресурсов для просмотра процессора, памяти и сессий, управления демоном и проверки диска.",
   "See workspace ports and external listeners.": "Просмотр портов рабочего пространства и внешних слушающих процессов.",
-  "Git Blame": "Авторство строк Git"
+  "Git Blame": "Авторство строк Git",
+  "Tab order": "Порядок вкладок",
+  "Cycle through tabs by last use or by position.": "Переключайтесь между вкладками по времени последнего использования или по положению.",
+  "Most recent": "Последние использованные",
+  "Tab strip order": "Порядок на панели вкладок",
+  "Preview tabs": "Вкладки предпросмотра",
+  "Single-click to reuse a preview tab until you edit or pin it.": "Один щелчок использует вкладку предпросмотра повторно, пока вы не начнёте редактирование или не закрепите её.",
+  "Middle-click paste from selection": "Вставка выделения средней кнопкой мыши",
+  "Paste the Linux selection clipboard with the middle button.": "Вставлять выделенное в Linux средней кнопкой мыши."
 }

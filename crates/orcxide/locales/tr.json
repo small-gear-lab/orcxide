@@ -3795,5 +3795,13 @@
   "Resource manager": "Kaynak Yöneticisi",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "CPU, bellek, oturumlar, arka plan hizmeti kontrolleri ve disk taramaları için Kaynak Yöneticisini açın.",
   "See workspace ports and external listeners.": "Çalışma alanı portlarını ve dış dinleyicileri görün.",
-  "Git Blame": "Git blame"
+  "Git Blame": "Git blame",
+  "Tab order": "Sekme Sırası",
+  "Cycle through tabs by last use or by position.": "Sekmeler arasında son kullanıma veya konuma göre geçiş yapın.",
+  "Most recent": "En son",
+  "Tab strip order": "Sekme şeridi sırası",
+  "Preview tabs": "Önizleme sekmeleri",
+  "Single-click to reuse a preview tab until you edit or pin it.": "Düzenleyene veya sabitleyene kadar aynı önizleme sekmesini kullanmak için tek tıklayın.",
+  "Middle-click paste from selection": "Orta Tıkla Seçimden Yapıştır",
+  "Paste the Linux selection clipboard with the middle button.": "Orta düğmeyle Linux seçim panosunu yapıştırır."
 }

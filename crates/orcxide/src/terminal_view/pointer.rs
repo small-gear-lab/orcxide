@@ -107,7 +107,7 @@ impl TerminalView {
                     self.paste_clipboard(cx);
                 }
             }
-            MouseButton::Middle => self.paste_primary(cx),
+            MouseButton::Middle if self.settings.middle_click_paste => self.paste_primary(cx),
             _ => {}
         }
     }

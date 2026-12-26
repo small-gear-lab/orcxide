@@ -3795,5 +3795,13 @@
   "Resource manager": "리소스 관리자",
   "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "리소스 관리자에서 CPU, 메모리, 세션, 데몬 제어 및 디스크 스캔을 확인합니다.",
   "See workspace ports and external listeners.": "워크스페이스 포트와 외부 리스너를 확인합니다.",
-  "Git Blame": "Git Blame"
+  "Git Blame": "Git Blame",
+  "Tab order": "탭 순서",
+  "Cycle through tabs by last use or by position.": "최근 사용 순서 또는 위치 순서로 탭을 전환합니다.",
+  "Most recent": "가장 최근",
+  "Tab strip order": "탭 스트립 순서",
+  "Preview tabs": "미리보기 탭",
+  "Single-click to reuse a preview tab until you edit or pin it.": "한 번 클릭하면 편집하거나 고정할 때까지 미리보기 탭을 재사용합니다.",
+  "Middle-click paste from selection": "가운데 클릭으로 선택 항목 붙여넣기",
+  "Paste the Linux selection clipboard with the middle button.": "가운데 버튼으로 Linux 선택 클립보드를 붙여넣습니다."
 }

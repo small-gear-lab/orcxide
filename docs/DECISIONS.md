@@ -3555,3 +3555,6 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - What the status bar shows besides the usage of agents is chosen in Appearance and in the menu of the bar: remote
   hosts, the Resource Manager, ports and git blame. The keep-awake switch and the button of the activity have no
   switch, as Orca's bar has no such items.
+- Preview tabs, the order of Ctrl+Tab (most recent, or as the tabs stand) and the middle click paste of terminals are
+  switches, with Orca's wording and defaults. A tab keeps that it was opened to look at while preview tabs are off.
+  The middle click setting is that of the terminals; the editor has no such paste of its own.

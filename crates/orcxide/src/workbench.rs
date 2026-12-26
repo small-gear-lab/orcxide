@@ -25,7 +25,7 @@ use orcxide_terminal::{IMAGES_VARIABLE, SpawnOptions, limit, reached, said_full}
 
 use crate::backend::Backend;
 use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConfig};
-use crate::config::{FontConfig, TabsConfig, TasksConfig, TerminalConfig};
+use crate::config::{FontConfig, TabOrder, TabsConfig, TasksConfig, TerminalConfig};
 use crate::groups::{Groups, Item};
 use crate::layout::{Direction, Id, Node};
 use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
@@ -1158,6 +1158,8 @@ impl Workbench {
 
     pub const fn set_tabs(&mut self, tabs: TabsConfig) {
         self.switching.close_pinned_unasked = !tabs.confirm_close_pinned;
+        self.switching.no_preview = !tabs.preview_tabs;
+        self.switching.sequential = matches!(tabs.ctrl_tab_order, TabOrder::Sequential);
     }
 
     pub const fn set_task_sources(&mut self, sources: TasksConfig) {

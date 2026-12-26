@@ -91,7 +91,7 @@ impl Workbench {
         self.sync_groups();
         let group = self.workspace().groups.focused();
         let beside = group.map_or_default(|group| group.items.clone());
-        let replaced = preview
+        let replaced = (preview && !self.switching.no_preview)
             .then(|| {
                 self.files.iter().position(|file| {
                     file.preview && beside.contains(&Item::File(file.id)) && !file.unsaved(cx)
@@ -493,7 +493,10 @@ impl Workbench {
                 || {
                     div()
                         .overflow_hidden()
-                        .when(file.preview && !unsaved, Styled::italic)
+                        .when(
+                            file.preview && !unsaved && !self.switching.no_preview,
+                            Styled::italic,
+                        )
                         .when(deleted, Styled::line_through)
                         .child(title)
                 },

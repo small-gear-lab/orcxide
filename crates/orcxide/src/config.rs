@@ -635,12 +635,29 @@ impl Default for ConfirmationsConfig {
 pub struct TabsConfig {
     /// Ask before a pinned tab is closed.
     pub confirm_close_pinned: bool,
+    /// A file that is only looked at has a tab which the next such file takes over.
+    pub preview_tabs: bool,
+    /// The order in which Ctrl+Tab goes through the tabs.
+    pub ctrl_tab_order: TabOrder,
+}
+
+/// The order of Ctrl+Tab, as the two of Orca.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TabOrder {
+    /// The tab used before first.
+    #[default]
+    Mru,
+    /// As the tabs stand in their strip.
+    Sequential,
 }
 
 impl Default for TabsConfig {
     fn default() -> Self {
         Self {
             confirm_close_pinned: true,
+            preview_tabs: true,
+            ctrl_tab_order: TabOrder::default(),
         }
     }
 }
@@ -1226,6 +1243,8 @@ pub struct TerminalConfig {
     pub colors_light: BTreeMap<String, String>,
     /// What is selected goes to the clipboard at once.
     pub copy_on_select: bool,
+    /// The middle button pastes the primary selection.
+    pub middle_click_paste: bool,
     /// The right button pastes; with Ctrl it opens the menu.
     pub right_click_to_paste: bool,
     /// Pixels left and right of the text.
@@ -1311,6 +1330,7 @@ impl Default for TerminalConfig {
             colors: BTreeMap::new(),
             colors_light: BTreeMap::new(),
             copy_on_select: false,
+            middle_click_paste: true,
             right_click_to_paste: false,
             padding_x: 4,
             padding_y: 4,
