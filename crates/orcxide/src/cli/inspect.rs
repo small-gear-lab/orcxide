@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use orcxide_core::{LineKind, Roots, Scope, changed_files, conversation, file_diff};
+use orcxide_core::{Roots, Scope, changed_files, conversation};
 use orcxide_core::{session_cache, session_file_of, sessions};
 use orcxide_protocol::{connect, runtime_directory};
 use serde_json::json;
@@ -11,7 +11,6 @@ use serde_json::json;
 use super::accounts;
 use super::usage;
 use crate::config::Config;
-use crate::requests;
 
 /// How many past sessions are listed.
 const SESSIONS: usize = 50;
@@ -25,17 +24,6 @@ pub fn file(
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let changed = || changed_files(here, Scope::Uncommitted).map_err(|error| error.to_string());
     match words[..] {
-        ["open", path] => {
-            let file = here
-                .join(path)
-                .canonicalize()
-                .map_err(|error| format!("{path}: {error}"))?;
-            if !file.is_file() {
-                return Err(format!("{path}: not a file"));
-            }
-            let socket = requests::socket().ok_or("no runtime directory")?;
-            requests::ask(&socket, &file)
-        }
         ["changes"] => {
             let files = changed()?;
             if as_json {
@@ -48,26 +36,6 @@ pub fn file(
             files
                 .iter()
                 .try_for_each(|f| writeln!(out, "{}\t{}", f.status, f.path))
-                .map_err(|error| error.to_string())
-        }
-        ["diff", path] => {
-            let file = changed()?
-                .into_iter()
-                .find(|f| f.path == path)
-                .ok_or("this file has not changed (the path is from the top of the workspace)")?;
-            let lines =
-                file_diff(here, Scope::Uncommitted, &file).map_err(|error| error.to_string())?;
-            lines
-                .iter()
-                .try_for_each(|line| {
-                    let mark = match line.kind {
-                        LineKind::Part => "@",
-                        LineKind::Same => " ",
-                        LineKind::Added => "+",
-                        LineKind::Removed => "-",
-                    };
-                    writeln!(out, "{mark}{}", line.text)
-                })
                 .map_err(|error| error.to_string())
         }
         _ => Err(usage()),

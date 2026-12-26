@@ -77,6 +77,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::bot::orca::SPECS,
     crate::cli::machine::SPECS,
     crate::cli::cleanup::SPECS,
+    crate::cli::files::SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
     crate::cli::bundled::SPECS,

@@ -32,6 +32,20 @@ pub enum Asked {
     Activate(PathBuf),
     /// Show the chat of a bot, `session` of its agent, in a tab of the home of the bot.
     Chat { home: PathBuf, session: String },
+    /// Open a file as a tab of a workspace, or of the one that is shown; `focus` goes there.
+    Open {
+        workspace: Option<PathBuf>,
+        path: PathBuf,
+        line: Option<u32>,
+        column: Option<u32>,
+        focus: bool,
+    },
+    /// Open the diff of a changed file of a workspace; `focus` goes there.
+    Diff {
+        workspace: PathBuf,
+        path: String,
+        focus: bool,
+    },
 }
 
 /// Where the window listens.

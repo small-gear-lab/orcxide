@@ -83,6 +83,8 @@ pub(super) struct Review {
     pub(super) writing: Option<Writing>,
     /// The new side of the diff, while it is edited.
     editing: Option<editing::Editing>,
+    /// The files whose diff was asked for in a directory whose changes were not read since.
+    pub(super) asked: std::collections::BTreeMap<PathBuf, String>,
 }
 
 impl Review {
@@ -177,6 +179,7 @@ impl Workbench {
         if self.diff.directory != directory || self.diff.fields.is_none() {
             self.diff = Review {
                 directory,
+                asked: std::mem::take(&mut self.diff.asked),
                 // A commit is of the directory it was picked in.
                 scope: match self.diff.scope {
                     Scope::Commit(_) => Scope::Uncommitted,
@@ -223,6 +226,10 @@ impl Workbench {
                 files,
                 _events: [events, committing, returning, filtering, narrowing],
             });
+        }
+        if let Some(path) = self.diff.asked.remove(&self.diff.directory) {
+            self.diff.chosen = Some(path);
+            self.diff.all = false;
         }
         self.read_changes(window, cx);
         if self.diff.watching.is_none() {

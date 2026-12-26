@@ -10,6 +10,7 @@ mod browser;
 pub mod bundled;
 mod cleanup;
 mod computer;
+mod files;
 mod github;
 mod host;
 mod inspect;
@@ -145,8 +146,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide claude-teams [claude args...]
                                    Claude Code with Agent Teams in this terminal; teammates become panes beside it
   orcxide file changes             what changed here since the last commit
-  orcxide file diff PATH           the changed lines of a file
-  orcxide file open PATH           show a file in the window that is open
+  orcxide file open|diff PATH      a file, or what changed in it, as a tab of its worktree
   orcxide chat list                past sessions of the agents, newest first
   orcxide chat read AGENT ID       what was said in one of Claude Code or Codex
   orcxide account list             the accounts of the configuration

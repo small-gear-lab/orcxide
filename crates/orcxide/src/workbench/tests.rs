@@ -1,6 +1,7 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
 mod code;
+mod command_line;
 mod dashboard;
 mod editing;
 mod sidebar;

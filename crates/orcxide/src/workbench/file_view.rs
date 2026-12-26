@@ -37,6 +37,7 @@ use super::code::{self, GoToSymbol, NavigateBack, NavigateForward};
 use super::keybound::{CopyContext, ToggleChangesView};
 use super::{AddSelectionToChat, ToggleMarkdownPreview};
 use crate::config::MarkdownView;
+use crate::groups::Item;
 use crate::i18n::{tr, trf};
 use crate::pages::{self, What};
 use crate::requests::{self, Asked};
@@ -329,8 +330,80 @@ impl Workbench {
                     self.show_bot_chat(home, &session, window, cx);
                     window.activate_window();
                 }
+                Asked::Open {
+                    workspace,
+                    path,
+                    line,
+                    column,
+                    focus,
+                } => {
+                    if focus {
+                        if workspace.is_some() {
+                            self.show_workspace(workspace, window, cx);
+                        }
+                        self.view_file_at(&path, line, column, window, cx);
+                        window.activate_window();
+                    } else {
+                        self.open_unseen(workspace, &path, (line, column), window, cx);
+                    }
+                }
+                Asked::Diff {
+                    workspace,
+                    path,
+                    focus,
+                } => {
+                    self.open_diff_asked(workspace, path, focus, window, cx);
+                }
             }
             cx.notify();
+        }
+    }
+
+    /// Give a workspace a tab of a file, leaving what is looked at as it is.
+    fn open_unseen(
+        &mut self,
+        workspace: Option<PathBuf>,
+        path: &Path,
+        (line, column): (Option<u32>, Option<u32>),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // One file has one editor: a tab that there is stays where it is.
+        let at = self.files.iter().position(|file| file.path == path);
+        let at = at.unwrap_or_else(|| {
+            let mut read = self.load(path.to_owned(), window, cx);
+            if workspace.is_some() {
+                read.workspace = workspace;
+            }
+            self.files.push(read);
+            self.files.len() - 1
+        });
+        self.go_to_line(at, line, column, window, cx);
+    }
+
+    /// Open the diff of a file as `orcxide file diff` asks.
+    fn open_diff_asked(
+        &mut self,
+        workspace: PathBuf,
+        path: String,
+        focus: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if focus {
+            self.show_workspace(Some(workspace), window, cx);
+            if self.open_changes(window, cx) {
+                self.show_file(path, window, cx);
+            }
+            window.activate_window();
+            return;
+        }
+        // It is chosen when the changes of that workspace are read.
+        self.diff.asked.insert(workspace.clone(), path);
+        let at = self.workspace_of(Some(workspace));
+        self.workspaces[at].groups.add(Item::Diff);
+        if at == self.active {
+            self.open_changes(window, cx);
         }
     }
 
@@ -344,24 +417,45 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.view_file(path, window, cx);
+        let shown = self.file().map(|file| file.id);
+        let at = self
+            .files
+            .iter()
+            .position(|file| Some(file.id) == shown && file.path == path);
+        if let Some(at) = at {
+            self.go_to_line(at, line, column, window, cx);
+        }
+    }
+
+    /// Put the cursor of the file at `at` on a line of it, both counted from 1.
+    fn go_to_line(
+        &mut self,
+        at: usize,
+        line: Option<u32>,
+        column: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(line) = line else {
             return;
         };
-        let Some(file) = self.file_mut().filter(|file| file.path == path) else {
+        let Some(file) = self.files.get_mut(at) else {
             return;
         };
         let Content::Text { editor, .. } = &file.content else {
             return;
         };
-        let at = Position::new(
+        let position = Position::new(
             line.saturating_sub(1),
             column.map_or(0, |c| c.saturating_sub(1)),
         );
         // The text of a notebook is not for reading.
-        if Preview::of(path) != Some(Preview::Notebook) {
+        if Preview::of(&file.path) != Some(Preview::Notebook) {
             file.look = Look::Source;
         }
-        editor.update(cx, |editor, cx| editor.set_cursor_position(at, window, cx));
+        editor.update(cx, |editor, cx| {
+            editor.set_cursor_position(position, window, cx);
+        });
     }
 
     /// The line and column of the cursor of the file that is open, counted from 1.

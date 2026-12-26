@@ -3388,3 +3388,10 @@ before this, the list is empty until it is restarted.
 is over. Without a transcript it can only tell for an agent that was not busy. The receipts, with the text sent, are
 kept in the runtime directory, which only the user reads. Not taken: `--now`, a turn shared with another message and
 `--environment`.
+
+## `file open` and `file diff` open tabs (#658)
+
+As in Orca, `orcxide file open` and `file diff` open a tab in the file's worktree and leave the view as it is;
+`--focus` goes there. `file open` takes `--line` and `--column`. `file diff PATH` used to print the changed lines; it
+now opens the diff, and `git diff` prints it. The diff is of everything that is not committed: orcxide has no view of
+the staged part alone, so `--staged` is not taken.
