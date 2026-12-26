@@ -3866,5 +3866,8 @@
   "Match Claude Code to terminal theme?": "Claude Code terminal temasıyla eşleştirilsin mi?",
   "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "{} içindeki tema, terminal renklerini kullanan bir temayla değiştirilir; orcxide dışında çalışan Claude Code için de. Kapatıldığında önceki tema geri yüklenir.",
   "Replace theme": "Temayı değiştir",
-  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Claude Code renklerini bu bilgisayarda, orcxide dışında da eşitleyin. Önceki temayı geri yüklemek için kapatın. Claude Code'da tema seçmek eşitlemeyi durdurur."
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Claude Code renklerini bu bilgisayarda, orcxide dışında da eşitleyin. Önceki temayı geri yüklemek için kapatın. Claude Code'da tema seçmek eşitlemeyi durdurur.",
+  "Hide work": "Çalışmayı gizle",
+  "Nothing of this turn can be read.": "Bu turdan hiçbir şey okunamıyor.",
+  "Show work": "Çalışmayı göster"
 }

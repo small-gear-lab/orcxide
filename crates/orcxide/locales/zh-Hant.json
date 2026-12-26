@@ -3866,5 +3866,8 @@
   "Match Claude Code to terminal theme?": "讓 Claude Code 符合終端機主題？",
   "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "{} 中的主題會換成使用終端機色彩的主題，在 orcxide 之外執行的 Claude Code 也會受影響。關閉後會還原原本的主題。",
   "Replace theme": "取代主題",
-  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "在這台電腦上同步 Claude Code 配色，包括 orcxide 之外。關閉可還原先前主題。在 Claude Code 中選擇主題會停止同步。"
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "在這台電腦上同步 Claude Code 配色，包括 orcxide 之外。關閉可還原先前主題。在 Claude Code 中選擇主題會停止同步。",
+  "Hide work": "隱藏過程",
+  "Nothing of this turn can be read.": "無法讀取本輪內容。",
+  "Show work": "查看過程"
 }

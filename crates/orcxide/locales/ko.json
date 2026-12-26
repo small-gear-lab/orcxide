@@ -3866,5 +3866,8 @@
   "Match Claude Code to terminal theme?": "Claude Code를 터미널 테마에 맞출까요?",
   "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "{}의 테마가 터미널 색을 사용하는 테마로 바뀝니다. orcxide 밖에서 실행하는 Claude Code에도 적용됩니다. 끄면 이전 테마가 복원됩니다.",
   "Replace theme": "테마 바꾸기",
-  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "orcxide 외부를 포함해 이 컴퓨터의 Claude Code 색상을 동기화합니다. 끄면 이전 테마로 복원합니다. Claude Code에서 테마를 선택하면 동기화가 중지됩니다."
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "orcxide 외부를 포함해 이 컴퓨터의 Claude Code 색상을 동기화합니다. 끄면 이전 테마로 복원합니다. Claude Code에서 테마를 선택하면 동기화가 중지됩니다.",
+  "Hide work": "작업 숨기기",
+  "Nothing of this turn can be read.": "이 턴은 읽을 수 없습니다.",
+  "Show work": "작업 보기"
 }

@@ -56,6 +56,9 @@ pub struct Member {
     /// The owner stopped its turn: nothing it posts is taken until it is asked again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped: bool,
+    /// The post whose turn it was given last.
+    #[serde(default)]
+    pub post: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +77,30 @@ pub struct GroupMessage {
     pub files: Vec<PathBuf>,
     /// In seconds since 1970.
     pub at: i64,
+    /// Where the turn that wrote it is read from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Turn>,
+}
+
+/// The turn of a member in its conversation: the one that was told to read the turn of this post.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Turn {
+    pub post: u64,
+    /// The id of the conversation of the chat.
+    pub session: String,
+}
+
+impl Member {
+    /// The turn it was given last, as far as its chat told its conversation.
+    #[must_use]
+    pub fn turn(&self) -> Option<Turn> {
+        let told = std::fs::read_to_string(self.chat.as_ref()?.with_extension("session")).ok()?;
+        let session = told.trim();
+        (self.post > 0 && !session.is_empty()).then(|| Turn {
+            post: self.post,
+            session: session.to_owned(),
+        })
+    }
 }
 
 /// Another room of a group, with the same bots on chats of their own.
@@ -640,6 +667,7 @@ impl Groups {
                 text: text.to_owned(),
                 files,
                 at,
+                turn: None,
             });
             if let Some(thread) = group.threads.iter_mut().find(|t| Some(t.id) == thread)
                 && thread.title.is_empty()
@@ -690,6 +718,7 @@ impl Groups {
                 return Err("Your owner stopped this turn. Post nothing.".to_owned());
             }
             member.asked = !member.owed.is_empty();
+            let turn = member.turn();
             if quiet {
                 return Ok(());
             }
@@ -708,6 +737,7 @@ impl Groups {
                 text: text.to_owned(),
                 files: Vec::new(),
                 at,
+                turn,
             });
             let mut talk = group.talk(thread)?;
             for key in named {
@@ -750,6 +780,7 @@ impl Groups {
             if turn.is_some()
                 && let Some(member) = group.talk(thread)?.member_mut(&bot.folder)
             {
+                member.post = member.owed.iter().copied().max().unwrap_or_default();
                 member.owed.clear();
                 member.told = last;
             }

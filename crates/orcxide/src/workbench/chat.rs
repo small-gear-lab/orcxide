@@ -247,7 +247,7 @@ impl Workbench {
     }
 
     /// Where the sessions of the agent of the chat are.
-    fn chat_roots(&self, agent: &str) -> Option<Roots> {
+    pub(super) fn chat_roots(&self, agent: &str) -> Option<Roots> {
         let account = agent.split_once(':').map(|(_, name)| name);
         self.session_places()
             .into_iter()

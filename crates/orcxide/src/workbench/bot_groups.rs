@@ -22,7 +22,9 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, Group, GroupError, ReplyMode};
+use orcxide_core::{
+    Bot, Group, GroupError, GroupTurn, Message, ReplyMode, chat_window, session_file_of,
+};
 
 use super::chat::approval;
 use super::confirm::{Choice, Confirmation, Line};
@@ -35,6 +37,9 @@ use crate::status::Status;
 
 /// Where the turns of a member are written, in its home.
 const TURNS: &str = ".groups";
+
+/// How many of the last messages of a conversation a turn is looked for in.
+const TURN_MESSAGES: usize = 1000;
 
 /// The group chat that is shown, and what is typed to it.
 #[derive(Default)]
@@ -50,6 +55,41 @@ pub(super) struct Room {
     attached: Vec<PathBuf>,
     /// The permission requests that were answered here, so that no key is sent twice.
     answered: Vec<(PathBuf, String)>,
+    /// The turn whose work is shown, under the message or the member it is of.
+    work: Option<Work>,
+}
+
+/// What a member did in a turn, as its conversation has it.
+struct Work {
+    /// The id of the message, or the folder of a member that has not replied.
+    of: String,
+    lines: Vec<String>,
+}
+
+/// What an agent said and called in the turn that was given for the file named `told`.
+fn turn_lines(messages: &[Message], told: &str) -> Vec<String> {
+    let Some(start) = messages
+        .iter()
+        .rposition(|m| m.from_user && m.text.contains(told))
+    else {
+        return Vec::new();
+    };
+    let turn = messages[start + 1..].iter();
+    turn.take_while(|m| !(m.from_user && m.said()))
+        .filter(|m| m.aside.is_none())
+        .map(|m| {
+            m.call.as_ref().map_or_else(
+                || m.text.clone(),
+                |call| {
+                    let paths: Vec<&str> = call.files.iter().map(|f| f.path.as_str()).collect();
+                    let what = call.command.clone().unwrap_or_else(|| paths.join(", "));
+                    let failed = if call.failed { " ✗" } else { "" };
+                    format!("{} {what}{failed}", call.name)
+                },
+            )
+        })
+        .filter(|line| !line.trim().is_empty())
+        .collect()
 }
 
 /// What a member's chat is told to do: the turn itself is in the file, as others' words are no command.
@@ -330,6 +370,7 @@ impl Workbench {
                 scroll: ScrollHandle::new(),
                 attached: Vec::new(),
                 answered: Vec::new(),
+                work: None,
             };
         }
         self.overlay = Some(Overlay::Group);
@@ -918,6 +959,69 @@ impl Workbench {
             )
     }
 
+    /// Show what a member did in a turn, or hide it again.
+    fn toggle_work(&mut self, of: String, bot: &str, turn: &GroupTurn, cx: &mut Context<Self>) {
+        if self.bots.room.work.take().is_some_and(|work| work.of == of) {
+            cx.notify();
+            return;
+        }
+        let agent = self
+            .bot_in(bot)
+            .map_or_default(|bot| bot.settings.agent.clone());
+        let kind = agent.split(':').next().unwrap_or_default().to_owned();
+        let file = self
+            .chat_roots(&agent)
+            .and_then(|roots| session_file_of(&roots, &kind, &turn.session));
+        let told = format!("{}-{}.md", self.bots.room.id, turn.post);
+        let lines = file.map_or_default(|file| {
+            turn_lines(&chat_window(&kind, &file, TURN_MESSAGES).messages, &told)
+        });
+        self.bots.room.work = Some(Work { of, lines });
+        cx.notify();
+    }
+
+    /// The button that shows the work of a turn, and the work when it is shown.
+    fn work_of(&self, of: &str, bot: &str, turn: GroupTurn, cx: &Context<Self>) -> Div {
+        let shown = self.bots.room.work.as_ref().filter(|work| work.of == of);
+        let lines = shown.map(|work| {
+            let empty = work.lines.is_empty();
+            div()
+                .debug_selector(|| "group-work".to_owned())
+                .flex()
+                .flex_col()
+                .gap_1()
+                .pl_2()
+                .border_l_1()
+                .border_color(cx.theme().border)
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .children(empty.then(|| tr("Nothing of this turn can be read.").to_owned()))
+                .children(work.lines.clone())
+        });
+        let (of, bot) = (of.to_owned(), bot.to_owned());
+        let selector = format!("work-{of}");
+        let label = if lines.is_some() {
+            tr("Hide work")
+        } else {
+            tr("Show work")
+        };
+        let toggle = Button::new(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .label(label)
+            .ghost()
+            .xsmall()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.toggle_work(of.clone(), &bot, &turn, cx);
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(toggle)
+            .children(lines)
+    }
+
     /// Stop the turn of one member of the shown room, or of all: what is owed is not given, and an agent that works
     /// on it or asks to be allowed something is interrupted with Escape, as its own Stop does.
     fn stop_group(&mut self, bot: Option<&str>, cx: &mut Context<Self>) {
@@ -1009,6 +1113,21 @@ impl Workbench {
             .collect()
     }
 
+    /// The work of the turns that go on.
+    fn live_work(&self, group: &Group, cx: &Context<Self>) -> Vec<Div> {
+        let members = group.members_in(self.bots.room.thread).iter();
+        members
+            .filter(|m| m.asked && m.owed.is_empty())
+            .filter_map(|member| {
+                let bot = self.bot_in(&member.bot)?;
+                let of = format!("live-{}", member.bot);
+                let work = self.work_of(&of, &member.bot, member.turn()?, cx);
+                let name = div().text_xs().child(bot.name.clone());
+                Some(div().flex().items_start().gap_2().child(name).child(work))
+            })
+            .collect()
+    }
+
     /// Who has been asked and has not replied, with how its chat is.
     fn waiting_rows(&self, group: &Group, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         let muted = cx.theme().muted_foreground;
@@ -1059,7 +1178,7 @@ impl Workbench {
             .collect()
     }
 
-    fn message_rows(group: &Group, thread: Option<u64>, cx: &Context<Self>) -> Vec<Div> {
+    fn message_rows(&self, group: &Group, thread: Option<u64>, cx: &Context<Self>) -> Vec<Div> {
         let muted = cx.theme().muted_foreground;
         group
             .said_in(thread)
@@ -1088,6 +1207,15 @@ impl Workbench {
                     )
                     .child(div().whitespace_normal().child(message.text.clone()))
                     .children(Self::posted_files(message, cx))
+                    .children(
+                        message
+                            .from
+                            .as_ref()
+                            .zip(message.turn.clone())
+                            .map(|(bot, turn)| {
+                                self.work_of(&message.id.to_string(), bot, turn, cx)
+                            }),
+                    )
             })
             .collect()
     }
@@ -1224,9 +1352,10 @@ impl Workbench {
             .gap_3()
             .p_3()
             .children(empty)
-            .children(Self::message_rows(group, thread, cx))
+            .children(self.message_rows(group, thread, cx))
             .children(paused)
             .children(self.waiting_rows(group, cx))
+            .children(self.live_work(group, cx))
             .children(self.member_requests(group, cx));
         div()
             .size_full()
@@ -1245,5 +1374,38 @@ impl Workbench {
                 this.attach_to_group(dropped.paths(), cx);
             }))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::turn_lines;
+    use orcxide_core::Message;
+
+    fn said(from_user: bool, text: &str) -> Message {
+        Message {
+            from_user,
+            text: text.to_owned(),
+            tool: false,
+            call: None,
+            pictures: Vec::new(),
+            at: None,
+            aside: None,
+            record: None,
+        }
+    }
+
+    #[test]
+    fn the_work_of_a_turn_is_what_follows_the_line_that_gave_it() {
+        let messages = [
+            said(true, "Read /h/.groups/1-1.md and answer"),
+            said(false, "old"),
+            said(true, "Read /h/.groups/1-3.md and answer"),
+            said(false, "looking"),
+            said(true, "something else"),
+            said(false, "other"),
+        ];
+        assert_eq!(turn_lines(&messages, "1-3.md"), ["looking"]);
+        assert_eq!(turn_lines(&messages, "1-9.md"), Vec::<String>::new());
     }
 }

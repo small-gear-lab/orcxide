@@ -3866,5 +3866,8 @@
   "Match Claude Code to terminal theme?": "Adapter Claude Code au thème du terminal ?",
   "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "Le thème de {} est remplacé par un thème aux couleurs du terminal, y compris pour Claude Code hors d’orcxide. L’ancien thème est rétabli à la désactivation.",
   "Replace theme": "Remplacer le thème",
-  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Synchronisez les couleurs de Claude Code sur cet ordinateur, même hors d’orcxide. Désactivez pour restaurer le thème précédent. Choisir un thème dans Claude Code arrête la synchronisation."
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Synchronisez les couleurs de Claude Code sur cet ordinateur, même hors d’orcxide. Désactivez pour restaurer le thème précédent. Choisir un thème dans Claude Code arrête la synchronisation.",
+  "Hide work": "Masquer le travail",
+  "Nothing of this turn can be read.": "Rien de ce tour ne peut être lu.",
+  "Show work": "Voir le travail"
 }

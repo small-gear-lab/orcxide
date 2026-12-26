@@ -99,7 +99,7 @@ pub use bot_github::{
 };
 pub use bot_groups::{
     GROUP_HANDOFFS, GROUP_MEMBERS, Group, GroupError, GroupMessage, Groups, Member, ReplyMode,
-    THREAD_TITLE, Thread, group_turn,
+    THREAD_TITLE, Thread, Turn as GroupTurn, group_turn,
 };
 pub use bot_handed::Handed;
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
