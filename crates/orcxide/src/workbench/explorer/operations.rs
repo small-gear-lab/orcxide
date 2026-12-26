@@ -190,9 +190,18 @@ fn moved(path: &str, from: &str, to: &str) -> Option<String> {
 }
 
 impl Workbench {
+    /// The row that shows `path`, as the row of `path` also where folders share it.
     pub(super) fn row_of(&self, path: &str) -> Option<(usize, Row)> {
-        let rows = self.explorer.rows().into_iter().enumerate();
-        rows.into_iter().find(|(_, row)| row.path == path)
+        let mut rows = self.explorer.rows().into_iter().enumerate();
+        let (index, mut row) = rows.find(|(_, row)| row.holds(path))?;
+        if row.path != path {
+            path.clone_into(&mut row.path);
+            path.rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .clone_into(&mut row.name);
+        }
+        Some((index, row))
     }
 
     pub(in crate::workbench) fn focus_explorer(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -211,7 +220,8 @@ impl Workbench {
 
     /// A press with Ctrl or Shift, which only chooses.
     pub(super) fn choose_more(&mut self, path: String, mode: Mode, cx: &mut Context<Self>) {
-        let ordered: Vec<String> = self.explorer.rows().into_iter().map(|r| r.path).collect();
+        let rows = self.explorer.rows();
+        let ordered: Vec<String> = rows.iter().flat_map(|r| r.paths().to_vec()).collect();
         self.explorer.chosen.press(&ordered, path, mode);
         cx.notify();
     }
@@ -271,7 +281,7 @@ impl Workbench {
         let chosen = self.explorer.chosen.active.as_deref();
         let at = rows
             .iter()
-            .position(|row| Some(row.path.as_str()) == chosen);
+            .position(|row| chosen.is_some_and(|chosen| row.holds(chosen)));
         let next = match at {
             Some(at) if down => (at + 1).min(rows.len().saturating_sub(1)),
             Some(at) => at.saturating_sub(1),
@@ -295,6 +305,21 @@ impl Workbench {
         let Some((_, row)) = self.row_of(&path) else {
             return;
         };
+        // In a shared row Left and Right first go from folder to folder.
+        let at = row.chain.iter().position(|held| held == &path);
+        let beside = at.and_then(|at| {
+            let beside = if unfold {
+                Some(at + 1)
+            } else {
+                at.checked_sub(1)
+            };
+            row.chain.get(beside?).cloned()
+        });
+        if let Some(beside) = beside {
+            self.select(beside, cx);
+            return;
+        }
+        let above = row.chain.first().unwrap_or(&path);
         let open = self.explorer.open.contains(&path);
         if unfold {
             if row.directory && !open {
@@ -306,15 +331,19 @@ impl Workbench {
         } else if row.directory && open {
             self.explorer.open.remove(&path);
             cx.notify();
-        } else if !parent(&path).is_empty() {
-            self.select(parent(&path).to_owned(), cx);
+        } else if !parent(above).is_empty() {
+            self.select(parent(above).to_owned(), cx);
         }
     }
 
     fn open_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = self.explorer.chosen.active.as_deref();
-        if let Some((index, _)) = chosen.and_then(|path| self.row_of(path)) {
-            self.choose_row(index, window, cx);
+        if let Some((index, row)) = chosen.and_then(|path| self.row_of(path)) {
+            if row.directory {
+                self.toggle_folder(row.path, cx);
+            } else {
+                self.choose_row(index, window, cx);
+            }
             self.focus_explorer(window, cx);
         }
     }

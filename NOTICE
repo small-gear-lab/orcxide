@@ -11,7 +11,8 @@ of the slash commands (crates/orcxide-core/src/composer.rs) in crates/orcxide/lo
 src/renderer/src/i18n/locales, at commit 5958ef38f8c1; so are those of the texts of the Bots section and of the bot
 dialogs and bot settings that Orca has, the later ones at commit f1b33602821c; and so are those of the headings and
 buttons of the dialogs of a page in the browser view. So are, at commit f1b33602821c, those of the texts of the first
-start, of plugin marketplaces, of voice dictation and of artifacts that Orca has.
+start, of plugin marketplaces, of voice dictation and of artifacts that Orca has. So are, at commit
+2d3012bf3b93, those of the texts of the menus and groups of the explorer and of source control that Orca has.
 The sounds in crates/orcxide/assets/sounds are those of Orca's resources/notification-sounds, at commit
 f1b33602821c: a sound file has no comment to say so.
 

@@ -1,5 +1,6 @@
 //! The files of a workspace as a tree, with what git says of them.
 
+mod compact;
 mod delete;
 mod follow;
 mod history;
@@ -49,6 +50,8 @@ pub(super) struct Explorer {
     /// Those and the directories that hold nothing else: they are shown faded.
     faded: HashSet<String>,
     view: view::View,
+    /// The directories that hold one directory and nothing else, which may share its row.
+    lone: HashSet<String>,
     /// The field that narrows the files by name, while it is shown.
     filter: Option<view::Filter>,
 }
@@ -59,6 +62,23 @@ pub(super) struct Row {
     pub(super) name: String,
     pub(super) path: String,
     pub(super) directory: bool,
+    /// The folders that share the row, from the top; the last is `path`. Empty for a row of one.
+    pub(super) chain: Vec<String>,
+}
+
+impl Row {
+    /// The paths that can be chosen in the row, from the left.
+    fn paths(&self) -> &[String] {
+        if self.chain.is_empty() {
+            std::slice::from_ref(&self.path)
+        } else {
+            &self.chain
+        }
+    }
+
+    fn holds(&self, path: &str) -> bool {
+        self.paths().iter().any(|held| held == path)
+    }
 }
 
 /// The folder that takes what is dropped on the row of `path`.
@@ -78,6 +98,15 @@ struct Level<'a> {
 
 /// What is visible: in each directory its directories first, then its files.
 pub(super) fn rows<P: AsRef<str>>(paths: &[P], open: &BTreeSet<String>) -> Vec<Row> {
+    compacted(paths, open, None)
+}
+
+/// [`rows`], with the folders that `compact` lets share a row sharing one.
+fn compacted<P: AsRef<str>>(
+    paths: &[P],
+    open: &BTreeSet<String>,
+    compact: Option<&compact::Compact>,
+) -> Vec<Row> {
     let mut top = Level::default();
     for path in paths {
         let mut level = &mut top;
@@ -92,25 +121,50 @@ pub(super) fn rows<P: AsRef<str>>(paths: &[P], open: &BTreeSet<String>) -> Vec<R
         }
     }
     let mut rows = Vec::new();
-    add(&top, "", 0, open, &mut rows);
+    add(&top, "", 0, (open, compact), &mut rows);
     rows
 }
 
-fn add(level: &Level, above: &str, depth: usize, open: &BTreeSet<String>, rows: &mut Vec<Row>) {
+fn add(
+    level: &Level,
+    above: &str,
+    depth: usize,
+    (open, compact): (&BTreeSet<String>, Option<&compact::Compact>),
+    rows: &mut Vec<Row>,
+) {
     let path = |name: &str| format!("{above}{name}");
     for (name, inner) in &level.directories {
         if rows.len() >= ROWS {
             return;
         }
-        let path = path(name);
+        let (mut name, mut inner, mut path) = (*name, inner, path(name));
+        let mut chain = Vec::new();
+        let mut length = name.chars().count();
+        // As in Orca, a folder that is unfolded takes its only folder onto its row.
+        while let Some(compact) = compact
+            && open.contains(&path)
+            && inner.files.is_empty()
+            && inner.directories.len() == 1
+            && let Some((&child, deeper)) = inner.directories.iter().next()
+            && compact.joins(&path, child, (chain.len().max(1), length))
+        {
+            if chain.is_empty() {
+                chain.push(path.clone());
+            }
+            length += child.chars().count();
+            path = format!("{path}/{child}");
+            chain.push(path.clone());
+            (name, inner) = (child, deeper);
+        }
         rows.push(Row {
             depth,
-            name: (*name).to_owned(),
+            name: name.to_owned(),
             path: path.clone(),
             directory: true,
+            chain,
         });
         if open.contains(&path) {
-            add(inner, &format!("{path}/"), depth + 1, open, rows);
+            add(inner, &format!("{path}/"), depth + 1, (open, compact), rows);
         }
     }
     let files = level.files.iter().take(ROWS.saturating_sub(rows.len()));
@@ -119,6 +173,7 @@ fn add(level: &Level, above: &str, depth: usize, open: &BTreeSet<String>, rows: 
         name: (*name).to_owned(),
         path: path(name),
         directory: false,
+        chain: Vec::new(),
     }));
 }
 
@@ -131,7 +186,13 @@ impl Explorer {
             .collect();
         match &self.filter {
             Some(filter) if !filter.query.trim().is_empty() => view::matches(&seen, &filter.query),
-            _ => rows(&seen, &self.open),
+            _ => {
+                let compact = self.view.compact_folders.then(|| compact::Compact {
+                    lone: &self.lone,
+                    editing: self.naming.as_ref().map(|naming| naming.at.as_str()),
+                });
+                compacted(&seen, &self.open, compact.as_ref())
+            }
         }
     }
 
@@ -218,18 +279,21 @@ impl Workbench {
                         .map(|directory| directory + "/"),
                 );
                 let status = changed.into_iter().map(|f| (f.path, f.status)).collect();
-                (paths, status, ignored, faded)
+                let lone = compact::lone(&root, &paths);
+                (paths, status, ignored, faded, lone)
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (paths, status, ignored, faded) = reading.await;
+            let (paths, status, ignored, faded, lone) = reading.await;
             let _ = this.update(cx, |this, cx| {
                 let explorer = &this.explorer;
                 if explorer.root == root
                     && (explorer.paths != paths
                         || explorer.status != status
-                        || explorer.ignored != ignored)
+                        || explorer.ignored != ignored
+                        || explorer.lone != lone)
                 {
+                    this.explorer.lone = lone;
                     this.explorer.ignored = ignored;
                     this.explorer.faded = faded;
                     this.explorer.paths = paths;
@@ -268,16 +332,20 @@ impl Workbench {
             return;
         };
         if row.directory {
-            if !self.explorer.open.remove(&row.path) {
-                self.explorer.open.insert(row.path);
-            }
-            cx.notify();
+            self.toggle_folder(row.path, cx);
         } else {
             let path = self.explorer.root.join(row.path);
             if path.is_file() {
                 self.view_file(&path, window, cx);
             }
         }
+    }
+
+    fn toggle_folder(&mut self, path: String, cx: &mut Context<Self>) {
+        if !self.explorer.open.remove(&path) {
+            self.explorer.open.insert(path);
+        }
+        cx.notify();
     }
 
     /// The button of a row that opens it in the editor outside.
@@ -299,7 +367,8 @@ impl Workbench {
     fn explorer_row(&self, index: usize, row: Row, cx: &Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let open = self.explorer.open.contains(&row.path);
-        let chosen = self.explorer.chosen.paths.contains(&row.path);
+        // In a shared row the chosen folder is marked, not the row.
+        let chosen = row.chain.is_empty() && self.explorer.chosen.paths.contains(&row.path);
         let target = self.drop_target(&row.path, cx);
         let path = row.path.clone();
         let fold = row.directory.then(|| {
@@ -342,7 +411,14 @@ impl Workbench {
                     .min_w_0()
                     .truncate()
                     .when_some(color, Styled::text_color)
-                    .child(row.name),
+                    .map(|name| {
+                        if row.chain.is_empty() {
+                            name.child(row.name)
+                        } else {
+                            name.flex()
+                                .children(self.chain_names(index, &row.chain, cx))
+                        }
+                    }),
             )
             .children(outside)
             .children(mark.map(|mark| {
@@ -357,16 +433,8 @@ impl Workbench {
             .on_click(cx.listener({
                 let path = path.clone();
                 move |this, event: &ClickEvent, window, cx| {
-                    let modifiers = event.modifiers();
-                    let mode = selection::Mode::of(modifiers.control, modifiers.shift);
-                    if mode == selection::Mode::Replace {
-                        this.select(path.clone(), cx);
-                        this.press_row(index, event.click_count(), window, cx);
-                    } else {
-                        this.choose_more(path.clone(), mode, cx);
-                    }
-                    // The keys act on what was pressed.
-                    this.focus_explorer(window, cx);
+                    let times = event.click_count();
+                    this.click_entry(&path, event.modifiers(), (index, times), window, cx);
                 }
             }))
             .on_mouse_down(
@@ -381,6 +449,77 @@ impl Workbench {
                 Self::takes_drops(element, directory, closed, cx)
             })
             .into_any_element()
+    }
+
+    /// A row, or one of the folders that share it, was clicked.
+    fn click_entry(
+        &mut self,
+        path: &str,
+        held: Modifiers,
+        (index, times): (usize, usize),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mode = selection::Mode::of(held.control, held.shift);
+        if mode == selection::Mode::Replace {
+            self.select(path.to_owned(), cx);
+            match self.row_of(path) {
+                // A folder of a shared row folds by itself.
+                Some((_, row)) if row.directory => self.toggle_folder(row.path, cx),
+                _ => self.press_row(index, times, window, cx),
+            }
+        } else {
+            self.choose_more(path.to_owned(), mode, cx);
+        }
+        // The keys act on what was pressed.
+        self.focus_explorer(window, cx);
+    }
+
+    /// The names of the folders that share a row, each pressed, dragged and dropped on by itself.
+    fn chain_names(&self, index: usize, chain: &[String], cx: &Context<Self>) -> Vec<AnyElement> {
+        let names = chain.iter().enumerate().map(|(at, path)| {
+            let name = path.rsplit('/').next().unwrap_or_default().to_owned();
+            let chosen = self.explorer.chosen.paths.contains(path);
+            let target = self.drop_target(path, cx);
+            let dragged = DraggedFile(self.explorer.root.join(path));
+            let (clicked, menu) = (path.clone(), path.clone());
+            let selector = format!("entry-{index}-{at}");
+            let part = div()
+                .id(("chain", index * 8 + at))
+                .debug_selector(move || selector)
+                .flex_none()
+                .px_0p5()
+                .rounded_sm()
+                .when(chosen, |part| part.bg(cx.theme().sidebar_accent))
+                .when(target, |part| part.bg(cx.theme().drop_target))
+                .child(name)
+                .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    cx.stop_propagation();
+                    let times = event.click_count();
+                    this.click_entry(&clicked, event.modifiers(), (index, times), window, cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.open_menu(Some(menu.clone()), event.position, window, cx);
+                    }),
+                );
+            let part = Self::takes_drops(part, path.clone(), None, cx);
+            div()
+                .flex()
+                .flex_none()
+                .children((at > 0).then(|| {
+                    div()
+                        .px_0p5()
+                        .text_color(cx.theme().muted_foreground)
+                        .child("/")
+                }))
+                .child(part)
+                .into_any_element()
+        });
+        names.collect()
     }
 
     /// The picture of a row: that of the chosen icon theme where it has one.

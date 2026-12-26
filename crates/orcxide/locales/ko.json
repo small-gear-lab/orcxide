@@ -3439,5 +3439,6 @@
   "Next image": "다음 이미지",
   "Waiting on you": "사용자 대기 중",
   "1 worker": "워커 1개",
-  "{} workers": "워커 {}개"
+  "{} workers": "워커 {}개",
+  "Compact Folders": "폴더 간결하게 표시"
 }

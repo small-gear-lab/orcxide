@@ -3187,3 +3187,10 @@ proposal and takes the agent and model of the offer, not the folder, project or 
   the coordinator is told. The dialog in the worker's terminal stays: whoever answers first wins.
 - Not built: stopping and clearing workers from the dock, their questions, and the failed ones' details.
 
+## Explorer and source control: what was missing (#639)
+
+- A folder that is unfolded and holds nothing but one folder takes it onto its row, three folders and 18 characters
+  of names at most, as in Orca; a symlink keeps a row of its own. What is hidden still counts as being there. "Compact
+  Folders" in the menu of the explorer turns it off; unlike the other two entries there, the choice is kept, in
+  `explorer.json` beside the list of projects. In such a row each folder is pressed, dragged and dropped on by itself,
+  and Left and Right go from one to the next.

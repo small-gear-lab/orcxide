@@ -477,6 +477,7 @@ impl Workbench {
                         name: file.path.clone(),
                         path: file.path.clone(),
                         directory: false,
+                        chain: Vec::new(),
                     };
                     (row, Some(file.status))
                 })

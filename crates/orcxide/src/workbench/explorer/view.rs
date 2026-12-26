@@ -17,14 +17,25 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::*;
 
-use super::{ROWS, Row, Workbench};
+use super::{ROWS, Row, Workbench, compact};
 use crate::i18n::tr;
 
-/// What is chosen not to be seen.
-#[derive(Debug, Clone, Copy, Default)]
+/// What is chosen not to be seen, and how folders are listed.
+#[derive(Debug, Clone, Copy)]
 pub(super) struct View {
     hide_dotfiles: bool,
     hide_ignored: bool,
+    pub(super) compact_folders: bool,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            hide_dotfiles: false,
+            hide_ignored: false,
+            compact_folders: compact::kept(compact::file().as_deref()),
+        }
+    }
 }
 
 impl View {
@@ -80,6 +91,7 @@ pub(super) fn matches(paths: &[&String], query: &str) -> Vec<Row> {
         name: path.to_owned(),
         path: path.to_owned(),
         directory: false,
+        chain: Vec::new(),
     };
     found.into_iter().map(row).collect()
 }
@@ -170,6 +182,13 @@ impl Workbench {
         cx.notify();
     }
 
+    fn toggle_compact_folders(&mut self, cx: &mut Context<Self>) {
+        let on = !self.explorer.view.compact_folders;
+        self.explorer.view.compact_folders = on;
+        compact::keep(compact::file().as_deref(), on);
+        cx.notify();
+    }
+
     fn toggle_ignored(&mut self, cx: &mut Context<Self>) {
         self.explorer.view.hide_ignored = !self.explorer.view.hide_ignored;
         cx.notify();
@@ -192,7 +211,15 @@ impl Workbench {
         };
         let view = this.read(cx).explorer.view;
         let (dotfiles, ignored) = (workbench.clone(), workbench.clone());
+        let compacted = workbench.clone();
         menu.item(
+            PopupMenuItem::new(tr("Compact Folders"))
+                .checked(view.compact_folders)
+                .on_click(move |_, _, cx| {
+                    let _ = compacted.update(cx, Self::toggle_compact_folders);
+                }),
+        )
+        .item(
             PopupMenuItem::new(tr("Show Dotfiles"))
                 .checked(!view.hide_dotfiles)
                 .on_click(move |_, _, cx| {
@@ -223,6 +250,7 @@ mod tests {
         let view = View {
             hide_dotfiles: true,
             hide_ignored: true,
+            compact_folders: true,
         };
         assert!(view.shows("a/kept", &ignored));
         assert!(!view.shows("a/log", &ignored));

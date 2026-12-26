@@ -8157,6 +8157,43 @@ fn the_explorer_shows_files_that_are_made_and_removed_while_it_is_open(cx: &mut 
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn folders_with_one_folder_share_a_row_and_each_is_pressed_by_itself(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-compact-rows-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("src/main/app")).expect("created");
+    std::fs::write(root.join("src/main/app/code"), "").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.toggle_side(super::side::Side::Files, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let listed =
+        |cx: &VisualTestContext| cx.read_entity(&view, |workbench, _| workbench.listed_rows());
+    let chosen =
+        |cx: &VisualTestContext| cx.read_entity(&view, |workbench, _| workbench.explorer_state().0);
+    assert_eq!(listed(cx), ["src"]);
+    click_selector("entry-0", cx);
+    assert_eq!(listed(cx), ["src/main"]);
+    click_selector("entry-0-1", cx);
+    assert_eq!(listed(cx), ["src/main/app"]);
+    assert_eq!(chosen(cx).as_deref(), Some("src/main"));
+    // Left and Right go from folder to folder of the row.
+    cx.simulate_keystrokes("left");
+    assert_eq!(chosen(cx).as_deref(), Some("src"));
+    cx.simulate_keystrokes("right right");
+    assert_eq!(chosen(cx).as_deref(), Some("src/main/app"));
+    cx.simulate_keystrokes("space");
+    assert_eq!(listed(cx), ["src/main/app", "src/main/app/code"]);
+    // Pressing a folder in the middle folds it, which ends the row there.
+    click_selector("entry-0-1", cx);
+    assert_eq!(listed(cx), ["src/main"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A repository whose `main` and that of its remote have each a commit of their own.
 fn parted(root: &Path) -> PathBuf {
     let _ = std::fs::remove_dir_all(root);
