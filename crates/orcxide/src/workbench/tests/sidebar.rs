@@ -374,3 +374,29 @@ fn popped_out_workspaces_are_hidden_and_the_shown_one_is_revealed(cx: &mut TestA
         assert_eq!(this.kept.view.list.folded, Vec::<String>::new());
     });
 }
+
+#[gpui_kit::test]
+fn the_right_panel_follows_when_the_shown_workspace_goes(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let scratch = Scratch::new("side-after-removal", &["one", "two"]);
+    let (view, cx) = scratch.window(cx);
+    let (one, two) = (scratch.worktree("one"), scratch.worktree("two"));
+    show(&view, &two, cx);
+    show(&view, &one, cx);
+    cx.simulate_keystrokes("ctrl-shift-g");
+    cx.run_until_parked();
+    let of_panel =
+        |cx: &VisualTestContext| cx.read_entity(&view, |this, _| this.diff.directory.clone());
+    assert_eq!(of_panel(cx), one);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.drop_workspace(&one, window, cx));
+    });
+    cx.run_until_parked();
+    // The panel is of what is shown now, which is the first workspace, of no repository.
+    let shown = cx.read_entity(&view, |this, cx| {
+        let view = this.active_view().expect("a terminal");
+        view.read(cx).working_directory()
+    });
+    assert_eq!(Some(of_panel(cx)), shown);
+    assert_ne!(of_panel(cx), one);
+}

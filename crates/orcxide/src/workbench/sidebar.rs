@@ -1055,6 +1055,11 @@ impl Workbench {
             }
         }
         self.focus_active(window, cx);
+        // What is beside the panes was of the one that went.
+        if shown == at {
+            self.refresh_side(window, cx);
+            self.ready_views(window, cx);
+        }
     }
 
     /// A row for each repository and each of its worktrees.
