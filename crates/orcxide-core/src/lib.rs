@@ -209,8 +209,9 @@ pub use sessions::{
     ConversationSought, FileEdit, LimitCut, Line as EditLine, Message, Picture, Plan, Roots,
     Session, Shown, Subagent, SubagentState, Task, TaskStatus, Until, UsageLimit,
     add_resume_arguments, branch_conversation, chat_modified, chat_window, chats_within,
-    conversation, conversations, delete_chat, limit_cut, resume_arguments, search_conversations,
-    session_cache, session_file_of, sessions, sessions_where,
+    conversation, conversations, delete_chat, delete_session, limit_cut, resume_arguments,
+    search_conversations, session_cache, session_file_of, session_is_deletable, sessions,
+    sessions_where,
 };
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,

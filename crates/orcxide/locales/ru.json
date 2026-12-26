@@ -3953,5 +3953,12 @@
   "Clear from List": "Убрать из списка",
   "Copy Title": "Скопировать название",
   "Cleared {} completed agent": "Убран {} завершённый агент",
-  "Cleared {} completed agents": "Убрано завершённых агентов: {}"
+  "Cleared {} completed agents": "Убрано завершённых агентов: {}",
+  "Last updated": "Последнее обновление",
+  "Latest turns": "Последние сообщения",
+  "Session deleted": "Сессия удалена",
+  "Couldn't delete the session": "Не удалось удалить сессию",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "«{}» будет удалён. После удаления его нельзя будет продолжить даже из командной строки {}.",
+  "Delete session": "Удалить сессию",
+  "This session is open in a tab. Close the tab first.": "Эта сессия открыта во вкладке. Сначала закройте вкладку."
 }

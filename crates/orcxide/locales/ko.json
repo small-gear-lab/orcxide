@@ -3953,5 +3953,12 @@
   "Clear from List": "목록에서 지우기",
   "Copy Title": "제목 복사",
   "Cleared {} completed agent": "완료된 에이전트 {}개를 지웠습니다",
-  "Cleared {} completed agents": "완료된 에이전트 {}개를 지웠습니다"
+  "Cleared {} completed agents": "완료된 에이전트 {}개를 지웠습니다",
+  "Last updated": "마지막 업데이트",
+  "Latest turns": "최근 대화",
+  "Session deleted": "세션이 삭제되었습니다",
+  "Couldn't delete the session": "세션을 삭제하지 못했습니다",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\"이(가) 삭제됩니다. 삭제하면 {}의 자체 명령줄에서도 더 이상 재개할 수 없습니다.",
+  "Delete session": "세션 삭제",
+  "This session is open in a tab. Close the tab first.": "이 세션은 탭에서 열려 있습니다. 먼저 탭을 닫으세요."
 }

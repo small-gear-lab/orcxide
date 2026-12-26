@@ -118,6 +118,8 @@ impl Cache {
                 directory: kept.directory.clone(),
                 title: kept.title.clone(),
                 modified,
+                created: modified,
+                file: PathBuf::new(),
                 text: kept.text.clone(),
                 preview: kept.preview.clone(),
             })

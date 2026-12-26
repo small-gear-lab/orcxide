@@ -3952,5 +3952,12 @@
   "Clear from List": "リストから消去",
   "Copy Title": "タイトルをコピー",
   "Cleared {} completed agent": "完了したエージェントを {} 件消去しました",
-  "Cleared {} completed agents": "完了したエージェントを {} 件消去しました"
+  "Cleared {} completed agents": "完了したエージェントを {} 件消去しました",
+  "Last updated": "最終更新",
+  "Latest turns": "最新のやり取り",
+  "Session deleted": "セッションを削除しました",
+  "Couldn't delete the session": "セッションを削除できませんでした",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "「{}」を削除します。削除すると、{} 自体のコマンドラインからも再開できなくなります。",
+  "Delete session": "セッションを削除",
+  "This session is open in a tab. Close the tab first.": "このセッションはタブで開かれています。先にタブを閉じてください。"
 }

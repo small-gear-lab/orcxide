@@ -3953,5 +3953,12 @@
   "Clear from List": "从列表中清除",
   "Copy Title": "复制标题",
   "Cleared {} completed agent": "已清除 {} 个已完成的代理",
-  "Cleared {} completed agents": "已清除 {} 个已完成的代理"
+  "Cleared {} completed agents": "已清除 {} 个已完成的代理",
+  "Last updated": "最后更新",
+  "Latest turns": "最近轮次",
+  "Session deleted": "会话已删除",
+  "Couldn't delete the session": "无法删除会话",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "“{}”将被删除，删除后，也将无法通过 {} 自身的命令行恢复",
+  "Delete session": "删除会话",
+  "This session is open in a tab. Close the tab first.": "此会话已在标签页中打开。请先关闭该标签页。"
 }

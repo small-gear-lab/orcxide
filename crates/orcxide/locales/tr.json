@@ -3953,5 +3953,12 @@
   "Clear from List": "Listeden kaldır",
   "Copy Title": "Başlığı kopyala",
   "Cleared {} completed agent": "Tamamlanan {} ajan temizlendi",
-  "Cleared {} completed agents": "Tamamlanan {} ajan temizlendi"
+  "Cleared {} completed agents": "Tamamlanan {} ajan temizlendi",
+  "Last updated": "Son güncelleme",
+  "Latest turns": "Son turlar",
+  "Session deleted": "Oturum silindi",
+  "Couldn't delete the session": "Oturum silinemedi",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\" silinecek. Silindikten sonra artık {} aracının kendi komut satırından da devam ettirilemez.",
+  "Delete session": "Oturumu sil",
+  "This session is open in a tab. Close the tab first.": "Bu oturum bir sekmede açık. Önce sekmeyi kapatın."
 }

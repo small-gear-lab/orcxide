@@ -3953,5 +3953,12 @@
   "Clear from List": "Aus der Liste entfernen",
   "Copy Title": "Titel kopieren",
   "Cleared {} completed agent": "{} abgeschlossenen Agenten entfernt",
-  "Cleared {} completed agents": "{} abgeschlossene Agenten entfernt"
+  "Cleared {} completed agents": "{} abgeschlossene Agenten entfernt",
+  "Last updated": "Zuletzt aktualisiert",
+  "Latest turns": "Letzte Gesprächsbeiträge",
+  "Session deleted": "Sitzung gelöscht",
+  "Couldn't delete the session": "Sitzung konnte nicht gelöscht werden",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "„{}“ wird gelöscht. Danach kann die Sitzung auch über die eigene Befehlszeile von {} nicht mehr fortgesetzt werden.",
+  "Delete session": "Sitzung löschen",
+  "This session is open in a tab. Close the tab first.": "Diese Sitzung ist in einem Tab geöffnet. Schließe zuerst den Tab."
 }

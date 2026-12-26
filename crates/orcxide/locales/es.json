@@ -3953,5 +3953,12 @@
   "Clear from List": "Quitar de la lista",
   "Copy Title": "Copiar título",
   "Cleared {} completed agent": "{} agente completado quitado",
-  "Cleared {} completed agents": "{} agentes completados quitados"
+  "Cleared {} completed agents": "{} agentes completados quitados",
+  "Last updated": "Última actualización",
+  "Latest turns": "Últimos turnos",
+  "Session deleted": "Sesión eliminada",
+  "Couldn't delete the session": "No se pudo eliminar la sesión",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "\"{}\" se eliminará. Una vez eliminada, tampoco podrá reanudarse desde la línea de comandos propia de {}.",
+  "Delete session": "Eliminar sesión",
+  "This session is open in a tab. Close the tab first.": "Esta sesión está abierta en una pestaña. Cierra primero la pestaña."
 }

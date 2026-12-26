@@ -5139,13 +5139,30 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
     wait_for_rows(&view, cx, 1);
     press("scope-true", cx);
     wait_for_rows(&view, cx, 2);
-    view.update_in(cx, |workbench, window, cx| {
-        let past = workbench.past.as_ref().expect("panel");
-        past.filter
-            .clone()
-            .update(cx, |filter, cx| filter.set_value("zebras", window, cx));
-        cx.notify();
-    });
+    let filter = |words: &'static str, cx: &mut VisualTestContext| {
+        view.update_in(cx, |workbench, window, cx| {
+            let past = workbench.past.as_ref().expect("panel");
+            past.filter
+                .clone()
+                .update(cx, |filter, cx| filter.set_value(words, window, cx));
+            cx.notify();
+        });
+    };
+    // One is read and deleted, which is asked first.
+    filter("yaks path:elsewhere", cx);
+    wait_for_rows(&view, cx, 1);
+    press("past-turns-0", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("past-latest").is_some());
+    let deleted = project.join("there-1.jsonl");
+    menu_of("past-0", "down down enter", cx);
+    press("cancel", cx);
+    assert!(deleted.exists());
+    menu_of("past-0", "down down enter", cx);
+    press("delete-session", cx);
+    wait_for_rows(&view, cx, 0);
+    assert!(!deleted.exists() && project.join("here-1.jsonl").exists());
+    filter("zebras", cx);
     wait_for_rows(&view, cx, 1);
     press("past-0", cx);
     wait_for(&view, "resumed here-1", cx);

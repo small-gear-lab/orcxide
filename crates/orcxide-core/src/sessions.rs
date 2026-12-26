@@ -7,6 +7,8 @@ mod calls;
 pub use calls::{Call, Change, FileEdit, Line};
 mod chats;
 mod databases;
+mod deletion;
+pub use deletion::{delete_session, session_is_deletable};
 mod devin;
 mod documents;
 mod graphs;
@@ -220,6 +222,10 @@ pub struct Session {
     pub title: String,
     /// Seconds since 1970 of the last change.
     pub modified: u64,
+    /// When it was started, as far as its file says; else when it was changed last.
+    pub created: u64,
+    /// What it was read from. For a row of a database it names no file.
+    pub file: PathBuf,
     /// What was said, in lower case, as far as it is kept.
     pub text: String,
     /// The last thing that was said, on one line.
@@ -726,6 +732,8 @@ impl Reading {
             directory: self.directory,
             title,
             modified,
+            created: modified,
+            file: PathBuf::new(),
             text: self.text,
             preview,
         })
@@ -958,7 +966,21 @@ fn listed(files: &[Candidate], known: &mut Cache, workers: usize) -> Vec<Session
         }
         found[at] = session;
     }
-    found.into_iter().flatten().collect()
+    let found = found.into_iter().zip(files);
+    let found = found.filter_map(|(session, candidate)| {
+        let mut session = session?;
+        session.created = born(&candidate.file).unwrap_or(session.modified);
+        session.file.clone_from(&candidate.file);
+        Some(session)
+    });
+    found.collect()
+}
+
+/// When `file` was made, where the file system says so.
+fn born(file: &Path) -> Option<u64> {
+    let made = fs::metadata(file).and_then(|found| found.created()).ok()?;
+    let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_secs())
 }
 
 /// Read files on several threads, and keep their order.

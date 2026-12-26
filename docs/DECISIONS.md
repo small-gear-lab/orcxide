@@ -3655,3 +3655,18 @@ list and copies its title or path. Ctrl+click picks several and Shift+click all 
 together. "Clear completed" takes the listed ones that are done or failed, and "Undo" brings them back. Clearing closes
 no tab and ends no agent, so it does not ask; one comes back by itself when its status changes. What was cleared is not
 kept over a restart. Not built: the marks of bot items, which are not in this list.
+
+## The session history: groups, order, latest turns and deletion (#643)
+
+As in Orca, the sessions are under their project (else the last two parts of their directory), folder or agent, ordered
+by when they were changed last or made; `repo:` in the filter looks at that project, `path:` at the directory and the
+file, and every word has to fit. "Latest turns" shows the last six things said. "Delete" in the menu of a row asks, and
+is not to be turned off: it cannot be undone.
+
+- Deleted are the sessions of one file: of Claude Code (with its directory of subagents and its `session-env`), Gemini
+  CLI, Copilot, Droid, Pi, OMP, OpenClaw and CodeBuddy. Codex deletes its own (`codex delete --force`). A link, and
+  anything not really inside the place of its agent, is refused.
+- A session that is open in a tab is not deleted; Orca closes the tab instead.
+- Not deleted here: those of agents that keep a directory or a database for each (Cursor, Grok, Cline, Rovo,
+  Antigravity, Devin, OpenCode, Hermes and the others).
+- The time a session was made is that of its file, where the file system says it.

@@ -3953,5 +3953,12 @@
   "Clear from List": "從清單中清除",
   "Copy Title": "複製標題",
   "Cleared {} completed agent": "已清除 {} 個已完成的代理",
-  "Cleared {} completed agents": "已清除 {} 個已完成的代理"
+  "Cleared {} completed agents": "已清除 {} 個已完成的代理",
+  "Last updated": "最後更新",
+  "Latest turns": "最近輪次",
+  "Session deleted": "工作階段已刪除",
+  "Couldn't delete the session": "無法刪除工作階段",
+  "“{}” will be deleted. Once deleted, it will no longer be resumable from {}'s own command line either.": "「{}」將被刪除。刪除後，也將無法透過 {} 自身的命令列恢復。",
+  "Delete session": "刪除工作階段",
+  "This session is open in a tab. Close the tab first.": "此工作階段已在分頁中開啟。請先關閉分頁。"
 }
