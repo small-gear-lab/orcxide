@@ -3,6 +3,8 @@
 //   src/renderer/src/components/link-actions/LinkActionPopover.tsx
 //   src/renderer/src/components/terminal-pane/links/files/terminal-file-link-actions.ts
 //   src/renderer/src/lib/browser/navigation/http-link-destinations.ts
+// and what a plain and a middle click do, commit 544803b9c:
+//   src/renderer/src/components/terminal-pane/links/gestures/terminal-link-click-behavior.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What can be done with a link that was clicked: open it where one says, or copy it.
@@ -17,7 +19,7 @@ use gpui_kit::*;
 use super::links::{Destination, Found};
 use super::{PaneEvent, TerminalView, WebLinks};
 use crate::browser::links::{opens_in_app, web};
-use crate::config::Config;
+use crate::config::{Config, LinkClick};
 use crate::i18n::tr;
 
 /// The card while it is open.
@@ -130,6 +132,34 @@ impl TerminalView {
         if selected || !same {
             return;
         }
+        match self.settings.link_click {
+            LinkClick::Actions => self.show_link_actions(found, pressed, cx),
+            LinkClick::Open => {
+                self.open_link(at, false, cx);
+            }
+            LinkClick::Usual => {}
+        }
+    }
+
+    /// A press of the middle button: whether it was on a web address and did something with it.
+    pub(super) fn middle_click_link(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) -> bool {
+        let Some(found) = self
+            .link_at(at)
+            .filter(|found| matches!(found.destination, Destination::Address(_)))
+        else {
+            return false;
+        };
+        match self.settings.link_middle_click {
+            LinkClick::Actions => self.show_link_actions(found, at, cx),
+            LinkClick::Open => {
+                self.open_link(at, false, cx);
+            }
+            LinkClick::Usual => return false,
+        }
+        true
+    }
+
+    fn show_link_actions(&mut self, found: Found, pressed: Point<Pixels>, cx: &mut Context<Self>) {
         self.actions = Some(LinkActions {
             at: pressed,
             rows: rows(&found.destination, self.web_links),

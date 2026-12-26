@@ -12,7 +12,7 @@ use gpui_kit::{
 use orcxide_terminal::{Cursor, Session, SpawnOptions};
 
 use super::{FIRST_SIZE, TerminalView, bind_keys};
-use crate::config::{CursorStyle, FontConfig, TerminalConfig};
+use crate::config::{CursorStyle, FontConfig, LinkClick, TerminalConfig};
 use gpui_kit::EntityInputHandler as _;
 
 /// A pane that runs a shell script, with the terminal left as a program finds it.
@@ -564,4 +564,43 @@ fn a_plain_click_on_a_link_offers_to_open_or_copy_it(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/x"));
     cx.run_until_parked();
     assert!(cx.debug_bounds("link-card").is_none());
+}
+
+#[gpui_kit::test]
+fn a_click_on_a_link_does_what_is_chosen_for_it(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'see https://example.com/x now'; sleep 30", cx);
+    wait_for(&view, "see https://example.com/x now", cx);
+    let link = cell(&view, 0, 8.5, cx);
+    let choose = |click, middle, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |view, cx| {
+                let settings = TerminalConfig {
+                    link_click: click,
+                    link_middle_click: middle,
+                    ..TerminalConfig::default()
+                };
+                view.configure(FontConfig::default(), settings, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let middle = |cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(link, MouseButton::Middle, Modifiers::default());
+        cx.simulate_mouse_up(link, MouseButton::Middle, Modifiers::default());
+        cx.run_until_parked();
+    };
+    choose(LinkClick::Usual, LinkClick::Usual, cx);
+    cx.simulate_click(link, Modifiers::default());
+    middle(cx);
+    assert_eq!(cx.opened_url(), None);
+    assert!(cx.debug_bounds("link-card").is_none());
+    choose(LinkClick::Usual, LinkClick::Actions, cx);
+    middle(cx);
+    assert!(cx.debug_bounds("link-card").is_some());
+    assert_eq!(cx.opened_url(), None);
+    // The card that is open would take the next click.
+    cx.update(|_, cx| view.update(cx, |view, _| view.actions = None));
+    choose(LinkClick::Open, LinkClick::Usual, cx);
+    cx.simulate_click(link, Modifiers::default());
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/x"));
 }

@@ -3838,5 +3838,14 @@
   "Choose pet": "選擇寵物",
   "Upload your own…": "上傳你自己的…",
   "Remove {}": "移除 {}",
-  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "請選擇 PNG、JPEG、GIF、WebP 或 SVG 圖片。"
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "請選擇 PNG、JPEG、GIF、WebP 或 SVG 圖片。",
+  "Plain click": "一般點選",
+  "What a click on a link does. Ctrl-click always opens the link directly.": "按一下連結時的動作。Ctrl+按一下一律直接開啟連結。",
+  "Show actions": "顯示操作",
+  "Require Ctrl-click for files": "檔案需按住 Ctrl 點選",
+  "Middle click": "中鍵點選",
+  "Choose what a mouse-wheel click does on a detected terminal URL.": "選擇以滑鼠滾輪點選終端機中偵測到的 URL 時要執行的操作。",
+  "Use default behavior": "使用預設行為",
+  "Open links in the background": "在背景開啟連結",
+  "Open links in the orcxide browser without leaving the terminal.": "在 orcxide 瀏覽器中開啟連結而不離開終端機。"
 }

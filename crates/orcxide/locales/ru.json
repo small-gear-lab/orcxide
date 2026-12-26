@@ -3838,5 +3838,14 @@
   "Choose pet": "Выбрать питомца",
   "Upload your own…": "Загрузить своего…",
   "Remove {}": "Удалить {}",
-  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "Выберите изображение PNG, JPEG, GIF, WebP или SVG."
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "Выберите изображение PNG, JPEG, GIF, WebP или SVG.",
+  "Plain click": "Обычный щелчок",
+  "What a click on a link does. Ctrl-click always opens the link directly.": "Что делает щелчок по ссылке. Ctrl+щелчок всегда открывает её сразу.",
+  "Show actions": "Показать действия",
+  "Require Ctrl-click for files": "Требовать Ctrl + щелчок для открытия файлов",
+  "Middle click": "Средний щелчок",
+  "Choose what a mouse-wheel click does on a detected terminal URL.": "Выберите действие нажатия колеса мыши по обнаруженному URL терминала.",
+  "Use default behavior": "Поведение по умолчанию",
+  "Open links in the background": "Открывать ссылки в фоне",
+  "Open links in the orcxide browser without leaving the terminal.": "Открывать ссылки в браузере orcxide, не уходя из терминала."
 }

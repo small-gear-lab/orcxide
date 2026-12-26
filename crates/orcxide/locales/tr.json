@@ -3838,5 +3838,14 @@
   "Choose pet": "Evcil hayvan seçin",
   "Upload your own…": "Kendinizinkini yükleyin…",
   "Remove {}": "{} öğesini kaldır",
-  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG, JPEG, GIF, WebP veya SVG görseli seçin."
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG, JPEG, GIF, WebP veya SVG görseli seçin.",
+  "Plain click": "Düz tıklama",
+  "What a click on a link does. Ctrl-click always opens the link directly.": "Bir bağlantıya tıklamanın ne yaptığı. Ctrl+tıklama bağlantıyı her zaman doğrudan açar.",
+  "Show actions": "Eylemleri göster",
+  "Require Ctrl-click for files": "Dosyaları açmak için Ctrl+tıklamayı zorunlu kıl",
+  "Middle click": "Orta tık",
+  "Choose what a mouse-wheel click does on a detected terminal URL.": "Tespit edilen bir terminal URL'sinde fare tekerleği tıklamasının ne yapacağını seçin.",
+  "Use default behavior": "Varsayılan davranışı kullan",
+  "Open links in the background": "Bağlantıları arka planda aç",
+  "Open links in the orcxide browser without leaving the terminal.": "Terminalden ayrılmadan bağlantıları orcxide tarayıcısında açar."
 }

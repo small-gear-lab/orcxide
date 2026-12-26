@@ -3575,3 +3575,13 @@ one session. Arguments of the user that name a model or an effort stand, and the
   while one works, shows something to review after one finished unseen, and idles. It can be dragged, hidden, sized
   (60 to 360) and replaced by an image from the menu in the status bar, which keeps the file where it is. Orca's pet
   bundles, sprite sheets and the window outside the program are not built.
+
+## Links and chat (#649)
+
+- What a plain click and a middle click on a link of a terminal do (`terminal.link_click`,
+  `terminal.link_middle_click`) has Orca's choices, wording and defaults: the card of actions, opening it, or nothing of
+  its own, in which case Ctrl-click is needed. The middle click applies to web addresses only, and a program that takes
+  the mouse gets it first. Links of a chat are not governed by these.
+- `browser.open_links_in_background` opens a link in the view of the browser without turning to it. Orca's "split or
+  tab" placement has nothing to apply to while the browser is a view of its own. Labels for localhost per worktree are
+  not built.

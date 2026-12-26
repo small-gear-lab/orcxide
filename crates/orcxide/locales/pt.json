@@ -3838,5 +3838,14 @@
   "Choose pet": "Escolher bichinho",
   "Upload your own…": "Enviar o seu…",
   "Remove {}": "Remover {}",
-  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "Escolha uma imagem PNG, JPEG, GIF, WebP ou SVG."
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "Escolha uma imagem PNG, JPEG, GIF, WebP ou SVG.",
+  "Plain click": "Clique simples",
+  "What a click on a link does. Ctrl-click always opens the link directly.": "O que um clique em um link faz. Ctrl+clique sempre abre o link diretamente.",
+  "Show actions": "Mostrar ações",
+  "Require Ctrl-click for files": "Exigir Ctrl+clique para abrir arquivos",
+  "Middle click": "Clique do meio",
+  "Choose what a mouse-wheel click does on a detected terminal URL.": "Escolha o que um clique da roda do mouse faz em uma URL detectada no terminal.",
+  "Use default behavior": "Usar comportamento padrão",
+  "Open links in the background": "Abrir links em segundo plano",
+  "Open links in the orcxide browser without leaving the terminal.": "Abre links no navegador do orcxide sem sair do terminal."
 }

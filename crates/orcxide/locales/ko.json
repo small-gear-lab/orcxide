@@ -3838,5 +3838,14 @@
   "Choose pet": "애완동물 선택",
   "Upload your own…": "직접 업로드하세요…",
   "Remove {}": "{} 제거",
-  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG, JPEG, GIF, WebP 또는 SVG 이미지를 선택하세요."
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG, JPEG, GIF, WebP 또는 SVG 이미지를 선택하세요.",
+  "Plain click": "일반 클릭",
+  "What a click on a link does. Ctrl-click always opens the link directly.": "링크를 클릭했을 때의 동작입니다. Ctrl+클릭은 항상 링크를 바로 엽니다.",
+  "Show actions": "동작 메뉴 표시",
+  "Require Ctrl-click for files": "파일을 열려면 Ctrl+클릭 필요",
+  "Middle click": "가운데 클릭",
+  "Choose what a mouse-wheel click does on a detected terminal URL.": "감지된 터미널 URL에서 마우스 휠 클릭이 수행하는 작업을 선택합니다.",
+  "Use default behavior": "기본 동작 사용",
+  "Open links in the background": "백그라운드에서 링크 열기",
+  "Open links in the orcxide browser without leaving the terminal.": "터미널을 벗어나지 않고 orcxide 브라우저에서 링크를 엽니다."
 }

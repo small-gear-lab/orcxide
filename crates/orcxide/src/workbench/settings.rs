@@ -1143,6 +1143,34 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::TUI_SCROLL),
     },
     Setting {
+        key: "terminal.link_click",
+        section: Section::Terminal,
+        title: "Plain click",
+        said: "What a click on a link does. Ctrl-click always opens the link directly.",
+        control: Control::Named(
+            &[
+                ("actions", "Show actions"),
+                ("open", "Open link"),
+                ("none", "Require Ctrl-click for files"),
+            ],
+            |c| c.terminal.link_click.said(),
+        ),
+    },
+    Setting {
+        key: "terminal.link_middle_click",
+        section: Section::Terminal,
+        title: "Middle click",
+        said: "Choose what a mouse-wheel click does on a detected terminal URL.",
+        control: Control::Named(
+            &[
+                ("actions", "Show actions"),
+                ("open", "Open link"),
+                ("none", "Use default behavior"),
+            ],
+            |c| c.terminal.link_middle_click.said(),
+        ),
+    },
+    Setting {
         key: "terminal.copy_on_select",
         section: Section::Terminal,
         title: "Copy on select",
@@ -1333,6 +1361,13 @@ const SETTINGS: &[Setting] = &[
         title: "Link routing",
         said: "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.",
         control: Control::Switch(|c| c.browser.open_links_in_app),
+    },
+    Setting {
+        key: "browser.open_links_in_background",
+        section: Section::Browser,
+        title: "Open links in the background",
+        said: "Open links in the orcxide browser without leaving the terminal.",
+        control: Control::Switch(|c| c.browser.open_links_in_background),
     },
     Setting {
         key: "browser.open_links_modifier_inverts",

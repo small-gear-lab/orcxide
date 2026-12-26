@@ -749,6 +749,8 @@ pub enum Percentage {
 /// The browser that `orcxide browser` drives.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
 pub struct BrowserConfig {
     /// A Chromium; the one that is installed, without this.
     pub program: Option<String>,
@@ -760,6 +762,8 @@ pub struct BrowserConfig {
     pub open_links_prompted: bool,
     /// Shift with Ctrl+click opens a link in the other of the two browsers, not always in that of the system.
     pub open_links_modifier_inverts: bool,
+    /// A link that opens in the view of the browser does so without turning to it.
+    pub open_links_in_background: bool,
     /// What a new tab of the browser view opens; an empty page without this.
     pub home_page: String,
     /// Where the address bar searches.
@@ -1287,6 +1291,29 @@ impl CleanupConfig {
     }
 }
 
+/// What a click on a link does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LinkClick {
+    /// Show what can be done with it.
+    Actions,
+    Open,
+    /// Nothing of its own: a plain click wants Ctrl, a middle click does what it does elsewhere.
+    #[serde(rename = "none")]
+    Usual,
+}
+
+impl LinkClick {
+    /// As the file says it.
+    pub const fn said(self) -> &'static str {
+        match self {
+            Self::Actions => "actions",
+            Self::Open => "open",
+            Self::Usual => "none",
+        }
+    }
+}
+
 /// The cursor and the history of the terminal. The names and the defaults are those of Orca.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -1312,6 +1339,10 @@ pub struct TerminalConfig {
     pub copy_on_select: bool,
     /// The middle button pastes the primary selection.
     pub middle_click_paste: bool,
+    /// What a plain click on a link does.
+    pub link_click: LinkClick,
+    /// What a click of the middle button on a web address does.
+    pub link_middle_click: LinkClick,
     /// The right button pastes; with Ctrl it opens the menu.
     pub right_click_to_paste: bool,
     /// Pixels left and right of the text.
@@ -1398,6 +1429,8 @@ impl Default for TerminalConfig {
             colors_light: BTreeMap::new(),
             copy_on_select: false,
             middle_click_paste: true,
+            link_click: LinkClick::Actions,
+            link_middle_click: LinkClick::Open,
             right_click_to_paste: false,
             padding_x: 4,
             padding_y: 4,

@@ -3837,5 +3837,14 @@
   "Choose pet": "ペットを選択",
   "Upload your own…": "カスタムペットをアップロード…",
   "Remove {}": "{} を削除",
-  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG、JPEG、GIF、WebP、SVGの画像を選んでください。"
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG、JPEG、GIF、WebP、SVGの画像を選んでください。",
+  "Plain click": "通常クリック",
+  "What a click on a link does. Ctrl-click always opens the link directly.": "リンクをクリックしたときの動作です。Ctrl+クリックは常にリンクを直接開きます。",
+  "Show actions": "操作を表示",
+  "Require Ctrl-click for files": "ファイルを開く際に Ctrl+クリックを必須にする",
+  "Middle click": "中クリック",
+  "Choose what a mouse-wheel click does on a detected terminal URL.": "検出されたターミナル URL をマウスホイールでクリックしたときの動作を選択します。",
+  "Use default behavior": "既定の動作を使う",
+  "Open links in the background": "リンクをバックグラウンドで開く",
+  "Open links in the orcxide browser without leaving the terminal.": "ターミナルを離れずに orcxide のブラウザーでリンクを開きます。"
 }

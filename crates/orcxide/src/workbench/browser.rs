@@ -707,7 +707,17 @@ impl Workbench {
             return cx.open_url(&url);
         }
         if self.overlay != Some(Overlay::Browser) {
-            self.toggle_browser(window, cx);
+            if Config::load()
+                .unwrap_or_default()
+                .browser
+                .open_links_in_background
+            {
+                if self.browser.fields.is_none() {
+                    self.make_browser(window, cx);
+                }
+            } else {
+                self.toggle_browser(window, cx);
+            }
         }
         self.browse(Ask::Link(url), window, cx);
     }
