@@ -59,6 +59,8 @@ enum Control {
     Text(fn(&Config) -> String),
     /// A color that is typed.
     Color(fn(&Config) -> String),
+    /// The icon in the tray: one of the built in ones, or an image of the user.
+    AppIcon,
     /// A font: typed, or chosen among the installed ones.
     Font(fn(&Config) -> String),
     /// The sound of the notifications, from a menu.
@@ -776,6 +778,13 @@ const SETTINGS: &[Setting] = &[
         title: "Interface font",
         said: "Choose the font used by the orcxide interface.",
         control: Control::Font(|c| c.appearance.font_family.clone()),
+    },
+    Setting {
+        key: "appearance.app_icon",
+        section: Section::Appearance,
+        title: "App icon",
+        said: "Appears in the system tray.",
+        control: Control::AppIcon,
     },
     Setting {
         key: "window.minimize_to_tray_on_close",
@@ -1697,7 +1706,8 @@ impl Setting {
             | Control::Zoom
             | Control::Cleanup
             | Control::Sessions
-            | Control::Looks(_) => None,
+            | Control::Looks(_)
+            | Control::AppIcon => None,
         }
     }
 
@@ -1706,6 +1716,7 @@ impl Setting {
         !matches!(
             self.control,
             Control::Font(_)
+                | Control::AppIcon
                 | Control::Sound
                 | Control::Volume
                 | Control::Test
@@ -1743,6 +1754,7 @@ impl Setting {
 
 /// The settings that no switch or choice gives, lists and tables among them.
 const VALUES: &[&str] = &[
+    "appearance.app_icon_file",
     "notifications.sources.muted_hosts",
     "font.fallbacks",
     "plugin_theme",
@@ -2248,6 +2260,7 @@ impl Workbench {
         self.set_notifications(config.notifications.clone());
         self.set_drafts(config.drafts.clone());
         self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
+        self.set_app_icon(&config.appearance, cx);
         self.set_bots_enabled(config.bots.enabled);
         self.set_external_editor(config.external_editor.clone());
         self.set_open_in(config.open_in_applications.0.clone());
@@ -2446,6 +2459,7 @@ impl Workbench {
             Control::Rows => self.rows_control(config, fixed, cx),
             Control::Text(_) | Control::Color(_) => self.text_control(key, fixed),
             Control::Font(_) => self.font_control(key, fixed, cx),
+            Control::AppIcon => Self::app_icon_control(config, fixed, cx),
             Control::Sound => Self::sound_control(config, fixed, cx),
             Control::Volume => Self::volume_control(config, fixed, cx),
             Control::Test => Self::test_control(cx),

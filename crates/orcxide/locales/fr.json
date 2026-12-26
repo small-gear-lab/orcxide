@@ -3814,5 +3814,19 @@
   "Less often": "Moins souvent",
   "Installed fonts": "Polices installées",
   "Font of the terminal. Empty for the monospace font of the theme.": "Police du terminal. Vide pour la police à chasse fixe du thème.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Hauteur de ligne du terminal, en multiple de la taille de police."
+  "The height of a line of the terminal, as a multiple of the font size.": "Hauteur de ligne du terminal, en multiple de la taille de police.",
+  "App icon": "Icône de l'app",
+  "Appears in the system tray.": "Apparaît dans la zone de notification.",
+  "Classic": "Classique",
+  "Custom…": "Personnalisée…",
+  "Replace custom icon…": "Remplacer l'icône personnalisée…",
+  "Remove custom icon": "Supprimer l'icône personnalisée",
+  "Choose app icon": "Choisir l'icône de l'application",
+  "Could not read the selected file.": "Impossible de lire le fichier sélectionné.",
+  "Image is larger than 10 MB.": "L’image dépasse 10 Mo.",
+  "Unsupported image. Pick a PNG or JPEG file.": "Image non prise en charge. Choisissez un fichier PNG ou JPEG.",
+  "App icons must be square.": "Les icônes d'application doivent être carrées.",
+  "Image must be at least 64×64 pixels.": "L’image doit faire au moins 64×64 pixels.",
+  "Image must be at most 2048×2048 pixels.": "L’image doit faire au plus 2048×2048 pixels.",
+  "Could not decode the selected image.": "Impossible de décoder l'image sélectionnée."
 }

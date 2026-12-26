@@ -24,7 +24,7 @@ markdown = "1.0"
 # To find the occurrences of a selection in the editor, whatever their case.
 regex = "1"
 # Already part of GPUI. Here to read the size of a picture before it is drawn, and to draw those of a terminal.
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 serde = { version = "1.0", features = ["derive"] }
 # The order of what a user wrote into a JSON file of an agent is kept when it is edited.

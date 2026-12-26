@@ -9,14 +9,15 @@
 use std::path::PathBuf;
 use std::thread;
 
-use gpui_kit::{AppContext as _, Context, Window};
+use gpui_kit::{AppContext as _, Context, PathPromptOptions, Window};
 
 use super::Workbench;
 use super::attention::notify;
 use super::settings::Section;
+use crate::config::{AppIcon, AppearanceConfig};
 use crate::i18n::tr;
 use crate::status::Status;
-use crate::tray::{Asked, Tray};
+use crate::tray::{Art, Asked, Tray};
 
 #[derive(Default)]
 pub(super) struct TrayIcon {
@@ -28,6 +29,9 @@ pub(super) struct TrayIcon {
     keep: bool,
     /// Made when it was said once that the program keeps running.
     said: Option<PathBuf>,
+    /// The chosen icon and the file of a custom one, and what is drawn for them.
+    chosen: (AppIcon, String),
+    art: Art,
 }
 
 /// What a close of the window does while the setting is on.
@@ -66,6 +70,7 @@ impl Workbench {
                 return;
             };
             let kept = this.update(cx, |this, _| {
+                tray.set_art(this.tray.art.clone());
                 tray.set_waiting(this.tray.waiting);
                 this.tray.tray = Some(tray);
             });
@@ -101,6 +106,74 @@ impl Workbench {
 
     pub const fn set_minimize_to_tray(&mut self, keep: bool) {
         self.tray.keep = keep;
+    }
+
+    /// Draw the icon that is chosen; the image of the user is read off the thread of the window.
+    pub fn set_app_icon(&mut self, appearance: &AppearanceConfig, cx: &Context<Self>) {
+        let chosen = (appearance.app_icon, appearance.app_icon_file.clone());
+        if self.tray.chosen == chosen {
+            return;
+        }
+        self.tray.chosen.clone_from(&chosen);
+        let read = cx.background_spawn({
+            let (icon, file) = chosen.clone();
+            async move { Art::chosen(icon, std::path::Path::new(&file)) }
+        });
+        cx.spawn(async move |this, cx| {
+            let art = read.await;
+            let _ = this.update(cx, |this, _| {
+                // Another may have been chosen meanwhile.
+                if this.tray.chosen == chosen {
+                    this.tray.art = art.clone();
+                    if let Some(tray) = &this.tray.tray {
+                        tray.set_art(art);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Ask for an image and take it as the icon; what is wrong with it is said.
+    pub(super) fn pick_app_icon(window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(tr("Choose app icon").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picked.await else {
+                return;
+            };
+            if let Some(path) = paths.into_iter().next() {
+                let _ = this.update_in(cx, |_, window, cx| {
+                    Self::take_app_icon(path, window, cx);
+                });
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn take_app_icon(path: PathBuf, window: &Window, cx: &Context<Self>) {
+        let read = cx.background_spawn(async move {
+            crate::tray::custom(&path).map(|_| path.to_string_lossy().into_owned())
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let read = read.await;
+            let _ = this.update_in(cx, |this, window, cx| match read {
+                Ok(file) => {
+                    let key = "appearance.app_icon_file";
+                    this.put_setting(key, Some(file.into()), window, cx);
+                    this.put_setting("appearance.app_icon", Some("custom".into()), window, cx);
+                }
+                Err(problem) => {
+                    this.sidebar.report(tr(problem).to_owned());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// Where it is noted that the notice of the tray was shown.

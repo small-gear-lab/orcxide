@@ -262,6 +262,17 @@ pub struct NewTabMenuConfig {
 }
 
 /// The typeface and the size of the window.
+/// The pictures of the icon in the tray.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AppIcon {
+    #[default]
+    Classic,
+    Light,
+    Blue,
+    Custom,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 // Each is a switch of its own in the settings.
@@ -287,6 +298,10 @@ pub struct AppearanceConfig {
     pub status_bar_ssh: bool,
     pub status_bar_resources: bool,
     pub status_bar_ports: bool,
+    /// Which picture the icon in the tray is.
+    pub app_icon: AppIcon,
+    /// The image of `custom`: a square PNG or JPEG, read from where it is.
+    pub app_icon_file: String,
 }
 
 impl Default for AppearanceConfig {
@@ -304,6 +319,8 @@ impl Default for AppearanceConfig {
             status_bar_ssh: true,
             status_bar_resources: true,
             status_bar_ports: true,
+            app_icon: AppIcon::default(),
+            app_icon_file: String::new(),
         }
     }
 }

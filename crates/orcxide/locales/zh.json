@@ -3814,5 +3814,19 @@
   "Less often": "降低频率",
   "Installed fonts": "已安装的字体",
   "Font of the terminal. Empty for the monospace font of the theme.": "终端字体。留空则使用主题的等宽字体。",
-  "The height of a line of the terminal, as a multiple of the font size.": "终端行高（字号的倍数）。"
+  "The height of a line of the terminal, as a multiple of the font size.": "终端行高（字号的倍数）。",
+  "App icon": "应用程序图标",
+  "Appears in the system tray.": "显示在系统托盘中。",
+  "Classic": "经典",
+  "Custom…": "自定义…",
+  "Replace custom icon…": "替换自定义图标…",
+  "Remove custom icon": "移除自定义图标",
+  "Choose app icon": "选择应用程序图标",
+  "Could not read the selected file.": "无法读取所选文件",
+  "Image is larger than 10 MB.": "图片超过 10 MB。",
+  "Unsupported image. Pick a PNG or JPEG file.": "不支持此图片格式，请选择 PNG 或 JPEG 文件",
+  "App icons must be square.": "应用图标必须是正方形",
+  "Image must be at least 64×64 pixels.": "图片至少需要 64×64 像素。",
+  "Image must be at most 2048×2048 pixels.": "图片最大为 2048×2048 像素。",
+  "Could not decode the selected image.": "无法解码所选图片"
 }

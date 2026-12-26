@@ -3814,5 +3814,19 @@
   "Less often": "Com menos frequência",
   "Installed fonts": "Fontes instaladas",
   "Font of the terminal. Empty for the monospace font of the theme.": "Fonte do terminal. Vazio para a fonte monoespaçada do tema.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Altura da linha do terminal, como múltiplo do tamanho da fonte."
+  "The height of a line of the terminal, as a multiple of the font size.": "Altura da linha do terminal, como múltiplo do tamanho da fonte.",
+  "App icon": "Ícone do App",
+  "Appears in the system tray.": "Aparece na bandeja do sistema.",
+  "Classic": "Clássico",
+  "Custom…": "Personalizado…",
+  "Replace custom icon…": "Substituir ícone personalizado…",
+  "Remove custom icon": "Remover ícone personalizado",
+  "Choose app icon": "Escolher ícone do app",
+  "Could not read the selected file.": "Não foi possível ler o arquivo selecionado.",
+  "Image is larger than 10 MB.": "A imagem tem mais de 10 MB.",
+  "Unsupported image. Pick a PNG or JPEG file.": "Imagem não suportada. Escolha um arquivo PNG ou JPEG.",
+  "App icons must be square.": "Os ícones de app precisam ser quadrados.",
+  "Image must be at least 64×64 pixels.": "A imagem deve ter pelo menos 64×64 pixels.",
+  "Image must be at most 2048×2048 pixels.": "A imagem deve ter no máximo 2048×2048 pixels.",
+  "Could not decode the selected image.": "Não foi possível decodificar a imagem selecionada."
 }

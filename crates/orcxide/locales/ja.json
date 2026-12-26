@@ -3813,5 +3813,19 @@
   "Less often": "低頻度",
   "Installed fonts": "インストール済みのフォント",
   "Font of the terminal. Empty for the monospace font of the theme.": "ターミナルのフォントです。空欄の場合はテーマの等幅フォントを使います。",
-  "The height of a line of the terminal, as a multiple of the font size.": "ターミナルの行の高さ（フォントサイズの倍数）です。"
+  "The height of a line of the terminal, as a multiple of the font size.": "ターミナルの行の高さ（フォントサイズの倍数）です。",
+  "App icon": "アプリアイコン",
+  "Appears in the system tray.": "システムトレイに表示されます。",
+  "Classic": "クラシック",
+  "Custom…": "カスタム…",
+  "Replace custom icon…": "カスタムアイコンを置き換え…",
+  "Remove custom icon": "カスタムアイコンを削除",
+  "Choose app icon": "アプリアイコンを選択",
+  "Could not read the selected file.": "選択したファイルを読み取れませんでした。",
+  "Image is larger than 10 MB.": "画像が10 MBを超えています。",
+  "Unsupported image. Pick a PNG or JPEG file.": "サポートされていない画像です。PNG または JPEG ファイルを選択してください。",
+  "App icons must be square.": "アプリアイコンは正方形である必要があります。",
+  "Image must be at least 64×64 pixels.": "画像は64×64ピクセル以上にしてください。",
+  "Image must be at most 2048×2048 pixels.": "画像は2048×2048ピクセル以下にしてください。",
+  "Could not decode the selected image.": "選択した画像をデコードできませんでした。"
 }

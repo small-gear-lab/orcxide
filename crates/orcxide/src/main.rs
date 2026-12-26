@@ -516,6 +516,7 @@ fn apply(
     workbench.set_agents(config.agents);
     workbench.set_notifications(config.notifications);
     workbench.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
+    workbench.set_app_icon(&config.appearance, cx);
     workbench.set_external_editor(config.external_editor);
     workbench.set_open_in(config.open_in_applications.0);
     workbench.set_floating(config.floating);

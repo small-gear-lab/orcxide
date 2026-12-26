@@ -20,8 +20,11 @@ use gpui_kit::*;
 use orcxide_terminal::Rgb;
 
 use super::Workbench;
+use crate::config::AppIcon;
 use crate::config::{Config, SCROLLBACK_ROWS};
 use crate::i18n::{tr, trf};
+use gpui_kit::component::Selectable as _;
+use gpui_kit::component::button::ButtonVariants as _;
 
 /// The sizes of the text that the window offers; the file may hold others.
 const FONT_SIZES: (f64, f64) = (10.0, 24.0);
@@ -359,6 +362,65 @@ impl Workbench {
             self.input_of(key)
                 .map(|input| div().w(px(180.)).child(Input::new(input).disabled(fixed))),
         )
+    }
+
+    /// The built in icons, the image of the user, and the buttons to take or drop one.
+    pub(super) fn app_icon_control(config: &Config, fixed: bool, cx: &Context<Self>) -> Div {
+        let appearance = &config.appearance;
+        let has_custom = !appearance.app_icon_file.is_empty();
+        let choices = [
+            (AppIcon::Classic, "classic", "Classic"),
+            (AppIcon::Light, "light", "Light"),
+            (AppIcon::Blue, "blue", "Blue"),
+            (AppIcon::Custom, "custom", "Custom"),
+        ];
+        let choices = choices
+            .into_iter()
+            .filter(|(icon, ..)| *icon != AppIcon::Custom || has_custom)
+            .map(|(icon, value, said)| {
+                Button::new(SharedString::from(format!("app-icon-{value}")))
+                    .debug_selector(move || format!("app-icon-{value}"))
+                    .small()
+                    .label(tr(said))
+                    .selected(appearance.app_icon == icon)
+                    .disabled(fixed)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let key = "appearance.app_icon";
+                        this.put_setting(key, Some(value.into()), window, cx);
+                    }))
+            });
+        let take = Button::new("app-icon-take")
+            .debug_selector(|| "app-icon-take".to_owned())
+            .outline()
+            .small()
+            .label(tr(if has_custom {
+                "Replace custom icon…"
+            } else {
+                "Custom…"
+            }))
+            .disabled(fixed)
+            .on_click(cx.listener(|_, _, window, cx| Self::pick_app_icon(window, cx)));
+        // Only the setting forgets the image: the file stays where it is.
+        let remove = has_custom.then(|| {
+            Button::new("app-icon-remove")
+                .debug_selector(|| "app-icon-remove".to_owned())
+                .ghost()
+                .small()
+                .label(tr("Remove custom icon"))
+                .disabled(fixed)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.put_setting("appearance.app_icon", None, window, cx);
+                    this.put_setting("appearance.app_icon_file", None, window, cx);
+                }))
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_end()
+            .gap_1()
+            .children(choices)
+            .child(take)
+            .children(remove)
     }
 
     /// The field of a font, with the installed ones to choose from beside it.

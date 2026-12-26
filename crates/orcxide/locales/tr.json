@@ -3814,5 +3814,19 @@
   "Less often": "Daha seyrek",
   "Installed fonts": "Yüklü yazı tipleri",
   "Font of the terminal. Empty for the monospace font of the theme.": "Terminalin yazı tipi. Boşsa temanın eş aralıklı yazı tipi kullanılır.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Yazı tipi boyutunun katı olarak terminal satır yüksekliği."
+  "The height of a line of the terminal, as a multiple of the font size.": "Yazı tipi boyutunun katı olarak terminal satır yüksekliği.",
+  "App icon": "Uygulama Simgesi",
+  "Appears in the system tray.": "Sistem tepsisinde görünür.",
+  "Classic": "Klasik",
+  "Custom…": "Özel…",
+  "Replace custom icon…": "Özel simgeyi değiştir…",
+  "Remove custom icon": "Özel simgeyi kaldır",
+  "Choose app icon": "Uygulama simgesini seç",
+  "Could not read the selected file.": "Seçilen dosya okunamadı.",
+  "Image is larger than 10 MB.": "Görsel 10 MB'tan büyük.",
+  "Unsupported image. Pick a PNG or JPEG file.": "Desteklenmeyen görsel. PNG veya JPEG dosyası seçin.",
+  "App icons must be square.": "Uygulama simgeleri kare olmalıdır.",
+  "Image must be at least 64×64 pixels.": "Görsel en az 64×64 piksel olmalıdır.",
+  "Image must be at most 2048×2048 pixels.": "Görsel en fazla 2048×2048 piksel olmalıdır.",
+  "Could not decode the selected image.": "Seçilen görsel çözümlenemedi."
 }

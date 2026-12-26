@@ -11977,3 +11977,63 @@ fn the_font_and_line_height_of_the_terminal_are_set_in_the_window(cx: &mut TestA
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_custom_app_icon_is_taken_only_when_it_is_fit_and_removing_it_keeps_the_file(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-own-icon-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let picture = root.join("mine.png");
+    image::RgbaImage::new(64, 64).save(&picture).expect("saved");
+    let wide = root.join("wide.png");
+    image::RgbaImage::new(128, 64).save(&wide).expect("saved");
+    let (view, cx) = workbench(cx);
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    let chosen = |user: &std::path::Path| {
+        let config = crate::config::Config::load_from(Some(user), &user.with_extension("no"));
+        let appearance = config.expect("config").appearance;
+        (appearance.app_icon, appearance.app_icon_file)
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            super::Workbench::take_app_icon(wide, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(
+            workbench.sidebar.problem(),
+            Some("App icons must be square.")
+        );
+    });
+    assert_eq!(chosen(&user).1, "");
+    cx.update(|window, cx| {
+        view.update(cx, |_, cx| {
+            super::Workbench::take_app_icon(picture.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        chosen(&user),
+        (
+            crate::config::AppIcon::Custom,
+            picture.to_string_lossy().into_owned()
+        )
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.put_setting("appearance.app_icon", None, window, cx);
+            workbench.put_setting("appearance.app_icon_file", None, window, cx);
+        });
+    });
+    assert_eq!(chosen(&user).1, "");
+    assert!(picture.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

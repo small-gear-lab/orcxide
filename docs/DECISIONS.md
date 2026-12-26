@@ -3566,3 +3566,7 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - The terminal's font (`font.family`) and line height (`font.line_height`, a multiple of the size, 0.8 to 3) are
   settings. Each field of a font (terminal, interface, editor, chat) can be typed or picked from the installed families.
   The line height keeps orcxide's default of 1.35; Orca's is 1 in its own unit.
+- "App icon" is the icon in the tray: orcxide has no icon of its own in the launcher to change, since it installs no
+  desktop entry. The built in pictures (classic, light, blue) are orcxide's own prompt sign, not Orca's logos. A custom
+  image is checked as Orca checks it (PNG or JPEG, square, 64 to 2048 pixels, at most 10 MB) and is read from where it
+  is instead of being copied, so nothing is written over and removing it keeps the file.

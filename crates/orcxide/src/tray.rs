@@ -2,6 +2,9 @@
 // (https://github.com/stablyai/orca), commit f1b336028:
 //   src/main/tray/system-tray.ts
 //   src/main/tray/system-tray-menu.ts
+// and what a custom icon may be, commit 544803b9c:
+//   src/shared/app-lifecycle/identity/app-icon.ts
+//   src/main/window/desktop-integration/custom-app-icon.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! An icon in the tray of the desktop, as a `StatusNotifierItem` with its menu. A desktop without a tray shows
@@ -16,8 +19,9 @@
 )]
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use zbus::blocking::connection::Builder;
@@ -25,6 +29,7 @@ use zbus::blocking::{Connection, Proxy};
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 
+use crate::config::AppIcon;
 use crate::i18n::tr;
 
 const ITEM: &str = "/StatusNotifierItem";
@@ -55,8 +60,75 @@ type Asking = async_channel::Sender<Asked>;
 /// Width, height and the points, four bytes each: alpha, red, green, blue.
 type Pixmap = (i32, i32, Vec<u8>);
 
-/// The icon: a prompt in a square, with an amber dot while something waits.
-fn picture(waiting: bool) -> Pixmap {
+/// The most bytes, and the least and most points of a side, of an image taken as the icon.
+const CUSTOM_MAX_BYTES: u64 = 10 * 1024 * 1024;
+const CUSTOM_SIDES: std::ops::RangeInclusive<u32> = 64..=2048;
+
+/// What the icon is drawn from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Art {
+    #[default]
+    Classic,
+    Light,
+    Blue,
+    /// The points of an image of the user, as those of a [`Pixmap`].
+    Custom(Arc<[u8]>),
+}
+
+impl Art {
+    /// The art that was chosen; the classic one where the image of the user cannot be used any more.
+    pub fn chosen(icon: AppIcon, file: &Path) -> Self {
+        match icon {
+            AppIcon::Classic => Self::Classic,
+            AppIcon::Light => Self::Light,
+            AppIcon::Blue => Self::Blue,
+            AppIcon::Custom => custom(file).unwrap_or_default(),
+        }
+    }
+}
+
+/// The image at `file` as an icon, or what to tell of why it is none.
+pub fn custom(file: &Path) -> Result<Art, &'static str> {
+    const UNREADABLE: &str = "Could not read the selected file.";
+    const UNDECODABLE: &str = "Could not decode the selected image.";
+    let meta = std::fs::metadata(file).map_err(|_| UNREADABLE)?;
+    if !meta.is_file() {
+        return Err(UNREADABLE);
+    }
+    if meta.len() > CUSTOM_MAX_BYTES {
+        return Err("Image is larger than 10 MB.");
+    }
+    let bytes = std::fs::read(file).map_err(|_| UNREADABLE)?;
+    let format = match bytes.get(..2) {
+        Some([0x89, 0x50]) => image::ImageFormat::Png,
+        Some([0xff, 0xd8]) => image::ImageFormat::Jpeg,
+        _ => return Err("Unsupported image. Pick a PNG or JPEG file."),
+    };
+    // The size is read before the image is decoded, so that a small file cannot ask for much memory.
+    let read = image::ImageReader::with_format(std::io::Cursor::new(&bytes), format);
+    let (width, height) = read.into_dimensions().map_err(|_| UNDECODABLE)?;
+    if width != height {
+        return Err("App icons must be square.");
+    }
+    if width < *CUSTOM_SIDES.start() {
+        return Err("Image must be at least 64×64 pixels.");
+    }
+    if width > *CUSTOM_SIDES.end() {
+        return Err("Image must be at most 2048×2048 pixels.");
+    }
+    let image = image::load_from_memory_with_format(&bytes, format).map_err(|_| UNDECODABLE)?;
+    let side = SIZE.unsigned_abs();
+    let small = image.resize_exact(side, side, image::imageops::FilterType::Triangle);
+    let points: Vec<u8> = small
+        .to_rgba8()
+        .pixels()
+        .flat_map(|p| [p.0[3], p.0[0], p.0[1], p.0[2]])
+        .collect();
+    Ok(Art::Custom(points.into()))
+}
+
+/// The icon: the art, with an amber dot while something waits. The built in ones are a prompt in a square.
+fn picture(art: &Art, waiting: bool) -> Pixmap {
     let points = (0..SIZE)
         .flat_map(|y| (0..SIZE).map(move |x| (x, y)))
         .flat_map(|(x, y)| {
@@ -64,6 +136,16 @@ fn picture(waiting: bool) -> Pixmap {
             if waiting && dx * dx + dy * dy <= 16 {
                 return [0xff, 0xf5, 0x9e, 0x0b];
             }
+            let (ink, ground) = match art {
+                Art::Classic => ([0xff, 0xfa, 0xfa, 0xfa], [0xff, 0x27, 0x27, 0x2a]),
+                Art::Light => ([0xff, 0x27, 0x27, 0x2a], [0xff, 0xfa, 0xfa, 0xfa]),
+                Art::Blue => ([0xff, 0xfa, 0xfa, 0xfa], [0xff, 0x1d, 0x4e, 0xd8]),
+                Art::Custom(points) => {
+                    let at = usize::try_from((y * SIZE + x) * 4).unwrap_or_default();
+                    let point = points.get(at..at + 4).and_then(|p| p.try_into().ok());
+                    return point.unwrap_or([0; 4]);
+                }
+            };
             let corner = !(3..SIZE - 3).contains(&x) && !(3..SIZE - 3).contains(&y);
             if !(1..SIZE - 1).contains(&x) || !(1..SIZE - 1).contains(&y) || corner {
                 return [0; 4];
@@ -71,11 +153,7 @@ fn picture(waiting: bool) -> Pixmap {
             // The sign ">" and the line under the cursor.
             let arrow = (5..=15).contains(&y) && (x - (10 - (y - 10).abs())).abs() <= 1;
             let line = (15..=16).contains(&y) && (11..=17).contains(&x);
-            if arrow || line {
-                [0xff, 0xfa, 0xfa, 0xfa]
-            } else {
-                [0xff, 0x27, 0x27, 0x2a]
-            }
+            if arrow || line { ink } else { ground }
         })
         .collect();
     (SIZE, SIZE, points)
@@ -89,7 +167,10 @@ fn title(waiting: bool) -> String {
     }
 }
 
+type Drawn = Arc<Mutex<Art>>;
+
 struct Item {
+    art: Drawn,
     waiting: Arc<AtomicBool>,
     asking: Asking,
 }
@@ -134,7 +215,8 @@ impl Item {
 
     #[zbus(property)]
     fn icon_pixmap(&self) -> Vec<Pixmap> {
-        vec![picture(self.waiting())]
+        let art = self.art.lock().unwrap_or_else(PoisonError::into_inner);
+        vec![picture(&art, self.waiting())]
     }
 
     #[zbus(property)]
@@ -301,6 +383,7 @@ fn keep_registered(connection: &Connection, name: String) -> zbus::Result<()> {
 
 pub struct Tray {
     connection: Connection,
+    art: Drawn,
     waiting: Arc<AtomicBool>,
 }
 
@@ -309,7 +392,9 @@ impl Tray {
     pub fn start(address: Option<&str>) -> zbus::Result<(Self, async_channel::Receiver<Asked>)> {
         let (asking, asked) = async_channel::unbounded();
         let waiting = Arc::new(AtomicBool::new(false));
+        let art = Drawn::default();
         let item = Item {
+            art: Arc::clone(&art),
             waiting: Arc::clone(&waiting),
             asking: asking.clone(),
         };
@@ -327,6 +412,7 @@ impl Tray {
         Ok((
             Self {
                 connection,
+                art,
                 waiting,
             },
             asked,
@@ -345,9 +431,23 @@ impl Tray {
 
     /// Mark the icon while something waits for the user.
     pub fn set_waiting(&self, waiting: bool) {
-        if self.waiting.swap(waiting, Ordering::Relaxed) == waiting {
-            return;
+        if self.waiting.swap(waiting, Ordering::Relaxed) != waiting {
+            self.changed();
         }
+    }
+
+    /// Draw the icon from `art`.
+    pub fn set_art(&self, art: Art) {
+        let mut drawn = self.art.lock().unwrap_or_else(PoisonError::into_inner);
+        if *drawn != art {
+            *drawn = art;
+            drop(drawn);
+            self.changed();
+        }
+    }
+
+    /// Tell the tray that the icon is another.
+    fn changed(&self) {
         let Ok(item) = self.connection.object_server().interface::<_, Item>(ITEM) else {
             return;
         };
@@ -448,7 +548,7 @@ pub mod tests {
         let proxy =
             Proxy::new(&desktop, item.as_str(), ITEM, "org.kde.StatusNotifierItem").expect("item");
         let before: Vec<Pixmap> = proxy.get_property("IconPixmap").expect("icon");
-        let plain = picture(false);
+        let plain = picture(&Art::Classic, false);
         assert_eq!(
             plain.2.len(),
             usize::try_from(SIZE * SIZE * 4).expect("size")
@@ -458,8 +558,36 @@ pub mod tests {
         let marked = Proxy::new(&desktop, item.as_str(), ITEM, "org.kde.StatusNotifierItem")
             .and_then(|proxy| proxy.get_property::<Vec<Pixmap>>("IconPixmap"))
             .expect("icon");
-        assert_eq!(marked, vec![picture(true)]);
+        assert_eq!(marked, vec![picture(&Art::Classic, true)]);
         assert_eq!(before, vec![plain]);
         assert_ne!(marked, before);
+    }
+
+    #[test]
+    fn a_custom_icon_is_a_square_image_of_a_fair_size() {
+        let dir = std::env::temp_dir().join(format!("orcxide-app-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("created");
+        let file = dir.join("icon.png");
+        let save = |width, height| {
+            let red = image::Rgba([0xff, 0, 0, 0xff]);
+            image::RgbaImage::from_pixel(width, height, red)
+                .save(&file)
+                .expect("saved");
+        };
+        save(64, 64);
+        let art = custom(&file).expect("art");
+        assert_eq!(picture(&art, false).2[..4], [0xff, 0xff, 0, 0]);
+        save(64, 80);
+        assert_eq!(custom(&file), Err("App icons must be square."));
+        save(32, 32);
+        assert_eq!(custom(&file), Err("Image must be at least 64×64 pixels."));
+        std::fs::write(&file, "GIF89a").expect("written");
+        assert_eq!(
+            custom(&file),
+            Err("Unsupported image. Pick a PNG or JPEG file.")
+        );
+        // An image that went away leaves the classic icon.
+        std::fs::remove_dir_all(&dir).expect("removed");
+        assert_eq!(Art::chosen(AppIcon::Custom, &file), Art::Classic);
     }
 }

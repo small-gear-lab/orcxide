@@ -3814,5 +3814,19 @@
   "Less often": "Seltener",
   "Installed fonts": "Installierte Schriftarten",
   "Font of the terminal. Empty for the monospace font of the theme.": "Schriftart des Terminals. Leer für die Festbreitenschrift des Themes.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Zeilenhöhe des Terminals als Vielfaches der Schriftgröße."
+  "The height of a line of the terminal, as a multiple of the font size.": "Zeilenhöhe des Terminals als Vielfaches der Schriftgröße.",
+  "App icon": "App-Symbol",
+  "Appears in the system tray.": "Erscheint im Infobereich.",
+  "Classic": "Klassisch",
+  "Custom…": "Benutzerdefiniert…",
+  "Replace custom icon…": "Eigenes Symbol ersetzen…",
+  "Remove custom icon": "Eigenes Symbol entfernen",
+  "Choose app icon": "App-Symbol auswählen",
+  "Could not read the selected file.": "Die ausgewählte Datei konnte nicht gelesen werden.",
+  "Image is larger than 10 MB.": "Das Bild ist größer als 10 MB.",
+  "Unsupported image. Pick a PNG or JPEG file.": "Nicht unterstütztes Bild. Wähle eine PNG- oder JPEG-Datei.",
+  "App icons must be square.": "App-Symbole müssen quadratisch sein.",
+  "Image must be at least 64×64 pixels.": "Das Bild muss mindestens 64×64 Pixel groß sein.",
+  "Image must be at most 2048×2048 pixels.": "Das Bild darf höchstens 2048×2048 Pixel groß sein.",
+  "Could not decode the selected image.": "Das ausgewählte Bild konnte nicht dekodiert werden."
 }

@@ -3814,5 +3814,19 @@
   "Less often": "Реже",
   "Installed fonts": "Установленные шрифты",
   "Font of the terminal. Empty for the monospace font of the theme.": "Шрифт терминала. Пусто — моноширинный шрифт темы.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Высота строки терминала в долях размера шрифта."
+  "The height of a line of the terminal, as a multiple of the font size.": "Высота строки терминала в долях размера шрифта.",
+  "App icon": "Значок приложения",
+  "Appears in the system tray.": "Отображается в системном трее.",
+  "Classic": "Классический",
+  "Custom…": "Свой…",
+  "Replace custom icon…": "Заменить свой значок…",
+  "Remove custom icon": "Удалить свой значок",
+  "Choose app icon": "Выберите значок приложения",
+  "Could not read the selected file.": "Не удалось прочитать выбранный файл.",
+  "Image is larger than 10 MB.": "Изображение больше 10 МБ.",
+  "Unsupported image. Pick a PNG or JPEG file.": "Неподдерживаемое изображение. Выберите файл PNG или JPEG.",
+  "App icons must be square.": "Значки приложения должны быть квадратными.",
+  "Image must be at least 64×64 pixels.": "Изображение должно быть не меньше 64×64 пикселей.",
+  "Image must be at most 2048×2048 pixels.": "Изображение должно быть не больше 2048×2048 пикселей.",
+  "Could not decode the selected image.": "Не удалось декодировать выбранное изображение."
 }
