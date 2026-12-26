@@ -5412,6 +5412,7 @@ dependencies = [
  "tungstenite",
  "two-face",
  "unicode-normalization",
+ "unicode-segmentation",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",

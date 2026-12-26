@@ -23,6 +23,7 @@ use orcxide_core::{Details, Naming, Places, Projects, Removal, RepositorySetting
 use orcxide_protocol::RuntimeDirectory;
 use orcxide_terminal::{Running, SpawnOptions};
 
+use super::bot_folders::FolderAsk;
 use super::design::Grabbed;
 use super::new_project::Kind;
 use super::review;
@@ -7774,6 +7775,51 @@ fn two_bots<'a>(
     });
     cx.run_until_parked();
     (view, cx, root)
+}
+
+#[gpui_kit::test]
+fn a_folder_shows_letters_or_a_picture_and_says_when_the_picture_goes(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-folder-icons", cx);
+    let store = orcxide_core::Bots::new(root.join("bots")).folders();
+    let icon = || store.read().expect("read").folders[0].icon.clone();
+    menu_item("new-bot", "down down down enter", cx);
+    cx.simulate_input("Work");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let change = |cx: &mut VisualTestContext| {
+        let id = store.read().expect("read").folders[0].id.clone();
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.ask_bot_folder(FolderAsk::Icon(id), window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let file = root.join("face.png");
+    std::fs::write(&file, square_png()).expect("written");
+    change(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.folder_picture_picked(&file, cx);
+        });
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(icon().starts_with("image:"), "{}", icon());
+    // Another icon deletes the picture, which the dialog says; leaving it keeps it.
+    change(cx);
+    assert!(cx.debug_bounds("folder-picture-lost").is_none());
+    press("folder-icon-3", cx);
+    assert!(cx.debug_bounds("folder-picture-lost").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(icon().starts_with("image:"));
+    change(cx);
+    press("folder-icon-3", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(icon(), "code");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[gpui_kit::test]

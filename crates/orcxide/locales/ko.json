@@ -3958,5 +3958,7 @@
   "Security": "보안",
   "No outfit": "의상 없음",
   "Outfit": "의상",
-  "That image is under 128 pixels on a side.": "이 이미지는 한 변이 128픽셀 미만입니다."
+  "That image is under 128 pixels on a side.": "이 이미지는 한 변이 128픽셀 미만입니다.",
+  "Letters or an emoji": "글자 또는 이모지",
+  "Upload a picture": "사진 업로드"
 }

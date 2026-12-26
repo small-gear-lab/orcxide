@@ -3958,5 +3958,7 @@
   "Security": "Безопасность",
   "No outfit": "Без наряда",
   "Outfit": "Наряд",
-  "That image is under 128 pixels on a side.": "Сторона этого изображения меньше 128 пикселей."
+  "That image is under 128 pixels on a side.": "Сторона этого изображения меньше 128 пикселей.",
+  "Letters or an emoji": "Буквы или эмодзи",
+  "Upload a picture": "Загрузить изображение"
 }

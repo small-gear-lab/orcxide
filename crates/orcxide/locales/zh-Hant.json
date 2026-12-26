@@ -3958,5 +3958,7 @@
   "Security": "安全",
   "No outfit": "無裝扮",
   "Outfit": "裝扮",
-  "That image is under 128 pixels on a side.": "該圖片有一邊小於 128 像素。"
+  "That image is under 128 pixels on a side.": "該圖片有一邊小於 128 像素。",
+  "Letters or an emoji": "字母或表情符號",
+  "Upload a picture": "上傳圖片"
 }

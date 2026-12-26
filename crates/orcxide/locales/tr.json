@@ -3958,5 +3958,7 @@
   "Security": "Güvenlik",
   "No outfit": "Kıyafetsiz",
   "Outfit": "Kıyafet",
-  "That image is under 128 pixels on a side.": "Bu görselin bir kenarı 128 pikselden kısa."
+  "That image is under 128 pixels on a side.": "Bu görselin bir kenarı 128 pikselden kısa.",
+  "Letters or an emoji": "Harfler veya bir emoji",
+  "Upload a picture": "Görsel yükle"
 }

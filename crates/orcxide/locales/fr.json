@@ -3958,5 +3958,7 @@
   "Security": "Sécurité",
   "No outfit": "Sans tenue",
   "Outfit": "Tenue",
-  "That image is under 128 pixels on a side.": "Cette image fait moins de 128 pixels de côté."
+  "That image is under 128 pixels on a side.": "Cette image fait moins de 128 pixels de côté.",
+  "Letters or an emoji": "Des lettres ou un emoji",
+  "Upload a picture": "Téléverser une image"
 }

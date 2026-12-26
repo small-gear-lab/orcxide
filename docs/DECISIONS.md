@@ -1356,8 +1356,10 @@ an icon and a color; bots and group chats are moved into it from their menu, by 
 bots or group chats", and it is moved up, down or by dragging. Deleting one asks first; what was in it returns to the
 top level. The section is sorted by hand unless Agent Activity, Recent or Name is chosen in its options; by hand new
 bots are on top, and dropping a row beside another goes back to sorting by hand. Folders and order are one file beside
-the homes, `bots.folders.json`. Orca also offers emoji and pictures as icons, a custom color and more icons, and
-filters that hide paused or sleeping bots.
+the homes, `bots.folders.json`. Besides one of the icons, a folder can show up to two letters or an emoji, or a PNG or
+JPEG kept inside `bots.folders.json` at 64 px at most; the dialog says when saving deletes the picture it has (the file
+it came from stays). A color of one's own can be picked. Orca also has an emoji picker, suggests letters from the name,
+takes WebP and offers more icons, and filters that hide paused or sleeping bots.
 
 A group chat has at least two bots, a name ("A & B" when none is typed) and who replies to a post without a mention:
 all bots, only who is mentioned, or one of them. `@Name` and `@everyone` are read as Orca reads them; code and quotes
@@ -3476,7 +3478,7 @@ A mascot can wear one of Orca's nine outfits. The art is Orca's large sheets; th
 and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is up to about 400 KB). The face
 an outfit redraws (eyes looking down) is drawn as Orca draws it.
 
-Missing: generated pictures and the icons of folders.
+Missing: generated pictures.
 
 ## `automations`, as Orca names it (#658)
 

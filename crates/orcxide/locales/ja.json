@@ -3957,5 +3957,7 @@
   "Security": "セキュリティ",
   "No outfit": "衣装なし",
   "Outfit": "衣装",
-  "That image is under 128 pixels on a side.": "この画像は辺が 128 ピクセル未満です。"
+  "That image is under 128 pixels on a side.": "この画像は辺が 128 ピクセル未満です。",
+  "Letters or an emoji": "文字または絵文字",
+  "Upload a picture": "画像をアップロード"
 }

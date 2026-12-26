@@ -127,6 +127,7 @@ pub use bot_memory::{
 };
 pub use bot_mentions::{Addressed, mention_context, mentions};
 pub use bot_offer::{BotOffer, BotOffers};
+pub use bot_picture::folder_picture;
 pub use bot_quiet::{BOT_QUIET_MARKER, is_quiet_bot_reply};
 pub use bot_results::{ChatResults, NoteSeen, Owed, RESULT_NOTE_MAX, ResultNote, result_preamble};
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
