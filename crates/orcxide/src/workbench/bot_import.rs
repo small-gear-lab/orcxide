@@ -282,6 +282,7 @@ impl Workbench {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         let made = store
             .create(name, settings)

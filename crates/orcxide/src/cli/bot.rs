@@ -35,6 +35,7 @@ fn create(
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     };
     for pair in options.chunks(2) {
         match *pair {

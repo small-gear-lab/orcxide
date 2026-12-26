@@ -15,6 +15,7 @@ use serde_json::json;
 
 use crate::automations::Store;
 use crate::cli::usage;
+use crate::github::Gh;
 
 /// The bot that writes, and the file its chat reports in.
 #[derive(Debug, Default)]
@@ -23,6 +24,8 @@ pub(super) struct Caller {
     pub chat: Option<PathBuf>,
     /// Where the workers that items link are kept.
     pub store: Option<Store>,
+    /// The `gh` that says how the pull requests items link are.
+    pub gh: Vec<String>,
 }
 
 impl Caller {
@@ -34,7 +37,13 @@ impl Caller {
             .or_else(|| here.ancestors().find_map(|at| bots.of_home(at)));
         let chat = std::env::var_os(crate::status::FILE_VARIABLE).map(PathBuf::from);
         let store = crate::cli::automation::store().ok();
-        Self { bot, chat, store }
+        let gh = crate::github::Gh::program();
+        Self {
+            bot,
+            chat,
+            store,
+            gh,
+        }
     }
 }
 
@@ -141,6 +150,9 @@ fn shown(item: &Item) -> String {
     for (name, value) in parts.iter().filter(|(_, value)| !value.is_empty()) {
         text = format!("{text}\n{name}: {value}");
     }
+    if item.assigned_owner {
+        text = format!("{text}\nAssigned to the owner.");
+    }
     for link in &item.links {
         text = format!("{text}\nLink: {link}");
     }
@@ -156,6 +168,9 @@ fn shown(item: &Item) -> String {
         let who = if event.owner { "owner" } else { "bot" };
         let at = Timestamp::from_second(event.at).map_or_default(|at| at.to_string());
         text = format!("{text}\n{at} {who}: {}", event.text);
+        for file in &event.files {
+            text = format!("{text}\n  File: {}", file.display());
+        }
     }
     text
 }
@@ -247,10 +262,15 @@ pub(super) fn run(
                 }
             }
             let to = to.ok_or_else(usage)?;
-            let to = to.strip_prefix("bot:").ok_or("--to takes bot:<name>")?;
-            let to = bots.find(to).map_err(|error| error.to_string())?;
             // The owner, outside a chat of a bot, can move any item.
             let from = caller.bot.as_ref().map(|bot| bot.folder.as_str());
+            if to == "owner" {
+                return items.assign_owner(from, id, at);
+            }
+            let to = to
+                .strip_prefix("bot:")
+                .ok_or("--to takes bot:<name> or owner")?;
+            let to = bots.find(to).map_err(|error| error.to_string())?;
             items.reassign(from, id, &to.folder, note.as_deref(), at)
         }
         [verb, rest @ ..] => {
@@ -264,6 +284,12 @@ pub(super) fn run(
                 return Err(usage());
             };
             let id = number(id)?;
+            if *verb == "comment" {
+                let (text, files) = commented(here, flags(here, rest)?)?;
+                if !files.is_empty() {
+                    return items.attach(&bot, id, &text, &files, at);
+                }
+            }
             let mut options = match *verb {
                 "link" => Vec::new(),
                 _ => flags(here, rest)?,
@@ -291,7 +317,9 @@ pub(super) fn run(
                     return Err("--force needs --reason".to_owned());
                 }
                 if !force {
-                    open_work(&items, caller.store.as_ref(), id)?;
+                    let done = change.status == Some(ItemStatus::Done);
+                    let gh = crate::github::Gh::new(&caller.gh, here.to_path_buf());
+                    open_work(&items, caller.store.as_ref(), &gh, id, done)?;
                 }
             }
             change.reason = change.reason.or(forced_why);
@@ -304,24 +332,55 @@ pub(super) fn run(
 /// Refuse to close an item over workers that run for it, as Orca does
 /// (`src/main/bots/items/bot-item-close-guard.ts` at commit 1809e79ac12c, Copyright (c) 2026 Lovecast Inc., MIT
 /// License: see `licenses/orca-MIT.txt`).
-fn open_work(items: &Items, store: Option<&Store>, number: u64) -> Result<(), String> {
+fn open_work(
+    items: &Items,
+    store: Option<&Store>,
+    gh: &Gh,
+    number: u64,
+    done: bool,
+) -> Result<(), String> {
     let all = items.list().map_err(|error| error.to_string())?;
     let item = all.iter().find(|item| item.number == number);
-    let running = item
-        .zip(store)
-        .map_or_default(|(item, store)| crate::cli::running_workers(store, &item.links));
-    if running.is_empty() {
+    let Some(item) = item else {
+        return Ok(());
+    };
+    let pulls = crate::link_facts::open_pulls(gh, &item.links);
+    let mut blockers: Vec<String> = pulls.iter().map(|pr| format!("- Open PR: {pr}")).collect();
+    if let Some(store) = store {
+        let workers = crate::cli::running_workers(store, &item.links);
+        blockers.extend(workers.iter().map(|w| format!("- Live worker: {w}")));
+        let waits = crate::link_facts::active_waits(store, &item.links);
+        blockers.extend(waits.iter().map(|w| format!("- Active wait: {w}")));
+    }
+    if blockers.is_empty() {
         return Ok(());
     }
-    let blockers: Vec<String> = running
-        .iter()
-        .map(|worker| format!("- Live worker: {worker}"))
-        .collect();
+    let guidance = if done {
+        "Wait for this work to finish, or pass `--force --reason '...'` if closing anyway is intentional (for \
+         example, a review-only audit on someone else's open PR)."
+    } else {
+        "Finish or stop this work first, or pass `--force` with `--reason '...'` if dropping it is intentional."
+    };
     Err(format!(
-        "Item {number} still has open work attached:\n{}\nWait for this work to finish, or pass `--force --reason \
-         '...'` if closing anyway is intentional.",
+        "Item {number} still has open work attached:\n{}\n{guidance}",
         blockers.join("\n")
     ))
+}
+
+/// The text and the files of `comment`.
+fn commented(
+    here: &Path,
+    options: Vec<(String, String)>,
+) -> Result<(String, Vec<PathBuf>), String> {
+    let (mut text, mut files) = (String::new(), Vec::new());
+    for (name, value) in options {
+        match name.as_str() {
+            "text" => text = value,
+            "file" => files.push(here.join(value)),
+            _ => return Err(usage()),
+        }
+    }
+    Ok((text, files))
 }
 
 /// What `comment`, `done` and `cancel` change.
@@ -367,6 +426,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         let bot = bots.create("scout", settings).expect("bot");
         let ask = |from_bot: bool, words: &[&str]| {
@@ -374,6 +434,7 @@ mod tests {
                 bot: from_bot.then(|| bot.clone()),
                 chat: None,
                 store: None,
+                gh: vec!["/nonexistent/gh".to_owned()],
             };
             let mut out = Vec::new();
             run(&bots, caller, Path::new("/"), words, false, &mut out)
@@ -421,6 +482,66 @@ mod tests {
             ask(true, &["list", "--all"]).expect("list"),
             "#1\tdone\tShip\n"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn closing_over_open_work_is_refused_unless_forced_with_a_reason() {
+        let root = std::env::temp_dir().join(format!("orcxide-item-guard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("automations")).expect("directory");
+        let gh = root.join("gh");
+        crate::stand_in::write(
+            &gh,
+            "#!/bin/sh\necho '{\"state\":\"OPEN\",\"isDraft\":true,\"title\":\"t\",\"statusCheckRollup\":[]}'\n",
+        );
+        std::fs::write(
+            root.join("automations/orchestration-state.json"),
+            r#"{"dispatches":[{"id":"ctx_1","task_id":"task_1","status":"dispatched"}],
+                "tasks":[{"id":"task_1","display_name":"Fix it","spec":""}]}"#,
+        )
+        .expect("state");
+        let bots = Bots::new(root.join("bots"));
+        let settings: BotSettings = BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
+        };
+        let bot = bots.create("scout", settings).expect("bot");
+        let ask = |words: &[&str]| {
+            let caller = Caller {
+                bot: Some(bot.clone()),
+                chat: None,
+                store: Some(crate::automations::Store::new(root.join("automations"))),
+                gh: vec![gh.display().to_string()],
+            };
+            let mut out = Vec::new();
+            run(&bots, caller, &root, words, false, &mut out)
+        };
+        ask(&["add", "--title", "Ship", "--link", "dispatch:ctx_1"]).expect("added");
+        ask(&["link", "1", "pr:o/r#7"]).expect("linked");
+        let refused = ask(&["done", "1"]).expect_err("open work");
+        assert!(
+            refused.contains("- Live worker: dispatch:ctx_1 (Fix it)"),
+            "{refused}"
+        );
+        assert!(
+            refused.contains("- Open PR: o/r#7 (draft) https://github.com/o/r/pull/7"),
+            "{refused}"
+        );
+        assert!(ask(&["cancel", "1", "--reason", "no"]).is_err());
+        assert!(ask(&["set", "1", "--status", "done"]).is_err());
+        assert!(ask(&["done", "1", "--force"]).is_err(), "no reason");
+        let status = || bots.items().list().expect("read")[0].status;
+        assert_eq!(status(), ItemStatus::Planned);
+        ask(&["done", "1", "--force", "--reason", "A review only."]).expect("forced");
+        assert_eq!(status(), ItemStatus::Done);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

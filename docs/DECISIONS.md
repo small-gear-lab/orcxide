@@ -2971,15 +2971,20 @@ send --to bot:<name>` writes to a bot.
 
 ## Bots: more about items (#654)
 
-After Orca: `bot item done` and `cancel` are refused while a worker linked to the item runs, unless `--force --reason`
-says why; in the window the workers are named and the owner is asked. An item can be snoozed (later today, tomorrow,
-Monday, in a week), which hides it from what needs the owner until then. One that nobody touched for five days, with
-no worker running and nothing to answer, is listed as stale, and all stale ones can be canceled after asking; nothing
-is deleted. `bot item reassign ID --to bot:NAME` gives an item to another bot, which is told in its Home Chat when its
-home is shown.
+After Orca. In the window the items of a bot are grouped (Needs you, In progress, Waiting, Planned, Snoozed, Stale,
+Closed; the last four folded at first), searched, filtered to what needs the owner, picked with their boxes (Shift
+picks a range) and moved together. Canceling asks first and names the items; so does marking done what still has open
+work. An item says what it waits on, can carry files (copied beside the items, readable by the owner only), shows its
+activity and its linked pull requests and issues with their checks (read with `gh`, at most every two minutes), can
+be snoozed until a chosen time, and can be given to the owner or to another bot. `bot item done` and `cancel` are
+refused while a linked worker runs, a linked pull request is open or a linked wait is active, unless
+`--force --reason` says why. After how many days an item is stale is a setting of each bot (3, 5, 7, 14 days, never).
 
-- **Not as Orca:** the five days are not a setting of the bot; there is no picker for another snooze time; the groups
-  do not fold; an item is not given to the owner; open pull requests linked to an item do not hold it open.
+- **Not as Orca:** moving items by hand still tells the bot (Orca says nothing for a move to waiting); there is no
+  mark for what was not seen yet; the search does not ignore accents; "needs you only" is one switch; a picture
+  cannot be pasted into a comment (it is attached or dropped); another snooze time is picked with a calendar and
+  steps of 15 minutes and an hour.
+- Not verified: the chips against GitHub itself; the tests read a stand-in's answer.
 
 ## Bots: waits (#654)
 

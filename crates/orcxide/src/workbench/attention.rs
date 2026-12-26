@@ -676,6 +676,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            items_stale: None,
         };
         assert!(says(&bot, Status::Waiting) && says(&bot, Status::Done));
         assert!(says(&bot, Status::Failed));

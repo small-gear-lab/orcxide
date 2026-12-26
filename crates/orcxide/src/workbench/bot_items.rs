@@ -1,16 +1,22 @@
 // The items of a bot on its page follow Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/bots/items/BotItemsSection.tsx
+//   src/renderer/src/components/bots/items/BotItemAssigneeMenu.tsx
+//   src/renderer/src/components/bots/items/BotItemActivityList.tsx
+//   src/renderer/src/components/bots/items/BotItemSnoozeDialog.tsx
+//   src/renderer/src/components/bots/items/BotItemLinkChips.tsx
 //   src/renderer/src/components/bots/items/BotItemView.tsx
 //   src/renderer/src/components/bots/items/BotItemQuickReplyRows.tsx
 //   src/renderer/src/components/bots/BotFolderRow.tsx (how many need you)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! What a bot is doing for its owner: what needs an answer first, the answers, and the workers it started. What the
-//! owner says is given to the chat that asked, or to a new one when that is gone.
+//! One item of a bot: what it asks and the answers, its activity, its files and links, and what the owner can do
+//! with it. What the owner says is given to the chat that asked, or to a new one when that is gone.
 
 use std::fs;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
+use gpui_kit::component::calendar::{Calendar, CalendarEvent, CalendarState, Date};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -18,16 +24,32 @@ use gpui_kit::*;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
-use orcxide_core::{Bot, Item, ItemAnswer, ItemQuestion, ItemStatus};
+use orcxide_core::{
+    Bot, Item, ItemAnswer, ItemQuestion, ItemStatus, is_image, link_issue, link_pull,
+};
 
 use super::Workbench;
 use super::bot_page::BotPage;
-use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
+use super::past::time_ago;
+use crate::github::Gh;
+use crate::github::items::Checks;
 use crate::i18n::{tr, trf};
+use crate::link_facts::{self, Fact, PullState};
 use crate::status::Status;
 
-fn status_name(status: ItemStatus) -> &'static str {
+/// After this long, what GitHub said of a link is asked again.
+const FACT_AGE: Duration = Duration::from_secs(120);
+
+/// The day and the time of day that are being chosen for a snooze.
+pub(super) struct Picking {
+    calendar: Entity<CalendarState>,
+    /// Past midnight.
+    minutes: i64,
+    _events: Subscription,
+}
+
+pub(super) fn status_name(status: ItemStatus) -> &'static str {
     match status {
         ItemStatus::Planned => tr("Planned"),
         ItemStatus::InProgress => tr("In progress"),
@@ -96,6 +118,7 @@ impl Workbench {
         if self.read_items() {
             cx.notify();
         }
+        self.read_facts(cx);
         let owed: Vec<(u64, String, Option<PathBuf>)> = self
             .bots
             .items
@@ -222,7 +245,27 @@ impl Workbench {
         let input = page.item_input.clone();
         let words = input.read(cx).value().trim().to_owned();
         let picked = page.picked.clone();
-        if words.is_empty() && !picked.is_empty() {
+        let files = page.list.files.clone();
+        if !files.is_empty() {
+            let Some(store) = self.bots.shown() else {
+                return;
+            };
+            let done = store
+                .items()
+                .comment(number, &words, &files, Timestamp::now().as_second());
+            let sent = done.is_ok();
+            if let Some(page) = self.page_mut() {
+                page.problem = done.err();
+                if sent {
+                    page.list.files.clear();
+                }
+            }
+            if sent {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+            }
+            self.follow_items(window, cx);
+            cx.notify();
+        } else if words.is_empty() && !picked.is_empty() {
             let question = picked[0].0;
             let labels: Vec<&str> = picked
                 .iter()
@@ -242,73 +285,174 @@ impl Workbench {
         }
     }
 
-    fn finish_item(&mut self, number: u64, status: ItemStatus, cx: &mut Context<Self>) {
-        let Some(store) = self.bots.shown() else {
+    /// The work that is still open for an item: workers that run, waits that will wake the bot, and pull requests
+    /// that were last seen open.
+    pub(super) fn open_work(&self, item: &Item) -> Vec<String> {
+        let mut open = Vec::new();
+        if let Some(store) = self.bots.automations.as_ref() {
+            open = crate::cli::running_workers(store, &item.links);
+            open.extend(link_facts::active_waits(store, &item.links));
+        }
+        let pulls = item.links.iter().filter_map(|link| {
+            let (repo, number) = link_pull(link)?;
+            match self.bots.linked.get(link)?.0 {
+                Some(Fact::Pull { state, .. }) if state.open() => {
+                    Some(format!("{repo}#{number} ({})", state.name()))
+                }
+                _ => None,
+            }
+        });
+        open.extend(pulls);
+        open
+    }
+
+    /// Ask GitHub about the pull requests and issues that the items of the shown bot link.
+    pub(super) fn read_facts(&mut self, cx: &Context<Self>) {
+        if self.bots.reading_facts {
+            return;
+        }
+        let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) else {
             return;
         };
-        let done = store
-            .items()
-            .close(number, status, Timestamp::now().as_second());
-        if let Some(page) = self.page_mut() {
-            page.problem = done.err();
+        let now = Instant::now();
+        let mut links: Vec<String> = self
+            .bots
+            .items
+            .iter()
+            .filter(|item| item.bot == folder && item.status.open())
+            .flat_map(|item| &item.links)
+            .filter(|link| link_pull(link).is_some() || link_issue(link).is_some())
+            .filter(|link| {
+                let read = self.bots.linked.get(*link);
+                read.is_none_or(|(_, at)| now.duration_since(*at) >= FACT_AGE)
+            })
+            .cloned()
+            .collect();
+        links.sort();
+        links.dedup();
+        let Some(directory) = self.bot_here().map(|bot| bot.home.clone()) else {
+            return;
+        };
+        if links.is_empty() {
+            return;
+        }
+        let gh = Gh::new(&self.gh_program, directory);
+        self.bots.reading_facts = true;
+        let read = cx.background_spawn(async move {
+            links
+                .into_iter()
+                .map(|link| {
+                    let fact = link_facts::read(&gh, &link);
+                    (link, fact)
+                })
+                .collect::<Vec<_>>()
+        });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            this.update(cx, |this, cx| {
+                this.bots.reading_facts = false;
+                let now = Instant::now();
+                for (link, fact) in read {
+                    this.bots.linked.insert(link, (fact, now));
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The pull requests and issues of an item, each a chip that opens it.
+    pub(super) fn link_chips(&self, item: &Item, of: &'static str, cx: &Context<Self>) -> Div {
+        let number = item.number;
+        let chips = item.links.iter().enumerate().filter_map(|(at, link)| {
+            let (repo, n, path) = link_pull(link)
+                .map(|(repo, n)| (repo, n, "pull"))
+                .or_else(|| link_issue(link).map(|(repo, n)| (repo, n, "issues")))?;
+            let fact = self
+                .bots
+                .linked
+                .get(link)
+                .and_then(|(fact, _)| fact.as_ref());
+            let kind = if path == "pull" {
+                tr("PR")
+            } else {
+                tr("Issue")
+            };
+            let mut words = vec![format!("{kind} #{n}")];
+            let mut failed = false;
+            match fact {
+                Some(Fact::Pull { state, checks, .. }) => {
+                    words.push(
+                        match state {
+                            PullState::Open => tr("Open"),
+                            PullState::Draft => tr("Draft"),
+                            PullState::Merged => tr("Merged"),
+                            PullState::Closed => tr("Closed"),
+                        }
+                        .to_owned(),
+                    );
+                    failed = matches!(checks, Checks::Failed);
+                    let checks = match checks {
+                        Checks::None => None,
+                        Checks::Passed => Some(tr("Checks passed")),
+                        Checks::Running => Some(tr("Checks running")),
+                        Checks::Failed => Some(tr("Checks failed")),
+                    };
+                    words.extend(checks.map(str::to_owned));
+                }
+                Some(Fact::Issue { open, .. }) => {
+                    words.push(if *open { tr("Open") } else { tr("Closed") }.to_owned());
+                }
+                None => {}
+            }
+            let url = format!("https://github.com/{repo}/{path}/{n}");
+            let id = SharedString::from(format!("chip-{of}-{number}-{at}"));
+            Some(
+                div()
+                    .id(id.clone())
+                    .debug_selector(move || id.to_string())
+                    .px_1p5()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .text_xs()
+                    .cursor_pointer()
+                    .when(failed, |chip| chip.text_color(cx.theme().danger))
+                    .child(words.join(" · "))
+                    .on_click(move |_, _, cx| cx.open_url(&url)),
+            )
+        });
+        div().flex().flex_wrap().gap_1().px_2().children(chips)
+    }
+
+    /// Take files to go with the next comment on the open item.
+    pub(super) fn attach_files(&mut self, files: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let Some(page) = self.page_mut() else {
+            return;
+        };
+        for file in files {
+            if !page.list.files.contains(&file) {
+                page.list.files.push(file);
+            }
         }
         cx.notify();
     }
 
-    /// The workers that still run for an item.
-    fn running_for(&self, item: &Item) -> Vec<String> {
-        let store = self.bots.automations.as_ref();
-        store.map_or_default(|store| crate::cli::running_workers(store, &item.links))
-    }
-
-    /// Done closes at once, unless workers still run for the item: then they are named first.
-    fn ask_done_item(&mut self, item: &Item, window: &mut Window, cx: &mut Context<Self>) {
-        let number = item.number;
-        let running = self.running_for(item);
-        if running.is_empty() {
-            self.finish_item(number, ItemStatus::Done, cx);
-            self.follow_items(window, cx);
-            return;
-        }
-        let mut lines = vec![Line::Item(item.title.clone())];
-        lines.extend(running.into_iter().map(Line::Item));
-        let done = Choice::new("done-item", "Done", false, move |this, window, cx| {
-            this.finish_item(number, ItemStatus::Done, cx);
-            this.follow_items(window, cx);
+    fn pick_files(cx: &Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
         });
-        let title = trf("Item #{} still has workers running", &[&number.to_string()]);
-        let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![done], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
-    }
-
-    fn ask_cancel_stale(&mut self, stale: &[Item], window: &mut Window, cx: &mut Context<Self>) {
-        let numbers: Vec<u64> = stale.iter().map(|item| item.number).collect();
-        let mut lines: Vec<Line> = stale
-            .iter()
-            .map(|item| Line::Item(format!("#{} {}", item.number, item.title)))
-            .collect();
-        lines.push(Line::Item(tr("Nothing is deleted.").to_owned()));
-        let title = trf("Cancel {} stale items?", &[&numbers.len().to_string()]);
-        let cancel = Choice::new(
-            "cancel-stale",
-            "Cancel all",
-            true,
-            move |this, window, cx| {
-                if let Some(store) = this.bots.shown() {
-                    let done = store
-                        .items()
-                        .cancel_stale(&numbers, Timestamp::now().as_second());
-                    if let Some(page) = this.page_mut() {
-                        page.problem = done.err();
-                    }
-                }
-                this.follow_items(window, cx);
-            },
-        );
-        let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![cancel], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(files))) = chosen.await {
+                this.update(cx, |this, cx| this.attach_files(files, cx))
+                    .ok();
+            }
+        })
+        .detach();
     }
 
     fn snooze_item(&mut self, number: u64, until: Option<i64>, cx: &mut Context<Self>) {
@@ -319,97 +463,53 @@ impl Workbench {
             .items()
             .snooze(number, until, Timestamp::now().as_second());
         if let Some(page) = self.page_mut() {
+            if done.is_ok() {
+                page.list.picking = None;
+            }
             page.problem = done.err();
         }
         self.read_items();
         cx.notify();
     }
 
-    fn ask_cancel_item(&mut self, item: &Item, window: &mut Window, cx: &mut Context<Self>) {
-        let number = item.number;
-        let mut lines = vec![Line::Item(item.title.clone())];
-        lines.extend(self.running_for(item).into_iter().map(Line::Item));
-        let cancel = Choice::new(
-            "cancel-item",
-            "Cancel item",
-            true,
-            move |this, window, cx| {
-                this.finish_item(number, ItemStatus::Canceled, cx);
-                this.follow_items(window, cx);
-            },
-        );
-        let title = trf("Cancel item #{}?", &[&number.to_string()]);
-        let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![cancel], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
+    /// Show a calendar and a time, to snooze until then.
+    fn choose_time(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let today = TimeZone::system().to_datetime(Timestamp::now()).date();
+        let tomorrow = today.saturating_add(1.day());
+        let calendar = cx.new(|cx| {
+            let mut calendar = CalendarState::new(window, cx);
+            calendar.set_date(Date::Single(Some(tomorrow)), window, cx);
+            calendar
+        });
+        let events = cx.subscribe(&calendar, |_, _, _: &CalendarEvent, cx| cx.notify());
+        if let Some(page) = self.page_mut() {
+            page.list.picking = Some(Picking {
+                calendar,
+                minutes: 9 * 60,
+                _events: events,
+            });
+        }
+        cx.notify();
     }
 
-    fn toggle_item(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_item(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
         let asked = self.asks(number);
         let Some(page) = self.page_mut() else {
             return;
         };
         page.item_open = (page.item_open != Some(number)).then_some(number);
         page.picked.clear();
+        page.list.files.clear();
+        page.list.picking = None;
         let input = page.item_input.clone();
         Self::say_in(&input, asked, window, cx);
         input.update(cx, |input, cx| input.set_value("", window, cx));
         cx.notify();
     }
 
-    /// The open items of the bot, what needs the owner first, and then its workers.
-    pub(super) fn item_rows(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+    pub(super) fn worker_rows_of(page: &BotPage, cx: &Context<Self>) -> Option<Div> {
         let muted = cx.theme().muted_foreground;
-        let heading = |text: &'static str| {
-            div()
-                .text_xs()
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(muted)
-                .child(tr(text))
-        };
-        let mut items: Vec<&Item> = self
-            .bots
-            .items
-            .iter()
-            .filter(|item| item.bot == bot.folder && item.status.open())
-            .collect();
-        items.sort_by_key(|item| item.status != ItemStatus::NeedsYou);
-        let now = Timestamp::now().as_second();
-        let (snoozed, items): (Vec<&Item>, Vec<&Item>) =
-            items.into_iter().partition(|item| item.snoozed(now));
-        let (stale, items): (Vec<&Item>, Vec<&Item>) = items
-            .into_iter()
-            .partition(|item| item.stale(now) && self.running_for(item).is_empty());
-        let none = (items.is_empty() && snoozed.is_empty() && stale.is_empty()).then(|| {
-            div().text_xs().text_color(muted).child(trf(
-                "No items yet. When {} takes something on, it shows up here.",
-                &[&bot.name],
-            ))
-        });
-        let row = |item| Self::item_row(bot, item, page, cx);
-        let rows = items.into_iter().map(row);
-        let snoozed = (!snoozed.is_empty()).then(|| {
-            let rows = snoozed.into_iter().map(row);
-            div().pt_2().child(heading("Snoozed")).children(rows)
-        });
-        let stale = (!stale.is_empty()).then(|| {
-            let all: Vec<Item> = stale.iter().map(|&item| item.clone()).collect();
-            let cancel = button("cancel-stale-items", tr("Cancel all"), false, cx)
-                .debug_selector(|| "cancel-stale-items".to_owned())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.ask_cancel_stale(&all, window, cx);
-                }));
-            let head = div()
-                .flex()
-                .justify_between()
-                .child(heading("Stale"))
-                .child(cancel);
-            div()
-                .pt_2()
-                .child(head)
-                .children(stale.into_iter().map(row))
-        });
-        let workers = (!page.workers.is_empty()).then(|| {
+        (!page.workers.is_empty()).then(|| {
             let rows = page.workers.iter().map(|(title, status, _)| {
                 div()
                     .flex()
@@ -425,27 +525,21 @@ impl Workbench {
                             .child(worker_status(status)),
                     )
             });
-            div().pt_2().child(heading("Workers")).children(rows)
-        });
-        div()
-            .flex()
-            .flex_col()
-            .child(heading("Items"))
-            .children(none)
-            .child(
-                div()
-                    .id("bot-items")
-                    .max_h(px(420.))
-                    .overflow_y_scroll()
-                    .children(rows)
-                    .children(snoozed)
-                    .children(stale)
-                    .children(workers),
-            )
+            div()
+                .pt_2()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(muted)
+                        .child(tr("Workers")),
+                )
+                .children(rows)
+        })
     }
 
     /// The times an item can be hidden until, or the way back from that.
-    fn snooze_row(item: &Item, cx: &Context<Self>) -> Div {
+    fn snooze_row(item: &Item, page: &BotPage, cx: &Context<Self>) -> Div {
         let number = item.number;
         let zone = TimeZone::system();
         let now = Timestamp::now();
@@ -474,84 +568,263 @@ impl Workbench {
                         this.snooze_item(number, Some(until), cx);
                     }))
             });
-        row.child(label).children(presets)
+        let custom = button("snooze-custom", tr("Custom time"), false, cx)
+            .debug_selector(|| "snooze-custom".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.choose_time(window, cx)));
+        let row = row.child(label).children(presets).child(custom);
+        match &page.list.picking {
+            Some(picking) => div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(row)
+                .child(Self::time_picker(number, picking, cx)),
+            None => row,
+        }
     }
 
-    fn item_row(bot: &Bot, item: &Item, page: &BotPage, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
-        let number = item.number;
-        let needs = item.status == ItemStatus::NeedsYou;
-        let head = div()
-            .id(("item", number))
-            .debug_selector(move || format!("item-{number}"))
-            .flex()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .cursor_pointer()
-            .hover(|row| row.bg(cx.theme().sidebar_accent))
-            .child(div().text_color(muted).child(format!("#{number}")))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(item.title.clone()),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .text_xs()
-                    .text_color(if needs { cx.theme().warning } else { muted })
-                    .child(status_name(item.status)),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.toggle_item(number, window, cx);
+    /// A calendar, a time of day in quarter hours, and the button that snoozes until then.
+    fn time_picker(number: u64, picking: &Picking, cx: &Context<Self>) -> Div {
+        let step = |key: &'static str, words: &'static str, by: i64, cx: &Context<Self>| {
+            button(key, words, false, cx)
+                .debug_selector(move || key.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let picking = this.page_mut().and_then(|p| p.list.picking.as_mut());
+                    if let Some(picking) = picking {
+                        picking.minutes = (picking.minutes + by).rem_euclid(24 * 60);
+                        cx.notify();
+                    }
+                }))
+        };
+        let minutes = picking.minutes;
+        let until = match picking.calendar.read(cx).date() {
+            Date::Single(Some(day)) => TimeZone::system()
+                .to_timestamp(day.at(0, 0, 0, 0).saturating_add(minutes.minutes()))
+                .ok()
+                .map(Timestamp::as_second),
+            _ => None,
+        };
+        let time = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+        let set = button("snooze-until", tr("Snooze"), true, cx)
+            .debug_selector(|| "snooze-until".to_owned())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(until) = until {
+                    this.snooze_item(number, Some(until), cx);
+                }
             }));
-        let open =
-            (page.item_open == Some(number)).then(|| Self::bot_item_view(bot, item, page, cx));
-        div().child(head).children(open)
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(Calendar::new(&picking.calendar).small())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(tr("Time"))
+                    .child(step("hour-back", "−1h", -60, cx))
+                    .child(step("quarter-back", "−15m", -15, cx))
+                    .child(time)
+                    .child(step("quarter-on", "+15m", 15, cx))
+                    .child(step("hour-on", "+1h", 60, cx)),
+            )
+            .child(div().flex().justify_end().child(set))
     }
 
-    fn bot_item_view(bot: &Bot, item: &Item, page: &BotPage, cx: &Context<Self>) -> Div {
+    /// What happened with an item, in the order it did: what was said and done, and when its workers started and
+    /// ended, as their own records say.
+    fn item_activity(&self, bot: &Bot, item: &Item, cx: &Context<Self>) -> Vec<Div> {
+        let muted = cx.theme().muted_foreground;
+        let now = u64::try_from(Timestamp::now().as_second()).unwrap_or_default();
+        let ago = |at: i64| time_ago(u64::try_from(at).unwrap_or_default(), now);
+        let line = |text: String| div().text_xs().text_color(muted).child(text);
+        let number = item.number;
+        let mut entries: Vec<(i64, Div)> = item
+            .events
+            .iter()
+            .enumerate()
+            .map(|(n, event)| {
+                let who = if event.owner {
+                    tr("You").to_owned()
+                } else {
+                    bot.name.clone()
+                };
+                let said = line(format!("{who}: {} · {}", event.text, ago(event.at)));
+                let files = event.files.iter().enumerate().map(|(m, file)| {
+                    let id = SharedString::from(format!("file-{number}-{n}-{m}"));
+                    let name = file
+                        .file_name()
+                        .map_or_default(|name| name.to_string_lossy().into_owned());
+                    let shown = if is_image(file) {
+                        img(file.clone())
+                            .max_w(px(220.))
+                            .max_h(px(140.))
+                            .into_any_element()
+                    } else {
+                        div().text_xs().underline().child(name).into_any_element()
+                    };
+                    let file = file.clone();
+                    div()
+                        .id(id.clone())
+                        .debug_selector(move || id.to_string())
+                        .cursor_pointer()
+                        .child(shown)
+                        .on_click(move |_, _, cx| cx.open_with_system(&file))
+                });
+                (event.at, div().child(said).children(files))
+            })
+            .collect();
+        if let Some(store) = self.bots.automations.as_ref() {
+            for worker in crate::cli::linked_workers(store, &item.links) {
+                let title = &worker.title;
+                if let Some(at) = worker.started {
+                    let words = trf("Worker started: {}", &[title]);
+                    entries.push((at, div().child(line(format!("{words} · {}", ago(at))))));
+                }
+                if let Some(at) = worker.ended {
+                    let words = if worker.failed {
+                        let failed = trf("Worker failed: {}", &[title]);
+                        match &worker.reason {
+                            Some(reason) => format!("{failed} — {reason}"),
+                            None => failed,
+                        }
+                    } else {
+                        trf("Worker done: {}", &[title])
+                    };
+                    entries.push((at, div().child(line(format!("{words} · {}", ago(at))))));
+                }
+            }
+        }
+        // Stable, so that what happened at once stays as it was written.
+        entries.sort_by_key(|&(at, _)| at);
+        entries.into_iter().map(|(_, entry)| entry).collect()
+    }
+
+    /// Who acts on an item, with the others it can be given to.
+    fn assignee_row(&self, bot: &Bot, item: &Item, cx: &Context<Self>) -> Div {
+        let number = item.number;
+        let name = if item.assigned_owner {
+            tr("You").to_owned()
+        } else {
+            bot.name.clone()
+        };
+        let give = |id: String, words: String, to: Option<String>, cx: &Context<Self>| {
+            let selector = id.clone();
+            button(SharedString::from(id), words, false, cx)
+                .debug_selector(move || selector)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.give_item(number, to.as_deref(), window, cx);
+                }))
+        };
+        let owner = (!item.assigned_owner)
+            .then(|| give("assign-you".to_owned(), tr("You").to_owned(), None, cx));
+        let bots = self
+            .bots
+            .list
+            .iter()
+            .filter(|other| other.folder != bot.folder || item.assigned_owner)
+            .map(|other| {
+                let id = format!("assign-{}", other.folder);
+                give(id, other.name.clone(), Some(other.folder.clone()), cx)
+            });
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1()
+            .text_xs()
+            .child(trf("Assignee: {}", &[&name]))
+            .children(owner)
+            .children(bots)
+    }
+
+    /// Give an item to a bot, or to the owner without one.
+    fn give_item(
+        &mut self,
+        number: u64,
+        to: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let now = Timestamp::now().as_second();
+        let done = to.map_or_else(
+            || store.items().assign_owner(None, number, now),
+            |to| store.items().reassign(None, number, to, None, now),
+        );
+        if let Some(page) = self.page_mut() {
+            page.problem = done.err();
+        }
+        self.follow_items(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn bot_item_view(
+        &self,
+        bot: &Bot,
+        item: &Item,
+        page: &BotPage,
+        cx: &Context<Self>,
+    ) -> Div {
         let muted = cx.theme().muted_foreground;
         let number = item.number;
         let detail = |text: String| div().text_xs().text_color(muted).child(text);
         let done_means = (!item.done_means.is_empty())
             .then(|| detail(format!("{}: {}", tr("Done means"), item.done_means)));
-        let activity = item.events.iter().map(|event| {
-            let who = if event.owner {
-                tr("You").to_owned()
-            } else {
-                bot.name.clone()
-            };
-            detail(format!("{who}: {}", event.text))
-        });
+        let activity = self.item_activity(bot, item, cx);
         let questions = item
             .asked()
             .map(|asked| Self::question_rows(number, asked, page, cx));
-        let shown = item.clone();
-        let snooze = Self::snooze_row(item, cx);
+        let open = item.status.open();
+        let snooze = open.then(|| Self::snooze_row(item, page, cx));
+        let assignee = open.then(|| self.assignee_row(bot, item, cx));
+        let moves = Self::move_buttons("move", &[number], Some(item.status), cx);
+        let chosen = page.list.files.iter().enumerate().map(|(at, file)| {
+            let file = file.clone();
+            let name = file
+                .file_name()
+                .map_or_default(|name| name.to_string_lossy().into_owned());
+            let id = SharedString::from(format!("unattach-{at}"));
+            div()
+                .id(id.clone())
+                .debug_selector(move || id.to_string())
+                .text_xs()
+                .cursor_pointer()
+                .child(format!("{name} ×"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(page) = this.page_mut() {
+                        page.list.files.retain(|other| *other != file);
+                    }
+                    cx.notify();
+                }))
+        });
         let actions = div()
             .flex()
+            .flex_wrap()
             .justify_end()
             .gap_1()
             .child(
+                button("item-attach", tr("Attach…"), false, cx)
+                    .debug_selector(|| "item-attach".to_owned())
+                    .on_click(cx.listener(|_, _, _, cx| Self::pick_files(cx))),
+            )
+            .children(open.then(|| {
                 button("item-cancel", tr("Cancel item"), false, cx)
                     .debug_selector(|| "item-cancel".to_owned())
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.ask_cancel_item(&shown, window, cx);
-                    })),
-            )
-            .child(
+                        this.ask_move(vec![number], ItemStatus::Canceled, window, cx);
+                    }))
+            }))
+            .children(open.then(|| {
                 button("item-done", tr("Done"), false, cx)
                     .debug_selector(|| "item-done".to_owned())
-                    .on_click(cx.listener({
-                        let shown = item.clone();
-                        move |this, _, window, cx| this.ask_done_item(&shown, window, cx)
-                    })),
-            )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.ask_move(vec![number], ItemStatus::Done, window, cx);
+                    }))
+            }))
             .child(
                 button("item-comment", tr("Comment"), true, cx)
                     .debug_selector(|| "item-comment".to_owned())
@@ -559,6 +832,10 @@ impl Workbench {
                         this.send_item_words(window, cx);
                     })),
             );
+        let others = item
+            .links
+            .iter()
+            .filter(|link| link_pull(link).is_none() && link_issue(link).is_none());
         div()
             .flex()
             .flex_col()
@@ -567,6 +844,9 @@ impl Workbench {
             .pb_2()
             .border_b_1()
             .border_color(cx.theme().sidebar_border)
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                this.attach_files(paths.paths().to_vec(), cx);
+            }))
             .when(!item.description.is_empty(), |view| {
                 view.child(div().text_xs().child(item.description.clone()))
             })
@@ -574,11 +854,15 @@ impl Workbench {
             .when(!item.wait.is_empty(), |view| {
                 view.child(detail(item.wait.clone()))
             })
-            .children(item.links.iter().cloned().map(detail))
+            .child(self.link_chips(item, "view", cx))
+            .children(others.cloned().map(detail))
+            .children(assignee)
             .children(activity)
             .children(questions)
-            .child(snooze)
+            .child(moves)
+            .children(snooze)
             .child(Input::new(&page.item_input).small())
+            .children(chosen)
             .child(actions)
     }
 

@@ -31,6 +31,7 @@ use super::Workbench;
 use super::bot_automations::{Form, Row, automations_of};
 use super::bot_extras::{self, Extras};
 use super::bot_github::GitHubPage;
+use super::bot_item_list::ItemList;
 use super::bot_memory::Edit;
 use super::bot_memory::Topic;
 use super::bot_share::SharePage;
@@ -103,6 +104,8 @@ pub(super) struct BotPage {
     pub(super) item_open: Option<u64>,
     pub(super) item_input: Entity<InputState>,
     pub(super) picked: Vec<(usize, String)>,
+    /// What is chosen about the list of its items.
+    pub(super) list: ItemList,
     /// The workers it started: the title of each, how far it is and its terminal.
     pub(super) workers: Vec<(String, &'static str, Option<u64>)>,
     /// Its tools and skills, and the field of a new tool.
@@ -212,6 +215,7 @@ impl Workbench {
             item_open: None,
             item_input,
             picked: Vec::new(),
+            list: Self::new_item_list(window, cx),
             workers: Vec::new(),
             extras: Extras::default(),
             tool_input: bot_extras::tool_field(window, cx),
@@ -263,6 +267,7 @@ impl Workbench {
         let workers = self.bots.automations.as_ref();
         let workers = workers.map_or_default(|store| crate::cli::workers_of(store, &bot.folder));
         self.read_items();
+        self.read_facts(cx);
         self.read_memory_record(&bot);
         self.read_tidy(&bot);
         self.read_github(&bot);
@@ -350,8 +355,22 @@ impl Workbench {
     }
 
     /// Who the bot is, and the files that say it.
-    pub(super) fn bot_home_panel(&self, cx: &Context<Self>) -> Div {
-        let panel = div().size_full().flex().flex_col().gap_3().px_3().pt_2();
+    pub(super) fn bot_home_panel(&self, cx: &Context<Self>) -> AnyElement {
+        // The memory and the soul fill the panel with their own editors; the rest is as long as it is.
+        let view = self.page_here().map(|(_, page)| page.view);
+        if matches!(view, Some(PageView::Memory | PageView::Soul)) {
+            return self.bot_home_content(cx).size_full().into_any_element();
+        }
+        div()
+            .id("bot-home-scroll")
+            .size_full()
+            .overflow_y_scroll()
+            .child(self.bot_home_content(cx).w_full())
+            .into_any_element()
+    }
+
+    fn bot_home_content(&self, cx: &Context<Self>) -> Div {
+        let panel = div().flex().flex_col().gap_3().px_3().pt_2();
         let Some((bot, page)) = self.page_here() else {
             return panel;
         };

@@ -123,6 +123,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            items_stale: None,
         };
         let bot = bots.create("Scout", settings).expect("bot");
         let status = root.join("status-1");
@@ -175,6 +176,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            items_stale: None,
         };
         let scout = bots.create("Scout", settings()).expect("made");
         bots.create("Scout Two", settings()).expect("made");

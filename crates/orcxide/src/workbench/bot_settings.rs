@@ -19,7 +19,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, BotSettings, Permissions, models};
+use orcxide_core::{Bot, BotSettings, Permissions, STALE_CHOICES, models};
 
 use super::Workbench;
 use super::bot_page::{BotPage, PageView};
@@ -459,6 +459,24 @@ impl Workbench {
         )
     }
 
+    /// After how long its untouched items are stale.
+    fn items_group(bot: &Bot, cx: &Context<Self>) -> Div {
+        let chosen = bot.settings.items_stale.unwrap_or(orcxide_core::STALE_DAYS);
+        let choices = STALE_CHOICES.into_iter().enumerate().map(|(at, days)| {
+            let words = if days == 0 {
+                tr("Never").to_owned()
+            } else {
+                trf("{} days", &[&days.to_string()])
+            };
+            choice(("bot-stale", at), words, None, chosen == days, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.set_of_bot(|settings| settings.items_stale = Some(days), cx);
+                },
+            ))
+        });
+        group(Some("Mark items stale after"), cx).children(choices)
+    }
+
     /// The pages of its soul and its memory.
     fn soul_group(cx: &Context<Self>) -> Div {
         group(Some("Soul and memory"), cx)
@@ -566,6 +584,7 @@ impl Workbench {
             .child(Self::bot_tools_group(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)
+            .child(Self::items_group(bot, cx))
             .child(delete)
     }
 

@@ -1141,6 +1141,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         let scout = bots.create("Scout", settings).expect("made");
         let store = Store::new(root.join("automations"));

@@ -88,6 +88,9 @@ pub(super) struct Roster {
     pub(super) opened_results: std::collections::BTreeSet<String>,
     /// The items of all bots, the last changed first.
     pub(super) items: Vec<orcxide_core::Item>,
+    /// What GitHub said of the links of items, and when; nothing of one that could not be read.
+    pub(super) linked: HashMap<String, (Option<crate::link_facts::Fact>, std::time::Instant)>,
+    pub(super) reading_facts: bool,
     /// The folders, and how the bots are sorted.
     pub(super) layout: orcxide_core::FolderLayout,
     pub(super) groups: Vec<orcxide_core::Group>,
@@ -137,6 +140,8 @@ impl Default for Roster {
             older_shown: std::collections::BTreeSet::new(),
             hand_over: None,
             items: Vec::new(),
+            linked: HashMap::new(),
+            reading_facts: false,
             layout: orcxide_core::FolderLayout::default(),
             groups: Vec::new(),
             picked: Vec::new(),
@@ -292,6 +297,7 @@ impl Workbench {
                 paused: false,
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
+                items_stale: None,
             };
             if let Some(template) = self.bots.template {
                 // What still shows the template's line is kept in English, as the bot's own words are.

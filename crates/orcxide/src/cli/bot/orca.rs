@@ -475,6 +475,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         }
     }
 

@@ -26,8 +26,8 @@ mod tracker;
 
 pub use automation::schedule;
 pub use orchestration::{
-    Started, bot_workers, hold_approval, made_worktrees, running_workers, started, wake_idle,
-    workers_of,
+    Started, bot_workers, hold_approval, linked_workers, made_worktrees, running_workers, started,
+    wake_idle, workers_of,
 };
 
 use std::ffi::OsStr;
@@ -190,8 +190,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot tools [--bot NAME]|add --source URL_OR_COMMAND [--name NAME]|rm --name NAME    MCP servers of one bot
   orcxide bot item add --title TEXT [--done-means TEXT]    from a chat of a bot, what it does for you
   orcxide bot item set ID --status needs-you --ask QUESTION --option CHOICE...
-  orcxide bot item list|show ID|comment ID --text TEXT|done ID|cancel ID --reason TEXT|link ID REF
-  orcxide bot item reassign ID --to bot:NAME [--note TEXT]    over running workers, done and cancel want --force
+  orcxide bot item list|show ID|comment ID --text TEXT [--file PATH]|done ID|cancel ID --reason TEXT|link ID REF
+  orcxide bot item reassign ID --to bot:NAME|owner [--note TEXT]    over open work, done and cancel want --force
   orcxide bot share NAME --out FILE [--memory] [--note TEXT] [--force]    a copy to give away
   orcxide bot import FILE [--agent ID]     a bot from a copy; its automations are off
   orcxide bot import sources|read PATH|plan --file F|done --file F

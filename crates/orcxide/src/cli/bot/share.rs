@@ -71,6 +71,7 @@ pub fn import(
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     };
     let bot = bot_package::unpack(bots, Some(automations), &package, settings)?;
     let failed = |error: std::io::Error| error.to_string();

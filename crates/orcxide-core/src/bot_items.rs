@@ -9,10 +9,12 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write as _};
-use std::os::unix::fs::OpenOptionsExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+
+use crate::composer::is_image;
 
 /// Longer text is refused, so that details go in a file the item links.
 const TITLE: usize = 200;
@@ -20,9 +22,15 @@ const DESCRIPTION: usize = 20_000;
 const DONE_MEANS: usize = 2_000;
 const TEXT: usize = 8_000;
 const WAIT: usize = 200;
+/// The most files one comment holds: images and others each, and the size of one, as Orca has them.
+const IMAGES: usize = 20;
+const FILES: usize = 10;
+const FILE_BYTES: u64 = 50 * 1024 * 1024;
 
-/// An open item that nobody touched for this long, with nothing running for it, is stale.
-pub const STALE_DAYS: i64 = 5;
+/// An open item that nobody touched for this many days, with no open work, is stale; unless the bot says otherwise.
+pub const STALE_DAYS: u32 = 5;
+/// What the settings of a bot offer for that, and 0 for never.
+pub const STALE_CHOICES: [u32; 5] = [3, 5, 7, 14, 0];
 const DAY: i64 = 24 * 3600;
 /// The furthest a snooze reaches, so that a slip cannot hide an item for years.
 const SNOOZE_MAX: i64 = 366 * DAY;
@@ -100,6 +108,9 @@ pub struct ItemEvent {
     pub owner: bool,
     /// A comment, or what was done in words.
     pub text: String,
+    /// What a comment holds besides its words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +135,9 @@ pub struct Item {
     pub updated: i64,
     /// The owner hid it until then; its status stays.
     pub snoozed_until: Option<i64>,
+    /// The owner acts on it rather than the bot, which still holds it.
+    #[serde(default)]
+    pub assigned_owner: bool,
 }
 
 impl Item {
@@ -133,16 +147,23 @@ impl Item {
         self.status.open() && self.snoozed_until.is_some_and(|until| until > now)
     }
 
-    /// Whether it was left alone for [`STALE_DAYS`]. What needs the owner and what is snoozed never is; whether
-    /// something still runs for it is for the caller to see.
+    /// When it was last touched: what was done with it last, or when it came back from a snooze.
     #[must_use]
-    pub fn stale(&self, now: i64) -> bool {
+    pub fn touched(&self, now: i64) -> i64 {
         let woke = self.snoozed_until.filter(|&until| until <= now);
-        let touched = self.updated.max(woke.unwrap_or(self.updated));
-        self.status.open()
-            && self.status != ItemStatus::NeedsYou
-            && !self.snoozed(now)
-            && now - touched >= STALE_DAYS * DAY
+        self.updated.max(woke.unwrap_or(self.updated))
+    }
+
+    /// Whether it was left alone for `days`; never without them. What needs the owner and what is snoozed never is;
+    /// whether work is still open for it is for the caller to see.
+    #[must_use]
+    pub fn stale(&self, now: i64, days: Option<u32>) -> bool {
+        days.is_some_and(|days| {
+            self.status.open()
+                && self.status != ItemStatus::NeedsYou
+                && !self.snoozed(now)
+                && now - self.touched(now) >= i64::from(days) * DAY
+        })
     }
 
     /// The questions that still wait for an answer.
@@ -159,6 +180,7 @@ impl Item {
             at,
             owner,
             text: text.into(),
+            files: Vec::new(),
         });
         self.updated = at;
     }
@@ -298,6 +320,80 @@ fn told(item: &Item, said: &str, answered: bool) -> String {
     )
 }
 
+/// Why a stale item is canceled.
+#[must_use]
+pub fn stale_reason(days: u32) -> String {
+    format!("No activity for {days} days.")
+}
+
+/// The words with the files as the agents read them, `@path`.
+fn with_references(words: &str, files: &[PathBuf]) -> String {
+    let mut said = words.to_owned();
+    for file in files {
+        let path = file.display().to_string();
+        let reference = if path.contains(char::is_whitespace) {
+            format!("@\"{path}\"")
+        } else {
+            format!("@{path}")
+        };
+        if !said.is_empty() {
+            said.push(' ');
+        }
+        said.push_str(&reference);
+    }
+    said
+}
+
+/// The pull request or issue a link names, as `owner/repo` and its number.
+fn numbered<'a>(link: &'a str, prefix: &str, path: &str) -> Option<(&'a str, u64)> {
+    let link = link.trim();
+    let digits = |n: &str| n.parse::<u64>().ok().filter(|&n| n > 0);
+    let named = |repo: &str| {
+        let mut parts = repo.split('/');
+        let fine = |part: Option<&str>| {
+            part.is_some_and(|p| {
+                !p.is_empty()
+                    && p.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
+            })
+        };
+        fine(parts.next()) && fine(parts.next()) && parts.next().is_none()
+    };
+    if let Some(rest) = link
+        .strip_prefix("https://github.com/")
+        .or_else(|| link.strip_prefix("http://github.com/"))
+    {
+        let (repo, rest) = rest.split_once(path)?;
+        let number = rest.split(['/', '?', '#']).next()?;
+        return named(repo).then_some(repo).zip(digits(number));
+    }
+    let rest = link.strip_prefix(prefix).unwrap_or(link);
+    let (repo, number) = rest.split_once('#')?;
+    // Without its prefix, `owner/repo#n` is a pull request.
+    if prefix != "pr:" && !link.starts_with(prefix) {
+        return None;
+    }
+    named(repo).then_some(repo).zip(digits(number))
+}
+
+/// The pull request of a link: `pr:owner/repo#n`, `owner/repo#n` or its address.
+#[must_use]
+pub fn link_pull(link: &str) -> Option<(&str, u64)> {
+    numbered(link, "pr:", "/pull/")
+}
+
+/// The issue of a link: `issue:owner/repo#n` or its address.
+#[must_use]
+pub fn link_issue(link: &str) -> Option<(&str, u64)> {
+    numbered(link, "issue:", "/issues/")
+}
+
+/// The id of the worker that a link names, with or without `dispatch:`.
+#[must_use]
+pub fn link_dispatch(link: &str) -> &str {
+    link.strip_prefix("dispatch:").unwrap_or(link)
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct List {
     last: u64,
@@ -428,6 +524,10 @@ impl Items {
     ///
     /// When there is nothing such to answer, or the file cannot be written.
     pub fn answer(&self, number: u64, answer: ItemAnswer, at: i64) -> Result<(), String> {
+        let answer = match answer {
+            ItemAnswer::Words(words) => return self.comment(number, &words, &[], at),
+            pick @ ItemAnswer::Pick(..) => pick,
+        };
         self.one(number, |item| {
             let asked = item.asked().next().is_some();
             match answer {
@@ -449,16 +549,7 @@ impl Items {
                     let said = answers.collect::<Vec<_>>().join("; ");
                     item.owed.push(told(item, &said, true));
                 }
-                ItemAnswer::Words(words) => {
-                    let words = words.trim();
-                    if words.is_empty() {
-                        return Err("say something".to_owned());
-                    }
-                    within("a comment", words, TEXT)?;
-                    item.note(at, true, words);
-                    let needed = item.status == ItemStatus::NeedsYou;
-                    item.owed.push(told(item, words, needed));
-                }
+                ItemAnswer::Words(_) => {}
             }
             if item.status == ItemStatus::NeedsYou {
                 item.status = ItemStatus::InProgress;
@@ -514,20 +605,20 @@ impl Items {
         })
     }
 
-    /// Cancel for the owner those of `numbers` that are still stale, and owe their bots the reason. Nothing is
-    /// deleted.
+    /// Cancel for the owner those of `numbers` that are still stale after `days`, and owe their bots the reason.
+    /// Nothing is deleted.
     ///
     /// # Errors
     ///
     /// When the file cannot be written.
-    pub fn cancel_stale(&self, numbers: &[u64], at: i64) -> Result<(), String> {
+    pub fn cancel_stale(&self, numbers: &[u64], days: u32, at: i64) -> Result<(), String> {
         self.change(|list| {
             let stale = list
                 .items
                 .iter_mut()
-                .filter(|item| numbers.contains(&item.number) && item.stale(at));
+                .filter(|item| numbers.contains(&item.number) && item.stale(at, Some(days)));
             for item in stale {
-                let reason = format!("No activity for {STALE_DAYS} days.");
+                let reason = stale_reason(days);
                 item.status = ItemStatus::Canceled;
                 item.note(at, true, format!("→ canceled: {reason}"));
                 item.owed.push(format!(
@@ -535,6 +626,222 @@ impl Items {
                      it.]",
                     item.number, item.title
                 ));
+            }
+            Ok(())
+        })
+    }
+
+    /// Move items to a status for the owner, all or none, and owe their bots the news. A move to Waiting needs what
+    /// is waited on.
+    ///
+    /// # Errors
+    ///
+    /// When one is not there, what is waited on is not one short line, or the file cannot be written.
+    pub fn move_to(
+        &self,
+        numbers: &[u64],
+        status: ItemStatus,
+        note: Option<&str>,
+        at: i64,
+    ) -> Result<(), String> {
+        let wait = if status == ItemStatus::Waiting {
+            let note = note.map_or_default(str::trim);
+            if note.is_empty() {
+                return Err("Say what it waits on.".to_owned());
+            }
+            if note.chars().count() > WAIT || note.chars().any(char::is_control) {
+                return Err(format!(
+                    "Keep what it waits on to one line, up to {WAIT} characters."
+                ));
+            }
+            note
+        } else {
+            ""
+        };
+        self.change(|list| {
+            for &number in numbers {
+                let item = list.items.iter_mut().find(|i| i.number == number);
+                let item = item.ok_or_else(|| format!("there is no item {number}"))?;
+                if item.status == status && item.wait == wait {
+                    continue;
+                }
+                let was = item.status;
+                item.status = status;
+                wait.clone_into(&mut item.wait);
+                item.snoozed_until = None;
+                if status != ItemStatus::NeedsYou {
+                    item.questions.clear();
+                }
+                let on = if wait.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {wait}")
+                };
+                item.note(at, true, format!("→ {}{on}", status.name()));
+                let next = if !status.open() {
+                    "If work on it is still running, stop it."
+                } else if item.assigned_owner || (was == status && status == ItemStatus::Waiting) {
+                    // Nothing for the bot to do with it.
+                    continue;
+                } else if status == ItemStatus::Waiting {
+                    "A Waiting item waits on what its note says: leave it until that happens, and don't start work on \
+                     it."
+                } else {
+                    "Pick a moved item up from there."
+                };
+                item.owed.push(format!(
+                    "Item #{number} \"{}\": your owner marked it {}{on}. [orcxide: {next}]",
+                    item.title,
+                    status.name()
+                ));
+            }
+            Ok(())
+        })
+    }
+
+    /// Give an open item to the owner to act on. The bot keeps it and is not woken.
+    ///
+    /// # Errors
+    ///
+    /// When it is closed, or of another bot than `from`, or the file cannot be written.
+    pub fn assign_owner(&self, from: Option<&str>, number: u64, at: i64) -> Result<(), String> {
+        self.one(number, |item| {
+            if from.is_some_and(|from| from != item.bot) {
+                return Err(format!("item {number} is of another bot"));
+            }
+            if !item.status.open() {
+                return Err(format!("item {number} is closed"));
+            }
+            if !item.assigned_owner {
+                item.assigned_owner = true;
+                item.owed.clear();
+                item.note(at, from.is_none(), "assigned this to the owner");
+            }
+            Ok(())
+        })
+    }
+
+    /// Put what the owner says on an item, with files, and owe it to the bot.
+    ///
+    /// # Errors
+    ///
+    /// When there is nothing to say, a file cannot be taken, or the file of the items cannot be written.
+    pub fn comment(
+        &self,
+        number: u64,
+        words: &str,
+        files: &[PathBuf],
+        at: i64,
+    ) -> Result<(), String> {
+        let kept = self.keep(number, files)?;
+        let words = words.trim();
+        if words.is_empty() && kept.is_empty() {
+            return Err("say something".to_owned());
+        }
+        within("a comment", words, TEXT)?;
+        self.one(number, |item| {
+            let needed = item.status == ItemStatus::NeedsYou;
+            item.note(at, true, words);
+            let said = with_references(words, &kept);
+            item.owed.push(told(item, &said, needed));
+            if let Some(event) = item.events.last_mut() {
+                event.files = kept;
+            }
+            item.snoozed_until = None;
+            if needed {
+                item.status = ItemStatus::InProgress;
+                item.questions.clear();
+            }
+            Ok(())
+        })
+    }
+
+    /// Copy files into the folder of an item, all or none of them.
+    ///
+    /// # Errors
+    ///
+    /// When there are too many, or one is not a file of a size that is taken.
+    pub fn keep(&self, number: u64, files: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+        let images = files.iter().filter(|file| is_image(file)).count();
+        if images > IMAGES || files.len() - images > FILES {
+            return Err(format!(
+                "a comment holds up to {IMAGES} images and {FILES} other files"
+            ));
+        }
+        for file in files {
+            let found =
+                fs::metadata(file).map_err(|error| format!("{}: {error}", file.display()))?;
+            if !found.is_file() || found.len() > FILE_BYTES {
+                return Err(format!("{}: not a file of at most 50 MB", file.display()));
+            }
+        }
+        if files.is_empty() {
+            return Ok(Vec::new());
+        }
+        let folder = self.file.with_extension("files").join(number.to_string());
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&folder)
+            .map_err(|error| format!("{}: {error}", folder.display()))?;
+        let mut kept = Vec::new();
+        for file in files {
+            let name = file.file_name().ok_or("a file has a name")?;
+            let mut n = 1;
+            let target = loop {
+                let target = if n == 1 {
+                    folder.join(name)
+                } else {
+                    folder.join(format!("{n}-{}", name.to_string_lossy()))
+                };
+                let made = OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&target);
+                match made {
+                    Ok(mut into) => {
+                        File::open(file)
+                            .and_then(|mut from| io::copy(&mut from, &mut into))
+                            .map_err(|error| format!("{}: {error}", file.display()))?;
+                        break target;
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => n += 1,
+                    Err(error) => return Err(format!("{}: {error}", target.display())),
+                }
+            };
+            kept.push(target);
+        }
+        Ok(kept)
+    }
+
+    /// Put a comment of the bot with files on an item.
+    ///
+    /// # Errors
+    ///
+    /// When it is not an item of `bot`, a file cannot be taken, or the file of the items cannot be written.
+    pub fn attach(
+        &self,
+        bot: &str,
+        number: u64,
+        words: &str,
+        files: &[PathBuf],
+        at: i64,
+    ) -> Result<(), String> {
+        within("a comment", words, TEXT)?;
+        if !self
+            .list()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .any(|i| i.number == number && i.bot == bot)
+        {
+            return Err(format!("item {number} is not of this bot"));
+        }
+        let kept = self.keep(number, files)?;
+        self.one(number, |item| {
+            item.note(at, false, words);
+            if let Some(event) = item.events.last_mut() {
+                event.files = kept;
             }
             Ok(())
         })
@@ -562,10 +869,11 @@ impl Items {
             if !item.status.open() {
                 return Err(format!("item {number} is closed"));
             }
-            if item.bot == to {
+            if item.bot == to && !item.assigned_owner {
                 return Err(format!("item {number} is of that bot already"));
             }
             to.clone_into(&mut item.bot);
+            item.assigned_owner = false;
             // Neither the chat nor what it asked goes along.
             item.chat = None;
             if item.status == ItemStatus::NeedsYou {
@@ -715,18 +1023,20 @@ mod tests {
             items.add("scout", change, None, 0).expect("added")
         };
         let (old, hidden) = (add("old"), add("hidden"));
-        let now = STALE_DAYS * DAY;
+        let now = i64::from(STALE_DAYS) * DAY;
         assert!(items.snooze(hidden, Some(now - 1), now).is_err());
         items.snooze(hidden, Some(now + DAY), 1).expect("snoozed");
-        items.cancel_stale(&[old, hidden], now).expect("canceled");
+        items
+            .cancel_stale(&[old, hidden], STALE_DAYS, now)
+            .expect("canceled");
         let all = items.list().expect("read");
         let of = |number| all.iter().find(|i| i.number == number).expect("item");
         assert_eq!(of(old).status, ItemStatus::Canceled);
         assert!(of(old).owed[0].contains("No activity for 5 days."));
         assert_eq!(of(hidden).status, ItemStatus::Planned);
         // Its age counts from when it came back.
-        assert!(!of(hidden).stale(now + 2 * DAY));
-        assert!(of(hidden).stale(now + DAY + STALE_DAYS * DAY));
+        assert!(!of(hidden).stale(now + 2 * DAY, Some(STALE_DAYS)));
+        assert!(of(hidden).stale(now + DAY + i64::from(STALE_DAYS) * DAY, Some(STALE_DAYS)));
 
         assert!(
             items
@@ -741,5 +1051,100 @@ mod tests {
         assert!(given.owed[0].contains("was given to you. Yours."));
         let _ = fs::remove_file(&file);
         let _ = fs::remove_file(file.with_extension("lock"));
+    }
+
+    #[test]
+    fn the_owner_moves_several_items_and_gives_one_to_themselves() {
+        let root = std::env::temp_dir().join(format!("orcxide-item-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let items = Items::new(root.join("items.json"));
+        let add = |title: &str| {
+            let change = ItemChange {
+                title: Some(title.to_owned()),
+                ..ItemChange::default()
+            };
+            items.add("scout", change, None, 1).expect("added")
+        };
+        let (one, two) = (add("One"), add("Two"));
+        assert_eq!(
+            items.move_to(&[one], ItemStatus::Waiting, Some("  "), 2),
+            Err("Say what it waits on.".to_owned())
+        );
+        // All or none.
+        assert!(items.move_to(&[one, 9], ItemStatus::Done, None, 2).is_err());
+        items
+            .move_to(&[one, two], ItemStatus::Waiting, Some("CI"), 2)
+            .expect("waiting");
+        let of = |number| {
+            let all = items.list().expect("read");
+            all.into_iter().find(|i| i.number == number).expect("there")
+        };
+        assert_eq!(of(one).wait, "CI");
+        assert!(of(two).owed[0].contains("marked it waiting: CI."));
+        items.take_owed(one).expect("taken");
+        items.assign_owner(None, one, 3).expect("assigned");
+        items
+            .move_to(&[one], ItemStatus::InProgress, None, 4)
+            .expect("moved");
+        assert!(of(one).assigned_owner && of(one).owed.is_empty());
+        assert_eq!(of(one).wait, "");
+        items
+            .reassign(None, one, "scout", None, 5)
+            .expect("given back");
+        assert!(!of(one).assigned_owner);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_files_of_a_comment_are_kept_beside_the_items() {
+        let root = std::env::temp_dir().join(format!("orcxide-item-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let shot = root.join("shot.png");
+        std::fs::write(&shot, "p").expect("file");
+        let items = Items::new(root.join("items.json"));
+        let change = ItemChange {
+            title: Some("One".to_owned()),
+            ..ItemChange::default()
+        };
+        let one = items.add("scout", change, None, 1).expect("added");
+        // One that cannot be read posts nothing.
+        let missing = [shot.clone(), root.join("gone")];
+        assert!(items.comment(one, "look", &missing, 2).is_err());
+        assert_eq!(items.list().expect("read")[0].events.len(), 1);
+        items
+            .comment(one, "look", std::slice::from_ref(&shot), 2)
+            .expect("said");
+        items
+            .comment(one, "", std::slice::from_ref(&shot), 3)
+            .expect("again");
+        let item = items.list().expect("read").remove(0);
+        let kept = root.join("items.files").join(one.to_string());
+        assert_eq!(item.events[1].files, [kept.join("shot.png")]);
+        assert_eq!(item.events[2].files, [kept.join("2-shot.png")]);
+        let said = format!("look @{}", kept.join("shot.png").display());
+        assert!(item.owed[0].contains(&said), "{}", item.owed[0]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_link_names_a_pull_request_an_issue_or_a_worker() {
+        for link in ["pr:o/r#7", "o/r#7", "https://github.com/o/r/pull/7/files"] {
+            assert_eq!(super::link_pull(link), Some(("o/r", 7)), "{link}");
+            assert_eq!(super::link_issue(link), None, "{link}");
+        }
+        for link in ["issue:o/r#8", "https://github.com/o/r/issues/8#c"] {
+            assert_eq!(super::link_issue(link), Some(("o/r", 8)), "{link}");
+            assert_eq!(super::link_pull(link), None, "{link}");
+        }
+        for link in [
+            "ctx_1",
+            "docs/a#1.md",
+            "o/r#x",
+            "https://example.com/o/r/pull/7",
+        ] {
+            assert_eq!(super::link_pull(link), None, "{link}");
+        }
+        assert_eq!(super::link_dispatch("dispatch:ctx_1"), "ctx_1");
     }
 }

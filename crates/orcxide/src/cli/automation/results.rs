@@ -134,6 +134,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         let bots = Bots::new(root.join("bots"));
         let bot = bots.create("Scout", settings).expect("bot");

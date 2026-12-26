@@ -103,16 +103,57 @@ pub fn running_workers(store: &Store, links: &[String]) -> Vec<String> {
     let Ok(state) = store.read::<state::State>(world::FILE) else {
         return Vec::new();
     };
+    let linked = |id: &str| {
+        links
+            .iter()
+            .any(|link| orcxide_core::link_dispatch(link) == id)
+    };
     let running = state
         .dispatches
         .iter()
-        .filter(|d| links.contains(&d.id) && matches!(d.status.as_str(), "pending" | "dispatched"));
+        .filter(|d| linked(&d.id) && d.is_active());
     running
         .map(|d| {
             let title = state.task(&d.task_id).map_or_default(state::Task::title);
             format!("dispatch:{} ({title})", d.id)
         })
         .collect()
+}
+
+/// The workers among `links`, running and ended, in the order they were handed out.
+pub fn linked_workers(store: &Store, links: &[String]) -> Vec<LinkedWorker> {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let linked = |id: &str| {
+        links
+            .iter()
+            .any(|link| orcxide_core::link_dispatch(link) == id)
+    };
+    let at = |time: &str| {
+        let time = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", time).ok()?;
+        let time = jiff::tz::TimeZone::UTC.to_timestamp(time).ok()?;
+        Some(time.as_second())
+    };
+    let found = state.dispatches.iter().filter(|d| linked(&d.id));
+    found
+        .map(|d| LinkedWorker {
+            title: state.task(&d.task_id).map_or_default(state::Task::title),
+            started: at(&d.dispatched_at),
+            ended: d.completed_at.as_deref().and_then(at),
+            failed: matches!(d.status.as_str(), "failed" | "circuit_broken"),
+            reason: d.last_failure.clone(),
+        })
+        .collect()
+}
+
+/// A worker that an item links, as its own record says.
+pub struct LinkedWorker {
+    pub title: String,
+    pub started: Option<i64>,
+    pub ended: Option<i64>,
+    pub failed: bool,
+    pub reason: Option<String>,
 }
 
 /// The workspaces that the workers of the bots of the daemon `daemon` are in, with the folder of each bot.

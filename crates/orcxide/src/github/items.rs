@@ -41,7 +41,7 @@ impl Checks {
         }
     }
 
-    fn of(rollup: &Value) -> Self {
+    pub(crate) fn of(rollup: &Value) -> Self {
         let all = rollup.as_array().into_iter().flatten();
         all.map(Self::of_one).max().unwrap_or(Self::None)
     }

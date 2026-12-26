@@ -570,6 +570,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: crate::BotNotifications::default(),
+            items_stale: None,
         }
     }
 

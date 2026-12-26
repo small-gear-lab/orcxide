@@ -5404,6 +5404,7 @@ fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
                 paused: false,
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
+                items_stale: None,
             };
             store.create("Rex", settings).expect("made");
             workbench.read_bots();
@@ -5893,6 +5894,7 @@ fn in_the_home_of_scout<'a>(
                 paused: false,
                 muted: false,
                 notifications: orcxide_core::BotNotifications::default(),
+                items_stale: None,
             };
             store.create("Scout", settings).expect("made");
             workbench.read_bots();
@@ -6292,6 +6294,7 @@ fn claude_bot() -> orcxide_core::BotSettings {
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     }
 }
 
@@ -7533,6 +7536,7 @@ fn two_bots<'a>(
                     paused: false,
                     muted: false,
                     notifications: orcxide_core::BotNotifications::default(),
+                    items_stale: None,
                 };
                 store.create(name, settings).expect("made");
             }
@@ -10187,6 +10191,7 @@ fn several_bots_are_picked_paused_hidden_and_deleted_together(cx: &mut TestAppCo
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         store.create(name, settings).expect("made");
     }
@@ -10291,6 +10296,7 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
     cx.update(|_, cx| {
@@ -10353,6 +10359,7 @@ fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAp
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
     cx.update(|_, cx| {
@@ -10412,6 +10419,7 @@ fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestA
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
     let work = root.join("fix-relay");
@@ -10487,6 +10495,7 @@ fn the_results_of_a_bots_automations_land_in_its_home_chat(cx: &mut TestAppConte
         paused: false,
         muted: false,
         notifications: orcxide_core::BotNotifications::default(),
+        items_stale: None,
     };
     let scout = store.create("Scout", settings).expect("made");
     let automations = crate::automations::Store::new(root.join("automations"));
@@ -10647,6 +10656,8 @@ fn an_item_is_snoozed_and_stale_ones_are_canceled_only_when_confirmed(cx: &mut T
     };
     store.add("scout", change, None, 1).expect("added");
     cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    // Stale items are folded away until their group is opened.
+    press("group-stale", cx);
     press("item-2", cx);
     press("snooze-tomorrow", cx);
     assert!(
@@ -10658,5 +10669,120 @@ fn an_item_is_snoozed_and_stale_ones_are_canceled_only_when_confirmed(cx: &mut T
     );
     assert!(cx.debug_bounds("cancel-stale-items").is_none());
     assert!(cx.debug_bounds("item-unsnooze").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn items_are_searched_picked_and_moved_and_wait_on_what_is_typed(cx: &mut TestAppContext) {
+    use orcxide_core::{ItemChange, ItemStatus};
+    let (view, cx, root) = in_the_home_of_scout("bot-item-moves", cx);
+    // All of an open item is in sight.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let store = orcxide_core::Bots::new(root.join("bots")).items();
+    for title in ["Alpha", "Beta", "Gamma"] {
+        let change = ItemChange {
+            title: Some(title.to_owned()),
+            status: Some(ItemStatus::InProgress),
+            ..ItemChange::default()
+        };
+        let now = jiff::Timestamp::now().as_second();
+        store.add("scout", change, None, now).expect("added");
+    }
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    press("bot-banner", cx);
+    let of = |number| {
+        let all = store.list().expect("read");
+        all.into_iter().find(|i| i.number == number).expect("there")
+    };
+    // The newest is first: picking it and, with Shift, the last picks all between them.
+    press("pick-3", cx);
+    let place = cx.debug_bounds("pick-1").expect("a box").center();
+    cx.simulate_click(place, gpui_kit::Modifiers::shift());
+    press("pill-waiting", cx);
+    press("wait-set", cx);
+    assert_eq!(of(1).status, ItemStatus::InProgress, "nothing to wait on");
+    let note = cx.read_entity(&view, |this, _| {
+        this.page_here().expect("page").1.list.note.clone()
+    });
+    cx.update(|window, cx| note.update(cx, |note, cx| note.set_value("CI", window, cx)));
+    press("wait-set", cx);
+    assert!([1, 2, 3].map(of).iter().all(|i| i.wait == "CI"));
+    assert!(cx.debug_bounds("clear-selection").is_none());
+
+    // Canceling several asks first and names them.
+    press("pick-1", cx);
+    press("pick-2", cx);
+    press("pill-canceled", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.starts_with("Cancel 2 items?"), "{said}");
+    assert!(
+        said.contains("#1 Alpha") && said.contains("#2 Beta"),
+        "{said}"
+    );
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(of(1).status, ItemStatus::Waiting);
+    press("pill-canceled", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(of(2).status, ItemStatus::Canceled);
+
+    // Closed items are folded away until their group is opened.
+    assert!(cx.debug_bounds("item-1").is_none());
+    press("group-closed", cx);
+    assert!(cx.debug_bounds("item-1").is_some());
+
+    let search = cx.read_entity(&view, |this, _| {
+        this.page_here().expect("page").1.list.search_field()
+    });
+    cx.update(|window, cx| search.update(cx, |s, cx| s.set_value("gam", window, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("item-3").is_some());
+    assert!(cx.debug_bounds("item-1").is_none());
+    cx.update(|window, cx| search.update(cx, |s, cx| s.set_value("", window, cx)));
+    cx.run_until_parked();
+
+    // Given to the owner from its view, and attached files go with the comment.
+    press("item-3", cx);
+    press("assign-you", cx);
+    assert!(of(3).assigned_owner);
+    let shot = root.join("shot.log");
+    std::fs::write(&shot, "l").expect("file");
+    cx.update(|_, cx| view.update(cx, |this, cx| this.attach_files(vec![shot], cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("unattach-0").is_some());
+    press("item-comment", cx);
+    let said = of(3);
+    let files = &said.events.last().expect("a comment").files;
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(
+        files[0].ends_with("bots.items.files/3/shot.log"),
+        "{files:?}"
+    );
+    assert!(cx.debug_bounds("unattach-0").is_none());
+
+    // A snooze until a chosen time.
+    press("snooze-custom", cx);
+    press("quarter-on", cx);
+    press("snooze-until", cx);
+    let until = of(3).snoozed_until.expect("snoozed");
+    assert!(until > jiff::Timestamp::now().as_second());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_bot_says_after_how_long_its_items_are_stale(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-item-stale-days", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let days = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| this.bots.list[0].settings.stale_days())
+    };
+    assert_eq!(days(cx), Some(5));
+    press("bot-banner", cx);
+    press("bot-gear", cx);
+    press("bot-stale-4", cx);
+    assert_eq!(days(cx), None);
+    press("bot-stale-0", cx);
+    assert_eq!(days(cx), Some(3));
     let _ = std::fs::remove_dir_all(&root);
 }

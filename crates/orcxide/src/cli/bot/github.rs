@@ -393,6 +393,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            items_stale: None,
         };
         let bot = bots.create("Scout", settings).expect("made");
         let script = root.join("gh");

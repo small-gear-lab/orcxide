@@ -105,6 +105,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         for schedule in TEMPLATES.iter().flat_map(|t| t.schedules) {
             Schedule::parse(schedule.cron).expect(schedule.cron);

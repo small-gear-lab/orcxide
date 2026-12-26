@@ -313,6 +313,7 @@ impl Workbench {
             paused: false,
             muted: false,
             notifications: orcxide_core::BotNotifications::default(),
+            items_stale: None,
         };
         self.close_field(window, cx);
         let title = trf("Create {} from this copy?", &[&package.name]);

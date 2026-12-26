@@ -529,6 +529,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            items_stale: None,
         }
     }
 

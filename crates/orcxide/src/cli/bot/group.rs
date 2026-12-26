@@ -106,6 +106,7 @@ mod tests {
             paused: false,
             muted: false,
             notifications: BotNotifications::default(),
+            items_stale: None,
         };
         let made = ["Sage", "Scout", "Other"]
             .map(|name| bots.create(name, settings.clone()).expect("made"));

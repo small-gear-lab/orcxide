@@ -54,6 +54,7 @@ mod bot_groups;
 mod bot_hand;
 mod bot_home;
 mod bot_import;
+mod bot_item_list;
 mod bot_items;
 mod bot_memory;
 mod bot_page;

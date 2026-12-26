@@ -31,6 +31,7 @@ mod integrations;
 mod launch;
 mod launcher_badge;
 mod layout;
+mod link_facts;
 mod look;
 mod lsp;
 mod marketplace;
