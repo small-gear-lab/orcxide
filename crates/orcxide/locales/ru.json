@@ -3692,5 +3692,14 @@
   "{} repositories": "Репозиториев: {}",
   "Assigned": "Назначенные",
   "Reported": "Созданные мной",
-  "All Open": "Все открытые"
+  "All Open": "Все открытые",
+  "URL of an issue or pull request, or the title of a draft": "URL задачи или PR либо название черновика",
+  "Add a draft to the project?": "Добавить черновик в проект?",
+  "Add this to the project?": "Добавить это в проект?",
+  "This repository has no issue types": "В этом репозитории нет типов задач",
+  "The type {} is replaced.": "Тип {} будет заменён.",
+  "No issue or pull request is at that address": "По этому адресу нет ни задачи, ни PR",
+  "Columns": "Столбцы",
+  "Add item": "Добавить элемент",
+  "Browse all": "Все проекты"
 }

@@ -11687,3 +11687,107 @@ fn the_tasks_are_narrowed_paged_and_listed_of_several_repositories(cx: &mut Test
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// As `GH`, with a column of issue types, a parent issue and what adds items.
+const GH_ITEMS: &str = r#"#!/bin/sh
+body=$(cat)
+case $body in
+*viewer*) echo '{"data":{"viewer":{"login":"me","projectsV2":{"nodes":[{"number":1,"title":"Road"}]},"organizations":{"nodes":[]}}}}' ;;
+*issueTypes*) echo '{"data":{"repository":{"issueTypes":{"nodes":[{"id":"K1","name":"Bug"},{"id":"K2","name":"Task"}]}}}}' ;;
+*updateIssueIssueType*) printf '%s' "$body" > "$0.typed"; echo '{"data":{}}' ;;
+*addProjectV2ItemById*) printf '%s' "$body" > "$0.added"; echo '{"data":{}}' ;;
+*"resource(url"*) echo '{"data":{"resource":{"id":"C9"}}}' ;;
+*"items(first"*) echo '{"data":{"node":{"items":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"I1","type":"ISSUE","content":{"id":"C1","title":"Fix it","number":4,"url":"https://github.com/me/x/issues/4","issueType":{"id":"K1","name":"Bug"},"parent":{"number":2,"title":"Epic","url":"https://github.com/me/x/issues/2"}},"fieldValues":{"nodes":[]}}]}}}}' ;;
+*) echo '{"data":{"user":{"projectV2":{"id":"P","title":"Road","url":"https://github.com/users/me/projects/1","views":{"nodes":[{"number":1,"name":"Table","layout":"TABLE_LAYOUT","filter":"","fields":{"nodes":[{"id":"T","name":"Title","dataType":"TITLE"},{"id":"K","name":"Issue type","dataType":"ISSUE_TYPE"},{"id":"U","name":"Parent issue","dataType":"PARENT_ISSUE"}]},"groupByFields":{"nodes":[]},"sortByFields":{"nodes":[]}}]}}}}}' ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn a_project_is_pinned_its_columns_arranged_and_items_typed_and_added(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-items-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let script = root.join("gh");
+    std::fs::write(&script, GH_ITEMS).expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script.display().to_string()];
+            workbench.set_project_file(root.join("github-project"));
+            workbench.toggle_tasks(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    press("mode-projects", cx);
+    // Pinned, and still there for a window that reads the file again.
+    press("project-pin-0", cx);
+    let kept = || std::fs::read_to_string(root.join("github-project.json")).expect("kept");
+    assert!(kept().contains(r#""pinned":[{"owner":"me""#), "{}", kept());
+    press("project-0", cx);
+    assert!(kept().contains(r#""recent":[{"owner":"me""#), "{}", kept());
+
+    // The edge of the title column is dragged to the left.
+    let edge = cx.debug_bounds("column-edge-0").expect("an edge");
+    let edge = edge.center();
+    let to = gpui_kit::point(edge.x - gpui_kit::px(100.), edge.y);
+    cx.simulate_mouse_down(
+        edge,
+        gpui_kit::MouseButton::Left,
+        gpui_kit::Modifiers::default(),
+    );
+    // The first move starts the drag, and the next one is heard by what is dragged over.
+    for _ in 0..2 {
+        cx.simulate_mouse_move(
+            to,
+            gpui_kit::MouseButton::Left,
+            gpui_kit::Modifiers::default(),
+        );
+    }
+    cx.simulate_mouse_up(
+        to,
+        gpui_kit::MouseButton::Left,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.run_until_parked();
+    assert!(
+        kept().contains(r#""widths":{"https://github.com/users/me/projects/1/views/1":{"T":"#),
+        "{}",
+        kept()
+    );
+
+    // The first column that the menu offers is hidden, which is the one of the type that every view has.
+    assert!(cx.debug_bounds("cell-1-1").is_some());
+    press("project-columns", cx);
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("cell-1-1").is_none());
+
+    // Another type for the issue, asked about first.
+    press("cell-1-2", cx);
+    press("project-choice-1", cx);
+    let said = asked(&view, cx).expect("a question");
+    assert!(said.contains("The type Bug is replaced."), "{said}");
+    assert!(!root.join("gh.typed").exists());
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let typed = std::fs::read_to_string(root.join("gh.typed")).expect("typed");
+    assert!(
+        typed.contains(r#""type":"K2""#) && typed.contains(r#""issue":"C1""#),
+        "{typed}"
+    );
+
+    // An item is added by its address once that is agreed to.
+    press("project-add", cx);
+    cx.simulate_input("https://github.com/me/x/issues/9");
+    press("project-add-send", cx);
+    assert!(asked(&view, cx).is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!root.join("gh.added").exists());
+    press("project-add-send", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let added = std::fs::read_to_string(root.join("gh.added")).expect("added");
+    assert!(added.contains(r#""content":"C9""#), "{added}");
+    let _ = std::fs::remove_dir_all(&root);
+}

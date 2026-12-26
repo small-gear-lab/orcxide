@@ -1502,8 +1502,13 @@ API through `gh api graphql`, so it needs nothing but the `project` scope of the
 - Fields that the project itself keeps (single select, iteration, text, number, date) are changed by pressing them.
   Title, assignees and labels belong to the issue or pull request, and are changed in its page, which the title opens.
 - The view that was shown last is kept in one file beside the registry of projects, and opened again.
-- Not built from Orca: pinned and recent projects, resizing and hiding columns, issue types and parent issues, and
-  adding items to a project.
+- Projects can be pinned, the ten opened last are offered again, and columns are hidden from a menu and resized by
+  dragging their edge (#642). This is kept in a second file beside that of the last view. The title cannot be hidden.
+- A column of issue types shows and changes the type of an issue, and one of parent issues opens the parent. Where
+  GitHub knows neither, the rows are listed without them.
+- "Add item" adds the issue or pull request of an address, or a draft of a title. Orca does not add items; this is
+  ours. It and a change of type are asked about first; the other fields are still changed without a question, as in
+  Orca.
 
 ## Bots: the pages of the templates (#331)
 

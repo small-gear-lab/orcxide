@@ -3692,5 +3692,14 @@
   "{} repositories": "{} Repositorys",
   "Assigned": "Zugewiesen",
   "Reported": "Gemeldet",
-  "All Open": "Alle offenen"
+  "All Open": "Alle offenen",
+  "URL of an issue or pull request, or the title of a draft": "URL eines Issues oder Pull Requests oder Titel eines Entwurfs",
+  "Add a draft to the project?": "Einen Entwurf zum Projekt hinzufügen?",
+  "Add this to the project?": "Dies zum Projekt hinzufügen?",
+  "This repository has no issue types": "Dieses Repository hat keine Issue-Typen",
+  "The type {} is replaced.": "Der Typ {} wird ersetzt.",
+  "No issue or pull request is at that address": "Unter dieser Adresse gibt es weder Issue noch Pull Request",
+  "Columns": "Spalten",
+  "Add item": "Element hinzufügen",
+  "Browse all": "Alle durchsuchen"
 }

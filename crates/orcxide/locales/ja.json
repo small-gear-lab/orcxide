@@ -3691,5 +3691,14 @@
   "{} repositories": "{} 個のリポジトリ",
   "Assigned": "担当",
   "Reported": "報告",
-  "All Open": "すべての未完了"
+  "All Open": "すべての未完了",
+  "URL of an issue or pull request, or the title of a draft": "Issue やプルリクエストの URL、または下書きのタイトル",
+  "Add a draft to the project?": "プロジェクトに下書きを追加しますか？",
+  "Add this to the project?": "これをプロジェクトに追加しますか？",
+  "This repository has no issue types": "このリポジトリには Issue タイプがありません",
+  "The type {} is replaced.": "タイプ {} は置き換えられます。",
+  "No issue or pull request is at that address": "そのアドレスに Issue もプルリクエストもありません",
+  "Columns": "列",
+  "Add item": "アイテムを追加",
+  "Browse all": "すべて表示"
 }

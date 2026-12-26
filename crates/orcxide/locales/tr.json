@@ -3692,5 +3692,14 @@
   "{} repositories": "{} depo",
   "Assigned": "Atanan",
   "Reported": "Bildirilen",
-  "All Open": "Tüm açıklar"
+  "All Open": "Tüm açıklar",
+  "URL of an issue or pull request, or the title of a draft": "Bir issue veya PR adresi ya da taslak başlığı",
+  "Add a draft to the project?": "Projeye taslak eklensin mi?",
+  "Add this to the project?": "Bu projeye eklensin mi?",
+  "This repository has no issue types": "Bu depoda issue türü yok",
+  "The type {} is replaced.": "{} türü değiştirilecek.",
+  "No issue or pull request is at that address": "Bu adreste issue veya PR yok",
+  "Columns": "Sütunlar",
+  "Add item": "Öğe ekle",
+  "Browse all": "Tümüne göz at"
 }

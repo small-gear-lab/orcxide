@@ -8,6 +8,10 @@
 //   src/main/github/project-view/project-field-mutations.ts
 //   src/shared/github/projects/project-gh-auth-commands.ts
 //   src/shared/github/projects/project-group-sort.ts
+// and, for issue types and parent issues (commit 9e2ada721b08):
+//   src/main/github/project-view/issue-type-mutation.ts
+//   src/main/github/project-view/repository-field-options.ts
+//   src/main/github/project-view/project-view-item-normalization.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! GitHub Projects, asked with the `gh` of the user: the projects, the views of one, the items of a view, and the
@@ -24,6 +28,9 @@ use crate::i18n::{tr, trf};
 const PAGES: usize = 5;
 /// The column that says what an item is; a project has no field for it.
 pub const TYPE: &str = "__TYPE__";
+/// The fields of a view that GitHub fills from the issue itself.
+pub const ISSUE_TYPE: &str = "ISSUE_TYPE";
+pub const PARENT_ISSUE: &str = "PARENT_ISSUE";
 
 const FIELD: &str = "fragment FieldConfig on ProjectV2FieldConfiguration {
   ... on ProjectV2Field { id name dataType }
@@ -137,7 +144,7 @@ fn nodes(value: &Value) -> impl Iterator<Item = &Value> {
         .filter(|node| !node.is_null())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Summary {
     pub owner: String,
     pub organization: bool,
@@ -213,7 +220,7 @@ impl Field {
     pub fn editable(&self) -> bool {
         matches!(
             self.data_type.as_str(),
-            "SINGLE_SELECT" | "ITERATION" | "TEXT" | "NUMBER" | "DATE"
+            "SINGLE_SELECT" | "ITERATION" | "TEXT" | "NUMBER" | "DATE" | ISSUE_TYPE
         )
     }
 }
@@ -350,6 +357,10 @@ pub struct Row {
     pub number: Option<u64>,
     /// Empty for a draft.
     pub url: String,
+    /// What GitHub knows the issue or pull request by.
+    pub content: String,
+    /// Where the parent issue is; empty when it has none.
+    pub parent: String,
     /// By the number of the field, and by the type of a field that the content gives.
     cells: HashMap<String, Cell>,
 }
@@ -370,6 +381,18 @@ impl Row {
         ] {
             if let Some(cell) = Cell::words(said) {
                 cells.insert(data_type.to_owned(), cell);
+            }
+        }
+        let kind_of = &content["issueType"];
+        if let Some(cell) = Cell::words(text(&kind_of["name"])) {
+            let choice = kind_of["id"].as_str().map(str::to_owned);
+            cells.insert(ISSUE_TYPE.to_owned(), Cell { choice, ..cell });
+        }
+        let parent = &content["parent"];
+        if let Some(number) = parent["number"].as_u64() {
+            let said = format!("#{number} {}", text(&parent["title"]));
+            if let Some(cell) = Cell::words(said) {
+                cells.insert(PARENT_ISSUE.to_owned(), cell);
             }
         }
         for value in nodes(&node["fieldValues"]) {
@@ -394,6 +417,8 @@ impl Row {
             title: text(&content["title"]),
             number: content["number"].as_u64(),
             url: text(&content["url"]),
+            content: text(&content["id"]),
+            parent: text(&parent["url"]),
             cells,
         }
     }
@@ -407,15 +432,38 @@ impl Row {
 
 /// The items of `project` that `filter` lets through, in its order, and how many there are.
 pub fn rows(gh: &Gh, project: &str, filter: &str) -> Result<(Vec<Row>, u64), String> {
+    rows_with(
+        gh,
+        project,
+        filter,
+        "issueType { id name } parent { number title url }",
+    )
+    .or_else(|error| {
+        // Not every GitHub has issue types and parent issues; the rows are still listed without them.
+        if error.contains("issueType") || error.contains("parent") {
+            rows_with(gh, project, filter, "")
+        } else {
+            Err(error)
+        }
+    })
+}
+
+#[allow(non_snake_case)]
+fn rows_with(
+    gh: &Gh,
+    project: &str,
+    filter: &str,
+    ISSUE_PARTS: &str,
+) -> Result<(Vec<Row>, u64), String> {
     let query = format!(
         "query($project: ID!, $filter: String!, $after: String) {{ node(id: $project) {{ ... on ProjectV2 {{
            items(first: 100, after: $after, query: $filter, orderBy: {{ field: POSITION, direction: ASC }}) {{
              totalCount pageInfo {{ hasNextPage endCursor }}
              nodes {{ id type content {{
                  ... on DraftIssue {{ title }}
-                 ... on Issue {{ title number url repository {{ nameWithOwner }} milestone {{ title }}
+                 ... on Issue {{ id {ISSUE_PARTS} title number url repository {{ nameWithOwner }} milestone {{ title }}
                    assignees(first: 10) {{ nodes {{ login }} }} labels(first: 20) {{ nodes {{ name }} }} }}
-                 ... on PullRequest {{ title number url repository {{ nameWithOwner }} milestone {{ title }}
+                 ... on PullRequest {{ id title number url repository {{ nameWithOwner }} milestone {{ title }}
                    assignees(first: 10) {{ nodes {{ login }} }} labels(first: 20) {{ nodes {{ name }} }} }} }}
                fieldValues(first: 50) {{ nodes {{
                  ... on ProjectV2ItemFieldSingleSelectValue {{ optionId name {NAMED} }}
@@ -476,6 +524,50 @@ pub fn set(gh: &Gh, project: &str, item: &str, field: &Field, new: &str) -> Resu
         )
     };
     graphql(gh, &query, &variables).map(drop)
+}
+
+/// The types that the issues of `repository` (`owner/name`) can have.
+pub fn issue_types(gh: &Gh, repository: &str) -> Result<Vec<(String, String)>, String> {
+    let (owner, name) = repository
+        .split_once('/')
+        .ok_or_else(|| tr("Project or view not found.").to_owned())?;
+    let query = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
+        issueTypes(first: 50) { nodes { id name } } } }";
+    let data = graphql(gh, query, &json!({ "owner": owner, "name": name }))?;
+    Ok(nodes(&data["repository"]["issueTypes"])
+        .map(|one| (text(&one["id"]), text(&one["name"])))
+        .collect())
+}
+
+/// Give an issue a type; nothing takes its type away.
+pub fn set_type(gh: &Gh, issue: &str, new: &str) -> Result<(), String> {
+    let query = "mutation($issue: ID!, $type: ID) { updateIssueIssueType(input: {
+        issueId: $issue, issueTypeId: $type }) { issue { id } } }";
+    let new = (!new.is_empty()).then_some(new);
+    graphql(gh, query, &json!({ "issue": issue, "type": new })).map(drop)
+}
+
+/// Add to `project` the issue or pull request at this address, or else a draft of this title.
+pub fn add(gh: &Gh, project: &str, what: &str) -> Result<(), String> {
+    if !what.starts_with("https://") {
+        let query = "mutation($project: ID!, $title: String!) { addProjectV2DraftIssue(input: {
+            projectId: $project, title: $title }) { projectItem { id } } }";
+        return graphql(gh, query, &json!({ "project": project, "title": what })).map(drop);
+    }
+    let query = "query($url: URI!) { resource(url: $url) {
+        ... on Issue { id } ... on PullRequest { id } } }";
+    let data = graphql(gh, query, &json!({ "url": what }))?;
+    let content = data["resource"]["id"]
+        .as_str()
+        .ok_or_else(|| tr("No issue or pull request is at that address").to_owned())?;
+    let query = "mutation($project: ID!, $content: ID!) { addProjectV2ItemById(input: {
+        projectId: $project, contentId: $content }) { item { id } } }";
+    graphql(
+        gh,
+        query,
+        &json!({ "project": project, "content": content }),
+    )
+    .map(drop)
 }
 
 /// Where a row stands by one field: by the order of the choices, by the number, or by the words. None is empty.
@@ -606,6 +698,8 @@ mod tests {
             cells.extend(Cell::of(&value).map(|cell| ("size".to_owned(), cell)));
         }
         Row {
+            content: String::new(),
+            parent: String::new(),
             id: position.to_string(),
             position,
             kind: "ISSUE".to_owned(),

@@ -10,6 +10,10 @@
 
 //! GitHub Projects among the tasks: a project is chosen, a table view of it is shown, and fields are changed.
 
+mod changes;
+mod columns;
+mod kept;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -25,9 +29,11 @@ use super::tours::TourTarget;
 use crate::github::Gh;
 use crate::github::item::Target;
 use crate::github::projects::{
-    self, Field, Project, Reference, Row, Summary, TYPE, View, grouped, parse,
+    self, Field, ISSUE_TYPE, PARENT_ISSUE, Project, Reference, Row, Summary, View, grouped, parse,
 };
 use crate::i18n::{tr, trf};
+use columns::{GAP, Resizing};
+use kept::{Kept, same};
 
 /// The field whose text or choice is being given.
 struct Editing {
@@ -46,6 +52,8 @@ struct Opened {
     total: u64,
     search: (Entity<InputState>, Subscription),
     editing: Option<Editing>,
+    /// The field for what is to be added.
+    adding: Option<(Entity<InputState>, Subscription)>,
 }
 
 impl Opened {
@@ -75,20 +83,14 @@ pub(super) struct Projects {
     ticket: u64,
     /// The file that keeps which view was shown last.
     kept: Option<PathBuf>,
-}
-
-/// How wide the column of a field is.
-fn width(field: &Field) -> Pixels {
-    px(match field.data_type.as_str() {
-        "TITLE" => 360.,
-        TYPE => 70.,
-        _ => 150.,
-    })
+    /// The pinned and recent projects and the columns, kept beside it.
+    layout: Kept,
 }
 
 impl Workbench {
     /// The file that keeps which view was shown last.
     pub fn set_project_file(&mut self, file: PathBuf) {
+        self.projects.layout = Kept::read(&file.with_extension("json"));
         self.projects.kept = Some(file);
     }
 
@@ -224,12 +226,34 @@ impl Workbench {
                     total: 0,
                     search: (search, events),
                     editing: None,
+                    adding: None,
                 });
+                this.remember_opened();
                 this.choose_view(view, window, cx);
             },
             window,
             cx,
         );
+    }
+
+    /// Put the project that was just opened first among the recent ones.
+    fn remember_opened(&mut self) {
+        let Some(open) = &self.projects.open else {
+            return;
+        };
+        self.projects.layout.opened(Summary {
+            owner: open.reference.owner.clone(),
+            organization: open.project.url.contains("/orgs/"),
+            number: open.reference.number,
+            title: open.project.title.clone(),
+        });
+        self.save_projects();
+    }
+
+    fn pin_project(&mut self, project: Summary, cx: &mut Context<Self>) {
+        self.projects.layout.pin(project);
+        self.save_projects();
+        cx.notify();
     }
 
     /// Show another view of the project, with the filter it keeps.
@@ -311,6 +335,21 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if field.data_type == ISSUE_TYPE {
+            let row = self
+                .projects
+                .open
+                .as_ref()
+                .and_then(|open| open.rows.iter().find(|row| row.id == item));
+            let repository = row.map(|row| row.url.clone()).and_then(|url| {
+                let target = Target::of(&url)?;
+                Some(format!("{}/{}", target.owner, target.name))
+            });
+            if let Some(repository) = repository {
+                self.offer_types(item, field, repository, window, cx);
+            }
+            return;
+        }
         let input = field.choices.is_empty().then(|| {
             let input = cx.new(|cx| {
                 let mut input = InputState::new(window, cx);
@@ -341,13 +380,16 @@ impl Workbench {
     }
 
     /// Send the value of the field that is edited; nothing takes it away.
-    fn give(&mut self, new: String, window: &Window, cx: &mut Context<Self>) {
+    fn give(&mut self, new: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = &mut self.projects.open else {
             return;
         };
         let Some(editing) = open.editing.take() else {
             return;
         };
+        if editing.field.data_type == ISSUE_TYPE {
+            return self.ask_type(&editing, new, window, cx);
+        }
         let project = open.project.id.clone();
         self.ask_projects(
             move |gh| projects::set(gh, &project, &editing.item, &editing.field, &new),
@@ -399,6 +441,12 @@ impl Workbench {
                     .child(open.project.title.clone()),
             )
             .child(div().flex_1())
+            .children(self.columns_menu(cx))
+            .child(
+                button("project-add", tr("Add item"), open.adding.is_some(), cx)
+                    .debug_selector(|| "project-add".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_adding(window, cx))),
+            )
             .child(
                 button("project-web", tr("Open view in GitHub"), false, cx)
                     .on_click(move |_, _, cx| cx.open_url(&url)),
@@ -422,8 +470,9 @@ impl Workbench {
                 )
             }))
             .children(empty.then(|| nothing(tr("This view has no items yet."), cx)))
+            .children(self.adding_row(cx))
             .children(Self::project_editor(open, cx))
-            .children((table && !open.rows.is_empty()).then(|| Self::project_table(open, cx)))
+            .children((table && !open.rows.is_empty()).then(|| self.project_table(open, cx)))
             .children(more.then(|| {
                 trf(
                     "Showing {} of {} items",
@@ -436,14 +485,48 @@ impl Workbench {
     /// The projects of the account, and the field for the address of one.
     fn project_picker(&self, cx: &Context<Self>) -> Option<Div> {
         let (input, _) = self.projects.pasted.as_ref()?;
-        let found = self.projects.found.iter().enumerate().map(|(at, project)| {
+        let layout = &self.projects.layout;
+        let pinned = |project: &Summary| layout.pinned.iter().any(|held| same(held, project));
+        let recent: Vec<&Summary> = layout.recent.iter().filter(|p| !pinned(p)).collect();
+        let listed = layout
+            .pinned
+            .iter()
+            .enumerate()
+            .map(|(at, p)| ((at == 0).then(|| tr("Pinned")), p))
+            .chain(
+                recent
+                    .iter()
+                    .enumerate()
+                    .map(|(at, p)| ((at == 0).then(|| tr("Recent")), *p)),
+            )
+            .chain(
+                self.projects
+                    .found
+                    .iter()
+                    .enumerate()
+                    .map(|(at, p)| ((at == 0).then(|| tr("Browse all")), p)),
+            );
+        let found = listed.enumerate().map(|(at, (heading, project))| {
             let reference = Reference {
                 owner: project.owner.clone(),
                 organization: Some(project.organization),
                 number: project.number,
                 view: None,
             };
-            div()
+            let kept = project.clone();
+            let label = if pinned(project) {
+                tr("Unpin")
+            } else {
+                tr("Pin")
+            };
+            let pin = button(("project-pin", at), label, false, cx)
+                .debug_selector(move || format!("project-pin-{at}"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    // The row under it would open the project.
+                    cx.stop_propagation();
+                    this.pin_project(kept.clone(), cx);
+                }));
+            let row = div()
                 .id(("project", at))
                 .debug_selector(move || format!("project-{at}"))
                 .flex()
@@ -459,9 +542,22 @@ impl Workbench {
                         .text_color(cx.theme().muted_foreground)
                         .child(format!("{}/{}", project.owner, project.number)),
                 )
+                .child(div().flex_1())
+                .child(pin)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_project(reference.clone(), window, cx);
+                }));
+            div()
+                .flex()
+                .flex_col()
+                .children(heading.map(|heading| {
+                    div()
+                        .px_2()
+                        .pt_2()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(heading)
                 }))
+                .child(row)
         });
         Some(
             div()
@@ -540,7 +636,7 @@ impl Workbench {
     }
 
     /// The items under the columns of the view, grouped and sorted as it says.
-    fn project_table(open: &Opened, cx: &Context<Self>) -> Stateful<Div> {
+    fn project_table(&self, open: &Opened, cx: &Context<Self>) -> Stateful<Div> {
         let Some(view) = open.view() else {
             return div().id("project-table");
         };
@@ -554,12 +650,31 @@ impl Workbench {
                 .border_b_1()
                 .border_color(cx.theme().border)
         };
-        let cell = |field: &Field| div().w(width(field)).flex_none().truncate();
-        let header = line().text_color(cx.theme().muted_foreground).children(
-            view.fields
-                .iter()
-                .map(|field| cell(field).child(field.name.clone())),
-        );
+        let columns = columns::shown(&self.projects.layout, open);
+        let cell = |width: f32| div().w(px(width)).flex_none().truncate();
+        let header = line()
+            .text_color(cx.theme().muted_foreground)
+            .children(columns.iter().map(|&(at, field, width)| {
+                let resizing = Resizing {
+                    field: field.id.clone(),
+                };
+                cell(width)
+                    .flex()
+                    .justify_between()
+                    .child(div().truncate().child(field.name.clone()))
+                    .child(
+                        div()
+                            .id(("column-edge", at))
+                            .debug_selector(move || format!("column-edge-{at}"))
+                            .flex_none()
+                            .w(px(6.))
+                            .min_h(px(16.))
+                            .cursor_col_resize()
+                            .border_r_2()
+                            .border_color(cx.theme().border)
+                            .on_drag(resizing, |_, _, _, cx| cx.new(|_| gpui_kit::Empty)),
+                    )
+            }));
         let mut number = 0;
         let mut lines = vec![header.into_any_element()];
         for (heading, rows) in grouped(view, &open.rows) {
@@ -574,22 +689,34 @@ impl Workbench {
             }
             for row in rows {
                 number += 1;
-                let cells = view.fields.iter().enumerate().map(|(at, field)| {
-                    Self::project_cell((number, at), row, field, cell(field), cx)
+                let cells = columns.iter().map(|&(at, field, width)| {
+                    Self::project_cell((number, at), row, field, cell(width), cx)
                 });
                 lines.push(line().children(cells).into_any_element());
             }
         }
-        let wide: Pixels = view
-            .fields
+        let wide = columns
             .iter()
-            .fold(px(16.), |wide, field| wide + width(field) + px(8.));
+            .fold(2. * GAP, |wide, (_, _, width)| wide + width + GAP);
         div()
             .id("project-table")
             .flex_1()
             .min_h_0()
             .overflow_scroll()
-            .child(div().w(wide).flex().flex_col().children(lines))
+            .child(
+                div()
+                    .id("project-rows")
+                    .w(px(wide))
+                    .flex()
+                    .flex_col()
+                    .on_drag_move(cx.listener(|this, event: &DragMoveEvent<Resizing>, _, cx| {
+                        let field = event.drag(cx).field.clone();
+                        let at = event.event.position.x - event.bounds.left();
+                        this.resize_column(&field, at.into(), cx);
+                    }))
+                    .on_drop(cx.listener(|this, _: &Resizing, _, _| this.save_projects()))
+                    .children(lines),
+            )
     }
 
     /// One field of one item. The title opens the item; a field that can be changed here is pressed for that.
@@ -602,11 +729,16 @@ impl Workbench {
     ) -> AnyElement {
         let id = SharedString::from(format!("cell-{number}-{at}"));
         let selector = move || format!("cell-{number}-{at}");
-        if field.data_type == "TITLE" {
-            let said = row
-                .number
-                .map_or_else(|| row.title.clone(), |n| format!("{} #{n}", row.title));
-            let target = Target::of(&row.url);
+        let title = field.data_type == "TITLE";
+        if title || field.data_type == PARENT_ISSUE {
+            let said = if title {
+                row.number
+                    .map_or_else(|| row.title.clone(), |n| format!("{} #{n}", row.title))
+            } else {
+                row.cell(field)
+                    .map_or_else(|| "—".to_owned(), |cell| cell.text.clone())
+            };
+            let target = Target::of(if title { &row.url } else { &row.parent });
             return cell
                 .id(id)
                 .debug_selector(selector)
@@ -626,7 +758,9 @@ impl Workbench {
         } else {
             now.clone()
         };
-        let changes = field.editable() && row.kind != "REDACTED";
+        // Only an issue has a type.
+        let kind = field.data_type != ISSUE_TYPE || row.kind == "ISSUE";
+        let changes = field.editable() && kind && row.kind != "REDACTED";
         let (item, field) = (row.id.clone(), field.clone());
         cell.id(id)
             .debug_selector(selector)

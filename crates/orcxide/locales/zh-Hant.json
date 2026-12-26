@@ -3692,5 +3692,14 @@
   "{} repositories": "{} 個儲存庫",
   "Assigned": "已指派",
   "Reported": "已回報",
-  "All Open": "所有未完成"
+  "All Open": "所有未完成",
+  "URL of an issue or pull request, or the title of a draft": "議題或提取請求的網址，或草稿標題",
+  "Add a draft to the project?": "要在專案中新增草稿嗎？",
+  "Add this to the project?": "要將此項目加入專案嗎？",
+  "This repository has no issue types": "此儲存庫沒有議題類型",
+  "The type {} is replaced.": "類型 {} 將被取代。",
+  "No issue or pull request is at that address": "該網址沒有議題或提取請求",
+  "Columns": "欄位",
+  "Add item": "新增項目",
+  "Browse all": "瀏覽全部"
 }

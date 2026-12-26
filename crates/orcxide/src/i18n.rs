@@ -411,6 +411,7 @@ mod tests {
         "gh auth refresh",
         "fragment FieldConfig",
         "field {{",
+        "issueType {",
         "About this element",
         "Not attached to an active page",
         "(x, y) =>",

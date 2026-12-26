@@ -3692,5 +3692,14 @@
   "{} repositories": "{} dépôts",
   "Assigned": "Assignées",
   "Reported": "Signalées",
-  "All Open": "Toutes les ouvertes"
+  "All Open": "Toutes les ouvertes",
+  "URL of an issue or pull request, or the title of a draft": "URL d’un ticket ou d’une PR, ou titre d’un brouillon",
+  "Add a draft to the project?": "Ajouter un brouillon au projet ?",
+  "Add this to the project?": "Ajouter ceci au projet ?",
+  "This repository has no issue types": "Ce dépôt n’a pas de types de ticket",
+  "The type {} is replaced.": "Le type {} est remplacé.",
+  "No issue or pull request is at that address": "Aucun ticket ni PR à cette adresse",
+  "Columns": "Colonnes",
+  "Add item": "Ajouter un élément",
+  "Browse all": "Tout parcourir"
 }

@@ -3692,5 +3692,14 @@
   "{} repositories": "{} 个仓库",
   "Assigned": "已分配",
   "Reported": "已报告",
-  "All Open": "全部未完成"
+  "All Open": "全部未完成",
+  "URL of an issue or pull request, or the title of a draft": "议题或拉取请求的网址，或草稿标题",
+  "Add a draft to the project?": "要在项目中添加草稿吗？",
+  "Add this to the project?": "要将此项添加到项目吗？",
+  "This repository has no issue types": "此仓库没有议题类型",
+  "The type {} is replaced.": "类型 {} 将被替换。",
+  "No issue or pull request is at that address": "该网址没有议题或拉取请求",
+  "Columns": "列",
+  "Add item": "添加条目",
+  "Browse all": "浏览全部"
 }
