@@ -11365,6 +11365,10 @@ fn a_webhook_is_signed_and_its_key_and_hook_go_only_once_agreed(cx: &mut TestApp
     press("rotate-hook-0", cx);
     assert_eq!(asked(&view, cx), "Rotate the key for “hook”?");
     assert_eq!(hook().token.as_ref(), Some(&first));
+    // Both long choices leave Cancel inside the dialog, which is as wide as its rows.
+    let cancel = cx.debug_bounds("cancel").expect("Cancel");
+    let lines = cx.debug_bounds("confirmation-lines").expect("the lines");
+    assert!(cancel.left() >= lines.left(), "{cancel:?} {lines:?}");
     press("rotate-keep", cx);
     let rotated = hook();
     assert_ne!(rotated.token.as_ref(), Some(&first));

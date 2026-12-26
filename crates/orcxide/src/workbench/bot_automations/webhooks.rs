@@ -451,6 +451,7 @@ impl Workbench {
             }
             div()
                 .flex()
+                .flex_wrap()
                 .gap_2()
                 .text_xs()
                 .child(label)

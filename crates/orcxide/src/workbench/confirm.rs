@@ -305,6 +305,7 @@ impl Workbench {
             .child(
                 div()
                     .id("confirmation-lines")
+                    .debug_selector(|| "confirmation-lines".to_owned())
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -314,7 +315,15 @@ impl Workbench {
                     .children(lines),
             )
             .children(Self::skip_view(confirmation, cx))
-            .child(div().flex().justify_end().gap_2().children(buttons));
+            // Long choices take a line of their own rather than push Cancel out of the dialog.
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .children(buttons),
+            );
         Some((confirmation.title.clone(), content.into_any_element()))
     }
 
