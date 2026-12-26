@@ -8504,6 +8504,80 @@ fn several_changes_are_chosen_and_only_those_that_are_seen_are_acted_on(cx: &mut
 }
 
 #[gpui_kit::test]
+fn the_groups_of_changes_are_staged_and_unstaged_at_once(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-change-groups-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("sub")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    git(&root, &["init", "-q", "-b", "main"]);
+    for name in ["a", "sub/b"] {
+        std::fs::write(root.join(name), "old\n").expect("write");
+    }
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "one"]);
+    for name in ["a", "sub/b", "new"] {
+        std::fs::write(root.join(name), "new\n").expect("write");
+    }
+    git(&root, &["add", "a"]);
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    std::fs::write(root.join("a"), "newer\n").expect("write");
+    cx.simulate_keystrokes("ctrl-shift-g");
+    cx.run_until_parked();
+    let staged = || orcxide_core::source(&root).expect("source").staged;
+    // `a` is staged in part, and discarding it says that what is staged goes with the rest.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_discard(Some(vec!["a".to_owned()]), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let asked = view.read_with(cx, |workbench, _| workbench.asked());
+    let asked = asked.expect("asked");
+    assert!(
+        asked.contains("Staged changes of these files are lost too: 1\na"),
+        "{asked}"
+    );
+    cx.simulate_keystrokes("escape");
+    press("unstage-group-Staged Changes", cx);
+    assert_eq!(staged(), [] as [String; 0]);
+    press("stage-group-Untracked Files", cx);
+    assert_eq!(staged(), ["new"]);
+    press("stage-group-Changes", cx);
+    assert_eq!(staged(), ["a", "new", "sub/b"]);
+
+    // "Open in File Explorer" of a change.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_in_explorer(&root.join("sub/b"), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let chosen = view.read_with(cx, |workbench, _| workbench.explorer_state().0);
+    assert_eq!(chosen.as_deref(), Some("sub/b"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_explorer_hides_narrows_and_folds_what_it_lists(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-hide-{}", std::process::id()));
@@ -10218,7 +10292,7 @@ fn a_directory_of_a_terminal_link_is_unfolded_in_the_file_list(cx: &mut TestAppC
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.workspaces[workbench.active].path = Some(root.clone());
-            workbench.show_folder(&root.join("outer/inner"), window, cx);
+            workbench.show_in_explorer(&root.join("outer/inner"), window, cx);
         });
     });
     cx.run_until_parked();

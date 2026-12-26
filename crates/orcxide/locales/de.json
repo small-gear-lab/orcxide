@@ -3445,5 +3445,9 @@
   "Open in Orcxide Browser": "Im Orcxide-Browser öffnen",
   "Open in {}": "In {} öffnen",
   "Add Project": "Projekt hinzufügen",
-  "Add this folder as a separate Orcxide project.": "Diesen Ordner als separates Orcxide-Projekt hinzufügen."
+  "Add this folder as a separate Orcxide project.": "Diesen Ordner als separates Orcxide-Projekt hinzufügen.",
+  "Untracked Files": "Nicht verfolgte Dateien",
+  "Unstage all": "Alle Vormerkungen aufheben",
+  "Open in File Explorer": "In File Explorer öffnen",
+  "Staged changes of these files are lost too: {}": "Auch die vorgemerkten Änderungen dieser Dateien gehen verloren: {}"
 }

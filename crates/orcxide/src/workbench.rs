@@ -1480,7 +1480,7 @@ impl Workbench {
             }
             PaneEvent::OpenFile { path, line, column } => {
                 if path.is_dir() {
-                    self.show_folder(&path, window, cx);
+                    self.show_in_explorer(&path, window, cx);
                 } else {
                     self.view_file_at(&path, line, column, window, cx);
                 }

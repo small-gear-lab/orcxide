@@ -3445,5 +3445,9 @@
   "Open in Orcxide Browser": "Orcxide 브라우저에서 열기",
   "Open in {}": "{}에서 열기",
   "Add Project": "프로젝트 추가",
-  "Add this folder as a separate Orcxide project.": "이 폴더를 별도의 Orcxide 프로젝트로 추가합니다."
+  "Add this folder as a separate Orcxide project.": "이 폴더를 별도의 Orcxide 프로젝트로 추가합니다.",
+  "Untracked Files": "추적되지 않는 파일",
+  "Unstage all": "모두 언스테이징",
+  "Open in File Explorer": "파일 탐색기에서 열기",
+  "Staged changes of these files are lost too: {}": "이 파일들의 스테이지된 변경 사항도 사라집니다: {}"
 }

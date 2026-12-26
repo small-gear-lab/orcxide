@@ -5,6 +5,11 @@
 //   src/renderer/src/components/right-sidebar/source-control/listing/entry-context-menu.tsx
 //   src/renderer/src/components/right-sidebar/source-control/listing/tree-directory-rows.tsx
 //   src/renderer/src/components/right-sidebar/source-control/commit/bulk-action-bar.tsx
+// The groups, their order and what their headings do follow it at commit 2d3012bf3b93:
+//   src/shared/source-control/listing/source-control-section-order.ts
+//   src/shared/source-control/listing/source-control-discard-all-sequence.ts
+//   src/renderer/src/components/right-sidebar/source-control/listing/uncommitted-sections.tsx
+//   src/renderer/src/components/right-sidebar/source-control/listing/section-header.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The changed files: as a list or a tree, narrowed by name, several of them chosen at once.
@@ -14,10 +19,11 @@ use std::collections::BTreeSet;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{ChangedFile, Scope};
+use orcxide_core::{ChangedFile, Scope, Source};
 
 use super::Act;
 use crate::config::GroupOrder;
@@ -37,6 +43,42 @@ pub(in crate::workbench) struct Listing {
     anchor: Option<String>,
     /// The folded directories of the tree.
     folded: BTreeSet<String>,
+    /// The folded groups.
+    closed: BTreeSet<Group>,
+}
+
+/// A group of what is not committed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::workbench) enum Group {
+    Conflicts,
+    Changes,
+    Untracked,
+    Staged,
+}
+
+impl Group {
+    const fn title(self) -> &'static str {
+        match self {
+            Self::Conflicts => "Conflicts",
+            Self::Changes => "Changes",
+            Self::Untracked => "Untracked Files",
+            Self::Staged => "Staged Changes",
+        }
+    }
+
+    /// Whether the file belongs to the group. One that is staged in part is in two.
+    fn holds(self, file: &ChangedFile, source: &Source) -> bool {
+        let listed = |paths: &[String]| paths.contains(&file.path);
+        let conflict = source.conflicts.iter().any(|c| c.path == file.path);
+        let untracked = file.status == '?';
+        let staged = listed(&source.staged);
+        match self {
+            Self::Conflicts => conflict,
+            Self::Changes => !conflict && !untracked && (!staged || listed(&source.unstaged)),
+            Self::Untracked => !conflict && untracked,
+            Self::Staged => !conflict && !untracked && staged,
+        }
+    }
 }
 
 /// A row of the list.
@@ -46,8 +88,10 @@ struct Row {
     /// The place of the file among the changes; none for a directory.
     file: Option<usize>,
     path: String,
-    /// The title of a group of the list, which is neither a file nor a directory.
-    heading: Option<&'static str>,
+    /// The group that the row is in.
+    group: Option<Group>,
+    /// How many files the group has, on the title of one, which is neither a file nor a directory.
+    heading: Option<usize>,
 }
 
 /// The files whose path holds what is typed, whatever the case.
@@ -63,6 +107,7 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
             depth: 0,
             file: Some(at),
             path: files[at].path.clone(),
+            group: None,
             heading: None,
         };
         return shown.iter().map(row).collect();
@@ -81,39 +126,54 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
                 .then(|| files.iter().position(|file| file.path == row.path))
                 .flatten(),
             path: row.path,
+            group: None,
             heading: None,
         })
         .collect()
 }
 
-/// The rows with what is staged apart from the rest, when anything is staged.
+/// The rows of what is not committed, under the titles of their groups.
 fn grouped(
     files: &[ChangedFile],
     shown: &[usize],
-    (tree, folded): (bool, &BTreeSet<String>),
-    staged: &[String],
+    (tree, folded, closed): (bool, &BTreeSet<String>, &BTreeSet<Group>),
+    source: &Source,
     order: GroupOrder,
 ) -> Vec<Row> {
-    let (there, not): (Vec<usize>, Vec<usize>) = shown
-        .iter()
-        .partition(|&&at| staged.contains(&files[at].path));
-    if there.is_empty() {
-        return rows(files, shown, tree, folded);
-    }
-    let mut groups = [("Changes", not), ("Staged Changes", there)];
+    let mut groups = [Group::Changes, Group::Untracked, Group::Staged];
     if order == GroupOrder::StagedFirst {
-        groups.reverse();
+        groups.rotate_right(1);
     }
-    let listed = groups.into_iter().filter(|(_, group)| !group.is_empty());
+    let listed = std::iter::once(Group::Conflicts).chain(groups);
     listed
-        .flat_map(|(title, group)| {
+        .flat_map(|group| {
+            let there: Vec<usize> = shown
+                .iter()
+                .copied()
+                .filter(|&at| group.holds(&files[at], source))
+                .collect();
+            if there.is_empty() {
+                return Vec::new();
+            }
             let heading = Row {
                 depth: 0,
                 file: None,
                 path: String::new(),
-                heading: Some(title),
+                group: Some(group),
+                heading: Some(there.len()),
             };
-            std::iter::once(heading).chain(rows(files, &group, tree, folded))
+            let mut under = vec![heading];
+            if !closed.contains(&group) {
+                under.extend(
+                    rows(files, &there, tree, folded)
+                        .into_iter()
+                        .map(|mut row| {
+                            row.group = Some(group);
+                            row
+                        }),
+                );
+            }
+            under
         })
         .collect()
 }
@@ -138,21 +198,22 @@ impl Workbench {
 
     fn change_list(&self, cx: &App) -> Vec<Row> {
         let shown = narrowed(&self.diff.files, &self.files_filter(cx));
-        let view = (self.diff.listing.tree, &self.diff.listing.folded);
-        // Only what is not committed has something staged.
-        let staged: &[String] = if self.diff.scope == Scope::Uncommitted {
-            &self.diff.source.staged
-        } else {
-            &[]
-        };
+        let listing = &self.diff.listing;
+        // Only what is not committed is grouped.
+        if self.diff.scope != Scope::Uncommitted {
+            return rows(&self.diff.files, &shown, listing.tree, &listing.folded);
+        }
+        let view = (listing.tree, &listing.folded, &listing.closed);
         let order = self.prefs.source_control.group_order;
-        grouped(&self.diff.files, &shown, view, staged, order)
+        grouped(&self.diff.files, &shown, view, &self.diff.source, order)
     }
 
     /// The paths of the files that are listed, in order.
     fn listed_files(&self, cx: &App) -> Vec<String> {
+        let mut seen = BTreeSet::new();
         let rows = self.change_list(cx).into_iter();
-        rows.filter(|row| row.file.is_some())
+        // A file that is staged in part has two rows.
+        rows.filter(|row| row.file.is_some() && seen.insert(row.path.clone()))
             .map(|row| row.path)
             .collect()
     }
@@ -240,6 +301,11 @@ impl Workbench {
         let copy = |text: String| -> Chosen {
             Box::new(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
         };
+        let file = this.diff.top.join(path);
+        let reveal = item(
+            "Open in File Explorer",
+            Box::new(move |this, window, cx| this.show_in_explorer(&file, window, cx)),
+        );
         let menu = menu
             .item(
                 item(
@@ -251,7 +317,7 @@ impl Workbench {
             .item(item("Copy Path", copy(absolute)))
             .item(item("Copy Relative Path", copy(relative)));
         if !editable {
-            return menu;
+            return menu.separator().item(reveal);
         }
         let staged = |path: &String| this.diff.source.staged.contains(path);
         let to_unstage: Vec<String> = paths.iter().filter(|p| staged(p)).cloned().collect();
@@ -279,16 +345,84 @@ impl Workbench {
                     this.ask_discard(Some(discard.clone()), window, cx);
                 }),
             ))
+            .separator()
+            .item(reveal)
     }
 
-    fn change_group_row(title: &'static str, at: usize, cx: &Context<Self>) -> AnyElement {
+    /// The title of a group, which folds it, and what is done with all its files.
+    fn change_group_row(
+        &self,
+        group: Group,
+        (count, at): (usize, usize),
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let title = group.title();
+        let chevron = if self.diff.listing.closed.contains(&group) {
+            IconName::ChevronRight
+        } else {
+            IconName::ChevronDown
+        };
+        // As in Orca, nothing is done to all while the list is narrowed.
+        let all = self.files_filter(cx).trim().is_empty().then(|| {
+            let files = self.diff.files.iter();
+            let paths: Vec<String> = files
+                .filter(|file| group.holds(file, &self.diff.source))
+                .map(|file| file.path.clone())
+                .collect();
+            match group {
+                Group::Changes | Group::Untracked => Some((
+                    "stage-group",
+                    "Stage all",
+                    IconName::Plus,
+                    Act::StageMany(paths),
+                )),
+                Group::Staged => {
+                    let act = Act::UnstageMany(paths);
+                    Some(("unstage-group", "Unstage all", IconName::Minus, act))
+                }
+                Group::Conflicts => None,
+            }
+        });
+        let button = all.flatten().map(|(id, name, icon, act)| {
+            div()
+                .id((id, at))
+                .debug_selector(move || format!("{id}-{title}"))
+                .flex_none()
+                .size_5()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_sm()
+                .hover(|button| button.bg(cx.theme().sidebar_accent))
+                .child(Icon::new(icon).size_3p5())
+                .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.act(act.clone(), window, cx);
+                }))
+        });
         div()
+            .id(("change-group", at))
             .debug_selector(move || format!("change-group-{at}-{title}"))
+            .flex()
             .flex_none()
+            .items_center()
+            .gap_1p5()
             .pt_1()
+            .cursor_pointer()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
-            .child(tr(title))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(tr(title)))
+            .child(count.to_string())
+            .child(Icon::new(chevron).size_3())
+            .child(div().flex_1())
+            .children(button)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.diff.listing.closed.remove(&group) {
+                    this.diff.listing.closed.insert(group);
+                }
+                cx.notify();
+            }))
             .into_any_element()
     }
 
@@ -324,7 +458,7 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn file_row(&self, row: &Row, index: usize, cx: &Context<Self>) -> AnyElement {
+    fn file_row(&self, row: &Row, (index, at): (usize, usize), cx: &Context<Self>) -> AnyElement {
         let Some(file) = self.diff.files.get(index) else {
             return div().into_any_element();
         };
@@ -345,26 +479,25 @@ impl Workbench {
         let conflict = self.conflict_of(&file.path);
         let stage =
             (!matches!(self.diff.scope, Scope::Commit(_)) && conflict.is_none()).then(|| {
-                if self.diff.source.staged.contains(&file.path) {
+                let staged = row.group.map_or_else(
+                    || self.diff.source.staged.contains(&file.path),
+                    |group| group == Group::Staged,
+                );
+                if staged {
                     Self::act_icon(
-                        ("unstage", index),
+                        ("unstage", at),
                         IconName::Minus,
                         Act::Unstage(path.clone()),
                         cx,
                     )
                 } else {
-                    Self::act_icon(
-                        ("stage", index),
-                        IconName::Plus,
-                        Act::Stage(path.clone()),
-                        cx,
-                    )
+                    Self::act_icon(("stage", at), IconName::Plus, Act::Stage(path.clone()), cx)
                 }
             });
         let workbench = cx.weak_entity();
         let of_menu = path.clone();
         div()
-            .id(("changed", index))
+            .id(("changed", at))
             .debug_selector(move || format!("changed-{index}"))
             .flex()
             .flex_none()
@@ -515,12 +648,12 @@ impl Workbench {
         all.extend(self.bulk_bar(self.chosen_files(cx), cx));
         let rows = self.change_list(cx);
         all.extend(rows.iter().enumerate().map(|(at, row)| {
-            if let Some(title) = row.heading {
-                return Self::change_group_row(title, at, cx);
+            if let Some((group, count)) = row.group.zip(row.heading) {
+                return self.change_group_row(group, (count, at), cx);
             }
             row.file.map_or_else(
                 || self.directory_row(row, at, cx),
-                |index| self.file_row(row, index, cx),
+                |index| self.file_row(row, (index, at), cx),
             )
         }));
         all
@@ -529,7 +662,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{BTreeSet, ChangedFile, GroupOrder, grouped, narrowed, range, rows};
+    use super::{BTreeSet, ChangedFile, Group, GroupOrder, Source, grouped, narrowed, range, rows};
 
     fn file(path: &str) -> ChangedFile {
         ChangedFile {
@@ -540,26 +673,51 @@ mod tests {
     }
 
     #[test]
-    fn what_is_staged_is_listed_apart_in_the_chosen_order() {
-        let files = ["a", "b", "c"].map(file);
-        let folded = BTreeSet::new();
-        let listed = |staged: &[String], order| {
-            grouped(&files, &[0, 1, 2], (false, &folded), staged, order)
+    fn what_is_not_committed_is_listed_in_groups_in_the_chosen_order() {
+        let mut files = ["a", "b", "c", "new"].map(file);
+        files[3].status = '?';
+        let (folded, mut closed) = (BTreeSet::new(), BTreeSet::new());
+        // `b` is staged whole, `c` in part.
+        let source = Source {
+            staged: vec!["b".to_owned(), "c".to_owned()],
+            unstaged: vec!["a".to_owned(), "c".to_owned()],
+            ..Source::default()
+        };
+        let listed = |order, closed: &BTreeSet<Group>| {
+            let view = (false, &folded, closed);
+            grouped(&files, &[0, 1, 2, 3], view, &source, order)
                 .into_iter()
-                .map(|row| row.heading.map_or(row.path, str::to_owned))
+                .map(|row| match row.heading {
+                    Some(count) => format!("{} {count}", row.group.map_or("", Group::title)),
+                    None => row.path,
+                })
                 .collect::<Vec<_>>()
         };
-        let staged = ["b".to_owned()];
         assert_eq!(
-            listed(&staged, GroupOrder::ChangesFirst),
-            ["Changes", "a", "c", "Staged Changes", "b"]
+            listed(GroupOrder::ChangesFirst, &closed),
+            [
+                "Changes 2",
+                "a",
+                "c",
+                "Untracked Files 1",
+                "new",
+                "Staged Changes 2",
+                "b",
+                "c"
+            ]
         );
+        closed.insert(Group::Changes);
         assert_eq!(
-            listed(&staged, GroupOrder::StagedFirst),
-            ["Staged Changes", "b", "Changes", "a", "c"]
+            listed(GroupOrder::StagedFirst, &closed),
+            [
+                "Staged Changes 2",
+                "b",
+                "c",
+                "Changes 2",
+                "Untracked Files 1",
+                "new"
+            ]
         );
-        // Without anything staged there is nothing to set apart.
-        assert_eq!(listed(&[], GroupOrder::StagedFirst), ["a", "b", "c"]);
     }
 
     #[test]

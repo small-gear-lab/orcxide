@@ -256,29 +256,45 @@ impl Workbench {
         chosen.paths.iter().cloned().collect()
     }
 
-    /// Show a directory of the workspace unfolded in the file list; one outside of it in the file manager.
-    pub(in crate::workbench) fn show_folder(
+    /// Show what is at `target` chosen in the file list, a directory unfolded; what is outside of the workspace in
+    /// the file manager.
+    pub(in crate::workbench) fn show_in_explorer(
         &mut self,
-        folder: &Path,
+        target: &Path,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.shown_side() != Some(Side::Files) {
             self.toggle_side(Side::Files, window, cx);
         }
-        let inside = folder
-            .strip_prefix(&self.explorer.root)
+        let root = &self.explorer.root;
+        // The paths of git start at the real top, and the workspace may be reached by a link.
+        let resolved = root.canonicalize().ok();
+        let inside = target
+            .strip_prefix(root)
             .ok()
+            .or_else(|| target.strip_prefix(resolved.as_ref()?).ok())
             .and_then(Path::to_str)
             .filter(|_| self.shown_side() == Some(Side::Files))
             .map(str::to_owned);
         let Some(path) = inside else {
-            cx.open_with_system(folder);
+            let folder = if target.is_dir() {
+                Some(target)
+            } else {
+                target.parent()
+            };
+            if let Some(folder) = folder {
+                cx.open_with_system(folder);
+            }
             return;
         };
         if !path.is_empty() {
+            // The name filter may hide it.
+            self.explorer.filter = None;
             self.reveal(&path);
-            self.explorer.open.insert(path.clone());
+            if target.is_dir() {
+                self.explorer.open.insert(path.clone());
+            }
         }
         let read = self.read_tree(window, cx);
         cx.spawn_in(window, async move |this, cx| {

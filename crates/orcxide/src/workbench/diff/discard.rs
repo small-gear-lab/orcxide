@@ -67,6 +67,16 @@ impl Workbench {
         let mut lines = listed("Uncommitted changes that will be lost: {}", &plan.restored);
         let deleted: Vec<String> = plan.added.iter().chain(&plan.untracked).cloned().collect();
         lines.extend(listed("Files that will be deleted: {}", &deleted));
+        // Such a file has a row under "Changes" too, where one may think that only what is not staged goes.
+        let source = &self.diff.source;
+        let partly: Vec<String> = (plan.paths())
+            .filter(|path| source.staged.contains(path) && source.unstaged.contains(path))
+            .cloned()
+            .collect();
+        lines.extend(listed(
+            "Staged changes of these files are lost too: {}",
+            &partly,
+        ));
         let paths: Vec<PathBuf> = plan.paths().map(|path| plan.top.join(path)).collect();
         lines.extend(self.unsaved_among(&paths, cx));
         if !plan.kept.is_empty() {

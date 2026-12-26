@@ -3444,5 +3444,9 @@
   "Open in Orcxide Browser": "Orcxide ブラウザで開く",
   "Open in {}": "{} で開く",
   "Add Project": "プロジェクトを追加",
-  "Add this folder as a separate Orcxide project.": "このフォルダーを独立した Orcxide プロジェクトとして追加します。"
+  "Add this folder as a separate Orcxide project.": "このフォルダーを独立した Orcxide プロジェクトとして追加します。",
+  "Untracked Files": "未追跡ファイル",
+  "Unstage all": "すべてステージを解除",
+  "Open in File Explorer": "ファイルエクスプローラーで開く",
+  "Staged changes of these files are lost too: {}": "これらのファイルのステージ済みの変更も失われます: {}"
 }

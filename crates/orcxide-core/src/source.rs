@@ -15,6 +15,8 @@ pub struct Source {
     pub apart: Option<(u32, u32)>,
     /// Paths with something staged.
     pub staged: Vec<String>,
+    /// Paths of which something is not staged, those that git does not know left out.
+    pub unstaged: Vec<String>,
     pub conflicts: Vec<Conflict>,
     /// The merge, rebase, cherry-pick or revert that stopped.
     pub paused: Option<Paused>,
@@ -48,6 +50,9 @@ fn read(status: &str) -> Source {
                 let path = rest.splitn(fields, ' ').last().unwrap_or_default();
                 if !rest.starts_with('.') {
                     source.staged.push(path.to_owned());
+                }
+                if rest.get(1..2) != Some(".") {
+                    source.unstaged.push(path.to_owned());
                 }
                 if kind == "2" {
                     records.next();
@@ -432,6 +437,12 @@ mod tests {
         fs::write(root.join("c"), "2\n").expect("write");
         stage_paths(&root, &["a".to_owned(), "b".to_owned()]).expect("stage");
         assert_eq!(source(&root).expect("source").staged, ["a", "b"]);
+        // `c` is not staged, and `b` only in part once it is changed again.
+        assert_eq!(source(&root).expect("source").unstaged, ["c"]);
+        fs::write(root.join("b"), "3\n").expect("write");
+        let found = source(&root).expect("source");
+        assert_eq!(found.staged, ["a", "b"]);
+        assert_eq!(found.unstaged, ["b", "c"]);
         let _ = fs::remove_dir_all(&root);
     }
 

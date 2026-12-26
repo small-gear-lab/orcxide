@@ -1557,7 +1557,7 @@ be read, so nothing was made up.
 - Ctrl adds a row to the chosen ones and Shift takes the rows between, as in Orca. Only chosen files that are listed
   are staged, unstaged or discarded: what the filter hides is left alone. Discarding names them and asks first.
 - The list and the tree are switched for the window that is open; unlike Orca the choice is not kept.
-- The sections of Orca (staged, changes, untracked) are not made: the list stays one, with a button on each row.
+- The groups came later: see "Explorer and source control: what was missing".
 
 ## What the explorer hides and opens (#440)
 
@@ -3204,3 +3204,12 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 - "Open in" of the menu of a row puts the apps in place of the menu, which has no submenus. The menu of the explorer
   has "Open in {app}" for each app and "Open in File Manager", for the folder of the workspace.
 - "Open in Orcxide Browser" is on every file, "Open Markdown Preview" on Markdown, as in Orca.
+- What is not committed is listed under "Changes", "Untracked Files" and "Staged Changes" (Staged first where the
+  setting says so), conflicts above them. The panel of Orca puts untracked files into its Changes group and has them
+  apart only in its combined diff; they are apart here, as #639 asks. A file that is staged in part is in both of its
+  groups, with the line counts of all its changes in each. A heading folds its group and has "Stage all" or "Unstage
+  all", not while the list is narrowed by name. The "Discard all" and "View all" of each group of Orca are not made:
+  the two above the list are of everything.
+- Discarding a file still puts it back to the last commit, what is staged included, from either of its rows. Orca
+  keeps what is staged when a row of "Changes" is discarded. The question says so for a file that is staged in part.
+- "Open in File Explorer" in the menu of a change chooses the file in the explorer.

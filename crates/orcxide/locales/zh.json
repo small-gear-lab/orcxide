@@ -3445,5 +3445,9 @@
   "Open in Orcxide Browser": "在 Orcxide 浏览器中打开",
   "Open in {}": "在 {} 中打开",
   "Add Project": "添加项目",
-  "Add this folder as a separate Orcxide project.": "将此文件夹添加为单独的 Orcxide 项目"
+  "Add this folder as a separate Orcxide project.": "将此文件夹添加为单独的 Orcxide 项目",
+  "Untracked Files": "未跟踪文件",
+  "Unstage all": "全部取消暂存",
+  "Open in File Explorer": "在文件资源管理器中打开",
+  "Staged changes of these files are lost too: {}": "这些文件已暂存的更改也会丢失：{}"
 }
