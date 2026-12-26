@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "Nous avons trouvé un bot dans {}.",
   "We found {} bots in {}.": "Nous avons trouvé {} bots dans {}.",
   "Bring it over": "Le faire venir",
-  "Bring one over": "En faire venir un"
+  "Bring one over": "En faire venir un",
+  "Choose a mascot": "Choisir une mascotte",
+  "Paste picture": "Coller l’image",
+  "The clipboard holds no PNG or JPEG picture": "Le presse-papiers ne contient aucune image PNG ou JPEG",
+  "Sky": "Ciel",
+  "Lavender": "Lavande",
+  "Pink": "Rose",
+  "Peach": "Pêche",
+  "Butter": "Beurre",
+  "Sage": "Sauge",
+  "Mint": "Menthe",
+  "Slate": "Ardoise",
+  "Graphite": "Graphite",
+  "Ink": "Encre"
 }

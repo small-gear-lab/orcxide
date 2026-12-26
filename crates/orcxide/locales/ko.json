@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "{}에서 봇 1개를 찾았습니다.",
   "We found {} bots in {}.": "{}개의 봇을 {}에서 찾았습니다.",
   "Bring it over": "가져오기",
-  "Bring one over": "하나 가져오기"
+  "Bring one over": "하나 가져오기",
+  "Choose a mascot": "마스코트 선택",
+  "Paste picture": "사진 붙여넣기",
+  "The clipboard holds no PNG or JPEG picture": "클립보드에 PNG 또는 JPEG 이미지가 없습니다",
+  "Sky": "하늘색",
+  "Lavender": "라벤더",
+  "Pink": "분홍색",
+  "Peach": "복숭아색",
+  "Butter": "버터색",
+  "Sage": "세이지",
+  "Mint": "민트",
+  "Slate": "슬레이트",
+  "Graphite": "흑연색",
+  "Ink": "잉크색"
 }

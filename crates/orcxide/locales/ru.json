@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "Найден один бот в {}.",
   "We found {} bots in {}.": "Найдено ботов: {} (в {}).",
   "Bring it over": "Перенести",
-  "Bring one over": "Перенести одного"
+  "Bring one over": "Перенести одного",
+  "Choose a mascot": "Выбрать маскота",
+  "Paste picture": "Вставить изображение",
+  "The clipboard holds no PNG or JPEG picture": "В буфере обмена нет изображения PNG или JPEG",
+  "Sky": "Небесный",
+  "Lavender": "Лавандовый",
+  "Pink": "Розовый",
+  "Peach": "Персиковый",
+  "Butter": "Сливочный",
+  "Sage": "Шалфейный",
+  "Mint": "Мятный",
+  "Slate": "Сланцевый",
+  "Graphite": "Графитовый",
+  "Ink": "Чернильный"
 }

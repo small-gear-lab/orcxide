@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "在 {} 中找到 1 个机器人。",
   "We found {} bots in {}.": "找到 {} 个机器人（位于 {}）。",
   "Bring it over": "迁移过来",
-  "Bring one over": "迁移一个过来"
+  "Bring one over": "迁移一个过来",
+  "Choose a mascot": "选择吉祥物",
+  "Paste picture": "粘贴图片",
+  "The clipboard holds no PNG or JPEG picture": "剪贴板中没有 PNG 或 JPEG 图片",
+  "Sky": "天蓝",
+  "Lavender": "薰衣草紫",
+  "Pink": "粉色",
+  "Peach": "桃色",
+  "Butter": "奶油黄",
+  "Sage": "鼠尾草绿",
+  "Mint": "薄荷绿",
+  "Slate": "石板灰",
+  "Graphite": "石墨色",
+  "Ink": "墨色"
 }

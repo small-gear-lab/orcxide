@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "在 {} 中找到 1 個機器人。",
   "We found {} bots in {}.": "找到 {} 個機器人（位於 {}）。",
   "Bring it over": "移轉過來",
-  "Bring one over": "移轉一個過來"
+  "Bring one over": "移轉一個過來",
+  "Choose a mascot": "選擇吉祥物",
+  "Paste picture": "貼上圖片",
+  "The clipboard holds no PNG or JPEG picture": "剪貼簿中沒有 PNG 或 JPEG 圖片",
+  "Sky": "天藍",
+  "Lavender": "薰衣草紫",
+  "Pink": "粉紅",
+  "Peach": "蜜桃色",
+  "Butter": "奶油黃",
+  "Sage": "鼠尾草綠",
+  "Mint": "薄荷綠",
+  "Slate": "石板灰",
+  "Graphite": "石墨色",
+  "Ink": "墨色"
 }

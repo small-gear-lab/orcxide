@@ -3347,3 +3347,13 @@ As in Orca, New bot says how many bots OpenClaw or Hermes keep on the computer w
 away, and offers a free name under one that is taken ("Use Scout 2"). The search offers "Browse templates" while there
 is no bot. That it was put away is a file beside the folder of the bots, where Orca keeps it in the window's storage.
 Not built: installing an agent that is missing, as Orca downloads its own copies of the agents, which orcxide does not do.
+
+## Bots: mascots, colours and pasted pictures (#655)
+
+A new bot made in the window has one of Orca's mascots, and its settings offer them with Orca's colours. A mascot is
+written into the home of the bot as an SVG with its color filled in, as Orca fills it for its own pictures, and its
+file name says which mascot and color it is; so everything that shows a bot's picture shows it, and no field of
+`bot.json` is added. "Paste picture" takes a PNG or JPEG from the clipboard. Replacing a picture that was brought asks,
+as its copy is deleted; replacing a mascot does not. Bots made by the command line keep the badge of their name.
+Missing: outfits, generated pictures, any color of one's own, the crop of a brought picture to a square file, and the
+icons of folders.

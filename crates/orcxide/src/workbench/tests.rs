@@ -5585,6 +5585,63 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agreed(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, root) = in_the_home_of_scout("bot-mascot", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+            workbench.toggle_mascots(cx);
+        });
+    });
+    cx.run_until_parked();
+    let picture = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.bots.list[0].picture.clone())
+    };
+    let mascot = |cx: &VisualTestContext| {
+        let picture = picture(cx)?;
+        let (id, color) = orcxide_core::mascot_of(&picture)?;
+        Some(format!("{id} {color}"))
+    };
+    press("mascot-B1", cx);
+    assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4"));
+    press("mascot-color-1", cx);
+    assert_eq!(mascot(cx).as_deref(), Some("B1 #ffffff"));
+
+    // What the clipboard holds is taken over a mascot without a question.
+    let bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    let image = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, bytes);
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&image));
+    let paste = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.paste_picture(window, cx));
+        });
+        cx.run_until_parked();
+    };
+    paste(cx);
+    let brought = picture(cx).expect("a picture");
+    assert_eq!(mascot(cx), None);
+
+    // A mascot over it deletes the copy: asked first.
+    press("mascot-A1", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(picture(cx).as_ref(), Some(&brought));
+    press("mascot-A1", cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(mascot(cx).as_deref(), Some("A1 #b3dbf4"));
+    assert!(!brought.exists());
+
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("words".to_owned()));
+    paste(cx);
+    assert_eq!(mascot(cx).as_deref(), Some("A1 #b3dbf4"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_bot_is_deleted_only_once_agreed_and_its_folder_stays(cx: &mut TestAppContext) {
     let (view, cx, root) = with_bots("bot-delete", cx);
     press("first-bot", cx);

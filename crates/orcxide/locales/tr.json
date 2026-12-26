@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "{} içinde bir bot bulundu.",
   "We found {} bots in {}.": "{} bot bulundu ({}).",
   "Bring it over": "Buraya taşı",
-  "Bring one over": "Birini taşı"
+  "Bring one over": "Birini taşı",
+  "Choose a mascot": "Maskot seç",
+  "Paste picture": "Resmi yapıştır",
+  "The clipboard holds no PNG or JPEG picture": "Panoda PNG veya JPEG resim yok",
+  "Sky": "Gök mavisi",
+  "Lavender": "Lavanta",
+  "Pink": "Pembe",
+  "Peach": "Şeftali",
+  "Butter": "Tereyağı",
+  "Sage": "Adaçayı",
+  "Mint": "Nane",
+  "Slate": "Arduvaz",
+  "Graphite": "Grafit",
+  "Ink": "Mürekkep"
 }

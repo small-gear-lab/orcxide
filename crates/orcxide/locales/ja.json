@@ -3624,5 +3624,18 @@
   "We found a bot in {}.": "{}にボットが1つ見つかりました。",
   "We found {} bots in {}.": "{}個のボットが{}に見つかりました。",
   "Bring it over": "取り込む",
-  "Bring one over": "1つ取り込む"
+  "Bring one over": "1つ取り込む",
+  "Choose a mascot": "マスコットを選ぶ",
+  "Paste picture": "画像を貼り付け",
+  "The clipboard holds no PNG or JPEG picture": "クリップボードに PNG または JPEG の画像がありません",
+  "Sky": "スカイ",
+  "Lavender": "ラベンダー",
+  "Pink": "ピンク",
+  "Peach": "ピーチ",
+  "Butter": "バター",
+  "Sage": "セージ",
+  "Mint": "ミント",
+  "Slate": "スレート",
+  "Graphite": "グラファイト",
+  "Ink": "インク"
 }

@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "Encontramos um bot no {}.",
   "We found {} bots in {}.": "Encontramos {} bots no {}.",
   "Bring it over": "Trazer",
-  "Bring one over": "Trazer um"
+  "Bring one over": "Trazer um",
+  "Choose a mascot": "Escolher um mascote",
+  "Paste picture": "Colar imagem",
+  "The clipboard holds no PNG or JPEG picture": "A área de transferência não contém imagem PNG ou JPEG",
+  "Sky": "Céu",
+  "Lavender": "Lavanda",
+  "Pink": "Rosa",
+  "Peach": "Pêssego",
+  "Butter": "Manteiga",
+  "Sage": "Sálvia",
+  "Mint": "Menta",
+  "Slate": "Ardósia",
+  "Graphite": "Grafite",
+  "Ink": "Tinta"
 }

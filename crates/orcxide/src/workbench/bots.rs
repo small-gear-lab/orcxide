@@ -346,6 +346,7 @@ impl Workbench {
                 if let Some((path, goal)) = &hand_over {
                     kickoff = self.hand_over_words(path, goal);
                 }
+                self.give_a_mascot(&bot.folder);
                 self.bots.browser = None;
                 self.close_field(window, cx);
                 self.fold_bots(false);
@@ -403,6 +404,20 @@ impl Workbench {
         (2..=self.bots.list.len() + 2)
             .map(|n| format!("{name} {n}"))
             .find(|name| !taken(name))
+    }
+
+    /// A new bot has one of the mascots for its picture, as in Orca.
+    fn give_a_mascot(&mut self, folder: &str) {
+        let ids: Vec<&str> = orcxide_core::pickable_mascots().collect();
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap_or_default();
+        let id = ids[now.subsec_nanos() as usize % ids.len()];
+        let given = self
+            .bots
+            .shown()
+            .map(|store| store.set_mascot(folder, id, orcxide_core::MASCOT_SKY));
+        if let Some(Err(error)) = given {
+            self.sidebar.report(said(&error));
+        }
     }
 
     /// Fill the dialog with what `template` proposes: a name no bot has, and what the bot is for.

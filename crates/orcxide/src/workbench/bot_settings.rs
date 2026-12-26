@@ -11,6 +11,7 @@
 //! soul and memory, what it says on the desktop, and deleting it.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::Input;
@@ -19,7 +20,9 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, BotSettings, Permissions, STALE_CHOICES, models};
+use orcxide_core::{
+    Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions, STALE_CHOICES, models,
+};
 
 use super::Workbench;
 use super::bot_page::{BotPage, PageView};
@@ -331,31 +334,11 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(bot) = self.bot_here().cloned() else {
-            return;
-        };
-        if bot.picture.is_none() {
-            self.set_picture(&bot.folder, &path, cx);
-            return;
-        }
-        let title = trf("Replace the picture of {}?", &[&bot.name]);
-        let lines = vec![Line::Warning(
-            tr("The picture it has now is deleted.").to_owned(),
-        )];
-        let replace = Choice::new("replace-picture", "Replace", true, move |this, _, cx| {
-            this.set_picture(&bot.folder, &path, cx);
-        });
-        let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![replace], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
-    }
-
-    fn set_picture(&mut self, folder: &str, path: &Path, cx: &mut Context<Self>) {
-        let Some(store) = self.bots.store.clone() else {
-            return;
-        };
-        let changed = store.set_picture(folder, path);
-        self.bot_changed(changed, cx);
+        self.replace_picture(
+            move |store, folder| store.set_picture(folder, &path),
+            window,
+            cx,
+        );
     }
 
     fn ask_picture_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -505,6 +488,12 @@ impl Workbench {
 
     fn settings_root(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let card = Self::picture_card(bot, page, cx);
+        let card = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(card)
+            .children(page.mascots.then(|| Self::mascot_picker(bot, cx)));
         let agent = group(Some("Agent"), cx)
             .child(
                 row(
@@ -607,6 +596,18 @@ impl Workbench {
                         let _ = upload.update(cx, |_, cx| Self::upload_picture(window, cx));
                     },
                 ));
+                let paste = workbench.clone();
+                let menu = menu.item(PopupMenuItem::new(tr("Paste picture")).on_click(
+                    move |_, window, cx| {
+                        let _ = paste.update(cx, |this, cx| this.paste_picture(window, cx));
+                    },
+                ));
+                let mascots = workbench.clone();
+                let menu = menu.item(PopupMenuItem::new(tr("Choose a mascot")).on_click(
+                    move |_, _, cx| {
+                        let _ = mascots.update(cx, Self::toggle_mascots);
+                    },
+                ));
                 let remove = workbench.clone();
                 menu.item(
                     PopupMenuItem::new(tr("Remove picture"))
@@ -633,6 +634,156 @@ impl Workbench {
                     .child(Input::new(&page.name).small()),
             )
             .child(edit)
+    }
+
+    /// The mascots to take as the picture, and the colors behind one.
+    fn mascot_picker(bot: &Bot, cx: &Context<Self>) -> Div {
+        let shown = bot.picture.as_deref().and_then(orcxide_core::mascot_of);
+        let color = shown
+            .as_ref()
+            .map_or(MASCOT_SKY, |(_, color)| color.as_str())
+            .to_owned();
+        let border = cx.theme().primary;
+        let tiles = orcxide_core::pickable_mascots().map(|id| {
+            let chosen = shown.as_ref().is_some_and(|(shown, _)| *shown == id);
+            let svg = orcxide_core::mascot_svg(id, &color).unwrap_or_default();
+            let image = Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()));
+            let color = color.clone();
+            div()
+                .id(id)
+                .debug_selector(move || format!("mascot-{id}"))
+                .size_10()
+                .rounded_md()
+                .overflow_hidden()
+                .border_2()
+                .border_color(transparent_black())
+                .when(chosen, |tile| tile.border_color(border))
+                .cursor_pointer()
+                .child(img(image).size_full())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.pick_mascot(id, &color, window, cx);
+                }))
+        });
+        let swatches = shown.as_ref().map(|(id, color)| {
+            let id = *id;
+            let swatches = MASCOT_COLORS
+                .into_iter()
+                .enumerate()
+                .map(|(at, (hex, name))| {
+                    let value = u32::from_str_radix(&hex[1..], 16).unwrap_or_default();
+                    div()
+                        .id(("mascot-color", at))
+                        .debug_selector(move || format!("mascot-color-{at}"))
+                        .size_5()
+                        .rounded_full()
+                        .border_2()
+                        .border_color(cx.theme().border)
+                        .when(color == hex, |swatch| swatch.border_color(border))
+                        .bg(rgb(value))
+                        .cursor_pointer()
+                        .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.pick_mascot(id, hex, window, cx);
+                        }))
+                });
+            div().flex().flex_wrap().gap_1().children(swatches)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().flex().flex_wrap().gap_1().children(tiles))
+            .children(swatches)
+    }
+
+    pub(super) fn toggle_mascots(&mut self, cx: &mut Context<Self>) {
+        if let Some(page) = self.page_mut() {
+            page.mascots = !page.mascots;
+            cx.notify();
+        }
+    }
+
+    /// Take a mascot; a picture that was brought is only replaced once agreed, as its copy is deleted.
+    fn pick_mascot(
+        &mut self,
+        id: &'static str,
+        color: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let color = color.to_owned();
+        self.replace_picture(
+            move |store, folder| store.set_mascot(folder, id, &color),
+            window,
+            cx,
+        );
+    }
+
+    /// Take the picture that the clipboard holds.
+    pub(super) fn paste_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pasted = cx.read_from_clipboard().and_then(|item| {
+            item.into_entries().find_map(|entry| match entry {
+                ClipboardEntry::Image(image) => Some(image),
+                _ => None,
+            })
+        });
+        let pasted = pasted.and_then(|image| match image.format {
+            ImageFormat::Png => Some(("png", image.bytes)),
+            ImageFormat::Jpeg => Some(("jpg", image.bytes)),
+            _ => None,
+        });
+        let Some((kind, bytes)) = pasted else {
+            if let Some(page) = self.page_mut() {
+                page.problem = Some(tr("The clipboard holds no PNG or JPEG picture").to_owned());
+                cx.notify();
+            }
+            return;
+        };
+        self.replace_picture(
+            move |store, folder| store.set_picture_bytes(folder, kind, &bytes),
+            window,
+            cx,
+        );
+    }
+
+    /// Change the picture as `change` does, after a confirmation when that deletes a picture that was brought.
+    fn replace_picture(
+        &mut self,
+        change: impl FnOnce(&Bots, &str) -> Result<Bot, BotError> + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(bot) = self.bot_here().cloned() else {
+            return;
+        };
+        let brought = bot
+            .picture
+            .as_deref()
+            .is_some_and(|picture| orcxide_core::mascot_of(picture).is_none());
+        let folder = bot.folder.clone();
+        let apply = move |this: &mut Self, cx: &mut Context<Self>| {
+            if let Some(store) = this.bots.store.clone() {
+                let changed = change(&store, &folder);
+                this.bot_changed(changed, cx);
+            }
+        };
+        if !brought {
+            apply(self, cx);
+            return;
+        }
+        let title = trf("Replace the picture of {}?", &[&bot.name]);
+        let lines = vec![Line::Warning(
+            tr("The picture it has now is deleted.").to_owned(),
+        )];
+        let apply = std::cell::Cell::new(Some(apply));
+        let replace = Choice::new("replace-picture", "Replace", true, move |this, _, cx| {
+            if let Some(apply) = apply.take() {
+                apply(this, cx);
+            }
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![replace], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
     }
 
     /// A switch for each secret of the bound project.

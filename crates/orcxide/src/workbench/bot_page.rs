@@ -85,6 +85,8 @@ pub(super) struct BotPage {
     pub(super) github: GitHubPage,
     /// What a copy of it holds.
     pub(super) share: SharePage,
+    /// Whether the mascots are shown under its picture.
+    pub(super) mascots: bool,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -218,6 +220,7 @@ impl Workbench {
         let name = Self::enter_input(Self::rename_from_settings, window, cx);
         let item_input = Self::enter_input(Self::send_item_words, window, cx);
         BotPage {
+            mascots: false,
             item_open: None,
             item_input,
             all_suggestions: false,

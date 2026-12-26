@@ -905,17 +905,32 @@ impl Bots {
     ///
     /// When it is not a PNG or JPEG of at most 10 MB, or cannot be copied.
     pub fn set_picture(&self, folder: &str, source: &Path) -> Result<Bot, BotError> {
-        let bot = self.get(folder)?;
         let kind = source
             .extension()
             .and_then(|e| e.to_str())
             .map(str::to_ascii_lowercase)
-            .filter(|kind| PICTURES.contains(&kind.as_str()))
             .ok_or(BotError::PictureUnreadable)?;
         let mut bytes = Vec::new();
         fs::File::open(source)
             .and_then(|file| file.take(PICTURE_BYTES + 1).read_to_end(&mut bytes))
             .map_err(failed(source))?;
+        self.set_picture_bytes(folder, &kind, &bytes)
+    }
+
+    /// Keep `bytes`, a picture of the `kind` "png", "jpg" or "jpeg", as the picture of a bot.
+    ///
+    /// # Errors
+    ///
+    /// When it is not a PNG or JPEG of at most 10 MB, or cannot be written.
+    pub fn set_picture_bytes(
+        &self,
+        folder: &str,
+        kind: &str,
+        bytes: &[u8],
+    ) -> Result<Bot, BotError> {
+        if !PICTURES.contains(&kind) {
+            return Err(BotError::PictureUnreadable);
+        }
         if bytes.len() as u64 > PICTURE_BYTES {
             return Err(BotError::PictureTooBig);
         }
@@ -924,6 +939,27 @@ impl Bots {
         }
         // A new name each time: what was shown before is kept by its name.
         let name = format!("picture-{}.{kind}", nanoseconds().unwrap_or_default());
+        self.write_picture(folder, name, bytes)
+    }
+
+    /// Give a bot the mascot `id` on `color` as its picture.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such mascot or color, or it cannot be written.
+    pub fn set_mascot(&self, folder: &str, id: &str, color: &str) -> Result<Bot, BotError> {
+        let svg = crate::mascot_svg(id, color).ok_or(BotError::PictureUnreadable)?;
+        let color = color.trim_start_matches('#');
+        let made = nanoseconds().unwrap_or_default();
+        self.write_picture(
+            folder,
+            format!("mascot-{id}-{color}-{made}.svg"),
+            svg.as_bytes(),
+        )
+    }
+
+    fn write_picture(&self, folder: &str, name: String, bytes: &[u8]) -> Result<Bot, BotError> {
+        let bot = self.get(folder)?;
         let file = bot.home.join(&name);
         fs::write(&file, bytes).map_err(failed(&file))?;
         self.name_picture(&bot, Some(name))

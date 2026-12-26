@@ -3625,5 +3625,18 @@
   "We found a bot in {}.": "Wir haben einen Bot in {} gefunden.",
   "We found {} bots in {}.": "Wir haben {} Bots in {} gefunden.",
   "Bring it over": "Herüberholen",
-  "Bring one over": "Einen herüberholen"
+  "Bring one over": "Einen herüberholen",
+  "Choose a mascot": "Maskottchen wählen",
+  "Paste picture": "Bild einfügen",
+  "The clipboard holds no PNG or JPEG picture": "Die Zwischenablage enthält kein PNG- oder JPEG-Bild",
+  "Sky": "Himmelblau",
+  "Lavender": "Lavendel",
+  "Pink": "Rosa",
+  "Peach": "Pfirsich",
+  "Butter": "Buttergelb",
+  "Sage": "Salbei",
+  "Mint": "Minze",
+  "Slate": "Schiefer",
+  "Graphite": "Graphit",
+  "Ink": "Tinte"
 }
