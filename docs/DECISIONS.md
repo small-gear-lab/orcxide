@@ -3114,3 +3114,14 @@ own permissions still refuse a command that writes, as nothing allows it.
   kept as a chat, and what it says at its end is not posted; a usage limit does not hold looks back; a new
   suggestion is not marked as new; one look runs at a time.
 - Not verified: a real Claude in a look, and with it the guard as a hook of Claude. The tests run a stand-in.
+
+## Bots: cards in the chat (#652)
+
+A chat of a bot shows, among its messages and, while something waits, above its terminal: a bot it proposes
+(`orcxide bot create --offer`), which is made only when "Create bot" is pressed, and the open items it wrote last,
+with their status and, where one needs the owner, its options. The new bot begins with Orca's `SOUL.md` for a
+proposal and takes the agent and model of the offer, not the folder, project or permissions of the proposer.
+
+- **Not as Orca:** an offer is not edited before it is accepted, takes over no workspaces, and proposes no effort or
+  server; a question with several picks is answered on the item; there are no cards for a memory update, an
+  automation, a webhook, a connector or an import plan, which the bot says in words.

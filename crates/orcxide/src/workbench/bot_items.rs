@@ -192,7 +192,7 @@ impl Workbench {
         }
     }
 
-    fn answer_item(
+    pub(super) fn answer_item(
         &mut self,
         number: u64,
         answer: ItemAnswer,

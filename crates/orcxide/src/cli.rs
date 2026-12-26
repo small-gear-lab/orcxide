@@ -190,6 +190,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot tools [--bot NAME]|add --source URL_OR_COMMAND [--name NAME]|rm --name NAME    MCP servers of one bot
   orcxide bot look-around set [--bot NAME] [--on|--off] [--every HOW-OFTEN] [--weekdays-only|--every-day] [--focus TEXT]
                                                            whether a bot looks for next steps; `bot suggest` is for a look
+  orcxide bot create --offer --name NAME --purpose TEXT    from a chat of a bot, propose a new one on a card
   orcxide bot item add --title TEXT [--done-means TEXT]    from a chat of a bot, what it does for you
   orcxide bot item set ID --status needs-you --ask QUESTION --option CHOICE...
   orcxide bot item list|show ID|comment ID --text TEXT [--file PATH]|done ID|cancel ID --reason TEXT|link ID REF

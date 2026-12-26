@@ -10855,3 +10855,65 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
     drop(view);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_chat_shows_the_cards_of_its_bot_and_they_are_acted_on_there(cx: &mut TestAppContext) {
+    use orcxide_core::{BotOffer, BotOffers, ItemChange, ItemStatus};
+    let (view, cx, root) = in_the_home_of_scout("bot-cards", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let offer = BotOffer {
+        at: 1,
+        chat: status.clone(),
+        name: "nit".to_owned(),
+        purpose: "Reviews pull requests.".to_owned(),
+        agent: "claude".to_owned(),
+        ..BotOffer::default()
+    };
+    BotOffers::new(&store.get("scout").expect("bot").home)
+        .add(offer)
+        .expect("offered");
+    let change = ItemChange {
+        title: Some("Ship".to_owned()),
+        status: Some(ItemStatus::NeedsYou),
+        questions: vec![orcxide_core::ItemQuestion {
+            prompt: "Which day?".to_owned(),
+            options: vec![orcxide_core::ItemReply {
+                label: "Monday".to_owned(),
+                detail: None,
+            }],
+            ..orcxide_core::ItemQuestion::default()
+        }],
+        ..ItemChange::default()
+    };
+    store
+        .items()
+        .add("scout", change, status, 2)
+        .expect("added");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.follow_items(window, cx);
+            this.follow_results(window, cx);
+        });
+    });
+    press("card-option-1-0-0", cx);
+    let answered = store.items().list().expect("read").remove(0);
+    assert_eq!(answered.questions, Vec::<orcxide_core::ItemQuestion>::new());
+    assert!(
+        answered
+            .events
+            .iter()
+            .any(|event| event.text.contains("Monday"))
+    );
+    assert!(cx.debug_bounds("card-item-1").is_none(), "nothing waits");
+    assert_eq!(store.list().len(), 1, "nothing is made before it is said");
+    press("offer-create-1", cx);
+    let made = store.get("nit").expect("made");
+    let soul = std::fs::read_to_string(made.home.join("SOUL.md")).expect("soul");
+    assert!(soul.contains("Reviews pull requests."), "{soul}");
+    assert!(cx.debug_bounds("offer-1").is_none(), "nothing waits");
+    let _ = std::fs::remove_dir_all(&root);
+}

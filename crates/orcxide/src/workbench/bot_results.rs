@@ -42,17 +42,12 @@ fn when(at: i64) -> String {
     })
 }
 
-/// Before which row of a chat each note stands: before the first row whose message came after it.
-pub(super) fn places(starts: &[Option<i64>], notes: &[ResultNote]) -> Vec<usize> {
-    notes
+/// Before which row of a chat what happened `at` a time stands: before the first row whose message came after it.
+fn place(starts: &[Option<i64>], at: i64) -> usize {
+    let after = starts
         .iter()
-        .map(|note| {
-            let after = starts
-                .iter()
-                .position(|at| at.is_some_and(|at| at > note.at));
-            after.unwrap_or(starts.len())
-        })
-        .collect()
+        .position(|start| start.is_some_and(|start| start > at));
+    after.unwrap_or(starts.len())
 }
 
 impl Workbench {
@@ -72,6 +67,9 @@ impl Workbench {
                 let tab = HomeChat::read(&bot.home).and_then(|home| home.tab);
                 results.insert(bot.folder.clone(), HomeNotes { tab, notes });
             }
+        }
+        if self.read_offers() {
+            cx.notify();
         }
         if results != self.bots.results {
             self.bots.results = results;
@@ -134,8 +132,9 @@ impl Workbench {
         (status.is_some() && home.tab.as_deref() == status).then_some(home.notes.as_slice())
     }
 
-    /// The rows of the notes of the shown chat, each with the row of the messages it stands before; `starts` says
-    /// when the message of each of those rows was said.
+    /// The rows that stand among the messages of the shown chat: the notes of automation results and the cards of
+    /// bots, each with the row of the messages it stands before; `starts` says when the message of each of those rows
+    /// was said.
     pub(super) fn chat_notes(
         &self,
         messages: &[Message],
@@ -143,35 +142,43 @@ impl Workbench {
         status: &std::path::Path,
         cx: &Context<Self>,
     ) -> Vec<(usize, AnyElement)> {
-        let Some(notes) = self.home_notes(Some(status)) else {
+        let notes = self.home_notes(Some(status)).into_iter().flatten();
+        let mut rows: Vec<(i64, AnyElement)> = notes
+            .map(|note| (note.at, self.note_row(note, cx)))
+            .collect();
+        let cards = self.chat_cards(status, cx).into_iter();
+        rows.extend(cards.map(|card| (card.at, card.element)));
+        if rows.is_empty() {
             return Vec::new();
-        };
+        }
+        rows.sort_by_key(|(at, _)| *at);
         let starts = super::chat::row_times(messages, working);
-        let places = places(&starts, notes);
-        places
-            .into_iter()
-            .zip(notes)
-            .map(|(place, note)| (place, self.note_row(note, cx)))
+        rows.into_iter()
+            .map(|(at, row)| (place(&starts, at), row))
             .collect()
     }
 
-    /// What the agent of the Home Chat in `tab` has not read, to stand above its terminal.
+    /// What the agent of the Home Chat in `tab` has not read, and the cards of the chat that wait for the owner, to
+    /// stand above its terminal.
     pub(super) fn unread_results(&self, tab: &Tab, cx: &Context<Self>) -> Option<AnyElement> {
         if self.overlay == Some(Overlay::Chat) {
             return None;
         }
-        let notes = self.home_notes(tab.status_file.as_deref())?;
-        let unread: Vec<AnyElement> = notes
-            .iter()
+        let status = tab.status_file.as_deref();
+        let notes = self.home_notes(status).into_iter().flatten();
+        let mut unread: Vec<AnyElement> = notes
             .filter(|note| note.unread())
             .map(|note| self.note_row(note, cx))
             .collect();
+        let cards = status.map(|status| self.chat_cards(status, cx));
+        let cards = cards.into_iter().flatten().filter(|card| card.waits);
+        unread.extend(cards.map(|card| card.element));
         (!unread.is_empty()).then(|| {
             div()
                 .id("unread-results")
                 .debug_selector(|| "unread-results".to_owned())
                 .flex_none()
-                .max_h(px(220.))
+                .max_h(px(420.))
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
@@ -303,7 +310,12 @@ impl Workbench {
 mod tests {
     use orcxide_core::ResultNote;
 
-    use super::places;
+    use super::place;
+
+    /// The place of each note.
+    fn places(starts: &[Option<i64>], notes: &[ResultNote]) -> Vec<usize> {
+        notes.iter().map(|note| place(starts, note.at)).collect()
+    }
 
     #[test]
     fn a_note_stands_before_what_was_said_after_it() {

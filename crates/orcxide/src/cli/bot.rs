@@ -5,6 +5,7 @@ mod group;
 mod import;
 mod item;
 pub mod look;
+mod offer;
 pub mod orca;
 mod share;
 mod tools;
@@ -201,6 +202,10 @@ fn act(
             .iter()
             .try_for_each(|t| writeln!(out, "{}\t{}\t{}", t.id, t.name, t.line))
             .map_err(failed),
+        ["create", "--offer", ref options @ ..] => {
+            let caller = item::Caller::here(bots, here);
+            offer::run(caller.bot.as_ref(), caller.chat, options, out)
+        }
         ["create", name, ref options @ ..] => {
             let automations = if options.contains(&"--template") {
                 Some(super::automation::store()?)
