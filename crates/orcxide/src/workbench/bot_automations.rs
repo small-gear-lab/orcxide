@@ -322,6 +322,16 @@ impl<'a> OnlyWhen<'a> {
     }
 }
 
+/// What stands in the empty sender field: of GitHub, who is then listened to; nothing for mail, where no one who can
+/// write is meant.
+fn senders_hint(start: Option<Trigger>) -> &'static str {
+    if start == Some(Trigger::MailReceived) {
+        ""
+    } else {
+        tr("Anyone who can write")
+    }
+}
+
 /// `--from` and `--except-from`: addresses for mail, logins for what is of GitHub.
 fn senders<'a>(
     start: Option<Trigger>,
@@ -534,10 +544,8 @@ impl Workbench {
         let (time, minute) = (field(at, "HH:MM"), field(past, "0–59"));
         let custom = field(custom, "0 9 * * 1-5");
         let listed = |list: Option<&Vec<String>>| list.map_or_default(|list| list.join(", "));
-        let from = field(
-            listed(was.as_ref().map(|a| &a.from)),
-            tr("Anyone who can write"),
-        );
+        let on = was.as_ref().and_then(|a| a.on);
+        let from = field(listed(was.as_ref().map(|a| &a.from)), senders_hint(on));
         let except_from = field(listed(was.as_ref().map(|a| &a.except_from)), tr("Nobody"));
         let of = |read: fn(&Automation) -> Option<&String>| {
             was.as_ref().and_then(read).cloned().unwrap_or_default()
@@ -944,6 +952,21 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The sender field says what leaving it empty allows, which differs for mail.
+    fn hint_senders(
+        &mut self,
+        start: Option<Trigger>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(form) = self.page_mut().and_then(|page| page.form.as_mut()) {
+            let hint = senders_hint(start);
+            form.from.update(cx, |input, cx| {
+                input.set_placeholder(hint, window, cx);
+            });
+        }
+    }
+
     /// When a scheduled one runs.
     fn schedule_fields(form: &Form, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -1252,9 +1275,12 @@ impl Workbench {
             .enumerate()
             .map(|(at, start)| {
                 let name = start.map_or("Schedule", Trigger::words);
-                Self::chip(("start", at), name, start == form.start, cx).on_click(
-                    cx.listener(move |this, _, _, cx| this.set_form(|form| form.start = start, cx)),
-                )
+                Self::chip(("start", at), name, start == form.start, cx).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.set_form(|form| form.start = start, cx);
+                        this.hint_senders(start, window, cx);
+                    },
+                ))
             });
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
         let confirm = if form.editing.is_some() {
