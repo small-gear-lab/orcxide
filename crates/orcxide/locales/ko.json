@@ -3924,5 +3924,17 @@
   "In these teams (keys)": "이 팀에서 (키)",
   "In these repositories, not only the project’s": "이 저장소에서 (프로젝트 저장소 외에도)",
   "In these projects": "이 프로젝트에서",
-  "Named places · not shared": "지정한 위치 · 공유 안 함"
+  "Named places · not shared": "지정한 위치 · 공유 안 함",
+  "Me": "나",
+  "Chat, and the bot reacts": "채팅, 봇이 반응함",
+  "results to {}": "결과를 {}(으)로",
+  "A Linear issue": "Linear 이슈",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "유출된 키의 경우: 아직 채팅을 기다리는 호출은 취소됩니다.",
+  "Its channels are forgotten: {}": "해당 채널은 잊힙니다: {}",
+  "The name of a channel is letters, digits, - and _.": "채널 이름은 글자, 숫자, -, _ 입니다.",
+  "The address of a channel starts with https://": "채널 주소는 https:// 로 시작합니다",
+  "There is no channel named {}.": "{}(이)라는 채널이 없습니다.",
+  "The channel answered {}.": "채널이 {}(으)로 응답했습니다.",
+  "There is no Linear issue {}.": "Linear 이슈 {}(이)가 없습니다.",
+  "Linear did not take the comment.": "Linear가 댓글을 받지 않았습니다."
 }

@@ -3675,3 +3675,20 @@ of a bot say when its agent gets none.
 - Not as Orca: the extension of Pi is not written into Pi's own folder, the words are on the command line and not in a
   file (no value is among them), and a skipped tool is not reported.
 - Not verified with any of these agents: the tests look at what is started.
+
+## Bots: sending results to the owner, a channel or a Linear issue (#655)
+
+Orca posts through the apps it installs in Slack, Feishu, Telegram and Linear. orcxide has no apps of its own, so a
+channel is the address of an incoming webhook that the owner gives: `orcxide bot channel add --bot X <name>` reads it
+from standard input and keeps it in the keyring; the home of the bot holds the names only. `owner` is the channel that
+is the owner. `--results-to owner`, `channel:<name>` or `linear:<issue>` (a comment, with the Linear key already set)
+sends the last message of a run, with secrets redacted; what cannot be sent goes to the Home Chat with why. Only the
+owner sets channels: a bot is refused. The automation's form and the webhook card choose among them.
+
+A call of a webhook that waits to be typed into the Home Chat is cancelled when its key is stopped or its hook is
+deleted, after the question says so.
+
+- **Not as Orca:** no channel is found by its name in a workspace, a run in the Home Chat is not sent elsewhere, and
+  channels are added from the command line only. `orcxide bot remove` leaves their addresses in the keyring.
+- Verified with stand-ins of the channel and the keyring; no Slack, Discord or Linear was posted to.
+

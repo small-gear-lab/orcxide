@@ -1,5 +1,6 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
+mod channel;
 pub mod github;
 mod group;
 mod import;
@@ -195,6 +196,13 @@ fn act(
         ["group", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here).bot;
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
+        }
+        ["channel", ref rest @ ..] => {
+            // Where results go is for the owner to say.
+            if item::Caller::here(bots, here).bot.is_some() {
+                return Err("only the owner sets the channels of a bot".to_owned());
+            }
+            channel::run(bots, rest, as_json, &mut std::io::stdin().lock(), out)
         }
         ["tools", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here);

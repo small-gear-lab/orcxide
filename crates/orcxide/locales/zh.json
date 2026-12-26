@@ -3924,5 +3924,17 @@
   "In these teams (keys)": "限这些团队（键）",
   "In these repositories, not only the project’s": "限这些仓库（不限于项目的仓库）",
   "In these projects": "限这些项目",
-  "Named places · not shared": "指定了位置 · 不共享"
+  "Named places · not shared": "指定了位置 · 不共享",
+  "Me": "我",
+  "Chat, and the bot reacts": "聊天，机器人会回应",
+  "results to {}": "结果发送到 {}",
+  "A Linear issue": "Linear 议题",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "用于密钥泄露：仍在等待聊天的调用将被取消。",
+  "Its channels are forgotten: {}": "将忘记它的频道：{}",
+  "The name of a channel is letters, digits, - and _.": "频道名称由字母、数字、- 和 _ 组成。",
+  "The address of a channel starts with https://": "频道地址以 https:// 开头",
+  "There is no channel named {}.": "没有名为 {} 的频道。",
+  "The channel answered {}.": "频道返回了 {}。",
+  "There is no Linear issue {}.": "没有 Linear 议题 {}。",
+  "Linear did not take the comment.": "Linear 未接受该评论。"
 }

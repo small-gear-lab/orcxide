@@ -336,7 +336,11 @@ fn pack_automations(
                 subject: automation.subject.clone(),
                 prompt: automation.prompt.clone(),
                 runs_in: automation.runs_in,
-                results_to: automation.results_to,
+                // Where the owner's channels and issues are is not for others.
+                results_to: match automation.results_to {
+                    ResultsTo::Owner | ResultsTo::Channel | ResultsTo::Linear => ResultsTo::Chat,
+                    to => to,
+                },
             });
         }
     }
@@ -495,9 +499,10 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 runs_in: packed.runs_in,
                 // Nothing that arrived from elsewhere starts turns by itself.
                 results_to: match packed.results_to {
-                    ResultsTo::React | ResultsTo::Thread => ResultsTo::Chat,
-                    to => to,
+                    ResultsTo::Chat | ResultsTo::None => packed.results_to,
+                    _ => ResultsTo::Chat,
                 },
+                send_to: None,
             });
         }
         Ok(())

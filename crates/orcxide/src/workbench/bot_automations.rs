@@ -175,6 +175,9 @@ pub(super) struct Form {
     cron: Entity<InputState>,
     runs_in: RunsIn,
     results_to: ResultsTo,
+    /// The channel they go to, and the Linear issue as it is written.
+    channel: Option<String>,
+    issue: Entity<InputState>,
 }
 
 /// The five fields of cron for what the form says; `time` is `HH:MM`, `minute` that of an hourly one.
@@ -316,7 +319,18 @@ fn results_options(
         }
         ResultsTo::None => &["--results-to", "none"],
         ResultsTo::React => &["--let-react"],
-        ResultsTo::Chat | ResultsTo::Thread => &[],
+        _ => &[],
+    }
+}
+
+/// `--results-to` for a place outside this computer.
+fn sent_to(results_to: ResultsTo, named: Option<&str>) -> Option<String> {
+    let named = named.unwrap_or_default();
+    match results_to {
+        ResultsTo::Owner => Some("owner".to_owned()),
+        ResultsTo::Channel => Some(format!("channel:{named}")),
+        ResultsTo::Linear => Some(format!("linear:{named}")),
+        _ => None,
     }
 }
 
@@ -338,6 +352,7 @@ struct Written {
     schedule: Option<String>,
     runs_in: RunsIn,
     results_to: ResultsTo,
+    send_to: Option<String>,
 }
 
 impl Written {
@@ -360,6 +375,7 @@ impl Written {
             schedule,
             runs_in,
             results_to,
+            send_to,
         } = self;
         if name.is_empty() {
             return Err(tr("Give it a name.").to_owned());
@@ -423,6 +439,10 @@ impl Written {
             options.extend(["--runs-in", "chat"]);
         }
         options.extend(results_options(results_to, runs_in, start));
+        let sent = sent_to(results_to, send_to.as_deref()).filter(|_| runs_in == RunsIn::New);
+        if let Some(sent) = &sent {
+            options.extend(["--results-to", sent]);
+        }
         if anyone && from_github {
             options.push("--anyone");
         }
@@ -495,6 +515,11 @@ impl Workbench {
             "owner/repo, ENG",
         );
         let projects = field(listed(was.as_ref().map(|a| &a.places.projects)), "");
+        let linear = was.as_ref().filter(|a| a.results_to == ResultsTo::Linear);
+        let issue = field(
+            linear.and_then(|a| a.send_to.clone()).unwrap_or_default(),
+            "ENG-123",
+        );
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(3, 8)
@@ -508,6 +533,11 @@ impl Workbench {
         let form = Form {
             runs_in: was.as_ref().map_or_default(|a| a.runs_in),
             results_to: was.as_ref().map_or_default(|a| a.results_to),
+            channel: was
+                .as_ref()
+                .filter(|a| a.results_to == ResultsTo::Channel)
+                .and_then(|a| a.send_to.clone()),
+            issue,
             from,
             except_from,
             contains,
@@ -579,6 +609,11 @@ impl Workbench {
             schedule,
             runs_in: form.runs_in,
             results_to: form.results_to,
+            send_to: if form.results_to == ResultsTo::Linear {
+                Some(value(&form.issue))
+            } else {
+                form.channel.clone()
+            },
         };
         let (bot, store) = (bot.clone(), self.bots.automations.as_ref());
         let had_hook = written.editing.as_ref().is_some_and(|old| {
@@ -982,8 +1017,41 @@ impl Workbench {
             .child(Input::new(&form.except_from).small())
     }
 
+    /// The places outside this computer that results can go to.
+    fn result_places(channels: &[String], form: &Form, cx: &Context<Self>) -> Vec<AnyElement> {
+        let linear = (ResultsTo::Linear, None, tr("A Linear issue").to_owned());
+        let places = channels.iter().map(|name| {
+            if name == crate::result_places::OWNER {
+                (ResultsTo::Owner, None, tr("Me").to_owned())
+            } else {
+                (ResultsTo::Channel, Some(name.clone()), name.clone())
+            }
+        });
+        let chips = places
+            .chain([linear])
+            .enumerate()
+            .map(|(at, (to, named, said))| {
+                let chosen =
+                    form.results_to == to && (to != ResultsTo::Channel || form.channel == named);
+                button(("results-to-place", at), said, chosen, cx)
+                    .debug_selector(move || format!("results-to-place-{at}"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let named = named.clone();
+                        this.set_form(
+                            |form| {
+                                form.results_to = to;
+                                form.channel = named;
+                            },
+                            cx,
+                        );
+                    }))
+                    .into_any_element()
+            });
+        chips.collect()
+    }
+
     /// Where its runs happen and where their results go.
-    fn target_fields(bot: &Bot, form: &Form, cx: &Context<Self>) -> Div {
+    fn target_fields(bot: &Bot, channels: &[String], form: &Form, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
         let chat = trf("{}'s Chat", &[&bot.name]);
@@ -1026,6 +1094,10 @@ impl Workbench {
                     this.set_form(|form| form.results_to = ResultsTo::Thread, cx);
                 }))
             });
+        let elsewhere =
+            (form.runs_in == RunsIn::New).then(|| Self::result_places(channels, form, cx));
+        let issue = (form.results_to == ResultsTo::Linear && form.runs_in == RunsIn::New)
+            .then(|| Input::new(&form.issue).small());
         // A run in the Chat itself has left its result there for the bot.
         let react = (matches!(form.results_to, ResultsTo::Chat | ResultsTo::React)
             && form.runs_in == RunsIn::New)
@@ -1074,8 +1146,10 @@ impl Workbench {
                     .flex_wrap()
                     .gap_1()
                     .children(results)
-                    .children(thread),
+                    .children(thread)
+                    .children(elsewhere.into_iter().flatten()),
             )
+            .children(issue)
             .children(react)
     }
 
@@ -1149,7 +1223,8 @@ impl Workbench {
                 |trigger| Self::event_fields(form, trigger, cx),
             ))
             .children(
-                (!(form.once && form.start.is_some())).then(|| Self::target_fields(bot, form, cx)),
+                (!(form.once && form.start.is_some()))
+                    .then(|| Self::target_fields(bot, &page.channels, form, cx)),
             )
             .children(
                 page.problem

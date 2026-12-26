@@ -187,6 +187,12 @@ pub enum ResultsTo {
     None,
     /// A comment on the issue or pull request of the event.
     Thread,
+    /// The owner, by the webhook that is kept as theirs.
+    Owner,
+    /// The channel that `send_to` names.
+    Channel,
+    /// A comment on the Linear issue that `send_to` names.
+    Linear,
 }
 
 /// Where the events of an automation are listened for, when that is not where it runs.
@@ -268,6 +274,9 @@ pub struct Automation {
     pub runs_in: RunsIn,
     #[serde(default)]
     pub results_to: ResultsTo,
+    /// The channel or the Linear issue that the results go to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send_to: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -605,6 +614,7 @@ mod tests {
         let one = |name: &str, grace_minutes| Automation {
             runs_in: RunsIn::New,
             results_to: ResultsTo::Chat,
+            send_to: None,
             once: None,
             subject: None,
             places: ListenedIn::default(),

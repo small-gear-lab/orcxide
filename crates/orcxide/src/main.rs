@@ -49,6 +49,7 @@ mod plugins;
 mod relay;
 mod remotes;
 mod requests;
+mod result_places;
 mod said;
 mod saved;
 mod screen_awake;

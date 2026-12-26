@@ -3924,5 +3924,17 @@
   "In these teams (keys)": "限這些團隊（代號）",
   "In these repositories, not only the project’s": "限這些儲存庫（不限於專案的儲存庫）",
   "In these projects": "限這些專案",
-  "Named places · not shared": "指定了位置 · 不分享"
+  "Named places · not shared": "指定了位置 · 不分享",
+  "Me": "我",
+  "Chat, and the bot reacts": "聊天，機器人會回應",
+  "results to {}": "結果傳送到 {}",
+  "A Linear issue": "Linear 議題",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "用於金鑰外洩：仍在等待聊天的呼叫將被取消。",
+  "Its channels are forgotten: {}": "將忘記它的頻道：{}",
+  "The name of a channel is letters, digits, - and _.": "頻道名稱由字母、數字、- 與 _ 組成。",
+  "The address of a channel starts with https://": "頻道位址以 https:// 開頭",
+  "There is no channel named {}.": "沒有名為 {} 的頻道。",
+  "The channel answered {}.": "頻道回應了 {}。",
+  "There is no Linear issue {}.": "沒有 Linear 議題 {}。",
+  "Linear did not take the comment.": "Linear 未接受該留言。"
 }

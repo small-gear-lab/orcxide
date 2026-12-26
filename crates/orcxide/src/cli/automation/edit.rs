@@ -66,13 +66,17 @@ fn show(automation: &Automation, as_json: bool, out: &mut impl Write) -> Result<
             value_of(&shown, "--runs-in").unwrap_or_else(|| "new".to_owned())
         ),
         format!(
-            "results to: {}",
+            "results to: {}{}",
             match shown.results_to {
                 ResultsTo::Chat => "chat",
                 ResultsTo::React => "chat, and the bot reacts",
                 ResultsTo::None => "none",
                 ResultsTo::Thread => "thread",
-            }
+                ResultsTo::Owner => "owner",
+                ResultsTo::Channel => "channel",
+                ResultsTo::Linear => "linear",
+            },
+            shown.send_to.as_ref().map_or_default(|to| format!(":{to}"))
         ),
     ];
     writeln!(out, "{}", lines.join("\n")).map_err(|error| error.to_string())
@@ -141,6 +145,9 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
             ResultsTo::Chat | ResultsTo::React => return None,
             ResultsTo::None => "none".to_owned(),
             ResultsTo::Thread => "thread".to_owned(),
+            ResultsTo::Owner => "owner".to_owned(),
+            ResultsTo::Channel => format!("channel:{}", automation.send_to.as_deref()?),
+            ResultsTo::Linear => format!("linear:{}", automation.send_to.as_deref()?),
         },
         _ => automation.grace_minutes.to_string(),
     };

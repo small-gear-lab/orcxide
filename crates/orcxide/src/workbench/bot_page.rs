@@ -94,6 +94,8 @@ pub(super) struct BotPage {
     pub(super) edit: Option<Edit>,
     /// Those that run in its home, or why they cannot be read.
     pub(super) automations: Result<Vec<Row>, String>,
+    /// Where results can be sent beside the bot's Chat.
+    pub(super) channels: Vec<String>,
     /// The automation that is being written.
     pub(super) form: Option<Form>,
     /// The command that calls the webhook that was just made.
@@ -220,6 +222,7 @@ impl Workbench {
         let name = Self::enter_input(Self::rename_from_settings, window, cx);
         let item_input = Self::enter_input(Self::send_item_words, window, cx);
         BotPage {
+            channels: Vec::new(),
             mascots: false,
             item_open: None,
             item_input,
@@ -292,6 +295,7 @@ impl Workbench {
         page.description = described(&bot.home);
         page.agent = agent;
         page.automations = automations;
+        page.channels = crate::result_places::Channels::of_user(&bot.home).names();
         page.workers = workers;
         match ChatNotes::read(&bot.home) {
             Ok(notes) => page.notes = notes,

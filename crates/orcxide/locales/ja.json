@@ -3923,5 +3923,17 @@
   "In these teams (keys)": "対象のチーム（キー）",
   "In these repositories, not only the project’s": "対象のリポジトリ（プロジェクトのもの以外も可）",
   "In these projects": "対象のプロジェクト",
-  "Named places · not shared": "場所の指定あり · 共有しない"
+  "Named places · not shared": "場所の指定あり · 共有しない",
+  "Me": "自分",
+  "Chat, and the bot reacts": "チャット（ボットが反応する）",
+  "results to {}": "結果は {} へ",
+  "A Linear issue": "Linear のイシュー",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "漏えいしたキーの場合: チャットを待っている呼び出しは取り消されます。",
+  "Its channels are forgotten: {}": "そのチャンネルは削除されます: {}",
+  "The name of a channel is letters, digits, - and _.": "チャンネル名は文字・数字・- と _ です。",
+  "The address of a channel starts with https://": "チャンネルのアドレスは https:// で始まります",
+  "There is no channel named {}.": "{} というチャンネルはありません。",
+  "The channel answered {}.": "チャンネルの応答は {} でした。",
+  "There is no Linear issue {}.": "Linear のイシュー {} はありません。",
+  "Linear did not take the comment.": "Linear はコメントを受け付けませんでした。"
 }

@@ -25,6 +25,7 @@ use crate::automations::{
 };
 use crate::github::{self, Gh, Trigger, trackers};
 use crate::launch::bots_of_user;
+use crate::result_places;
 use crate::webhook::{self, Call, Where};
 
 /// How often the daemon looks for what is due.
@@ -590,6 +591,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         old_key: None,
         runs_in: RunsIn::New,
         results_to: ResultsTo::Chat,
+        send_to: None,
     };
     let mut react = false;
     let (mut once, mut by) = (false, None);
@@ -618,16 +620,7 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
                             _ => return Err("--runs-in must be new or chat".to_owned()),
                         };
                     }
-                    "--results-to" => {
-                        automation.results_to = match value.as_str() {
-                            "chat" => ResultsTo::Chat,
-                            "none" => ResultsTo::None,
-                            "thread" => ResultsTo::Thread,
-                            _ => {
-                                return Err("--results-to must be chat, thread or none".to_owned());
-                            }
-                        };
-                    }
+                    "--results-to" => results_to(&mut automation, &value)?,
                     "--by" => {
                         let at: Timestamp = value.parse().map_err(|_| {
                             "--by takes a time with its offset, such as 2026-05-01T09:00:00+09:00"
@@ -837,6 +830,63 @@ fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
     }
 }
 
+/// `--results-to`, with what it names after a colon.
+fn results_to(automation: &mut Automation, value: &str) -> Result<(), String> {
+    let (to, named) = value
+        .split_once(':')
+        .map_or((value, None), |(to, named)| (to, Some(named.trim())));
+    automation.results_to = match (to, named) {
+        ("chat", None) => ResultsTo::Chat,
+        ("none", None) => ResultsTo::None,
+        ("thread", None) => ResultsTo::Thread,
+        ("owner", None) => ResultsTo::Owner,
+        ("channel", Some(name)) if !name.is_empty() => ResultsTo::Channel,
+        ("linear", Some(key)) if !key.is_empty() => ResultsTo::Linear,
+        _ => {
+            return Err(
+                "--results-to must be chat, thread, owner, none, channel:<name> or linear:<issue>"
+                    .to_owned(),
+            );
+        }
+    };
+    automation.send_to = named.map(str::to_owned);
+    Ok(())
+}
+
+/// Whether what the results are to go to is there, and can be given them.
+fn fits_sending(automation: &Automation) -> Result<(), String> {
+    let name = match automation.results_to {
+        ResultsTo::Owner => Some(result_places::OWNER),
+        ResultsTo::Channel | ResultsTo::Linear => automation.send_to.as_deref(),
+        _ => None,
+    };
+    let Some(name) = name else {
+        return Ok(());
+    };
+    if automation.runs_in != RunsIn::New || automation.once.is_some() {
+        return Err("sending results elsewhere needs --runs-in new, and no --once".to_owned());
+    }
+    if automation.results_to == ResultsTo::Linear {
+        let issue = name.split_once('-').is_some_and(|(team, number)| {
+            !team.is_empty()
+                && team.chars().all(|c| c.is_ascii_alphanumeric())
+                && number.parse::<u64>().is_ok()
+        });
+        return issue
+            .then_some(())
+            .ok_or_else(|| format!("{name:?} is not a Linear issue, such as ENG-1"));
+    }
+    let kept = result_places::Channels::of_user(&automation.directory).names();
+    kept.iter()
+        .any(|one| one == name)
+        .then_some(())
+        .ok_or_else(|| {
+            format!(
+                "the bot has no channel {name:?}: add one with `orcxide bot channel add --bot <bot> {name}`"
+            )
+        })
+}
+
 /// The entries of a list written with commas.
 fn listed(value: &str) -> Vec<String> {
     let entries = value.split(',').map(str::trim);
@@ -902,6 +952,7 @@ fn fits(automation: &Automation) -> Result<(), String> {
         return Err("from= and except= name GitHub logins: Linear events take none".to_owned());
     }
     fits_places(automation)?;
+    fits_sending(automation)?;
     if let Some(subject) = &automation.subject {
         if on == Some(Trigger::WorkflowFinished) {
             return Err("subject= is not for github.workflow_finished".to_owned());

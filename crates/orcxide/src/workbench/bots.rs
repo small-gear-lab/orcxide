@@ -705,6 +705,8 @@ impl Workbench {
         ));
         let signed: Vec<String> = crate::bot_tools::sign_ins(&bot.home).into_keys().collect();
         lines.extend(listed("Its tools are signed out: {}", &signed));
+        let channels = crate::result_places::Channels::of_user(&bot.home).names();
+        lines.extend(listed("Its channels are forgotten: {}", &channels));
         Some((bot, lines, automations))
     }
 
@@ -790,6 +792,10 @@ impl Workbench {
                 for name in crate::bot_tools::sign_ins(&bot.home).keys() {
                     let _ = crate::bot_tools::set_sign_in(&bot.home, name, None);
                 }
+                // The keyring can be slow.
+                let channels = crate::result_places::Channels::of_user(&bot.home);
+                cx.background_spawn(async move { channels.forget() })
+                    .detach();
                 self.drop_workspace(&home, window, cx);
             }
             Err(error) => self.sidebar.report(said(&error)),

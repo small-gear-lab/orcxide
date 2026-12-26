@@ -395,6 +395,7 @@ mod tests {
         "orcxide Linear API key",
         "orcxide Jira API token",
         "orcxide bot tool sign-in",
+        "orcxide bot channel",
         // The lines of a patch, which is read again.
         "new file mode ",
         "deleted file mode ",

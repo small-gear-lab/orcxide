@@ -3924,5 +3924,17 @@
   "In these teams (keys)": "Bu ekiplerde (anahtarlar)",
   "In these repositories, not only the project’s": "Yalnızca projeninkinde değil, bu depolarda",
   "In these projects": "Bu projelerde",
-  "Named places · not shared": "Adlı yerler · paylaşılmaz"
+  "Named places · not shared": "Adlı yerler · paylaşılmaz",
+  "Me": "Ben",
+  "Chat, and the bot reacts": "Sohbet, bot tepki verir",
+  "results to {}": "sonuçlar {} hedefine",
+  "A Linear issue": "Bir Linear işi",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "Sızan anahtar için: sohbeti hâlâ bekleyen çağrı iptal edilir.",
+  "Its channels are forgotten: {}": "Kanalları unutulur: {}",
+  "The name of a channel is letters, digits, - and _.": "Kanal adı harf, rakam, - ve _ içerir.",
+  "The address of a channel starts with https://": "Kanal adresi https:// ile başlar",
+  "There is no channel named {}.": "{} adlı bir kanal yok.",
+  "The channel answered {}.": "Kanal {} yanıtını verdi.",
+  "There is no Linear issue {}.": "{} adlı bir Linear işi yok.",
+  "Linear did not take the comment.": "Linear yorumu kabul etmedi."
 }

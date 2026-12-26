@@ -3924,5 +3924,17 @@
   "In these teams (keys)": "В этих командах (ключи)",
   "In these repositories, not only the project’s": "В этих репозиториях, не только в репозитории проекта",
   "In these projects": "В этих проектах",
-  "Named places · not shared": "Названные места · не передаётся"
+  "Named places · not shared": "Названные места · не передаётся",
+  "Me": "Мне",
+  "Chat, and the bot reacts": "Чат, и бот реагирует",
+  "results to {}": "результаты в {}",
+  "A Linear issue": "Задача Linear",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "При утечке ключа: вызов, ещё ожидающий чата, отменяется.",
+  "Its channels are forgotten: {}": "Его каналы будут забыты: {}",
+  "The name of a channel is letters, digits, - and _.": "Имя канала состоит из букв, цифр, - и _.",
+  "The address of a channel starts with https://": "Адрес канала начинается с https://",
+  "There is no channel named {}.": "Канала с именем {} нет.",
+  "The channel answered {}.": "Канал ответил {}.",
+  "There is no Linear issue {}.": "Задачи Linear {} нет.",
+  "Linear did not take the comment.": "Linear не принял комментарий."
 }

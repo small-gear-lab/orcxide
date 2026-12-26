@@ -3924,5 +3924,17 @@
   "In these teams (keys)": "Nestas equipes (chaves)",
   "In these repositories, not only the project’s": "Nestes repositórios, não só o do projeto",
   "In these projects": "Nestes projetos",
-  "Named places · not shared": "Locais nomeados · não compartilhado"
+  "Named places · not shared": "Locais nomeados · não compartilhado",
+  "Me": "Eu",
+  "Chat, and the bot reacts": "Chat, e o bot reage",
+  "results to {}": "resultados para {}",
+  "A Linear issue": "Uma issue do Linear",
+  "For a leaked key: the call that still waits for the Chat is cancelled.": "Para uma chave vazada: a chamada que ainda espera o chat é cancelada.",
+  "Its channels are forgotten: {}": "Os canais dele são esquecidos: {}",
+  "The name of a channel is letters, digits, - and _.": "O nome de um canal são letras, dígitos, - e _.",
+  "The address of a channel starts with https://": "O endereço de um canal começa com https://",
+  "There is no channel named {}.": "Não há canal chamado {}.",
+  "The channel answered {}.": "O canal respondeu {}.",
+  "There is no Linear issue {}.": "Não existe a issue {} no Linear.",
+  "Linear did not take the comment.": "O Linear não aceitou o comentário."
 }
