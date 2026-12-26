@@ -393,6 +393,7 @@ mod tests {
         // The names of the entries of the keyring.
         "orcxide Linear API key",
         "orcxide Jira API token",
+        "orcxide bot tool sign-in",
         // The lines of a patch, which is read again.
         "new file mode ",
         "deleted file mode ",

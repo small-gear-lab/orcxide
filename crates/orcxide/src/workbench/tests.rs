@@ -12336,3 +12336,51 @@ fn the_theme_of_claude_code_is_replaced_only_once_that_was_agreed_to(cx: &mut Te
     assert!(theme().contains("\"dark\""), "{}", theme());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_tool_that_wants_a_sign_in_is_signed_in_to_and_out(cx: &mut TestAppContext) {
+    use crate::bot_tool_oauth::{Status, tests as app};
+
+    // The app answers on threads of its own, which the test waits for.
+    cx.executor().allow_parking();
+    let (view, cx, root) = in_the_home_of_scout("bot-sign-in", cx);
+    let keyring = app::keyring(&root);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.prefs.keyring.0 = keyring;
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    let (at, state, _) = app::app();
+    let field = cx.debug_bounds("add-tool").expect("shown");
+    let left = gpui_kit::point(field.left() - gpui_kit::px(60.), field.center().y);
+    cx.simulate_click(left, gpui_kit::Modifiers::default());
+    cx.simulate_input(&format!("{at}/mcp"));
+    press("add-tool", cx);
+    let home = root.join("bots/scout");
+    let name = crate::bot_tools::read(&home).expect("kept")[0].name.clone();
+    let status = || crate::bot_tools::sign_ins(&home).get(&name).copied();
+    until(cx, "offered", |_| status() == Some(Status::SignedOut));
+
+    press("sign-in-0", cx);
+    until(cx, "no page", |cx| cx.opened_url().is_some());
+    let page = cx.opened_url().expect("opened");
+    let back =
+        std::thread::spawn(move || app::browser(&page, "code=the-code&state=STATE&iss=ISSUER"));
+    until(cx, "not signed in", |_| status() == Some(Status::SignedIn));
+    assert!(back.join().expect("came back").contains("Signed in"));
+
+    until(cx, "no button", |cx| {
+        cx.debug_bounds("sign-out-0").is_some()
+    });
+    press("sign-out-0", cx);
+    let said = asked(&view, cx).expect("asks first");
+    assert!(said.contains("Sign out of"), "{said}");
+    assert_eq!(status(), Some(Status::SignedIn));
+    cx.simulate_keystrokes("tab enter");
+    until(cx, "not signed out", |_| {
+        status() == Some(Status::SignedOut) && state.lock().expect("app").revoked.len() == 2
+    });
+    assert_eq!(state.lock().expect("app").revoked, ["r1", "a1"]);
+    let _ = std::fs::remove_dir_all(&root);
+}

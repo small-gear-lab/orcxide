@@ -703,6 +703,8 @@ impl Workbench {
             "It no longer holds these workspaces, which stay: {}",
             &handed,
         ));
+        let signed: Vec<String> = crate::bot_tools::sign_ins(&bot.home).into_keys().collect();
+        lines.extend(listed("Its tools are signed out: {}", &signed));
         Some((bot, lines, automations))
     }
 
@@ -782,7 +784,14 @@ impl Workbench {
             return;
         };
         match removed {
-            Ok(home) => self.drop_workspace(&home, window, cx),
+            Ok(home) => {
+                let signed = crate::bot_tools::sign_ins(&bot.home).into_keys().collect();
+                self.forget_sign_ins(bot, signed, cx);
+                for name in crate::bot_tools::sign_ins(&bot.home).keys() {
+                    let _ = crate::bot_tools::set_sign_in(&bot.home, name, None);
+                }
+                self.drop_workspace(&home, window, cx);
+            }
             Err(error) => self.sidebar.report(said(&error)),
         }
         self.read_bots();

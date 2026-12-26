@@ -20,6 +20,7 @@ use super::Workbench;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line};
 use super::mcp_servers::status;
+use crate::bot_tool_oauth::Status;
 use crate::i18n::{tr, trf};
 use crate::mcp::{self, Connection, McpServer};
 use crate::{bot_tool_paste, bot_tools};
@@ -36,11 +37,15 @@ pub(super) struct Extras {
     /// The names of the tools that it gets from its owner's own configuration of its agent.
     inherited: Vec<String>,
     /// What the last check found of each tool by name; `None` while it runs.
-    checked: BTreeMap<String, Option<Connection>>,
+    pub(super) checked: BTreeMap<String, Option<Connection>>,
     /// What the last paste of a tool came to, beside the field.
-    said: Option<String>,
+    pub(super) said: Option<String>,
     /// The tool that is being changed.
     pub(super) editing: Option<super::bot_tool_edit::Editing>,
+    /// The tools that orcxide signs in to, and how that stands.
+    pub(super) sign_ins: BTreeMap<String, Status>,
+    /// The sign-ins that run, by the name of the tool.
+    pub(super) signing: BTreeMap<String, super::bot_tool_sign_in::Signing>,
 }
 
 impl Default for Extras {
@@ -54,6 +59,8 @@ impl Default for Extras {
             checked: BTreeMap::new(),
             said: None,
             editing: None,
+            sign_ins: BTreeMap::new(),
+            signing: BTreeMap::new(),
         }
     }
 }
@@ -153,6 +160,7 @@ impl Workbench {
             page.extras.checked.clear();
         }
         page.extras.tools = tools;
+        page.extras.sign_ins = bot_tools::sign_ins(&bot.home);
         page.extras.inherited = inherited;
         page.extras.skills = orcxide_core::own_skills(&bot.home);
         page.extras.projects = orcxide_core::linked_projects(&bot.home)
@@ -202,6 +210,7 @@ impl Workbench {
             }
             page.extras.checked.insert(tool.name.clone(), None);
             let (name, home, folder) = (tool.name.clone(), bot.home.clone(), bot.folder.clone());
+            let of_bot = bot.clone();
             // One at a URL is asked directly, with its headers, so that a refusal is told apart.
             let (server, headers) = if tool.url.is_some() {
                 let headers = bot_tools::values(&home, &name).unwrap_or_default();
@@ -214,7 +223,10 @@ impl Workbench {
             });
             cx.spawn_in(window, async move |this, cx| {
                 let found = found.await;
-                let _ = this.update(cx, |this, cx| {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    if found == Connection::NeedsSignIn {
+                        this.find_sign_in(&of_bot, &name, window, cx);
+                    }
                     if let Some(page) = this.bots.pages.get_mut(&folder) {
                         page.extras.checked.insert(name, Some(found));
                         cx.notify();
@@ -272,7 +284,16 @@ impl Workbench {
         if added.is_ok() {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
+        let names = added
+            .as_ref()
+            .map_or_else(|_| Vec::new(), |added| added.names.clone());
         self.after_extras(&bot, added.map(|_| ()), cx);
+        // One at a URL without headers is asked whether it wants a sign-in.
+        for name in names {
+            if bot_tools::values(&bot.home, &name).is_ok_and(|values| values.is_empty()) {
+                self.find_sign_in(&bot, &name, window, cx);
+            }
+        }
         if let Some(page) = self.page_mut() {
             // Beside the field, where it is seen; the foot of the page is far down.
             if page.problem == said {
@@ -307,6 +328,9 @@ impl Workbench {
                     };
                     lines.push(Line::Warning(trf(message, &[&names.join(", ")])));
                 }
+                if bot_tools::sign_ins(&bot.home).contains_key(name) {
+                    lines.push(Line::Warning(tr("Its sign-in is ended.").to_owned()));
+                }
                 (trf("Remove the tool {}?", &[name]), lines)
             }
             Taken::Skill(skill) => (
@@ -326,7 +350,14 @@ impl Workbench {
         };
         let remove = Choice::new("remove-extra", "Remove", true, move |this, _, cx| {
             let said = match &taken {
-                Taken::Tool(name) => bot_tools::remove(&bot.home, name).map(|_| ()),
+                Taken::Tool(name) => {
+                    let signed = bot_tools::sign_ins(&bot.home).contains_key(name);
+                    let removed = bot_tools::remove(&bot.home, name).map(|_| ());
+                    if removed.is_ok() && signed {
+                        this.forget_sign_ins(&bot, vec![name.clone()], cx);
+                    }
+                    removed
+                }
                 Taken::Skill(skill) => {
                     orcxide_core::remove_skill(skill).map_err(|error| error.to_string())
                 }
@@ -369,14 +400,19 @@ impl Workbench {
                 || detail.clone(),
                 |found| format!("{} · {detail}", status(tool, *found)),
             );
-            row(
+            let row = row(
                 ("remove-tool", at),
                 tool.name.clone(),
                 detail,
                 taken,
                 Some(tool.name.clone()),
                 cx,
-            )
+            );
+            div()
+                .flex()
+                .flex_col()
+                .child(row)
+                .children(Self::sign_in_row(tool, at, page, cx))
         });
         let problem = page.extras.tools.as_ref().err().cloned();
         let add = Button::new("add-tool")

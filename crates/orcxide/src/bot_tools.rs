@@ -18,9 +18,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::bot_tool_oauth::{Grant, Status, Store};
 use crate::i18n::{tr, trf};
 use crate::mcp::McpServer;
-use crate::mcp_bridge::Bridge;
+use crate::mcp_bridge::{Bridge, SignIn};
 
 const FILE: &str = ".orcxide/bot-tools.json";
 const NAME_LENGTH: usize = 64;
@@ -46,6 +47,9 @@ struct Tools {
     /// By the name of the tool.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     values: BTreeMap<String, Values>,
+    /// The tools that orcxide signs in to itself, and how that stands. The tokens are in the keyring.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sign_ins: BTreeMap<String, Status>,
 }
 
 fn file(home: &Path) -> PathBuf {
@@ -74,6 +78,28 @@ pub fn read(home: &Path) -> Result<Vec<McpServer>, String> {
 /// The values that are kept for the tool named `name`.
 pub fn values(home: &Path, name: &str) -> Result<Values, String> {
     Ok(load(home)?.values.remove(name).unwrap_or_default())
+}
+
+/// The tools of the bot with this `home` that orcxide signs in to.
+pub fn sign_ins(home: &Path) -> BTreeMap<String, Status> {
+    load(home).map_or_default(|tools| tools.sign_ins)
+}
+
+/// Say how the sign-in of the tool named `name` stands; with nothing, orcxide signs in to it no more.
+pub fn set_sign_in(home: &Path, name: &str, status: Option<Status>) -> Result<(), String> {
+    let mut tools = load(home)?;
+    let known = tools
+        .servers
+        .iter()
+        .any(|server| server.name == name && server.url.is_some());
+    let changed = match status.filter(|_| known) {
+        Some(status) => tools.sign_ins.insert(name.to_owned(), status) != Some(status),
+        None => tools.sign_ins.remove(name).is_some(),
+    };
+    if changed {
+        write(home, &tools)?;
+    }
+    Ok(())
 }
 
 fn write(home: &Path, tools: &Tools) -> Result<(), String> {
@@ -193,6 +219,12 @@ pub fn change(
         tr("Tools changed since this editor opened. Close and reopen it before saving.").to_owned()
     })?;
     tools.values.remove(old);
+    // A sign-in is for one address.
+    if let Some(status) = tools.sign_ins.remove(old)
+        && tools.servers[at].url == server.url
+    {
+        tools.sign_ins.insert(server.name.clone(), status);
+    }
     if !values.is_empty() {
         tools.values.insert(server.name.clone(), values);
     }
@@ -206,6 +238,7 @@ pub fn remove(home: &Path, name: &str) -> Result<bool, String> {
     let had = tools.servers.len();
     tools.servers.retain(|server| server.name != name);
     tools.values.remove(name);
+    tools.sign_ins.remove(name);
     let removed = tools.servers.len() < had;
     if removed {
         write(home, &tools)?;
@@ -216,10 +249,11 @@ pub fn remove(home: &Path, name: &str) -> Result<bool, String> {
 /// What an agent is handed for `server` of the bot with this `home`: one with kept values is started through
 /// `program`, so that the values are not handed over.
 pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
-    let Ok(values) = values(home, &server.name) else {
+    let Ok(mut tools) = load(home) else {
         return server;
     };
-    if values.is_empty() {
+    let values = tools.values.remove(&server.name).unwrap_or_default();
+    if values.is_empty() && !tools.sign_ins.contains_key(&server.name) {
         return server;
     }
     if server.url.take().is_some() {
@@ -260,7 +294,12 @@ pub fn serve(home: &Path, name: &str) -> Result<(), String> {
     }
     let url = server.url.clone().unwrap_or_default();
     let headers = values.into_iter().collect();
-    let bridge = Bridge::new(url, headers, None, &["curl"], std::io::stdout());
+    let sign_in = tools.sign_ins.contains_key(name).then(|| {
+        let store = Store::of_user(home);
+        let name = name.to_owned();
+        Box::new(Grant { store, name }) as Box<dyn SignIn>
+    });
+    let bridge = Bridge::new(url, headers, sign_in, &["curl"], std::io::stdout());
     bridge.serve(std::io::stdin().lock());
     Ok(())
 }

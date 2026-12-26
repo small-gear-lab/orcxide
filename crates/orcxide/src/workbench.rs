@@ -75,6 +75,7 @@ mod bot_soul;
 mod bot_templates;
 mod bot_tidy;
 mod bot_tool_edit;
+mod bot_tool_sign_in;
 mod bots;
 mod browser;
 mod cache_timer;

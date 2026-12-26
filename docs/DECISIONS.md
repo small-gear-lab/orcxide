@@ -3637,3 +3637,23 @@ one session. Arguments of the user that name a model or an effort stand, and the
   them. A header whose value is read from the environment (`$NAME`, `${NAME}`, `<token>`) is refused.
 - When a tool is pointed at another scheme, host or port, the saved values are not sent there: they have to be typed
   again, and the question before saving names them.
+
+## Bots: signing in to a tool (#332, #655)
+
+- As Orca, orcxide is the OAuth client of a tool at a URL: it looks at the metadata the app publishes (RFC 9728, RFC
+  8414 or OpenID), registers itself (RFC 7591), uses PKCE, a resource indicator and the check of `iss`, listens on a
+  port of 127.0.0.1 for the browser, renews and revokes. The agent never holds a token: it is added by the bridge of
+  `orcxide bot tools serve`.
+- The sign-in is in the keyring (`secret-tool`), one entry per bot and tool; without a keyring there is no sign-in, as
+  in Orca. `.orcxide/bot-tools.json` says only which tools sign in and how that stands.
+- Orca also names itself by a metadata document on its site. orcxide has no site, so an app that does not let a client
+  register cannot be signed in to; many large providers do not. Composio's connectors are not ported.
+- An app on a public address may not send orcxide to a sign-in server on a private one. Redirects of the metadata and
+  of the endpoints are not followed, where Orca follows five that it checks. Behind a proxy, only addresses that are
+  plainly private are refused.
+- A URL tool is asked whether it wants a sign-in when it is added without headers, and when "Check" is refused. Sign
+  out, removing the tool, pointing it elsewhere and deleting the bot end the sign-in, each after a question.
+  `orcxide bot remove` leaves it.
+- `orcxide bot tools connect --name X` signs in from a terminal of this computer. Signing in from another computer, by
+  pasting back the address, is not there.
+- Tested against a stand-in app and a stand-in keyring only: no real provider has been signed in to.

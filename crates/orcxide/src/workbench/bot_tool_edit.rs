@@ -289,7 +289,12 @@ impl Workbench {
         let Some(old) = self.editing().map(|editing| editing.old.clone()) else {
             return;
         };
-        if lost.is_empty() {
+        // A sign-in is for one address.
+        let signed = bot_tools::sign_ins(&bot.home).contains_key(&old);
+        let moved = self
+            .editing()
+            .is_some_and(|editing| editing.server.url != server.url);
+        if lost.is_empty() && !(signed && moved) {
             return self.write_tool(&bot, &old, server, values, cx);
         }
         let title = trf("Save the changes to {}?", &[&old]);
@@ -298,7 +303,13 @@ impl Workbench {
         } else {
             "The saved values of these variables are lost: {}"
         };
-        let lines = vec![Line::Warning(trf(message, &[&lost.join(", ")]))];
+        let mut lines = Vec::new();
+        if !lost.is_empty() {
+            lines.push(Line::Warning(trf(message, &[&lost.join(", ")])));
+        }
+        if signed && moved {
+            lines.push(Line::Warning(tr("Its sign-in is ended.").to_owned()));
+        }
         let save = Choice::new("replace-values", "Save", true, move |this, _, cx| {
             this.write_tool(&bot, &old, server.clone(), values.clone(), cx);
         });
@@ -320,8 +331,22 @@ impl Workbench {
         } else {
             Vec::new()
         };
+        let signed = bot_tools::sign_ins(&bot.home).contains_key(old);
+        let new = server.name.clone();
         match bot_tools::change(&bot.home, old, server, values, &taken) {
             Ok(()) => {
+                if signed && !bot_tools::sign_ins(&bot.home).contains_key(&new) {
+                    self.forget_sign_ins(bot, vec![old.to_owned()], cx);
+                } else if signed && new != old {
+                    let store = self.sign_in_store(bot);
+                    let (old, new) = (old.to_owned(), new);
+                    cx.background_spawn(async move {
+                        if let Err(error) = store.rename(&old, &new) {
+                            eprintln!("orcxide: the sign-in of {new}: {error}");
+                        }
+                    })
+                    .detach();
+                }
                 self.stop_editing_tool(cx);
                 self.after_extras(bot, Ok(()), cx);
             }
