@@ -3811,5 +3811,8 @@
   "Tree": "樹狀",
   "PR Updates": "PR 更新",
   "How often orcxide checks GitHub for pull request and CI changes.": "orcxide 向 GitHub 檢查 PR 與 CI 變更的頻率。",
-  "Less often": "較不頻繁"
+  "Less often": "較不頻繁",
+  "Installed fonts": "已安裝的字型",
+  "Font of the terminal. Empty for the monospace font of the theme.": "終端機字型。留空則使用主題的等寬字型。",
+  "The height of a line of the terminal, as a multiple of the font size.": "終端機行高（字型大小的倍數）。"
 }

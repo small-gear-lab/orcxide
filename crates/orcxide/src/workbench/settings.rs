@@ -59,6 +59,8 @@ enum Control {
     Text(fn(&Config) -> String),
     /// A color that is typed.
     Color(fn(&Config) -> String),
+    /// A font: typed, or chosen among the installed ones.
+    Font(fn(&Config) -> String),
     /// The sound of the notifications, from a menu.
     Sound,
     /// The volume of that sound.
@@ -282,7 +284,7 @@ const SETTINGS: &[Setting] = &[
         section: Section::Chat,
         title: "Font family",
         said: "Font used for messages, activity, and the message box.",
-        control: Control::Text(|c| c.chat.font_family.clone()),
+        control: Control::Font(|c| c.chat.font_family.clone()),
     },
     Setting {
         key: "chat.text_size",
@@ -773,7 +775,7 @@ const SETTINGS: &[Setting] = &[
         section: Section::Appearance,
         title: "Interface font",
         said: "Choose the font used by the orcxide interface.",
-        control: Control::Text(|c| c.appearance.font_family.clone()),
+        control: Control::Font(|c| c.appearance.font_family.clone()),
     },
     Setting {
         key: "window.minimize_to_tray_on_close",
@@ -902,6 +904,20 @@ const SETTINGS: &[Setting] = &[
         title: "Font size",
         said: "Default terminal font size for new panes and live updates.",
         control: Control::Number(terminal::Number::FONT_SIZE),
+    },
+    Setting {
+        key: "font.family",
+        section: Section::Terminal,
+        title: "Font family",
+        said: "Font of the terminal. Empty for the monospace font of the theme.",
+        control: Control::Font(|c| c.font.family.clone().unwrap_or_default()),
+    },
+    Setting {
+        key: "font.line_height",
+        section: Section::Terminal,
+        title: "Line height",
+        said: "The height of a line of the terminal, as a multiple of the font size.",
+        control: Control::Number(terminal::Number::LINE_HEIGHT),
     },
     Setting {
         key: "terminal.cursor_style",
@@ -1343,7 +1359,7 @@ const SETTINGS: &[Setting] = &[
         section: Section::Editor,
         title: "Editor font family",
         said: "Applies to editors and diffs. Leave blank to use the terminal font.",
-        control: Control::Text(|c| c.editor.font_family.clone()),
+        control: Control::Font(|c| c.editor.font_family.clone()),
     },
     Setting {
         key: "editor.font_size",
@@ -1672,6 +1688,7 @@ impl Setting {
             | Control::Rows
             | Control::Text(_)
             | Control::Color(_)
+            | Control::Font(_)
             | Control::Sound
             | Control::Volume
             | Control::Test
@@ -1688,7 +1705,8 @@ impl Setting {
     const fn pressed_by_its_row(&self) -> bool {
         !matches!(
             self.control,
-            Control::Sound
+            Control::Font(_)
+                | Control::Sound
                 | Control::Volume
                 | Control::Test
                 | Control::Agent
@@ -1726,7 +1744,6 @@ impl Setting {
 /// The settings that no switch or choice gives, lists and tables among them.
 const VALUES: &[&str] = &[
     "notifications.sources.muted_hosts",
-    "font.family",
     "font.fallbacks",
     "plugin_theme",
     "voice.model",
@@ -1739,7 +1756,6 @@ const VALUES: &[&str] = &[
     "browser.open_links_prompted",
     "font.size",
     "orchestration.max_depth",
-    "font.line_height",
     "terminal.cursor_opacity",
     "terminal.scrollback_rows",
     "terminal.theme_dark",
@@ -2429,6 +2445,7 @@ impl Workbench {
             Control::Number(number) => self.number_control(key, number, config, fixed, cx),
             Control::Rows => self.rows_control(config, fixed, cx),
             Control::Text(_) | Control::Color(_) => self.text_control(key, fixed),
+            Control::Font(_) => self.font_control(key, fixed, cx),
             Control::Sound => Self::sound_control(config, fixed, cx),
             Control::Volume => Self::volume_control(config, fixed, cx),
             Control::Test => Self::test_control(cx),

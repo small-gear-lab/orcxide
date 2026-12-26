@@ -13,6 +13,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -150,6 +151,8 @@ impl Number {
         (0.0, crate::config::SIDEBAR_TINT_MAX as f64),
         "0-0.35",
     );
+    pub(super) const LINE_HEIGHT: Self =
+        Self::of(|c| f64::from(c.font.line_height), (0.8, 3.0), "x");
     pub(super) const FONT_WEIGHT: Self = Self::of(|c| f64::from(c.font.weight), (100.0, 900.0), "");
     pub(super) const PADDING_X: Self =
         Self::of(|c| f64::from(c.terminal.padding_x), (0.0, 512.0), "px");
@@ -177,6 +180,14 @@ impl Number {
         (0.01, 100.0),
         "x",
     );
+}
+
+/// The families to choose from: sorted, each once, without the names that stand for a font of the system.
+fn installed(mut names: Vec<String>) -> Vec<String> {
+    names.retain(|name| !name.starts_with('.'));
+    names.sort_by_cached_key(|name| name.to_lowercase());
+    names.dedup();
+    names
 }
 
 /// What was typed is no value of the setting.
@@ -234,7 +245,9 @@ impl Workbench {
             .filter_map(|setting| match setting.control {
                 super::Control::Number(number) => Some((setting.key, Typed::Number(number))),
                 super::Control::Rows => Some((setting.key, Typed::Number(Number::ROWS))),
-                super::Control::Text(get) => Some((setting.key, Typed::Text(get))),
+                super::Control::Text(get) | super::Control::Font(get) => {
+                    Some((setting.key, Typed::Text(get)))
+                }
                 super::Control::Color(get) => Some((setting.key, Typed::Color(get))),
                 _ => None,
             })
@@ -348,6 +361,42 @@ impl Workbench {
         )
     }
 
+    /// The field of a font, with the installed ones to choose from beside it.
+    pub(super) fn font_control(&self, key: &'static str, fixed: bool, cx: &Context<Self>) -> Div {
+        let workbench = cx.weak_entity();
+        let choose = Button::new(SharedString::from(format!("fonts-{key}")))
+            .debug_selector(move || format!("fonts-{key}"))
+            .outline()
+            .small()
+            .icon(IconName::ChevronDown)
+            .tooltip(tr("Installed fonts"))
+            .disabled(fixed)
+            .dropdown_menu(move |mut menu, _, cx| {
+                let usual = PopupMenuItem::new(tr("Default"));
+                let names = installed(cx.text_system().all_font_names());
+                for (item, name) in std::iter::once((usual, None)).chain(
+                    names
+                        .into_iter()
+                        .map(|name| (PopupMenuItem::new(name.clone()), Some(name))),
+                ) {
+                    let workbench = workbench.clone();
+                    menu = menu.item(item.on_click(move |_, window, cx| {
+                        let value = name.clone().map(Into::into);
+                        // The window may be gone by then.
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.put_setting(key, value, window, cx);
+                        });
+                    }));
+                }
+                menu.scrollable(true).max_h(px(360.))
+            });
+        self.text_control(key, fixed)
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(choose)
+    }
+
     /// The usual lengths of the history, and a field for another one.
     pub(super) fn rows_control(&self, config: &Config, fixed: bool, cx: &Context<Self>) -> Div {
         let rows = config.terminal.rows();
@@ -430,6 +479,12 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::{Number, Refused, Typed};
+
+    #[test]
+    fn the_installed_fonts_are_offered_sorted_and_once() {
+        let names = ["mono b", ".SystemUIFont", "Mono A", "mono b"].map(str::to_owned);
+        assert_eq!(super::installed(names.into()), ["Mono A", "mono b"]);
+    }
 
     #[test]
     fn a_typed_number_is_brought_into_its_range() {

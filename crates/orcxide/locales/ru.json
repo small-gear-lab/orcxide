@@ -3811,5 +3811,8 @@
   "Tree": "Дерево",
   "PR Updates": "Обновления PR",
   "How often orcxide checks GitHub for pull request and CI changes.": "Как часто orcxide проверяет GitHub на изменения пул-реквестов и CI.",
-  "Less often": "Реже"
+  "Less often": "Реже",
+  "Installed fonts": "Установленные шрифты",
+  "Font of the terminal. Empty for the monospace font of the theme.": "Шрифт терминала. Пусто — моноширинный шрифт темы.",
+  "The height of a line of the terminal, as a multiple of the font size.": "Высота строки терминала в долях размера шрифта."
 }

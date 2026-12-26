@@ -11945,3 +11945,35 @@ fn what_the_explorer_and_the_changes_show_is_remembered(cx: &mut TestAppContext)
     assert!(!config.files.show_ignored);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_font_and_line_height_of_the_terminal_are_set_in_the_window(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-term-font-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let (view, cx) = workbench(cx);
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.put_setting("font.family", Some("Geist".into()), window, cx);
+            workbench.put_setting("font.line_height", Some(1.8.into()), window, cx);
+        });
+    });
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.font.family.as_deref(), Some("Geist"));
+        assert!((workbench.font.line_height - 1.8).abs() < 1e-6);
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.put_setting("font.family", None, window, cx);
+        });
+    });
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.font.family, None);
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

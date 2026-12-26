@@ -3810,5 +3810,8 @@
   "Tree": "ツリー",
   "PR Updates": "PR の更新",
   "How often orcxide checks GitHub for pull request and CI changes.": "orcxide が PR と CI の変更を GitHub で確認する頻度です。",
-  "Less often": "低頻度"
+  "Less often": "低頻度",
+  "Installed fonts": "インストール済みのフォント",
+  "Font of the terminal. Empty for the monospace font of the theme.": "ターミナルのフォントです。空欄の場合はテーマの等幅フォントを使います。",
+  "The height of a line of the terminal, as a multiple of the font size.": "ターミナルの行の高さ（フォントサイズの倍数）です。"
 }

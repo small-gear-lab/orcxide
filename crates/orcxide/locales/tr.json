@@ -3811,5 +3811,8 @@
   "Tree": "Ağaç",
   "PR Updates": "PR güncellemeleri",
   "How often orcxide checks GitHub for pull request and CI changes.": "orcxide’nın pull request ve CI değişiklikleri için GitHub’ı ne sıklıkta denetlediği.",
-  "Less often": "Daha seyrek"
+  "Less often": "Daha seyrek",
+  "Installed fonts": "Yüklü yazı tipleri",
+  "Font of the terminal. Empty for the monospace font of the theme.": "Terminalin yazı tipi. Boşsa temanın eş aralıklı yazı tipi kullanılır.",
+  "The height of a line of the terminal, as a multiple of the font size.": "Yazı tipi boyutunun katı olarak terminal satır yüksekliği."
 }

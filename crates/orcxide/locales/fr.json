@@ -3811,5 +3811,8 @@
   "Tree": "Arborescence",
   "PR Updates": "Mises à jour des PR",
   "How often orcxide checks GitHub for pull request and CI changes.": "À quelle fréquence orcxide interroge GitHub pour les changements de pull requests et de CI.",
-  "Less often": "Moins souvent"
+  "Less often": "Moins souvent",
+  "Installed fonts": "Polices installées",
+  "Font of the terminal. Empty for the monospace font of the theme.": "Police du terminal. Vide pour la police à chasse fixe du thème.",
+  "The height of a line of the terminal, as a multiple of the font size.": "Hauteur de ligne du terminal, en multiple de la taille de police."
 }
