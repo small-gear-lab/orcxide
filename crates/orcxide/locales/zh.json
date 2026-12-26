@@ -3803,5 +3803,10 @@
   "Preview tabs": "预览标签页",
   "Single-click to reuse a preview tab until you edit or pin it.": "单击时复用预览标签页，直到你编辑或固定它。",
   "Middle-click paste from selection": "单击鼠标中键从所选内容粘贴",
-  "Paste the Linux selection clipboard with the middle button.": "使用鼠标中键粘贴 Linux 选区剪贴板。"
+  "Paste the Linux selection clipboard with the middle button.": "使用鼠标中键粘贴 Linux 选区剪贴板。",
+  "The files that git ignores are listed in the explorer.": "在资源管理器中列出 git 忽略的文件。",
+  "Show changed files as a list or as a tree.": "以列表或树形显示更改的文件。",
+  "List": "列表",
+  "Default view": "默认视图",
+  "Tree": "树形"
 }

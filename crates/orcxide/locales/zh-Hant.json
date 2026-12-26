@@ -3803,5 +3803,10 @@
   "Preview tabs": "預覽分頁",
   "Single-click to reuse a preview tab until you edit or pin it.": "按一下即可重複使用預覽分頁，直到你編輯或固定它。",
   "Middle-click paste from selection": "按一下滑鼠中鍵從所選內容貼上",
-  "Paste the Linux selection clipboard with the middle button.": "使用滑鼠中鍵貼上 Linux 選取剪貼簿。"
+  "Paste the Linux selection clipboard with the middle button.": "使用滑鼠中鍵貼上 Linux 選取剪貼簿。",
+  "The files that git ignores are listed in the explorer.": "在檔案總管中列出 git 忽略的檔案。",
+  "Show changed files as a list or as a tree.": "以清單或樹狀顯示變更的檔案。",
+  "List": "清單",
+  "Default view": "預設檢視",
+  "Tree": "樹狀"
 }

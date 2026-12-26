@@ -3803,5 +3803,10 @@
   "Preview tabs": "미리보기 탭",
   "Single-click to reuse a preview tab until you edit or pin it.": "한 번 클릭하면 편집하거나 고정할 때까지 미리보기 탭을 재사용합니다.",
   "Middle-click paste from selection": "가운데 클릭으로 선택 항목 붙여넣기",
-  "Paste the Linux selection clipboard with the middle button.": "가운데 버튼으로 Linux 선택 클립보드를 붙여넣습니다."
+  "Paste the Linux selection clipboard with the middle button.": "가운데 버튼으로 Linux 선택 클립보드를 붙여넣습니다.",
+  "The files that git ignores are listed in the explorer.": "git이 무시하는 파일을 탐색기에 표시합니다.",
+  "Show changed files as a list or as a tree.": "변경된 파일을 목록 또는 트리로 표시합니다.",
+  "List": "목록",
+  "Default view": "기본 보기",
+  "Tree": "트리"
 }

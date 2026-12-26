@@ -27,9 +27,9 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::config::{
-    CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DashboardMode,
-    DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures, Percentage,
-    PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, Surface, TabOrder,
+    CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
+    DashboardMode, DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures,
+    Percentage, PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, Surface, TabOrder,
     ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
@@ -603,6 +603,13 @@ const SETTINGS: &[Setting] = &[
         title: "Follow symlinked directories",
         said: "Include linked folders in Quick Open and expand local links in File Explorer.",
         control: Control::Switch(|c| c.files.follow_symlinks),
+    },
+    Setting {
+        key: "files.show_ignored",
+        section: Section::General,
+        title: "Show Git Ignored Files",
+        said: "The files that git ignores are listed in the explorer.",
+        control: Control::Switch(|c| c.files.show_ignored),
     },
     Setting {
         key: "workspaces.hide_external",
@@ -1469,6 +1476,18 @@ const SETTINGS: &[Setting] = &[
         title: "Update the local base branch",
         said: "When creating a workspace, refresh the remote base and fast-forward its local branch. Skip branches with uncommitted changes or local-only commits.",
         control: Control::Switch(|c| c.workspaces.update_local_base),
+    },
+    Setting {
+        key: "source_control.view_mode",
+        section: Section::SourceControl,
+        title: "Default view",
+        said: "Show changed files as a list or as a tree.",
+        control: Control::Named(&[("list", "List"), ("tree", "Tree")], |c| {
+            match c.source_control.view_mode {
+                ChangesView::List => "list",
+                ChangesView::Tree => "tree",
+            }
+        }),
     },
     Setting {
         key: "source_control.group_order",

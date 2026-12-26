@@ -3802,5 +3802,10 @@
   "Preview tabs": "プレビュータブ",
   "Single-click to reuse a preview tab until you edit or pin it.": "シングルクリックでプレビュータブを再利用します。編集またはピン留めすると固定されます。",
   "Middle-click paste from selection": "中クリックして「選択範囲から貼り付け」",
-  "Paste the Linux selection clipboard with the middle button.": "中ボタンで Linux の選択クリップボードを貼り付けます。"
+  "Paste the Linux selection clipboard with the middle button.": "中ボタンで Linux の選択クリップボードを貼り付けます。",
+  "The files that git ignores are listed in the explorer.": "git が無視するファイルをエクスプローラーに表示します。",
+  "Show changed files as a list or as a tree.": "変更されたファイルをリストまたはツリーで表示します。",
+  "List": "リスト",
+  "Default view": "既定の表示",
+  "Tree": "ツリー"
 }

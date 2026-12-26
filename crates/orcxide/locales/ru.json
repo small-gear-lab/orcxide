@@ -3803,5 +3803,10 @@
   "Preview tabs": "Вкладки предпросмотра",
   "Single-click to reuse a preview tab until you edit or pin it.": "Один щелчок использует вкладку предпросмотра повторно, пока вы не начнёте редактирование или не закрепите её.",
   "Middle-click paste from selection": "Вставка выделения средней кнопкой мыши",
-  "Paste the Linux selection clipboard with the middle button.": "Вставлять выделенное в Linux средней кнопкой мыши."
+  "Paste the Linux selection clipboard with the middle button.": "Вставлять выделенное в Linux средней кнопкой мыши.",
+  "The files that git ignores are listed in the explorer.": "Файлы, игнорируемые git, показываются в проводнике.",
+  "Show changed files as a list or as a tree.": "Показывать изменённые файлы списком или деревом.",
+  "List": "Список",
+  "Default view": "Вид по умолчанию",
+  "Tree": "Дерево"
 }

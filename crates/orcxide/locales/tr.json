@@ -3803,5 +3803,10 @@
   "Preview tabs": "Önizleme sekmeleri",
   "Single-click to reuse a preview tab until you edit or pin it.": "Düzenleyene veya sabitleyene kadar aynı önizleme sekmesini kullanmak için tek tıklayın.",
   "Middle-click paste from selection": "Orta Tıkla Seçimden Yapıştır",
-  "Paste the Linux selection clipboard with the middle button.": "Orta düğmeyle Linux seçim panosunu yapıştırır."
+  "Paste the Linux selection clipboard with the middle button.": "Orta düğmeyle Linux seçim panosunu yapıştırır.",
+  "The files that git ignores are listed in the explorer.": "Git tarafından yok sayılan dosyalar gezginde listelenir.",
+  "Show changed files as a list or as a tree.": "Değişen dosyaları liste veya ağaç olarak göster.",
+  "List": "Liste",
+  "Default view": "Varsayılan görünüm",
+  "Tree": "Ağaç"
 }

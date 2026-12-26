@@ -178,8 +178,27 @@ impl Workbench {
         )
     }
 
+    /// What is left out: dotfiles by what was chosen for the workspace, ignored files by the setting.
+    pub(in crate::workbench) fn follow_explorer_view(&mut self) {
+        let hidden = &self.kept.view.dotfiles_hidden;
+        self.explorer.view.hide_dotfiles = hidden.contains(&self.explorer.root);
+        self.explorer.view.hide_ignored = self.prefs.hide_ignored;
+    }
+
     pub(super) fn toggle_dotfiles(&mut self, cx: &mut Context<Self>) {
-        self.explorer.view.hide_dotfiles = !self.explorer.view.hide_dotfiles;
+        let root = self.explorer.root.clone();
+        let hide = !self.explorer.view.hide_dotfiles;
+        self.arrange_window(
+            |view| {
+                if hide {
+                    view.dotfiles_hidden.insert(root);
+                } else {
+                    view.dotfiles_hidden.remove(&root);
+                }
+            },
+            cx,
+        );
+        self.follow_explorer_view();
         cx.notify();
     }
 
@@ -190,8 +209,11 @@ impl Workbench {
         cx.notify();
     }
 
-    fn toggle_ignored(&mut self, cx: &mut Context<Self>) {
-        self.explorer.view.hide_ignored = !self.explorer.view.hide_ignored;
+    fn toggle_ignored(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.prefs.hide_ignored = !self.prefs.hide_ignored;
+        self.follow_explorer_view();
+        let shown = !self.prefs.hide_ignored;
+        self.keep_setting("files.show_ignored", shown.into(), window, cx);
         cx.notify();
     }
 
@@ -230,8 +252,8 @@ impl Workbench {
         .item(
             PopupMenuItem::new(tr("Show Git Ignored Files"))
                 .checked(!view.hide_ignored)
-                .on_click(move |_, _, cx| {
-                    let _ = ignored.update(cx, Self::toggle_ignored);
+                .on_click(move |_, window, cx| {
+                    let _ = ignored.update(cx, |this, cx| this.toggle_ignored(window, cx));
                 }),
         )
         .map(|menu| Self::open_workspace_in(workbench, menu, cx))

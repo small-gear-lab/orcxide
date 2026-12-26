@@ -43,6 +43,8 @@ pub(super) struct Prefs {
     /// Where orcxide makes worktrees when nothing else is said; none until it is given.
     worktrees_root: Option<PathBuf>,
     pub(super) follow_symlinks: bool,
+    /// The explorer leaves out what git ignores.
+    pub(super) hide_ignored: bool,
     /// Where what is typed in the search of the menu of a new tab is searched for.
     pub(super) search_engine: SearchEngine,
     /// How the menu of the button for a new tab is arranged.
@@ -135,6 +137,8 @@ impl Workbench {
         self.prefs.search_engine = config.browser.search_engine;
         self.prefs.new_tab_menu = config.new_tab_menu.clone();
         self.prefs.follow_symlinks = config.files.follow_symlinks;
+        self.prefs.hide_ignored = !config.files.show_ignored;
+        self.follow_explorer_view();
         self.prefs.hidden = Hidden {
             tasks: !config.appearance.show_tasks_button,
             automations: !config.appearance.show_automations_button,

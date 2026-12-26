@@ -3803,5 +3803,10 @@
   "Preview tabs": "Abas de prévia",
   "Single-click to reuse a preview tab until you edit or pin it.": "Use um clique para reutilizar uma aba de prévia até editá-la ou fixá-la.",
   "Middle-click paste from selection": "Colar da Seleção com Clique do Meio",
-  "Paste the Linux selection clipboard with the middle button.": "Colar a área de transferência de seleção do Linux com o botão do meio."
+  "Paste the Linux selection clipboard with the middle button.": "Colar a área de transferência de seleção do Linux com o botão do meio.",
+  "The files that git ignores are listed in the explorer.": "Os arquivos ignorados pelo git são listados no explorador.",
+  "Show changed files as a list or as a tree.": "Mostrar os arquivos alterados em lista ou em árvore.",
+  "List": "Lista",
+  "Default view": "Visualização padrão",
+  "Tree": "Árvore"
 }

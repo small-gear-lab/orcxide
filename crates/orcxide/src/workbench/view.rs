@@ -48,6 +48,8 @@ pub(super) struct View {
     pub(super) side_closed: bool,
     /// Sections of the sidebar that were hidden.
     pub(super) hidden_sections: BTreeSet<Section>,
+    /// The workspaces whose explorer leaves dotfiles out. Every other one lists them.
+    pub(super) dotfiles_hidden: BTreeSet<PathBuf>,
 }
 
 impl Default for View {
@@ -61,6 +63,7 @@ impl Default for View {
             diff_wrap: false,
             side_closed: false,
             hidden_sections: BTreeSet::new(),
+            dotfiles_hidden: BTreeSet::new(),
         }
     }
 }

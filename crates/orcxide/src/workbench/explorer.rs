@@ -247,6 +247,7 @@ impl Workbench {
                 ..Explorer::default()
             };
         }
+        self.follow_explorer_view();
         self.read_tree(window, cx).detach();
         true
     }

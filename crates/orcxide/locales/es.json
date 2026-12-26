@@ -3803,5 +3803,10 @@
   "Preview tabs": "Pestañas de vista previa",
   "Single-click to reuse a preview tab until you edit or pin it.": "Un solo clic reutiliza una pestaña de vista previa hasta que la editas o la fijas.",
   "Middle-click paste from selection": "Pegar desde la selección con clic central",
-  "Paste the Linux selection clipboard with the middle button.": "Pegar el portapapeles de selección de Linux con el botón central."
+  "Paste the Linux selection clipboard with the middle button.": "Pegar el portapapeles de selección de Linux con el botón central.",
+  "The files that git ignores are listed in the explorer.": "El explorador muestra los archivos que git ignora.",
+  "Show changed files as a list or as a tree.": "Muestra los archivos cambiados como lista o como árbol.",
+  "List": "Lista",
+  "Default view": "Vista predeterminada",
+  "Tree": "Árbol"
 }

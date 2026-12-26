@@ -26,7 +26,7 @@ use gpui_kit::*;
 use orcxide_core::{ChangedFile, Scope, Source};
 
 use super::Act;
-use crate::config::GroupOrder;
+use crate::config::{ChangesView, GroupOrder};
 use crate::i18n::{tr, trf};
 use crate::workbench::{Overlay, Workbench, explorer};
 
@@ -36,7 +36,6 @@ type Chosen = Box<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
 /// How the files are listed.
 #[derive(Default)]
 pub(in crate::workbench) struct Listing {
-    tree: bool,
     /// The paths that are chosen.
     selected: BTreeSet<String>,
     /// Where a choice with Shift starts.
@@ -215,9 +214,14 @@ impl Workbench {
             _ => apart.1.is_empty() && apart.0.staged.is_empty(),
         };
         if plain {
-            return rows(&self.diff.files, &shown, listing.tree, &listing.folded);
+            return rows(
+                &self.diff.files,
+                &shown,
+                self.changes_as_tree(),
+                &listing.folded,
+            );
         }
-        let view = (listing.tree, &listing.folded, &listing.closed);
+        let view = (self.changes_as_tree(), &listing.folded, &listing.closed);
         let order = self.prefs.source_control.group_order;
         grouped(&self.diff.files, &shown, view, apart, order)
     }
@@ -495,7 +499,7 @@ impl Workbench {
         let selected = self.diff.listing.selected.contains(&file.path);
         let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
         // The tree says where it is.
-        let folder = if self.diff.listing.tree { "" } else { folder };
+        let folder = if self.changes_as_tree() { "" } else { folder };
         let conflict = self.conflict_of(&file.path);
         let stage = (!matches!(self.diff.scope, Scope::Commit(_))
             && conflict.is_none()
@@ -641,6 +645,22 @@ impl Workbench {
         )
     }
 
+    fn changes_as_tree(&self) -> bool {
+        self.prefs.source_control.view_mode == ChangesView::Tree
+    }
+
+    /// Show the changes as a tree or as a list, and keep that.
+    fn flip_changes_listing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (view, written) = if self.changes_as_tree() {
+            (ChangesView::List, "list")
+        } else {
+            (ChangesView::Tree, "tree")
+        };
+        self.prefs.source_control.view_mode = view;
+        self.keep_setting("source_control.view_mode", written.into(), window, cx);
+        cx.notify();
+    }
+
     /// The filter, the switch between list and tree, what is done with the chosen ones, and the files.
     pub(super) fn listing_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let Some(fields) = &self.diff.fields else {
@@ -649,7 +669,7 @@ impl Workbench {
         if self.diff.files.is_empty() {
             return Vec::new();
         }
-        let tree = self.diff.listing.tree;
+        let tree = self.changes_as_tree();
         let switch = div()
             .id("view-as-tree")
             .debug_selector(|| "view-as-tree".to_owned())
@@ -658,9 +678,8 @@ impl Workbench {
             .cursor_pointer()
             .text_xs()
             .child(tr(if tree { "View as list" } else { "View as tree" }))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.diff.listing.tree = !this.diff.listing.tree;
-                cx.notify();
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.flip_changes_listing(window, cx);
             }));
         let head = div()
             .flex()

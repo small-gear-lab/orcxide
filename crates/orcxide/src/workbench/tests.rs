@@ -11914,3 +11914,34 @@ fn a_file_that_is_looked_at_keeps_its_tab_where_preview_tabs_are_off(cx: &mut Te
     assert_eq!(file_tabs(&view, cx).len(), 2);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_the_explorer_and_the_changes_show_is_remembered(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-kept-views-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let (view, cx) = workbench(cx);
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.put_setting("files.show_ignored", Some(false.into()), window, cx);
+            workbench.put_setting("source_control.view_mode", Some("tree".into()), window, cx);
+        });
+    });
+    cx.read_entity(&view, |workbench, _| {
+        assert!(workbench.prefs.hide_ignored);
+        assert_eq!(
+            workbench.prefs.source_control.view_mode,
+            crate::config::ChangesView::Tree
+        );
+    });
+    let written = std::fs::read_to_string(&user).expect("written");
+    let config = crate::config::Config::parse(&written).expect("valid");
+    assert!(!config.files.show_ignored);
+    let _ = std::fs::remove_dir_all(&root);
+}

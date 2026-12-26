@@ -153,6 +153,8 @@ impl Default for WorkspacesConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct SourceControlConfig {
     pub group_order: GroupOrder,
+    /// How the changed files are listed, as last chosen in the panel.
+    pub view_mode: ChangesView,
     pub compare_base: CompareBase,
     pub jira_key_casing: KeyCasing,
     /// Create pull requests as drafts unless changed in the form.
@@ -163,6 +165,14 @@ pub struct SourceControlConfig {
     pub generate_on_open: bool,
     /// Open the made pull request in the browser.
     pub open_after_create: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChangesView {
+    #[default]
+    List,
+    Tree,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -596,11 +606,22 @@ impl Default for ChatConfig {
 }
 
 /// How the files of a workspace are listed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FilesConfig {
     /// List what is in linked directories, in the explorer and when a file is looked for.
     pub follow_symlinks: bool,
+    /// The explorer lists what git ignores.
+    pub show_ignored: bool,
+}
+
+impl Default for FilesConfig {
+    fn default() -> Self {
+        Self {
+            follow_symlinks: false,
+            show_ignored: true,
+        }
+    }
 }
 
 /// What is asked before it is done. A pinned tab has its own key, under `tabs`.

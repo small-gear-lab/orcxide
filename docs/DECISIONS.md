@@ -3558,3 +3558,5 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - Preview tabs, the order of Ctrl+Tab (most recent, or as the tabs stand) and the middle click paste of terminals are
   switches, with Orca's wording and defaults. A tab keeps that it was opened to look at while preview tabs are off.
   The middle click setting is that of the terminals; the editor has no such paste of its own.
+- "Show Git Ignored Files" (`files.show_ignored`) and the tree or list of source control (`source_control.view_mode`)
+  are settings; the dotfiles toggle of the explorer is remembered for each worktree in `view.json`.
