@@ -3827,5 +3827,15 @@
   "App icons must be square.": "アプリアイコンは正方形である必要があります。",
   "Image must be at least 64×64 pixels.": "画像は64×64ピクセル以上にしてください。",
   "Image must be at most 2048×2048 pixels.": "画像は2048×2048ピクセル以下にしてください。",
-  "Could not decode the selected image.": "選択した画像をデコードできませんでした。"
+  "Could not decode the selected image.": "選択した画像をデコードできませんでした。",
+  "Pet": "ペット",
+  "Show a pet in the bottom right. Use the status bar pet menu to change it, upload an image or hide it.": "右下にペットを表示します。ステータスバーのペットメニューで変更、画像のアップロード、非表示を選べます。",
+  "Show pet": "ペットを表示",
+  "Hide pet": "ペットを非表示",
+  "Size": "サイズ",
+  "px": "px",
+  "Choose pet": "ペットを選択",
+  "Upload your own…": "カスタムペットをアップロード…",
+  "Remove {}": "{} を削除",
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG、JPEG、GIF、WebP、SVGの画像を選んでください。"
 }

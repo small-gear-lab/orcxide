@@ -12037,3 +12037,45 @@ fn a_custom_app_icon_is_taken_only_when_it_is_fit_and_removing_it_keeps_the_file
     assert!(picture.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_pet_floats_once_it_is_turned_on_and_takes_only_an_image(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-pet-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("created");
+    let text = root.join("notes.txt");
+    std::fs::write(&text, "not a picture").expect("written");
+    let (view, cx) = workbench(cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pet").is_none(), "off by default");
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.put_setting("appearance.pet", Some(true.into()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pet").is_some());
+    assert!(cx.debug_bounds("status-pet").is_some());
+    cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.take_pet(&text, cx)));
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(
+            workbench.sidebar.problem(),
+            Some("Pick a PNG, JPEG, GIF, WebP or SVG image.")
+        );
+        assert_eq!(workbench.kept.view.pet_image, "");
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.arrange_window(|view| view.pet_hidden = true, cx);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("pet").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

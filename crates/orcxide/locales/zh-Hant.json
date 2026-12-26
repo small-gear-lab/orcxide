@@ -3828,5 +3828,15 @@
   "App icons must be square.": "應用程式圖示必須是正方形。",
   "Image must be at least 64×64 pixels.": "圖片至少需要 64×64 像素。",
   "Image must be at most 2048×2048 pixels.": "圖片最大為 2048×2048 像素。",
-  "Could not decode the selected image.": "無法解碼所選圖片。"
+  "Could not decode the selected image.": "無法解碼所選圖片。",
+  "Pet": "寵物",
+  "Show a pet in the bottom right. Use the status bar pet menu to change it, upload an image or hide it.": "在右下角顯示寵物。可從狀態列寵物選單更換、上傳圖片或隱藏。",
+  "Show pet": "顯示寵物",
+  "Hide pet": "隱藏寵物",
+  "Size": "尺寸",
+  "px": "px",
+  "Choose pet": "選擇寵物",
+  "Upload your own…": "上傳你自己的…",
+  "Remove {}": "移除 {}",
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "請選擇 PNG、JPEG、GIF、WebP 或 SVG 圖片。"
 }

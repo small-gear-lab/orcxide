@@ -3828,5 +3828,15 @@
   "App icons must be square.": "Los iconos de la app deben ser cuadrados.",
   "Image must be at least 64×64 pixels.": "La imagen debe medir al menos 64×64 píxeles.",
   "Image must be at most 2048×2048 pixels.": "La imagen debe medir como máximo 2048×2048 píxeles.",
-  "Could not decode the selected image.": "No se pudo decodificar la imagen seleccionada."
+  "Could not decode the selected image.": "No se pudo decodificar la imagen seleccionada.",
+  "Pet": "Mascota",
+  "Show a pet in the bottom right. Use the status bar pet menu to change it, upload an image or hide it.": "Muestra una mascota abajo a la derecha. Usa el menú de mascota de la barra de estado para cambiarla, subir una imagen u ocultarla.",
+  "Show pet": "Mostrar mascota",
+  "Hide pet": "Ocultar mascota",
+  "Size": "Tamaño",
+  "px": "px",
+  "Choose pet": "Elige mascota",
+  "Upload your own…": "Subir el tuyo…",
+  "Remove {}": "Quitar {}",
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "Elige una imagen PNG, JPEG, GIF, WebP o SVG."
 }

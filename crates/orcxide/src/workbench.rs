@@ -133,6 +133,7 @@ mod pane_menu;
 mod panel;
 mod past;
 mod perf_notices;
+mod pet;
 mod pictures_kept;
 mod pins;
 mod places;
@@ -1830,6 +1831,7 @@ impl Render for Workbench {
             }))
             .child(self.body(shown, cx))
             .children(self.foot(cx))
+            .children(self.pet_overlay(window, cx))
             .children(self.floating_layer(window, cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))

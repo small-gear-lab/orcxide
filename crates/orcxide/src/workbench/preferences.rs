@@ -30,6 +30,8 @@ pub(super) struct Prefs {
     pub(super) editor: Vec<String>,
     /// The apps of the "Open in" menu.
     pub(super) open_in: Vec<OpenInApplication>,
+    /// Whether the pet floats over the window.
+    pub(super) pet: bool,
     /// Nothing until the settings are given: a new workspace is then as it is asked for.
     workspaces: Option<WorkspacesConfig>,
     /// The floating terminal, with what the settings say of it.
@@ -148,6 +150,7 @@ impl Workbench {
             status_ports: !config.appearance.status_bar_ports,
         };
         self.prefs.tint = config.appearance.sidebar_tint();
+        self.prefs.pet = config.appearance.pet;
         self.prefs.icons = config
             .icon_theme
             .as_deref()

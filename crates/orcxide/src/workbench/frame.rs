@@ -362,6 +362,7 @@ impl Workbench {
                     .gap_3()
                     .children(self.floating_status(cx))
                     .children(self.blame_segment())
+                    .children(self.pet_segment(cx))
                     .child(self.keep_awake_segment(cx))
                     .children(
                         (!self.prefs.hidden.status_ssh)

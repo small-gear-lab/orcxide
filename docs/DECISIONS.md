@@ -3570,3 +3570,8 @@ one session. Arguments of the user that name a model or an effort stand, and the
   desktop entry. The built in pictures (classic, light, blue) are orcxide's own prompt sign, not Orca's logos. A custom
   image is checked as Orca checks it (PNG or JPEG, square, 64 to 2048 pixels, at most 10 MB) and is read from where it
   is instead of being copied, so nothing is written over and removing it keeps the file.
+- The pet (`appearance.pet`, off by default, under Experimental) is "Mochi", a small animal drawn for orcxide; Orca's
+  bundled pets are others' characters and are not copied. Its moods follow Orca: it waits while an agent asks, runs
+  while one works, shows something to review after one finished unseen, and idles. It can be dragged, hidden, sized
+  (60 to 360) and replaced by an image from the menu in the status bar, which keeps the file where it is. Orca's pet
+  bundles, sprite sheets and the window outside the program are not built.

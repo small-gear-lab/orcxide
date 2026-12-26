@@ -3828,5 +3828,15 @@
   "App icons must be square.": "Uygulama simgeleri kare olmalıdır.",
   "Image must be at least 64×64 pixels.": "Görsel en az 64×64 piksel olmalıdır.",
   "Image must be at most 2048×2048 pixels.": "Görsel en fazla 2048×2048 piksel olmalıdır.",
-  "Could not decode the selected image.": "Seçilen görsel çözümlenemedi."
+  "Could not decode the selected image.": "Seçilen görsel çözümlenemedi.",
+  "Pet": "Evcil Hayvan",
+  "Show a pet in the bottom right. Use the status bar pet menu to change it, upload an image or hide it.": "Sağ altta bir evcil hayvan gösterin. Değiştirmek, görsel yüklemek veya gizlemek için durum çubuğundaki evcil hayvan menüsünü kullanın.",
+  "Show pet": "Evcil hayvanı göster",
+  "Hide pet": "Evcil hayvanı gizle",
+  "Size": "Boyut",
+  "px": "px",
+  "Choose pet": "Evcil hayvan seçin",
+  "Upload your own…": "Kendinizinkini yükleyin…",
+  "Remove {}": "{} öğesini kaldır",
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "PNG, JPEG, GIF, WebP veya SVG görseli seçin."
 }

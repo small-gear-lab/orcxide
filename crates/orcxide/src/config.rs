@@ -302,6 +302,8 @@ pub struct AppearanceConfig {
     pub app_icon: AppIcon,
     /// The image of `custom`: a square PNG or JPEG, read from where it is.
     pub app_icon_file: String,
+    /// A small animal that floats over the window and shows what the agents do.
+    pub pet: bool,
 }
 
 impl Default for AppearanceConfig {
@@ -321,6 +323,7 @@ impl Default for AppearanceConfig {
             status_bar_ports: true,
             app_icon: AppIcon::default(),
             app_icon_file: String::new(),
+            pet: false,
         }
     }
 }

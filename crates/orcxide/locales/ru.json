@@ -3828,5 +3828,15 @@
   "App icons must be square.": "Значки приложения должны быть квадратными.",
   "Image must be at least 64×64 pixels.": "Изображение должно быть не меньше 64×64 пикселей.",
   "Image must be at most 2048×2048 pixels.": "Изображение должно быть не больше 2048×2048 пикселей.",
-  "Could not decode the selected image.": "Не удалось декодировать выбранное изображение."
+  "Could not decode the selected image.": "Не удалось декодировать выбранное изображение.",
+  "Pet": "Питомец",
+  "Show a pet in the bottom right. Use the status bar pet menu to change it, upload an image or hide it.": "Показывать питомца в правом нижнем углу. В меню питомца в строке состояния можно сменить его, загрузить изображение или скрыть.",
+  "Show pet": "Показать питомца",
+  "Hide pet": "Скрыть питомца",
+  "Size": "Размер",
+  "px": "пикс.",
+  "Choose pet": "Выбрать питомца",
+  "Upload your own…": "Загрузить своего…",
+  "Remove {}": "Удалить {}",
+  "Pick a PNG, JPEG, GIF, WebP or SVG image.": "Выберите изображение PNG, JPEG, GIF, WebP или SVG."
 }

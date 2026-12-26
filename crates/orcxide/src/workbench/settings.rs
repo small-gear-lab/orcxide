@@ -393,6 +393,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.tabs.confirm_close_pinned),
     },
     Setting {
+        key: "appearance.pet",
+        section: Section::Experimental,
+        title: "Pet",
+        said: "Show a pet in the bottom right. Use the status bar pet menu to change it, upload an image or hide it.",
+        control: Control::Switch(|c| c.appearance.pet),
+    },
+    Setting {
         key: "dashboard.enabled",
         section: Section::Experimental,
         title: "Agent Dashboard",

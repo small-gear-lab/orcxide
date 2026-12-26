@@ -31,6 +31,8 @@ const LEFT_OVER: f32 = 320.;
 /// The width of the strip that is dragged: it is taken by its middle.
 const HANDLE: f32 = 5.;
 
+// Each is a switch of its own.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(super) struct View {
@@ -50,6 +52,14 @@ pub(super) struct View {
     pub(super) hidden_sections: BTreeSet<Section>,
     /// The workspaces whose explorer leaves dotfiles out. Every other one lists them.
     pub(super) dotfiles_hidden: BTreeSet<PathBuf>,
+    /// The pet was hidden from its menu, while its setting stays on.
+    pub(super) pet_hidden: bool,
+    /// The width and height of the pet; 0 for the usual size.
+    pub(super) pet_size: u16,
+    /// The image of the user that is the pet; empty for Mochi.
+    pub(super) pet_image: String,
+    /// Where the pet was dragged to, from the right and the bottom of the window.
+    pub(super) pet_at: Option<(i32, i32)>,
 }
 
 impl Default for View {
@@ -64,6 +74,10 @@ impl Default for View {
             side_closed: false,
             hidden_sections: BTreeSet::new(),
             dotfiles_hidden: BTreeSet::new(),
+            pet_hidden: false,
+            pet_size: 0,
+            pet_image: String::new(),
+            pet_at: None,
         }
     }
 }
