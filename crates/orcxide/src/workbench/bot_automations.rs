@@ -24,6 +24,9 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use orcxide_core::Bot;
 
+mod webhooks;
+pub(super) use webhooks::Card;
+
 use super::Workbench;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line};
@@ -48,6 +51,8 @@ pub(super) struct Row {
     /// Its last run did not happen.
     failed: bool,
     next: Option<i64>,
+    /// The recent calls of a webhook, the newest last.
+    calls: Vec<crate::automations::Line>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -214,6 +219,7 @@ fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
         when,
         failed,
         next,
+        calls: Vec::new(),
     }
 }
 
@@ -233,7 +239,13 @@ pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<R
             let last = history.runs.get(&automation.name).and_then(|r| r.last());
             let failed =
                 last.is_some_and(|run| matches!(run.outcome, Outcome::Failed(_) | Outcome::Missed));
-            row(automation, failed, now, &zone)
+            let hook = automation.on == Some(Trigger::Webhook);
+            let name = automation.name.clone();
+            let mut row = row(automation, failed, now, &zone);
+            if hook {
+                row.calls = store.calls(&name).unwrap_or_default();
+            }
+            row
         })
         .collect();
     rows.sort_by_key(|row| {
@@ -551,7 +563,7 @@ impl Workbench {
         cx.notify();
     }
 
-    fn pause_automation(&mut self, name: &str, paused: bool, cx: &mut Context<Self>) {
+    pub(super) fn pause_automation(&mut self, name: &str, paused: bool, cx: &mut Context<Self>) {
         let now = Timestamp::now().as_second();
         let kept = self.bots.automations.as_ref();
         let kept = kept.map(|store| store.pause(name, paused, now));

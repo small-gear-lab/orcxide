@@ -94,7 +94,7 @@ pub(super) fn listed(heading: &'static str, items: &[String]) -> Vec<Line> {
 
 /// What is waiting for an answer.
 pub(super) struct Confirmation {
-    title: String,
+    pub(super) title: String,
     pub(super) lines: Vec<Line>,
     choices: Vec<Choice>,
     /// The choices wait until it is known what they would lose.

@@ -96,6 +96,8 @@ pub(super) struct BotPage {
     pub(super) form: Option<Form>,
     /// The command that calls the webhook that was just made.
     pub(super) webhook: Option<String>,
+    /// What of the card of the webhooks is open.
+    pub(super) hooks: super::bot_automations::Card,
     /// The changes to the memory, newest first, and which one is unfolded.
     pub(super) history: Result<Vec<MemoryChange>, String>,
     pub(super) opened: Option<u64>,
@@ -242,6 +244,7 @@ impl Workbench {
             automations: Ok(Vec::new()),
             form: None,
             webhook: None,
+            hooks: super::bot_automations::Card::default(),
             history: Ok(Vec::new()),
             opened: None,
             topics: Vec::new(),
@@ -446,6 +449,7 @@ impl Workbench {
             .child(self.item_rows(bot, page, cx))
             .child(Self::bot_automations_section(bot, page, cx))
             .children(page.webhook.as_deref().map(|c| Self::webhook_note(c, cx)))
+            .children(Self::webhooks_card(bot, page, cx))
             .child(
                 div()
                     .flex()

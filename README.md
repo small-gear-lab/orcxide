@@ -253,8 +253,10 @@ people who cannot write to the repository are ignored unless `--anyone` is given
 whatever they wrote is then read by an agent on your machine.
 
 `--on webhook` prints a `curl` command that starts it. The daemon listens on `127.0.0.1` only (port 47815, or
-`ORCXIDE_WEBHOOK_PORT`) and asks for the secret; what a request carries is not read. How to reach it from elsewhere
-is up to you.
+`ORCXIDE_WEBHOOK_PORT`) and asks for the secret; what a request carries is read only to check the sender's signature
+and `where=`, and is not kept or given to the agent. How to reach it from elsewhere is up to you. The webhooks of a bot
+are listed on its page, where their URL and key are copied, a signature is set, the key is rotated and they are
+paused or deleted.
 
 ## Orchestration
 

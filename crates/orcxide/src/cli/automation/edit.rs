@@ -200,15 +200,10 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
     }
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let new = checked(here, wanted.name.unwrap_or(&was.name), &options)?;
-    let token = if new.on == Some(Trigger::Webhook) {
-        was.token.clone().or_else(|| new.token.clone())
-    } else {
-        None
-    };
+    let new = super::kept_hook(was, new);
     Ok(Automation {
         reuse: wanted.reuse.unwrap_or(was.reuse),
         paused: wanted.paused.unwrap_or(was.paused),
-        token,
         // The past is not run when the schedule changes.
         since: if new.schedule == was.schedule {
             was.since

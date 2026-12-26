@@ -113,8 +113,9 @@ off, which takes them out again.
 
 ## D11: automations run in the daemon, and take only little from outside
 
-The daemon keeps the time, so that nothing depends on a window. A webhook listens on 127.0.0.1 only, asks for a token,
-and does not read the body. From GitHub only the address of what happened goes into the prompt, and only what owners,
+The daemon keeps the time, so that nothing depends on a window. A webhook listens on 127.0.0.1 only and asks for a
+token. The body of a call is read, up to a limit, only to check its signature and "Only when"; it is not kept and never
+reaches a prompt. From GitHub only the address of what happened goes into the prompt, and only what owners,
 members and collaborators did counts, unless the automation says `--anyone`: text of a stranger must not become the
 instructions of an agent.
 
@@ -3313,3 +3314,14 @@ Not built: "mentioned", "review requested", "assigned" and "pushed" on GitHub, "
 finished CI as events of their own (a wait on one pull request has the last two), workflow runs, `linear.mentioned`,
 `in=` and `project=`, results to the owner or a channel (orcxide has no connector that reaches them), and Gmail and
 Calendar events.
+
+## Bots: the webhooks card (#655)
+
+Orca's hooks are reached through its cloud relay; orcxide keeps its own on 127.0.0.1 (D11), so a sender outside the
+machine needs a tunnel that the user sets up. The card on the page of a bot, the rotation with the old key kept for a day
+or stopped, the recent calls, the sample call, the sender signatures (GitHub, Standard Webhooks, Sentry, Linear,
+PagerDuty, Stripe) and `where=` follow Orca. A call without the right key or signature is counted and nothing of it is
+kept; a delivery that names itself again starts nothing; a hook starts at most 200 runs in an hour. A secret is kept in
+`automations.json` (mode 0600), since the daemon has to check signatures with it, and is left out of a shared bot, as
+keys are. Not built: Orca's per-hook choice of where the results go from the card (the form of the automation has it),
+and waiting calls, as a call starts its run at once.

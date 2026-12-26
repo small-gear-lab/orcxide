@@ -341,6 +341,9 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // Why a `where=` of the command line is refused.
+        "where= takes",
+        "{path:?} isn't a path.",
         // Why the screen is held on, as the reason of `systemd-inhibit` beside it.
         "Agents are working",
         // Words that find an action of the list to jump with, and why a manifest is not read.

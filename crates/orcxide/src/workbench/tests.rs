@@ -11271,3 +11271,62 @@ fn the_menu_of_an_agent_row_marks_copies_and_dismisses(cx: &mut TestAppContext) 
         "the menu of the agent, not of the workspace"
     );
 }
+
+#[gpui_kit::test]
+fn a_webhook_is_signed_and_its_key_and_hook_go_only_once_agreed(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-hooks", cx);
+    // The page with a hook on it is long.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
+    let automations = crate::automations::Store::new(root.join("config"));
+    view.update(cx, |workbench, _| {
+        workbench.set_automations(crate::automations::Store::new(root.join("config")));
+    });
+    let hook = || automations.automations().expect("read").remove(0);
+    let asked = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |workbench, _| {
+            let asked = workbench.confirmation.as_ref().expect("asked");
+            asked.title.clone()
+        })
+    };
+    press("bot-banner", cx);
+    press("new-automation", cx);
+    cx.simulate_input("hook");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_automation_prompt("Look", window, cx);
+        });
+    });
+    press("start-4", cx);
+    press("create-automation", cx);
+    assert!(cx.debug_bounds("webhooks-card").is_some());
+    let first = hook().token.expect("a key");
+
+    // A signature is made at once, and replacing it asks first.
+    press("sign-hook-0", cx);
+    press("save-secret", cx);
+    let secret = hook().signature.expect("signed").secret;
+    press("signing-close", cx);
+    press("sign-hook-0", cx);
+    press("save-secret", cx);
+    assert_eq!(asked(&view, cx), "Change signing secret");
+    assert_eq!(hook().signature.expect("signed").secret, secret);
+    cx.simulate_keystrokes("escape");
+
+    press("rotate-hook-0", cx);
+    assert_eq!(asked(&view, cx), "Rotate the key for “hook”?");
+    assert_eq!(hook().token.as_ref(), Some(&first));
+    press("rotate-keep", cx);
+    let rotated = hook();
+    assert_ne!(rotated.token.as_ref(), Some(&first));
+    assert_eq!(rotated.old_key.expect("kept a day").key, first);
+
+    press("delete-hook-0", cx);
+    assert_eq!(asked(&view, cx), "Delete “hook” and its webhook?");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(automations.automations().expect("read").len(), 1);
+    press("delete-hook-0", cx);
+    press("delete-hook-both", cx);
+    assert_eq!(automations.automations().expect("read"), []);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -19,12 +19,12 @@ use serde_json::json;
 use super::agent::{self, Context};
 use super::{bot, terminal, usage};
 use crate::automations::{
-    Automation, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunsIn, Schedule, Store,
-    WAIT_MAX, passes,
+    Automation, CallState, Cause, Ended, GRACE, Once, Outcome, ResultsTo, Run, RunsIn, Schedule,
+    Store, WAIT_MAX, passes,
 };
 use crate::github::{self, Gh, Trigger, trackers};
 use crate::launch::bots_of_user;
-use crate::webhook;
+use crate::webhook::{self, Call, Where};
 
 /// How often the daemon looks for what is due.
 const TICK: Duration = Duration::from_secs(20);
@@ -103,21 +103,77 @@ fn listen() -> bool {
         }
     };
     thread::spawn(move || {
-        let found = |name: &str| {
-            let all = store().and_then(|store| store.automations()).ok()?;
-            all.into_iter()
-                .find(|a| a.name == name && a.on == Some(Trigger::Webhook) && !a.paused)
+        let admit = |call: &Call| {
+            let admitted = store().and_then(|store| admit(&store, call, now()));
+            admitted.unwrap_or_else(|error| {
+                complain(&error);
+                false
+            })
         };
-        webhook::serve(&listener, &|name| found(name)?.token, &mut |name| {
-            let done = found(name)
-                .ok_or_else(|| "it is gone".to_owned())
-                .and_then(|automation| run_now(&store()?, &automation, Cause::Event, None));
+        webhook::serve(&listener, &admit, &mut |call| {
+            let done = store().and_then(|store| {
+                called(&store, &call, now(), |automation| {
+                    run_now(&store, automation, Cause::Event, None)
+                })
+            });
             if let Err(error) = done {
-                complain(&format!("{name}: {error}"));
+                complain(&format!("{}: {error}", call.name));
             }
         });
     });
     true
+}
+
+fn now() -> i64 {
+    Timestamp::now().as_second()
+}
+
+/// The webhook automation called `name`.
+fn hook_of(store: &Store, name: &str) -> Result<Option<Automation>, String> {
+    let all = store.automations()?;
+    Ok(all
+        .into_iter()
+        .find(|a| a.name == name && a.on == Some(Trigger::Webhook)))
+}
+
+/// Whether a call has the key and the signature of its hook. One that does not is counted.
+fn admit(store: &Store, call: &Call, now: i64) -> Result<bool, String> {
+    let Some(hook) = hook_of(store, &call.name)? else {
+        return Ok(false);
+    };
+    let good = hook.takes_key(&call.key, now)
+        && hook
+            .signature
+            .as_ref()
+            .is_none_or(|signature| webhook::signed(signature, call, now));
+    if !good {
+        store.take_call(&call.name, now, CallState::Refused, None, false)?;
+    }
+    Ok(good)
+}
+
+/// What an admitted call does: it is written down, and `run` when it is to start the automation.
+fn called(
+    store: &Store,
+    call: &Call,
+    now: i64,
+    run: impl FnOnce(&Automation) -> Result<(), String>,
+) -> Result<(), String> {
+    let Some(hook) = hook_of(store, &call.name)? else {
+        return Ok(());
+    };
+    let wanted = if hook.paused {
+        CallState::Paused
+    } else if webhook::passes(&hook.filters, hook.contains.as_deref(), call) {
+        CallState::Started
+    } else {
+        CallState::Ignored
+    };
+    let taken = store.take_call(&call.name, now, wanted, call.delivery(), false)?;
+    if taken == CallState::Started {
+        run(&hook)?;
+    }
+    Ok(())
 }
 
 fn complain(error: &str) {
@@ -424,6 +480,19 @@ fn start(context: &Context, store: &Store, automation: &Automation) -> Result<Ou
         .map_err(|_| "the terminal has no number".to_owned())
 }
 
+/// The key, the signature and the filters of a hook stay with it while it stays one.
+fn kept_hook(was: &Automation, mut new: Automation) -> Automation {
+    if was.on == Some(Trigger::Webhook) && new.on == was.on {
+        new.token.clone_from(&was.token);
+        new.old_key.clone_from(&was.old_key);
+        new.signature.clone_from(&was.signature);
+        if new.filters.is_empty() {
+            new.filters.clone_from(&was.filters);
+        }
+    }
+    new
+}
+
 /// Change the automation `old` to what the options describe; what they cannot say stays.
 pub fn change(
     store: &Store,
@@ -435,17 +504,12 @@ pub fn change(
     let was = store.automations()?.into_iter().find(|a| a.name == old);
     let was = was.ok_or_else(|| format!("there is no automation {old:?}"))?;
     let new = checked(here, name, options)?;
-    let token = if new.on == Some(Trigger::Webhook) {
-        was.token.clone().or_else(|| new.token.clone())
-    } else {
-        None
-    };
+    let new = kept_hook(&was, new);
     let new = Automation {
         precheck: was.precheck.clone(),
         grace_minutes: was.grace_minutes,
         reuse: was.reuse,
         paused: was.paused,
-        token,
         ..new
     };
     store.replace(old, new)
@@ -492,6 +556,9 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
         subject: None,
         contains: None,
         label: None,
+        filters: Vec::new(),
+        signature: None,
+        old_key: None,
         runs_in: RunsIn::New,
         results_to: ResultsTo::Chat,
     };
@@ -721,6 +788,7 @@ fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
             return Err(format!("--on {spec:?} needs one value for {key}="));
         }
         match key {
+            "where" => automation.filters.push(Where::parse(value)?),
             "contains" => automation.contains = Some(value.to_owned()),
             "label" => automation.label = Some(value.to_owned()),
             "subject" => automation.subject = Some(value.to_owned()),
@@ -728,7 +796,7 @@ fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
             "except" => automation.except_from = logins(value)?,
             _ => {
                 return Err(format!(
-                    "--on {spec:?}: use contains=, subject=, from=, except= or label="
+                    "--on {spec:?}: use contains=, subject=, from=, except=, label= or where="
                 ));
             }
         }
@@ -740,8 +808,14 @@ fn on_spec(automation: &mut Automation, spec: &str) -> Result<(), String> {
 fn fits(automation: &Automation) -> Result<(), String> {
     let on = automation.on;
     let filtered = automation.contains.is_some() || automation.label.is_some();
-    if filtered && !on.is_some_and(|on| on.is_github() || on.is_linear()) {
-        return Err("contains= and label= narrow events of GitHub and Linear".to_owned());
+    if filtered && on.is_none() {
+        return Err("contains= and label= narrow events".to_owned());
+    }
+    if !automation.filters.is_empty() && on != Some(Trigger::Webhook) {
+        return Err("where= is for webhook.call only".to_owned());
+    }
+    if automation.filters.len() > webhook::MOST_WHERE {
+        return Err("a webhook takes at most 8 where= clauses".to_owned());
     }
     if automation.label.is_some() && on != Some(Trigger::Labeled) {
         return Err("label= is for github.labeled only".to_owned());
@@ -892,6 +966,10 @@ fn act(
             // Shown once, when it is made.
             for automation in &mut all {
                 automation.token = None;
+                automation.old_key = None;
+                if let Some(signature) = &mut automation.signature {
+                    signature.secret.clear();
+                }
             }
             if as_json {
                 return writeln!(out, "{}", json!(all)).map_err(|error| error.to_string());
@@ -945,6 +1023,7 @@ fn act(
 
 #[cfg(test)]
 mod tests {
+    use crate::automations::OldKey;
     use std::time::Instant;
 
     use orcxide_protocol::{ClientMessage, ConnectError, Frame, RuntimeDirectory, write_frame};
@@ -1191,7 +1270,9 @@ mod tests {
             &["--on", "github.pr_merged contains="],
             &["--on", "github.pr_merged subject=3"],
             &["--on", "linear.issue_created from=kim"],
-            &["--on", "webhook", "--contains", "x"],
+            &["--schedule", "0 3 * * *", "--contains", "x"],
+            &["--on", "github.pr_merged where=\"body.a = b\""],
+            &["--on", "webhook where=\"query.a = b\""],
             &["--on", "github.deploy_finished", "--results-to", "thread"],
             &["--schedule", "0 3 * * *", "--results-to", "thread"],
             &[
@@ -1239,6 +1320,74 @@ mod tests {
             look(&[pull(2, "Fix the Build again"), pull(3, "Docs")]),
             ["https://github.com/o/r/pull/2"]
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_call_starts_only_with_its_key_signature_and_filters() {
+        let root = std::env::temp_dir().join(format!("orcxide-hook-calls-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let store = Store::new(root.join("store"));
+        let options = [
+            "--prompt",
+            "look",
+            "--on",
+            "webhook.call where=\"body.action = opened\"",
+        ];
+        add(&store, &root, "hook", &options).expect("added");
+        let key = store.automations().expect("read")[0]
+            .token
+            .clone()
+            .expect("a key");
+        let call = |key: &str, body: &str| Call {
+            name: "hook".to_owned(),
+            key: key.to_owned(),
+            body: body.as_bytes().to_vec(),
+            ..Call::default()
+        };
+        let mut started = 0;
+        let mut send = |call: Call| {
+            let admitted = admit(&store, &call, 100).expect("read");
+            if admitted {
+                called(&store, &call, 100, |_| {
+                    started += 1;
+                    Ok(())
+                })
+                .expect("taken");
+            }
+            (admitted, started)
+        };
+        let opened = "{\"action\":\"opened\"}";
+        assert_eq!(send(call("wrong", opened)), (false, 0));
+        assert_eq!(send(call(&key, "{}")), (true, 0));
+        assert_eq!(send(call(&key, opened)), (true, 1));
+        store.pause("hook", true, 0).expect("paused");
+        assert_eq!(send(call(&key, opened)), (true, 1));
+        let states: Vec<CallState> = store
+            .calls("hook")
+            .expect("read")
+            .iter()
+            .map(|line| line.state)
+            .collect();
+        assert_eq!(
+            states,
+            [
+                CallState::Refused,
+                CallState::Ignored,
+                CallState::Started,
+                CallState::Paused
+            ]
+        );
+        // A rotated key works only while it was asked to.
+        let mut rotated = store.automations().expect("read").remove(0);
+        rotated.token = Some("new".to_owned());
+        rotated.old_key = Some(OldKey {
+            key: key.clone(),
+            until: 200,
+        });
+        assert!(rotated.takes_key(&key, 199) && rotated.takes_key("new", 500));
+        assert!(!rotated.takes_key(&key, 200));
         let _ = std::fs::remove_dir_all(&root);
     }
 

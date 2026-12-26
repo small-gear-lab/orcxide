@@ -3,7 +3,9 @@
 //! The definitions are written by the command line, the runs by whoever starts them: the daemon on time, or the
 //! command line when asked. Each has a file of its own, and so has what each run printed.
 
+mod calls;
 mod runs;
+pub use calls::{CallState, Line};
 pub use runs::{Cause, Ended, Run};
 
 use crate::i18n::trf;
@@ -22,6 +24,7 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::github::{Event, Trigger};
+use crate::webhook::{self, Signature, Where};
 
 /// How long a check before a run may take.
 const PRECHECK: Duration = Duration::from_secs(60);
@@ -153,6 +156,14 @@ pub struct Once {
     pub by: Option<i64>,
 }
 
+/// A rotated key that works until a time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OldKey {
+    pub key: String,
+    /// In seconds since 1970.
+    pub until: i64,
+}
+
 /// Where the runs of a bot's automation happen.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -222,6 +233,15 @@ pub struct Automation {
     /// The secret that a webhook has to show.
     #[serde(default)]
     pub token: Option<String>,
+    /// The `where=` clauses that a call has to pass.
+    #[serde(default)]
+    pub filters: Vec<Where>,
+    /// The sender whose signature a call has to carry.
+    #[serde(default)]
+    pub signature: Option<Signature>,
+    /// The key from before a rotation, while it still works.
+    #[serde(default)]
+    pub old_key: Option<OldKey>,
     /// When it was made or last looked at, so that the past is not run.
     pub since: i64,
     #[serde(default)]
@@ -244,6 +264,16 @@ pub enum Outcome {
 }
 
 impl Automation {
+    /// Whether `shown` is a key of its webhook at `now`.
+    pub fn takes_key(&self, shown: &str, now: i64) -> bool {
+        let same = |key: &str| webhook::same(key, shown);
+        self.token.as_deref().is_some_and(same)
+            || self
+                .old_key
+                .as_ref()
+                .is_some_and(|old| now < old.until && same(&old.key))
+    }
+
     /// When a wait is over whether or not anything happened.
     pub fn wait_due(&self) -> Option<i64> {
         self.once
@@ -333,6 +363,7 @@ impl Store {
         if name == old {
             return Ok(());
         }
+        self.move_calls(old, Some(&name))?;
         let mut history = self.history()?;
         if let Some(runs) = history.runs.remove(old) {
             history.runs.insert(name.clone(), runs);
@@ -392,6 +423,7 @@ impl Store {
         }
         let mut history = self.history()?;
         for name in gone {
+            self.move_calls(name, None)?;
             history.seen.remove(name);
             history.asked.remove(name);
             history.checked.remove(name);
@@ -557,6 +589,9 @@ mod tests {
             subject: None,
             contains: None,
             label: None,
+            filters: Vec::new(),
+            signature: None,
+            old_key: None,
             name: name.to_owned(),
             schedule: "30 9 * * *".to_owned(),
             agent: "claude".to_owned(),
