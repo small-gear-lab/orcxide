@@ -88,7 +88,7 @@ impl Cadence {
 const FIRST: usize = 5;
 
 /// What starts an automation, as the form offers it; none is a schedule.
-const STARTS: [Option<Trigger>; 27] = [
+const STARTS: [Option<Trigger>; 29] = [
     None,
     Some(Trigger::Issue),
     Some(Trigger::PullRequest),
@@ -116,6 +116,8 @@ const STARTS: [Option<Trigger>; 27] = [
     Some(Trigger::PrPushed),
     Some(Trigger::WorkflowFinished),
     Some(Trigger::LinearMentioned),
+    Some(Trigger::MailReceived),
+    Some(Trigger::MeetingSoon),
 ];
 
 /// The cadence, day, time and minute that say these five fields; anything else is written as it is.
@@ -161,6 +163,9 @@ pub(super) struct Form {
     /// Where it listens: repositories or Linear teams, and Linear projects.
     within: Entity<InputState>,
     projects: Entity<InputState>,
+    /// Of mail, the addresses it went to; of a meeting, the minutes before it.
+    to: Entity<InputState>,
+    minutes: Entity<InputState>,
     /// It runs a single time, on the first event.
     once: bool,
     /// All that can start it are shown, not only the first ones.
@@ -280,31 +285,60 @@ struct OnlyWhen<'a> {
     subject: &'a str,
     within: &'a str,
     projects: &'a str,
+    to: &'a str,
+    minutes: &'a str,
 }
 
 impl<'a> OnlyWhen<'a> {
     /// The options of `--on` that say it.
     fn options(&self, start: Option<Trigger>, once: bool, options: &mut Vec<&'a str>) {
-        let filtered = start.is_some_and(|on| on.is_github() || on.is_linear());
+        let filtered = start.is_some_and(|on| on != Trigger::Webhook);
+        let threads = start.is_some_and(|on| !on.is_google());
         if once && start.is_some() {
             options.push("--once");
         }
         if filtered && !self.contains.is_empty() {
             options.extend(["--contains", self.contains]);
         }
-        if start == Some(Trigger::Labeled) && !self.label.is_empty() {
+        if start == Some(Trigger::MailReceived) && !self.to.is_empty() {
+            options.extend(["--to", self.to]);
+        }
+        if start == Some(Trigger::MeetingSoon) && !self.minutes.is_empty() {
+            options.extend(["--minutes", self.minutes]);
+        }
+        let labelled = matches!(start, Some(Trigger::Labeled | Trigger::MailReceived));
+        if labelled && !self.label.is_empty() {
             options.extend(["--label", self.label]);
         }
-        if filtered && !self.subject.is_empty() {
+        if filtered && threads && !self.subject.is_empty() {
             options.extend(["--subject", self.subject]);
         }
-        if filtered && !self.within.is_empty() {
+        if filtered && start != Some(Trigger::MailReceived) && !self.within.is_empty() {
             options.extend(["--in", self.within]);
         }
         if start.is_some_and(Trigger::is_linear) && !self.projects.is_empty() {
             options.extend(["--project", self.projects]);
         }
     }
+}
+
+/// `--from` and `--except-from`: addresses for mail, logins for what is of GitHub.
+fn senders<'a>(
+    start: Option<Trigger>,
+    from: &'a str,
+    except_from: &'a str,
+    options: &mut Vec<&'a str>,
+) -> Result<(), String> {
+    if start == Some(Trigger::MailReceived) && !from.is_empty() {
+        options.extend(["--from", from]);
+    }
+    if start.is_some_and(Trigger::is_github) {
+        let wrong = |_| tr("That is not a GitHub username.").to_owned();
+        logins(from).map_err(wrong)?;
+        logins(except_from).map_err(wrong)?;
+        options.extend(["--from", from, "--except-from", except_from]);
+    }
+    Ok(())
 }
 
 /// The options that say where the results go.
@@ -348,6 +382,8 @@ struct Written {
     subject: String,
     within: String,
     projects: String,
+    to: String,
+    minutes: String,
     once: bool,
     schedule: Option<String>,
     runs_in: RunsIn,
@@ -371,6 +407,8 @@ impl Written {
             subject,
             within,
             projects,
+            to,
+            minutes,
             once,
             schedule,
             runs_in,
@@ -430,6 +468,8 @@ impl Written {
             subject: &subject,
             within: &within,
             projects: &projects,
+            to: &to,
+            minutes: &minutes,
         };
         only.options(start, once, &mut options);
         let once = once && start.is_some();
@@ -446,12 +486,7 @@ impl Written {
         if anyone && from_github {
             options.push("--anyone");
         }
-        if from_github {
-            let wrong = |_| tr("That is not a GitHub username.").to_owned();
-            logins(&from).map_err(wrong)?;
-            logins(&except_from).map_err(wrong)?;
-            options.extend(["--from", &from, "--except-from", &except_from]);
-        }
+        senders(start, &from, &except_from, &mut options)?;
         match &editing {
             Some(old) => change(store, &bot.home, old, &name, &options)?,
             None => add(store, &bot.home, &name, &options)?,
@@ -515,6 +550,9 @@ impl Workbench {
             "owner/repo, ENG",
         );
         let projects = field(listed(was.as_ref().map(|a| &a.places.projects)), "");
+        let to = field(listed(was.as_ref().map(|a| &a.places.to)), "");
+        let before = was.as_ref().and_then(|a| a.places.minutes);
+        let minutes = field(before.map_or_default(|m| m.to_string()), "10");
         let linear = was.as_ref().filter(|a| a.results_to == ResultsTo::Linear);
         let issue = field(
             linear.and_then(|a| a.send_to.clone()).unwrap_or_default(),
@@ -545,6 +583,8 @@ impl Workbench {
             subject,
             within,
             projects,
+            to,
+            minutes,
             once: false,
             more: was
                 .as_ref()
@@ -605,6 +645,8 @@ impl Workbench {
             subject: value(&form.subject),
             within: value(&form.within),
             projects: value(&form.projects),
+            to: value(&form.to),
+            minutes: value(&form.minutes),
             once: form.once,
             schedule,
             runs_in: form.runs_in,
@@ -957,6 +999,9 @@ impl Workbench {
                 "Something on this computer calls it; what is sent along is not read.",
             ));
         }
+        if trigger.is_google() {
+            return Self::google_fields(trigger, once, form);
+        }
         let only = div()
             .flex()
             .flex_col()
@@ -1048,6 +1093,40 @@ impl Workbench {
                     .into_any_element()
             });
         chips.collect()
+    }
+
+    /// What a rule of Gmail or Calendar can be narrowed by.
+    fn google_fields(trigger: Trigger, once: Option<impl IntoElement>, form: &Form) -> Div {
+        let note = |text: &'static str| div().text_xs().child(tr(text));
+        let fields: &[(&'static str, &Entity<InputState>)] = if trigger == Trigger::MailReceived {
+            &[
+                ("From (addresses or domains)", &form.from),
+                ("To", &form.to),
+                ("The subject contains", &form.contains),
+                ("Label", &form.label),
+            ]
+        } else {
+            &[
+                ("Minutes before", &form.minutes),
+                ("Calendar", &form.within),
+                ("The title contains", &form.contains),
+            ]
+        };
+        let fields = fields.iter().flat_map(|(label, input)| {
+            [
+                note(label).into_any_element(),
+                Input::new(input).small().into_any_element(),
+            ]
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(once)
+            .child(note(
+                "The Google that this bot is signed in to with `orcxide bot google connect`.",
+            ))
+            .children(fields)
     }
 
     /// Where its runs happen and where their results go.

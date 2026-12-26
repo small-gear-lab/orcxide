@@ -3936,5 +3936,15 @@
   "There is no channel named {}.": "{}(이)라는 채널이 없습니다.",
   "The channel answered {}.": "채널이 {}(으)로 응답했습니다.",
   "There is no Linear issue {}.": "Linear 이슈 {}(이)가 없습니다.",
-  "Linear did not take the comment.": "Linear가 댓글을 받지 않았습니다."
+  "Linear did not take the comment.": "Linear가 댓글을 받지 않았습니다.",
+  "When an email arrives": "이메일이 도착할 때",
+  "Before a calendar event": "캘린더 일정 전",
+  "It is signed out of Google: {}": "Google에서 로그아웃됩니다: {}",
+  "From (addresses or domains)": "보낸 사람 (주소 또는 도메인)",
+  "To": "받는 사람",
+  "The subject contains": "제목에 포함",
+  "Minutes before": "몇 분 전",
+  "Calendar": "캘린더",
+  "The title contains": "제목에 포함",
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "이 봇이 `orcxide bot google connect`로 로그인한 Google입니다."
 }

@@ -3936,5 +3936,15 @@
   "There is no channel named {}.": "Aucun canal nommé {}.",
   "The channel answered {}.": "Le canal a répondu {}.",
   "There is no Linear issue {}.": "Le ticket Linear {} n’existe pas.",
-  "Linear did not take the comment.": "Linear n’a pas accepté le commentaire."
+  "Linear did not take the comment.": "Linear n’a pas accepté le commentaire.",
+  "When an email arrives": "Quand un e-mail arrive",
+  "Before a calendar event": "Avant un événement d’agenda",
+  "It is signed out of Google: {}": "Il est déconnecté de Google : {}",
+  "From (addresses or domains)": "De (adresses ou domaines)",
+  "To": "À",
+  "The subject contains": "L’objet contient",
+  "Minutes before": "Minutes avant",
+  "Calendar": "Agenda",
+  "The title contains": "Le titre contient",
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Le Google auquel ce bot est connecté avec `orcxide bot google connect`."
 }

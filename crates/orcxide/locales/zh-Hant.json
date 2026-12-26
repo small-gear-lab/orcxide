@@ -3936,5 +3936,15 @@
   "There is no channel named {}.": "沒有名為 {} 的頻道。",
   "The channel answered {}.": "頻道回應了 {}。",
   "There is no Linear issue {}.": "沒有 Linear 議題 {}。",
-  "Linear did not take the comment.": "Linear 未接受該留言。"
+  "Linear did not take the comment.": "Linear 未接受該留言。",
+  "When an email arrives": "當收到郵件時",
+  "Before a calendar event": "行事曆活動開始前",
+  "It is signed out of Google: {}": "將登出 Google：{}",
+  "From (addresses or domains)": "寄件者（地址或網域）",
+  "To": "收件者",
+  "The subject contains": "主旨包含",
+  "Minutes before": "提前分鐘數",
+  "Calendar": "行事曆",
+  "The title contains": "標題包含",
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "此機器人透過 `orcxide bot google connect` 登入的 Google。"
 }

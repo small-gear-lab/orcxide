@@ -707,6 +707,9 @@ impl Workbench {
         lines.extend(listed("Its tools are signed out: {}", &signed));
         let channels = crate::result_places::Channels::of_user(&bot.home).names();
         lines.extend(listed("Its channels are forgotten: {}", &channels));
+        let google = crate::google::Google::of_user(&bot.home).account();
+        let google: Vec<String> = google.into_iter().collect();
+        lines.extend(listed("It is signed out of Google: {}", &google));
         Some((bot, lines, automations))
     }
 
@@ -796,6 +799,14 @@ impl Workbench {
                 let channels = crate::result_places::Channels::of_user(&bot.home);
                 cx.background_spawn(async move { channels.forget() })
                     .detach();
+                let google = crate::google::Google::of_user(&bot.home);
+                let name = bot.name.clone();
+                cx.background_spawn(async move {
+                    if let Err(error) = google.disconnect() {
+                        eprintln!("orcxide: the Google sign-in of {name}: {error}");
+                    }
+                })
+                .detach();
                 self.drop_workspace(&home, window, cx);
             }
             Err(error) => self.sidebar.report(said(&error)),

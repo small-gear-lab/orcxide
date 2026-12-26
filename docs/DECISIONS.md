@@ -3436,8 +3436,8 @@ or stopped, the recent calls, the sample call, the sender signatures (GitHub, St
 PagerDuty, Stripe) and `where=` follow Orca. A call without the right key or signature is counted and nothing of it is
 kept; a delivery that names itself again starts nothing; a hook starts at most 200 runs in an hour. A secret is kept in
 `automations.json` (mode 0600), since the daemon has to check signatures with it, and is left out of a shared bot, as
-keys are. Not built: Orca's per-hook choice of where the results go from the card (the form of the automation has it),
-and waiting calls, as a call starts its run at once.
+keys are. The per-hook choice of where the results go, and what happens to a waiting call, are under "sending results to
+the owner, a channel or a Linear issue".
 
 ## Bots: what a bound project gives (#655)
 
@@ -3691,4 +3691,18 @@ deleted, after the question says so.
 - **Not as Orca:** no channel is found by its name in a workspace, a run in the Home Chat is not sent elsewhere, and
   channels are added from the command line only. `orcxide bot remove` leaves their addresses in the keyring.
 - Verified with stand-ins of the channel and the keyring; no Slack, Discord or Linear was posted to.
+
+## Bots: Gmail and Calendar events (#655)
+
+`gmail.new_email` and `calendar.starting_soon` follow Orca's rules: `from=` (only mail whose sender Gmail's DMARC check
+passed), `to=`, the subject (`contains=`), `label=`, and `minutes=` and the calendar (`in=`, the primary one by
+default). The prompt gets the address of the mail or meeting only (D11).
+
+orcxide has no OAuth client of Google, so the owner makes one (a "Desktop app" client in Google Cloud) and signs a bot
+in with `orcxide bot google connect --bot X --client <file>`. Only reading is asked for; the refresh token and the
+client are in the keyring. Only the owner can sign in; deleting the bot signs it out.
+
+- **Not as Orca:** nothing writes mail or meetings, there is one account for a bot, signing in is from the command line
+  only, and Gmail is asked for the last day's mail at each look (at most 25) rather than for its history.
+- Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
 

@@ -3936,5 +3936,15 @@
   "There is no channel named {}.": "{} adlı bir kanal yok.",
   "The channel answered {}.": "Kanal {} yanıtını verdi.",
   "There is no Linear issue {}.": "{} adlı bir Linear işi yok.",
-  "Linear did not take the comment.": "Linear yorumu kabul etmedi."
+  "Linear did not take the comment.": "Linear yorumu kabul etmedi.",
+  "When an email arrives": "E-posta geldiğinde",
+  "Before a calendar event": "Takvim etkinliğinden önce",
+  "It is signed out of Google: {}": "Google oturumu kapatılır: {}",
+  "From (addresses or domains)": "Kimden (adres veya alan adı)",
+  "To": "Kime",
+  "The subject contains": "Konu şunu içeriyor",
+  "Minutes before": "Kaç dakika önce",
+  "Calendar": "Takvim",
+  "The title contains": "Başlık şunu içeriyor",
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Bu botun `orcxide bot google connect` ile oturum açtığı Google."
 }

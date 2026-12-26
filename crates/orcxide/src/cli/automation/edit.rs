@@ -109,8 +109,8 @@ fn wanted<'a>(options: &[&'a str]) -> Result<Wanted<'a>, String> {
             "--no-let-react" => wanted.let_react = Some(false),
             "--name" => wanted.name = Some(words.next().ok_or_else(usage)?),
             "--schedule" | "--on" | "--contains" | "--label" | "--subject" | "--from"
-            | "--except-from" | "--in" | "--project" | "--agent" | "--cwd" | "--prompt"
-            | "--precheck" | "--grace" | "--runs-in" | "--results-to" => {
+            | "--except-from" | "--in" | "--project" | "--to" | "--minutes" | "--agent"
+            | "--cwd" | "--prompt" | "--precheck" | "--grace" | "--runs-in" | "--results-to" => {
                 let value = words.next().ok_or_else(usage)?;
                 wanted.values.push((option, value));
             }
@@ -131,6 +131,8 @@ fn value_of(automation: &Automation, option: &str) -> Option<String> {
         "--from" => automation.from.join(","),
         "--in" => automation.places.within.join(","),
         "--project" => automation.places.projects.join(","),
+        "--to" => automation.places.to.join(","),
+        "--minutes" => automation.places.minutes?.to_string(),
         "--except-from" => automation.except_from.join(","),
         "--agent" => automation.agent.clone(),
         "--cwd" => automation.directory.display().to_string(),
@@ -171,6 +173,8 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
         "--except-from",
         "--in",
         "--project",
+        "--to",
+        "--minutes",
         "--agent",
         "--cwd",
         "--prompt",
@@ -182,7 +186,7 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
         // A new way of starting takes the place of the old one.
         let filter = matches!(
             option,
-            "--contains" | "--label" | "--subject" | "--in" | "--project"
+            "--contains" | "--label" | "--subject" | "--in" | "--project" | "--to" | "--minutes"
         );
         let replaced = (option == "--schedule" && given("--on"))
             || (option == "--on" && given("--schedule"))
@@ -244,6 +248,8 @@ fn overwritten(was: &Automation, new: &Automation) -> Vec<String> {
         "--except-from",
         "--in",
         "--project",
+        "--to",
+        "--minutes",
         "--agent",
         "--cwd",
         "--prompt",

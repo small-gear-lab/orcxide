@@ -3936,5 +3936,15 @@
   "There is no channel named {}.": "Es gibt keinen Kanal namens {}.",
   "The channel answered {}.": "Der Kanal antwortete {}.",
   "There is no Linear issue {}.": "Es gibt kein Linear-Issue {}.",
-  "Linear did not take the comment.": "Linear hat den Kommentar nicht angenommen."
+  "Linear did not take the comment.": "Linear hat den Kommentar nicht angenommen.",
+  "When an email arrives": "Wenn eine E-Mail eingeht",
+  "Before a calendar event": "Vor einem Kalendertermin",
+  "It is signed out of Google: {}": "Er wird bei Google abgemeldet: {}",
+  "From (addresses or domains)": "Von (Adressen oder Domains)",
+  "To": "An",
+  "The subject contains": "Der Betreff enthält",
+  "Minutes before": "Minuten vorher",
+  "Calendar": "Kalender",
+  "The title contains": "Der Titel enthält",
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Das Google-Konto, bei dem dieser Bot mit `orcxide bot google connect` angemeldet ist."
 }

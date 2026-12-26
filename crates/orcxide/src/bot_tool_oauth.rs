@@ -278,7 +278,7 @@ const fn transient(status: u16) -> bool {
     status >= 500 || status == 408 || status == 429
 }
 
-fn encoded(value: &str) -> String {
+pub fn encoded(value: &str) -> String {
     value.bytes().fold(String::new(), |mut all, byte| {
         if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
             all.push(char::from(byte));
@@ -991,7 +991,7 @@ fn register(
 }
 
 /// 32 random bytes as text.
-fn random() -> io::Result<String> {
+pub fn random() -> io::Result<String> {
     let mut bytes = [0; 32];
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
     Ok(URL_SAFE_NO_PAD.encode(bytes))
@@ -1013,7 +1013,7 @@ pub struct Attempt {
 
 /// The parameters of a return, when it is this attempt's well formed one: each once, a code or an error, and its
 /// own state. Anything else spends nothing.
-fn returned(request_line: &str, state: &str) -> Option<Vec<(String, String)>> {
+pub fn returned(request_line: &str, state: &str) -> Option<Vec<(String, String)>> {
     let target = request_line.strip_prefix("GET ")?.split(' ').next()?;
     let (path, parameters) = target.split_once('?')?;
     let parameters: Vec<(String, String)> = parameters

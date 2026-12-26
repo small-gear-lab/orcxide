@@ -142,11 +142,14 @@ pub enum Trigger {
     WorkflowFinished,
     /// The owner is named in a comment or a description in Linear.
     LinearMentioned,
+    /// Not of GitHub: of the Gmail and Calendar that the bot is signed in to.
+    MailReceived,
+    MeetingSoon,
 }
 
 impl Trigger {
     /// Every one, with orcxide's name, Orca's name, and Orca's words for it.
-    pub const ALL: [(Self, &'static str, &'static str, &'static str); 27] = [
+    pub const ALL: [(Self, &'static str, &'static str, &'static str); 29] = [
         (
             Self::Issue,
             "github:issue",
@@ -298,6 +301,18 @@ impl Trigger {
             "When mentioned in Linear",
         ),
         (
+            Self::MailReceived,
+            "gmail:new-email",
+            "gmail.new_email",
+            "When an email arrives",
+        ),
+        (
+            Self::MeetingSoon,
+            "calendar:starting-soon",
+            "calendar.starting_soon",
+            "Before a calendar event",
+        ),
+        (
             Self::Webhook,
             "webhook",
             "webhook.call",
@@ -343,7 +358,11 @@ impl Trigger {
 
     /// Of the repository of a project.
     pub const fn is_github(self) -> bool {
-        !self.is_linear() && !matches!(self, Self::Webhook)
+        !self.is_linear() && !self.is_google() && !matches!(self, Self::Webhook)
+    }
+
+    pub const fn is_google(self) -> bool {
+        matches!(self, Self::MailReceived | Self::MeetingSoon)
     }
 
     /// Whether its events happen on an issue or pull request that can be answered on.
@@ -388,6 +407,8 @@ impl Trigger {
             | Self::LinearCreated
             | Self::LinearMoved
             | Self::LinearMentioned
+            | Self::MailReceived
+            | Self::MeetingSoon
             | Self::SecurityAlert => &[],
             Self::PrPushed => &[
                 "api",

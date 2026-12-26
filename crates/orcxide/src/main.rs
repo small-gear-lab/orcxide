@@ -27,6 +27,7 @@ mod education;
 mod emoji;
 mod folder_trust;
 mod github;
+mod google;
 mod groups;
 mod hook_events;
 mod http;

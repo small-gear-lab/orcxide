@@ -204,11 +204,20 @@ pub struct ListenedIn {
     /// Names or ids of Linear projects.
     #[serde(default)]
     pub projects: Vec<String>,
+    /// Addresses that the mail went to.
+    #[serde(default)]
+    pub to: Vec<String>,
+    /// How many minutes before a meeting.
+    #[serde(default)]
+    pub minutes: Option<u32>,
 }
 
 impl ListenedIn {
     pub const fn is_empty(&self) -> bool {
-        self.within.is_empty() && self.projects.is_empty()
+        self.within.is_empty()
+            && self.projects.is_empty()
+            && self.to.is_empty()
+            && self.minutes.is_none()
     }
 }
 

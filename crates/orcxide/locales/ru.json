@@ -3936,5 +3936,15 @@
   "There is no channel named {}.": "Канала с именем {} нет.",
   "The channel answered {}.": "Канал ответил {}.",
   "There is no Linear issue {}.": "Задачи Linear {} нет.",
-  "Linear did not take the comment.": "Linear не принял комментарий."
+  "Linear did not take the comment.": "Linear не принял комментарий.",
+  "When an email arrives": "Когда приходит письмо",
+  "Before a calendar event": "Перед событием календаря",
+  "It is signed out of Google: {}": "Выполняется выход из Google: {}",
+  "From (addresses or domains)": "От (адреса или домены)",
+  "To": "Кому",
+  "The subject contains": "Тема содержит",
+  "Minutes before": "За сколько минут",
+  "Calendar": "Календарь",
+  "The title contains": "Название содержит",
+  "The Google that this bot is signed in to with `orcxide bot google connect`.": "Google, в который этот бот вошёл командой `orcxide bot google connect`."
 }
