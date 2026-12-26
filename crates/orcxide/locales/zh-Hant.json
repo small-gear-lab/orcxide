@@ -3808,5 +3808,8 @@
   "Show changed files as a list or as a tree.": "以清單或樹狀顯示變更的檔案。",
   "List": "清單",
   "Default view": "預設檢視",
-  "Tree": "樹狀"
+  "Tree": "樹狀",
+  "PR Updates": "PR 更新",
+  "How often orcxide checks GitHub for pull request and CI changes.": "orcxide 向 GitHub 檢查 PR 與 CI 變更的頻率。",
+  "Less often": "較不頻繁"
 }

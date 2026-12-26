@@ -29,8 +29,8 @@ use super::{Overlay, Workbench};
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures,
-    Percentage, PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, Surface, TabOrder,
-    ThemeChoice, UnreadBadge,
+    Percentage, PrRefresh, PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance,
+    Surface, TabOrder, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -1531,6 +1531,24 @@ const SETTINGS: &[Setting] = &[
             |c| match c.source_control.jira_key_casing {
                 KeyCasing::Lowercase => "lowercase",
                 KeyCasing::Preserve => "preserve",
+            },
+        ),
+    },
+    Setting {
+        key: "source_control.pr_auto_refresh",
+        section: Section::SourceControl,
+        title: "PR Updates",
+        said: "How often orcxide checks GitHub for pull request and CI changes.",
+        control: Control::Named(
+            &[
+                ("default", "Automatic"),
+                ("reduced", "Less often"),
+                ("off", "Manual"),
+            ],
+            |c| match c.source_control.pr_auto_refresh {
+                PrRefresh::Default => "default",
+                PrRefresh::Reduced | PrRefresh::Minimal => "reduced",
+                PrRefresh::Off => "off",
             },
         ),
     },

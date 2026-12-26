@@ -88,10 +88,16 @@ impl Workbench {
     /// Ends when the window is gone, or when the panel is of another directory and the task is dropped.
     fn keep_checking(window: &Window, cx: &Context<Self>) -> Task<()> {
         cx.spawn_in(window, async move |this, cx| {
+            // The turns since it was last asked: a slower cadence lets some pass, and none is asked with "Manual".
+            let mut passed = 0;
             loop {
                 cx.background_executor().timer(AGAIN).await;
+                passed += 1;
                 let asked = this.update_in(cx, |this, window, cx| {
-                    if window.is_window_active() && this.side == Some(Side::Checks) {
+                    let factor = this.prefs.source_control.pr_auto_refresh.factor();
+                    let due = factor.is_some_and(|factor| passed >= factor);
+                    if due && window.is_window_active() && this.side == Some(Side::Checks) {
+                        passed = 0;
                         this.read_checks(window, cx);
                     }
                 });

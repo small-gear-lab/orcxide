@@ -27,10 +27,24 @@ use super::agent_menu::AgentRow;
 use super::details::name_of;
 use super::listing::{Entry, GroupBy, Head, PrGroup, lineage_key};
 use super::sidebar::small;
+use crate::config::PrRefresh;
 use crate::dashboard::Review;
 use crate::github::branch::State as Checked;
 use crate::github::hosted::{self, Provider};
 use crate::i18n::{tr, trf};
+
+/// Whether the pull requests of a repository that were `asked` about this long ago are to be asked about again. On
+/// the way back to the window the usual interval counts whatever was chosen, as in Orca.
+// Ported from Orca (https://github.com/stablyai/orca), commit 544803b9c:
+//   src/shared/source-control/hosted-review/review-refresh-policy.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+fn pulls_due(asked: Option<Duration>, cadence: PrRefresh, returned: bool) -> bool {
+    let Some(age) = asked else {
+        return true;
+    };
+    let factor = if returned { Some(1) } else { cadence.factor() };
+    factor.is_some_and(|factor| age >= PULLS_EVERY * factor)
+}
 
 /// How long the pull requests of a repository are taken to be as they were.
 const PULLS_EVERY: Duration = Duration::from_secs(120);
@@ -275,6 +289,11 @@ impl Workbench {
 
     /// Ask GitHub about the pull requests of the repositories, when the list shows them.
     pub(super) fn look_up_pulls(&mut self, cx: &Context<Self>) {
+        self.ask_due_pulls(false, cx);
+    }
+
+    /// As [`Self::look_up_pulls`]; `returned` says that the window was just come back to.
+    pub(super) fn ask_due_pulls(&mut self, returned: bool, cx: &Context<Self>) {
         let view = &self.kept.view;
         let wanted = view.cards.shows(Property::Pull) || view.list.group_by == GroupBy::Pr;
         if self.sidebar.hidden || !wanted {
@@ -287,7 +306,8 @@ impl Workbench {
             .map(|project| project.repository.path.clone())
             .filter(|repository| {
                 let asked = self.pulls.asked.get(repository);
-                asked.is_none_or(|at| at.elapsed() >= PULLS_EVERY)
+                let cadence = self.prefs.source_control.pr_auto_refresh;
+                pulls_due(asked.map(Instant::elapsed), cadence, returned)
             })
             // Without a remote there is nobody to ask.
             .filter(|repository| {
@@ -673,6 +693,21 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pull_requests_are_asked_about_less_often_or_only_on_demand() {
+        use std::time::Duration;
+
+        use super::{PrRefresh, pulls_due};
+        let age = |seconds| Some(Duration::from_secs(seconds));
+        assert!(pulls_due(None, PrRefresh::Off, false));
+        assert!(pulls_due(age(120), PrRefresh::Default, false));
+        assert!(!pulls_due(age(599), PrRefresh::Reduced, false));
+        assert!(pulls_due(age(600), PrRefresh::Reduced, false));
+        assert!(!pulls_due(age(100_000), PrRefresh::Off, false));
+        // Coming back to the window reads what is older than the usual interval, in every case.
+        assert!(pulls_due(age(120), PrRefresh::Off, true));
+        assert!(!pulls_due(age(119), PrRefresh::Off, true));
+    }
     use serde_json::json;
 
     use super::{Cards, Checked, Layout, PrGroup, Property, hosted, hosted_pulls, pulls};

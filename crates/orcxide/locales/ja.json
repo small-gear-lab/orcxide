@@ -3807,5 +3807,8 @@
   "Show changed files as a list or as a tree.": "変更されたファイルをリストまたはツリーで表示します。",
   "List": "リスト",
   "Default view": "既定の表示",
-  "Tree": "ツリー"
+  "Tree": "ツリー",
+  "PR Updates": "PR の更新",
+  "How often orcxide checks GitHub for pull request and CI changes.": "orcxide が PR と CI の変更を GitHub で確認する頻度です。",
+  "Less often": "低頻度"
 }

@@ -3808,5 +3808,8 @@
   "Show changed files as a list or as a tree.": "변경된 파일을 목록 또는 트리로 표시합니다.",
   "List": "목록",
   "Default view": "기본 보기",
-  "Tree": "트리"
+  "Tree": "트리",
+  "PR Updates": "PR 업데이트",
+  "How often orcxide checks GitHub for pull request and CI changes.": "orcxide가 GitHub에서 PR과 CI 변경 사항을 확인하는 빈도입니다.",
+  "Less often": "덜 자주"
 }

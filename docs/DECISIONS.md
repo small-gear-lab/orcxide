@@ -3560,3 +3560,6 @@ one session. Arguments of the user that name a model or an effort stand, and the
   The middle click setting is that of the terminals; the editor has no such paste of its own.
 - "Show Git Ignored Files" (`files.show_ignored`) and the tree or list of source control (`source_control.view_mode`)
   are settings; the dotfiles toggle of the explorer is remembered for each worktree in `view.json`.
+- "PR Updates" (`source_control.pr_auto_refresh`) is Orca's cadence: the usual intervals, five times them, or none but
+  a first read and what is read on coming back to the window. It applies to the pull requests of the sidebar and to the
+  checks panel. `minimal` is read from the file and shown as "Less often", which is what Orca's window offers.

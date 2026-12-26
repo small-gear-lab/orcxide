@@ -3808,5 +3808,8 @@
   "Show changed files as a list or as a tree.": "Afficher les fichiers modifiés en liste ou en arborescence.",
   "List": "Liste",
   "Default view": "Affichage par défaut",
-  "Tree": "Arborescence"
+  "Tree": "Arborescence",
+  "PR Updates": "Mises à jour des PR",
+  "How often orcxide checks GitHub for pull request and CI changes.": "À quelle fréquence orcxide interroge GitHub pour les changements de pull requests et de CI.",
+  "Less often": "Moins souvent"
 }

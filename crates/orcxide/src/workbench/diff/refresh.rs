@@ -57,6 +57,7 @@ impl Workbench {
                 this.read_changes(window, cx);
             }
             if window.is_window_active() {
+                this.ask_due_pulls(true, cx);
                 this.list_again(window, cx);
             }
         })

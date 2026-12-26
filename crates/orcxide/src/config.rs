@@ -153,6 +153,8 @@ impl Default for WorkspacesConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct SourceControlConfig {
     pub group_order: GroupOrder,
+    /// How often pull requests and checks are asked about by themselves.
+    pub pr_auto_refresh: PrRefresh,
     /// How the changed files are listed, as last chosen in the panel.
     pub view_mode: ChangesView,
     pub compare_base: CompareBase,
@@ -173,6 +175,30 @@ pub enum ChangesView {
     #[default]
     List,
     Tree,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PrRefresh {
+    #[default]
+    Default,
+    Reduced,
+    /// Kept from a file that says it; the window shows it as "Less often".
+    Minimal,
+    Off,
+}
+
+impl PrRefresh {
+    /// How many times as long as usual is waited; none where nothing is asked by the clock.
+    #[must_use]
+    pub const fn factor(self) -> Option<u32> {
+        match self {
+            Self::Default => Some(1),
+            Self::Reduced => Some(5),
+            Self::Minimal => Some(10),
+            Self::Off => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
