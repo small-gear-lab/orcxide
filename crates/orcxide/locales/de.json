@@ -3856,5 +3856,10 @@
   "Match terminal interface": "An Terminal-Oberfläche anpassen",
   "Keep chat fonts and colors in sync with your terminal.": "Schrift und Farben im Chat mit dem Terminal synchron halten.",
   "Scroll to latest when sending": "Beim Senden zur neuesten Nachricht scrollen",
-  "Follow the reply when you send a message, even if you’ve scrolled up.": "Nach dem Senden einer Nachricht der Antwort folgen, auch wenn du hochgescrollt hast."
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "Nach dem Senden einer Nachricht der Antwort folgen, auch wenn du hochgescrollt hast.",
+  "Match Claude Code to terminal theme": "Claude Code an das Terminal-Design anpassen",
+  "Match Claude Code to terminal theme?": "Claude Code an das Terminal-Theme anpassen?",
+  "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "Das Theme in {} wird durch eines in den Farben des Terminals ersetzt, auch für Claude Code außerhalb von orcxide. Beim Ausschalten wird das vorherige Theme wiederhergestellt.",
+  "Replace theme": "Theme ersetzen",
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Claude-Code-Farben auf diesem Computer synchronisieren, auch außerhalb von orcxide. Zum Wiederherstellen des vorherigen Designs deaktivieren. Die Auswahl eines Designs in Claude Code stoppt die Synchronisierung."
 }

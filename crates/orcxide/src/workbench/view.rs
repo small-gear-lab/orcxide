@@ -60,6 +60,8 @@ pub(super) struct View {
     pub(super) pet_image: String,
     /// Where the pet was dragged to, from the right and the bottom of the window.
     pub(super) pet_at: Option<(i32, i32)>,
+    /// What the theme of the terminal replaced in the settings of Claude Code.
+    pub(super) claude_theme: Option<crate::claude_theme::Taken>,
 }
 
 impl Default for View {
@@ -78,6 +80,7 @@ impl Default for View {
             pet_size: 0,
             pet_image: String::new(),
             pet_at: None,
+            claude_theme: None,
         }
     }
 }

@@ -1178,6 +1178,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::TUI_SCROLL),
     },
     Setting {
+        key: "terminal.claude_theme_sync",
+        section: Section::Terminal,
+        title: "Match Claude Code to terminal theme",
+        said: "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.",
+        control: Control::Switch(|c| c.terminal.claude_theme_sync),
+    },
+    Setting {
         key: "terminal.link_click",
         section: Section::Terminal,
         title: "Plain click",
@@ -2284,11 +2291,29 @@ impl Workbench {
         if managed(&files.managed, key) {
             return;
         }
+        // The theme of another program is replaced only once that was said.
+        if key == "terminal.claude_theme_sync" && self.ask_claude_theme(new.as_ref(), window, cx) {
+            return;
+        }
         // What can remove workspaces is asked about first.
         if key.starts_with("cleanup.") {
             self.change_cleanup_key(key, new, window, cx);
             return;
         }
+        self.write_setting(key, new, window, cx);
+    }
+
+    /// Write a setting and follow it, after whatever had to be asked first.
+    pub(super) fn write_setting(
+        &mut self,
+        key: &str,
+        new: Option<toml_edit::Value>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(files) = self.settings.files.clone() else {
+            return;
+        };
         let changed = write(&files.user, key, new)
             .and_then(|()| Config::load_from(Some(&files.user), &files.managed));
         self.follow_settings(changed, window, cx);
@@ -2338,6 +2363,7 @@ impl Workbench {
         self.set_drafts(config.drafts.clone());
         self.set_minimize_to_tray(config.window.minimize_to_tray_on_close);
         self.set_app_icon(&config.appearance, cx);
+        self.sync_claude_theme(cx);
         self.note_chat_code_size(cx);
         self.set_bots_enabled(config.bots.enabled);
         self.set_external_editor(config.external_editor.clone());

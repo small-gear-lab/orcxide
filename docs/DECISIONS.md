@@ -3588,3 +3588,8 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - The chat has Orca's code text size (12), line height (1.5) and contrast (100, where the text is 88% of its color over
   the background, so it is a little softer than before), "Match terminal interface" (the terminal's font, size and
   colors for the messages; buttons keep the colors of the app) and "Scroll to latest when sending".
+- "Match Claude Code to terminal theme" (`terminal.claude_theme_sync`, off by default) writes `themes/orcxide.json` in
+  Claude Code's configuration directory and selects it in its `settings.json`, only over `dark`, `light`, `auto` or no
+  theme, and puts that back when turned off. Turning it on in the window asks first, naming the file. Unlike Orca, only
+  the usual configuration directory (`CLAUDE_CONFIG_DIR` or `~/.claude`) is synced, not those of accounts, and the
+  version of Claude Code is not asked for whether it loads custom themes.

@@ -1358,6 +1358,8 @@ pub struct TerminalConfig {
     pub link_click: LinkClick,
     /// What a click of the middle button on a web address does.
     pub link_middle_click: LinkClick,
+    /// Claude Code is given a theme with the colors of the terminal.
+    pub claude_theme_sync: bool,
     /// The right button pastes; with Ctrl it opens the menu.
     pub right_click_to_paste: bool,
     /// Pixels left and right of the text.
@@ -1446,6 +1448,7 @@ impl Default for TerminalConfig {
             middle_click_paste: true,
             link_click: LinkClick::Actions,
             link_middle_click: LinkClick::Open,
+            claude_theme_sync: false,
             right_click_to_paste: false,
             padding_x: 4,
             padding_y: 4,

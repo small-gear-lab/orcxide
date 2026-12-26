@@ -3856,5 +3856,10 @@
   "Match terminal interface": "與終端機介面一致",
   "Keep chat fonts and colors in sync with your terminal.": "讓聊天字型與配色和終端機同步。",
   "Scroll to latest when sending": "傳送時捲動到最新訊息",
-  "Follow the reply when you send a message, even if you’ve scrolled up.": "傳送訊息時跟隨回覆，即使你已向上捲動。"
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "傳送訊息時跟隨回覆，即使你已向上捲動。",
+  "Match Claude Code to terminal theme": "讓 Claude Code 與終端機主題一致",
+  "Match Claude Code to terminal theme?": "讓 Claude Code 符合終端機主題？",
+  "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "{} 中的主題會換成使用終端機色彩的主題，在 orcxide 之外執行的 Claude Code 也會受影響。關閉後會還原原本的主題。",
+  "Replace theme": "取代主題",
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "在這台電腦上同步 Claude Code 配色，包括 orcxide 之外。關閉可還原先前主題。在 Claude Code 中選擇主題會停止同步。"
 }

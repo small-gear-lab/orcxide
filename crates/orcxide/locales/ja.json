@@ -3855,5 +3855,10 @@
   "Match terminal interface": "ターミナルの外観に合わせる",
   "Keep chat fonts and colors in sync with your terminal.": "チャットのフォントと色をターミナルに同期します。",
   "Scroll to latest when sending": "送信時に最新までスクロール",
-  "Follow the reply when you send a message, even if you’ve scrolled up.": "上にスクロールしていても、メッセージを送信すると返信を追従します。"
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "上にスクロールしていても、メッセージを送信すると返信を追従します。",
+  "Match Claude Code to terminal theme": "Claude Code をターミナルのテーマに合わせる",
+  "Match Claude Code to terminal theme?": "Claude Code をターミナルのテーマに合わせますか？",
+  "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "{} のテーマは、ターミナルの色を使ったテーマに置き換わります（orcxide の外で実行する Claude Code にも適用されます）。オフにすると元のテーマに戻ります。",
+  "Replace theme": "テーマを置き換える",
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "orcxide の外も含め、このコンピュータ全体で Claude Code の配色を同期します。オフにすると以前のテーマに戻します。Claude Code でテーマを選ぶと同期は停止します。"
 }

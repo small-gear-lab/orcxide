@@ -75,6 +75,11 @@ impl Places {
             .unwrap_or_else(|| self.home.join(usual))
     }
 
+    /// Where Claude Code keeps its settings.
+    pub fn claude_dir(&self) -> PathBuf {
+        self.dir("CLAUDE_CONFIG_DIR", ".claude")
+    }
+
     /// Where orcxide keeps what the agents are given.
     fn own(&self) -> PathBuf {
         self.config.join("orcxide/agent-hooks")

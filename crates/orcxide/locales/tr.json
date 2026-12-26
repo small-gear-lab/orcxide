@@ -3856,5 +3856,10 @@
   "Match terminal interface": "Terminal arayüzüyle eşleştir",
   "Keep chat fonts and colors in sync with your terminal.": "Sohbet yazı tiplerini ve renklerini terminalinizle eşit tutun.",
   "Scroll to latest when sending": "Gönderirken en son mesaja kaydır",
-  "Follow the reply when you send a message, even if you’ve scrolled up.": "Yukarı kaydırmış olsanız bile mesaj gönderdiğinizde yanıtı takip edin."
+  "Follow the reply when you send a message, even if you’ve scrolled up.": "Yukarı kaydırmış olsanız bile mesaj gönderdiğinizde yanıtı takip edin.",
+  "Match Claude Code to terminal theme": "Claude Code temasını terminal temasıyla eşitle",
+  "Match Claude Code to terminal theme?": "Claude Code terminal temasıyla eşleştirilsin mi?",
+  "The theme in {} is replaced by one with the colors of the terminal, also for Claude Code run outside orcxide. The theme it had is put back when this is turned off.": "{} içindeki tema, terminal renklerini kullanan bir temayla değiştirilir; orcxide dışında çalışan Claude Code için de. Kapatıldığında önceki tema geri yüklenir.",
+  "Replace theme": "Temayı değiştir",
+  "Sync Claude Code colors across this computer, even outside orcxide. Turn off to restore the previous theme. Choosing a theme in Claude Code stops syncing.": "Claude Code renklerini bu bilgisayarda, orcxide dışında da eşitleyin. Önceki temayı geri yüklemek için kapatın. Claude Code'da tema seçmek eşitlemeyi durdurur."
 }

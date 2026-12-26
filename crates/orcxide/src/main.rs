@@ -12,6 +12,7 @@ mod bot_template;
 mod bot_tool_paste;
 mod bot_tools;
 mod browser;
+mod claude_theme;
 mod cleanup_rules;
 mod cli;
 mod codex_server;
@@ -249,6 +250,9 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.watch_for_notices(places.registry.with_file_name("notices.json"), cx);
     }
     Workbench::show_in_tray(window, cx);
+    if let Some(places) = agent_hooks::Places::of_user() {
+        workbench.follow_claude_theme(places.claude_dir(), window, cx);
+    }
     match requests::socket().map(|socket| requests::listen(&socket)) {
         Some(Ok(listener)) => workbench.listen(listener),
         Some(Err(error)) => eprintln!("orcxide: window socket: {error}"),

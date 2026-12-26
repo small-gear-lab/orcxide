@@ -30,6 +30,8 @@ pub(super) struct Prefs {
     pub(super) editor: Vec<String>,
     /// The apps of the "Open in" menu.
     pub(super) open_in: Vec<OpenInApplication>,
+    /// Where Claude Code keeps its settings; none of it is touched while this is not given.
+    pub(super) claude_dir: Option<std::path::PathBuf>,
     /// Whether the pet floats over the window.
     pub(super) pet: bool,
     /// Nothing until the settings are given: a new workspace is then as it is asked for.

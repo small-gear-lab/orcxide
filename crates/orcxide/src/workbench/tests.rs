@@ -12079,3 +12079,39 @@ fn the_pet_floats_once_it_is_turned_on_and_takes_only_an_image(cx: &mut TestAppC
     assert!(cx.debug_bounds("pet").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_theme_of_claude_code_is_replaced_only_once_that_was_agreed_to(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-claude-colors-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("claude");
+    std::fs::create_dir_all(&dir).expect("created");
+    std::fs::write(dir.join("settings.json"), r#"{"theme":"dark"}"#).expect("written");
+    let theme = || std::fs::read_to_string(dir.join("settings.json")).expect("settings");
+    let (view, cx) = workbench(cx);
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let claude = dir.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.follow_claude_theme(claude, window, cx);
+            let on = Some(true.into());
+            workbench.put_setting("terminal.claude_theme_sync", on, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(theme().contains("\"dark\""), "asked first: {}", theme());
+    click_selector("claude-theme", cx);
+    cx.run_until_parked();
+    assert!(theme().contains("custom:orcxide"), "{}", theme());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.put_setting("terminal.claude_theme_sync", None, window, cx);
+        });
+    });
+    assert!(theme().contains("\"dark\""), "{}", theme());
+    let _ = std::fs::remove_dir_all(&root);
+}

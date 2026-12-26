@@ -80,6 +80,7 @@ mod card;
 mod chat;
 mod checks;
 mod children;
+mod claude_colors;
 mod cleanup;
 mod closing;
 mod code;
