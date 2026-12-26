@@ -17,7 +17,7 @@ fn scratch() -> PathBuf {
     root
 }
 
-fn click(selector: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn click(selector: &'static str, cx: &mut VisualTestContext) {
     let at = cx.debug_bounds(selector).expect("shown").center();
     cx.simulate_click(at, Modifiers::default());
     cx.run_until_parked();
@@ -107,7 +107,7 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
 }
 
 /// A window on the page of the automations kept in `root`.
-fn on_the_page<'a>(
+pub(super) fn on_the_page<'a>(
     root: &std::path::Path,
     cx: &'a mut TestAppContext,
 ) -> (gpui_kit::Entity<Workbench>, &'a mut VisualTestContext) {

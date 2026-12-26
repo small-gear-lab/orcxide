@@ -8,6 +8,7 @@
 
 //! The automations, as `orcxide automation` keeps them: what is due when, and how the last run ended.
 
+mod editor;
 mod listing;
 mod runs;
 #[cfg(test)]
@@ -42,6 +43,8 @@ pub(super) struct Automations {
     shown: Option<runs::Shown>,
     filter: listing::Filter,
     search: Option<(Entity<InputState>, Subscription)>,
+    /// The editor of one, shown in place of the list.
+    form: Option<editor::Form>,
 }
 
 const fn ended(outcome: &Outcome) -> &'static str {
@@ -84,6 +87,15 @@ fn row_menu(
     );
     let (paused, waits) = (automation.paused, automation.once.is_some());
     let word = if paused { "Resume" } else { "Pause" };
+    let was = automation.clone();
+    // A wait is not changed: it is cancelled, and the bot makes another.
+    let menu = if waits {
+        menu
+    } else {
+        menu.item(entry(workbench, "Edit", move |this, window, cx| {
+            this.edit_automation(Some(was.clone()), window, cx);
+        }))
+    };
     menu.item(entry(workbench, "Run now", move |_, window, cx| {
         Workbench::automation("run", run.clone(), window, cx);
     }))
@@ -389,7 +401,8 @@ impl Workbench {
         let none = (some && rows.is_empty() && (filter.narrows() || !query.is_empty()))
             .then(|| nothing(tr(listing::none_listed(&query)), cx));
         let shown = self.automations.shown.as_ref();
-        let list = shown.is_none();
+        let form = self.automations.form.as_ref();
+        let list = shown.is_none() && form.is_none();
         let content = div()
             .id("automations")
             .track_focus(&self.overlay_focus)
@@ -406,7 +419,27 @@ impl Workbench {
                     .child(self.tour_anchor(TourTarget::AutomationsHeading))
             }))
             .children((list && some).then(|| self.automations_toolbar(cx)))
-            .children(self.automations.said.clone().map(|said| nothing(said, cx)));
+            .children(list.then(|| {
+                div().flex().flex_none().child(
+                    button("add-automation", tr("New automation"), false, cx)
+                        .debug_selector(|| "add-automation".to_owned())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.edit_automation(None, window, cx);
+                        })),
+                )
+            }))
+            .children(
+                self.automations
+                    .said
+                    .clone()
+                    .filter(|_| form.is_none())
+                    .map(|said| nothing(said, cx)),
+            );
+        if let Some(form) = form {
+            return content
+                .child(self.automation_editor(form, cx))
+                .into_any_element();
+        }
         match shown {
             Some(shown) => content.child(self.runs_view(shown, cx)),
             None => content.children(rows).children(none),

@@ -549,6 +549,31 @@ pub fn change(
     store.replace(old, new)
 }
 
+/// Change `old` into what `options` say, for the editor of the page, which says everything that it can change. What
+/// it cannot, who may start it by an event, what of the event counts and where its results go, stays, and so does
+/// whether it is paused.
+pub fn rewrite(store: &Store, old: &str, name: &str, options: &[&str]) -> Result<(), String> {
+    let was = store.automations()?.into_iter().find(|a| a.name == old);
+    let was = was.ok_or_else(|| format!("there is no automation {old:?}"))?;
+    let new = checked(Path::new("/"), name, options)?;
+    let mut new = kept_hook(&was, new);
+    if was.on.is_some() && was.on == new.on {
+        new.contains.clone_from(&was.contains);
+        new.label.clone_from(&was.label);
+        new.subject.clone_from(&was.subject);
+    }
+    let new = Automation {
+        paused: was.paused,
+        anyone: was.anyone,
+        from: was.from,
+        except_from: was.except_from,
+        runs_in: was.runs_in,
+        results_to: was.results_to,
+        ..new
+    };
+    store.replace(old, new)
+}
+
 pub fn run(
     here: &Path,
     words: &[String],
@@ -1331,6 +1356,36 @@ mod tests {
         assert_eq!(usage.tokens, 120);
         assert!(usage.cost.is_some_and(|cost| cost.starts_with("$0.00")));
         assert_eq!(run.workspace, Some(PathBuf::from("/")));
+    }
+
+    #[test]
+    fn the_editor_keeps_what_of_an_event_it_does_not_show() {
+        let root = std::env::temp_dir().join(format!("orcxide-rewrite-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let store = Store::new(root.join("store"));
+        let cwd = root.to_string_lossy().into_owned();
+        for (name, on) in [
+            ("merged", "github.pr_merged contains=fix from=kim"),
+            ("hook", "webhook.call where=\"body.action = opened\""),
+        ] {
+            add(&store, &root, name, &["--prompt", "look", "--on", on]).expect("added");
+            let read = || {
+                let all = store.automations().expect("read");
+                all.into_iter().find(|a| a.name == name).expect("there")
+            };
+            let was = read();
+            let event = was.on.expect("an event").name();
+            let words = ["--prompt", "look again", "--cwd", &cwd, "--on", event];
+            rewrite(&store, name, name, &words).expect("changed");
+            let kept = Automation {
+                prompt: "look again".to_owned(),
+                since: read().since,
+                ..was
+            };
+            assert_eq!(read(), kept);
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

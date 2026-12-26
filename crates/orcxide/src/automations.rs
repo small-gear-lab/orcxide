@@ -7,7 +7,7 @@ mod calls;
 mod options;
 mod runs;
 pub use calls::{CallState, Line};
-pub use options::{RunOptions, workspace_name};
+pub use options::{PRECHECK_TIMEOUT, RunOptions, workspace_name};
 pub use runs::{Cause, Ended, Run, RunUsage};
 
 use crate::i18n::trf;

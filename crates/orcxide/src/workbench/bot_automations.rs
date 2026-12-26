@@ -41,7 +41,7 @@ use crate::webhook;
 
 /// As many as the page lists before it points to the page of all automations.
 const SHOWN: usize = 5;
-const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+pub(super) const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /// One automation, as the page says it.
 pub(super) struct Row {
@@ -56,7 +56,7 @@ pub(super) struct Row {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Cadence {
+pub(super) enum Cadence {
     Hourly,
     Daily,
     Weekdays,
@@ -65,7 +65,7 @@ enum Cadence {
 }
 
 impl Cadence {
-    const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 5] = [
         Self::Hourly,
         Self::Daily,
         Self::Weekdays,
@@ -73,7 +73,7 @@ impl Cadence {
         Self::Custom,
     ];
 
-    const fn label(self) -> &'static str {
+    pub(super) const fn label(self) -> &'static str {
         match self {
             Self::Hourly => "Hourly",
             Self::Daily => "Daily",
@@ -110,7 +110,7 @@ const STARTS: [Option<Trigger>; 18] = [
 ];
 
 /// The cadence, day, time and minute that say these five fields; anything else is written as it is.
-fn said_by(cron: &str) -> (Cadence, usize, String, String) {
+pub(super) fn said_by(cron: &str) -> (Cadence, usize, String, String) {
     let custom = (Cadence::Custom, 1, "09:00".to_owned(), "0".to_owned());
     let words: Vec<&str> = cron.split_whitespace().collect();
     let [minute, hour, "*", "*", day] = words[..] else {
@@ -166,7 +166,13 @@ pub(super) struct Form {
 }
 
 /// The five fields of cron for what the form says; `time` is `HH:MM`, `minute` that of an hourly one.
-fn cron(cadence: Cadence, day: usize, time: &str, minute: &str, custom: &str) -> Option<String> {
+pub(super) fn cron(
+    cadence: Cadence,
+    day: usize,
+    time: &str,
+    minute: &str,
+    custom: &str,
+) -> Option<String> {
     let number = |text: &str, most: u8| text.trim().parse().ok().filter(|&n: &u8| n <= most);
     let clock = || {
         let (hour, minute) = time.split_once(':')?;

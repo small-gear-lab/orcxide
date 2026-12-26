@@ -3638,3 +3638,12 @@ workspaces is where it goes.
 - `automation edit` keeps these and cannot change them; the page of the automations can.
 - Not built: Orca's SSH target (an automation runs on this computer), waits of automations that are of no bot, the
   approval of a setup from the editor, and the launch surface (chat or terminal).
+
+## Automations: the editor of the page (#643, #659)
+
+An automation is made with "New automation" on the page, or changed with "Edit" in the menu of its row, in place of the
+list. It has Orca's four templates, its cadences, time limits and grace, and "Fresh" or "Reuse" and "Worktree" or "New
+run". Closing it asks before what was changed is lost, and a template asks before it replaces a prompt that was
+written. The agents offered are Claude Code and Codex. An automation that an event starts keeps its event, and who may
+start it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the worktrees of
+the listed projects.
